@@ -135,6 +135,15 @@ That would be paid, so it belongs with phase 2.
 | companies, people, AI mentions | role × position |
 | self-described roles, places | red/blue and rural/urban position splits (also need county data, below) |
 | mentions per meeting by quarter | |
+| interim Who-spoke-up for/against from `stance_shape` (#1500) | true opposed / in favor / question per comment |
+
+### Interim for/against on Who spoke up (#1500)
+
+Analysed speaker counts still come from Gemini `data_center_public_comment` (a handful of meetings). When that path
+has **no** speakers for the scope, `GET /api/data-centers/positions` falls back to caption `data_center_comment` rows
+whose free `stance_shape` is `clear_for` or `clear_against`, quoting `shape_cue_text`, and sets
+`speaker_source` to `caption_shape` (or `mixed` on the national map). That is a keyword-shape cue, not the phase-2
+stance classifier and not Jev meeting lean (map red/green from lean is still #1113).
 
 ## Phase 2 design (not run): one classifier pass per comment
 

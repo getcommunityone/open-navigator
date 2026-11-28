@@ -510,8 +510,13 @@ function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): Scr
     { n: c.neutral, text: (n) => `${fmt(n)} took no side` },
   ])
   const rest = others ? `${others.charAt(0).toUpperCase()}${others.slice(1)}. ` : ''
+  // Caption clear_for / clear_against is a keyword cue, not the paid stance pass (#1500).
+  const shapeNote =
+    res.speaker_source === 'caption_shape' || res.speaker_source === 'mixed'
+      ? 'Counts use caption wording cues where analysed speakers are not loaded yet. '
+      : ''
   // With no recorded tally the figures say so once ("not recorded", with the reason); the line here does not repeat it.
-  return { headline, context: `${rest}${votes ? `${votes} ` : ''}How often does it come up?`, empty: false, failed: false }
+  return { headline, context: `${rest}${shapeNote}${votes ? `${votes} ` : ''}How often does it come up?`, empty: false, failed: false }
 }
 
 function sitesText(res: DataCenterSitesResponse, scope: StoryScope): ScreenText | null {
