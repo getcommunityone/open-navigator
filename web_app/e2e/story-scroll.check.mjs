@@ -100,16 +100,30 @@ async function open(path) {
   const page = await desk.newPage()
   const screen = () => new URL(page.url()).searchParams.get('screen')
   const label = () => page.evaluate(() => document.querySelector('.stance-top [aria-current]')?.getAttribute('aria-label') ?? '')
+  // The bar can say Overview while the pinned page still shows a later figure (#1501). The spacer that contains the
+  // scroll is the screen the reader sees.
+  const visible = () => page.evaluate(() => {
+    const y = window.scrollY
+    for (const spacer of document.querySelectorAll('.pin-spacer')) {
+      const rect = spacer.getBoundingClientRect()
+      const top = rect.top + y
+      if (y >= top - 8 && y < top + rect.height - 8) return spacer.querySelector('[data-screen]')?.getAttribute('data-screen') ?? ''
+    }
+    const fixed = [...document.querySelectorAll('[data-panel]')].find((p) => getComputedStyle(p).position === 'fixed')
+    return fixed?.getAttribute('data-screen') ?? ''
+  })
   await page.goto(base + '/stories/data-centers', { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForTimeout(5000)
   await page.locator('select[aria-label="Show one state"]').first().selectOption('AL')
   await page.waitForTimeout(4000)
   if (screen() !== 'overview' || !/Overview/.test(await label())) fail(`picking Alabama on the map landed on "${screen()}" / "${await label()}", not Overview`)
+  else if ((await visible()) !== 'overview') fail(`picking Alabama on the map says Overview but shows "${await visible()}"`)
   else console.log('ok   picking Alabama on the map lands on Overview')
   // From another screen (a stale ?screen=), "National" in the header returns to Overview too.
   await page.goto(base + '/stories/data-centers?state=AL&screen=sites', { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForTimeout(5000)
   if (!/Sites/.test(await label())) fail(`?screen=sites did not open on Sites ("${await label()}")`)
+  else if ((await visible()) !== 'sites') fail(`?screen=sites says Sites but shows "${await visible()}"`)
   const national = page.getByRole('button', { name: /National/ }).first()
   if (await national.count()) {
     await national.click()
@@ -118,6 +132,7 @@ async function open(path) {
     for (let t = 0; t < 30 && (screen() !== 'overview' || !/Overview/.test(await label())); t++) await page.waitForTimeout(500)
     await page.waitForTimeout(2000)
     if (screen() !== 'overview' || !/Overview/.test(await label())) fail(`broadening to National landed on "${screen()}" / "${await label()}", not Overview`)
+    else if ((await visible()) !== 'overview') fail(`broadening to National says Overview but shows "${await visible()}"`)
     else console.log('ok   broadening to National from Sites lands on Overview')
   } else console.log('skip no National button found')
   await desk.close()

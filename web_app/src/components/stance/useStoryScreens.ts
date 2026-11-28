@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { SetURLSearchParams } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { storyScreenIndex } from '../../utils/dataStory'
-import { actsMode, useActs, type ActsApi, type ActsMode, type Hold } from './useActs'
+import { actsMode, settledPinScroll, useActs, visiblePinnedRound, type ActsApi, type ActsMode, type Hold } from './useActs'
 import { useRecentWrites } from './useRecentWrites'
 import { useScreenKeys } from './useScreenKeys'
 import { useSwipeNav } from '../../hooks/useSwipeNav'
@@ -219,10 +219,16 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     const stay = wasOn ? screens.findIndex((x) => x.id === wasOn) : -1
     const at = Math.max(0, fromUrl >= 0 ? fromUrl : stay)
     const land = (behavior: ScrollBehavior) => {
+      const root = rootRef.current
+      const act = root?.querySelector<HTMLElement>(`[data-panel="${at}"]`)
+      // The pin spacer's position, not the fixed screen's box: during a ScrollTrigger refresh every screen is pinned
+      // and a box's rectangle is just the current scroll, so a land measured then stays on whichever figure was in
+      // view (Sites, FIG. 04) while the bar is set to Overview (#1501).
+      const pinned = mode === 'pinned' && act && root ? settledPinScroll(act, root) : null
       const h = acts.holds().find((x) => x.round === at && (x.kind === 'q' || x.kind === 'end'))
       // The page can arrive scrolled (a previous page's offset, e.g. home's Data stories section), so the story always
       // moves to its screen; before #991 it stayed put at screen 0 and opened mid-way, on a screen that wasn't the active one.
-      const target = at > 0 || mode === 'pinned' ? h?.pos : (h?.pos ?? 0)
+      const target = pinned ?? (at > 0 || mode === 'pinned' ? h?.pos : (h?.pos ?? 0))
       if (target != null && Math.abs(target - window.scrollY) > 2) window.scrollTo({ top: target, behavior })
     }
     land('auto')
@@ -240,6 +246,18 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
       window.clearTimeout(again)
       again = window.setTimeout(() => land('instant' as ScrollBehavior), 300)
     }
+    // A pin refresh after this land (boxes mounting, the title arriving) can move the scroll onto a later figure
+    // while settling still blocks onActive, so the bar stays on the screen we asked for (#1501). Put the scroll back
+    // until the reader moves.
+    let correctId = 0
+    const correct = () => {
+      correctId = 0
+      if (!settling.current || mode !== 'pinned') return
+      const root = rootRef.current
+      if (root && visiblePinnedRound(root) !== at) land('instant' as ScrollBehavior)
+      correctId = requestAnimationFrame(correct)
+    }
+    correctId = requestAnimationFrame(correct)
     const top = rootRef.current?.querySelector('.stance-top')
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(reland) : null
     if (top) ro?.observe(top)
@@ -247,6 +265,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     const stop = () => {
       ro?.disconnect()
       window.clearTimeout(again)
+      cancelAnimationFrame(correctId)
       settling.current = false
     }
     const moves = ['pointerdown', 'wheel', 'keydown', 'touchstart'] as const
@@ -255,6 +274,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     const timer = window.setTimeout(stop, 10_000)
     return () => {
       cancelAnimationFrame(id)
+      cancelAnimationFrame(correctId)
       window.clearTimeout(timer)
       moves.forEach((e) => window.removeEventListener(e, stop))
       stop()

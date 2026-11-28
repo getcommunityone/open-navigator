@@ -111,6 +111,35 @@ function frameOffset(game: HTMLElement): number {
 }
 
 /**
+ * Scroll position where a pinned screen is settled, read from its pin spacer.
+ * A pinned screen's own box is `position: fixed`, so its rectangle plus the current scroll is wherever the page
+ * happens to be, not where that screen lives. The spacer stays in the document. Used when landing so a refresh
+ * cannot leave the bar on Overview while the page shows a later figure (#1501).
+ */
+export function settledPinScroll(act: HTMLElement, game: HTMLElement): number | null {
+  const spacer = act.closest('.pin-spacer') as HTMLElement | null
+  if (!spacer) return null
+  const top = spacer.getBoundingClientRect().top + window.scrollY
+  const travel = Math.max(0, spacer.offsetHeight - act.offsetHeight)
+  return Math.max(0, Math.round(top - frameOffset(game) + travel * QUESTION_HOLD))
+}
+
+/** The screen whose pin spacer contains the current scroll, or null before the pins exist. */
+export function visiblePinnedRound(game: HTMLElement): number | null {
+  const y = window.scrollY
+  const spacers = game.querySelectorAll<HTMLElement>('.pin-spacer')
+  for (const spacer of spacers) {
+    const rect = spacer.getBoundingClientRect()
+    const top = rect.top + y
+    if (y >= top - 8 && y < top + rect.height - 8) {
+      const n = Number(spacer.querySelector<HTMLElement>('[data-panel]')?.dataset.panel)
+      if (Number.isFinite(n)) return n
+    }
+  }
+  return null
+}
+
+/**
  * The shared scrolling engine of the Data Center Challenge (rounds) and the Data Center Story (screens): a screen is any
  * element with `data-panel`, using the `.stance-card`, `.stance-word`, `.stance-head`, `.stance-right`, `.stance-grid`,
  * `.stance-qblock`, `.stance-reveal` and `.stance-nav` hooks that the timeline animates. Only the challenge has reveal holds
