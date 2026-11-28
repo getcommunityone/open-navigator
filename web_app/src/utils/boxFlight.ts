@@ -88,7 +88,7 @@ export interface CrossFlightOptions {
 }
 
 /** Cross-fade from the canvas to the real DOM boxes once the flight has landed (ms). */
-export const LANDING_FADE_MS = 120
+export const LANDING_FADE_MS = 220
 
 /**
  * Motion taken from the owner's vizjb12 matrix: a `transform` transition of 600 ms on cubic-bezier(0.7, 0, 0.2, 1) with a
@@ -141,13 +141,8 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
 
 /** vizjb12's `--ease-in-out`. */
 export const easeFlight = cubicBezier(0.7, 0, 0.2, 1)
-/** vizjb12's `--ease-out`, for opacity and for size (size must finish before the box lands). */
+/** vizjb12's `--ease-out`, for opacity only. Size uses `easeFlight`, the same curve as position. */
 export const easeFade = cubicBezier(0.2, 0, 0, 1)
-/**
- * Width and height reach the destination by this fraction of a step. The rest of the move is position only, so a box
- * does not grow or shrink as it arrives.
- */
-const SIZE_SETTLE = 0.62
 
 const pose = (b: ParticleBox): CrossFlightPose => ({
   x: b.x,
@@ -498,8 +493,6 @@ export function sampleCrossStep(step: CrossFlightStep, ms: number, lift: number)
   const up = step.lifts && lift > 0 ? easeOutCubic(Math.min(1, Math.max(0, ms / lift))) : 0
   const lifted = up * (1 - p)
   const e = easeFlight(p)
-  // Size finishes early. Position keeps easing after the box is already the size it will land at.
-  const es = easeFade(Math.min(1, p / SIZE_SETTLE))
   const scale = 1 + (FLIGHT_LIFT_SCALE - 1) * lifted
   const lerp = (a: number, b: number, k = e) => a + (b - a) * k
   // Carried and surplus opacity still uses the quicker curve. An extra box fades in across the first half of its
@@ -514,11 +507,10 @@ export function sampleCrossStep(step: CrossFlightStep, ms: number, lift: number)
   return {
     x: lerp(step.from.x, step.to.x),
     y: lerp(step.from.y, step.to.y),
-    w: lerp(step.from.w, step.to.w, es) * scale,
-    h: lerp(step.from.h, step.to.h, es) * scale,
-    rx: lerp(step.from.rx, step.to.rx, es) * scale,
-    // Colour stays the colour the box left with, then eases into the landing colour and is finished before it arrives.
-    color: mixColor(step.from.color, step.to.color, easeFade(Math.min(1, Math.max(0, (p - 0.12) / 0.58)))),
+    w: lerp(step.from.w, step.to.w) * scale,
+    h: lerp(step.from.h, step.to.h) * scale,
+    rx: lerp(step.from.rx, step.to.rx) * scale,
+    color: mixColor(step.from.color, step.to.color, e),
     opacity,
     angle: 0,
     lifted,
@@ -530,12 +522,14 @@ export function sampleCrossFlight(plan: CrossFlightPlan, ms: number): CrossFligh
 }
 
 function readBoxColor(el: Element): string {
+  // The attribute first. A map is thousands of rects, and getComputedStyle on each one forces a style pass per box,
+  // which froze the flight long enough that its clock was already finished on the next frame (#1511).
+  const attrFill = el instanceof SVGElement ? el.getAttribute('fill') : null
+  if (attrFill && attrFill !== 'none' && !attrFill.startsWith('url(') && !attrFill.startsWith('var(')) return attrFill
   const cs = getComputedStyle(el)
   // `fill` computes to black on an HTML box (it only means something on SVG): reading it painted every span box black (#1485).
   const fill = el instanceof SVGElement ? cs.fill : ''
   if (fill && fill !== 'none' && fill !== 'transparent' && fill !== 'rgba(0, 0, 0, 0)') return fill
-  const attrFill = el instanceof SVGElement ? el.getAttribute('fill') : null
-  if (attrFill && attrFill !== 'none' && !attrFill.startsWith('url(') && !attrFill.startsWith('var(')) return attrFill
   const bg = cs.backgroundColor
   if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') return bg
   const border = cs.borderColor
@@ -550,12 +544,15 @@ function boxOf(el: Element, vw: number, vh: number, live = false): ParticleBox |
   const r = el.getBoundingClientRect()
   if (r.width <= 0.5 || r.height <= 0.5) return null
   if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return null
-  const cs = getComputedStyle(el)
-  let op = Number(cs.opacity)
   // A landing box is read for where it will be and in what colour, not how far its own fade-in has got (#1485): a box measured
-  // at 40 % opacity would be landed dim and then jump to full.
-  if (live) op = 1
-  else if (Number.isFinite(op) && op <= 0.01) return null
+  // at 40 % opacity would be landed dim and then jump to full. Live reads skip getComputedStyle so a whole map does not
+  // force a style pass per box (#1511).
+  let op = 1
+  if (!live) {
+    const attr = el.getAttribute('opacity')
+    op = attr != null && attr !== '' ? Number(attr) : Number(getComputedStyle(el).opacity)
+    if (Number.isFinite(op) && op <= 0.01) return null
+  }
   const rxAttr = Number(el.getAttribute('rx'))
   const rx = Number.isFinite(rxAttr) && rxAttr > 0 ? rxAttr : Math.min(r.width, r.height) * 0.14
   const group = el.getAttribute('data-state') || el.getAttribute('data-group') || undefined

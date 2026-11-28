@@ -67,13 +67,14 @@ const HEADER_CSS = `
 .site-header .sh-mobile { display: none; }
 /* #1331: one segmented [📍 town | National] toggle in the header row, desktop and phone. */
 .site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid rgba(13,148,136,0.35); border-radius: 999px; overflow: hidden; background: #fff; }
-.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
 .site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid rgba(13,148,136,0.35); }
 .site-header .sh-ptoggle-btn[aria-pressed="true"] { background: ${TEAL_DARK}; color: #fff; }
 .site-header .sh-place-slot { display: flex; min-width: 0; max-width: 320px; }
 .site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 16em; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 .site-header .sh-ptoggle-btn:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: -4px; }
+@media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn { transition: none; } }
 .site-header .sh-ptoggle-btn[aria-pressed="true"]:focus-visible { outline-color: #fff; }
 .site-header .sh-ptoggle-btn:not([aria-pressed="true"]):hover { background: rgba(13,148,136,0.08); }
 @media (max-width: 379px) { .site-header .sh-ptoggle-text { max-width: 6.5em; } .site-header .sh-ptoggle-btn { padding: 0 8px; } }

@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import MapBox from './MapBox'
-import { useProgressiveCount } from './useProgressiveCount'
+import { useFlightProgressiveCount } from './useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from './MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, fetchTopo, meetingColor } from '../../lib/dotMatrix'
@@ -90,7 +90,7 @@ export default function StoryDotMap({ byState, scopeStateCode, scopeCity = null,
     staleTime: 1000 * 60 * 60,
   })
   const grid = useMemo(() => (topo ? nationalGrid(topo) : null), [topo])
-  const drawn = useProgressiveCount(grid?.dots.length ?? 0)
+  const drawn = useFlightProgressiveCount(grid?.dots.length ?? 0)
   // Per-dot left-to-right rank inside its state so hovering different parts of a state cycles across its passages (#1357).
   const dotMeta = useMemo(() => {
     if (!grid) return null

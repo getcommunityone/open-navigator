@@ -22,6 +22,8 @@ import { useTopicStories } from '../../hooks/useTopicStories'
 import { useStoryScope } from '../../hooks/useStoryScope'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useBoxFlight } from '../stance/BoxFlightProvider'
+import { HERO_PLACE_FLIGHT } from '../../hooks/usePlacePick'
+import { armFlightGrid } from '../stance/useProgressiveCount'
 import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
 import { storyStartHref } from '../../utils/storyNav'
@@ -53,7 +55,7 @@ function prehideHeroMap() {
   const el = document.querySelector(MAP_SEL)
   if (!el) return
   el.setAttribute('data-box-flight-prehide', '1')
-  window.setTimeout(() => el.removeAttribute('data-box-flight-prehide'), 3500)
+  window.setTimeout(() => el.removeAttribute('data-box-flight-prehide'), 8000)
 }
 
 /** A resting snapshot of the hero's boxes and the scroll it was taken at, so a later scroll only shifts it. */
@@ -194,9 +196,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     })
   }
   // A place change flies too (#1416): national -> state or city, state -> national, state -> state, and the city -> state
-  // fallbacks. The hero's resting boxes are remembered; the new place's data is prefetched where the pick starts here
-  // (the title's place control, a state tapped on the county map); the header's own toggle has no hook, so there the
-  // flight waits for the new map's boxes (the provider holds the old ones until they are drawn).
+  // fallbacks. The hero's resting boxes are remembered. The title's place control, a state tapped on the county map,
+  // and the header's place toggle (#1511) snapshot those boxes before the URL changes. Home is not remounted, so the
+  // snapshot is still here when the new map draws.
   const placeKey = `${stateCode ?? ''}|${stateCode ? (asked.city ?? '') : ''}`
   const heroSnap = useRef<HeroSnap | null>(null)
   const pendingFrom = useRef<ParticleBox[] | null>(null)
@@ -233,6 +235,18 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
       window.removeEventListener('resize', again)
     }
   }, [placeKey, story, reduced, boxFlight])
+  // The header toggle and a title pick fire this before navigate(). Snapshot now, while the old map is still painted.
+  useEffect(() => {
+    if (reduced) return
+    const onLeaving = () => {
+      armFlightGrid()
+      const resting = snapToViewport(heroSnap.current)
+      const now = resting.length > 0 ? resting : captureDomBoxes(document.querySelector(MAP_SEL))
+      pendingFrom.current = now.length > 0 ? now : null
+    }
+    window.addEventListener(HERO_PLACE_FLIGHT, onLeaving)
+    return () => window.removeEventListener(HERO_PLACE_FLIGHT, onLeaving)
+  }, [reduced])
   useLayoutEffect(() => {
     if (prevPlace.current === placeKey) return
     prevPlace.current = placeKey

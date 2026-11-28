@@ -5,7 +5,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
 import { DRILL_FROM_NATIONAL } from '../stance/drillState'
 import { useBoxFlight } from '../stance/BoxFlightProvider'
-import { useProgressiveCount } from '../stance/useProgressiveCount'
+import { useFlightProgressiveCount } from '../stance/useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
@@ -322,7 +322,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   }, [topo, zoomFips])
 
   // The boxes mount a slice per frame, not all in one task (#1458).
-  const drawn = useProgressiveCount(grid ? (grid.zoomed ? 0 : (grid.dots.length)) : 0)
+  const drawn = useFlightProgressiveCount(grid ? (grid.zoomed ? 0 : (grid.dots.length)) : 0)
   const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
   const boxes = useMemo<Box[] | null>(() => {
     if (!grid) return null
