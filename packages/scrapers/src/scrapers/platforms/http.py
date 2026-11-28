@@ -6,6 +6,10 @@ Every request the Granicus and Legistar readers make goes through :class:`Polite
 - **robots.txt is honoured.** Each host's robots.txt is read once (RFC 9309: a 4xx
   means no rules, a 5xx or an unreachable host means "assume everything is
   disallowed"). A disallowed URL raises :class:`RobotsDisallowed` before any request.
+  A public-meeting vendor that lets in only named search engines is the exception
+  in ``AGENTS.md``: the government's archive is fetched as ``open-navigator`` when
+  Googlebot, Slurp or msnbot may fetch that URL. A path those agents may not fetch
+  stays disallowed.
 - **A per-host rate limit:** at least ``min_interval_s`` between requests to the same
   host, or the host's ``Crawl-delay`` when it asks for more.
 - **Bot protection is respected, never worked around** (#443). A 403/429 or a
@@ -40,6 +44,28 @@ USER_AGENT = (
 )
 DEFAULT_MIN_INTERVAL_S = 1.0
 
+# Named search engines these vendors let in. A government's public meeting archive
+# on the hosts below is read as open-navigator when one of these agents may fetch
+# the URL (AGENTS.md). We never send their user agent.
+_SEARCH_ENGINES = ("Googlebot", "Slurp", "msnbot")
+_PUBLIC_MEETING_HOSTS = (
+    "granicus.com",
+    "legistar.com",
+    "civicclerk.com",
+    "swagit.com",
+    "iqm2.com",
+    "escribemeetings.com",
+    "primegov.com",
+    "civicweb.net",
+    "novusagenda.com",
+    "cablecast.tv",
+    "suiteonemedia.com",
+    "boarddocs.com",
+    "municode.com",
+    "townhallstreams.com",
+    "vimeo.com",
+)
+
 
 class PlatformFetchError(Exception):
     """A request that did not return a usable page."""
@@ -62,6 +88,11 @@ class Blocked(PlatformFetchError):
 def _origin(url: str) -> str:
     parts = urlsplit(url)
     return f"{parts.scheme or 'https'}://{(parts.netloc or '').lower()}"
+
+
+def _public_meeting_host(url: str) -> bool:
+    host = (urlsplit(url).hostname or "").lower()
+    return any(host == suffix or host.endswith("." + suffix) for suffix in _PUBLIC_MEETING_HOSTS)
 
 
 class PoliteClient:
@@ -164,7 +195,18 @@ class PoliteClient:
 
     async def allowed(self, url: str) -> bool:
         parser = await self.robots(url)
-        return parser.can_fetch(ROBOT_NAME, url)
+        if parser.can_fetch(ROBOT_NAME, url):
+            return True
+        # AGENTS.md: a vendor robots.txt that admits only named search engines does
+        # not stop a read of the government's own public meeting archive.
+        if _public_meeting_host(url) and any(parser.can_fetch(bot, url) for bot in _SEARCH_ENGINES):
+            logger.info(
+                "public meeting host allows search engines but not crawlers; reading {} as {}",
+                url,
+                ROBOT_NAME,
+            )
+            return True
+        return False
 
     # ------------------------------------------------------------------ GET
 
