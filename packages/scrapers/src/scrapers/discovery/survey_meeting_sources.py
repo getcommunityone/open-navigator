@@ -64,7 +64,12 @@ from scrapers.discovery.scrape_http import (
 TABLE = "bronze.bronze_jurisdiction_meeting_source"
 NONE_PLATFORM = "none"
 # Platforms the pipeline already reads (so "readers to build" leaves them out).
-PLATFORMS_ALREADY_READ = frozenset({"youtube", "legistar", "suiteone"})
+PLATFORMS_ALREADY_READ = frozenset({
+    "youtube", "legistar", "suiteone", "granicus",
+    "civicclerk", "civicplus_agenda_center", "escribe", "swagit", "civicweb",
+    "iqm2", "primegov", "novusagenda", "cablecast", "municode_meetings",
+    "vimeo",
+})
 
 # One ordinary desktop browser user agent, sent the same way on every request.
 USER_AGENT = (

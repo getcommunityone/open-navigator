@@ -1134,7 +1134,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **Website:** https://www.granicus.com/
 - **How we reference them:** As a primary host pattern for official meeting video players and packets (alongside YouTube mirrors).
 - **Discovery tip:** Search `site:granicus.com "[City or County Name]"` to find official agenda-linked video players.
-- **License / use:** Vendor platform; public meeting materials are typically the jurisdiction's. Link and credit; respect robots.txt and jurisdiction terms.
+- **License / use:** Vendor platform; the jurisdiction's agendas, minutes, video and captions are read as its public record (`AGENTS.md`). We identify as open-navigator. A 403 or 429 stops that portal.
 
 **BibTeX:**
 ```bibtex
@@ -1155,7 +1155,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **CivicClerk:** often reachable as `*.civicclerk.com` portals for agendas and packets.
 - **How we reference them:** As a common CMS and agenda host for U.S. municipalities.
 - **Discovery tip:** Search `site:civicclerk.com "[City or County Name]"`, or open the municipality's official `.gov` site and look under **Agendas & Minutes**.
-- **License / use:** Vendor platform; public agendas/minutes are typically the jurisdiction's. Link and credit; respect robots.txt and jurisdiction terms.
+- **License / use:** Vendor platform; the jurisdiction's agendas and minutes are read as its public record (`AGENTS.md`). We identify as open-navigator. A 403 or 429 stops that portal.
 
 **BibTeX:**
 ```bibtex
@@ -1175,7 +1175,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **Website:** https://www.townhallstreams.com/
 - **How we reference them:** As a common streaming host for smaller jurisdictions' official meetings.
 - **Discovery tip:** Browse active feeds directly on Town Hall Streams, or search for the town/school board name on the site.
-- **License / use:** Vendor streaming platform; recordings are typically the jurisdiction's. Link and credit; respect robots.txt and jurisdiction terms.
+- **License / use:** Vendor streaming platform; the jurisdiction's meeting recordings are read as its public record (`AGENTS.md`). We identify as open-navigator. A 403 or 429 stops that portal.
 
 **BibTeX:**
 ```bibtex

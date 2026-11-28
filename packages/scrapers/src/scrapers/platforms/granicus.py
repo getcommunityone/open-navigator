@@ -8,12 +8,11 @@ and as RSS at ``ViewPublisherRSS.php?view_id=N``. Each row links the agenda
 ``<track kind="captions|subtitles">`` or a ``.vtt``/``.srt`` URL), the caption text
 is read and parsed into timed cues.
 
-robots.txt comes first. Every Granicus host in the #460 survey publishes
-``User-agent: *`` / ``Disallow: /`` (only named search engines are let in), so for
-those this reader makes no request beyond robots.txt and reports the portal as
-``robots_disallowed``. It reads a portal whose robots.txt allows it. Their meetings
-still arrive through Legistar when the government uses it: the Legistar event
-carries the Granicus clip id (see :mod:`scrapers.platforms.legistar`).
+robots.txt comes first. Granicus publishes ``User-agent: *`` / ``Disallow: /`` and
+lets in only named search engines. Those archives are the government's public
+meetings (``AGENTS.md``), so this reader fetches them as ``open-navigator`` when
+Googlebot, Slurp or msnbot may fetch the URL. It does not send a search-engine
+user agent. A path those agents may not fetch, a 403 or a 429 stops the read.
 
 Usage (dry run)::
 

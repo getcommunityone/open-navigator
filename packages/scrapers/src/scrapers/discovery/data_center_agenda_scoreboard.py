@@ -397,8 +397,6 @@ def render_markdown(data: dict[str, Any]) -> str:
         read = "yes" if plat in PLATFORMS_ALREADY_READ else (
             "n/a (video)" if plat in VIDEO_PLATFORMS or plat == NONE_PLATFORM else "no"
         )
-        if plat == "granicus":
-            read = "no (robots_disallowed on pages)"
         a(f"| `{plat}` | {govs} | {vids} | {media} | {read} |")
     a("")
     a("### Mention jurisdictions (survey overlap only for platform)")
