@@ -5,7 +5,7 @@ title: "feat(api): fall back Who spoke up to caption clear_for/against"
 author: jcbowyer
 reviewed_at: 2026-11-28
 reviewer: github-actions
-head_sha: d89cfa36307b4a6ba901906f3c27aa2ec85a6384
+head_sha: dc7fb6185cd1768e66c0ab019ace20f803d70e42
 verdict: approve
 ---
 
@@ -20,13 +20,14 @@ Automated review (#648) for PR #1508 on `feat/1500-caption-for-against`. Heurist
 
 - `api/routes/data_centers.py`
 - `api/tests/test_positions_caption_shape.py`
+- `pull_requests/pr-1508-review.md`
 - `web_app/src/api/dataCenters.ts`
 - `web_app/src/utils/dataStory.ts`
 - `web_docs/docs/development/data-center-comment-level.md`
 
 ## CI Status
 
-See the PR checks on `d89cfa36307b`.
+See the PR checks on `dc7fb6185cd1`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
