@@ -5,7 +5,7 @@ title: "fix(privacy): shorten private names and mask addresses in served meeting
 author: jcbowyer
 reviewed_at: 2026-11-28
 reviewer: github-actions
-head_sha: ae2801e3c6a7c1d5b45541b7273e2c5a6e4f7b32
+head_sha: 7076552d9bd7d60a80cddb63ccc0baf5ed51f478
 verdict: approve
 ---
 
@@ -48,6 +48,7 @@ Automated review (#648) for PR #1492 on `fix/1468-redact-excerpt-names`. Heurist
 - `packages/core-lib/src/core_lib/privacy/given_names.py`
 - `packages/core-lib/src/core_lib/privacy/names.py`
 - `packages/core-lib/tests/test_privacy_names.py`
+- `pull_requests/pr-1492-review.md`
 - `tests/test_api_data_center_job_claims.py`
 - `tests/test_privacy_redaction_api.py`
 - `web_docs/docs/development/privacy-and-data-ethics.md`
@@ -55,7 +56,7 @@ Automated review (#648) for PR #1492 on `fix/1468-redact-excerpt-names`. Heurist
 
 ## CI Status
 
-See the PR checks on `ae2801e3c6a7`.
+See the PR checks on `7076552d9bd7`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
