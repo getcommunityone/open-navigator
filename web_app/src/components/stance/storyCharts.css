@@ -263,9 +263,9 @@
   margin: 6px 0 2px;
 }
 .oc-box-sq {
-  width: 8px;
-  height: 8px;
-  border-radius: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
   background: var(--violet);
   display: block;
 }

@@ -23,10 +23,18 @@ const pbox = (x: number, y: number, color = '#0f766e', group?: string, w = 10): 
 describe('boxFlight (#1400)', () => {
   it('downsamples deterministically when exceeding maxParticles', () => {
     const many = Array.from({ length: 600 }, (_, i) => pbox(i, i))
-    const sampled = sampleBoxes(many, MAX_PARTICLES)
-    expect(sampled).toHaveLength(MAX_PARTICLES)
+    const sampled = sampleBoxes(many, 360)
+    expect(sampled).toHaveLength(360)
     expect(sampled[0]!.x).toBe(0)
     expect(sampled[sampled.length - 1]!.x).toBeGreaterThan(590)
+  })
+
+  it('carries a full state map, so equal counts do not add or remove boxes', () => {
+    expect(MAX_PARTICLES).toBeGreaterThanOrEqual(4188)
+    const many = Array.from({ length: 2240 }, (_, i) => pbox(i % 70, Math.floor(i / 70), '#111', `S${i % 50}`))
+    const plan = planCrossFlight(many, many.map((b) => ({ ...b, x: b.x + 4 })))
+    expect(plan.steps.filter((s) => s.kind === 'carry')).toHaveLength(2240)
+    expect(plan.steps.filter((s) => s.kind === 'spawn' || s.kind === 'fade')).toHaveLength(0)
   })
 
   it('starts at from pose and lands every destination box cleanly with angle=0', () => {
@@ -112,14 +120,44 @@ describe('boxFlight (#1400)', () => {
     expect(plan.total).toBeLessThanOrEqual(950)
   })
 
-  it('extra destination boxes fade in where they land, surplus source boxes fade out where they stand', () => {
-    const plan = planCrossFlight([pbox(0, 0)], [pbox(200, 200), pbox(220, 200)])
+  it('extra boxes split from a source box and travel; surplus boxes fly into the landing', () => {
+    const plan = planCrossFlight([pbox(0, 0, '#111', 'A', 10)], [pbox(200, 200, '#111', 'A', 10), pbox(220, 200, '#111', 'A', 16)])
+    const carry = plan.steps.find((s) => s.kind === 'carry')!
     const spawn = plan.steps.find((s) => s.kind === 'spawn')!
-    expect([spawn.from.x, spawn.from.y]).toEqual([spawn.to.x, spawn.to.y])
+    expect(spawn.from.x).toBe(0)
+    expect(spawn.from.y).toBe(0)
     expect(spawn.from.opacity).toBe(0)
+    expect(spawn.from.w).toBe(10)
+    expect(spawn.to).toMatchObject({ x: 220, y: 200, w: 16 })
+    expect(spawn.duration).toBe(carry.duration)
+    expect([spawn.to.x, spawn.to.y]).not.toEqual([spawn.from.x, spawn.from.y])
+
     const out = planCrossFlight([pbox(0, 0), pbox(40, 0)], [pbox(200, 200)])
     const fade = out.steps.find((s) => s.kind === 'fade')!
-    expect([fade.from.x, fade.from.y]).toEqual([fade.to.x, fade.to.y])
+    expect(fade.from).toMatchObject({ x: 40, y: 0 })
+    expect(fade.to).toMatchObject({ x: 200, y: 200, opacity: 0 })
+    const joining = sampleCrossStep(fade, fade.delay + fade.duration * 0.3, out.lift)
+    expect(joining.opacity).toBe(1)
+    expect(joining.x).toBeGreaterThan(40)
+    expect(joining.x).toBeLessThan(200)
+  })
+
+  it('keeps colour when the two screens do not share a group', () => {
+    const from = [pbox(0, 0, '#0f766e', 'named'), pbox(30, 0, '#b45309', 'mission')]
+    const to = [pbox(400, 200, '#b45309', 'bills'), pbox(20, 200, '#0f766e', 'meetings')]
+    const carries = planCrossFlight(from, to).steps.filter((s) => s.kind === 'carry')
+    expect(carries.find((s) => s.to.x === 20)!.from).toMatchObject({ x: 0, color: '#0f766e' })
+    expect(carries.find((s) => s.to.x === 400)!.from).toMatchObject({ x: 30, color: '#b45309' })
+  })
+
+  it('is already its final size well before it lands', () => {
+    const plan = planCrossFlight([pbox(0, 0, '#111', 'A', 8)], [pbox(200, 0, '#111', 'A', 20)])
+    const s = plan.steps[0]!
+    const late = sampleCrossStep(s, s.delay + s.duration * 0.8, plan.lift)
+    expect(late.w).toBeCloseTo(20, 1)
+    expect(late.h).toBeCloseTo(20, 1)
+    expect(late.x).toBeGreaterThan(0)
+    expect(late.x).toBeLessThan(200)
   })
 
   it('retargetPlan re-reads the live element rect so the flight lands on it', () => {

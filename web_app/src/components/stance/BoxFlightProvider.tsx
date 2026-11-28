@@ -7,7 +7,7 @@ import {
   retargetPlan,
   sampleCrossFlight,
   LANDING_FADE_MS,
-  MAX_MEASURED,
+  MAX_PARTICLES,
   type CrossFlightPlan,
   type ParticleBox,
 } from './boxFlightBridge'
@@ -175,6 +175,7 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
     let stableSince = 0
     // After the flight has landed: the canvas fades out while the DOM boxes fade in, on the same rects.
     let fadeAt = 0
+    let landedSig = ''
     const t0 = performance.now()
 
     const syncSize = () => {
@@ -293,7 +294,7 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
           settled = now - stableSince >= SETTLE_MS && (document.fonts?.status ?? 'loaded') !== 'loading'
           if (!settled && now - t0 > SETTLE_GIVE_UP_MS) settled = true
         }
-        const to = settled && target ? captureDomBoxes(target, MAX_MEASURED, true) : []
+        const to = settled && target ? captureDomBoxes(target, MAX_PARTICLES, true) : []
         if (target && to.length > 0) {
           hiddenTarget = target
           target.setAttribute('data-box-flight-hide', '1')
@@ -335,8 +336,14 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
       }
 
       const elapsed = now - startedAt
-      // Landing poses follow the live DOM boxes, so whatever moved since the plan was made, the flight ends on them.
-      retargetPlan(plan)
+      // Landing poses follow the live DOM boxes. A full map is thousands of rects, so re-read them when the layout
+      // fingerprint changes, and always on the frame the flight lands. (Named apart from the settle fingerprint above:
+      // a const with the same name shadows it for this whole function and throws before the first frame.)
+      const layoutSig = hiddenTarget ? layoutSignature(hiddenTarget) : ''
+      if (layoutSig !== landedSig || elapsed >= plan.total) {
+        landedSig = layoutSig
+        retargetPlan(plan)
+      }
       if (elapsed >= plan.total) {
         const probe = (window as unknown as { __boxFlightProbe?: boolean }).__boxFlightProbe
         const final = sampleCrossFlight(plan, plan.total)
