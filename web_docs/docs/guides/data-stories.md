@@ -198,10 +198,13 @@ confusing."):
 | Decisions (`decided`) | Decisions whose record mentions the topic, split into **Decisions on [topic]** and **Mentioned in passing** (see "Decisions: on the topic or in passing" below), each linking its meeting and its page, with **See all**. | None in scope. |
 | Recap (`recap`) | The scope's counts and small text links on (every decision, Browse topics, all stories); Next becomes **Done**. | Never. |
 
-A screen left out is not a step, a segment or a Next target, and the Overview says which ones and why ("Not in this story
-for Ohio: decisions (none on record)."). While a screen's data loads it stays and says so; a failed request says it could
-not be loaded. The single "unit matrix by who spoke" is not drawn for topics: the topic endpoints serve the AI reading as
-counts per scope, not one record per meeting.
+A screen left out is not a step, a segment or a Next target. That includes Coming up, Nonprofits and What happened when
+nothing is on record, and any screen whose only populated category is the clear outcome (all green). The Overview does
+not list them. They are on the story quality report, `/data-explorer/story-quality` (`?story=`, `?state=`, `?city=`),
+one row per screen that was left out and why. When nothing was left out, the report says so and does not draw a row per
+screen. While a screen's data loads it stays and says so; a failed request says it could not be loaded. The single
+"unit matrix by who spoke" is not drawn for topics: the topic endpoints serve the AI reading as counts per scope, not
+one record per meeting.
 
 **Title controls** (owner, 27 Nov 2026): the place word in the title is the place control, and the topic is a control
 that lists every live story (the Data Center Story and each topic story, never a coming-soon topic), the same list on
@@ -363,7 +366,7 @@ A figure with no data behind it is never shown as zero:
 - When no decision in scope recorded a tally, both vote figures read **not recorded**, with "Votes were not recorded for these decisions."
 - When no public comment on a data center item is on record for the place, the three speaker figures read **not recorded**, with "No public comment on a data center item is on record for these meetings."
 - A real zero beside real counts stays zero (nobody spoke for, eleven spoke against).
-- Until the table behind these figures has been built in the database, the story screen is one quiet line, "Who spoke for and against is not loaded yet."; the `/stories` detail omits the block entirely so the care-first hook and Start stay in view (#962).
+- Until the table behind these figures has been built in the database, the Who spoke up screen is left out of the story and listed on the story quality report; the `/stories` detail omits the block entirely so the care-first hook and Start stay in view (#962, #1509).
 
 The figures come from `GET /api/data-centers/positions?state=&city=&limit=`, which sums the dbt mart `data_center_meeting_position` for the place and returns a few of the speakers' own words on each side from `data_center_public_comment`. The block is `web_app/src/components/stance/PositionsBlock.tsx`; its figures, caption and "not recorded" rules are `positionFigures` and `positionsCaption` in `web_app/src/utils/dataStory.ts`, with tests.
 
@@ -389,7 +392,7 @@ The buttons and the list are `web_app/src/components/stance/KpiDrill.tsx` (`Dril
 
 ## The Data Center Story
 
-Up to eleven screens, in this order (a chart screen with nothing on record for the place is left out, so "N of M" counts only the screens shown). Each has a short word as its header (never a number), and each progress segment in the top bar is named after its screen ("3 of 11: Sites"). The id is what `?screen=` carries. The story opens on the record, not on the question (#950).
+The screens below, in this order. A screen with nothing on record for the place is left out, and so is one that is all one clear outcome (every site operating, every counted speaker for it, or a chain where what followed was only the public supporting it, a body advancing it, or a bill enacted). "N of M" counts only the screens shown. A table that is not loaded yet is left out the same way, and listed on the story quality report rather than shown as a quiet full screen. Each screen has a short word as its header (never a number), and each progress segment in the top bar is named after its screen ("3 of 11: Sites"). The id is what `?screen=` carries. The story opens on the record, not on the question (#950).
 
 | Screen | Word | Id | What it shows |
 | --- | --- | --- | --- |
@@ -402,7 +405,7 @@ Up to eleven screens, in this order (a chart screen with nothing on record for t
 | What is raised | Concerns | `concerns` | A dumbbell ([#1209](https://github.com/getcommunityone/open-navigator/issues/1209)): in a state or city, one row per concern, hollow dot = its share of national concern mentions, filled dot = its share of the place's, the difference in percentage points on the right (a fall in the warning colour), sorted **By [place]**, **By difference** or **Nationally**. Nationally there is one dot per concern, its share of all mentions: the records count objections per area, not per concern, so there is no second value to compare. Concerns with fewer than 2 mentions in the place are left out and the note names them. **Show data table** lists every row |
 | When it comes up | Meetings | `meetings` | Meeting passages by year (one dot per passage). Hovering or focusing a dot previews the recording's thumbnail, title, place and date; clicking it (or Enter / Space) plays the recording in a dialog from the quoted moment. Nothing loads from YouTube before the hover, and the player exists only while the dialog is open: Escape, Close or a click outside removes it and returns focus to the dot ([#972](https://github.com/getcommunityone/open-navigator/issues/972)) |
 | What is on the agenda | Agendas | `agendas` | Agendas for upcoming and past meetings |
-| What was decided | Decisions | `decisions` | Decisions on data center items, debated or taken up without debate (one dot per decision, titled with its outcome as recorded); a debated one links to its page, one without debate to the meeting recording. "Not loaded yet" when the table isn't in the database ([#933](https://github.com/getcommunityone/open-navigator/issues/933)) |
+| What was decided | Decisions | `decisions` | Decisions on data center items, debated or taken up without debate (one dot per decision, titled with its outcome as recorded); a debated one links to its page, one without debate to the meeting recording. When the table isn't in the database, the screen is left out and listed on the story quality report ([#933](https://github.com/getcommunityone/open-navigator/issues/933), [#1509](https://github.com/getcommunityone/open-navigator/issues/1509)) |
 | Where people gather | Gatherings | `gatherings` | Company-hosted meetings by kind |
 | Your answer | Your answer | `verdict` | After the record: the topic question, how readers answered, then the challenge |
 

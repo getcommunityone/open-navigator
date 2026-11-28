@@ -15,9 +15,25 @@ describe('planTopicScreens (#1224)', () => {
       "Not in this story for Ohio: who spoke (the public's position isn't on record yet); votes by local bodies (none in the meetings read); decisions (none on record).",
     )
   })
-  it('always keeps Coming up (#1302): an empty scope says so on the screen', () => {
-    // A stray availability for the screen is ignored: it is never dropped.
-    expect(planTopicScreens({ upcoming: 'empty' }).screens.map((s) => s.id)).toContain('upcoming')
+  it('drops Coming up, Nonprofits and What happened when they are empty, and an all-green screen the same way (#1509)', () => {
+    const { screens, dropped } = planTopicScreens({
+      upcoming: 'empty',
+      nonprofits: 'empty',
+      outcomes: 'empty',
+      positions: 'uniform',
+      bills: 'uniform',
+    })
+    expect(screens.map((s) => s.id)).not.toContain('upcoming')
+    expect(screens.map((s) => s.id)).not.toContain('nonprofits')
+    expect(screens.map((s) => s.id)).not.toContain('outcomes')
+    expect(dropped.map((d) => [d.id, d.kind])).toEqual([
+      ['upcoming', 'missing'],
+      ['nonprofits', 'missing'],
+      ['outcomes', 'missing'],
+      ['positions', 'uniform'],
+      ['bills', 'uniform'],
+    ])
+    expect(dropped.find((d) => d.id === 'positions')?.why).toContain('all green')
   })
   it('says nothing when no screen dropped', () => {
     expect(droppedNote([], 'National')).toBeNull()

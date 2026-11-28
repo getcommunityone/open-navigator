@@ -5,6 +5,7 @@ import {
   DATA_EXPLORER_MAP_BASE,
   DATA_EXPLORER_MATRIX,
   DATA_EXPLORER_SCORECARD,
+  DATA_EXPLORER_STORY_QUALITY,
 } from '../utils/dataExplorerPaths'
 
 function tabCls({ isActive }: { isActive: boolean }) {
@@ -60,6 +61,13 @@ export default function DataExplorerLayout() {
               className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
             >
               Data quality
+            </NavLink>
+            <NavLink
+              to={DATA_EXPLORER_STORY_QUALITY}
+              end
+              className={({ isActive }) => `${tabCls({ isActive })} shrink-0 whitespace-nowrap`}
+            >
+              Story quality
             </NavLink>
           </nav>
           {(onScorecard || onJurisdictionQuality) && (

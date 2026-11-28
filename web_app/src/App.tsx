@@ -33,6 +33,7 @@ import Services from './pages/Services'
 import Developers from './pages/Developers'
 import Support from './pages/Support'
 import JurisdictionMappingQualityPage from './pages/JurisdictionMappingQualityPage'
+import StoryQualityPage from './pages/StoryQualityPage'
 import LighthouseReportPage from './pages/LighthouseReportPage'
 import BatchJobStatusPage from './pages/BatchJobStatusPage'
 import BatchFailureReasonsPage from './pages/BatchFailureReasonsPage'
@@ -293,6 +294,7 @@ function App() {
             }
           />
           <Route path="jurisdiction-quality" element={<JurisdictionMappingQualityPage />} />
+          <Route path="story-quality" element={<StoryQualityPage />} />
           {/* Lighthouse report + batch jobs moved to the Admin area; keep old URLs working. */}
           <Route path="lighthouse-report" element={<Navigate to="/admin/lighthouse-report" replace />} />
           <Route path="batch-jobs" element={<Navigate to="/admin/batch-jobs" replace />} />
