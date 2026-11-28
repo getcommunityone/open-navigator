@@ -6,10 +6,14 @@
  * Bezier arcs with subtle mid-flight tilt, cross-fade colour/size, and reassemble into the destination page's
  * or screen's `[data-box]` layout.
  */
-import { easeOutCubic, mixColor } from './boxMorph'
+import { easeOutCubic, mixColor, parseColor } from './boxMorph'
 
-export const MAX_PARTICLES = 360
-/** The most `[data-box]` elements a capture measures (see `captureDomBoxes`). */
+/**
+ * A state map is 2,240 boxes and a zoomed one is 4,188. The flight carries every one of them. Sampling the cloud down
+ * and handing the rest back at the landing made boxes appear or disappear at the end of the move.
+ */
+export const MAX_PARTICLES = 4500
+/** The most `[data-box]` elements a capture measures when the caller does not raise the cap (see `captureDomBoxes`). */
 export const MAX_MEASURED = 1000
 export const FLIGHT_LIFT_SCALE = 1.32
 
@@ -137,8 +141,13 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (t:
 
 /** vizjb12's `--ease-in-out`. */
 export const easeFlight = cubicBezier(0.7, 0, 0.2, 1)
-/** vizjb12's `--ease-out`, for opacity. */
+/** vizjb12's `--ease-out`, for opacity and for size (size must finish before the box lands). */
 export const easeFade = cubicBezier(0.2, 0, 0, 1)
+/**
+ * Width and height reach the destination by this fraction of a step. The rest of the move is position only, so a box
+ * does not grow or shrink as it arrives.
+ */
+const SIZE_SETTLE = 0.62
 
 const pose = (b: ParticleBox): CrossFlightPose => ({
   x: b.x,
@@ -247,15 +256,60 @@ export function planCrossFlight(
       usedFrom.add(f[i]!)
     }
   })
-  // Leftovers across groups (a destination group the source never had, e.g. grey cells): nearest unused source box.
+  // A colour, coarse enough that the same swatch matches after the browser turns a hex into rgb().
+  const colorKey = (c: string): string => {
+    const p = parseColor(c)
+    if (!p) return ''
+    const q = (n: number) => Math.round(n / 28)
+    return `${q(p[0])}|${q(p[1])}|${q(p[2])}`
+  }
+  const colorDist = (a: string, b: string): number => {
+    const ca = parseColor(a)
+    const cb = parseColor(b)
+    if (!ca || !cb) return 1e9
+    return (ca[0]! - cb[0]!) ** 2 + (ca[1]! - cb[1]!) ** 2 + (ca[2]! - cb[2]!) ** 2
+  }
+  // Screens that do not share a group (Nonprofits → What happened) still keep colour. Leftover boxes of one colour
+  // pair in reading order, so that colour travels as one flock instead of every box turning into a different one.
+  const fromByColor = new Map<string, number[]>()
+  const toByColor = new Map<string, number[]>()
+  from.forEach((b, i) => {
+    if (usedFrom.has(i)) return
+    const k = colorKey(b.color)
+    const l = fromByColor.get(k)
+    if (l) l.push(i)
+    else fromByColor.set(k, [i])
+  })
+  to.forEach((b, j) => {
+    if (pairedFrom[j]! >= 0) return
+    const k = colorKey(b.color)
+    const l = toByColor.get(k)
+    if (l) l.push(j)
+    else toByColor.set(k, [j])
+  })
+  toByColor.forEach((tIdx, key) => {
+    const fIdx = fromByColor.get(key)
+    if (!fIdx?.length) return
+    const f = readOrder(from, fIdx)
+    const t = readOrder(to, tIdx)
+    for (let i = 0; i < Math.min(f.length, t.length); i++) {
+      if (usedFrom.has(f[i]!)) continue
+      pairedFrom[t[i]!] = f[i]!
+      usedFrom.add(f[i]!)
+    }
+  })
+  // What is still left: the closest colour, and among those the nearest box.
   for (let j = 0; j < to.length; j++) {
     if (pairedFrom[j]! >= 0 || usedFrom.size >= from.length) continue
     let best = -1
+    let bestC = Infinity
     let bestD = Infinity
     for (let i = 0; i < from.length; i++) {
       if (usedFrom.has(i)) continue
+      const c = colorDist(from[i]!.color, to[j]!.color)
       const d = (from[i]!.x - to[j]!.x) ** 2 + (from[i]!.y - to[j]!.y) ** 2
-      if (d < bestD) {
+      if (c < bestC - 8 || (c <= bestC + 8 && d < bestD)) {
+        bestC = c
         bestD = d
         best = i
       }
@@ -270,6 +324,28 @@ export function planCrossFlight(
   const order = readOrder(to, to.map((_, i) => i))
   const rank = new Array<number>(to.length).fill(0)
   order.forEach((j, r) => (rank[j] = to.length > 1 ? r / (to.length - 1) : 0))
+
+  // An extra destination box is born from a source box that is already flying (same group first), not at the slot it
+  // will land in. Growing a new box in at that slot read as a larger box being added at the end of the move.
+  const nearestSource = (dest: ParticleBox): ParticleBox | null => {
+    if (!from.length) return null
+    const key = dest.group ?? ''
+    const want = colorKey(dest.color)
+    let best = -1
+    let bestScore = Infinity
+    for (let i = 0; i < from.length; i++) {
+      const d = (from[i]!.x - dest.x) ** 2 + (from[i]!.y - dest.y) ** 2
+      const sameGroup = key !== '' && (from[i]!.group ?? '') === key && usedFrom.has(i)
+      const sameColor = want !== '' && colorKey(from[i]!.color) === want && usedFrom.has(i)
+      const rank = sameGroup ? 0 : sameColor ? 1 : 2
+      const score = rank * 1e12 + d
+      if (score < bestScore) {
+        bestScore = score
+        best = i
+      }
+    }
+    return best >= 0 ? from[best]! : null
+  }
 
   to.forEach((t, j) => {
     const end = pose(t)
@@ -289,35 +365,65 @@ export function planCrossFlight(
         toEl: t.el,
       })
     } else {
-      // More boxes here than there: the extra ones fade in where they belong, a little after the rest have started to move.
+      const born = nearestSource(t)
+      const start = born ? pose(born) : end
       steps.push({
         kind: 'spawn',
-        from: { ...end, opacity: 0, w: end.w * 0.6, h: end.h * 0.6 },
+        from: { ...start, opacity: 0 },
         to: end,
         cx: 0,
         cy: 0,
         angleMax: 0,
-        delay: delay + flightMs * 0.25,
-        duration: flightMs * 0.6,
+        delay,
+        duration: flightMs,
         lifts: false,
         toEl: t.el,
       })
     }
   })
 
-  // Fewer boxes here than there: the surplus fade out where they stand.
+  // Fewer boxes at the destination. A surplus box flies into a landing of its own colour and fades as it joins
+  // that flock, so the colour stays connected instead of boxes vanishing where they stood. A colour the destination
+  // does not have fades in place.
   from.forEach((f, i) => {
     if (usedFrom.has(i)) return
     const start = pose(f)
+    const key = colorKey(f.color)
+    let destJ = -1
+    let best = Infinity
+    for (let j = 0; j < to.length; j++) {
+      if (pairedFrom[j]! < 0) continue
+      if (key && colorKey(to[j]!.color) !== key) continue
+      const d = (f.x - to[j]!.x) ** 2 + (f.y - to[j]!.y) ** 2
+      if (d < best) {
+        best = d
+        destJ = j
+      }
+    }
+    if (destJ < 0) {
+      steps.push({
+        kind: 'fade',
+        from: start,
+        to: { ...start, opacity: 0 },
+        cx: 0,
+        cy: 0,
+        angleMax: 0,
+        delay: lift,
+        duration: flightMs * 0.4,
+        lifts: false,
+      })
+      return
+    }
+    const end = pose(to[destJ]!)
     steps.push({
       kind: 'fade',
       from: start,
-      to: { ...start, opacity: 0 },
+      to: { ...end, opacity: 0 },
       cx: 0,
       cy: 0,
       angleMax: 0,
-      delay: lift,
-      duration: flightMs * 0.5,
+      delay: lift + rank[destJ]! * staggerMs,
+      duration: flightMs * 0.92,
       lifts: false,
     })
   })
@@ -392,19 +498,27 @@ export function sampleCrossStep(step: CrossFlightStep, ms: number, lift: number)
   const up = step.lifts && lift > 0 ? easeOutCubic(Math.min(1, Math.max(0, ms / lift))) : 0
   const lifted = up * (1 - p)
   const e = easeFlight(p)
+  // Size finishes early. Position keeps easing after the box is already the size it will land at.
+  const es = easeFade(Math.min(1, p / SIZE_SETTLE))
   const scale = 1 + (FLIGHT_LIFT_SCALE - 1) * lifted
-  const lerp = (a: number, b: number) => a + (b - a) * e
-  // Opacity runs on its own, quicker curve (vizjb12: 240 ms against 600 ms for the move).
-  const eo = easeFade(Math.min(1, p / 0.45))
-  const opacity = step.from.opacity + (step.to.opacity - step.from.opacity) * eo
+  const lerp = (a: number, b: number, k = e) => a + (b - a) * k
+  // Carried and surplus opacity still uses the quicker curve. An extra box fades in across the first half of its
+  // travel, so it is fully there before it arrives rather than appearing at the landing spot.
+  const opacity =
+    step.kind === 'spawn'
+      ? step.to.opacity * Math.min(1, p / 0.55)
+      : step.kind === 'fade'
+        ? step.from.opacity * (1 - easeFade(Math.min(1, Math.max(0, (p - 0.5) / 0.35))))
+        : step.from.opacity + (step.to.opacity - step.from.opacity) * easeFade(Math.min(1, p / 0.45))
 
   return {
     x: lerp(step.from.x, step.to.x),
     y: lerp(step.from.y, step.to.y),
-    w: lerp(step.from.w, step.to.w) * scale,
-    h: lerp(step.from.h, step.to.h) * scale,
-    rx: lerp(step.from.rx, step.to.rx) * scale,
-    color: mixColor(step.from.color, step.to.color, e),
+    w: lerp(step.from.w, step.to.w, es) * scale,
+    h: lerp(step.from.h, step.to.h, es) * scale,
+    rx: lerp(step.from.rx, step.to.rx, es) * scale,
+    // Colour stays the colour the box left with, then eases into the landing colour and is finished before it arrives.
+    color: mixColor(step.from.color, step.to.color, easeFade(Math.min(1, Math.max(0, (p - 0.12) / 0.58)))),
     opacity,
     angle: 0,
     lifted,
@@ -462,8 +576,8 @@ export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURE
   if (typeof document === 'undefined' || typeof window === 'undefined') return []
   const scope: ParentNode = root ?? document
   const all = scope.querySelectorAll('[data-box]')
-  // A county map draws thousands of boxes and a flight carries at most MAX_PARTICLES: measuring every one (a layout read and a
-  // style read each) cost hundreds of ms on a phone per screen change (#1411). An even stride keeps every group represented.
+  // Callers that pass a cap below the node count (a phone path that must stay cheap) take an even stride so every
+  // group stays represented. A flight passes MAX_PARTICLES and measures the whole map.
   const stride = all.length > maxMeasured ? all.length / maxMeasured : 1
   const nodes: Element[] = []
   for (let i = 0; i < all.length; i += stride) nodes.push(all[Math.floor(i)]!)

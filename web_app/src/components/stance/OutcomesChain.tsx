@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { highlightSnippet } from '../../lib/highlight'
+import { GROUP_COLORS } from '../../utils/houseTheme'
 import { chainSteps, stepScreen, type ChainStepId } from '../../utils/topicOutcomes'
 import { upcomingDate } from '../../utils/topicUpcoming'
 import type { OutcomeExample } from '../../api/topicOutcomes'
@@ -78,10 +79,12 @@ export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subj
     <div className="sc-block oc">
       {title}
       <ol className="oc-list">
-        {steps.map((s) => {
+        {steps.map((s, si) => {
           const ex = d.steps[s.id].examples
           const screen = stepScreen(s.id, dataCenterStory)
           const boxCount = s.available && s.count > 0 ? Math.max(1, Math.min(24, Math.round((s.count / refCount) * 24))) : 0
+          // The same swatches as the screen before this one (the nonprofit boxes), so the flight carries colour across.
+          const boxColor = GROUP_COLORS[si % GROUP_COLORS.length]!
           return (
             <li key={s.id} className={`oc-step${s.count ? '' : ' is-empty'}`}>
               <div className="oc-head">
@@ -91,7 +94,7 @@ export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subj
               {boxCount > 0 && (
                 <div className="oc-box-strip" aria-hidden="true">
                   {Array.from({ length: boxCount }, (_, bi) => (
-                    <span key={bi} className="oc-box-sq" data-box="" data-group={s.id} />
+                    <span key={bi} className="oc-box-sq" data-box="" data-group={s.id} style={{ background: boxColor }} />
                   ))}
                 </div>
               )}
