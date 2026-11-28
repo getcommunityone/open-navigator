@@ -42,22 +42,28 @@ def run(coro):
 # ----------------------------------------------------------------------- http
 
 
-def test_robots_disallow_all_blocks_every_page():
+def test_granicus_search_engine_only_robots_still_reads_the_archive():
+    """Granicus lets in Googlebot and disallows every other crawler. The public archive is still read."""
     seen: list[str] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen.append(req.url.path)
         if req.url.path == "/robots.txt":
             return httpx.Response(200, text="User-agent: Googlebot\nDisallow: /JSON.php\n\nUser-agent: *\nDisallow: /\n")
-        return httpx.Response(200, text="<html>should not be fetched</html>")
+        return httpx.Response(200, text="<html>archive</html>")
 
     async def go():
         async with polite(handler) as http:
+            page = await http.get("https://x.granicus.com/ViewPublisher.php?view_id=1")
             with pytest.raises(RobotsDisallowed):
-                await http.get("https://x.granicus.com/ViewPublisher.php?view_id=1")
+                await http.get("https://x.granicus.com/JSON.php")
+            with pytest.raises(RobotsDisallowed):
+                await http.get("https://x.example/ViewPublisher.php?view_id=1")
+            return page
 
-    run(go())
-    assert seen == ["/robots.txt"]
+    page = run(go())
+    assert page.status_code == 200
+    assert seen == ["/robots.txt", "/ViewPublisher.php", "/robots.txt"]
 
 
 def test_robots_404_allows_and_user_agent_is_descriptive():
@@ -298,16 +304,98 @@ def test_read_portal_allowed_reads_rows_and_captions():
 # ----------------------------------------------------------------------- discover / store
 
 
+def test_public_portals_read_the_vendor_list():
+    from scrapers.platforms.public_portals import (
+        meetings_from_agenda_center,
+        meetings_from_civicclerk,
+        meetings_from_escribe,
+        meetings_from_swagit,
+    )
+
+    (meeting,) = meetings_from_civicclerk(
+        [{
+            "id": 10, "eventName": "City Council", "startDateTime": "2026-03-02T18:00:00Z",
+            "isDeleted": False, "hasMedia": True, "youtubeVideoId": "abc123",
+            "eventCategoryName": "Council", "eventLocation": {"address1": "1 Main", "city": "Apopka", "state": "FL"},
+        }],
+        tenant="apopkafl", since=date(2026, 1, 1),
+    )
+    assert meeting.meeting_date == date(2026, 3, 2)
+    assert meeting.video_url == "https://www.youtube.com/watch?v=abc123"
+    assert meetings_from_civicclerk(
+        [{"id": 1, "isDeleted": True, "startDateTime": "2026-03-02T18:00:00Z"}], tenant="apopkafl",
+    ) == []
+
+    html = '<a href="/AgendaCenter/ViewFile/Agenda/_03022026-9">Agenda</a><a href="/AgendaCenter/ViewFile/Minutes/_03022026-9">Minutes</a>'
+    (agenda,) = meetings_from_agenda_center(html, "https://fortmyers.gov/AgendaCenter", since=date(2026, 1, 1))
+    assert agenda.meeting_date == date(2026, 3, 2) and agenda.minutes_url and agenda.agenda_url
+
+    html = '<a href="/Meeting.aspx?Id=abc&lang=English">Council</a><a href="/VideoStream.aspx?MeetingId=abc">Video</a>'
+    (meeting,) = meetings_from_escribe(html, "https://pub-capecoral.escribemeetings.com/")
+    assert meeting.video_url.endswith("MeetingId=abc") and meeting.meeting_uid.endswith(":abc")
+
+    html = '<a href="/videos/405753">March 2, 2026 Regular Meeting</a><a href="/videos/405753/agenda">Agenda</a>'
+    (meeting,) = meetings_from_swagit(html, "https://baycountyfl.new.swagit.com/views/240/regular-meeting")
+    assert meeting.video_clip_id == "405753" and meeting.agenda_url.endswith("/agenda")
+    assert meeting.meeting_date == date(2026, 3, 2)
+
+
+def test_vimeo_archive_keeps_dated_videos_and_skips_junk():
+    from scrapers.platforms.public_video import meetings_from_vimeo, vimeo_key
+
+    assert vimeo_key("https://vimeo.com/lakelandgov") == "lakelandgov"
+    assert vimeo_key("https://vimeo.com/showcase/9027603") == "showcase/9027603"
+    assert vimeo_key("https://vimeo.com/1004630399") == "1004630399"
+    assert vimeo_key("https://player.vimeo.com/video/76979871") == "76979871"
+    assert vimeo_key("https://vimeo.com/${") is None
+    assert vimeo_key("https://vimeo.com/join") is None
+
+    meetings = meetings_from_vimeo(
+        [
+            {"id": 1, "title": "City Commission", "url": "https://vimeo.com/1", "upload_date": "2026-03-02 18:00:00"},
+            {"id": 2, "title": "Older", "url": "https://vimeo.com/2", "upload_date": "2024-12-01 12:00:00"},
+            {"id": 1, "title": "dup", "url": "https://vimeo.com/1", "upload_date": "2026-03-02 18:00:00"},
+        ],
+        portal="lakelandgov",
+        since=date(2025, 1, 1),
+        jurisdiction_id="lakeland_1238250",
+        state_code="FL",
+    )
+    assert len(meetings) == 1
+    assert meetings[0].meeting_uid == "vimeo:1"
+    assert meetings[0].meeting_date == date(2026, 3, 2)
+    assert meetings[0].video_url == "https://vimeo.com/1"
+    assert "description" not in meetings[0].raw
+
+    rows = [
+        {"jurisdiction_id": "lakeland_1238250", "state_code": "FL", "platform": "vimeo", "url": "https://vimeo.com/lakelandgov", "data_center_site_id": "s"},
+        {"jurisdiction_id": "lakeland_1238250", "state_code": "FL", "platform": "vimeo", "url": "https://vimeo.com/showcase/9027603", "data_center_site_id": None},
+        {"jurisdiction_id": "miami_beach_1245025", "state_code": "FL", "platform": "vimeo", "url": "https://vimeo.com/${", "data_center_site_id": None},
+    ]
+    targets = survey_targets(rows)
+    assert [(t.platform, t.portal) for t in targets] == [
+        ("vimeo", "lakelandgov"),
+        ("vimeo", "showcase/9027603"),
+    ]
+
+
 def test_survey_targets_pair_legistar_with_granicus_host():
     rows = [
         {"jurisdiction_id": "dakota_27037", "state_code": "MN", "platform": "granicus", "url": "https://dakota.granicus.com/", "data_center_site_id": "s1"},
         {"jurisdiction_id": "dakota_27037", "state_code": "MN", "platform": "legistar", "url": "https://dakota.legistar.com/", "data_center_site_id": "s1"},
         {"jurisdiction_id": "dakota_27037", "state_code": "MN", "platform": "legistar", "url": "https://dakota.legistar.com/", "data_center_site_id": "s2"},
         {"jurisdiction_id": "x_1", "state_code": "TX", "platform": "youtube", "url": "https://youtube.com/@x", "data_center_site_id": None},
+        {"jurisdiction_id": "x_1", "state_code": "TX", "platform": "civicclerk", "url": "https://x.portal.civicclerk.com/", "data_center_site_id": None},
     ]
     targets = survey_targets(rows)
-    assert [(t.platform, t.portal) for t in targets] == [("granicus", "dakota.granicus.com"), ("legistar", "dakota")]
-    assert targets[1].granicus_host == "dakota.granicus.com" and targets[1].data_center
+    assert [(t.platform, t.portal) for t in targets] == [
+        ("civicclerk", "x.portal.civicclerk.com"),
+        ("granicus", "dakota.granicus.com"),
+        ("legistar", "dakota"),
+    ]
+    assert targets[0].url == "https://x.portal.civicclerk.com/"
+    legistar = next(t for t in targets if t.platform == "legistar")
+    assert legistar.granicus_host == "dakota.granicus.com" and legistar.data_center
     assert legistar_client_from_url("https://webapi.legistar.com/v1/fulton/events") == "fulton"
 
 

@@ -26,7 +26,9 @@ only, mandatory scans), with this repository's rules from `CLAUDE.md` and `AGENT
        precise location) tied to an identifiable private person, including by an AI prompt that asks for them;
      - a child or student named, quoted or tagged;
      - a scraper that logs in, disguises its identity, rotates proxies to beat a block, retries a 429 without
-       backing off, or collects where the site's terms forbid it;
+       backing off, or collects where the site's terms forbid it. Reading a government's public meeting
+       archive on a platform named in `AGENTS.md` (Granicus and the other meeting vendors), identified as
+       `open-navigator`, is not this;
      - code that emails or messages people who didn't ask;
      - user identities logged next to emails, tokens, exact locations or chat text.
    - **Destructive or bulky data changes:** anything deleting `data/cache/`, large raw files committed (logs, parquet

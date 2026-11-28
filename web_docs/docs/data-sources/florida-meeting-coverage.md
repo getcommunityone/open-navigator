@@ -12,7 +12,7 @@ Columns: **Ch** homepage-linked YouTube channels; **Vid** videos in `bronze_even
 ## How FL is collected (all free, polite, local warehouse only)
 
 1. **Survey** (`python -m scrapers.discovery.survey_meeting_sources --jurisdiction-id <id> ... --apply`): reads each government's own website (robots.txt honoured, open-navigator user agent, 2 at a time) and records every meeting platform it links to in `bronze.bronze_jurisdiction_meeting_source`. 217 governments surveyed: 120 sites read, 38 blocked (403 or a challenge page: left alone), 8 unreachable, 51 with no website on record. Platforms found: YouTube 78 governments, Granicus 25, Legistar 23, CivicClerk 18, CivicPlus Agenda Center 11, IQM2 11, Vimeo 6, Swagit 5, CivicWeb 5, eScribe 4, PrimeGov 4.
-2. **Platform portals** (`python -m scrapers.platforms.run --data-center --state-code FL --since 2024-01-01 --apply`): Legistar Web API (public) is read; **Granicus is not**, because its `robots.txt` disallows `ViewPublisher.php` for all crawlers (24 portals `robots_disallowed`, 2 `blocked`). Those governments are listed as "link only" unless they also publish on YouTube.
+2. **Platform portals** (`python -m scrapers.platforms.run --data-center --state-code FL --since 2024-01-01 --apply`): Legistar Web API (public) is read. Granicus archives are the government's public meetings (`AGENTS.md`): `robots.txt` lets in only named search engines, and the reader fetches the archive as `open-navigator` anyway. A 403 or a 429 still stops that portal.
 3. **YouTube catalog and captions** (`STATES` in `packages/scrapers/scripts/youtube_run_priority_states_last_n.sh` now includes FL): `load_youtube_events_to_postgres --max-videos 80 --days 1060 --skip-transcripts`, then `backfill_jurisdiction_transcripts --newest 80 --delay 10` through the VPN guard with cookies, no proxy. Governments with data center sites go first, then by population. School boards are not expanded (resident names, AGENTS.md privacy rules); the 31 school-board channels already held stay as they are.
 4. **Free linking** after transcripts land: `dbt build --select int_data_center_transcript__passage data_center_meeting_mention topic_transcript_link meeting_cause_link recorded_meeting_year`, then `python -m ingestion.meetings.comment_segments`, then `dbt build --select meeting_comment data_center_comment data_center_comment_place`. No Gemini or other paid analysis runs.
 
@@ -20,7 +20,7 @@ Pace: one caption fetch takes about 27 seconds with the 10 second delay and the 
 
 ## Not collectable (terms)
 
-- Granicus portals: robots.txt disallows the publisher pages for every crawler (24 FL portals).
+- Granicus portals: read as the government's public meeting archive. A portal that answers 403 or 429 is left alone.
 - Websites that answered 403 or a challenge page: recorded as blocked, never retried or worked around (38 governments, marked `blocked` below).
 - Governments with no website on record (51) and unreachable sites (8) have no source until one is found.
 

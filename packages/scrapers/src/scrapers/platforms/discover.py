@@ -11,8 +11,8 @@
    state (:func:`scrapers.discovery.survey_meeting_sources.vendor_page_matches`). A
    slug that only answers the API is not counted: it could be another government.
 
-Granicus portals are not found by URL pattern: their pages are disallowed by
-robots.txt, so a guessed host could not be confirmed as the government's.
+Granicus and the other public-meeting vendors are read from the survey. A guessed
+host is not probed: only a portal the government's own site linked is confirmed.
 """
 
 from __future__ import annotations
@@ -34,20 +34,24 @@ from scrapers.discovery.survey_meeting_sources import (
 )
 from scrapers.platforms.http import PlatformFetchError, PoliteClient
 from scrapers.platforms.legistar import client_is_configured
+from scrapers.platforms.public_portals import READABLE as PUBLIC_PORTALS
+from scrapers.platforms.public_video import READABLE as PUBLIC_VIDEO
+from scrapers.platforms.public_video import vimeo_key
 
 SURVEY_TABLE = "bronze.bronze_jurisdiction_meeting_source"
 
 
 @dataclass
 class PortalTarget:
-    platform: str  # 'legistar' | 'granicus'
-    portal: str  # Legistar client slug or Granicus host
+    platform: str  # 'legistar' | 'granicus' | a public-portal platform
+    portal: str  # Legistar client slug, or the portal host
     jurisdiction_id: Optional[str]
     state_code: Optional[str]
     found_via: str = "survey"
     data_center: bool = False
     granicus_host: Optional[str] = None  # for a Legistar client: the same government's Granicus host
     name: Optional[str] = None
+    url: Optional[str] = None  # surveyed page, for vendors other than Legistar/Granicus
 
 
 @dataclass
@@ -93,6 +97,16 @@ def survey_targets(rows: Iterable[dict[str, Any]]) -> list[PortalTarget]:
             if not client:
                 continue
             key = ("legistar", client)
+        elif r["platform"] in PUBLIC_VIDEO:
+            key_id = vimeo_key(r["url"])
+            if not key_id:
+                continue
+            key = (r["platform"], key_id)
+        elif r["platform"] in PUBLIC_PORTALS:
+            host = _host(r["url"])
+            if not host:
+                continue
+            key = (r["platform"], host)
         else:
             continue
         if key in targets:
@@ -106,6 +120,7 @@ def survey_targets(rows: Iterable[dict[str, Any]]) -> list[PortalTarget]:
             found_via="survey",
             data_center=dc,
             granicus_host=granicus_by_gov.get(r["jurisdiction_id"]) if key[0] == "legistar" else None,
+            url=r["url"] if key[0] in PUBLIC_PORTALS or key[0] in PUBLIC_VIDEO else None,
         )
     return sorted(targets.values(), key=lambda t: (t.platform, t.portal))
 
@@ -225,7 +240,9 @@ def _gov(row: dict[str, Any]) -> Government:
 def load_survey_rows(cur: Any) -> list[dict[str, Any]]:
     cur.execute(
         f"SELECT jurisdiction_id, state_code, platform, url, data_center_site_id FROM {SURVEY_TABLE} "
-        "WHERE platform IN ('granicus', 'legistar') ORDER BY jurisdiction_id, platform, url"
+        "WHERE platform IN ('granicus', 'legistar', 'civicclerk', 'civicplus_agenda_center', "
+        "'escribe', 'swagit', 'civicweb', 'iqm2', 'primegov', 'novusagenda', 'cablecast', "
+        "'municode_meetings', 'vimeo') ORDER BY jurisdiction_id, platform, url"
     )
     cols = [d[0] for d in cur.description]
     return [dict(zip(cols, r)) for r in cur.fetchall()]

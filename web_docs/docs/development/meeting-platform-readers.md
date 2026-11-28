@@ -1,7 +1,7 @@
 ---
 sidebar_position: 46
 title: Meeting platform readers (Granicus and Legistar)
-description: How Open Navigator reads meetings from Granicus portals and the Legistar Web API, what lands in bronze, and why Granicus pages are not fetched.
+description: How Open Navigator reads meetings from Granicus, Legistar, and the other public meeting vendors, and what lands in bronze.
 ---
 
 # Meeting platform readers (Granicus and Legistar)
@@ -27,6 +27,8 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 |---|---|
 | `scrapers.platforms.legistar` | `webapi.legistar.com/v1/<client>/events`, then `/events/<id>/eventitems` for the agenda items and minutes notes |
 | `scrapers.platforms.granicus` | `<host>/ViewPublisher.php?view_id=N`, its RSS, and the caption track a `MediaPlayer.php` page links |
+| `scrapers.platforms.public_portals` | CivicClerk, CivicPlus Agenda Center, eScribe, Swagit, CivicWeb, IQM2, PrimeGov, NovusAGENDA, Cablecast, Municode |
+| `scrapers.platforms.public_video` | a government's Vimeo user, showcase, channel, or video, from Vimeo's public JSON list |
 | `scrapers.platforms.discover` | portals from `bronze_jurisdiction_meeting_source` (#460), then Legistar client slugs by URL pattern |
 | `scrapers.platforms.store` | idempotent upserts into the bronze tables below |
 
@@ -57,15 +59,20 @@ changed is skipped, and its event items are not fetched again.
 
 ## Decisions
 
-**robots.txt is obeyed, so Granicus pages are not read (2026-11-17).** Every Granicus
-host in the #460 survey serves `User-agent: *` / `Disallow: /`, which lets in only named
-search engines. The Legistar document hosts (`<client>.legistar1.com`,
-`legistar*.granicus.com`) serve the same rule. The reader therefore fetches only
-robots.txt from those hosts and records the portal as `robots_disallowed`. It doesn't
-change its user agent, and it doesn't go around bot protection (#443). For a government
-on both platforms, its Granicus meetings still arrive through the Legistar Web API,
-which has no robots.txt. The Legistar event carries the Granicus clip id, which becomes
-the video URL on the government's known Granicus host (`video_url_source='granicus_clip'`).
+**A government's own meeting archive is read (2026-11-28).** The owner directed that
+agendas, minutes, video and captions on the vendors named in `AGENTS.md` are that
+government's public record, read the same way as its YouTube channel. Granicus serves
+`User-agent: *` / `Disallow: /` and lets in only named search engines. The reader still
+identifies as `OpenNavigatorMeetingReader`. It fetches a page on those hosts when
+Googlebot, Slurp, or msnbot may fetch it. A rule that disallows those engines too, and
+a 403 or 429, still stops that portal. The reader does not send a search-engine user
+agent and does not go around a challenge page (#443).
+
+**Agenda and minutes PDFs on a host that disallows every crawler stay as URLs.** The
+Legistar document hosts (`<client>.legistar1.com`) are not the meeting archive the
+exception covers. Text still comes from the Legistar Web API. For a government on both
+platforms, the Legistar event's Granicus clip id becomes the video URL on the
+government's known Granicus host (`video_url_source='granicus_clip'`).
 
 **Agenda and minutes text comes from the API, not from the PDFs.** The PDFs are on
 disallowed hosts, so only their URLs are kept. The text comes from the Legistar event
@@ -79,5 +86,5 @@ downloads a video, it must check the video host's robots.txt.
 
 **A Legistar portal found by URL pattern counts only when it is confirmed.** The Web
 API must serve the slug, and the slug's calendar page must name the government and its
-state. Granicus portals aren't found by URL pattern, because a disallowed page can't
-confirm whose portal it is.
+state. Granicus and the other vendors are not guessed by URL pattern. Only a portal the
+government's own site linked is read.

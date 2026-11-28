@@ -33,7 +33,7 @@ from typing import Any, Optional, Sequence
 
 from loguru import logger
 
-from scrapers.platforms import granicus, legistar
+from scrapers.platforms import granicus, legistar, public_portals, public_video
 from scrapers.platforms.discover import (
     PortalTarget,
     load_candidates,
@@ -59,6 +59,27 @@ async def read_target(
             http,
             t.portal,
             view_ids=args.granicus_view_id or [1, 2, 3],
+            since=args.since,
+            jurisdiction_id=t.jurisdiction_id,
+            state_code=t.state_code,
+            found_via=t.found_via,
+            data_center=t.data_center,
+        )
+    if t.platform in public_video.READABLE:
+        return await public_video.read_portal(
+            http,
+            url=t.url or t.portal,
+            since=args.since,
+            jurisdiction_id=t.jurisdiction_id,
+            state_code=t.state_code,
+            found_via=t.found_via,
+            data_center=t.data_center,
+        )
+    if t.platform in public_portals.READABLE:
+        return await public_portals.read_portal(
+            http,
+            platform=t.platform,
+            url=t.url or t.portal,
             since=args.since,
             jurisdiction_id=t.jurisdiction_id,
             state_code=t.state_code,
@@ -135,6 +156,9 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         survey = load_survey_rows(cur)
         if args.state_code:  # one state's portals only (#1425); manual targets below keep their own state
             survey = [r for r in survey if (r.get("state_code") or "").upper() == args.state_code.upper()]
+        if args.platform:
+            wanted = {p.lower() for p in args.platform}
+            survey = [r for r in survey if (r.get("platform") or "").lower() in wanted]
         targets += survey_targets(survey)
     for client in args.legistar_client or []:
         targets.append(PortalTarget("legistar", client, args.jurisdiction_id, args.state_code, found_via="manual"))
@@ -177,7 +201,8 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
 
 def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--data-center", action="store_true", help="read the #460 survey's Granicus/Legistar portals")
+    p.add_argument("--data-center", action="store_true", help="read the #460 survey's public meeting portals")
+    p.add_argument("--platform", action="append", help="with --data-center, only this platform (repeatable)")
     p.add_argument("--pattern-target", type=int, default=0, help="find this many more Legistar portals by URL pattern")
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")

@@ -50,7 +50,13 @@ We collect public information the way a careful person would, only faster:
 - **Slow down when asked.** A 429 ("too many requests") means back off, honouring `Retry-After` when sent. It is not
   a reason to retry from elsewhere.
 - **Terms and robots.txt.** Where a site's terms forbid automated collection, we cite or link instead. Job boards are
-  an example (#1019), and CivicSearch's terms are respected as noted in its pipeline docs.
+  an example (#1019), and CivicSearch's terms are respected as noted in its pipeline docs. A government's own
+  public meetings are the exception: agendas, minutes, video and captions on Granicus, Legistar, CivicClerk,
+  CivicPlus Agenda Center, IQM2, Swagit, CivicWeb, eScribe, PrimeGov, BoardDocs, Municode Meetings, Cablecast,
+  NovusAGENDA, SuiteOne, Town Hall Streams, and that government's YouTube, Vimeo, BoxCast or Zoom archive are
+  read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
+  engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
+  back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
 - **Keep the source.** Every scraped record keeps its URL and the date fetched.
 
 ## AI tagging and extraction

@@ -120,6 +120,16 @@ conflict, the rule wins: stop and ask the owner.
   - Honour robots.txt and the site's terms. A 403 or 429 means stop or back off, not retry harder.
   - Identify as `open-navigator` and keep requests slow.
   - Where terms forbid automated collection, cite or link instead of scraping (as with job boards, #1019).
+  - **Public meeting platforms.** Agendas, minutes, video and captions of a government's own public meetings,
+    hosted by a meeting vendor, are that government's public record. Read them the same way as a government
+    YouTube channel. The vendors are Granicus, Legistar, CivicClerk, CivicPlus Agenda Center, IQM2, Swagit,
+    CivicWeb, eScribe, PrimeGov, BoardDocs, Municode Meetings, Cablecast, NovusAGENDA, SuiteOne, Town Hall
+    Streams, and the government's own archive on YouTube, Vimeo, BoxCast or a Zoom recording. A vendor
+    robots.txt that disallows every crawler except named search engines (Granicus `Disallow: /` for
+    `User-agent: *`) does not stop this read, and we still identify as `open-navigator` rather than as one of
+    those search engines. A 403 or 429 still means stop or back off. This exception is only the official
+    meeting archive. It does not cover American Sentiment, ProphecyGov, job boards, or any other host whose
+    terms forbid competitors' use.
 - **Contact.** Never email, text or call a private person who hasn't asked us to. Officials are contacted only at
   their official address, by the owner, never automatically. Any bulk email follows CAN-SPAM: who it's from, why,
   and how to opt out.
