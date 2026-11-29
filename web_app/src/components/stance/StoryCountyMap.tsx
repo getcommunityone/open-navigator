@@ -27,7 +27,7 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import MapBox from './MapBox'
-import { useProgressiveCount } from './useProgressiveCount'
+import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
@@ -136,7 +136,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     return { feats, bbox, ...dotsFor(feats, bbox, 60) }
   }, [topo, stateFips])
   // The grid's boxes mount a slice per frame, not all in one task (#1458).
-  const drawn = useProgressiveCount(grid?.dots.length ?? 0)
+  const drawn = useFlightProgressiveCount(grid?.dots.length ?? 0)
 
   // Each government's county, and its ring position when it isn't a county itself.
   const placed = useMemo(() => {

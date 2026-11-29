@@ -72,6 +72,15 @@ export function headerPlaceState(
 const isHomePath = (pathname: string) => (pathname.replace(/\/+$/, '') || '/') === '/'
 
 /**
+ * Home reads `?scope=` and `?state=` on every render and flies the hero into the new map (#1511). Remounting it drops
+ * that snapshot, so the new map mounts in slices and flashes. Every other page still remounts: many of them read
+ * their scope once, on mount.
+ */
+export function placePickRemounts(pathname: string): boolean {
+  return !isHomePath(pathname)
+}
+
+/**
  * The query string for the header's one-click National (#1285). On home the place stays (it's the reader's town) and
  * `scope=national` is added; on a scoped page the place is dropped, so the label, the URL and the data go national together.
  * Null when there is nothing to reset.

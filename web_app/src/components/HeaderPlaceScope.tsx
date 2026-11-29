@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
-import { PLACE_PICK_STATE } from '../hooks/usePlacePick'
-import { phonePlaceState, searchForScope } from '../utils/headerPlace'
+import { HERO_PLACE_FLIGHT, PLACE_PICK_STATE } from '../hooks/usePlacePick'
+import { phonePlaceState, placePickRemounts, searchForScope } from '../utils/headerPlace'
 import { PlaceScopeToggle } from './PlaceScopeToggle'
 
 /** The place/National toggle wired to the router and the saved location (#1331); the picker is the header's. */
@@ -27,10 +27,13 @@ export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => v
     const next = searchForScope(routerLocation.pathname, search, target, town)
     if (next.toString() === search.toString()) return
     const qs = next.toString()
-    // The same pick marker as a town pick: Layout remounts the page once this URL commits, so label and data move together.
+    const home = !placePickRemounts(routerLocation.pathname)
+    // Home stays mounted and flies (#1511). Everywhere else, the same pick marker as a town pick: Layout remounts the
+    // page once this URL commits, so label and data move together.
+    if (home) window.dispatchEvent(new Event(HERO_PLACE_FLIGHT))
     navigate(`${routerLocation.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
-      replace: routerLocation.pathname === '/',
-      state: { [PLACE_PICK_STATE]: Date.now() },
+      replace: home,
+      state: home ? routerLocation.state : { [PLACE_PICK_STATE]: Date.now() },
     })
   }
 

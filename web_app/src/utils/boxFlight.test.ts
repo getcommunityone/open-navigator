@@ -150,14 +150,19 @@ describe('boxFlight (#1400)', () => {
     expect(carries.find((s) => s.to.x === 400)!.from).toMatchObject({ x: 30, color: '#b45309' })
   })
 
-  it('is already its final size well before it lands', () => {
+  it('grows along the same curve as the move and is full size only as it lands', () => {
     const plan = planCrossFlight([pbox(0, 0, '#111', 'A', 8)], [pbox(200, 0, '#111', 'A', 20)])
     const s = plan.steps[0]!
-    const late = sampleCrossStep(s, s.delay + s.duration * 0.8, plan.lift)
-    expect(late.w).toBeCloseTo(20, 1)
-    expect(late.h).toBeCloseTo(20, 1)
-    expect(late.x).toBeGreaterThan(0)
-    expect(late.x).toBeLessThan(200)
+    const mid = sampleCrossStep(s, s.delay + s.duration * 0.5, plan.lift)
+    // 8 → 20 on easeFlight(0.5) ≈ 0.636, so the box is still short of its landing size while it is still short of x.
+    expect(mid.w).toBeGreaterThan(14)
+    expect(mid.w).toBeLessThan(18)
+    expect(mid.x).toBeGreaterThan(80)
+    expect(mid.x).toBeLessThan(160)
+    const end = sampleCrossStep(s, s.delay + s.duration, plan.lift)
+    expect(end.w).toBeCloseTo(20, 1)
+    expect(end.h).toBeCloseTo(20, 1)
+    expect(end.x).toBeCloseTo(200, 1)
   })
 
   it('retargetPlan re-reads the live element rect so the flight lands on it', () => {

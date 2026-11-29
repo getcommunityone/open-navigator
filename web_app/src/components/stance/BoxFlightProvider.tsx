@@ -56,7 +56,7 @@ export function useBoxFlight(): BoxFlightApi {
   return useContext(BoxFlightContext)
 }
 
-const WAIT_TARGET_MS = 2200
+const WAIT_TARGET_MS = 5000
 /** The target must hold still this long (layout, scroll, fonts) before the flight is planned toward it (#1485). */
 const SETTLE_MS = 110
 /** A target that never holds still is flown to after this long: the landing then follows the live boxes (retargetPlan). */
@@ -171,7 +171,7 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
     let plan: CrossFlightPlan | null = null
     let startedAt = 0
     let hiddenTarget: Element | null = null
-    let sig = ''
+    let sig = -1
     let stableSince = 0
     // After the flight has landed: the canvas fades out while the DOM boxes fade in, on the same rects.
     let fadeAt = 0
@@ -278,20 +278,22 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
         const count = target ? target.querySelectorAll('[data-box]').length : 0
         // The target is on screen but has no boxes to land on (a screen of text, a list): there is nothing to fly to, so the
         // held boxes are let go at once, not left drawn over the new screen for the rest of the wait (#1415).
-        if (target && count === 0 && now - t0 > TARGET_EMPTY_MS) {
+        // A map that is still on its skeleton has no boxes yet, and will. A screen of text does not (#1415).
+        const stillLoading = !!target?.querySelector('.map-skeleton')
+        if (target && count === 0 && !stillLoading && now - t0 > TARGET_EMPTY_MS) {
           finish()
           return
         }
-        // Settled: the same boxes at the same rects for SETTLE_MS, with the fonts loaded. A target read before this (fit zoom,
-        // scroll landing, a late font, boxes still mounting a slice a frame) is what made the canvas land off the DOM (#1485).
+        // Settled: the box count has held for SETTLE_MS. Rects keep moving while the headline and the fit land; waiting
+        // on those held the old boxes still for the whole give-up, then the move was skipped (#1511). The flight retargets
+        // onto the live rects each frame, so it can start once every box is mounted.
         let settled = false
         if (target && count > 0) {
-          const s = layoutSignature(target)
-          if (s !== sig) {
-            sig = s
+          if (count !== sig) {
+            sig = count
             stableSince = now
           }
-          settled = now - stableSince >= SETTLE_MS && (document.fonts?.status ?? 'loaded') !== 'loading'
+          settled = now - stableSince >= SETTLE_MS
           if (!settled && now - t0 > SETTLE_GIVE_UP_MS) settled = true
         }
         const to = settled && target ? captureDomBoxes(target, MAX_PARTICLES, true) : []
@@ -304,7 +306,11 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
             return
           }
           plan = planCrossFlight(job.from, to, { focusGroup: job.focusGroup })
-          startedAt = job.focusGroup ? now - Math.min(plan.lift, now - t0) : now
+          // `now` is this frame's timestamp, taken before the measure and the plan. Those can block for seconds on a
+          // full map. Starting the clock from that stale timestamp made the next frame already past the end, so the
+          // boxes never travelled: they jumped to the landing (#1511).
+          const plannedAt = performance.now()
+          startedAt = job.focusGroup ? plannedAt - Math.min(plan.lift, Math.max(0, plannedAt - t0)) : plannedAt
         } else {
           // Hold the starting boxes (a gentle lift only when one group is in focus) while the next screen settles.
           const holdP = easeOutCubicSafe((now - t0) / 140)
@@ -335,7 +341,7 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
         return
       }
 
-      const elapsed = now - startedAt
+      const elapsed = Math.max(0, performance.now() - startedAt)
       // Landing poses follow the live DOM boxes. A full map is thousands of rects, so re-read them when the layout
       // fingerprint changes, and always on the frame the flight lands. (Named apart from the settle fingerprint above:
       // a const with the same name shadows it for this whole function and throws before the first frame.)
