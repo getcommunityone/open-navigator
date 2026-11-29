@@ -37,6 +37,8 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const menu = page.getByRole('button', { name: 'Open menu' })
   ok((await menu.isVisible()) === (w < 1024), 'the hamburger is visible only on mobile')
   const header = page.locator('.site-header')
+  const selectedStory = header.locator('.sh-trend .sh-pill[aria-current=true]')
+  ok(await selectedStory.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the current story pill uses bold text')
   const account = header.getByRole('button', { name: 'Register/Login', exact: true })
   ok(await account.count() === 1, 'the header has one guest account control')
   ok((await account.boundingBox()).height <= 36, 'the guest control is compact')
@@ -118,7 +120,8 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     }, beforeTopic)
     const topicUrl = new URL(page.url())
     ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home hero and keeps the place')
-    ok(await trend.locator('.sh-pill[aria-current=true]').count() === 1, 'the selected topic pill stays highlighted')
+    const selectedTopic = trend.locator('.sh-pill[aria-current=true]')
+    ok(await selectedTopic.count() === 1 && await selectedTopic.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the selected home topic is bold')
   }
   if (shots) await page.screenshot({ path: `${shots}/home-${w}-home.png`, clip: { x: 0, y: 0, width: w, height: 160 } })
   if (w < 760) {

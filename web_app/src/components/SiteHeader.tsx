@@ -1,7 +1,7 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { useHotTopics } from '../hooks/useHotTopics'
@@ -97,7 +97,7 @@ const HEADER_CSS = `
 .site-header .sh-trend-arrow:disabled { visibility: hidden; }
 .site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
-.site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; }
+.site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
 .site-header .sh-mnational { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid #d6d3d1; background: #fff; color: #44403c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
@@ -213,12 +213,16 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     homeTopics ? homeTopics.stateCode : trendScope?.stateCode,
     homeTopics ? homeTopics.city : trendScope?.city,
   )
-  const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : null
+  const storyRoute = useMatch('/stories/:storyId')
+  const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
+  const rankedPills = trendPills.slice(0, 14)
+  const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
+  const rowPills = selectedBeyondLimit ? [...rankedPills.slice(0, 13), selectedBeyondLimit] : rankedPills
   const trendScroll = useRef<HTMLDivElement>(null)
   const trendTrack = useRef<HTMLDivElement>(null)
   const [trendEdges, setTrendEdges] = useState({ back: false, next: false })
   const reducedMotion = usePrefersReducedMotion()
-  const hasTrendPills = trendPills.length > 0
+  const hasTrendPills = rowPills.length > 0
   useEffect(() => {
     const scroll = trendScroll.current
     const track = trendTrack.current
@@ -605,7 +609,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           <span className="sh-trend-icon" aria-hidden="true" title="Trending">↗</span>
           <div className="sh-trend-scroll" ref={trendScroll}>
             <div className="sh-trend-track" ref={trendTrack}>
-              {trendPills.slice(0, 14).map((pill) => {
+              {rowPills.map((pill) => {
                 const href = homeTopics
                   ? { pathname: '/', search: withStory(searchParams, pill.id).toString(), hash: location.hash }
                   : pill.live ? `/stories/${pill.id}${carried}` : searchHref(pill.title)
