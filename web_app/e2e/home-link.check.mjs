@@ -91,6 +91,27 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   await page.waitForURL((u) => u.pathname === '/', { timeout: 8000 }).catch(() => {})
   const u = new URL(page.url())
   ok(u.pathname === '/' && u.searchParams.get('state') === 'AL' && u.searchParams.get('city') === 'Tuscaloosa', `the mark goes to / and keeps the place (${u.pathname}${u.search})`)
+  if (w === 360) {
+    const trend = header.locator('.sh-trend')
+    const scroller = trend.locator('.sh-trend-scroll')
+    await trend.getByRole('button', { name: 'More topics' }).click({ timeout: 15000 })
+    ok(await scroller.evaluate((el) => el.scrollLeft > 0), 'the right arrow scrolls the topic row')
+    await trend.getByRole('button', { name: 'Previous topics' }).click()
+    ok(await trend.locator('.sh-pill').evaluateAll((items) => new Set(items.map((pill) => pill.offsetTop)).size === 1), 'the topic pills stay on one line')
+    const headline = page.locator('#home-story-dc')
+    const beforeTopic = await headline.innerText()
+    const pill = trend.locator('.sh-pill:not([aria-current])').first()
+    const nextTopic = new URL(await pill.getAttribute('href'), page.url()).searchParams.get('topic')
+    await pill.click()
+    await page.waitForURL((url) => url.pathname === '/' && url.searchParams.get('topic') === nextTopic)
+    await page.waitForFunction((previous) => {
+      const text = document.querySelector('#home-story-dc')?.textContent?.trim()
+      return text && text !== previous.trim()
+    }, beforeTopic)
+    const topicUrl = new URL(page.url())
+    ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home hero and keeps the place')
+    ok(await trend.locator('.sh-pill[aria-current=true]').count() === 1, 'the selected topic pill stays highlighted')
+  }
   if (shots) await page.screenshot({ path: `${shots}/home-${w}-home.png`, clip: { x: 0, y: 0, width: w, height: 160 } })
   if (w < 760) {
     await page.goto(`${base}/chat?state=AL&city=Tuscaloosa`, { waitUntil: 'networkidle', timeout: 120_000 })

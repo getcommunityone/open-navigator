@@ -35,6 +35,7 @@ import MeetingThumbnail from '../components/MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 import { fetchMeetings, type MeetingCard } from '../api/meetings'
 import { highlightSnippet } from '../lib/highlight'
+import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
 import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
@@ -617,6 +618,7 @@ export default function HomeV9() {
   const national = effLevel === 'national' || !locState
   const stateCode = national ? undefined : locState
   const city = effLevel === 'city' ? locCity : undefined
+  const { live: homeTopics } = useTopicStories()
   // URL params for the ACTIVE scope (the one the scope label names), never the
   // saved location: with National selected, links carry no place at all (#350).
   const activeScopeParams = (): URLSearchParams => {
@@ -952,7 +954,7 @@ export default function HomeV9() {
       <style>{FONTS}</style>
 
       {/* ── Shared header (identical to the search page) ── */}
-      <SiteHeader />
+      <SiteHeader homeTopics={{ stateCode, city, live: homeTopics }} />
 
       {/* ── Data stories first (#995): the conclusion, the quote map and the topics; the header's Data Stories tab. ── */}
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
