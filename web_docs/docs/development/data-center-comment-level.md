@@ -145,6 +145,10 @@ whose free `stance_shape` is `clear_for` or `clear_against`, quoting `shape_cue_
 `speaker_source` to `caption_shape` (or `mixed` on the national map). That is a keyword-shape cue, not the phase-2
 stance classifier and not Jev meeting lean (map red/green from lean is still #1113).
 
+### County maps and government comparison
+
+The county-map response counts eligible public comments on the exact matched government and recording. All eligible public comments enter the denominator, and only clear wording with a recorded cue enters either directional band. The remainder stays in an other-comments band. These keyword cues can refer to a facility, a restriction, or another proposal. The county readout and data table show comment counts by government alongside official meeting-level readings, which use the existing official-position thresholds.
+
 ## Phase 2 design (not run): one classifier pass per comment
 
 One call per comment answers every question together, so cost scales with comments, not topics:

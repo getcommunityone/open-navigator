@@ -2484,6 +2484,21 @@ export interface components {
          */
         DataCenterMeetingMentionPlaceCount: {
             /**
+             * Caption Against Cues
+             * @default 0
+             */
+            caption_against_cues: number;
+            /**
+             * Caption Comments
+             * @default 0
+             */
+            caption_comments: number;
+            /**
+             * Caption For Cues
+             * @default 0
+             */
+            caption_for_cues: number;
+            /**
              * Disagreement Meetings
              * @description Meetings where Jev read the public as mostly opposed and officials as mostly supportive, and the outcome wasn't a moratorium, a denial or an approval of rules (#1117, the #1113 refined rule). 0 when none.
              * @default 0
@@ -2503,6 +2518,21 @@ export interface components {
             longitude?: number | null;
             /** Meetings */
             meetings: number;
+            /**
+             * Official Against Meetings
+             * @default 0
+             */
+            official_against_meetings: number;
+            /**
+             * Official Divided Meetings
+             * @default 0
+             */
+            official_divided_meetings: number;
+            /**
+             * Official For Meetings
+             * @default 0
+             */
+            official_for_meetings: number;
             /**
              * Public Against Meetings
              * @description Meetings where Jev read the public as mostly opposed to a data center (P >= 0.7) (#1117): an AI reading of the transcript, not counted speakers. 0 when none or when data_center_meeting_lean isn't loaded.
