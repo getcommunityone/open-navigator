@@ -1,13 +1,14 @@
 import { useLayoutEffect, useRef } from 'react'
 import { flyViewBox, readViewBox, widen, type ViewBox } from '../../utils/heroZoom'
 
-/** How long a zoom waits for the new map to draw (its counts may still be loading) before it gives up and just shows it. */
-const WAIT_MS = 3000
+/** How long a zoom waits for the new map to draw (its counts and shapes may still be loading; the skeleton shows meanwhile)
+ * before it gives up and just shows it. */
+const WAIT_MS = 15000
 const PENDING = 'data-hero-zoom-pending'
 /** A drill from a state into one of its towns lands on the same state frame, so it starts this much wider: a short push-in. */
 const PUSH_IN = 1.35
 /** A map that mounts within this long of another map leaving (a page remount, the story opened from the home map) drills from it. */
-const HANDOFF_MS = 5000
+const HANDOFF_MS = 15000
 
 /**
  * The last map shown, across every map on every page (#1552): the story Overview remounts its screen on each place change, and
@@ -80,7 +81,8 @@ export function useMapZoom(getContainer: () => Element | null, { placeKey, state
     if (handoff && !lastFrame.current) lastFrame.current = handoff.frame
     prev.current = { key: placeKey, stateCode }
     if (!was || was.key === placeKey) {
-      if (!was) record0()
+      // Nothing to zoom: note the map's frame once it is drawn (it often finishes after the last render).
+      if (!lastFrame.current || !was) record0()
       return
     }
     const container = latest.current.getContainer()
@@ -124,6 +126,8 @@ export function useMapZoom(getContainer: () => Element | null, { placeKey, state
     const step = () => {
       if (mine !== seq.current) return
       const box = latest.current.getContainer()
+      // This map has left the page (a remount): the map that replaced it runs its own zoom.
+      if (!box) return
       const svg = mapSvg(box, want)
       if (!svg) {
         // Hide the new map while its boxes mount, so the zoom's first frame is the first thing on screen.
@@ -165,15 +169,12 @@ export function useMapZoom(getContainer: () => Element | null, { placeKey, state
   })
 
   // A layout cleanup, so it runs before the next map's layout effect in the same commit (a remount) and that map sees the handoff.
+  // It cancels nothing: a zoom stops itself when its map leaves the page, and React's development double-mount (which runs
+  // this cleanup and then the effect again on the same map) must not kill a zoom that has just started.
   useLayoutEffect(
     () => () => {
-      seq.current++
-      flying.current?.cancel()
-      // This map is leaving: a map mounting within HANDOFF_MS drills from its last frame.
-      if (lastShown && prev.current && lastShown.key === prev.current.key && lastFrame.current) {
-        lastShown = { ...lastShown, frame: lastFrame.current, leftAt: performance.now() }
-      }
-      latest.current.getContainer()?.removeAttribute(PENDING)
+      // This map is leaving: a map mounting within HANDOFF_MS drills from the frame it was resting on.
+      if (lastShown) lastShown = { ...lastShown, leftAt: performance.now() }
     },
     [],
   )
