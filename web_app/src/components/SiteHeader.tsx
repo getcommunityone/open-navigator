@@ -410,6 +410,7 @@ export default function SiteHeader() {
     searchDialog.current?.close()
     navigate(searchHref(term))
   }
+  const onSearchPage = location.pathname === '/search'
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
     { key: 'home', label: 'Home', href: `/${carried}`, onClick: goHome },
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
@@ -505,9 +506,16 @@ export default function SiteHeader() {
           <button type="button" className="sh-search-control" aria-label="Search meetings and stories" aria-haspopup="dialog" onClick={openSearch}>
             <Search size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
-          <button type="button" className="sh-search-control" aria-label="Filter by place" aria-haspopup="dialog" onClick={() => openPicker(false)}>
+          <Link
+            to={{ pathname: '/search', search: onSearchPage ? location.search : carried }}
+            replace={onSearchPage}
+            state={onSearchPage ? { ...location.state, openSearchFilters: true } : { fromHome: location.pathname === '/', openSearchFilters: true }}
+            className="sh-search-control"
+            aria-label="Open search filters"
+            aria-haspopup="dialog"
+          >
             <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </Link>
         </div>
 
         <div className="sh-actions">
