@@ -104,6 +104,14 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   if (w === 360) {
     const trend = header.locator('.sh-trend')
     const scroller = trend.locator('.sh-trend-scroll')
+    const selectedTopic = trend.locator('.sh-pill[aria-current=true]')
+    const selectedFits = () => selectedTopic.evaluate((pill) => {
+      const box = pill.getBoundingClientRect()
+      const viewport = pill.closest('.sh-trend-scroll').getBoundingClientRect()
+      return box.left >= viewport.left - 1 && box.right <= viewport.right + 1
+    })
+    ok(await selectedFits(), 'the selected home topic is fully in view on load')
+    await scroller.evaluate((el) => { el.scrollLeft = 0 })
     await trend.getByRole('button', { name: 'More topics' }).click({ timeout: 15000 })
     ok(await scroller.evaluate((el) => el.scrollLeft > 0), 'the right arrow scrolls the topic row')
     await trend.getByRole('button', { name: 'Previous topics' }).click()
@@ -120,7 +128,7 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     }, beforeTopic)
     const topicUrl = new URL(page.url())
     ok(topicUrl.searchParams.get('state') === 'AL' && topicUrl.searchParams.get('city') === 'Tuscaloosa', 'a topic pill changes the home hero and keeps the place')
-    const selectedTopic = trend.locator('.sh-pill[aria-current=true]')
+    ok(await selectedFits(), 'the selected home topic is fully in view after switching')
     ok(await selectedTopic.count() === 1 && await selectedTopic.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the selected home topic is bold')
   }
   if (shots) await page.screenshot({ path: `${shots}/home-${w}-home.png`, clip: { x: 0, y: 0, width: w, height: 160 } })
