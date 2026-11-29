@@ -31,13 +31,18 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware
+from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 from api.routes.decision_people import DecisionPeople, DecisionPerson
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
     get_db_pool,
     normalize_state_input,
 )
-from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from api.routes.topic_caption_facts import (
+    OFFICIAL_AGAINST_SQL,
+    OFFICIAL_DIVIDED_SQL,
+    OFFICIAL_FOR_SQL,
+)
 
 router = APIRouter(prefix="/data-centers", tags=["data-centers"])
 
@@ -885,6 +890,12 @@ class DataCenterMeetingMentionPlaceCount(BaseModel):
     speakers_against: int = 0
     speakers_question: int = 0
     speakers_neutral: int = 0
+    caption_comments: int = 0
+    caption_for_cues: int = 0
+    caption_against_cues: int = 0
+    official_for_meetings: int = 0
+    official_against_meetings: int = 0
+    official_divided_meetings: int = 0
     public_against_meetings: int = Field(
         0,
         description="Meetings where Jev read the public as mostly opposed to a data center (P >= 0.7) (#1117): an AI "
@@ -1066,6 +1077,21 @@ def build_mention_by_place_query(state_code: str, site_id: str | None, strength:
     return sql, params
 
 
+def build_caption_by_place_query(state_code: str, site_id: str | None, strength: str | None) -> tuple[str, list[Any]]:
+    """Count all eligible public comments on the map's exact government and meeting set."""
+    where_sql, params = _mention_where(state_code, None, site_id, strength)
+    return (
+        "WITH mv AS (SELECT DISTINCT m.jurisdiction_id, m.video_id FROM data_center_meeting_mention m "
+        f"WHERE ({where_sql}) AND m.jurisdiction_id IS NOT NULL) "
+        "SELECT mv.jurisdiction_id, count(*)::int AS caption_comments, "
+        "count(*) FILTER (WHERE c.stance_shape = 'clear_for' AND c.shape_cue_text IS NOT NULL)::int AS caption_for_cues, "
+        "count(*) FILTER (WHERE c.stance_shape = 'clear_against' AND c.shape_cue_text IS NOT NULL)::int AS caption_against_cues "
+        "FROM mv JOIN data_center_comment c ON c.video_id = mv.video_id AND c.jurisdiction_id = mv.jurisdiction_id "
+        "WHERE c.possible_minor IS FALSE GROUP BY mv.jurisdiction_id",
+        params,
+    )
+
+
 def build_lean_by_place_query(state_code: str, site_id: str | None, strength: str | None) -> tuple[str, list[Any]]:
     """Jev's public-against and disagreement meeting counts per government in one state (#1117), over the same
     distinct (government, meeting) set as ``build_mention_by_place_query`` (same site and strength filters).
@@ -1076,10 +1102,12 @@ def build_lean_by_place_query(state_code: str, site_id: str | None, strength: st
         f"WHERE ({where_sql}) AND m.jurisdiction_id IS NOT NULL) "
         "SELECT mv.jurisdiction_id, "
         "count(*) FILTER (WHERE l.public_against)::int AS public_against_meetings, "
-        "count(*) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_meetings "
+        "count(*) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_meetings, "
+        f"count(*) FILTER (WHERE {OFFICIAL_FOR_SQL})::int AS official_for_meetings, "
+        f"count(*) FILTER (WHERE {OFFICIAL_AGAINST_SQL})::int AS official_against_meetings, "
+        f"count(*) FILTER (WHERE {OFFICIAL_DIVIDED_SQL})::int AS official_divided_meetings "
         "FROM mv JOIN data_center_meeting_lean l ON l.video_id = mv.video_id "
-        "GROUP BY mv.jurisdiction_id "
-        "HAVING count(*) FILTER (WHERE l.public_against OR l.officials_sided_against_public) > 0"
+        "GROUP BY mv.jurisdiction_id"
     )
     return sql, params
 
@@ -1113,6 +1141,7 @@ async def _fetch_lean(conn: Any, sql: str, *params: Any) -> dict[str, dict[str, 
             out[str(key)] = {
                 "public_against_meetings": int(row.get("public_against_meetings") or 0),
                 "disagreement_meetings": int(row.get("disagreement_meetings") or 0),
+                **{field: int(row[field] or 0) for field in ("official_for_meetings", "official_against_meetings", "official_divided_meetings") if field in row},
             }
     return out
 
@@ -1319,6 +1348,7 @@ async def list_data_center_meeting_mentions(
                     state_rows = await conn.fetch(by_state_sql, *by_state_params)
                     place_rows = []
                     place_lean: dict[str, dict[str, int]] = {}
+                    place_comments: dict[str, dict[str, Any]] = {}
                     if applied.state_code:
                         place_sql, place_params = build_mention_by_place_query(
                             applied.state_code, site_clean, strength
@@ -1331,6 +1361,12 @@ async def list_data_center_meeting_mentions(
                         if place_rows:
                             lean_sql, lean_params = build_lean_by_place_query(applied.state_code, site_clean, strength)
                             place_lean = await _fetch_lean(conn, lean_sql, *lean_params)
+                            caption_sql, caption_params = build_caption_by_place_query(applied.state_code, site_clean, strength)
+                            try:
+                                caption_rows = await conn.fetch(caption_sql, *caption_params)
+                                place_comments = {str(row["jurisdiction_id"]): dict(row) for row in caption_rows}
+                            except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError):
+                                logger.info("data-centers: caption counts unavailable on this serving copy")
                 item_rows = [dict(r) for r in rows]
                 with tracer.start_as_current_span("data-centers.meeting-mentions.card-extras"):
                     await _mention_extras(conn, item_rows)
@@ -1348,7 +1384,9 @@ async def list_data_center_meeting_mentions(
         )
         counts.by_state = [DataCenterMeetingMentionStateCount(**dict(r)) for r in state_rows]
         counts.by_place = [
-            DataCenterMeetingMentionPlaceCount(**{**dict(r), **place_lean.get(str(dict(r)["jurisdiction_id"]), {})})
+            DataCenterMeetingMentionPlaceCount(
+                **{**dict(r), **place_lean.get(str(r["jurisdiction_id"]), {}), **place_comments.get(str(r["jurisdiction_id"]), {})}
+            )
             for r in place_rows
         ]
         items = []
@@ -2474,7 +2512,11 @@ def decision_headlines_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
 async def _decision_people(items: list["DataCenterDecision"]) -> None:
     """Fill supported_by / opposed_by for decisions with a page (#1320), from event_decision.competing_views. Optional: a
     serving copy without event_decision or person_government leaves them empty."""
-    from api.routes.decision_people import DECISION_PEOPLE_SQL, load_officials, people_fields
+    from api.routes.decision_people import (
+        DECISION_PEOPLE_SQL,
+        load_officials,
+        people_fields,
+    )
 
     ids = {it.decision_url.rsplit("/", 1)[-1]: it for it in items if it.decision_url and it.decision_url.startswith("/decisions/")}
     if not ids:
