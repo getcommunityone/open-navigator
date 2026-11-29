@@ -5,7 +5,7 @@ title: "fix(search): open search filters from the header sliders"
 author: jcbowyer
 reviewed_at: 2026-11-29
 reviewer: github-actions
-head_sha: 6a8d8c4e3383cbffcb28b365b3339d9afe2c0162
+head_sha: 6c0ab27ac18c2d4d13bd51779817d1412199a4fc
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #1528 on `fix/1527-header-search-filters`. Heuris
 
 ## Scope of Change
 
+- `pull_requests/pr-1528-review.md`
 - `web_app/e2e/home-link.check.mjs`
 - `web_app/src/components/SiteHeader.tsx`
 - `web_app/src/pages/UnifiedSearch.tsx`
@@ -25,7 +26,7 @@ Automated review (#648) for PR #1528 on `fix/1527-header-search-filters`. Heuris
 
 ## CI Status
 
-See the PR checks on `6a8d8c4e3383`.
+See the PR checks on `6c0ab27ac18c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
