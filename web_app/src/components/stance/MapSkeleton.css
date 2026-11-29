@@ -62,7 +62,6 @@
   }
 }
 /* A flight already hides the boxes and fades them in at the landing. This fade on top of that flashes at the end (#1511). */
-[data-box-flight-prehide] .map-fade-in,
 [data-box-flight-hide] .map-fade-in,
 [data-box-flight-reveal] .map-fade-in {
   animation: none;

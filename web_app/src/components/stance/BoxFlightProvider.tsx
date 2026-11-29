@@ -109,7 +109,6 @@ function drawRoundedBox(
 function clearHiddenMarks(): void {
   if (typeof document === 'undefined') return
   document.querySelectorAll('[data-box-flight-hide]').forEach((el) => el.removeAttribute('data-box-flight-hide'))
-  document.querySelectorAll('[data-box-flight-prehide]').forEach((el) => el.removeAttribute('data-box-flight-prehide'))
   document.querySelectorAll('[data-box-flight-reveal]').forEach((el) => el.removeAttribute('data-box-flight-reveal'))
 }
 

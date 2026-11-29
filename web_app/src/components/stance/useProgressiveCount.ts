@@ -17,24 +17,12 @@ export function useProgressiveCount(total: number, step = 400): number {
   return Math.min(shown, total)
 }
 
-/** Set from the hero place snapshot, before React paints the next map, so that map's first render is the whole grid. */
-let flightGrid = false
-
-/** The next map should mount every box on its first render (#1511). A 400-box first slice is the top of the state, then the rest pop in. */
-export function armFlightGrid(): void {
-  flightGrid = true
-}
-
 /**
- * The same slice mount as `useProgressiveCount`, except while a box flight is hiding the map (or one was just armed):
- * then the whole grid mounts immediately. A flight planned against the first 400 boxes lands a sparse cloud and the
- * rest of the map pops in when the canvas hands off (#1511).
+ * The same slice mount as `useProgressiveCount`, except while a story's box flight is hiding the map: then the whole grid
+ * mounts immediately, so the flight does not land a sparse cloud (#1511). The home hero no longer flies boxes (#1550); its
+ * zoom waits for `data-grid-complete` on the map instead.
  */
 export function useFlightProgressiveCount(total: number, step = 400): number {
-  const armed = flightGrid
-  const flying = useBoxFlight().isFlying || armed
-  useEffect(() => {
-    if (armed && total > 0) flightGrid = false
-  }, [armed, total])
+  const flying = useBoxFlight().isFlying
   return useProgressiveCount(total, flying && total > 0 ? total : step)
 }

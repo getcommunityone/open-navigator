@@ -895,7 +895,6 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
           label="Done"
           ariaLabel="Done: close the story"
           href={homeHref}
-          onClick={() => rootRef.current && boxFlight.launch({ source: rootRef.current, targetSelector: '.home-story-map' })}
           quiet
         />
       )}

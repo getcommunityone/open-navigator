@@ -1,5 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
@@ -15,15 +14,12 @@ import HomeCandidateTopicCard from './HomeCandidateTopicCard'
 import { useHotTopics } from '../../hooks/useHotTopics'
 import { parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
-import { captureDomBoxes, captureDomBoxesChunked, type ParticleBox } from '../../utils/boxFlight'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { useStoryScope } from '../../hooks/useStoryScope'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
-import { useBoxFlight } from '../stance/BoxFlightProvider'
-import { HERO_PLACE_FLIGHT } from '../../hooks/usePlacePick'
-import { armFlightGrid } from '../stance/useProgressiveCount'
 import StoryStatesMap, { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
+import { useHeroStateZoom } from './useHeroStateZoom'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
 import { storyStartHref } from '../../utils/storyNav'
 import { scopedMeetingHref } from '../stance/quoteCardUtils'
@@ -47,29 +43,6 @@ interface Props {
 }
 
 const STORY = STORIES['data-centers']!
-const MAP_SEL = '.home-story-map'
-
-/** Hide the hero map's boxes at once (still measurable), failsafe-cleared if no flight takes over; the provider clears it on finish. */
-function prehideHeroMap() {
-  const el = document.querySelector(MAP_SEL)
-  if (!el) return
-  el.setAttribute('data-box-flight-prehide', '1')
-  window.setTimeout(() => el.removeAttribute('data-box-flight-prehide'), 8000)
-}
-
-/** A resting snapshot of the hero's boxes and the scroll it was taken at, so a later scroll only shifts it. */
-interface HeroSnap {
-  boxes: ParticleBox[]
-  sx: number
-  sy: number
-  w: number
-}
-function snapToViewport(s: HeroSnap | null): ParticleBox[] {
-  if (!s || s.w !== window.innerWidth) return []
-  const dx = window.scrollX - s.sx
-  const dy = window.scrollY - s.sy
-  return s.boxes.map((b) => ({ ...b, x: b.x - dx, y: b.y - dy })).filter((b) => b.y + b.h / 2 > 0 && b.y - b.h / 2 < window.innerHeight)
-}
 /** A state's map passages, in order (speakers' own words first, then the API's map-quote meetings, #1230), at most this many. */
 const QUOTES_PER_STATE = 12
 
@@ -117,9 +90,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
-  const mapWrapRef = useRef<HTMLDivElement | null>(null)
   const reduced = usePrefersReducedMotion()
-  const boxFlight = useBoxFlight()
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
   const topicStories = useTopicStories()
@@ -165,114 +136,30 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     return prefetchHeroTopic(qc, { id, topicId: m.topicId ?? topicStories.stories[id]?.topicId ?? null, story: hasStory(id) }, stateCode, asked.city)
   }
   // ?topic= (the legacy ?story= still reads) keeps the place and replaces history, so Back leaves the page (#1350).
-  // The switch (#1416): the new topic's data is prefetched first, then the hero map's boxes fly into the new layout
-  // (#1404's particle flight). A newer pick supersedes an older one; reduced motion swaps with a crossfade (CSS).
+  // The switch (#1416): the new topic's data is prefetched first (up to 1.5 s), then the card swaps. A newer pick supersedes
+  // an older one. No particle flight (#1550): the card's own short fade carries the change.
   const selectStory = (next: string) => {
     if (next === story && !pendingId) return
     const mine = ++switchSeq.current
     setPendingId(next)
-    const boxes = reduced ? [] : snapToViewport(heroSnap.current)
     const wait = Promise.race([prefetch(next), new Promise((r) => window.setTimeout(r, 1500))])
     void wait.then(() => {
       if (mine !== switchSeq.current) return
-      flushSync(() => {
-        setSp((prev) => withStory(prev, next), { replace: true, preventScrollReset: true })
-        setPendingId(null)
-      })
-      if (!reduced && boxes.length > 0) {
-        // Hide the new map's boxes now, so the old ones carry the eye across and no frame shows both.
-        prehideHeroMap()
-        boxFlight.launch({ boxes, targetSelector: MAP_SEL })
-      }
+      setSp((prev) => withStory(prev, next), { replace: true, preventScrollReset: true })
+      setPendingId(null)
     })
   }
-  // A place change flies too (#1416): national -> state or city, state -> national, state -> state, and the city -> state
-  // fallbacks. The hero's resting boxes are remembered. The title's place control, a state tapped on the county map,
-  // and the header's place toggle (#1511) snapshot those boxes before the URL changes. Home is not remounted, so the
-  // snapshot is still here when the new map draws.
+  // A place change zooms the hero map like the Data Explorer (#1550): national -> state grows the state out of its place
+  // on the national map, state -> national shrinks it back, state -> state crossfades.
   const placeKey = `${stateCode ?? ''}|${stateCode ? (asked.city ?? '') : ''}`
-  const heroSnap = useRef<HeroSnap | null>(null)
-  const pendingFrom = useRef<ParticleBox[] | null>(null)
-  const prevPlace = useRef(placeKey)
   const placeSeq = useRef(0)
-  // The resting snapshot is read in slices off the main thread's critical path (thousands of boxes), after the map settles.
-  const snapSeq = useRef(0)
-  useEffect(() => {
-    if (reduced) return
-    const mine = ++snapSeq.current
-    const snap = async () => {
-      if (boxFlight.isFlying) return
-      const sx = window.scrollX
-      const sy = window.scrollY
-      const boxes = await captureDomBoxesChunked(document.querySelector(MAP_SEL), { isStale: () => mine !== snapSeq.current || window.scrollY !== sy })
-      if (boxes.length > 0 && mine === snapSeq.current) heroSnap.current = { boxes, sx, sy, w: window.innerWidth }
-    }
-    const t1 = window.setTimeout(() => void snap(), 900)
-    const t2 = window.setTimeout(() => void snap(), 2200)
-    // A phone shows the headline first and the map below it: re-read once a scroll or resize settles, so the map's boxes
-    // are in the snapshot whenever they are on screen.
-    let t3 = 0
-    const again = () => {
-      window.clearTimeout(t3)
-      t3 = window.setTimeout(() => void snap(), 350)
-    }
-    window.addEventListener('scroll', again, { passive: true })
-    window.addEventListener('resize', again)
-    return () => {
-      window.clearTimeout(t1)
-      window.clearTimeout(t2)
-      window.clearTimeout(t3)
-      window.removeEventListener('scroll', again)
-      window.removeEventListener('resize', again)
-    }
-  }, [placeKey, story, reduced, boxFlight])
-  // The header toggle and a title pick fire this before navigate(). Snapshot now, while the old map is still painted.
-  useEffect(() => {
-    if (reduced) return
-    const onLeaving = () => {
-      armFlightGrid()
-      const resting = snapToViewport(heroSnap.current)
-      const now = resting.length > 0 ? resting : captureDomBoxes(document.querySelector(MAP_SEL))
-      pendingFrom.current = now.length > 0 ? now : null
-    }
-    window.addEventListener(HERO_PLACE_FLIGHT, onLeaving)
-    return () => window.removeEventListener(HERO_PLACE_FLIGHT, onLeaving)
-  }, [reduced])
-  useLayoutEffect(() => {
-    if (prevPlace.current === placeKey) return
-    const returningToNational = !stateCode && !prevPlace.current.startsWith('|')
-    prevPlace.current = placeKey
-    if (returningToNational) {
-      pendingFrom.current = null
-      boxFlight.cancel()
-      return
-    }
-    const map = document.querySelector(MAP_SEL)
-    if (reduced) {
-      // Reduced motion: the map crossfades in place.
-      map?.removeAttribute('data-xfade')
-      void (map as HTMLElement | null)?.offsetWidth
-      map?.setAttribute('data-xfade', '1')
-      return
-    }
-    const from = pendingFrom.current ?? snapToViewport(heroSnap.current)
-    pendingFrom.current = null
-    if (from.length === 0) return
-    prehideHeroMap()
-    boxFlight.launch({ boxes: from, targetSelector: MAP_SEL })
-  }, [placeKey, stateCode, reduced, boxFlight])
+  useHeroStateZoom(placeKey, stateCode ?? null, reduced)
   const applyPlace = onPlaceApply
     ? (code: string | null, c: string | null) => {
         const mine = ++placeSeq.current
         if (!code) {
           onPlaceApply(null, null)
           return
-        }
-        if (!reduced) {
-          const resting = snapToViewport(heroSnap.current)
-          // No resting snapshot yet (the map just scrolled into view): read it now, once, at the user's action.
-          const now = resting.length > 0 ? resting : captureDomBoxes(document.querySelector(MAP_SEL))
-          pendingFrom.current = now.length > 0 ? now : null
         }
         const m = pills.find((x) => x.id === story)
         const warm = prefetchHeroTopic(qc, { id: story, topicId: m?.topicId ?? topicStories.stories[story]?.topicId ?? null, story: hasStory(story) }, code, c)
@@ -361,13 +248,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const stateAspect = useStateAspect(scope.stateCode)
   const drill = (city: string | null) => {
     if (!scope.stateCode) return
-    if (mapWrapRef.current) {
-      boxFlight.launch({
-        source: mapWrapRef.current,
-        focusGroup: city ?? scope.stateCode,
-        targetSelector: '.stance-story [data-live], .stance-story [data-panel="0"]',
-      })
-    }
     const p = new URLSearchParams({ state: scope.stateCode, screen: 'overview' })
     if (city) p.set('city', city)
     navigate(`/stories/data-centers?${p.toString()}`)
@@ -414,15 +294,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               <Link
                 to={storyStartHref('data-centers', q)}
                 className="home-story-start"
-                onClick={() => {
-                  if (mapWrapRef.current) {
-                    boxFlight.launch({
-                      source: mapWrapRef.current,
-                      focusGroup: scope.stateCode ?? undefined,
-                      targetSelector: '.stance-story [data-live], .stance-story [data-panel="0"]',
-                    })
-                  }
-                }}
               >
                 {storyStartLabel('data-centers', label)} <span aria-hidden="true">→</span>
               </Link>
@@ -433,7 +304,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             />
           </div>
 
-          <div className="home-story-map" ref={mapWrapRef}>
+          <div className="home-story-map">
             {scope.stateCode && (statePlaces.isPending || (byPlace && byPlace.length > 0)) ? (
               byPlace && byPlace.length > 0 ? (
                 <StoryCountyMap
