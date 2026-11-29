@@ -119,13 +119,20 @@ export function groupFrame(svg: SVGSVGElement, selector: string, pad = 0.12, min
 
 /**
  * Zooms `svg`'s viewBox from where it is now to `to` (#1552), the Data Explorer's motion on the map already on screen, and
- * resolves when it lands, so the caller then switches to the next view. The map is about to be replaced; if it is still on the
- * page shortly after (the switch did nothing), its own viewBox is put back.
+ * resolves when it lands, so the caller then switches to the next view. Most switches replace the map. When the same map stays
+ * (a town picked on a county map that stays mounted), `restore` puts its own viewBox back, unless something has set a new one
+ * since (React re-rendering a changed frame).
  */
-export function zoomTo(svg: SVGSVGElement, to: ViewBox, ms = DRILL_ZOOM_MS): Promise<void> {
+export function zoomTo(svg: SVGSVGElement, to: ViewBox, ms = DRILL_ZOOM_MS): Promise<{ restore: () => void }> {
   const own = svg.getAttribute('viewBox')
   const from = readViewBox(svg)
-  if (!from || !own) return Promise.resolve()
+  const landed = fmt(to)
+  const restore = () => {
+    if (!svg.isConnected) return
+    if (own && svg.getAttribute('viewBox') === landed) svg.setAttribute('viewBox', own)
+    svg.removeAttribute('data-hero-zoom')
+  }
+  if (!from || !own) return Promise.resolve({ restore })
   const at = viewBoxPath(from, to)
   const start = performance.now()
   svg.setAttribute('data-hero-zoom', '1')
@@ -133,13 +140,8 @@ export function zoomTo(svg: SVGSVGElement, to: ViewBox, ms = DRILL_ZOOM_MS): Pro
     const frame = (now: number) => {
       const t = (now - start) / ms
       if (t >= 1 || !svg.isConnected) {
-        svg.setAttribute('viewBox', fmt(to))
-        resolve()
-        window.setTimeout(() => {
-          if (!svg.isConnected) return
-          svg.setAttribute('viewBox', own)
-          svg.removeAttribute('data-hero-zoom')
-        }, 2500)
+        svg.setAttribute('viewBox', landed)
+        resolve({ restore })
         return
       }
       svg.setAttribute('viewBox', fmt(at(easeOutCubic(t))))
@@ -157,10 +159,22 @@ export function prefersLessMotion(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-/** Zoom `svg` (if any, and motion is welcome) to the frame of the boxes matching `selector`, or to `to`, then run `go`. */
+/** A drill is running: a second click, tap or Enter during its zoom is ignored, so the switch happens once. */
+let drilling = false
+
+/**
+ * Zoom `svg` (if any, and motion is welcome) to the frame of the boxes matching `selector`, or to `to`, then run `go` once. A
+ * map that is still on the page a moment after the switch gets its own frame back.
+ */
 export function drillThen(svg: SVGSVGElement | null | undefined, target: { selector: string } | { to: ViewBox }, go: () => void): void {
-  if (!svg || prefersLessMotion()) return go()
-  const to = 'to' in target ? target.to : groupFrame(svg, target.selector)
-  if (!to) return go()
-  void zoomTo(svg, to).then(go)
+  if (drilling) return
+  const to = svg && !prefersLessMotion() ? ('to' in target ? target.to : groupFrame(svg, target.selector)) : null
+  if (!svg || !to) return go()
+  drilling = true
+  void zoomTo(svg, to).then(({ restore }) => {
+    drilling = false
+    go()
+    // Two frames: React has committed the switch, so a replaced map is gone and a kept one shows its frame again.
+    window.requestAnimationFrame(() => window.requestAnimationFrame(restore))
+  })
 }
