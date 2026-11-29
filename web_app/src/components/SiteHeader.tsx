@@ -49,59 +49,58 @@ const menuSectionLabel: CSSProperties = {
 const TEAL = '#0d9488'
 const TEAL_DARK = '#0f766e'
 const INK = '#1c1917'
-/** Ground News–like paper (#1513). */
-const PAPER = '#f2f2ee'
-const PAPER_LINE = '#e4e4de'
-const PILL_BG = '#e8e8e2'
+const HEADER_LINE = '#e7e5e4'
+const TEAL_TINT = 'rgba(13,148,136,0.08)'
+const TEAL_BORDER = 'rgba(13,148,136,0.35)'
 
 /** Scoped styles for the shared site header (`sh-*`, so the home page's own styles can't reach it). */
 const HEADER_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800;900&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-.site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: ${PAPER}; border-bottom: 1px solid ${PAPER_LINE}; }
+.site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px; position: relative; z-index: 3; background: ${PAPER}; }
+.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px; position: relative; z-index: 3; background: #fff; }
 .site-header .sh-burger { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: none; border-radius: 8px; background: transparent; color: ${INK}; font-size: 20px; cursor: pointer; }
-.site-header .sh-burger:hover { background: rgba(28,25,23,0.06); }
+.site-header .sh-burger:hover { background: ${TEAL_TINT}; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
-.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 3px; width: 0; margin: 0 auto; background: ${INK}; transition: width .2s ease; }
-.site-header .sh-navlink:hover { color: ${INK}; }
-.site-header .sh-navlink.active { color: ${INK}; }
+.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
+.site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
+.site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
-.site-header .sh-search { display: flex; align-items: center; flex: 1 1 220px; min-width: 140px; max-width: 420px; height: 40px; margin-left: auto; padding: 0 12px 0 14px; border: 1px solid ${PAPER_LINE}; border-radius: 10px; background: #fff; gap: 8px; }
-.site-header .sh-search:focus-within { border-color: #c4c4bc; box-shadow: 0 0 0 3px rgba(28,25,23,0.06); }
+.site-header .sh-search { display: flex; align-items: center; flex: 1 1 220px; min-width: 140px; max-width: 420px; height: 40px; margin-left: auto; padding: 0 12px 0 14px; border: 1px solid ${HEADER_LINE}; border-radius: 10px; background: #fff; gap: 8px; }
+.site-header .sh-search:focus-within { border-color: ${TEAL_BORDER}; box-shadow: 0 0 0 3px ${TEAL_TINT}; }
 .site-header .sh-search-icon { flex: none; color: #78716c; font-size: 15px; line-height: 1; }
 .site-header .sh-search input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: 15px; color: ${INK}; outline: none; }
 .site-header .sh-search input::placeholder { color: #a8a29e; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
-.site-header .sh-btn-solid { border: none; background: ${INK}; color: #fff; }
-.site-header .sh-btn-solid:hover { background: #000; }
-.site-header .sh-btn-ghost { border: 1px solid #c4c4bc; background: transparent; color: ${INK}; }
-.site-header .sh-btn-ghost:hover { background: rgba(28,25,23,0.04); }
-.site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${PAPER_LINE}; overflow: hidden; }
-.site-header .sh-trend-icon { flex: none; color: #78716c; font-size: 14px; line-height: 1; }
+.site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
+.site-header .sh-btn-solid:hover { background: #115e59; }
+.site-header .sh-btn-ghost { border: 1px solid ${TEAL_BORDER}; background: transparent; color: ${TEAL_DARK}; }
+.site-header .sh-btn-ghost:hover { background: ${TEAL_TINT}; }
+.site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
+.site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
 .site-header .sh-trend-scroll { display: flex; align-items: center; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
-.site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${PILL_BG}; color: #3f3f3a; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
-.site-header .sh-pill:hover { background: #dddcd4; color: ${INK}; }
-.site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: #78716c; }
+.site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
+.site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
 .site-header .sh-mnational { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid #d6d3d1; background: #fff; color: #44403c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .site-header button:focus-visible, .site-header a:focus-visible, .site-header input:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
 .site-header .sh-mobile { display: none; }
-.site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid rgba(28,25,23,0.18); border-radius: 999px; overflow: hidden; background: #fff; }
-.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: #3f3f3a; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
-.site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid rgba(28,25,23,0.18); }
-.site-header .sh-ptoggle-btn[aria-pressed="true"] { background: ${INK}; color: #fff; }
+.site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; overflow: hidden; background: #fff; }
+.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
+.site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid ${TEAL_BORDER}; }
+.site-header .sh-ptoggle-btn[aria-pressed="true"] { background: ${TEAL_DARK}; color: #fff; }
 .site-header .sh-place-slot { display: flex; min-width: 0; max-width: 240px; flex: none; }
 .site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 12em; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 .site-header .sh-ptoggle-btn:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: -4px; }
 @media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn { transition: none; } }
 .site-header .sh-ptoggle-btn[aria-pressed="true"]:focus-visible { outline-color: #fff; }
-.site-header .sh-ptoggle-btn:not([aria-pressed="true"]):hover { background: rgba(28,25,23,0.05); }
+.site-header .sh-ptoggle-btn:not([aria-pressed="true"]):hover { background: ${TEAL_TINT}; }
 @media (max-width: 379px) { .site-header .sh-ptoggle-text { max-width: 6.5em; } .site-header .sh-ptoggle-btn { padding: 0 8px; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sh-fade { from { opacity: 0; } to { opacity: 1; } }
@@ -122,22 +121,22 @@ const HEADER_CSS = `
 .site-header .sh-brand-home { display: none; }
 @media (max-width: 519px) {
   .site-header .sh-brand-text { display: none; }
-  .site-header .sh-brand-home { display: block; font-size: 13px; font-weight: 700; color: ${INK}; line-height: 1; }
+  .site-header .sh-brand-home { display: block; font-size: 13px; font-weight: 700; color: ${TEAL_DARK}; line-height: 1; }
   .site-header .sh-search { flex: 1 1 100px; min-width: 96px; }
 }
 .site-header .sh-backdrop { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(28,25,23,0.45); animation: sh-fade .15s ease; z-index: 1; }
-.site-header .sh-panel { position: fixed; left: 0; right: 0; background: #fff; border-bottom: 1px solid #e7e5e4; box-shadow: 0 18px 40px rgba(28,25,23,0.18); overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; animation: sh-drop .18s ease; z-index: 2; display: flex; flex-direction: column; gap: 4px; text-align: left; box-sizing: border-box; }
+.site-header .sh-panel { position: fixed; left: 0; right: 0; background: #fff; border-bottom: 1px solid #e7e5e4; box-shadow: 0 18px 40px ${TEAL_BORDER}; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; animation: sh-drop .18s ease; z-index: 2; display: flex; flex-direction: column; gap: 4px; text-align: left; box-sizing: border-box; }
 .site-header .sh-mitem { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 12px; border: none; border-radius: 10px; background: none; font: inherit; font-size: 16px; font-weight: 600; color: #44403c; text-align: left; cursor: pointer; text-decoration: none; box-sizing: border-box; }
 .site-header .sh-mitem:hover { background: #f5f5f4; }
-.site-header .sh-mitem.active { color: ${INK}; background: rgba(28,25,23,0.06); box-shadow: inset 3px 0 0 ${INK}; }
+.site-header .sh-mitem.active { color: ${TEAL_DARK}; background: ${TEAL_TINT}; box-shadow: inset 3px 0 0 ${TEAL}; }
 .site-header .sh-mplace { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(13,148,136,0.3); background: rgba(13,148,136,0.06); color: ${TEAL_DARK}; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; box-sizing: border-box; margin-bottom: 6px; }
 .site-header .sh-mplace-group { cursor: default; padding: 0 4px 0 14px; }
 .site-header .sh-mplace-use { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: none; border-radius: 10px; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 15px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-header .sh-mplace-more { min-width: 44px; min-height: 44px; border: none; border-left: 1px solid rgba(13,148,136,0.3); background: none; color: ${TEAL_DARK}; font-size: 13px; cursor: pointer; }
 .site-header .sh-mlabel { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #a8a29e; padding: 12px 12px 4px; }
 .site-header .sh-maccount { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e7e5e4; display: flex; flex-direction: column; gap: 4px; }
-.site-header .sh-mlogin { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border: none; border-radius: 12px; background: ${INK}; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: capitalize; box-sizing: border-box; }
-.site-header .sh-mlogin.alt { background: #fff; color: ${INK}; border: 1px solid #d6d3d1; }
+.site-header .sh-mlogin { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border: none; border-radius: 12px; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: capitalize; box-sizing: border-box; }
+.site-header .sh-mlogin.alt { background: #fff; color: ${TEAL_DARK}; border: 1px solid ${TEAL_BORDER}; }
 `
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -450,7 +449,7 @@ export default function SiteHeader() {
           <div
             className="font-mono-x"
             aria-hidden="true"
-            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${INK}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: INK, fontSize: 13 }}
+            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
           >
             C1
           </div>
@@ -498,7 +497,7 @@ export default function SiteHeader() {
 
         <div className="sh-actions">
           {authLoading ? (
-            <div style={{ width: 34, height: 34, borderRadius: '50%', border: `3px solid #e7e5e4`, borderTopColor: INK, animation: 'spin 0.8s linear infinite' }} />
+            <div style={{ width: 34, height: 34, borderRadius: '50%', border: `3px solid #e7e5e4`, borderTopColor: TEAL, animation: 'spin 0.8s linear infinite' }} />
           ) : isAuthenticated && user ? (
             <div style={{ position: 'relative' }}>
               <button

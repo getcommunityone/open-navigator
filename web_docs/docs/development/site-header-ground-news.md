@@ -14,7 +14,7 @@ Issue [#1513](https://github.com/getcommunityone/open-navigator/issues/1513). De
 1. **Top row:** menu · brand · Home / Data Stories / Search / How It Works · place scope · large search field · Login (outline) + Register (solid), or the signed-in account control.
 2. **Trending row:** rising-arrow mark and horizontally scrolling pills from `useHotTopics` + `LIVE_STORIES` (the same source as the home topic strip). Live stories link to `/stories/:id`; other hot topics open `/search?q=…`. Place params ride along.
 
-Search submits to `/search` with `q` and the carried `?state=&city=`. Active primary links use a thick ink underline (news-style), not only teal.
+Search submits to `/search` with `q` and the carried `?state=&city=`. The header uses the existing white and teal palette. Active primary links have a thick teal underline, and the place selector, account controls, and trending pills use teal accents.
 
 ## Not copied from Ground News
 
