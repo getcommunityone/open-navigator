@@ -88,7 +88,7 @@ for (const v of views) {
   }
 }
 
-// Place changes fly too: National -> AL -> National (#1416). Boxes before and after, and the flight canvas drew frames.
+// National → Florida flies. Florida → National reveals the complete grid in place.
 const placeReport = []
 for (const v of views) {
   const tag = `${v.name}-place`
@@ -103,10 +103,12 @@ for (const v of views) {
   })
   await page.goto(`${base}/`, { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForSelector('.home-story-map [data-box]', { state: 'attached', timeout: 150_000 })
+  await page.locator('[data-national-grid="ready"]').first().waitFor()
+  const nationalCount = await page.locator('.home-story-map [data-box]').count()
   await page.waitForTimeout(2500)
   const cdp = await ctx.newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-  const steps = [['AL', 'Alabama'], [null, 'America']]
+  const steps = [['FL', 'Florida'], [null, 'America']]
   for (const [code, word] of steps) {
     const boxesBefore = await page.locator('.home-story-map [data-box]').count()
     const headBefore = (await page.locator('#home-story-dc').first().textContent())?.trim()
@@ -131,7 +133,10 @@ for (const v of views) {
     const maxLong = Math.max(0, ...lt.map((x) => x.d))
     if (boxesBefore === 0) fail(`${tag}->${code ?? 'national'}: no boxes before`)
     if (boxesAfter === 0) fail(`${tag}->${code ?? 'national'}: no boxes after`)
-    if (!reduced && frames === 0) fail(`${tag}->${code ?? 'national'}: flight drew no canvas frames`)
+    if (code && !reduced && frames === 0) fail(`${tag}->${code}: flight drew no canvas frames`)
+    if (!code && (frames !== 0 || boxesAfter !== nationalCount)) {
+      fail(`${tag}->national: expected the full ${nationalCount}-dot grid without a particle canvas, got ${boxesAfter} dots and ${frames} canvas frames`)
+    }
     if (maxLong > 100) fail(`${tag}->${code ?? 'national'}: long task ${maxLong.toFixed(0)} ms`)
     placeReport.push({ tag, to: code ?? 'national', boxesBefore, boxesAfter, canvasFrames: frames, longTasks: lt.length, maxLongTaskMs: +maxLong.toFixed(0), headChanged: headBefore !== (await page.locator('#home-story-dc').first().textContent())?.trim() })
     await page.screenshot({ path: `${out}/${tag}-${code ?? 'national'}.png` })

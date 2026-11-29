@@ -35,6 +35,7 @@ interface FlightJob {
 export interface BoxFlightApi {
   /** Start a cross-page or cross-screen particle flight toward `targetSelector`. */
   launch: (opts: LaunchFlightOptions) => void
+  cancel: () => void
   /** Save a clean snapshot of visible boxes before a scroll/navigation hides or moves them. */
   rememberBoxes: (boxes: ParticleBox[]) => void
   /** Last remembered snapshot (or empty). */
@@ -45,6 +46,7 @@ export interface BoxFlightApi {
 
 const NOOP_API: BoxFlightApi = {
   launch: () => {},
+  cancel: () => {},
   rememberBoxes: () => {},
   getLastBoxes: () => [],
   isFlying: false,
@@ -155,6 +157,11 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
     },
     [reduced],
   )
+
+  const cancel = useCallback(() => {
+    clearHiddenMarks()
+    setJob(null)
+  }, [])
 
   useEffect(() => {
     if (!job) return
@@ -394,13 +401,14 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
   const value = useMemo<BoxFlightApi>(
     () => ({
       launch,
+      cancel,
       rememberBoxes,
       getLastBoxes,
       get isFlying() {
         return flyingRef.current
       },
     }),
-    [launch, rememberBoxes, getLastBoxes],
+    [launch, cancel, rememberBoxes, getLastBoxes],
   )
 
   return (

@@ -114,7 +114,14 @@ interface Props {
    */
   /** Extra real findings for the title (#1409): timeline years, heat by year, the top concern. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
+  revealFullGrid?: boolean
   zoom?: { stateCode: string; pin?: { name: string; lat: number; lon: number } | null; note?: string | null } | null
+}
+
+export const stateMapTopologyQuery = {
+  queryKey: ['us-atlas-states-albers'],
+  queryFn: () => fetchTopo(STATES_ALBERS_TOPO),
+  staleTime: 1000 * 60 * 60,
 }
 
 export type StanceUnit = 'speakers' | 'meetings'
@@ -268,7 +275,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, cardSlot = null, zoom = null, insightExtras }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false }: Props) {
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -299,11 +306,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   // The state drill's county shapes, fetched on the first hover so the next map is ready when clicked (#1328).
   const prefetchCounties = () =>
     void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
-  const { data: topo, isError, refetch } = useQuery({
-    queryKey: ['us-atlas-states-albers'],
-    queryFn: () => fetchTopo(STATES_ALBERS_TOPO),
-    staleTime: 1000 * 60 * 60,
-  })
+  const { data: topo, isError, refetch } = useQuery(stateMapTopologyQuery)
   const zoomFips = zoom ? (Object.entries(STATE_FIPS_TO_CODE).find(([, c]) => c === zoom.stateCode)?.[0] ?? null) : null
   const grid = useMemo(() => {
     if (!topo) return null
@@ -322,7 +325,9 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   }, [topo, zoomFips])
 
   // The boxes mount a slice per frame, not all in one task (#1458).
-  const drawn = useFlightProgressiveCount(grid ? (grid.zoomed ? 0 : (grid.dots.length)) : 0)
+  const totalDots = grid && !grid.zoomed ? grid.dots.length : 0
+  const drawn = useFlightProgressiveCount(totalDots)
+  const gridPending = revealFullGrid && drawn < totalDots
   const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
   const boxes = useMemo<Box[] | null>(() => {
     if (!grid) return null
@@ -574,7 +579,8 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
       <svg
         viewBox={vb}
         className="block h-auto w-full"
-        style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : undefined}
+        style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : gridPending ? { visibility: 'hidden' } : undefined}
+        data-national-grid={grid.zoomed ? undefined : gridPending ? 'building' : 'ready'}
         data-zoom={grid.zoomed ? zoom?.stateCode : undefined}
         aria-label={grid.zoomed ? `Map of ${stateName(zoom!.stateCode)} drawn as small boxes${zoom?.pin ? `, with ${zoom.pin.name} marked` : ''}. ${summary}` : summary}
         {...keyNav.svgProps}
