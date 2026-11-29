@@ -50,6 +50,7 @@ import {
   type StoryScope,
   STORIES,
 } from '../utils/dataStory'
+import { dataCenterStoryPlan, type LoadState } from '../utils/storyScreenOmit'
 import { fetchDataCenterPositions, type DataCenterPositionsResponse } from '../api/dataCenters'
 import { storyHeroPoints } from '../utils/heroPoints'
 import { fetchTopicCaptionFacts } from '../api/topics'
@@ -161,9 +162,21 @@ export default function DataStory() {
       }),
     [allScreens, data, status, scope, question, overviewCaption, captionQ.data],
   )
-  // A chart screen with nothing on record drops out (#1002); so does Over time once it knows no site is on record (#1348, #1428).
-  const timelineEmpty = timelineQ.isSuccess && timelineQ.data.available && (timelineQ.data.total ?? 0) === 0
-  const keep = allScreens.map((s, i) => (s.kind === 'timeline' ? !timelineEmpty : s.kind !== 'chart' || !allTexts[i]!.empty))
+  // A screen with nothing on record, or all one clear outcome, drops out (#1002, #1509). Loading and failed
+  // requests stay. The same decision is what the story quality report lists.
+  const loadOf = (q: { isPending: boolean; isError: boolean }): LoadState => (q.isPending ? 'loading' : q.isError ? 'error' : 'ready')
+  const gate = dataCenterStoryPlan({
+    screens: allScreens,
+    texts: allTexts,
+    data,
+    status,
+    place: scope.stateName ? storyScopeLabel(scope) : null,
+    upcoming: { load: loadOf(upcomingQ), data: upcomingQ.data },
+    nonprofits: { load: loadOf(nonprofitsQ), data: nonprofitsQ.data },
+    outcomes: { load: loadOf(outcomesQ), data: outcomesQ.data },
+    timeline: { load: loadOf(timelineQ), data: timelineQ.data },
+  })
+  const keep = gate.keep
   const keepKey = keep.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const screens = useMemo(() => allScreens.filter((_, i) => keep[i]), [allScreens, keepKey])

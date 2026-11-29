@@ -18,9 +18,14 @@ move, announce and focus alike, and `e2e/story-nav.check.mjs` checks both.
 
 ## Which screens
 
-`utils/topicStoryScreens.ts` holds the list (Overview, Over time, Who spoke, Companies, What was said, Decisions, Recap)
-and `planTopicScreens`, which drops a screen whose data loaded empty and records why for the cover's note. Overview and
-Recap always stay. Nothing on a screen is invented to fill it: an empty screen goes, a loading one says it is loading.
+`utils/topicStoryScreens.ts` holds the list and `planTopicScreens`, which drops a screen whose data loaded empty, and a
+screen whose only populated category is the clear outcome (all green: every meeting read had the public for it, every
+bill enacted, every local vote advanced it, or what followed the meetings was only that clear outcome). Coming up,
+Nonprofits and What happened follow the same rule ([#1509](https://github.com/getcommunityone/open-navigator/issues/1509)).
+Overview and Recap always stay. A loading screen stays and says it is loading; a failed request stays. Nothing is
+invented to fill a screen. The left-out rows are not written on the Overview. They are listed at
+`/data-explorer/story-quality` (`?story=`, `?state=`, `?city=`), which is the quality report for that story and place.
+When nothing was left out, that page says so and does not draw a row per screen.
 
 ## What was left out, and why
 
