@@ -293,9 +293,9 @@ export default function BatchFailureReasonsPage() {
   const cohort = params.get('cohort') || 'all'
   const state = (params.get('state') || '').toUpperCase()
 
-  // The reason breakdown reads transcript_file_error, so only Videos and Transcripts have it; every
-  // stage has the grid of failed items below (#800).
-  const hasReasons = stage === 'videos' || stage === 'transcripts'
+  // Every stage has the reason breakdown, from its own error column (#1553), and the grid of failed items below (#800).
+  // Only the caption stages offer a retry; an analysis or report re-run is billed and never started from here.
+  const hasReasons = true
   const { data, isLoading, error } = useQuery({
     queryKey: ['batch-failure-reasons', stage, cohort, state],
     queryFn: () => fetchFailureReasons(stage as FailureStage, cohort, state),

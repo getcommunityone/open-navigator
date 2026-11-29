@@ -212,12 +212,18 @@ def _scope_params(
     return jids, states, st
 
 
-_WHERE = """
-    WHERE y.transcript_file_error IS NOT NULL
+def _where_for(col: str) -> str:
+    """The failed rows of one stage's error column (#1553), in the stage report's cohort and state scope. ``col`` comes only
+    from ``STAGE_ERROR_COLUMN``, never from the request."""
+    return f"""
+    WHERE y.{col} IS NOT NULL
       AND (%(jids)s::text[] IS NULL OR y.jurisdiction_id = ANY(%(jids)s))
       AND (%(states)s::text[] IS NULL OR y.state_code = ANY(%(states)s))
       AND (%(state)s::text IS NULL OR y.state_code = %(state)s)
 """
+
+
+_WHERE = _where_for("transcript_file_error")
 
 # Same two steps as normalize_reason: video id first, then long numbers.
 _NORM_SQL = (
@@ -229,7 +235,14 @@ _NORM_SQL = (
 def failure_reasons(
     conn: Any, *, stage: str, cohort: Optional[str], state: Optional[str], max_reasons: int = 2000
 ) -> Dict[str, Any]:
-    """Failed videos for a stage and scope, grouped by reason. Empty groups when none failed."""
+    """Failed videos for a stage and scope, grouped by reason. Empty groups when none failed.
+
+    Caption stages (``STAGES``) are grouped by cause and may be retried. The analysis and report stages (#1553) read their own
+    error column and come back as one group per stage: their messages are model and parser errors, not caption causes, and a
+    retry there is a billed re-run, so it is never offered from this page."""
+    col = STAGE_ERROR_COLUMN[stage]
+    where = _where_for(col)
+    norm = _norm_sql_for(col)
     jids, states, st = _scope_params(cohort, state, conn)
     base: Dict[str, Any] = {
         "stage": stage,
@@ -243,18 +256,18 @@ def failure_reasons(
         return base  # a cohort with no members has no failures
     params = {"jids": jids, "states": states, "state": st}
     with conn.cursor() as cur:
-        cur.execute(f"SELECT COUNT(*)::int FROM bronze.bronze_event_youtube y {_WHERE}", params)
+        cur.execute(f"SELECT COUNT(*)::int FROM bronze.bronze_event_youtube y {where}", params)
         total = int(cur.fetchone()[0])
         cur.execute(
             f"""
-            SELECT {_NORM_SQL} AS reason,
+            SELECT {norm} AS reason,
                    COUNT(*)::int AS n,
-                   (array_agg(btrim(y.transcript_file_error)
+                   (array_agg(btrim(y.{col})
                               ORDER BY y.last_updated DESC NULLS LAST))[1] AS example,
                    (array_agg(y.video_id
                               ORDER BY y.last_updated DESC NULLS LAST))[1] AS example_video_id
             FROM bronze.bronze_event_youtube y
-            {_WHERE}
+            {where}
             GROUP BY 1
             ORDER BY 2 DESC
             LIMIT {int(max_reasons) + 1}
@@ -267,8 +280,44 @@ def failure_reasons(
     shown = sum(r[1] for r in rows)
     if truncated and total > shown:
         rows.append((f"(+{total - shown} more rows in rarer messages)", total - shown, ""))
-    base.update(total=total, truncated=truncated, groups=build_groups(rows))
+    groups = build_groups(rows) if stage in STAGES else _stage_group(stage, rows)
+    base.update(total=total, truncated=truncated, groups=groups)
     return base
+
+
+_STAGE_GROUP_LABEL: Dict[str, str] = {
+    "analyses_light": "Analysis errors (light)",
+    "reports_light": "Report errors (light)",
+    "analyses_full": "Analysis errors (full)",
+    "reports_full": "Report errors (full)",
+}
+
+
+def _stage_group(stage: str, rows: List[Tuple[Any, ...]]) -> List[Dict[str, Any]]:
+    """One group holding every reason of an analysis or report stage (#1553), biggest first. Never retryable here."""
+    items = [
+        {
+            "reason": r[0],
+            "reason_id": reason_id(r[0]),
+            "count": int(r[1]),
+            "example": r[2] or r[0],
+            "example_video_id": (r[3] if len(r) > 3 else None) or None,
+        }
+        for r in rows
+    ]
+    if not items:
+        return []
+    items.sort(key=lambda r: r["count"], reverse=True)
+    return [
+        {
+            "key": stage,
+            "label": _STAGE_GROUP_LABEL.get(stage, stage),
+            "advice": STAGE_WHERE_TO_LOOK.get(stage, ""),
+            "retryable": False,
+            "count": sum(i["count"] for i in items),
+            "reasons": items,
+        }
+    ]
 
 
 def failure_rows(
@@ -282,6 +331,7 @@ def failure_rows(
     offset: int = 0,
 ) -> Dict[str, Any]:
     """The failed videos behind one reason, found by its ``reason_id`` (as returned by ``failure_reasons``)."""
+    col = STAGE_ERROR_COLUMN[stage]
     jids, states, st = _scope_params(cohort, state, conn)
     out: Dict[str, Any] = {"stage": stage, "reason_id": reason_id, "total": 0, "rows": []}
     if (jids is not None and not jids) or (states is not None and not states):
@@ -294,14 +344,14 @@ def failure_rows(
         "limit": int(limit),
         "offset": int(offset),
     }
-    where = _WHERE + f" AND md5({_NORM_SQL}) = %(reason_id)s"
+    where = _where_for(col) + f" AND md5({_norm_sql_for(col)}) = %(reason_id)s"
     with conn.cursor() as cur:
         cur.execute(f"SELECT COUNT(*)::int FROM bronze.bronze_event_youtube y {where}", params)
         out["total"] = int(cur.fetchone()[0])
         cur.execute(
             f"""
             SELECT y.video_id, y.title, y.jurisdiction_id, y.jurisdiction_name,
-                   y.state_code, btrim(y.transcript_file_error)
+                   y.state_code, btrim(y.{col})
             FROM bronze.bronze_event_youtube y
             {where}
             ORDER BY y.last_updated DESC NULLS LAST, y.video_id
