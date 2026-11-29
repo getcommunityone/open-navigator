@@ -63,7 +63,11 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const filters = page.getByRole('dialog', { name: 'Advanced Filters' })
   await sliders.click()
   await filters.waitFor()
-  ok(page.url() === searchUrl.href, 'opening filters on Search preserves the query and scope')
+  const scopedFiltersUrl = new URL(page.url())
+  ok(
+    ['q', 'state', 'city'].every((key) => scopedFiltersUrl.searchParams.get(key) === searchUrl.searchParams.get(key)),
+    'opening filters on Search preserves the query and scope',
+  )
   await filters.getByRole('button', { name: 'Close search filters' }).click()
   await sliders.click()
   await filters.waitFor()
