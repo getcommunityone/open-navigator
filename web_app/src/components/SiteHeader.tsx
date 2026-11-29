@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useMatch, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
@@ -215,15 +215,17 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   )
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
-  const rankedPills = trendPills.slice(0, 14)
-  const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
-  const rowPills = selectedBeyondLimit ? [...rankedPills.slice(0, 13), selectedBeyondLimit] : rankedPills
+  const rowPills = useMemo(() => {
+    const ranked = trendPills.slice(0, 14)
+    const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
+    return selectedBeyondLimit ? [...ranked.slice(0, 13), selectedBeyondLimit] : ranked
+  }, [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
   const trendTrack = useRef<HTMLDivElement>(null)
   const [trendEdges, setTrendEdges] = useState({ back: false, next: false })
   const reducedMotion = usePrefersReducedMotion()
   const hasTrendPills = rowPills.length > 0
-  useEffect(() => {
+  useLayoutEffect(() => {
     const scroll = trendScroll.current
     const track = trendTrack.current
     if (!scroll || !track) return
@@ -232,16 +234,26 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       const next = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1
       setTrendEdges((old) => old.back === back && old.next === next ? old : { back, next })
     }
-    const observer = new ResizeObserver(updateEdges)
+    const revealSelected = () => {
+      const selected = track.querySelector('[aria-current="true"]')
+      if (selected) {
+        const viewport = scroll.getBoundingClientRect()
+        const pill = selected.getBoundingClientRect()
+        if (pill.left < viewport.left) scroll.scrollLeft += Math.floor(pill.left - viewport.left)
+        else if (pill.right > viewport.right) scroll.scrollLeft += Math.ceil(pill.right - viewport.right)
+      }
+      updateEdges()
+    }
+    const observer = new ResizeObserver(revealSelected)
     observer.observe(scroll)
     observer.observe(track)
     scroll.addEventListener('scroll', updateEdges, { passive: true })
-    updateEdges()
+    revealSelected()
     return () => {
       observer.disconnect()
       scroll.removeEventListener('scroll', updateEdges)
     }
-  }, [hasTrendPills])
+  }, [rowPills])
   const scrollTopics = (direction: -1 | 1) => {
     const scroll = trendScroll.current
     scroll?.scrollBy({ left: direction * scroll.clientWidth * 0.8, behavior: reducedMotion ? 'auto' : 'smooth' })
