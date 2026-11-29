@@ -48,6 +48,8 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 cd "$ROOT"
 export PYTHONPATH="${ROOT}${PYTHONPATH:+:${PYTHONPATH}}"
 
+# Keep the caller’s limit before loading repository defaults.
+requested_pipeline_n="${N-}"
 if [[ -f "$ROOT/.env" ]]; then
   set -a
   # shellcheck disable=SC1091
@@ -63,7 +65,7 @@ fi
 
 PYTHON="${PYTHON:-$ROOT/.venv/bin/python}"
 STATES="${STATES:-AL,FL,GA,IN,MA,MT,WA,WI}"
-N="${N:-10}"
+N="${requested_pipeline_n:-${N:-10}}"
 MAX_VIDEOS="${MAX_VIDEOS:-${CATALOG_N:-$N}}"
 DAYS="${DAYS:-}"
 COOKIES="${COOKIES:-youtube_cookies.txt}"
