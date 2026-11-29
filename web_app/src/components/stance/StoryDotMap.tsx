@@ -263,6 +263,7 @@ export default function StoryDotMap({ byState, scopeStateCode, scopeCity = null,
         viewBox={vb}
         className="stance-map-svg"
         data-map="national"
+        data-grid-complete={drawn >= grid.dots.length ? '' : undefined}
         aria-label={`Dot map of meetings where a data center came up, by state, nationally${scopeStateCode ? `, with ${stateNameOf(scopeStateCode)} highlighted (the story is scoped to ${scopeLabel})` : ''}. ${listed.length} ${listed.length === 1 ? 'state has' : 'states have'} at least one.`}
         {...keyNav.svgProps}
       >

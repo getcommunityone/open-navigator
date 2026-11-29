@@ -191,19 +191,7 @@ export default function StoryScreenView(p: Props) {
               </button>
             )}
             <div className={summary ? 'story-summary-thumb-map' : undefined}>
-            <MapDrill
-              stateCode={scope.stateCode ?? null}
-              byState={byState}
-              county={
-                !scope.stateCode || p.status['meeting-mentions'] === 'error'
-                  ? 'none'
-                  : byPlace == null
-                    ? 'loading'
-                    : byPlace.length > 0
-                      ? 'ready'
-                      : 'none'
-              }
-            >
+            <MapDrill stateCode={scope.stateCode ?? null} city={scope.city ?? null}>
               {(beforePick) =>
                 overviewMapLoading ? (
                   <MapSkeleton aspect={scope.stateCode ? stateAspect : NATIONAL_MAP_ASPECT} label={`Loading the map of ${storyScopeLabel(scope)}`} />
