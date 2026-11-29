@@ -692,7 +692,6 @@ export default function DataStory() {
           label="Done"
           ariaLabel="Done: close the story"
           href={storyCloseHref(storyId, scopeQuery(scope))}
-          onClick={() => rootRef.current && boxFlight.launch({ source: rootRef.current, targetSelector: '.home-story-map' })}
           quiet
         />
       )}

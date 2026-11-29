@@ -88,7 +88,7 @@ for (const v of views) {
   }
 }
 
-// National → Florida flies. Florida → National reveals the complete grid in place.
+// National → Florida and Florida → National fly the map's viewBox like the Data Explorer zoom (#1550); no particle canvas.
 const placeReport = []
 for (const v of views) {
   const tag = `${v.name}-place`
@@ -96,7 +96,12 @@ for (const v of views) {
   const page = await ctx.newPage()
   await page.addInitScript(() => {
     window.__canvasFrames = 0
-    const loop = () => { if (document.querySelector('.box-flight-canvas')) window.__canvasFrames++; requestAnimationFrame(loop) }
+    window.__zoomFrames = 0
+    const loop = () => {
+      if (document.querySelector('.box-flight-canvas')) window.__canvasFrames++
+      if (document.querySelector('.home-story-map svg[data-hero-zoom]')) window.__zoomFrames++
+      requestAnimationFrame(loop)
+    }
     requestAnimationFrame(loop)
     window.__lt = []
     new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }) }).observe({ type: 'longtask', buffered: true })
@@ -112,7 +117,7 @@ for (const v of views) {
   for (const [code, word] of steps) {
     const boxesBefore = await page.locator('.home-story-map [data-box]').count()
     const headBefore = (await page.locator('#home-story-dc').first().textContent())?.trim()
-    await page.evaluate(() => { window.__canvasFrames = 0; window.__lt = [] })
+    await page.evaluate(() => { window.__canvasFrames = 0; window.__zoomFrames = 0; window.__lt = [] })
     await page.locator('#home-story-dc button.stance-blank').first().click()
     const dlg = page.locator('[role=dialog]').first()
     await dlg.waitFor({ timeout: 8000 })
@@ -125,20 +130,20 @@ for (const v of views) {
     const apply = dlg.getByRole('button', { name: /^(Apply|Show|Done|Go)/ })
     if (await apply.count()) await apply.first().click()
     await page.waitForFunction((w) => document.querySelector('#home-story-dc')?.textContent?.includes(w), word, { timeout: 15000 }).catch(() => fail(`${tag}->${code ?? 'national'}: headline never named ${word}`))
-    await page.waitForFunction(() => !document.querySelector('.box-flight-canvas'), null, { timeout: 20000 }).catch(() => fail(`${tag}->${code ?? 'national'}: flight never finished`))
+    await page.waitForFunction(() => !document.querySelector('.home-story-map svg[data-hero-zoom]'), null, { timeout: 20000 }).catch(() => fail(`${tag}->${code ?? 'national'}: zoom never finished`))
     await page.waitForTimeout(800)
     const frames = await page.evaluate(() => window.__canvasFrames)
+    const zoomFrames = await page.evaluate(() => window.__zoomFrames)
     const lt = await page.evaluate(() => window.__lt)
     const boxesAfter = await page.locator('.home-story-map [data-box]').count()
     const maxLong = Math.max(0, ...lt.map((x) => x.d))
     if (boxesBefore === 0) fail(`${tag}->${code ?? 'national'}: no boxes before`)
     if (boxesAfter === 0) fail(`${tag}->${code ?? 'national'}: no boxes after`)
-    if (code && !reduced && frames === 0) fail(`${tag}->${code}: flight drew no canvas frames`)
-    if (!code && (frames !== 0 || boxesAfter !== nationalCount)) {
-      fail(`${tag}->national: expected the full ${nationalCount}-dot grid without a particle canvas, got ${boxesAfter} dots and ${frames} canvas frames`)
-    }
+    if (frames !== 0) fail(`${tag}->${code ?? 'national'}: a particle canvas drew ${frames} frames on home (#1550 removed it)`)
+    if (!reduced && zoomFrames === 0) fail(`${tag}->${code ?? 'national'}: the map did not zoom`)
+    if (!code && boxesAfter !== nationalCount) fail(`${tag}->national: expected the full ${nationalCount}-dot grid, got ${boxesAfter}`)
     if (maxLong > 100) fail(`${tag}->${code ?? 'national'}: long task ${maxLong.toFixed(0)} ms`)
-    placeReport.push({ tag, to: code ?? 'national', boxesBefore, boxesAfter, canvasFrames: frames, longTasks: lt.length, maxLongTaskMs: +maxLong.toFixed(0), headChanged: headBefore !== (await page.locator('#home-story-dc').first().textContent())?.trim() })
+    placeReport.push({ tag, to: code ?? 'national', boxesBefore, boxesAfter, canvasFrames: frames, zoomFrames, longTasks: lt.length, maxLongTaskMs: +maxLong.toFixed(0), headChanged: headBefore !== (await page.locator('#home-story-dc').first().textContent())?.trim() })
     await page.screenshot({ path: `${out}/${tag}-${code ?? 'national'}.png` })
   }
   await ctx.close()

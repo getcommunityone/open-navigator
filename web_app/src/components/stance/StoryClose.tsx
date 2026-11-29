@@ -1,6 +1,5 @@
 import { useCallback, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useBoxFlight } from './BoxFlightProvider'
 
 interface Props {
   /** Where Close goes: `storyCloseHref(storyId, scopeQuery)`, the home page with the scope kept. */
@@ -17,14 +16,8 @@ interface Props {
  */
 export default function StoryClose({ to, escape = true }: Props) {
   const navigate = useNavigate()
-  const boxFlight = useBoxFlight()
-  const closeStory = useCallback(() => {
-    const src = document.querySelector<HTMLElement>('.stance-story [data-live], .stance-story')
-    if (src) {
-      boxFlight.launch({ source: src, targetSelector: '.home-story-map' })
-    }
-    navigate(to)
-  }, [boxFlight, navigate, to])
+  // No particle flight back to home (#1550): the home page stays light.
+  const closeStory = useCallback(() => navigate(to), [navigate, to])
   useEffect(() => {
     if (!escape) return
     const onKey = (e: KeyboardEvent) => {
