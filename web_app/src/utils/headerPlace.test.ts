@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, searchAfterPick, searchForNational, searchForScope } from './headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, isScopeAwarePath, placePickRemounts, searchAfterPick, searchForNational, searchForScope } from './headerPlace'
 
 const sp = (s: string) => new URLSearchParams(s)
+
+describe('placePickRemounts', () => {
+  it('keeps home mounted so the hero can fly, and remounts every other page', () => {
+    expect(placePickRemounts('/')).toBe(false)
+    expect(placePickRemounts('')).toBe(false)
+    expect(placePickRemounts('/stories/data-centers')).toBe(true)
+    expect(placePickRemounts('/search')).toBe(true)
+  })
+})
 
 describe('headerPlace', () => {
   it('prefers the place in the URL', () => {

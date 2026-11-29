@@ -133,9 +133,24 @@
   opacity: 0 !important;
   transition: none !important;
 }
-/* #1485: once the flight has landed the real boxes fade in over the canvas boxes (which fade out) on the same rects. */
+/* #1511: once the flight has landed the real boxes fade in over the canvas boxes (which fade out) on the same rects.
+   A transition does not run if the hide (opacity 0) is removed in the same turn the reveal is set, so this is an
+   animation that starts from transparent. */
 [data-box-flight-reveal='1'] [data-box] {
-  transition: opacity var(--box-flight-reveal-ms, 120ms) linear !important;
+  animation: box-flight-in var(--box-flight-reveal-ms, 220ms) linear both;
+}
+@keyframes box-flight-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-box-flight-reveal='1'] [data-box] {
+    animation: none;
+  }
 }
 
 /* 10x10 Box Waffle Chart (#1400, vizjb12 §4.8A) */
