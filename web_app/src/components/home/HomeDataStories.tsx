@@ -90,7 +90,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
-  const mapWrapRef = useRef<HTMLDivElement | null>(null)
   const reduced = usePrefersReducedMotion()
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
@@ -305,7 +304,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             />
           </div>
 
-          <div className="home-story-map" ref={mapWrapRef}>
+          <div className="home-story-map">
             {scope.stateCode && (statePlaces.isPending || (byPlace && byPlace.length > 0)) ? (
               byPlace && byPlace.length > 0 ? (
                 <StoryCountyMap

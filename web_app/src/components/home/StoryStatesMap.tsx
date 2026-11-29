@@ -565,6 +565,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
         className="block h-auto w-full"
         style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : gridPending ? { visibility: 'hidden' } : undefined}
         data-national-grid={grid.zoomed ? undefined : gridPending ? 'building' : 'ready'}
+        data-grid-complete={grid.zoomed || drawn >= totalDots ? '' : undefined}
         data-zoom={grid.zoomed ? zoom?.stateCode : undefined}
         aria-label={grid.zoomed ? `Map of ${stateName(zoom!.stateCode)} drawn as small boxes${zoom?.pin ? `, with ${zoom.pin.name} marked` : ''}. ${summary}` : summary}
         {...keyNav.svgProps}

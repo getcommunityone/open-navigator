@@ -18,9 +18,9 @@ export function useProgressiveCount(total: number, step = 400): number {
 }
 
 /**
- * The same slice mount as `useProgressiveCount`, except while a box flight is hiding the map: then the whole grid mounts
- * immediately. A flight planned against the first 400 boxes lands a sparse cloud and the rest of the map pops in when the
- * canvas hands off (#1511).
+ * The same slice mount as `useProgressiveCount`, except while a story's box flight is hiding the map: then the whole grid
+ * mounts immediately, so the flight does not land a sparse cloud (#1511). The home hero no longer flies boxes (#1550); its
+ * zoom waits for `data-grid-complete` on the map instead.
  */
 export function useFlightProgressiveCount(total: number, step = 400): number {
   const flying = useBoxFlight().isFlying

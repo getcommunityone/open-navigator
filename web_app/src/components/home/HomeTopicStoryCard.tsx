@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStanceMap, fetchTopicStates } from '../../api/topics'
@@ -102,7 +102,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   // Start opens the story past its cover (#1222).
   const href = storyStartHref(def.slug, query)
   const navigate = useNavigate()
-  const mapWrapRef = useRef<HTMLDivElement | null>(null)
   const positions = topicPositions(def.slug)
   // At state scope (#1349) the hero draws the story Overview's county map: a county or a town ring opens the story there.
   const drill = (city: string | null) => {
@@ -174,7 +173,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         </div>
         <HomeStoryDrill slotRef={setCardSlot} hint={scope.stateCode ? 'Pick a county or a town on the map to open its story.' : undefined} />
       </div>
-      <div className="home-story-map" ref={mapWrapRef}>
+      <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
         ) : scope.stateCode ? (
