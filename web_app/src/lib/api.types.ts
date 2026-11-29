@@ -5217,7 +5217,7 @@ export interface operations {
     list_failure_reasons_api_batch_jobs_failure_reasons_get: {
         parameters: {
             query?: {
-                /** @description videos or transcripts (both count the same rows) */
+                /** @description videos, transcripts, analyses_light, reports_light, analyses_full or reports_full */
                 stage?: string;
                 /** @description all | priority | data_centers */
                 cohort?: string | null;

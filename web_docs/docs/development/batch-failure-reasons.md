@@ -78,3 +78,12 @@ a grid with one row per failed video:
 `{stage, cohort, state, error_column, where_to_look, total, columns[], rows[]}`. `sort` must be one of `video_id`, `title`,
 `state_code`, `jurisdiction_name`, `error`, `last_updated`, `event_date`, `meeting_type`; any other value is a 422 and no request
 text reaches SQL. Tests: `tests/test_failure_grid_800.py` (the SQL checks run when `TEST_PG_DSN` points at a Postgres).
+
+## Every stage has a reason breakdown ([#1553](https://github.com/getcommunityone/open-navigator/issues/1553))
+
+The red failed badge on the Analysis light, Reports light, Analysis full and Reports full rows used to open a page with no breakdown: `/api/batch-jobs/failure-reasons` accepted only `videos` and `transcripts`. The grid of failed items below it was fixed separately in #1557.
+
+- `GET /api/batch-jobs/failure-reasons` and `GET /api/batch-jobs/failures` now accept every stage in `STAGE_ERROR_COLUMN`. Each stage reads its own error column: `policy_analysis_error`, `policy_report_error`, `policy_analysis_full_error` or `policy_report_full_error`. Messages are normalised the same way as for captions (video ids and long numbers merged), and the reason counts add up to the badge.
+- The caption stages keep their cause groups (bot block, rate limit, no captions and so on). The analysis and report stages come back as **one group per stage**, listing every distinct message with its count, an example and an example video. Their messages are model and parser errors, so the caption causes don't apply.
+- **Retry stays caption-only.** `POST /api/batch-jobs/failures/retry` refuses the analysis and report stages with a 422, and their groups are never `retryable`. Re-running an analysis is a billed Gemini call and needs the owner's yes (AGENTS.md, "GPU and paid compute").
+- Tests: `tests/test_failure_reasons_1553.py`.

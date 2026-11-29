@@ -285,7 +285,7 @@ def failure_reasons(
     return base
 
 
-_STAGE_GROUP_LABEL: Dict[str, str] = {
+_STAGE_GROUP_LABEL: dict[str, str] = {
     "analyses_light": "Analysis errors (light)",
     "reports_light": "Report errors (light)",
     "analyses_full": "Analysis errors (full)",
@@ -293,7 +293,7 @@ _STAGE_GROUP_LABEL: Dict[str, str] = {
 }
 
 
-def _stage_group(stage: str, rows: List[Tuple[Any, ...]]) -> List[Dict[str, Any]]:
+def _stage_group(stage: str, rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
     """One group holding every reason of an analysis or report stage (#1553), biggest first. Never retryable here."""
     items = [
         {
