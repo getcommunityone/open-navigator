@@ -23,7 +23,7 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useBoxFlight } from '../stance/BoxFlightProvider'
 import { HERO_PLACE_FLIGHT } from '../../hooks/usePlacePick'
 import { armFlightGrid } from '../stance/useProgressiveCount'
-import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
+import StoryStatesMap, { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
 import { storyStartHref } from '../../utils/storyNav'
 import { scopedMeetingHref } from '../stance/quoteCardUtils'
@@ -155,6 +155,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const [pendingId, setPendingId] = useState<string | null>(null)
   const switchSeq = useRef(0)
   const qc = useQueryClient()
+  useEffect(() => {
+    if (stateCode) void qc.prefetchQuery(stateMapTopologyQuery)
+  }, [qc, stateCode])
   const hasStory = (id: string) => id === 'data-centers' || Boolean(topicStories.stories[id])
   const prefetch = (id: string) => {
     const m = pills.find((x) => x.id === id)
@@ -237,7 +240,13 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }, [reduced])
   useLayoutEffect(() => {
     if (prevPlace.current === placeKey) return
+    const returningToNational = !stateCode && !prevPlace.current.startsWith('|')
     prevPlace.current = placeKey
+    if (returningToNational) {
+      pendingFrom.current = null
+      boxFlight.cancel()
+      return
+    }
     const map = document.querySelector(MAP_SEL)
     if (reduced) {
       // Reduced motion: the map crossfades in place.
@@ -251,10 +260,14 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     if (from.length === 0) return
     prehideHeroMap()
     boxFlight.launch({ boxes: from, targetSelector: MAP_SEL })
-  }, [placeKey, reduced, boxFlight])
+  }, [placeKey, stateCode, reduced, boxFlight])
   const applyPlace = onPlaceApply
     ? (code: string | null, c: string | null) => {
         const mine = ++placeSeq.current
+        if (!code) {
+          onPlaceApply(null, null)
+          return
+        }
         if (!reduced) {
           const resting = snapToViewport(heroSnap.current)
           // No resting snapshot yet (the map just scrolled into view): read it now, once, at the user's action.
@@ -442,6 +455,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
             ) : (
               <StoryStatesMap
+                revealFullGrid
                 insightExtras={{ years: dcYears, ...dcHeatConcern }}
                 byState={national.data?.counts?.by_state}
                 quotes={quotes}

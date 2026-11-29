@@ -123,6 +123,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
 
   const statesMap = (
     <StoryStatesMap
+      revealFullGrid
       insightExtras={{ years: natYears, ...natHeatConcern }}
       byState={states.data?.states}
       quotes={quotes}

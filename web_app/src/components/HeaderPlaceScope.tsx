@@ -28,9 +28,9 @@ export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => v
     if (next.toString() === search.toString()) return
     const qs = next.toString()
     const home = !placePickRemounts(routerLocation.pathname)
-    // Home stays mounted and flies (#1511). Everywhere else, the same pick marker as a town pick: Layout remounts the
-    // page once this URL commits, so label and data move together.
-    if (home) window.dispatchEvent(new Event(HERO_PLACE_FLIGHT))
+    // Home stays mounted. Snapshot for the flight into a state; National reveals its grid in place.
+    // Elsewhere, Layout remounts once this URL commits so label and data move together.
+    if (home && target === 'place') window.dispatchEvent(new Event(HERO_PLACE_FLIGHT))
     navigate(`${routerLocation.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
       replace: home,
       state: home ? routerLocation.state : { [PLACE_PICK_STATE]: Date.now() },

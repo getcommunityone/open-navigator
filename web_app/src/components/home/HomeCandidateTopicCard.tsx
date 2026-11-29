@@ -94,6 +94,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   }
   const statesMap = (
     <StoryStatesMap
+      revealFullGrid
       byState={states.data?.states}
       quotes={quotes}
       highlight={stateCode ?? null}
