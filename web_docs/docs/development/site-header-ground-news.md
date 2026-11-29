@@ -19,3 +19,5 @@ On desktop, the place control sits beside the logo, and Data Stories and How It 
 ## Not copied from Ground News
 
 Topic pills are never hard-coded names — only API / live-story data (No Fabricated Data).
+
+The header topic row puts **Data centers** first when available. The remaining pills follow the trending order for the selected place.

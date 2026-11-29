@@ -216,8 +216,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
   const rowPills = useMemo(() => {
-    const ranked = trendPills.slice(0, 14)
-    const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
+    const featured = trendPills.find((pill) => pill.id === DEFAULT_STORY)
+    const ordered = featured ? [featured, ...trendPills.filter((pill) => pill.id !== featured.id)] : trendPills
+    const ranked = ordered.slice(0, 14)
+    const selectedBeyondLimit = ordered.slice(14).find((pill) => pill.id === currentTopic)
     return selectedBeyondLimit ? [...ranked.slice(0, 13), selectedBeyondLimit] : ranked
   }, [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
