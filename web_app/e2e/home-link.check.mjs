@@ -1,7 +1,4 @@
-// Home link check (#1341): the way home is obvious at 360, 412 and 1440. The C1 mark is a link named "Open Navigator home"
-// with a visible label (phones: "Home"; desktop: the wordmark), the menu's first item is Home, a story's close says where it goes,
-// and the mark keeps the place scope. No header wrap/overflow, and the place toggle fits.
-//
+// Verify the compact shared header, scoped home link and search and account controls at mobile and desktop widths.
 //   node e2e/home-link.check.mjs [--base http://localhost:5173] [--shots <dir>]
 import { chromium } from 'playwright'
 
@@ -23,20 +20,22 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const mark = page.locator('[data-testid="header-home-link"]')
   ok((await mark.getAttribute('aria-label')) === 'Open Navigator home', 'the mark is named "Open Navigator home"')
   const text = (await mark.evaluate((el) => el.innerText)).trim()
-  ok(/Home|Open Navigator/.test(text), `and shows a visible label (${text.replace(/\n/g, ' / ')})`)
+  ok(/C1|Open Navigator/.test(text), `and shows a visible label (${text.replace(/\n/g, ' / ')})`)
   const fit = await page.evaluate(() => {
     const hd = document.querySelector('.site-header'), inner = document.querySelector('.sh-top')
     const t = document.querySelector('[data-testid="header-place-toggle"]')?.getBoundingClientRect()
     return { over: hd.scrollWidth > innerWidth + 1, tall: inner.getBoundingClientRect().height, tr: t ? t.right : null, tl: t ? t.left : null, vw: innerWidth }
   })
   ok(!fit.over, 'no horizontal overflow in the header')
-  ok(fit.tall < 80, `header is one row (${Math.round(fit.tall)}px)`)
+  ok(fit.tall <= 52, `primary header row is compact (${Math.round(fit.tall)}px)`)
   if (w >= 1024) ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen')
   const menu = page.getByRole('button', { name: 'Open menu' })
   ok((await menu.isVisible()) === (w < 1024), 'the hamburger is visible only on mobile')
   const header = page.locator('.site-header')
-  const account = header.getByRole('button', { name: 'Register / Login', exact: true })
+  const account = header.getByRole('button', { name: 'Register/Login', exact: true })
   ok(await account.count() === 1, 'the header has one guest account control')
+  ok((await account.boundingBox()).height <= 36, 'the guest control is compact')
+  ok(await header.getByRole('link', { name: /^(Home|Search)$/ }).count() === 0, 'the header omits Home and Search links')
   await account.click()
   const google = header.getByRole('button', { name: /^google$/i })
   await google.waitFor({ timeout: 5000 })
@@ -97,14 +96,8 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     await page.goto(`${base}/chat?state=AL&city=Tuscaloosa`, { waitUntil: 'networkidle', timeout: 120_000 })
     await page.getByRole('button', { name: 'Open menu' }).click()
     const menuNav = page.getByRole('dialog', { name: 'Site menu' }).getByRole('navigation', { name: 'Main' })
-    const first = menuNav.getByRole('link').first()
-    ok(await menuNav.getByRole('link', { name: 'Home', exact: true }).count() === 1, 'the menu has one Home link')
-    ok((await first.innerText()).includes('Home'), 'the menu\'s first item is Home')
+    ok(await menuNav.getByRole('link', { name: /^(Home|Search)$/ }).count() === 0, 'the mobile menu omits Home and Search links')
     if (shots) await page.screenshot({ path: `${shots}/home-${w}-menu.png` })
-    await page.locator('[data-testid="menu-home"]').click()
-    await page.waitForURL((x) => x.pathname === '/', { timeout: 8000 }).catch(() => {})
-    const m = new URL(page.url())
-    ok(m.pathname === '/' && m.searchParams.get('city') === 'Tuscaloosa', `Home in the menu keeps the place (${m.pathname}${m.search})`)
   }
   await ctx.close()
 }
