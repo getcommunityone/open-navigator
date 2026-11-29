@@ -694,7 +694,9 @@ export default function HomeV9() {
     const settle = () => {
       if (userMoved) return
       const el = document.getElementById(id)
-      if (el && Math.abs(el.getBoundingClientRect().top - 72) > 8) el.scrollIntoView({ behavior: 'auto', block: 'start' })
+      if (!el) return
+      const offset = Number.parseFloat(getComputedStyle(el).scrollMarginTop) || 0
+      if (Math.abs(el.getBoundingClientRect().top - offset) > 8) el.scrollIntoView({ behavior: 'auto', block: 'start' })
     }
     const raf = requestAnimationFrame(settle)
     const timers = [300, 800, 1500, 2500, 4000].map((ms) => window.setTimeout(settle, ms))
@@ -962,8 +964,8 @@ export default function HomeV9() {
 
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
         {/* ── Hero: thesis + search + trending ── */}
-        {/* The header's Search tab scrolls here (#975); results open on /search from this search. */}
-        <section id="search" className="v9-hero" style={{ padding: '44px 0 6px', textAlign: 'center', scrollMarginTop: 72 }}>
+        {/* The header's magnifying glass scrolls here; results open on /search from this search. */}
+        <section id="search" className="v9-hero" style={{ padding: '44px 0 6px', textAlign: 'center', scrollMarginTop: 112 }}>
           {/* #995: the thesis ("Every local decision, in one place.") now closes the page, under Impact. */}
           <h2 className="font-display" style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 800, margin: 0, lineHeight: 1.1, color: INK }}>
             Search your community
