@@ -1643,25 +1643,28 @@ class FailureRowsResponse(BaseModel):
     rows: List[FailureRow] = Field(default_factory=list)
 
 
-def _failure_stage(stage: str) -> str:
-    from api.batch_jobs.failure_reasons import STAGES
+def _failure_stage(stage: str, *, retry: bool = False) -> str:
+    """A stage the failure pages can read (#1553: every stage with a failed badge). A retry only releases caption fetches
+    from their cooldown, so it accepts the caption stages alone; re-running an analysis is billed and never done here."""
+    from api.batch_jobs.failure_reasons import GRID_STAGES, STAGES
 
+    allowed = STAGES if retry else GRID_STAGES
     st = (stage or "").strip().lower()
-    if st not in STAGES:
+    if st not in allowed:
         raise HTTPException(
             status_code=422,
-            detail=f"No failure breakdown for stage {stage!r}; supported: {', '.join(STAGES)}",
+            detail=f"No failure {'retry' if retry else 'breakdown'} for stage {stage!r}; supported: {', '.join(allowed)}",
         )
     return st
 
 
 @router.get("/failure-reasons", response_model=FailureReasonsResponse)
 async def list_failure_reasons(
-    stage: str = Query("transcripts", description="videos or transcripts (both count the same rows)"),
+    stage: str = Query("transcripts", description="videos, transcripts, analyses_light, reports_light, analyses_full or reports_full"),
     cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
     state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
 ) -> FailureReasonsResponse:
-    """Failed videos for a stage, grouped by the reason stored in ``transcript_file_error`` (#792).
+    """Failed videos for a stage, grouped by the reason stored in that stage's error column (#792, #1553).
 
     The group counts sum to ``total``, which is the number on the stage row's failed badge for the
     same cohort and state.
@@ -1821,7 +1824,7 @@ async def retry_failures_route(req: RetryFailuresRequest) -> RetryFailuresRespon
 
     Deletes nothing. The next Backfill (Transcripts row) fetches them. ``dry_run`` only counts.
     """
-    st = _failure_stage(req.stage)
+    st = _failure_stage(req.stage, retry=True)
     from api.batch_jobs.failure_reasons import retry_failures
 
     def _run() -> Dict[str, Any]:

@@ -342,7 +342,8 @@ export async function fetchBatchJobsDashboard(
 
 // ---- Why did videos fail? (#792) -------------------------------------------------
 
-export type FailureStage = 'videos' | 'transcripts'
+/** Every stage with a failed badge (#1553). Only the caption stages offer a retry (the API refuses the others). */
+export type FailureStage = 'videos' | 'transcripts' | 'analyses_light' | 'reports_light' | 'analyses_full' | 'reports_full'
 
 export type FailureReasonGroup = {
   key: string
