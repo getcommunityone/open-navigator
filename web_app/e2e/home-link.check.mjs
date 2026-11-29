@@ -38,6 +38,10 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   await search.fill('public meeting')
   ok((await search.boundingBox()).width > idleWidth, 'the search field expands while typing')
   await search.fill('')
+  await page.getByRole('button', { name: 'Filter by place' }).click()
+  const picker = page.getByRole('dialog', { name: /Change your location|Find your community/ })
+  ok(await picker.isVisible(), 'the sliders button opens the place picker')
+  await picker.getByRole('button', { name: 'Close' }).click()
   const close = page.locator('[data-testid="story-close"]')
   await close.waitFor({ timeout: 20000 }).catch(() => {})
   if (await close.count()) {
