@@ -3629,6 +3629,33 @@ html.stance-snap .stance-intro {
     align-items: flex-start;
     gap: 6px;
   }
+
+  .home-story-map .stance-map-layout[data-shape='tall'] {
+    grid-template-rows: auto auto auto auto auto;
+    grid-template-areas:
+      'head head'
+      'why why'
+      'caption caption'
+      'stage key'
+      'side side';
+  }
+  .home-story-map .stance-map-layout[data-shape='tall'] > [data-chart-why] {
+    grid-area: why;
+  }
+  .home-story-map .stance-map-layout[data-shape='tall'] > [data-chart-caption] {
+    grid-area: caption;
+  }
+  .home-story-map .stance-map-layout[data-shape='tall'] > .stance-map-key {
+    width: clamp(112px, 20%, 100%);
+    min-width: 0;
+  }
+  .home-story-map .stance-map-layout[data-shape='tall'] > .stance-map-key ul {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .home-story-map .stance-map-layout[data-shape='tall'] > .stance-map-key li {
+    align-items: baseline;
+  }
 }
 
 /* #1290: a story screen fits one phone viewport above the bottom bar (useScreenFit): what doesn't fit waits behind "More". */
