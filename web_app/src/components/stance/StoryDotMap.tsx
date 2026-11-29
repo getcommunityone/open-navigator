@@ -22,6 +22,7 @@ import { featPath } from '../home/StoryStatesMap'
 
 /** A meeting passage to quote on the map: verbatim from the record, with where and when it was said. */
 export interface MapPassage {
+  jurisdiction_id?: string | null
   state_code?: string | null
   jurisdiction_name?: string | null
   meeting_date?: string | null

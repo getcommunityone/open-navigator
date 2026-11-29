@@ -2598,11 +2598,6 @@ export interface components {
             scope: components["schemas"]["JobClaimScope"];
             /** @description The same totals narrowed to the scope (#1134): the state, or the city as a case-insensitive substring of the meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null when data_center_meeting_lean (or a column) isn't in this database. */
             scope_lean_totals?: components["schemas"]["LeanTotals"] | null;
-            /**
-             * Speaker Source
-             * @description Where scoped speaker for/against counts and quotes come from (#1500): analysed public_comment rows, free caption stance_shape (clear_for/clear_against), or both when the scope mixes states. Null when no speakers are on either path.
-             */
-            speaker_source?: ("analysis" | "caption_shape" | "mixed") | null;
             totals?: components["schemas"]["PositionTotals"];
         };
         /** DataCenterProject */
@@ -3370,10 +3365,7 @@ export interface components {
              * @description Verbatim words of the claim; the mart drops rows without one.
              */
             quote: string;
-            /**
-             * Speaker Name
-             * @description "First L." unless an official of that government (#1468).
-             */
+            /** Speaker Name */
             speaker_name?: string | null;
             /**
              * Speaker Role
@@ -3856,9 +3848,9 @@ export interface components {
             jurisdiction_name?: string | null;
             /**
              * Match Basis
-             * @description Why the comment counts: its decision or uncontested item names a data center, its own words do, another speaker on the same item does (#932), or a free caption stance_shape cue (clear_for / clear_against) when analysed speakers are missing (#1500).
+             * @description Why the comment counts: its decision or uncontested item names a data center, its own words do, or another speaker on the same item does (#932).
              */
-            match_basis?: ("data_center_decision" | "data_center_item" | "own_words" | "same_item" | "caption_shape") | null;
+            match_basis?: ("data_center_decision" | "data_center_item" | "own_words" | "same_item") | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Public Comment Id */
