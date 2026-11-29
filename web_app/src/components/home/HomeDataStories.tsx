@@ -8,13 +8,12 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fetchTopicCaptionFacts } from '../../api/topics'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
-import HomeTopicBar from './HomeTopicBar'
 import { askedStory as askedStoryOf, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
 import { useHotTopics } from '../../hooks/useHotTopics'
-import { parsePillSort, sortHotPills, type HotPill, type PillSort } from '../../utils/hotTopics'
+import { parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import { captureDomBoxes, captureDomBoxesChunked, type ParticleBox } from '../../utils/boxFlight'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
@@ -88,7 +87,7 @@ function pushQuote(out: Map<string, StateQuote[]>, code: string, q: StateQuote) 
  * - a US map of small boxes in each state's shape (#1087), split by the real counts of speakers for, against, asking a
  *   question or taking no side where any are on record, each state linking to its story, and a card quoting one of the
  *   state's real passages, verbatim, with where and when it was said;
- * - the compact topic chip bar above the hero (#1350, #1371): picks the story the card shows; **Compare all** opens the YoY page.
+ * - the headline topic picker switches the story the card shows.
  */
 export default function HomeDataStories({ stateCode, city = null, onPlaceApply }: Props) {
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
@@ -116,17 +115,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const [sp, setSp] = useSearchParams()
   // How the topic pills are ordered (#1498): URL so refresh / deep-link keep the user's sort.
   const pillSort = parsePillSort(sp.get('pillSort'))
-  const setPillSort = (next: PillSort) => {
-    setSp(
-      (prev) => {
-        const n = new URLSearchParams(prev)
-        if (next === 'hot') n.delete('pillSort')
-        else n.set('pillSort', next)
-        return n
-      },
-      { replace: true, preventScrollReset: true },
-    )
-  }
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
@@ -280,7 +268,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         })
       }
     : undefined
-  // The topic word in the headline: a dropdown of the same pills as the chip row.
+  // The topic word in the headline opens the scoped topic picker.
   const topicWord = topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : candidate ? candidate.name : dcTopic
   const topicControl = { value: story, options: storyTopicOptions(pills, story, topicWord), onPick: selectStory }
   // National: every state's own count, and each state's passages to quote (#1230): real public meetings only, meetings
@@ -381,21 +369,9 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     : null
 
   return (
-    <section id="data-stories" aria-labelledby="home-story-dc" className="home-stories" style={{ scrollMarginTop: 72 }}>
+    <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 72 }}>
       <div className="home-stories-inner">
-        <HomeTopicBar
-          pills={pills}
-          selected={story}
-          pendingId={pendingId}
-          onSelect={selectStory}
-          onPrefetch={(id) => void prefetch(id)}
-          query={q}
-          panelId="home-story-panel"
-          scopeLabel={hot.yoy ? (hot.yoy.scope.city ? `${hot.yoy.scope.city}, ${hot.yoy.scope.state}` : (hot.yoy.scope.state ?? 'National')) : label}
-          sort={pillSort}
-          onSortChange={setPillSort}
-        />
-        <div id="home-story-panel" role="tabpanel" aria-labelledby={`home-tab-${story}`}>
+        <div id="home-story-panel">
         {resolving ? (
           <div className="home-story-card" data-scope-level={scopeLevel} aria-busy="true" style={{ minHeight: 320 }} />
         ) : candidate && hot.yoy ? (
@@ -482,8 +458,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         </div>
 
         {/* Story -> what happens next (#1302): below the story and its map; Coming up first. It follows the place asked in
-            the URL (each card says when that place has nothing and offers the wider view). Topic switching is only the
-            chip bar above (#1371); the large Browse topics strip is gone. */}
+            the URL (each card says when that place has nothing and offers the wider view). Switch topics from the headline picker. */}
         {!candidate && !resolving && (
         <HomeOutcomesScroller
           topic={story}

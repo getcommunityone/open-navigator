@@ -1,8 +1,6 @@
-// Home hero hot-topic pills and the box-flight topic switch (#1416).
+// Home hero headline topic picker and the box-flight topic switch (#1416).
 //   node e2e/hero-topic-switch.check.mjs [--base http://localhost:5173] [--out dir] [--throttle 4] [--reduced 0|1]
-// For each viewport (Pixel 7, 1440) and place (national, GA, FL): the pills render (live, rising, heated badges, Compare
-// all last), picking a pill changes the headline and ?topic=, [data-box] marks are present before and after, and the switch
-// is timed under CPU throttling (long tasks, frame gaps). Fails on a long task over 100 ms or a missing piece.
+// Check that the headline picker changes the topic and that map boxes survive the transition.
 import { chromium } from 'playwright'
 import fs from 'node:fs'
 const arg = (n, d) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d }
@@ -18,7 +16,7 @@ const views = [
 const places = [['national', ''], ['GA', '?state=GA'], ['FL', '?state=FL']]
 const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-gpu'] })
 const report = []
-const pillLists = {}
+const topicLists = {}
 let failures = 0
 const fail = (m) => { failures++; console.log('FAIL', m) }
 for (const v of views) {
@@ -36,25 +34,18 @@ for (const v of views) {
       new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push({ s: e.startTime, d: e.duration }) }).observe({ type: 'longtask', buffered: true })
     })
     await page.goto(`${base}/${qs}`, { waitUntil: 'networkidle', timeout: 120_000 })
-    await page.waitForSelector('.home-tbar [role="tab"]', { timeout: 60_000 })
+    const picker = page.getByRole('combobox', { name: 'Topic', exact: true })
+    await picker.waitFor({ timeout: 60_000 })
     await page.waitForSelector('.home-story-map [data-box]', { state: 'attached', timeout: 150_000 })
     await page.waitForTimeout(2500)
-    const pills = await page.$$eval('.home-tbar [role="tab"]', (els) => els.map((e) => ({
-      id: e.dataset.topic, text: e.textContent.replace(/,.*$/, '').trim(), live: e.hasAttribute('data-live'),
-      rising: !!e.querySelector('[data-badge=rising]'), heated: !!e.querySelector('[data-badge=heated]'),
-    })))
-    pillLists[tag] = pills.map((p) => `${p.id}${p.live ? '*' : ''}${p.rising ? '▲' : ''}${p.heated ? '🔥' : ''}`)
-    if (pills.length < 3) fail(`${tag}: only ${pills.length} pills`)
-    const lastIsAll = await page.$eval('.home-tbar-tail a', (a) => a.textContent.includes('Compare all') && !a.closest('[role=tablist]'))
-    if (!lastIsAll) fail(`${tag}: Compare all is not last`)
+    if (await page.locator('.home-tbar').count()) fail(`${tag}: the retired topic strip is visible`)
+    const options = await picker.locator('option').evaluateAll((items) => items.map((option) => option.value))
+    topicLists[tag] = options
     const scrollW = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)
     if (!scrollW) fail(`${tag}: horizontal page overflow`)
-    const rows = await page.$eval('.home-tbar-list', (l) => { const r = l.getBoundingClientRect(); const tops = new Set([...l.querySelectorAll('[role=tab]')].map((e) => e.getBoundingClientRect()).filter((b) => b.bottom <= r.bottom + 1).map((b) => Math.round(b.top))); return tops.size })
-    if (v.name === 'd1440' && rows > 2) fail(`${tag}: ${rows} visible rows`)
     await page.screenshot({ path: `${out}/${tag}-0-before.png` })
-    // Pick the first pill that is not the current one and has no story (the meeting view), then one with a story.
-    const cur = new URL(page.url()).searchParams.get('topic') ?? 'data-centers'
-    const picks = [pills.find((p) => p.id !== cur && !p.live), pills.find((p) => p.id !== cur && p.live && p.id !== 'data-centers')].filter(Boolean)
+    const current = await picker.inputValue()
+    const picks = options.filter((id) => id !== current).slice(0, 2).map((id) => ({ id }))
     if (picks.length === 0) fail(`${tag}: nothing to pick`)
     const cdp = await ctx.newCDPSession(page)
     await cdp.send('Emulation.setCPUThrottlingRate', { rate })
@@ -68,11 +59,8 @@ for (const v of views) {
         const tick = (n) => { window.__f.push(n - last); last = n; if (n - t0 < 6000) requestAnimationFrame(tick) }
         requestAnimationFrame(tick)
       })
-      const tab = page.locator(`.home-tbar [role=tab][data-topic="${pick.id}"]`)
-      await tab.scrollIntoViewIfNeeded()
-      if (!(await tab.isVisible())) { const more = page.locator('.home-tbar-chip.is-more'); if (await more.count()) await more.click() }
       const t = Date.now()
-      await tab.click({ timeout: 60000, noWaitAfter: true })
+      await picker.selectOption(pick.id, { timeout: 60000 })
       await page.waitForFunction((id) => new URL(location.href).searchParams.get('topic') === id || (id === 'data-centers' && !new URL(location.href).searchParams.get('topic')), pick.id, { timeout: 8000 }).catch(() => fail(`${tag}: URL did not take ?topic=${pick.id}`))
       const urlMs = Date.now() - t
       await page.waitForFunction((h) => document.querySelector('#home-story-dc')?.textContent?.trim() !== h, beforeH, { timeout: 25000 }).catch(() => {})
@@ -151,9 +139,9 @@ for (const v of views) {
   await ctx.close()
 }
 console.table(placeReport)
-fs.writeFileSync(`${out}/frame-timings${reduced ? '-reduced' : ''}.json`, JSON.stringify({ report, placeReport, pillLists }, null, 1))
+fs.writeFileSync(`${out}/frame-timings${reduced ? '-reduced' : ''}.json`, JSON.stringify({ report, placeReport, topicLists }, null, 1))
 console.table(report.map(({ headline, ...r }) => r))
-for (const [k, v] of Object.entries(pillLists)) console.log(k, v.join(' '))
+for (const [k, v] of Object.entries(topicLists)) console.log(k, v.join(' '))
 console.log(failures ? `${failures} failure(s)` : 'OK')
 await browser.close()
 process.exit(failures ? 1 : 0)
