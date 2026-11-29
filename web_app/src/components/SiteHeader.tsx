@@ -60,7 +60,7 @@ const HEADER_CSS = `
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
 .site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px; position: relative; z-index: 3; background: #fff; }
-.site-header .sh-burger { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: none; border-radius: 8px; background: transparent; color: ${INK}; font-size: 20px; cursor: pointer; }
+.site-header .sh-burger { display: none; place-items: center; flex: none; width: 40px; height: 40px; border: none; border-radius: 8px; background: transparent; color: ${INK}; font-size: 20px; cursor: pointer; }
 .site-header .sh-burger:hover { background: ${TEAL_TINT}; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; }
@@ -69,7 +69,8 @@ const HEADER_CSS = `
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
-.site-header .sh-search { display: flex; align-items: center; flex: 1 1 220px; min-width: 140px; max-width: 420px; height: 40px; margin-left: auto; padding: 0 12px 0 14px; border: 1px solid ${HEADER_LINE}; border-radius: 10px; background: #fff; gap: 8px; }
+.site-header .sh-search { display: flex; align-items: center; flex: 1 1 220px; min-width: 140px; max-width: 280px; height: 40px; margin-left: auto; padding: 0 12px 0 14px; border: 1px solid ${HEADER_LINE}; border-radius: 10px; background: #fff; gap: 8px; }
+.site-header .sh-search.has-query:focus-within { flex-basis: 420px; max-width: 420px; }
 .site-header .sh-search:focus-within { border-color: ${TEAL_BORDER}; box-shadow: 0 0 0 3px ${TEAL_TINT}; }
 .site-header .sh-search-icon { flex: none; color: #78716c; font-size: 15px; line-height: 1; }
 .site-header .sh-search input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: 15px; color: ${INK}; outline: none; }
@@ -107,6 +108,7 @@ const HEADER_CSS = `
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: ${MENU_BREAKPOINT - 1}px) {
   .site-header .sh-nav { display: none; }
+  .site-header .sh-burger { display: grid; }
   .site-header .sh-search { max-width: none; }
   .site-header .sh-actions .sh-btn-solid { display: none; }
   .site-header .sh-mobile { display: block; }
@@ -117,6 +119,11 @@ const HEADER_CSS = `
 @media (max-width: 760px) {
   .site-header .sh-brand-sub { display: none; }
   .site-header .sh-actions .sh-btn-ghost { padding: 0 12px; }
+}
+@media (max-width: ${MENU_BREAKPOINT - 1}px) {
+  .site-header .sh-top:has(.sh-search.has-query:focus-within) { flex-wrap: wrap; }
+  .site-header .sh-top:has(.sh-search.has-query:focus-within) .sh-actions { margin-left: auto; }
+  .site-header .sh-search.has-query:focus-within { order: 1; flex-basis: 100%; max-width: none; }
 }
 .site-header .sh-brand-home { display: none; }
 @media (max-width: 519px) {
@@ -482,7 +489,7 @@ export default function SiteHeader() {
           <HeaderPlaceScope onPickPlace={() => openPicker(false)} />
         </div>
 
-        <form className="sh-search" role="search" onSubmit={submitHeaderSearch}>
+        <form className={searchQ ? "sh-search has-query" : "sh-search"} role="search" onSubmit={submitHeaderSearch}>
           <span className="sh-search-icon" aria-hidden="true">⌕</span>
           <input
             type="search"
@@ -613,18 +620,11 @@ export default function SiteHeader() {
             )}
 
             <nav aria-label="Main" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-              <a
-                href="/"
-                className={'sh-mitem' + (location.pathname === '/' && !active ? ' active' : '')}
-                data-testid="menu-home"
-                onClick={goHome}
-              >
-                <span aria-hidden="true" style={{ marginRight: 8 }}>🏠</span> Home
-              </a>
               {navItems.map(({ key, label, href, onClick }) => (
                 <a
                   key={key}
                   href={href}
+                  data-testid={key === 'home' ? 'menu-home' : undefined}
                   className={'sh-mitem' + (active === key ? ' active' : '')}
                   aria-current={active === key ? 'page' : undefined}
                   onClick={onNavClick(() => {

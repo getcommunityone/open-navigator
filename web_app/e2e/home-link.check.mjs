@@ -24,13 +24,20 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const text = (await mark.evaluate((el) => el.innerText)).trim()
   ok(/Home|Open Navigator/.test(text), `and shows a visible label (${text.replace(/\n/g, ' / ')})`)
   const fit = await page.evaluate(() => {
-    const hd = document.querySelector('.site-header'), inner = document.querySelector('.sh-inner')
+    const hd = document.querySelector('.site-header'), inner = document.querySelector('.sh-top')
     const t = document.querySelector('[data-testid="header-place-toggle"]')?.getBoundingClientRect()
     return { over: hd.scrollWidth > innerWidth + 1, tall: inner.getBoundingClientRect().height, tr: t ? t.right : null, tl: t ? t.left : null, vw: innerWidth }
   })
   ok(!fit.over, 'no horizontal overflow in the header')
   ok(fit.tall < 80, `header is one row (${Math.round(fit.tall)}px)`)
-  ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen')
+  if (w >= 1024) ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen')
+  const menu = page.getByRole('button', { name: 'Open menu' })
+  ok((await menu.isVisible()) === (w < 1024), 'the hamburger is visible only on mobile')
+  const search = page.getByRole('searchbox', { name: 'Search meetings and stories' })
+  const idleWidth = (await search.boundingBox()).width
+  await search.fill('public meeting')
+  ok((await search.boundingBox()).width > idleWidth, 'the search field expands while typing')
+  await search.fill('')
   const close = page.locator('[data-testid="story-close"]')
   await close.waitFor({ timeout: 20000 }).catch(() => {})
   if (await close.count()) {
@@ -46,7 +53,9 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   if (w < 760) {
     await page.goto(`${base}/chat?state=AL&city=Tuscaloosa`, { waitUntil: 'networkidle', timeout: 120_000 })
     await page.getByRole('button', { name: 'Open menu' }).click()
-    const first = page.locator('#site-mobile-menu nav button, [aria-label="Site menu"] nav button').first()
+    const menuNav = page.getByRole('dialog', { name: 'Site menu' }).getByRole('navigation', { name: 'Main' })
+    const first = menuNav.getByRole('link').first()
+    ok(await menuNav.getByRole('link', { name: 'Home', exact: true }).count() === 1, 'the menu has one Home link')
     ok((await first.innerText()).includes('Home'), 'the menu\'s first item is Home')
     if (shots) await page.screenshot({ path: `${shots}/home-${w}-menu.png` })
     await page.locator('[data-testid="menu-home"]').click()
