@@ -460,7 +460,7 @@ def failure_grid(
             f"""
             SELECT y.video_id, y.title, y.jurisdiction_id, y.jurisdiction_name, y.state_code,
                    y.channel_id, y.channel_url, y.event_date, y.meeting_type,
-                   btrim(y.{col}), y.last_updated, y.event_id
+                   btrim(y.{col}), y.last_updated, y.event_id::text
             FROM bronze.bronze_event_youtube y
             {where}
             ORDER BY {order} {"DESC" if desc else "ASC"} NULLS LAST, y.video_id
@@ -490,7 +490,7 @@ def failure_grid(
                 "advice": advice,
                 "retryable": key in RETRYABLE_GROUPS,
                 "last_updated": _iso(r[10]),
-                "event_id": r[11] or "",
+                "event_id": "" if r[11] is None else str(r[11]),  # bigint in the warehouse (#1556)
             }
         )
     out["rows"] = rows
