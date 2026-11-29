@@ -457,7 +457,11 @@ function UnifiedSearchInner() {
   // Gated on the 'meeting_documents' result type; URL-synced like selectedState.
   const [selectedDocType, setSelectedDocType] = useState(() => searchParams.get('document_type') || '')
   const [currentPage, setCurrentPage] = useState(() => parseInt(searchParams.get('page') || '1'))
-  const [showFilters, setShowFilters] = useState(false)
+  const openSearchFilters = routerLocation.state?.openSearchFilters === true
+  const [showFilters, setShowFilters] = useState(openSearchFilters)
+  useEffect(() => {
+    if (openSearchFilters) setShowFilters(true)
+  }, [openSearchFilters, routerLocation.key])
   // Which results tab is active. Seeded from ?tab= for shareable deep links;
   // the render-time `effectiveTab` falls back to the first available tab
   // (Decisions when present) so a stale/unavailable selection never blanks the
@@ -2041,12 +2045,11 @@ function UnifiedSearchInner() {
             )}
           </form>
 
-          {/* Filter Bar — a single entry point into Advanced Filters, kept on the
-              same row as the search box. The old type-selection pill row lived
-              here; it was confusing, so result-type selection now lives inside
-              the flyout alongside the other filters. */}
+          {/* Keep Advanced Filters beside the search box. The header sliders open the same drawer. */}
           <button
             onClick={() => setShowFilters(!showFilters)}
+            aria-haspopup="dialog"
+            aria-expanded={showFilters}
             className={`flex-shrink-0 flex items-center gap-2 px-3 sm:px-4 py-3 rounded-lg border-2 transition-colors text-sm ${
               showFilters
                 ? 'border-primary-500 bg-primary-50 text-primary-700'
@@ -2232,17 +2235,18 @@ function UnifiedSearchInner() {
             <>
               {/* Backdrop */}
               <div 
-                className="fixed inset-0 bg-black bg-opacity-50 z-40"
+                className="fixed inset-0 bg-black bg-opacity-50 z-[60]"
                 onClick={() => setShowFilters(false)}
               />
               
               {/* Flyout Sidebar */}
-              <div className="fixed right-0 top-0 h-full w-full md:w-96 bg-white shadow-2xl z-50 overflow-y-auto">
+              <div role="dialog" aria-labelledby="advanced-search-filters-title" className="fixed right-0 top-0 h-full w-full md:w-96 bg-white shadow-2xl z-[61] overflow-y-auto">
                 <div className="p-6">
                   {/* Header */}
                   <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xl font-bold text-gray-900">Advanced Filters</h3>
+                    <h3 id="advanced-search-filters-title" className="text-xl font-bold text-gray-900">Advanced Filters</h3>
                     <button
+                      aria-label="Close search filters"
                       onClick={() => setShowFilters(false)}
                       className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-md transition-colors"
                     >
