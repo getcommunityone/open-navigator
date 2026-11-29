@@ -1,17 +1,19 @@
-import { ChevronDown, Search, SlidersHorizontal, UserRound, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound, X } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
 import { useHotTopics } from '../hooks/useHotTopics'
+import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
 import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { headerPlace, headerPlaceLabel, headerPlaceState, searchForNational } from '../utils/headerPlace'
+import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
 import { activeNavKey, type NavKey } from '../utils/navActive'
-import { LIVE_STORIES } from '../utils/storyNav'
+import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 
@@ -98,10 +100,16 @@ const HEADER_CSS = `
 .site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
 .site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
-.site-header .sh-trend-scroll { display: flex; align-items: center; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
+.site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
+.site-header .sh-trend-track { display: flex; align-items: center; gap: 8px; width: max-content; }
+.site-header .sh-trend-arrows { display: flex; align-items: center; gap: 2px; flex: none; }
+.site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: ${TEAL_DARK}; cursor: pointer; }
+.site-header .sh-trend-arrow:hover { background: ${TEAL_TINT}; }
+.site-header .sh-trend-arrow:disabled { visibility: hidden; }
 .site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
+.site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; }
 .site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
 .site-header .sh-mnational { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid #d6d3d1; background: #fff; color: #44403c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
@@ -163,7 +171,13 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [ta
  * The single, shared top navigation header used by both the home page and the global Layout (search page and every
  * other route). Edit this one place to change the header everywhere.
  */
-export default function SiteHeader() {
+interface HomeTopicScope {
+  stateCode?: string
+  city?: string
+  live: LiveStory[]
+}
+
+export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope }) {
   const navigate = useNavigate()
   const location = useLocation()
   const { location: savedLocation } = useLocationContext()
@@ -208,8 +222,40 @@ export default function SiteHeader() {
         : placeState.kind === 'national-saved'
           ? placeState.saved
           : headerPlace(searchParams, savedLocation)
-  const liveChips = useMemo(() => LIVE_STORIES.map((s) => ({ id: s.id, title: s.title })), [])
-  const { pills: trendPills } = useHotTopics(liveChips, trendScope?.stateCode, trendScope?.city)
+  const { pills: trendPills } = useHotTopics(
+    homeTopics?.live ?? LIVE_STORIES,
+    homeTopics ? homeTopics.stateCode : trendScope?.stateCode,
+    homeTopics ? homeTopics.city : trendScope?.city,
+  )
+  const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : null
+  const trendScroll = useRef<HTMLDivElement>(null)
+  const trendTrack = useRef<HTMLDivElement>(null)
+  const [trendEdges, setTrendEdges] = useState({ back: false, next: false })
+  const reducedMotion = usePrefersReducedMotion()
+  const hasTrendPills = trendPills.length > 0
+  useEffect(() => {
+    const scroll = trendScroll.current
+    const track = trendTrack.current
+    if (!scroll || !track) return
+    const updateEdges = () => {
+      const back = scroll.scrollLeft > 1
+      const next = scroll.scrollLeft + scroll.clientWidth < scroll.scrollWidth - 1
+      setTrendEdges((old) => old.back === back && old.next === next ? old : { back, next })
+    }
+    const observer = new ResizeObserver(updateEdges)
+    observer.observe(scroll)
+    observer.observe(track)
+    scroll.addEventListener('scroll', updateEdges, { passive: true })
+    updateEdges()
+    return () => {
+      observer.disconnect()
+      scroll.removeEventListener('scroll', updateEdges)
+    }
+  }, [hasTrendPills])
+  const scrollTopics = (direction: -1 | 1) => {
+    const scroll = trendScroll.current
+    scroll?.scrollBy({ left: direction * scroll.clientWidth * 0.8, behavior: reducedMotion ? 'auto' : 'smooth' })
+  }
   /** Apply the saved town to this page: writes ?state=&city= through usePlacePick, so label, URL and data move together. */
   const applySavedTown = () => {
     setMenuOpen(false)
@@ -604,21 +650,37 @@ export default function SiteHeader() {
         </div>
       </dialog>
 
-      {trendPills.length > 0 && (
+      {hasTrendPills && (
         <div className="sh-trend" aria-label="Trending topics">
           <span className="sh-trend-icon" aria-hidden="true" title="Trending">↗</span>
-          <div className="sh-trend-scroll">
-            {trendPills.slice(0, 14).map((p) => {
-              const href = p.live
-                ? `/stories/${p.id}${carried}`
-                : `/search${carried}${carried ? '&' : '?'}q=${encodeURIComponent(p.title)}`
-              return (
-                <Link key={p.id} to={href} className="sh-pill">
-                  {p.title}
-                  <span className="sh-pill-plus" aria-hidden="true">+</span>
-                </Link>
-              )
-            })}
+          <div className="sh-trend-scroll" ref={trendScroll}>
+            <div className="sh-trend-track" ref={trendTrack}>
+              {trendPills.slice(0, 14).map((pill) => {
+                const href = homeTopics
+                  ? { pathname: '/', search: withStory(searchParams, pill.id).toString(), hash: location.hash }
+                  : pill.live ? `/stories/${pill.id}${carried}` : searchHref(pill.title)
+                return (
+                  <Link
+                    key={pill.id}
+                    to={href}
+                    className="sh-pill"
+                    aria-current={currentTopic === pill.id ? true : undefined}
+                    preventScrollReset
+                  >
+                    {pill.title}
+                    {!homeTopics && <span className="sh-pill-plus" aria-hidden="true">+</span>}
+                  </Link>
+                )
+              })}
+            </div>
+          </div>
+          <div className="sh-trend-arrows">
+            <button type="button" className="sh-trend-arrow" aria-label="Previous topics" disabled={!trendEdges.back} onClick={() => scrollTopics(-1)}>
+              <ChevronLeft size={18} aria-hidden="true" />
+            </button>
+            <button type="button" className="sh-trend-arrow" aria-label="More topics" disabled={!trendEdges.next} onClick={() => scrollTopics(1)}>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
           </div>
         </div>
       )}
