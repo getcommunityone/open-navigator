@@ -21,6 +21,8 @@ Deep links: `?type=load` and `?type=deployment` (tab 1 has no parameter).
 The Admin area opens on Batch jobs (#888). Its tabs run Batch jobs, Meeting kinds, Application links, Lighthouse
 report. When a site has no stored audit, the Lighthouse report tab says so plainly; it is an empty state, not an error.
 
+The Analysis light launch count applies per jurisdiction and selects the newest eligible videos. Existing light outputs are skipped within that selection. The dashboard’s explicit launch count takes precedence over the repository’s `.env` value for `N`. When the caller omits the count, the wrapper uses `.env` or its built-in default of 10.
+
 ## Tab 2: Load
 
 Four steps run in order. A failing step stops the run, and **Stop** ends the running step.
