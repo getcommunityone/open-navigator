@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import type { StoryData, StoryScope, StoryScreen, ScreenText, StoryStatus } from '../../utils/dataStory'
 import { chartScopeLabel, contextSourceFor, positionsLoaded, statsScopeNote, storyScopeLabel, storyStats } from '../../utils/dataStory'
 import type { DataCenterMeetingMentionsResponse, DataCenterPositionsResponse, DataCenterProjectsResponse, JobClaimsResponse } from '../../api/dataCenters'
-import { fetchDataCenterMeetingMentions } from '../../api/dataCenters'
+import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
 import ChartPanel from './ChartPanel'
 import PayrollJobsPanel from './PayrollJobsPanel'
 import PositionsBlock from './PositionsBlock'
@@ -115,6 +115,14 @@ export default function StoryScreenView(p: Props) {
     retry: 1,
   })
   const nationalPassages = mapQuotes.data?.items ?? mentions?.items
+  // Speakers' sides by state (#1554): the same query and split as the home map, so National reads the same on both pages.
+  const nationalStance = useQuery({
+    queryKey: ['home', 'story-map', 'positions', 'per-state', 3],
+    queryFn: () => fetchDataCenterPositions({ limit: 10, perState: 3 }),
+    enabled: overviewNational,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
   // The Overview's map and the counts beside it wait for this scope's place counts (#1328): until then one quiet box of
   // the map's size, so no other scope's map, no stray stats, and nothing jumps when the map arrives.
   const stateAspect = useStateAspect(screen.kind === 'overview' ? scope.stateCode : null)
@@ -227,6 +235,7 @@ export default function StoryScreenView(p: Props) {
                     ) : stats.some((s) => s.key === 'meetings') && byState ? (
                       <StoryDotMap
                         byState={byState}
+                        stance={nationalStance.data?.available ? (nationalStance.data.by_state ?? []) : undefined}
                         scopeStateCode={scope.stateCode ?? null}
                         scopeCity={scope.city ?? null}
                         scopeLabel={storyScopeLabel(scope)}
