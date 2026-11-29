@@ -468,12 +468,17 @@ def render_index(doc: str, meta: RouteMeta) -> str:
     """``index.html`` with this route's title, description, canonical, robots and OpenGraph/Twitter tags, plus a
     BreadcrumbList JSON-LD block when the route has breadcrumbs, and the route's text in ``#root`` (``render_body``)."""
     body = render_body(meta)
-    doc = re.sub(
+    doc, n = re.subn(
         r'<div id="root">\s*</div>',
         lambda _m: f'<div id="root">{body}</div>',
         doc,
         count=1,
     )
+    if not n:
+        logger.warning(
+            'SPA shell has no empty <div id="root">; page text not rendered for {}',
+            meta.canonical,
+        )
     t, d, c = _attr(meta.title), _attr(meta.description), _attr(meta.canonical)
     doc = _sub_or_insert(doc, r"<title>.*?</title>", f"<title>{t}</title>")
     for attr, name, value in (

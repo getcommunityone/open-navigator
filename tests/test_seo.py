@@ -560,7 +560,10 @@ def test_every_core_page_body_matches_its_head(stories, built_index):
     for path in ("/", "/stories", "/browse-topics", "/search", "/nonprofits"):
         text = _get("/api/spa-shell", headers={"X-Original-URI": path}).text
         h, b = _head(text), _body(text)
-        assert b.h1 and h.title.startswith(b.h1), (path, b.h1, h.title)
+        expected = h.title if path == "/" else f"{b.h1} | CommunityOne"
+        assert b.h1 and (
+            b.h1 == "CommunityOne" if path == "/" else expected == h.title
+        ), (path, b.h1, h.title)
         assert b.p == h.meta["description"], path
     assert _body(_get("/api/spa-shell?uri=/").text).h1 == "CommunityOne"
 
@@ -586,3 +589,9 @@ def test_query_string_markup_never_reaches_the_body(stories, built_index):
         headers={"X-Original-URI": "/stories/guns?state=%3Cscript%3Ex%3C/script%3E"},
     ).text
     assert "<script>x" not in text
+
+
+def test_body_fills_a_root_div_with_whitespace():
+    shell = '<html><head><title>x</title></head><body><div id="root">\n  </div></body></html>'
+    out = seo.render_index(shell, seo.route_meta("/stories"))
+    assert '<div id="root"><main data-seo-fallback><h1>All data stories</h1>' in out

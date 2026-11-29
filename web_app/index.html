@@ -223,6 +223,13 @@
       ]
     }
     </script>
+    <!-- Page text the server writes into #root for crawlers (#1559); React replaces it on mount. Styled, not hidden. -->
+    <style>
+      [data-seo-fallback] { max-width: 42rem; margin: 4rem auto; padding: 0 1rem; font-family: system-ui, sans-serif; color: #334155; line-height: 1.5; }
+      [data-seo-fallback] h1 { font-size: 1.5rem; font-weight: 600; margin: 0 0 .5rem; color: #0f172a; }
+      [data-seo-fallback] ul { list-style: none; padding: 0; margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .875rem; }
+      [data-seo-fallback] a { color: #2563eb; text-decoration: none; }
+    </style>
   </head>
   <body>
     <div id="root"></div>
