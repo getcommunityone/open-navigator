@@ -198,6 +198,13 @@ def test_by_state_is_empty_not_missing_when_none(get) -> None:
     assert body["counts"]["by_state"] == []
 
 
+# #1548: every government row carries its caption cues and official meeting readings, zero when none are on record.
+_NO_CAPTION_OR_OFFICIAL = {
+    "caption_comments": 0, "caption_for_cues": 0, "caption_against_cues": 0,
+    "official_for_meetings": 0, "official_against_meetings": 0, "official_divided_meetings": 0,
+}
+
+
 def test_by_place_only_at_state_scope_and_not_narrowed_by_city(get) -> None:
     """#1039: the state's county map gets meetings per government in the state, never narrowed to the city."""
     place = {
@@ -208,6 +215,7 @@ def test_by_place_only_at_state_scope_and_not_narrowed_by_city(get) -> None:
     body = get(conn, {"state": "GA", "city": "Columbus"}).json()
     no_speakers = {
         "speakers_for": 0, "speakers_against": 0, "speakers_question": 0, "speakers_neutral": 0,
+        **_NO_CAPTION_OR_OFFICIAL,
         "public_against_meetings": 0, "disagreement_meetings": 0,
     }
     assert body["counts"]["by_place"] == [{**place, **no_speakers}]
@@ -230,7 +238,9 @@ def test_by_place_carries_real_speaker_sums_per_government(get) -> None:
     }
     conn = _Conn(by_place=[place])
     body = get(conn, {"state": "AZ"}).json()
-    assert body["counts"]["by_place"] == [{**place, "public_against_meetings": 0, "disagreement_meetings": 0}]
+    assert body["counts"]["by_place"] == [
+        {**place, **_NO_CAPTION_OR_OFFICIAL, "public_against_meetings": 0, "disagreement_meetings": 0}
+    ]
     sql, params = next(c for c in conn.calls if "GROUP BY m.jurisdiction_id" in c[0])
     assert params == ("AZ",)
     assert "data_center_meeting_position" in sql
@@ -261,8 +271,10 @@ def test_by_place_carries_jev_lean_counts(get) -> None:
     assert params == ("GA",)  # the state only: never narrowed to the city
     assert "ILIKE" not in sql
     assert "l.public_against" in sql and "l.officials_sided_against_public" in sql
-    # Only the two reliable readings: supported / mixed leans are never read.
-    assert "mostly_supported" not in sql and "mixed" not in sql
+    # The public's supported / mixed leans are never read: only public-against and disagreement.
+    assert "public_lean" not in sql
+    # #1548: the officials' own readings are served per government, apart from the public's.
+    assert "l.official_lean" in sql and "official_for_meetings" in sql and "official_divided_meetings" in sql
 
 
 def test_by_place_lean_missing_table_is_zero_not_a_failure(get) -> None:
