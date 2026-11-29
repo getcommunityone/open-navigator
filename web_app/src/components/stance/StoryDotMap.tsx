@@ -18,7 +18,8 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
-import { featPath } from '../home/StoryStatesMap'
+import { BOX_COLORS, LEGEND_LABEL, LEGEND_STANCES, MEETING_GREYS, featPath, stanceLine, type StateStance } from '../home/StoryStatesMap'
+import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
 
 /** A meeting passage to quote on the map: verbatim from the record, with where and when it was said. */
 export interface MapPassage {
@@ -53,6 +54,11 @@ export interface StateCount {
 interface Props {
   /** Real meetings per state across the whole country (meeting-mentions `counts.by_state`, never narrowed by scope). */
   byState: StateCount[] | null | undefined
+  /**
+   * Speakers' recorded sides by state (positions `by_state`, #1554), the same split the home map draws: a state with speakers
+   * on record is banded by its real counts, the others are grey by meetings. Omitted → the teal meeting ramp only.
+   */
+  stance?: StateStance[]
   /** The state the story is scoped to, if any (its dots stand out; the rest are muted, still with their own counts). */
   scopeStateCode: string | null
   /** The city the story is scoped to, if any: clicking its state then broadens to the state, not past it. */
@@ -77,7 +83,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * passage in a card at the map's bottom-left, the recording playing muted at the quoted moment (#1277); on a phone there is
  * no card, and a tap narrows the story at once.
  */
-export default function StoryDotMap({ byState, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
+export default function StoryDotMap({ byState, stance, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
   const [hover, setHover] = useState<string | null>(null)
   const [hoverDot, setHoverDot] = useState<number | null>(null)
   const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
@@ -114,15 +120,34 @@ export default function StoryDotMap({ byState, scopeStateCode, scopeCity = null,
   const counts = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s])), [byState])
   const max = Math.max(0, ...(byState ?? []).map((s) => s.meetings))
   const min = Math.min(...(byState ?? []).map((s) => s.meetings).filter((n) => n > 0), max)
-  const ramp = RAMP
+  // With sides on record (#1554), as on the home map: banded states in the stance colours, the rest grey by meetings.
+  const stanceBy = useMemo(() => new Map((stance ?? []).filter((s) => speakersOf(s) > 0).map((s) => [s.state_code, s])), [stance])
+  const banded = stanceBy.size > 0
+  const ramp = banded ? MEETING_GREYS : RAMP
   const colorFor = (n: number | undefined): string => meetingColor(n, max, ramp, HOUSE_THEME.neutral)
+  // Each dot's side: a state's dots in west-to-east order, banded by its real counts (utils/boxSplit, like the county map).
+  const sides = useMemo(() => {
+    if (!grid || !banded) return null
+    const byFips = new Map<string, number[]>()
+    grid.dots.forEach((d, i) => byFips.set(d.id, [...(byFips.get(d.id) ?? []), i]))
+    const out: Array<Stance | null> = new Array(grid.dots.length).fill(null)
+    for (const [fips, is] of byFips) {
+      const st = stanceBy.get(STATE_FIPS_TO_CODE[fips] ?? '')
+      if (!st) continue
+      dotSides(is.map((i) => grid.dots[i]!), st).forEach((side, k) => {
+        out[is[k]!] = side
+      })
+    }
+    return out
+  }, [grid, banded, stanceBy])
   const codeOf = (fips: string) => STATE_FIPS_TO_CODE[fips] ?? null
   const stateNameOf = (code: string) => byState?.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
   const nameOf = (fips: string) => grid?.feats.find((f) => f.id === fips)?.name ?? fips
   const readout = (fips: string) => {
     const code = codeOf(fips)
     const n = code ? counts.get(code)?.meetings ?? 0 : 0
-    return `${nameOf(fips)}: ${n ? `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}` : 'no meetings on record'}`
+    const sideLine = code ? stanceLine(stanceBy.get(code)) : null
+    return `${nameOf(fips)}: ${n ? `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}` : 'no meetings on record'}${sideLine ? `; ${sideLine}` : ''}`
   }
   const pick = (fips: string) => {
     const code = codeOf(fips)
@@ -208,9 +233,10 @@ export default function StoryDotMap({ byState, scopeStateCode, scopeCity = null,
   const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
   const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}`
   const legend: LegendItem[] = [
+    ...(banded ? LEGEND_STANCES.map((k) => ({ key: k, label: LEGEND_LABEL[k], color: BOX_COLORS[k] })) : []),
     max > 0
       ? min < max
-        ? { key: 'ramp', label: `${fmt(min)} to ${fmt(max)} meetings (darker = more meetings)`, color: ramp[ramp.length - 1] ?? colorFor(max), shape: 'ramp', ramp }
+        ? { key: 'ramp', label: banded ? 'Meetings, no speakers on record (darker = more)' : `${fmt(min)} to ${fmt(max)} meetings (darker = more meetings)`, color: ramp[ramp.length - 1] ?? colorFor(max), shape: 'ramp', ramp }
         : { key: 'ramp', label: `${fmt(max)} ${max === 1 ? 'meeting' : 'meetings'}`, color: colorFor(max) }
       : { key: 'ramp', label: 'Meetings (darker = more meetings)', color: ramp[ramp.length - 1] ?? HOUSE_THEME.neutral, shape: 'ramp', ramp },
     { key: 'none', label: 'No meetings on record', color: HOUSE_THEME.neutral },
@@ -282,7 +308,7 @@ export default function StoryDotMap({ byState, scopeStateCode, scopeCity = null,
               x={d.x - s / 2}
               y={d.y - s / 2}
               size={s}
-              fill={colorFor(n)}
+              fill={sides?.[i] ? BOX_COLORS[sides[i]!] : colorFor(n)}
               opacity={(hover && hover !== d.id) || (!hover && !mine) ? 0.3 : 1}
               active={hover === d.id}
               pointer={Boolean(code)}
