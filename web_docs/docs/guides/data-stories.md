@@ -978,3 +978,9 @@ Owner feedback (2026-11-29): the home page had become slow to load, and its part
 
   The zoom waits until the new map has mounted every box (`data-grid-complete`) and keeps it hidden until then (`data-hero-zoom-pending`, at most 3 s), so it never plays against a half-drawn grid. The SVG clips to its own box, so nothing spills over the headline. Only one attribute changes per frame. With **prefers-reduced-motion**, or when no previous frame is known, the map crossfades instead (`data-xfade`). Code: `web_app/src/utils/heroZoom.ts` (tested in `heroZoom.test.ts`) and `web_app/src/components/home/useHeroStateZoom.ts`.
 - **Check.** `web_app/e2e/hero-topic-switch.check.mjs` now expects zoom frames (`svg[data-hero-zoom]`) and no particle canvas on National ↔ Florida.
+
+## Story Overview national map uses the home page's stance split ([#1554](https://github.com/getcommunityone/open-navigator/issues/1554))
+
+The Data Center story's national Overview map (`StoryDotMap`) used to shade every state by meeting count in one teal ramp. The home page's national map splits each state by speakers' recorded sides, so the same National view meant different things on the two pages. The owner saw an "all green national" after leaving a coloured state drill-down.
+
+The story map now takes the same speakers-by-state data as the home map (`/api/data-centers/positions`, `by_state`, through the same cached query). A state with speakers on record is banded left to right by its real counts: against, for, spoke with no side. States without speakers are grey by meeting count, darker for more. The legend and the hover line name the sides. The "All states" picker and the in-page state pick are unchanged. Without stance data the map falls back to the teal meeting ramp.
