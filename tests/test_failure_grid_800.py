@@ -132,3 +132,44 @@ def test_rows_carry_troubleshooting_detail(conn):
     r = _grid(conn, q="council")["rows"][0]
     assert r["channel_id"] == "c1" and r["event_date"] == "2026-01-02" and r["meeting_type"] == "City Council"
     assert r["group_label"] and r["advice"] and r["last_updated"].startswith("2026-02-01")
+
+
+class _IntEventIdCursor:
+    """Returns one failed row whose event_id is an int, like the warehouse's bigint column (#1556)."""
+
+    def __init__(self):
+        self._last = None
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        self._last = sql
+
+    def fetchone(self):
+        return (1,)
+
+    def fetchall(self):
+        return [("aaaaaaaaaa2", "Budget hearing", "j2", "Mobile", "AL", "c2", "u", None, "Budget",
+                 "model returned no JSON", None, 4242)]
+
+
+class _IntEventIdConn:
+    def cursor(self):
+        return _IntEventIdCursor()
+
+
+def test_integer_event_id_serializes_as_a_string(monkeypatch):
+    """#1556: an int event_id made every FailureGridRow fail validation, so the grid returned 500."""
+    monkeypatch.setattr(fr, "_scope_params", lambda cohort, state, conn: (None, None, None))
+    out = fr.failure_grid(_IntEventIdConn(), stage="analyses_light", cohort=None, state=None)
+    assert out["total"] == 1 and out["rows"][0]["event_id"] == "4242"
+    pydantic = pytest.importorskip("pydantic")
+
+    class Row(pydantic.BaseModel):  # mirrors FailureGridRow's string contract for event_id
+        event_id: str = ""
+
+    assert Row(event_id=out["rows"][0]["event_id"]).event_id == "4242"
