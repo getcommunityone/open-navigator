@@ -1,14 +1,16 @@
 import HeaderPlaceScope from './HeaderPlaceScope'
-import { useCallback, useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
+import { useHotTopics } from '../hooks/useHotTopics'
 import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { headerPlaceLabel, headerPlaceState, searchForNational } from '../utils/headerPlace'
+import { headerPlace, headerPlaceLabel, headerPlaceState, searchForNational } from '../utils/headerPlace'
 import { activeNavKey, type NavKey } from '../utils/navActive'
+import { LIVE_STORIES } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 
@@ -47,71 +49,94 @@ const menuSectionLabel: CSSProperties = {
 const TEAL = '#0d9488'
 const TEAL_DARK = '#0f766e'
 const INK = '#1c1917'
+const HEADER_LINE = '#e7e5e4'
+const TEAL_TINT = 'rgba(13,148,136,0.08)'
+const TEAL_BORDER = 'rgba(13,148,136,0.35)'
 
 /** Scoped styles for the shared site header (`sh-*`, so the home page's own styles can't reach it). */
 const HEADER_CSS = `
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@600;700;800;900&family=Source+Sans+3:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap');
-.site-header { font-family: 'Source Sans 3', system-ui, sans-serif; }
+.site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-.site-header .sh-burger { display: none; }
-.site-header .sh-navlink { position: relative; background: none; border: none; padding: 4px 0; font-size: 14.5px; font-weight: 600; color: #44403c; cursor: pointer; font-family: inherit; text-decoration: none; transition: color .2s ease; white-space: nowrap; }
-.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; bottom: -3px; height: 2px; width: 0; background: ${TEAL}; transition: width .25s ease; }
+.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px; position: relative; z-index: 3; background: #fff; }
+.site-header .sh-burger { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border: none; border-radius: 8px; background: transparent; color: ${INK}; font-size: 20px; cursor: pointer; }
+.site-header .sh-burger:hover { background: ${TEAL_TINT}; }
+.site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
+.site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; }
+.site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
+.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
-.site-header .sh-navlink:hover::after { width: 100%; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
-.site-header .sh-nav { display: flex; gap: 22px; margin-left: auto; align-items: center; }
+.site-header .sh-search { display: flex; align-items: center; flex: 1 1 220px; min-width: 140px; max-width: 420px; height: 40px; margin-left: auto; padding: 0 12px 0 14px; border: 1px solid ${HEADER_LINE}; border-radius: 10px; background: #fff; gap: 8px; }
+.site-header .sh-search:focus-within { border-color: ${TEAL_BORDER}; box-shadow: 0 0 0 3px ${TEAL_TINT}; }
+.site-header .sh-search-icon { flex: none; color: #78716c; font-size: 15px; line-height: 1; }
+.site-header .sh-search input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: 15px; color: ${INK}; outline: none; }
+.site-header .sh-search input::placeholder { color: #a8a29e; }
+.site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
+.site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
+.site-header .sh-btn-solid:hover { background: #115e59; }
+.site-header .sh-btn-ghost { border: 1px solid ${TEAL_BORDER}; background: transparent; color: ${TEAL_DARK}; }
+.site-header .sh-btn-ghost:hover { background: ${TEAL_TINT}; }
+.site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
+.site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
+.site-header .sh-trend-scroll { display: flex; align-items: center; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
+.site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
+.site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
+.site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
 .site-header .sh-mnational { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid #d6d3d1; background: #fff; color: #44403c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
+.site-header button:focus-visible, .site-header a:focus-visible, .site-header input:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
 .site-header .sh-mobile { display: none; }
-/* #1331: one segmented [📍 town | National] toggle in the header row, desktop and phone. */
-.site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid rgba(13,148,136,0.35); border-radius: 999px; overflow: hidden; background: #fff; }
-.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
-.site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid rgba(13,148,136,0.35); }
+.site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; overflow: hidden; background: #fff; }
+.site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
+.site-header .sh-ptoggle-btn + .sh-ptoggle-btn { border-left: 1px solid ${TEAL_BORDER}; }
 .site-header .sh-ptoggle-btn[aria-pressed="true"] { background: ${TEAL_DARK}; color: #fff; }
-.site-header .sh-place-slot { display: flex; min-width: 0; max-width: 320px; }
-.site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 16em; }
+.site-header .sh-place-slot { display: flex; min-width: 0; max-width: 240px; flex: none; }
+.site-header .sh-ptoggle-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 12em; }
 .site-header .sh-ptoggle-caret { font-size: 11px; }
 .site-header .sh-ptoggle-btn:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: -4px; }
 @media (prefers-reduced-motion: reduce) { .site-header .sh-ptoggle-btn { transition: none; } }
 .site-header .sh-ptoggle-btn[aria-pressed="true"]:focus-visible { outline-color: #fff; }
-.site-header .sh-ptoggle-btn:not([aria-pressed="true"]):hover { background: rgba(13,148,136,0.08); }
+.site-header .sh-ptoggle-btn:not([aria-pressed="true"]):hover { background: ${TEAL_TINT}; }
 @media (max-width: 379px) { .site-header .sh-ptoggle-text { max-width: 6.5em; } .site-header .sh-ptoggle-btn { padding: 0 8px; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: ${MENU_BREAKPOINT - 1}px) {
   .site-header .sh-nav { display: none; }
-  .site-header .sh-burger { display: grid; margin-left: auto; }
-  .site-header .sh-place-slot { margin-left: auto; }
-  .site-header .sh-place-slot + .sh-burger { margin-left: 0; }
+  .site-header .sh-search { max-width: none; }
+  .site-header .sh-actions .sh-btn-solid { display: none; }
   .site-header .sh-mobile { display: block; }
-  .site-header .sh-inner { padding-left: 16px !important; padding-right: 16px !important; gap: 12px !important; }
+  .site-header .sh-top { padding-left: 12px; padding-right: 12px; gap: 10px; }
+  .site-header .sh-trend { padding-left: 12px; padding-right: 12px; }
+  .site-header .sh-place-slot { display: none; }
 }
 @media (max-width: 760px) {
   .site-header .sh-brand-sub { display: none; }
+  .site-header .sh-actions .sh-btn-ghost { padding: 0 12px; }
 }
 .site-header .sh-brand-home { display: none; }
-/* On a narrow phone the C1 mark stays and the name goes, so the place selector fits beside the menu (#1301). */
 @media (max-width: 519px) {
   .site-header .sh-brand-text { display: none; }
   .site-header .sh-brand-home { display: block; font-size: 13px; font-weight: 700; color: ${TEAL_DARK}; line-height: 1; }
-  .site-header .sh-inner { gap: 8px !important; }
+  .site-header .sh-search { flex: 1 1 100px; min-width: 96px; }
 }
 .site-header .sh-backdrop { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(28,25,23,0.45); animation: sh-fade .15s ease; z-index: 1; }
-.site-header .sh-panel { position: fixed; left: 0; right: 0; background: #fff; border-bottom: 1px solid #e7e5e4; box-shadow: 0 18px 40px rgba(28,25,23,0.18); overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; animation: sh-drop .18s ease; z-index: 2; display: flex; flex-direction: column; gap: 4px; text-align: left; box-sizing: border-box; }
+.site-header .sh-panel { position: fixed; left: 0; right: 0; background: #fff; border-bottom: 1px solid #e7e5e4; box-shadow: 0 18px 40px ${TEAL_BORDER}; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; animation: sh-drop .18s ease; z-index: 2; display: flex; flex-direction: column; gap: 4px; text-align: left; box-sizing: border-box; }
 .site-header .sh-mitem { display: flex; align-items: center; width: 100%; min-height: 48px; padding: 0 12px; border: none; border-radius: 10px; background: none; font: inherit; font-size: 16px; font-weight: 600; color: #44403c; text-align: left; cursor: pointer; text-decoration: none; box-sizing: border-box; }
 .site-header .sh-mitem:hover { background: #f5f5f4; }
-.site-header .sh-mitem.active { color: ${TEAL_DARK}; background: rgba(13,148,136,0.08); box-shadow: inset 3px 0 0 ${TEAL}; }
+.site-header .sh-mitem.active { color: ${TEAL_DARK}; background: ${TEAL_TINT}; box-shadow: inset 3px 0 0 ${TEAL}; }
 .site-header .sh-mplace { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 0 14px; border-radius: 12px; border: 1px solid rgba(13,148,136,0.3); background: rgba(13,148,136,0.06); color: ${TEAL_DARK}; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; box-sizing: border-box; margin-bottom: 6px; }
 .site-header .sh-mplace-group { cursor: default; padding: 0 4px 0 14px; }
 .site-header .sh-mplace-use { flex: 1; min-width: 0; min-height: 44px; padding: 0 8px; border: none; border-radius: 10px; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 15px; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-header .sh-mplace-more { min-width: 44px; min-height: 44px; border: none; border-left: 1px solid rgba(13,148,136,0.3); background: none; color: ${TEAL_DARK}; font-size: 13px; cursor: pointer; }
 .site-header .sh-mlabel { font-size: 12px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: #a8a29e; padding: 12px 12px 4px; }
 .site-header .sh-maccount { margin-top: 8px; padding-top: 8px; border-top: 1px solid #e7e5e4; display: flex; flex-direction: column; gap: 4px; }
-.site-header .sh-mlogin { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border: none; border-radius: 12px; background: ${INK}; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: capitalize; box-sizing: border-box; }
-.site-header .sh-mlogin.alt { background: #fff; color: ${INK}; border: 1px solid #d6d3d1; }
+.site-header .sh-mlogin { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 48px; border: none; border-radius: 12px; background: ${TEAL_DARK}; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; text-transform: capitalize; box-sizing: border-box; }
+.site-header .sh-mlogin.alt { background: #fff; color: ${TEAL_DARK}; border: 1px solid ${TEAL_BORDER}; }
 `
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input, select, textarea, [tabindex]:not([tabindex="-1"])'
@@ -145,15 +170,30 @@ export default function SiteHeader() {
   // after a click and as the user scrolls through it.
   const [activeSection, setActiveSection] = useState('')
   const { user, isAuthenticated, login, logout, isLoading: authLoading } = useAuth()
+  const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
+  const [searchQ, setSearchQ] = useState(() => searchParams.get('q') ?? '')
+  useEffect(() => {
+    if (location.pathname === '/search') setSearchQ(searchParams.get('q') ?? '')
+  }, [location.pathname, searchParams])
 
   // The place the header names (#1191): the URL's ?state=&city=, else the saved location. Never a hard-coded place.
   // On a scope-aware page it names the page's actual scope (#1205): the URL's place, or National (offering the saved town
   // in one click). On home and other pages it names the reader's town.
-  const placeState = headerPlaceState(location.pathname, new URLSearchParams(location.search), savedLocation)
+  const placeState = headerPlaceState(location.pathname, searchParams, savedLocation)
   const placeLabel = headerPlaceLabel(
     placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null,
   )
   const savedLabel = placeState.kind === 'national-saved' ? placeLabel : null
+  const trendScope =
+    placeState.kind === 'scoped'
+      ? placeState.place
+      : placeState.kind === 'town'
+        ? placeState.place
+        : placeState.kind === 'national-saved'
+          ? placeState.saved
+          : headerPlace(searchParams, savedLocation)
+  const liveChips = useMemo(() => LIVE_STORIES.map((s) => ({ id: s.id, title: s.title })), [])
+  const { pills: trendPills } = useHotTopics(liveChips, trendScope?.stateCode, trendScope?.city)
   /** Apply the saved town to this page: writes ?state=&city= through usePlacePick, so label, URL and data move together. */
   const applySavedTown = () => {
     setMenuOpen(false)
@@ -284,15 +324,30 @@ export default function SiteHeader() {
 
   // The place in the address (?state=&city=) travels with every tab (CLAUDE.md: filters carry over across navigation).
   const carriedQuery = (): string => {
-    const here = new URLSearchParams(location.search)
     const q = new URLSearchParams()
-    const st = here.get('state')
+    const st = searchParams.get('state')
     if (st) {
       q.set('state', st)
-      const c = here.get('city')
+      const c = searchParams.get('city')
       if (c) q.set('city', c)
     }
     return q.toString() ? `?${q}` : ''
+  }
+
+  /** Header search (#1513): go to /search with q + carried place. */
+  const submitHeaderSearch = (e: FormEvent) => {
+    e.preventDefault()
+    const q = new URLSearchParams()
+    const term = searchQ.trim()
+    if (term) q.set('q', term)
+    const st = searchParams.get('state')
+    if (st) {
+      q.set('state', st)
+      const c = searchParams.get('city')
+      if (c) q.set('city', c)
+    }
+    const qs = q.toString()
+    navigate({ pathname: '/search', search: qs ? `?${qs}` : '' })
   }
 
   // Data Stories, Search and How It Works are sections of the home page (#975): on home we smooth-scroll to it;
@@ -315,12 +370,29 @@ export default function SiteHeader() {
 
   // Impact moved to the footer's Site links (#1191). Chat & Contact lives in the account menu and the footer (#952).
   const active = activeNavKey(location.pathname, activeSection)
+  const goHome = () => {
+    setMenuOpen(false)
+    setShowLoginMenu(false)
+    setActiveSection('')
+    // Home keeps the chosen place (#1341): the mark from a story or Places goes to /?state=&city= (or ?scope=national).
+    const onCleanHome = location.pathname === '/' && !location.hash && !location.search
+    if (location.pathname !== '/') {
+      const next = carriedQuery()
+      const national = searchParams.get('scope') === 'national'
+      navigate(`/${next || (national ? '?scope=national' : '')}`)
+    } else if (!onCleanHome && location.hash) {
+      navigate({ pathname: '/', search: location.search })
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+    window.dispatchEvent(new CustomEvent('open-navigator:go-home'))
+  }
   // Places dropped from the primary nav (#1378); /jurisdictions stays reachable from search and elsewhere.
   // Each is a real link (#1430) so crawlers find the pages behind the nav: the href is the page that section stands for
   // (every data story, the search page). A plain click keeps the home-section scroll; a modified click (new tab) follows
-  // the href.
+  // the href. Home leads the row (#1513), Ground News–style.
   const carried = carriedQuery()
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
+    { key: 'home', label: 'Home', href: `/${carried}`, onClick: goHome },
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
     { key: 'search', label: 'Search', href: `/search${carried}`, onClick: () => goSection('search') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
@@ -330,24 +402,6 @@ export default function SiteHeader() {
     if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
     event.preventDefault()
     run()
-  }
-
-  const goHome = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    setMenuOpen(false)
-    setShowLoginMenu(false)
-    setActiveSection('')
-    // Home keeps the chosen place (#1341): the mark from a story or Places goes to /?state=&city= (or ?scope=national).
-    const onCleanHome = location.pathname === '/' && !location.hash && !location.search
-    if (location.pathname !== '/') {
-      const carried = carriedQuery()
-      const national = new URLSearchParams(location.search).get('scope') === 'national'
-      navigate(`/${carried || (national ? '?scope=national' : '')}`)
-    } else if (!onCleanHome && location.hash) {
-      navigate({ pathname: '/', search: location.search })
-    }
-    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
-    window.dispatchEvent(new CustomEvent('open-navigator:go-home'))
   }
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
@@ -376,33 +430,9 @@ export default function SiteHeader() {
   const providerName = (p: (typeof providers)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
 
   return (
-    <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50, background: '#fff', borderBottom: '1px solid #e7e5e4' }} onKeyDown={trapTab}>
+    <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }} onKeyDown={trapTab}>
       <style>{HEADER_CSS}</style>
-      <div className="sh-inner" style={{ maxWidth: 1180, margin: '0 auto', padding: '12px 24px', display: 'flex', alignItems: 'center', gap: 20, position: 'relative', background: '#fff', zIndex: 3 }}>
-        <Link to="/" onClick={goHome} aria-label="Open Navigator home" data-testid="header-home-link" style={{ display: 'flex', alignItems: 'center', gap: 10, flexShrink: 0, textDecoration: 'none', color: INK }}>
-          <div
-            className="font-mono-x"
-            aria-hidden="true"
-            style={{ width: 38, height: 38, borderRadius: '50%', border: `2.5px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: '#0f766e', fontSize: 15 }}
-          >
-            C1
-          </div>
-          <div className="sh-brand-home" aria-hidden="true">Home</div>
-          <div className="sh-brand-text">
-            <div className="font-display" style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.1 }}>
-              Open Navigator
-            </div>
-            <div className="sh-brand-sub" style={{ fontSize: 11.5, color: '#78716c' }}>
-              by CommunityOne
-            </div>
-          </div>
-        </Link>
-
-        {/* Place control (#1191, #1205, #1331): one segmented [📍 town | National] toggle on every width; the active half
-            is the page's real scope, the town half opens the shared picker. */}
-        <div className="sh-place-slot">
-          <HeaderPlaceScope onPickPlace={() => openPicker(false)} />
-        </div>
+      <div className="sh-top">
         <button
           ref={toggleRef}
           type="button"
@@ -411,16 +441,34 @@ export default function SiteHeader() {
           aria-expanded={menuOpen}
           aria-controls={MOBILE_MENU_ID}
           onClick={() => (menuOpen ? closeMenu(true) : openMenu())}
-          style={{ width: 44, height: 44, border: '1px solid #e7e5e4', borderRadius: 10, background: '#fff', cursor: 'pointer', placeItems: 'center', fontSize: 18, color: INK }}
         >
           {menuOpen ? '✕' : '☰'}
         </button>
+
+        <Link to="/" onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
+          <div
+            className="font-mono-x"
+            aria-hidden="true"
+            style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, display: 'grid', placeItems: 'center', fontWeight: 800, color: TEAL_DARK, fontSize: 13 }}
+          >
+            C1
+          </div>
+          <div className="sh-brand-home" aria-hidden="true">Home</div>
+          <div className="sh-brand-text">
+            <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
+              Open Navigator
+            </div>
+            <div className="sh-brand-sub" style={{ fontSize: 11, color: '#78716c' }}>
+              by CommunityOne
+            </div>
+          </div>
+        </Link>
 
         <nav className="sh-nav" aria-label="Main">
           {navItems.map(({ key, label, href, onClick }) => (
             <a
               key={key}
-              href={href}
+              href={href === '/?' ? '/' : href}
               className={'sh-navlink' + (active === key ? ' active' : '')}
               aria-current={active === key ? 'page' : undefined}
               onClick={onNavClick(onClick)}
@@ -428,26 +476,40 @@ export default function SiteHeader() {
               {label}
             </a>
           ))}
+        </nav>
 
-          {/* Register / Login — auth-aware */}
+        <div className="sh-place-slot">
+          <HeaderPlaceScope onPickPlace={() => openPicker(false)} />
+        </div>
+
+        <form className="sh-search" role="search" onSubmit={submitHeaderSearch}>
+          <span className="sh-search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            name="q"
+            value={searchQ}
+            onChange={(e) => setSearchQ(e.target.value)}
+            placeholder="Search"
+            aria-label="Search meetings and stories"
+            autoComplete="off"
+          />
+        </form>
+
+        <div className="sh-actions">
           {authLoading ? (
             <div style={{ width: 34, height: 34, borderRadius: '50%', border: `3px solid #e7e5e4`, borderTopColor: TEAL, animation: 'spin 0.8s linear infinite' }} />
           ) : isAuthenticated && user ? (
             <div style={{ position: 'relative' }}>
               <button
                 type="button"
+                className="sh-btn sh-btn-ghost"
                 aria-expanded={showLoginMenu}
                 onClick={() => setShowLoginMenu(!showLoginMenu)}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit', padding: '4px 6px' }}
               >
                 {user.avatar_url ? (
-                  <img src={user.avatar_url} alt={user.full_name || user.email} referrerPolicy="no-referrer" style={{ width: 34, height: 34, borderRadius: '50%', border: `2px solid ${TEAL}`, objectFit: 'cover' }} />
-                ) : (
-                  <span style={{ width: 34, height: 34, borderRadius: '50%', background: TEAL, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 700, fontSize: 14 }}>
-                    {userName.charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <span style={{ fontSize: 14, fontWeight: 600, color: '#44403c' }}>{userName}</span>
+                  <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', marginRight: 8 }} />
+                ) : null}
+                {userName}
               </button>
               {showLoginMenu && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
@@ -456,15 +518,12 @@ export default function SiteHeader() {
               )}
             </div>
           ) : (
-            <div style={{ position: 'relative' }}>
-              <button
-                type="button"
-                aria-expanded={showLoginMenu}
-                onClick={() => setShowLoginMenu(!showLoginMenu)}
-                style={{ display: 'flex', alignItems: 'center', gap: 8, background: INK, color: '#fff', border: 'none', borderRadius: 10, padding: '10px 18px', fontSize: 14.5, fontWeight: 700, cursor: 'pointer', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
-              >
-                <span>Register/Login</span>
-                <span style={{ fontSize: 11 }}>▾</span>
+            <div style={{ position: 'relative', display: 'flex', gap: 8 }}>
+              <button type="button" className="sh-btn sh-btn-ghost" aria-expanded={showLoginMenu} onClick={() => setShowLoginMenu(!showLoginMenu)}>
+                Login
+              </button>
+              <button type="button" className="sh-btn sh-btn-solid" onClick={() => setShowLoginMenu(true)}>
+                Register
               </button>
               {showLoginMenu && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 8, zIndex: 60 }}>
@@ -486,8 +545,27 @@ export default function SiteHeader() {
               )}
             </div>
           )}
-        </nav>
+        </div>
       </div>
+
+      {trendPills.length > 0 && (
+        <div className="sh-trend" aria-label="Trending topics">
+          <span className="sh-trend-icon" aria-hidden="true" title="Trending">↗</span>
+          <div className="sh-trend-scroll">
+            {trendPills.slice(0, 14).map((p) => {
+              const href = p.live
+                ? `/stories/${p.id}${carried}`
+                : `/search${carried}${carried ? '&' : '?'}q=${encodeURIComponent(p.title)}`
+              return (
+                <Link key={p.id} to={href} className="sh-pill">
+                  {p.title}
+                  <span className="sh-pill-plus" aria-hidden="true">+</span>
+                </Link>
+              )
+            })}
+          </div>
+        </div>
+      )}
 
       {/* ── Phone menu (#1191): a full-width panel under the header over a dimmed backdrop. ── */}
       {menuOpen && (
