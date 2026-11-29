@@ -5,7 +5,7 @@ title: "fix(data-centers): show county comment cues and official readings"
 author: jcbowyer
 reviewed_at: 2026-11-29
 reviewer: github-actions
-head_sha: 88a9f36f77d6a2b8aa71eb41af5a1eaed5e9fabc
+head_sha: 3ef0f4cf6f35266cf8cdfef2c1c9bcf27acbfbc7
 verdict: approve
 ---
 
@@ -20,14 +20,17 @@ Automated review (#648) for PR #1549 on `fix/1548-county-comment-colors`. Heuris
 
 - `api/routes/data_centers.py`
 - `api/tests/test_positions_caption_shape.py`
+- `pull_requests/pr-1549-review.md`
+- `tests/test_api_data_center_meeting_mentions.py`
 - `web_app/src/components/stance/StoryCountyMap.tsx`
+- `web_app/src/components/stance/StoryDotMap.tsx`
 - `web_app/src/lib/api.types.ts`
 - `web_docs/docs/development/data-center-comment-level.md`
 - `web_docs/docs/guides/data-stories.md`
 
 ## CI Status
 
-See the PR checks on `88a9f36f77d6`.
+See the PR checks on `3ef0f4cf6f35`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
