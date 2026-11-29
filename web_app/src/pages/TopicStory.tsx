@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -33,7 +33,6 @@ import type { StoryScope } from '../utils/dataStory'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { useIdleNudge } from '../hooks/useIdleNudge'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
-import { useMapZoom } from '../components/stance/useMapZoom'
 import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODES } from '../lib/usStates'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -150,8 +149,6 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
   const [sp, setSp] = useSearchParams()
   const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
-  // The Overview map drills with the shared zoom (#1552): country <-> state, a town push-in, and from the home map's frame.
-  const overviewMapRef = useRef<HTMLDivElement | null>(null)
   const raw = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(raw) ? raw : null
   // A state with fewer than 5 meetings on the topic steps up to the country, and says why (#1285, `useStoryScope`).
@@ -172,8 +169,6 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
   // A city picked in the place dialog: topic stories are drawn by state (#1186), so its state applies and the cover says so.
   // A deep link with ?city= gets the same note (the page shows its state only).
   const [cityAsked, setCityAsked] = useState<string | null>(() => (stateCode ? (sp.get('city') ?? '').trim() || null : null))
-  const getOverviewMap = useCallback(() => overviewMapRef.current, [])
-  useMapZoom(getOverviewMap, { placeKey: `${stateCode ?? ''}|${stateCode ? (cityAsked ?? '') : ''}`, stateCode, reduced })
   // A town ring on the county map (#1349) opens the story with ?city=: the note and the map's highlighted county follow it.
   const urlCity = stateCode ? (sp.get('city') ?? '').trim() || null : null
   useEffect(() => {
@@ -454,7 +449,7 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
             </div>
           ),
           right: (
-            <div ref={overviewMapRef}>
+            <>
 {national.isError ? (
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
@@ -485,7 +480,7 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
                 statesMap
               )}
               {!stateCode && <p className="stance-note">Drawn by state: choose a state to narrow the story to it.</p>}
-            </div>
+            </>
           ),
         }
       case 'upcoming':

@@ -1,31 +1,31 @@
 import { useCallback, useEffect, useRef, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { COUNTIES_ALBERS_TOPO, fetchTopo } from '../../lib/dotMatrix'
-import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion'
-import { useMapZoom } from './useMapZoom'
+import { COUNTRY_FRAME, drillThen } from '../../utils/heroZoom'
 
 interface Props {
   /** The state the story is scoped to (null: the whole country). */
   stateCode: string | null
-  /** The town the story is scoped to, when one is asked (a town drill pushes in). */
-  city?: string | null
-  /** The map; `beforePick` is kept for the callers' API and does nothing now (the zoom reads the map's frame itself). */
-  children: (beforePick: (stateCode: string | null) => void) => ReactNode
+  /**
+   * The map. Call `drill(code, go)` instead of switching the scope directly: the map on screen zooms into the state (or out to
+   * the country, for null), then `go` switches.
+   */
+  children: (drill: (stateCode: string | null, go: () => void) => void) => ReactNode
 }
 
-const noop = () => {}
-
 /**
- * The Overview map's drill (#1195, #1552): the shared straight `viewBox` zoom (`useMapZoom`), the same one the home hero uses.
- * Picking a state zooms in from the country; United States zooms back out; a town pushes in. Opening the story from a home map
- * click plays the same zoom from the home map's frame. It never moves focus or announces anything. With reduced motion asked
- * for it does nothing.
+ * The Overview map's drill (#1195, #1552), the Data Explorer's motion: picking a state zooms the national map straight into
+ * that state, and United States zooms the state's map straight out to the country, on the map already on screen and at once
+ * (about 0.4 s), then the scope switches and the next map draws. So it is quick however long the next map's data takes. It
+ * never moves focus or announces anything. With reduced motion asked for, it switches at once.
  */
-export default function MapDrill({ stateCode, city = null, children }: Props) {
+export default function MapDrill({ stateCode, children }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null)
-  const reduced = usePrefersReducedMotion()
-  const getContainer = useCallback(() => wrapRef.current, [])
-  useMapZoom(getContainer, { placeKey: `${stateCode ?? ''}|${stateCode ? (city ?? '') : ''}`, stateCode, reduced })
+
+  const drill = useCallback((code: string | null, go: () => void) => {
+    const svg = wrapRef.current?.querySelector<SVGSVGElement>('svg[data-map]')
+    drillThen(svg, code ? { selector: `rect[data-state="${code}"]` } : { to: COUNTRY_FRAME }, go)
+  }, [])
 
   // The county shapes are fetched once the reader reaches for the national map, so the county map draws as soon as its counts
   // arrive.
@@ -46,7 +46,7 @@ export default function MapDrill({ stateCode, city = null, children }: Props) {
 
   return (
     <div ref={wrapRef} className="stance-map-morph">
-      {children(noop)}
+      {children(drill)}
     </div>
   )
 }

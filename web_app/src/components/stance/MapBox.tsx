@@ -28,6 +28,7 @@ const MapBox = memo(function MapBox(p: Props) {
     <rect
       data-box=""
       data-state={p.dataState}
+      data-group={p.id}
       data-active={p.active ? '' : undefined}
       x={p.x}
       y={p.y}

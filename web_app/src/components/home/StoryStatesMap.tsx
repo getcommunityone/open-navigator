@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
 import { DRILL_FROM_NATIONAL } from '../stance/drillState'
+import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from '../stance/useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
@@ -497,7 +498,11 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     if (!b?.code) return
     setHover(firstBox.get(b.code) ?? i)
     if (isCurrentPage(href(b.code), location.pathname, location.search)) return
-    navigate(href(b.code), { state: DRILL_FROM_NATIONAL })
+    // The drill (#1552): the map zooms straight into the state, then its story opens.
+    const code = b.code
+    drillThen(mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]'), { selector: `rect[data-state="${code}"]` }, () =>
+      navigate(href(code), { state: DRILL_FROM_NATIONAL }),
+    )
   }
   boxActs.current = {
     enter: (i) => {

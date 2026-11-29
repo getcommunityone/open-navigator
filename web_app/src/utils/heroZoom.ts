@@ -85,3 +85,82 @@ export function flyViewBox(svg: SVGSVGElement, from: ViewBox): () => void {
   raf = window.requestAnimationFrame(frame)
   return finish
 }
+
+/** The drill's zoom on the map already on screen (#1552): quick, so the next view follows at once. */
+export const DRILL_ZOOM_MS = 380
+
+/**
+ * The frame around a set of boxes (`<rect>`s, read from their attributes, so no layout is forced), grown by `pad` of its size
+ * on each side and never smaller than `minSize` map units across. Null when nothing matches.
+ */
+export function groupFrame(svg: SVGSVGElement, selector: string, pad = 0.12, minSize = 40): ViewBox | null {
+  let x0 = Infinity
+  let y0 = Infinity
+  let x1 = -Infinity
+  let y1 = -Infinity
+  for (const el of svg.querySelectorAll(selector)) {
+    const x = Number(el.getAttribute('x'))
+    const y = Number(el.getAttribute('y'))
+    const w = Number(el.getAttribute('width'))
+    const h = Number(el.getAttribute('height'))
+    if (![x, y, w, h].every(Number.isFinite)) continue
+    x0 = Math.min(x0, x)
+    y0 = Math.min(y0, y)
+    x1 = Math.max(x1, x + w)
+    y1 = Math.max(y1, y + h)
+  }
+  if (!Number.isFinite(x0)) return null
+  const cx = (x0 + x1) / 2
+  const cy = (y0 + y1) / 2
+  const w = Math.max(minSize, (x1 - x0) * (1 + pad * 2))
+  const h = Math.max(minSize, (y1 - y0) * (1 + pad * 2))
+  return [cx - w / 2, cy - h / 2, w, h]
+}
+
+/**
+ * Zooms `svg`'s viewBox from where it is now to `to` (#1552), the Data Explorer's motion on the map already on screen, and
+ * resolves when it lands, so the caller then switches to the next view. The map is about to be replaced; if it is still on the
+ * page shortly after (the switch did nothing), its own viewBox is put back.
+ */
+export function zoomTo(svg: SVGSVGElement, to: ViewBox, ms = DRILL_ZOOM_MS): Promise<void> {
+  const own = svg.getAttribute('viewBox')
+  const from = readViewBox(svg)
+  if (!from || !own) return Promise.resolve()
+  const at = viewBoxPath(from, to)
+  const start = performance.now()
+  svg.setAttribute('data-hero-zoom', '1')
+  return new Promise((resolve) => {
+    const frame = (now: number) => {
+      const t = (now - start) / ms
+      if (t >= 1 || !svg.isConnected) {
+        svg.setAttribute('viewBox', fmt(to))
+        resolve()
+        window.setTimeout(() => {
+          if (!svg.isConnected) return
+          svg.setAttribute('viewBox', own)
+          svg.removeAttribute('data-hero-zoom')
+        }, 2500)
+        return
+      }
+      svg.setAttribute('viewBox', fmt(at(easeOutCubic(t))))
+      window.requestAnimationFrame(frame)
+    }
+    window.requestAnimationFrame(frame)
+  })
+}
+
+/** The whole country's frame on the Albers maps (the national maps' own viewBox, give or take their padding). */
+export const COUNTRY_FRAME: ViewBox = [-4, -4, 983, 618]
+
+/** Whether the reader asked for less motion (no drill zoom then). */
+export function prefersLessMotion(): boolean {
+  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+/** Zoom `svg` (if any, and motion is welcome) to the frame of the boxes matching `selector`, or to `to`, then run `go`. */
+export function drillThen(svg: SVGSVGElement | null | undefined, target: { selector: string } | { to: ViewBox }, go: () => void): void {
+  if (!svg || prefersLessMotion()) return go()
+  const to = 'to' in target ? target.to : groupFrame(svg, target.selector)
+  if (!to) return go()
+  void zoomTo(svg, to).then(go)
+}

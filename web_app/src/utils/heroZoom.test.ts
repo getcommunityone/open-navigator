@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { easeOutCubic, readViewBox, viewBoxPath, widen, type ViewBox } from './heroZoom'
+import { easeOutCubic, groupFrame, readViewBox, viewBoxPath, widen, type ViewBox } from './heroZoom'
 
 describe('easeOutCubic', () => {
   it('runs 0 to 1 with a fast start, clamped', () => {
@@ -68,5 +68,23 @@ describe('viewBoxPath', () => {
   it('a same-size move pans linearly', () => {
     const at = viewBoxPath([0, 0, 10, 10], [10, 0, 10, 10])
     close(at(0.5), [5, 0, 10, 10])
+  })
+})
+
+describe('groupFrame', () => {
+  const rect = (x: number, y: number, w: number, h: number) => ({
+    getAttribute: (n: string) => String({ x, y, width: w, height: h }[n as 'x']),
+  })
+  const svg = (rects: ReturnType<typeof rect>[]) => ({ querySelectorAll: () => rects }) as unknown as SVGSVGElement
+
+  it('frames the matching boxes with padding, centred on them', () => {
+    const f = groupFrame(svg([rect(100, 100, 10, 10), rect(190, 140, 10, 10)]), 'rect', 0.1, 1)
+    // Boxes span 100..200 x 100..150 -> 100 x 50, padded 10% a side -> 120 x 60 around (150, 125).
+    expect(f).toEqual([90, 95, 120, 60])
+  })
+
+  it('never zooms tighter than minSize, and is null when nothing matches', () => {
+    expect(groupFrame(svg([rect(10, 10, 4, 4)]), 'rect', 0, 40)).toEqual([-8, -8, 40, 40])
+    expect(groupFrame(svg([]), 'rect')).toBeNull()
   })
 })
