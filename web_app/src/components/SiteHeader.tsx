@@ -1,6 +1,6 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound, X } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, Search, SlidersHorizontal, UserRound } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
-import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
@@ -75,18 +75,6 @@ const HEADER_CSS = `
 .site-header .sh-search-controls { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
 .site-header .sh-search-control { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #57534e; cursor: pointer; }
 .site-header .sh-search-control:hover { background: ${TEAL_TINT}; color: ${TEAL_DARK}; }
-.site-header .sh-search-dialog { position: fixed; inset: 0; width: min(560px, calc(100% - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; border: 1px solid ${HEADER_LINE}; border-radius: 16px; background: #fff; color: ${INK}; box-shadow: 0 24px 64px rgba(28,25,23,.22); }
-.site-header .sh-search-dialog::backdrop { background: rgba(28,25,23,.45); }
-.site-header .sh-search-panel { padding: 20px; }
-.site-header .sh-search-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
-.site-header .sh-search-heading h2 { margin: 0; font-size: 22px; font-weight: 700; }
-.site-header .sh-search-form { display: flex; flex-wrap: wrap; gap: 8px; }
-.site-header .sh-search-form input { flex: 1 1 160px; min-width: 0; padding: 8px 12px; border: 1px solid ${TEAL_BORDER}; border-radius: 10px; color: inherit; font: inherit; }
-.site-header .sh-search-form input:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 1px; }
-.site-header .sh-search-topics { margin-top: 20px; }
-.site-header .sh-search-topics h3 { margin: 0 0 8px; font-size: 15px; font-weight: 700; }
-.site-header .sh-search-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.site-header .sh-search-pills .sh-pill { height: auto; min-height: 32px; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
@@ -185,9 +173,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const [menuOpen, setMenuOpen] = useState(false)
   const [pickerOpen, setPickerOpen] = useState(false)
   const [menuTop, setMenuTop] = useState(64)
-  const searchDialog = useRef<HTMLDialogElement>(null)
-  const searchInput = useRef<HTMLInputElement>(null)
-  const searchTitleId = useId()
   const headerRef = useRef<HTMLElement>(null)
   const toggleRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -408,7 +393,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       const q = new URLSearchParams(query)
       const samePlace = (here.get('state') ?? '') === (q.get('state') ?? '') && (here.get('city') ?? '') === (q.get('city') ?? '')
       if (!samePlace) navigate(`/${query}#${id}`, { replace: true })
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }))
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' }))
     } else {
       navigate(`/${query}#${id}`)
     }
@@ -439,18 +424,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     if (term) params.set('q', term)
     const query = params.toString()
     return query ? `/search?${query}` : '/search'
-  }
-  const openSearch = () => {
-    if (searchInput.current) searchInput.current.value = location.pathname === '/search' ? searchParams.get('q') ?? '' : ''
-    setShowLoginMenu(false)
-    searchDialog.current?.showModal()
-    searchInput.current?.focus()
-  }
-  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    const term = searchInput.current?.value.trim() ?? ''
-    searchDialog.current?.close()
-    navigate(searchHref(term))
   }
   const onSearchPage = location.pathname === '/search'
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
@@ -542,9 +515,17 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         </div>
 
         <div className="sh-search-controls">
-          <button type="button" className="sh-search-control" aria-label="Search meetings and stories" aria-haspopup="dialog" onClick={openSearch}>
+          <Link
+            to={{ pathname: '/', search: homeTopics ? location.search : carried, hash: '#search' }}
+            className="sh-search-control"
+            aria-label="Search meetings and stories"
+            onClick={onNavClick(() => {
+              setShowLoginMenu(false)
+              goSection('search')
+            })}
+          >
             <Search size={18} strokeWidth={1.75} aria-hidden="true" />
-          </button>
+          </Link>
           <Link
             to={{ pathname: '/search', search: onSearchPage ? location.search : carried }}
             replace={onSearchPage}
@@ -617,38 +598,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           )}
         </div>
       </div>
-
-      <dialog
-        ref={searchDialog}
-        className="sh-search-dialog"
-        aria-labelledby={searchTitleId}
-        onClick={(event) => { if (event.target === event.currentTarget) event.currentTarget.close() }}
-      >
-        <div className="sh-search-panel">
-          <div className="sh-search-heading">
-            <h2 id={searchTitleId}>Search</h2>
-            <button type="button" className="sh-search-control" aria-label="Close search" onClick={() => searchDialog.current?.close()}>
-              <X size={20} aria-hidden="true" />
-            </button>
-          </div>
-          <form className="sh-search-form" onSubmit={submitSearch}>
-            <input ref={searchInput} type="search" name="q" aria-label="Search meetings and stories" placeholder="Search meetings and stories" />
-            <button type="submit" className="sh-btn sh-btn-solid">Search</button>
-          </form>
-          {trendPills.length > 0 && (
-            <div className="sh-search-topics">
-              <h3>Trending topics</h3>
-              <div className="sh-search-pills">
-                {trendPills.slice(0, 14).map((pill) => (
-                  <Link key={pill.id} to={searchHref(pill.title)} className="sh-pill" onClick={() => searchDialog.current?.close()}>
-                    {pill.title}
-                  </Link>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      </dialog>
 
       {hasTrendPills && (
         <div className="sh-trend" aria-label="Trending topics">
