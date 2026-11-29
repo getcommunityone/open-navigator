@@ -1,6 +1,6 @@
 import { Search, SlidersHorizontal } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/AuthContext'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
@@ -70,14 +70,9 @@ const HEADER_CSS = `
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
-.site-header .sh-search { display: flex; align-items: center; flex: 1 1 220px; min-width: 140px; max-width: 280px; height: 40px; margin-left: auto; padding: 0 12px 0 14px; border: 1px solid ${HEADER_LINE}; border-radius: 10px; background: #fff; gap: 8px; }
-.site-header .sh-search.has-query:focus-within { flex-basis: 420px; max-width: 420px; }
-.site-header .sh-search:focus-within { border-color: ${TEAL_BORDER}; box-shadow: 0 0 0 3px ${TEAL_TINT}; }
-.site-header .sh-search-icon { flex: none; color: #57534e; }
-.site-header .sh-search-filter { display: grid; place-items: center; flex: none; width: 32px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: #57534e; cursor: pointer; }
-.site-header .sh-search-filter:hover { background: ${TEAL_TINT}; color: ${TEAL_DARK}; }
-.site-header .sh-search input { flex: 1; min-width: 0; border: none; background: transparent; font: inherit; font-size: 15px; color: ${INK}; outline: none; }
-.site-header .sh-search input::placeholder { color: #a8a29e; }
+.site-header .sh-search-controls { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+.site-header .sh-search-control { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #57534e; cursor: pointer; }
+.site-header .sh-search-control:hover { background: ${TEAL_TINT}; color: ${TEAL_DARK}; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
@@ -92,7 +87,7 @@ const HEADER_CSS = `
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
 .site-header .sh-mnational { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; margin: 6px 0 4px; padding: 10px 14px; border-radius: 12px; border: 1px solid #d6d3d1; background: #fff; color: #44403c; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
-.site-header button:focus-visible, .site-header a:focus-visible, .site-header input:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
+.site-header button:focus-visible, .site-header a:focus-visible { outline: 2px solid ${TEAL_DARK}; outline-offset: 2px; }
 .site-header .sh-mobile { display: none; }
 .site-header .sh-ptoggle { display: inline-flex; align-items: stretch; max-width: 100%; border: 1px solid ${TEAL_BORDER}; border-radius: 999px; overflow: hidden; background: #fff; }
 .site-header .sh-ptoggle-btn { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; min-width: 0; padding: 0 10px; border: none; background: none; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; white-space: nowrap; transition: background-color 180ms linear, color 180ms linear; }
@@ -112,7 +107,6 @@ const HEADER_CSS = `
 @media (max-width: ${MENU_BREAKPOINT - 1}px) {
   .site-header .sh-nav { display: none; }
   .site-header .sh-burger { display: grid; }
-  .site-header .sh-search { max-width: none; }
   .site-header .sh-actions .sh-btn-solid { display: none; }
   .site-header .sh-mobile { display: block; }
   .site-header .sh-top { padding-left: 12px; padding-right: 12px; gap: 10px; }
@@ -123,16 +117,10 @@ const HEADER_CSS = `
   .site-header .sh-brand-sub { display: none; }
   .site-header .sh-actions .sh-btn-ghost { padding: 0 12px; }
 }
-@media (max-width: ${MENU_BREAKPOINT - 1}px) {
-  .site-header .sh-top:has(.sh-search.has-query:focus-within) { flex-wrap: wrap; }
-  .site-header .sh-top:has(.sh-search.has-query:focus-within) .sh-actions { margin-left: auto; }
-  .site-header .sh-search.has-query:focus-within { order: 1; flex-basis: 100%; max-width: none; }
-}
 .site-header .sh-brand-home { display: none; }
 @media (max-width: 519px) {
   .site-header .sh-brand-text { display: none; }
   .site-header .sh-brand-home { display: block; font-size: 13px; font-weight: 700; color: ${TEAL_DARK}; line-height: 1; }
-  .site-header .sh-search { flex: 1 1 100px; min-width: 96px; gap: 4px; padding-inline: 8px 4px; }
 }
 .site-header .sh-backdrop { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(28,25,23,0.45); animation: sh-fade .15s ease; z-index: 1; }
 .site-header .sh-panel { position: fixed; left: 0; right: 0; background: #fff; border-bottom: 1px solid #e7e5e4; box-shadow: 0 18px 40px ${TEAL_BORDER}; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; animation: sh-drop .18s ease; z-index: 2; display: flex; flex-direction: column; gap: 4px; text-align: left; box-sizing: border-box; }
@@ -181,11 +169,6 @@ export default function SiteHeader() {
   const [activeSection, setActiveSection] = useState('')
   const { user, isAuthenticated, login, logout, isLoading: authLoading } = useAuth()
   const searchParams = useMemo(() => new URLSearchParams(location.search), [location.search])
-  const [searchQ, setSearchQ] = useState(() => searchParams.get('q') ?? '')
-  useEffect(() => {
-    if (location.pathname === '/search') setSearchQ(searchParams.get('q') ?? '')
-  }, [location.pathname, searchParams])
-
   // The place the header names (#1191): the URL's ?state=&city=, else the saved location. Never a hard-coded place.
   // On a scope-aware page it names the page's actual scope (#1205): the URL's place, or National (offering the saved town
   // in one click). On home and other pages it names the reader's town.
@@ -344,22 +327,6 @@ export default function SiteHeader() {
     return q.toString() ? `?${q}` : ''
   }
 
-  /** Header search (#1513): go to /search with q + carried place. */
-  const submitHeaderSearch = (e: FormEvent) => {
-    e.preventDefault()
-    const q = new URLSearchParams()
-    const term = searchQ.trim()
-    if (term) q.set('q', term)
-    const st = searchParams.get('state')
-    if (st) {
-      q.set('state', st)
-      const c = searchParams.get('city')
-      if (c) q.set('city', c)
-    }
-    const qs = q.toString()
-    navigate({ pathname: '/search', search: qs ? `?${qs}` : '' })
-  }
-
   // Data Stories, Search and How It Works are sections of the home page (#975): on home we smooth-scroll to it;
   // elsewhere we route home with a hash so HomeV9's hash-scroll effect lands on the right section.
   const goSection = (id: string) => {
@@ -492,21 +459,18 @@ export default function SiteHeader() {
           <HeaderPlaceScope onPickPlace={() => openPicker(false)} />
         </div>
 
-        <form className={searchQ ? "sh-search has-query" : "sh-search"} role="search" onSubmit={submitHeaderSearch}>
-          <Search size={18} strokeWidth={1.75} className="sh-search-icon" aria-hidden="true" />
-          <input
-            type="search"
-            name="q"
-            value={searchQ}
-            onChange={(e) => setSearchQ(e.target.value)}
-            placeholder="Search"
+        <div className="sh-search-controls">
+          <Link
+            to={`/search${location.pathname === '/search' ? location.search : carried}`}
+            className="sh-search-control"
             aria-label="Search meetings and stories"
-            autoComplete="off"
-          />
-          <button type="button" className="sh-search-filter" aria-label="Filter by place" aria-haspopup="dialog" onClick={() => openPicker(false)}>
+          >
+            <Search size={18} strokeWidth={1.75} aria-hidden="true" />
+          </Link>
+          <button type="button" className="sh-search-control" aria-label="Filter by place" aria-haspopup="dialog" onClick={() => openPicker(false)}>
             <SlidersHorizontal size={18} strokeWidth={1.75} aria-hidden="true" />
           </button>
-        </form>
+        </div>
 
         <div className="sh-actions">
           {authLoading ? (
