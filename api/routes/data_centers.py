@@ -1882,10 +1882,17 @@ class PositionQuote(BaseModel):
         description="The item the comment is on (a contested decision or an uncontested item); "
         "null for general public comment.",
     )
-    match_basis: Literal["data_center_decision", "data_center_item", "own_words", "same_item"] | None = Field(
+    match_basis: Literal[
+        "data_center_decision",
+        "data_center_item",
+        "own_words",
+        "same_item",
+        "caption_shape",
+    ] | None = Field(
         None,
         description="Why the comment counts: its decision or uncontested item names a data center, "
-        "its own words do, or another speaker on the same item does (#932).",
+        "its own words do, another speaker on the same item does (#932), or a free caption "
+        "stance_shape cue (clear_for / clear_against) when analysed speakers are missing (#1500).",
     )
 
 
@@ -1967,6 +1974,12 @@ class DataCenterPositionsResponse(BaseModel):
         "substring of the meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null "
         "when data_center_meeting_lean (or a column) isn't in this database.",
     )
+    speaker_source: Literal["analysis", "caption_shape", "mixed"] | None = Field(
+        None,
+        description="Where scoped speaker for/against counts and quotes come from (#1500): analysed "
+        "public_comment rows, free caption stance_shape (clear_for/clear_against), or both when the "
+        "scope mixes states. Null when no speakers are on either path.",
+    )
 
 
 def build_position_queries(
@@ -2021,6 +2034,130 @@ def build_position_queries(
         "ORDER BY q.stance_bucket, q.side_rank"
     )
     return totals_sql, params, quotes_sql, quote_params
+
+
+def build_caption_shape_queries(
+    scope: JobClaimScope, limit: int, per_state: int = 0
+) -> tuple[str, list[Any], str, list[Any]]:
+    """Totals and quotes from ``data_center_comment`` clear_for / clear_against (#1500).
+
+    Used when analysed ``data_center_public_comment`` speakers are missing for the scope. The quote is the
+    free ``shape_cue_text`` (a short verbatim phrase), never a paraphrased summary. ``question`` stays empty:
+    caption shape has no asked-a-question bucket.
+    """
+    where: list[str] = ["c.stance_shape IN ('clear_for', 'clear_against')", "c.shape_cue_text IS NOT NULL"]
+    params: list[Any] = []
+    if scope.state_code:
+        params.append(scope.state_code)
+        where.append(f"c.state_code = ${len(params)}")
+    if scope.city:
+        params.append(f"%{scope.city}%")
+        where.append(f"c.jurisdiction_name ILIKE ${len(params)}")
+    where_sql = " AND ".join(where)
+    totals_sql = (
+        "SELECT count(DISTINCT c.video_id)::int AS meetings, "
+        "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_for')::int AS speakers_for, "
+        "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_against')::int AS speakers_against "
+        f"FROM data_center_comment c WHERE {where_sql}"
+    )
+    quote_params = [*params, per_state if per_state > 0 else limit]
+    rank_by = "c.state_code, side" if per_state > 0 else "side"
+    quotes_sql = (
+        "SELECT * FROM ("
+        "SELECT c.data_center_comment_id::text AS public_comment_id, "
+        "CASE c.stance_shape WHEN 'clear_for' THEN 'for' ELSE 'against' END AS stance_bucket, "
+        "c.shape_cue_text AS quote, NULL::text AS speaker_role, c.jurisdiction_name, "
+        "c.speaker_display_name, c.state_code, c.meeting_date, "
+        "CASE WHEN c.video_id IS NOT NULL AND c.video_id <> '' "
+        "THEN 'https://www.youtube.com/watch?v=' || c.video_id END AS video_url, "
+        "c.start_seconds::float8 AS start_seconds, NULL::text AS decision_headline, "
+        "'caption_shape'::text AS match_basis, "
+        "row_number() OVER (PARTITION BY " + rank_by + " ORDER BY "
+        "(c.speaker_display_name IS NULL), c.meeting_date DESC NULLS LAST, "
+        "c.start_seconds NULLS LAST, c.data_center_comment_id) AS side_rank "
+        "FROM ("
+        "SELECT c.*, CASE c.stance_shape WHEN 'clear_for' THEN 'for' ELSE 'against' END AS side, "
+        "row_number() OVER (PARTITION BY c.stance_shape, c.video_id "
+        "ORDER BY c.start_seconds NULLS LAST, c.data_center_comment_id) AS meeting_rank "
+        f"FROM data_center_comment c WHERE {where_sql}"
+        ") c WHERE c.meeting_rank = 1"
+        f") q WHERE q.side_rank <= ${len(quote_params)} "
+        "ORDER BY q.stance_bucket, q.side_rank"
+    )
+    return totals_sql, params, quotes_sql, quote_params
+
+
+CAPTION_SHAPE_BY_STATE_SQL = (
+    "SELECT c.state_code, "
+    "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_for')::int AS speakers_for, "
+    "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_against')::int AS speakers_against, "
+    "count(DISTINCT c.video_id)::int AS meetings "
+    "FROM data_center_comment c "
+    "WHERE c.state_code IS NOT NULL AND c.stance_shape IN ('clear_for', 'clear_against') "
+    "GROUP BY c.state_code ORDER BY c.state_code"
+)
+"""Per-state clear_for / clear_against speaker counts from caption shape (#1500), for map fill when analysed speakers are 0."""
+
+
+def _speaker_sum(t: PositionTotals) -> int:
+    return int(t.speakers_for or 0) + int(t.speakers_against or 0) + int(t.speakers_question or 0) + int(
+        t.speakers_neutral or 0
+    )
+
+
+def merge_caption_speakers_by_state(
+    by_state: list[PositionStateCount], caption_rows: list[Any]
+) -> tuple[list[PositionStateCount], Literal["analysis", "caption_shape", "mixed"] | None]:
+    """Fill states that have no analysed speakers with caption clear_for / clear_against counts (#1500)."""
+    out: dict[str, PositionStateCount] = {r.state_code: r for r in by_state}
+    used_caption = False
+    used_analysis = False
+    for r in caption_rows:
+        row = dict(r)
+        code = row["state_code"]
+        cf = int(row.get("speakers_for") or 0)
+        ca = int(row.get("speakers_against") or 0)
+        meetings = int(row.get("meetings") or 0)
+        if cf + ca <= 0:
+            continue
+        existing = out.get(code)
+        existing_sum = (
+            (existing.speakers_for + existing.speakers_against + existing.speakers_question + existing.speakers_neutral)
+            if existing
+            else 0
+        )
+        if existing_sum > 0:
+            used_analysis = True
+            continue
+        used_caption = True
+        lean = {
+            "public_against_meetings": existing.public_against_meetings if existing else 0,
+            "disagreement_meetings": existing.disagreement_meetings if existing else 0,
+        }
+        out[code] = PositionStateCount(
+            state_code=code,
+            speakers_for=cf,
+            speakers_against=ca,
+            speakers_question=0,
+            speakers_neutral=0,
+            meetings=meetings if meetings > 0 else (existing.meetings if existing else 0),
+            **lean,
+        )
+    for r in by_state:
+        if (
+            r.speakers_for + r.speakers_against + r.speakers_question + r.speakers_neutral > 0
+        ):
+            used_analysis = True
+    source: Literal["analysis", "caption_shape", "mixed"] | None
+    if used_caption and used_analysis:
+        source = "mixed"
+    elif used_caption:
+        source = "caption_shape"
+    elif used_analysis:
+        source = "analysis"
+    else:
+        source = None
+    return [out[k] for k in sorted(out)], source
 
 
 POSITION_QUOTES_PER_STATE_MAX = 5
@@ -2135,6 +2272,9 @@ async def data_center_positions(
         city=scope.city,
     )
     totals_sql, params, quotes_sql, quote_params = build_position_queries(applied, limit, per_state)
+    cap_totals_sql, cap_params, cap_quotes_sql, cap_quote_params = build_caption_shape_queries(
+        applied, limit, per_state
+    )
     with tracer.start_as_current_span("data-centers.positions") as span:
         span.set_attribute("positions.scope_level", applied.level)
         span.set_attribute("positions.state_code", applied.state_code or "")
@@ -2153,6 +2293,15 @@ async def data_center_positions(
                     scope_lean_totals = (
                         await _fetch_lean_totals(conn, scope_sql, scope_params) if scope_params else lean_totals
                     )
+                    try:
+                        cap_total_rows = await conn.fetch(cap_totals_sql, *cap_params)
+                        cap_quote_rows = await conn.fetch(cap_quotes_sql, *cap_quote_params)
+                        cap_state_rows = await conn.fetch(CAPTION_SHAPE_BY_STATE_SQL)
+                    except asyncpg.exceptions.UndefinedTableError as e:
+                        logger.warning(
+                            "data-centers: data_center_comment unavailable for caption-shape fallback ({})", e
+                        )
+                        cap_total_rows, cap_quote_rows, cap_state_rows = [], [], []
         except asyncpg.exceptions.UndefinedTableError as e:
             span.set_attribute("positions.relation_missing", True)
             logger.warning("data-centers: 'data_center_meeting_position' isn't here yet ({}); unavailable", e)
@@ -2173,15 +2322,57 @@ async def data_center_positions(
                 continue
             row["jump_url"] = jump_url(row["video_url"], row.get("start_seconds")) if row.get("video_url") else None
             sides[side].append(PositionQuote(**row))
+        scope_source: Literal["analysis", "caption_shape", "mixed"] | None = (
+            "analysis" if _speaker_sum(totals) > 0 else None
+        )
+        # #1500: when analysed speakers are missing for this scope, surface caption clear_for / clear_against.
+        if _speaker_sum(totals) == 0 and cap_total_rows:
+            cap = dict(cap_total_rows[0])
+            cf = int(cap.get("speakers_for") or 0)
+            ca = int(cap.get("speakers_against") or 0)
+            if cf + ca > 0:
+                totals.speakers_for = cf
+                totals.speakers_against = ca
+                totals.speakers_question = 0
+                totals.speakers_neutral = 0
+                if not totals.meetings:
+                    totals.meetings = int(cap.get("meetings") or 0) or None
+                if totals.meetings_reviewed is None:
+                    totals.meetings_reviewed = totals.meetings
+                sides = {"for": [], "against": [], "question": []}
+                for r in cap_quote_rows:
+                    row = dict(r)
+                    side = row.pop("stance_bucket")
+                    row.pop("side_rank", None)
+                    if side not in sides:
+                        continue
+                    row["jump_url"] = (
+                        jump_url(row["video_url"], row.get("start_seconds")) if row.get("video_url") else None
+                    )
+                    sides[side].append(PositionQuote(**row))
+                scope_source = "caption_shape"
+        by_state, national_source = merge_caption_speakers_by_state(
+            merge_lean_by_state(state_rows, state_lean), cap_state_rows
+        )
+        speaker_source = scope_source or national_source
+        if scope_source == "caption_shape" and national_source == "mixed":
+            speaker_source = "mixed"
+        elif scope_source == "analysis" and national_source in ("caption_shape", "mixed"):
+            speaker_source = "mixed"
         span.set_attribute("positions.meetings", totals.meetings or 0)
-        return await redact_response(DataCenterPositionsResponse(
-            scope=applied,
-            totals=totals,
-            quotes=PositionQuotes(for_=sides["for"], against=sides["against"], question=sides["question"]),
-            by_state=merge_lean_by_state(state_rows, state_lean),
-            lean_totals=lean_totals,
-            scope_lean_totals=scope_lean_totals,
-        ), TEXT_FIELDS)
+        span.set_attribute("positions.speaker_source", speaker_source or "")
+        return await redact_response(
+            DataCenterPositionsResponse(
+                scope=applied,
+                totals=totals,
+                quotes=PositionQuotes(for_=sides["for"], against=sides["against"], question=sides["question"]),
+                by_state=by_state,
+                lean_totals=lean_totals,
+                scope_lean_totals=scope_lean_totals,
+                speaker_source=speaker_source,
+            ),
+            TEXT_FIELDS,
+        )
 
 
 # --- decisions on data center items (#933) ----------------------------------------------------------------------------

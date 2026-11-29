@@ -47,7 +47,7 @@ export interface PositionQuote {
   /** The item the comment is on (a contested decision or an uncontested item); null for general public comment. */
   decision_headline?: string | null
   /** Why the comment counts (#932): its decision or uncontested item names a data center, its own words do, or another speaker on the same item does. */
-  match_basis?: 'data_center_decision' | 'data_center_item' | 'own_words' | 'same_item' | null
+  match_basis?: 'data_center_decision' | 'data_center_item' | 'own_words' | 'same_item' | 'caption_shape' | null
 }
 
 /** One state's speaker sums for the home box map (#1087); national, never narrowed by the scope. Generated type. */
@@ -65,6 +65,8 @@ export interface DataCenterPositionsResponse {
   lean_totals?: Schemas['LeanTotals'] | null
   /** The same AI-reading totals narrowed to the scope (#1134); equal to lean_totals nationally. */
   scope_lean_totals?: Schemas['LeanTotals'] | null
+  /** Analysed public comments, caption stance_shape cues, or both (#1500). */
+  speaker_source?: 'analysis' | 'caption_shape' | 'mixed' | null
 }
 
 /** Public speakers for and against a data center item, questions asked and recorded votes, for the scope (#930). */
