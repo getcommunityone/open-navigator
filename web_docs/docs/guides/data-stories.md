@@ -984,3 +984,14 @@ Owner feedback (2026-11-29): the home page had become slow to load, and its part
 The Data Center story's national Overview map (`StoryDotMap`) used to shade every state by meeting count in one teal ramp. The home page's national map splits each state by speakers' recorded sides, so the same National view meant different things on the two pages. The owner saw an "all green national" after leaving a coloured state drill-down.
 
 The story map now takes the same speakers-by-state data as the home map (`/api/data-centers/positions`, `by_state`, through the same cached query). A state with speakers on record is banded left to right by its real counts: against, for, spoke with no side. States without speakers are grey by meeting count, darker for more. The legend and the hover line name the sides. The "All states" picker and the in-page state pick are unchanged. Without stance data the map falls back to the teal meeting ramp.
+
+## One quick, straight drill zoom everywhere ([#1552](https://github.com/getcommunityone/open-navigator/issues/1552))
+
+Owner feedback (2026-11-29): the #1550 zoom swirled (d3 `interpolateZoom` pulls back before it pushes in) and was slow (900 ms). Drill-downs also behaved differently on different pages: the story Overview still played the #1195 box morph, and a county click had no motion at all. All map drills now use one straight camera move. The size changes evenly and the centre moves with it, so the target grows in place without swinging. The motion eases out (fast start, soft landing).
+
+- **On a click, the map already on screen zooms, then the page switches** (`utils/heroZoom.ts`: `drillThen`, `zoomTo`, `groupFrame`, 380 ms). It does not wait for the next map's data, so the drill feels instant however long the next map takes to load.
+  - **Story Overview** (`MapDrill`): picking a state zooms the national map into that state, then the scope changes. **United States** zooms the state's county map out to the country frame, then switches. The #1195 canvas box morph is gone.
+  - **Home and topic-story national map** (`StoryStatesMap`): clicking a state zooms into it, then opens its story.
+  - **County maps** (`StoryCountyMap`): clicking a county or a town ring zooms into that county, framed from its boxes (`data-group` on each `MapBox`), then opens it.
+- **Home hero place change** (National ↔ state from the place control, `useHeroStateZoom` → `components/stance/useMapZoom.ts`): the new map's viewBox flies from the old map's frame along the same straight path, in 450 ms. State → state crossfades.
+- With **prefers-reduced-motion**, nothing zooms; the switch happens at once.

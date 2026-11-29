@@ -27,6 +27,7 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { useChartWidth } from './useChartWidth'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import MapBox from './MapBox'
+import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
@@ -141,6 +142,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const boxPick = useCallback((id: string) => boxActs.current.pick(id), [])
   // The map's drawn width (#1309): it is capped by the screen's height, so its labels are sized from what is really drawn.
   const { ref: fitRef, width: drawnWidth } = useChartWidth<HTMLDivElement>(0)
+  // A county or town drill (#1552): the map zooms straight into the county, then the page opens it.
+  const svgRef = useRef<SVGSVGElement>(null)
+  const drillTo = (county: string, city: string | null) =>
+    drillThen(svgRef.current, { selector: `rect[data-group="${county}"]` }, () => onDrill?.(city))
   // With the card outside the map (#1307), leaving the map hides it after a moment, so the mouse can reach its link.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keepCard = () => {
@@ -248,7 +253,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     onActivate: onDrill
       ? (id) => {
           const t = [...(placed?.byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
-          onDrill(t ? (t.jurisdiction_name ?? '').trim().replace(/\s+(city|town|village|borough|CDP)$/, '') : null)
+          drillTo(id, t ? (t.jurisdiction_name ?? '').trim().replace(/\s+(city|town|village|borough|CDP)$/, '') : null)
         }
       : undefined,
     describe: (id) => {
@@ -338,7 +343,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const clickCounty = (id: string) => {
     if (!onDrill) return setHover(id)
     const t = countyTown(id)
-    onDrill(t ? townName(t) : null)
+    drillTo(id, t ? townName(t) : null)
   }
   // Stable handlers for the boxes (MapBox): they call whatever this render's closures are.
   boxActs.current = {
@@ -543,6 +548,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         {/* Fits the screen (#1309): the height is capped by the visible screen and the width follows the state's shape. */}
         <div className="stance-map-fit" ref={fitRef} style={{ ['--map-ar' as string]: mapAspect(vbW, vbH).toFixed(4) }}>
         <svg
+          ref={svgRef}
           viewBox={vb}
           className="stance-map-svg"
           data-map="county"
@@ -587,7 +593,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               opacity={hover && hover !== g.county ? 0.3 : 1}
               style={onDrill ? { cursor: 'pointer' } : undefined}
               onMouseEnter={hoverIn(g.county)}
-              onClick={() => (onDrill ? onDrill(townName(g.place)) : setHover(g.county))}
+              onClick={() => (onDrill ? drillTo(g.county, townName(g.place)) : setHover(g.county))}
             >
               <title>{`${g.place.jurisdiction_name ?? g.place.jurisdiction_id}: ${plural(g.place.meetings)}`}</title>
             </circle>

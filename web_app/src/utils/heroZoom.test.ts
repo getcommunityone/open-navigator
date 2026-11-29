@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { easeCubicInOut, readViewBox, viewBoxPath, type ViewBox } from './heroZoom'
+import { easeOutCubic, groupFrame, readViewBox, viewBoxPath, widen, type ViewBox } from './heroZoom'
 
-describe('easeCubicInOut', () => {
-  it('runs 0 to 1 through the middle, clamped', () => {
-    expect(easeCubicInOut(0)).toBe(0)
-    expect(easeCubicInOut(0.5)).toBe(0.5)
-    expect(easeCubicInOut(1)).toBe(1)
-    expect(easeCubicInOut(-1)).toBe(0)
-    expect(easeCubicInOut(2)).toBe(1)
-    expect(easeCubicInOut(0.25)).toBeLessThan(0.25)
+describe('easeOutCubic', () => {
+  it('runs 0 to 1 with a fast start, clamped', () => {
+    expect(easeOutCubic(0)).toBe(0)
+    expect(easeOutCubic(1)).toBe(1)
+    expect(easeOutCubic(-1)).toBe(0)
+    expect(easeOutCubic(2)).toBe(1)
+    expect(easeOutCubic(0.25)).toBeGreaterThan(0.5)
+  })
+})
+
+describe('widen', () => {
+  it('grows a frame around its centre', () => {
+    expect(widen([0, 0, 100, 50], 2)).toEqual([-50, -25, 200, 100])
   })
 })
 
@@ -44,9 +49,42 @@ describe('viewBoxPath', () => {
     }
   })
 
-  it('zooms out: the reverse path grows the frame back to the country', () => {
+  it('zooms out: the reverse path only grows the frame back to the country', () => {
     const at = viewBoxPath(florida, nation)
-    expect(at(0.5)[2]).toBeGreaterThan(florida[2])
+    let w = 0
+    for (let t = 0; t <= 1.0001; t += 0.1) {
+      const b = at(Math.min(1, t))
+      expect(b[2]).toBeGreaterThanOrEqual(w - 1e-6)
+      w = b[2]
+    }
     close(at(1), nation)
+  })
+
+  it('is straight: no pull-back wider than the country on the way into a state', () => {
+    const at = viewBoxPath(nation, florida)
+    for (let t = 0; t <= 1.0001; t += 0.05) expect(at(Math.min(1, t))[2]).toBeLessThanOrEqual(nation[2] + 1e-6)
+  })
+
+  it('a same-size move pans linearly', () => {
+    const at = viewBoxPath([0, 0, 10, 10], [10, 0, 10, 10])
+    close(at(0.5), [5, 0, 10, 10])
+  })
+})
+
+describe('groupFrame', () => {
+  const rect = (x: number, y: number, w: number, h: number) => ({
+    getAttribute: (n: string) => String({ x, y, width: w, height: h }[n as 'x']),
+  })
+  const svg = (rects: ReturnType<typeof rect>[]) => ({ querySelectorAll: () => rects }) as unknown as SVGSVGElement
+
+  it('frames the matching boxes with padding, centred on them', () => {
+    const f = groupFrame(svg([rect(100, 100, 10, 10), rect(190, 140, 10, 10)]), 'rect', 0.1, 1)
+    // Boxes span 100..200 x 100..150 -> 100 x 50, padded 10% a side -> 120 x 60 around (150, 125).
+    expect(f).toEqual([90, 95, 120, 60])
+  })
+
+  it('never zooms tighter than minSize, and is null when nothing matches', () => {
+    expect(groupFrame(svg([rect(10, 10, 4, 4)]), 'rect', 0, 40)).toEqual([-8, -8, 40, 40])
+    expect(groupFrame(svg([]), 'rect')).toBeNull()
   })
 })

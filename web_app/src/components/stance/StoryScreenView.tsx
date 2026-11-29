@@ -199,20 +199,8 @@ export default function StoryScreenView(p: Props) {
               </button>
             )}
             <div className={summary ? 'story-summary-thumb-map' : undefined}>
-            <MapDrill
-              stateCode={scope.stateCode ?? null}
-              byState={byState}
-              county={
-                !scope.stateCode || p.status['meeting-mentions'] === 'error'
-                  ? 'none'
-                  : byPlace == null
-                    ? 'loading'
-                    : byPlace.length > 0
-                      ? 'ready'
-                      : 'none'
-              }
-            >
-              {(beforePick) =>
+            <MapDrill stateCode={scope.stateCode ?? null}>
+              {(drill) =>
                 overviewMapLoading ? (
                   <MapSkeleton aspect={scope.stateCode ? stateAspect : NATIONAL_MAP_ASPECT} label={`Loading the map of ${storyScopeLabel(scope)}`} />
                 ) : stats.length > 0 ? (
@@ -225,10 +213,7 @@ export default function StoryScreenView(p: Props) {
                         scopeCity={scope.city ?? null}
                         scopeLabel={storyScopeLabel(scope)}
                         byPlace={byPlace}
-                        onPickState={(code) => {
-                          beforePick(code)
-                          p.onBroaden(code, null)
-                        }}
+                        onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
                         labelledBy={`story-h-${screen.id}`}
                         passages={mentions?.items}
                       />
@@ -239,10 +224,7 @@ export default function StoryScreenView(p: Props) {
                         scopeStateCode={scope.stateCode ?? null}
                         scopeCity={scope.city ?? null}
                         scopeLabel={storyScopeLabel(scope)}
-                        onPickState={(code) => {
-                          beforePick(code)
-                          p.onBroaden(code, null)
-                        }}
+                        onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
                         labelledBy={`story-h-${screen.id}`}
                         passages={nationalPassages}
                       />
