@@ -6,8 +6,8 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/', 'data-stories')).toBe('stories')
     expect(activeNavKey('/', 'search')).toBe('search')
     expect(activeNavKey('/', 'how-it-works')).toBe('how')
-    expect(activeNavKey('/', 'impact')).toBeNull()
-    expect(activeNavKey('/', '')).toBeNull()
+    expect(activeNavKey('/', 'impact')).toBe('home')
+    expect(activeNavKey('/', '')).toBe('home')
   })
   it('lights Data Stories on the hub and every story', () => {
     expect(activeNavKey('/stories')).toBe('stories')
