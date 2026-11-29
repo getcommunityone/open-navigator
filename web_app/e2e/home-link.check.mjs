@@ -28,7 +28,12 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   })
   ok(!fit.over, 'no horizontal overflow in the header')
   ok(fit.tall <= 52, `primary header row is compact (${Math.round(fit.tall)}px)`)
-  if (w >= 1024) ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen')
+  if (w >= 1024) {
+    ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen')
+    const nav = await page.locator('.site-header .sh-nav').boundingBox()
+    const search = await page.locator('.site-header .sh-search-controls').boundingBox()
+    ok(fit.tr < nav.x && nav.x + nav.width < search.x && search.x - nav.x - nav.width <= 20, 'the desktop text links sit in the right-hand control group')
+  }
   const menu = page.getByRole('button', { name: 'Open menu' })
   ok((await menu.isVisible()) === (w < 1024), 'the hamburger is visible only on mobile')
   const header = page.locator('.site-header')

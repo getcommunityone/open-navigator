@@ -66,13 +66,13 @@ const HEADER_CSS = `
 .site-header .sh-burger { display: none; place-items: center; flex: none; width: 40px; height: 40px; border: none; border-radius: 8px; background: transparent; color: ${INK}; font-size: 20px; cursor: pointer; }
 .site-header .sh-burger:hover { background: ${TEAL_TINT}; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
-.site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; }
+.site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; margin-left: auto; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
 .site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
-.site-header .sh-search-controls { display: flex; align-items: center; gap: 4px; flex: none; margin-left: auto; }
+.site-header .sh-search-controls { display: flex; align-items: center; gap: 4px; flex: none; }
 .site-header .sh-search-control { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #57534e; cursor: pointer; }
 .site-header .sh-search-control:hover { background: ${TEAL_TINT}; color: ${TEAL_DARK}; }
 .site-header .sh-actions { display: flex; align-items: center; gap: 8px; flex: none; }
@@ -119,6 +119,7 @@ const HEADER_CSS = `
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
 @media (max-width: ${MENU_BREAKPOINT - 1}px) {
   .site-header .sh-nav { display: none; }
+  .site-header .sh-search-controls { margin-left: auto; }
   .site-header .sh-burger { display: grid; }
   .site-header .sh-mobile { display: block; }
   .site-header .sh-top { padding-left: 12px; padding-right: 12px; gap: 10px; }
@@ -496,6 +497,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
           </div>
         </Link>
 
+        <div className="sh-place-slot">
+          <HeaderPlaceScope onPickPlace={() => openPicker(false)} />
+        </div>
+
         <nav className="sh-nav" aria-label="Main">
           {navItems.map(({ key, label, href, onClick }) => (
             <a
@@ -509,10 +514,6 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             </a>
           ))}
         </nav>
-
-        <div className="sh-place-slot">
-          <HeaderPlaceScope onPickPlace={() => openPicker(false)} />
-        </div>
 
         <div className="sh-search-controls">
           <Link
