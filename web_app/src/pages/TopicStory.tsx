@@ -18,7 +18,16 @@ import {
   type Caption,
 } from '../utils/storyCaption'
 import { storyCloseHref, storyStartHref, storyTopicOptions } from '../utils/storyNav'
-import { droppedNote, planTopicScreens, type ScreenAvailability, type TopicScreenId } from '../utils/topicStoryScreens'
+import { planTopicScreens, type ScreenAvailability, type TopicScreenId } from '../utils/topicStoryScreens'
+import {
+  actionsAvailability,
+  billsAvailability,
+  nonprofitsAvailability,
+  outcomesAvailability,
+  positionsAvailability,
+  upcomingAvailability,
+  type LoadState,
+} from '../utils/storyScreenOmit'
 import type { TopicStoryDef } from '../utils/topicStories'
 import type { StoryScope } from '../utils/dataStory'
 import { useTopicStories } from '../hooks/useTopicStories'
@@ -300,11 +309,15 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
   const items = meetings.data?.pages.flatMap((p) => p.items) ?? []
   const total = meetings.data?.pages[0]?.total ?? 0
   const named = (companies.data ?? []).filter((c) => c.meetings + c.decisions > 0)
+  const loadOf = (q: { isPending: boolean; isError: boolean }): LoadState => (q.isPending ? 'loading' : q.isError ? 'error' : 'ready')
   const availability: Partial<Record<TopicScreenId, ScreenAvailability>> = {
+    upcoming: upcomingAvailability(loadOf(upcoming), upcoming.data),
+    nonprofits: nonprofitsAvailability(loadOf(nonprofits), nonprofits.data),
+    outcomes: outcomesAvailability(loadOf(outcomes), outcomes.data),
     timeline: avail(captionQ, () => meetingCount > 0),
-    positions: avail(captionQ, () => counts != null),
-    bills: avail(legislation, () => (legislation.data?.total_bills ?? 0) > 0),
-    actions: avail(localActions, () => (localActions.data?.total ?? 0) > 0),
+    positions: positionsAvailability(loadOf(captionQ), counts),
+    bills: billsAvailability(loadOf(legislation), legislation.data, stateCode),
+    actions: actionsAvailability(loadOf(localActions), localActions.data),
     companies: def.companiesPath ? avail(companies, () => named.length > 0) : 'absent',
     said: avail(meetings, () => total > 0),
     decided: avail(decisions, () => (decisions.data?.total ?? 0) > 0),
@@ -351,7 +364,6 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
   const basis = caption.basis
   // Close and the last screen's Done go home, keeping the scope (owner 2026-11-27: readers pick the next story there).
   const homeHref = storyCloseHref(def.slug, scopeQ)
-  const note = droppedNote(plan.dropped, label)
   const labels = screens.map((s) => s.eyebrow)
 
   // --- each screen's words and figure -----------------------------------------------------------------------------------
@@ -434,7 +446,6 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
                   Topic stories are counted by state, so this shows all of {stateName}; {cityAsked}&rsquo;s county is highlighted on the map, but {cityAsked} on its own isn&rsquo;t available yet.
                 </p>
               )}
-              {note && <p className="stance-note">{note}</p>}
             </div>
           ),
           right: (

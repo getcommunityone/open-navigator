@@ -23,6 +23,7 @@ import {
   DATA_EXPLORER_JURISDICTION_QUALITY,
   DATA_EXPLORER_MAP_BASE,
   DATA_EXPLORER_SCORECARD,
+  DATA_EXPLORER_STORY_QUALITY,
 } from '../utils/dataExplorerPaths'
 import {
   ADMIN_APPLICATION_LINKS,
@@ -459,6 +460,11 @@ export default function Settings() {
                     'Jurisdiction data quality',
                     'Website / mapping coverage by entity',
                     DATA_EXPLORER_JURISDICTION_QUALITY,
+                  )}
+                  {linkCard(
+                    'Story quality',
+                    'Story screens left out because the record is missing or all one clear outcome',
+                    DATA_EXPLORER_STORY_QUALITY,
                   )}
                 </div>
               )}

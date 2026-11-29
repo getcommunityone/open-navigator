@@ -10,6 +10,9 @@ export const DATA_EXPLORER_MATRIX = '/data-explorer/matrix'
 /** Jurisdiction website mapping coverage (NACo / USCM / NCES / GSA + exports). */
 export const DATA_EXPLORER_JURISDICTION_QUALITY = '/data-explorer/jurisdiction-quality'
 
+/** Story screens left out because the record is missing or all one clear outcome (#1509). */
+export const DATA_EXPLORER_STORY_QUALITY = '/data-explorer/story-quality'
+
 /** Latest Lighthouse scores from bronze (paired with accessibility batches). */
 export const DATA_EXPLORER_LIGHTHOUSE_REPORT = '/data-explorer/lighthouse-report'
 
