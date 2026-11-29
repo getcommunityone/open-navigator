@@ -50,8 +50,11 @@ a.home-story-next-link:focus-visible { outline: 3px solid #0f766e; outline-offse
     animation: none;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .home-story-map[data-xfade] {
-    animation: home-card-in 220ms ease-out;
-  }
+/* #1550: a place change the zoom does not cover (state -> state, a city, reduced motion) crossfades the map. */
+.home-story-map[data-xfade] {
+  animation: home-card-in 220ms ease-out;
+}
+/* #1550: the map's viewBox flies like the Data Explorer's zoom; keep what is outside the frame clipped while it does. */
+.home-story-map svg[data-hero-zoom] {
+  overflow: hidden;
 }

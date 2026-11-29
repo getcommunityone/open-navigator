@@ -9,7 +9,6 @@ import { useStoryScope } from '../../hooks/useStoryScope'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
-import { useBoxFlight } from '../stance/BoxFlightProvider'
 import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { useInsightYears } from '../chart/useInsightYears'
@@ -104,18 +103,10 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const href = storyStartHref(def.slug, query)
   const navigate = useNavigate()
   const mapWrapRef = useRef<HTMLDivElement | null>(null)
-  const boxFlight = useBoxFlight()
   const positions = topicPositions(def.slug)
   // At state scope (#1349) the hero draws the story Overview's county map: a county or a town ring opens the story there.
   const drill = (city: string | null) => {
     if (!scope.stateCode) return
-    if (mapWrapRef.current) {
-      boxFlight.launch({
-        source: mapWrapRef.current,
-        focusGroup: city ?? scope.stateCode,
-        targetSelector: '.stance-story [data-live], .stance-story [data-panel="0"]',
-      })
-    }
     const p = new URLSearchParams({ state: scope.stateCode, screen: 'overview' })
     if (city) p.set('city', city)
     navigate(`/stories/${encodeURIComponent(def.slug)}?${p.toString()}`)
@@ -177,15 +168,6 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           <Link
             to={href}
             className="home-story-start"
-            onClick={() => {
-              if (mapWrapRef.current) {
-                boxFlight.launch({
-                  source: mapWrapRef.current,
-                  focusGroup: scope.stateCode ?? undefined,
-                  targetSelector: '.stance-story [data-live], .stance-story [data-panel="0"]',
-                })
-              }
-            }}
           >
             {storyStartLabel(def.slug, label, def.subject)} <span aria-hidden="true">→</span>
           </Link>

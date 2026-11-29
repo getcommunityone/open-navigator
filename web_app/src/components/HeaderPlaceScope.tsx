@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useLocation as useLocationContext } from '../contexts/LocationContext'
-import { HERO_PLACE_FLIGHT, PLACE_PICK_STATE } from '../hooks/usePlacePick'
+import { PLACE_PICK_STATE } from '../hooks/usePlacePick'
 import { phonePlaceState, placePickRemounts, searchForScope } from '../utils/headerPlace'
 import { PlaceScopeToggle } from './PlaceScopeToggle'
 
@@ -28,9 +28,8 @@ export default function HeaderPlaceScope({ onPickPlace }: { onPickPlace: () => v
     if (next.toString() === search.toString()) return
     const qs = next.toString()
     const home = !placePickRemounts(routerLocation.pathname)
-    // Home stays mounted. Snapshot for the flight into a state; National reveals its grid in place.
-    // Elsewhere, Layout remounts once this URL commits so label and data move together.
-    if (home && target === 'place') window.dispatchEvent(new Event(HERO_PLACE_FLIGHT))
+    // Home stays mounted and zooms its map to the new place (#1550). Elsewhere, Layout remounts once this URL commits so
+    // label and data move together.
     navigate(`${routerLocation.pathname}${qs ? `?${qs}` : ''}${routerLocation.hash}`, {
       replace: home,
       state: home ? routerLocation.state : { [PLACE_PICK_STATE]: Date.now() },
