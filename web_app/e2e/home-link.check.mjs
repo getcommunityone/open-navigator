@@ -34,6 +34,11 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const menu = page.getByRole('button', { name: 'Open menu' })
   ok((await menu.isVisible()) === (w < 1024), 'the hamburger is visible only on mobile')
   const header = page.locator('.site-header')
+  const account = header.getByRole('button', { name: 'Register / Login', exact: true })
+  ok(await account.count() === 1, 'the header has one guest account control')
+  await account.click()
+  ok(await header.getByRole('button', { name: 'Google', exact: true }).isVisible(), 'the guest dropdown shows sign-in providers')
+  await account.click()
   ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
   const searchButton = header.getByRole('button', { name: 'Search meetings and stories' })
   await searchButton.click()
@@ -84,6 +89,20 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   }
   await ctx.close()
 }
+const signedIn = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+await signedIn.addInitScript(() => localStorage.setItem('auth_token', 'header-test-token'))
+await signedIn.route('**/auth/me', (route) => route.fulfill({
+  json: { id: 1, full_name: 'Test Account', email: 'header@example.test' },
+}))
+await signedIn.goto(`${base}/stories/data-centers`, { waitUntil: 'domcontentloaded' })
+const profile = signedIn.getByRole('button', { name: 'Profile menu for Test Account' })
+await profile.waitFor()
+const nameBox = await profile.getByText('Test Account').boundingBox()
+const avatarBox = await profile.getByText('T', { exact: true }).boundingBox()
+ok(avatarBox.x > nameBox.x && avatarBox.x + avatarBox.width > 0, 'the signed-in avatar is to the right of the account name')
+await profile.click()
+ok(await signedIn.getByRole('button', { name: 'My Profile', exact: true }).isVisible(), 'the profile dropdown includes My Profile')
+await signedIn.close()
 await browser.close()
 console.log(failures ? `\n${failures} FAILED` : '\nall ok')
 process.exit(failures ? 1 : 0)
