@@ -5,7 +5,7 @@ title: "feat(web): Ground News\u2013style header with search and trending row"
 author: jcbowyer
 reviewed_at: 2026-11-29
 reviewer: github-actions
-head_sha: 7c3632a7eeb8f2598cfe68e4083bf703c16b60a4
+head_sha: 5641e0c192fd4f0372351329ada778bbbe844ae3
 verdict: approve
 ---
 
@@ -26,7 +26,7 @@ Automated review (#648) for PR #1514 on `feat/1513-ground-news-header`. Heuristi
 
 ## CI Status
 
-See the PR checks on `7c3632a7eeb8`.
+See the PR checks on `5641e0c192fd`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
