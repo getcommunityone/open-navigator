@@ -45,8 +45,42 @@ export interface PlaceCount extends LeanCounts {
   speakers_against?: number
   speakers_question?: number
   speakers_neutral?: number
+  caption_comments?: number
+  caption_for_cues?: number
+  caption_against_cues?: number
+  official_for_meetings?: number
+  official_against_meetings?: number
+  official_divided_meetings?: number
   /** Topic stories (#1349): meetings the AI read where the public didn't speak on the topic (missing, never split). */
   silent_meetings?: number
+}
+
+const CAPTION_COLORS = { for: '#388f82', against: '#bc615b', neutral: '#aeb7b8' }
+const OFFICIAL_POSITION_COLOR = '#817097'
+
+function commentBands(places: PlaceCount[]): StanceCounts {
+  const total = places.reduce((n, p) => n + (p.caption_comments ?? 0), 0)
+  const forCues = places.reduce((n, p) => n + (p.caption_for_cues ?? 0), 0)
+  const againstCues = places.reduce((n, p) => n + (p.caption_against_cues ?? 0), 0)
+  return {
+    speakers_for: forCues,
+    speakers_against: againstCues,
+    speakers_question: 0,
+    speakers_neutral: Math.max(0, total - forCues - againstCues),
+  }
+}
+
+function placeEvidence(place: PlaceCount): string {
+  const publicComments = place.caption_comments
+    ? `Public captions: ${fmt(place.caption_for_cues ?? 0)} for-cue, ${fmt(place.caption_against_cues ?? 0)} against-cue, ${fmt((place.caption_comments ?? 0) - (place.caption_for_cues ?? 0) - (place.caption_against_cues ?? 0))} other of ${fmt(place.caption_comments)} comments.`
+    : ''
+  const officialFor = place.official_for_meetings ?? 0
+  const officialAgainst = place.official_against_meetings ?? 0
+  const officialDivided = place.official_divided_meetings ?? 0
+  const officials = officialFor || officialAgainst || officialDivided
+    ? `Officials (meeting readings): ${fmt(officialFor)} supportive, ${fmt(officialAgainst)} opposed, ${fmt(officialDivided)} divided or uncertain.`
+    : publicComments ? 'Officials: no classified position available.' : ''
+  return [publicComments, officials].filter(Boolean).join(' ')
 }
 
 interface Props {
@@ -162,9 +196,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     }
     const counts = new Map([...byCounty].map(([id, ps]) => [id, ps.reduce((a, p) => a + p.meetings, 0)]))
     const stances = new Map<string, StanceCounts>()
+    const captions = new Map<string, StanceCounts>()
     for (const [id, ps] of byCounty) {
       const st = sumStances(ps)
       if (speakersOf(st) > 0) stances.set(id, st)
+      const comments = commentBands(ps)
+      if (comments.speakers_for + comments.speakers_against > 0) captions.set(id, comments)
     }
     // #1117: Jev's public-against / disagreement meetings summed over the county's governments.
     const leans = new Map<string, { public_against_meetings: number; disagreement_meetings: number }>()
@@ -178,7 +215,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )
       if (l.public_against_meetings > 0 || l.disagreement_meetings > 0) leans.set(id, l)
     }
-    return { byCounty, counts, stances, leans, rings, unplaced }
+    return { byCounty, counts, stances, captions, leans, rings, unplaced }
   }, [grid, byPlace])
 
   // Each dot's side (grid order): a county with speakers on record is banded left to right by its real counts, as on the home map.
@@ -187,7 +224,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const idx = new Map<string, number[]>()
     grid.dots.forEach((d, i) => idx.set(d.id, [...(idx.get(d.id) ?? []), i]))
     const out = new Array<ReturnType<typeof dotSides>[number]>(grid.dots.length).fill(null)
-    for (const [id, st] of placed.stances) {
+    for (const [id, st] of new Map([...placed.stances, ...placed.captions])) {
       const is = idx.get(id) ?? []
       dotSides(is.map((i) => grid.dots[i]!), st).forEach((side, k) => {
         out[is[k]!] = side
@@ -232,16 +269,25 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   if (!grid || !placed || !sides) return <MapSkeleton aspect={aspect} />
 
-  const { byCounty, counts, stances, leans, rings, unplaced } = placed
+  const { byCounty, counts, stances, captions, leans, rings, unplaced } = placed
   const max = Math.max(0, ...counts.values())
+  const officialsOnly = new Set(
+    [...byCounty].filter(([id, places]) =>
+      !captions.has(id) && !stances.has(id) && !leans.get(id)?.public_against_meetings &&
+      places.some((p) => p.official_for_meetings || p.official_against_meetings || p.official_divided_meetings)
+    ).map(([id]) => id),
+  )
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   const colorFor = (i: number, n: number | undefined): string => {
     const side = sides[i]
+    const id = grid.dots[i]!.id
+    if (captions.has(id) && side && side !== 'question') return CAPTION_COLORS[side]
     if (side) return BOX_COLORS[side]
+    if (officialsOnly.has(id)) return OFFICIAL_POSITION_COLOR
     // #1117: no speakers on record but the AI reading found the public mostly opposed: the lighter red.
-    return n && n > 0 ? leanFill(leans.get(grid.dots[i]!.id), meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)) : HOUSE_THEME.neutral
+    return n && n > 0 ? leanFill(leans.get(id), meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)) : HOUSE_THEME.neutral
   }
-  const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id)).length
+  const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id) && !captions.has(id)).length
   const disagreeCounties = new Set([...leans].filter(([, l]) => hasDisagreement(l)).map(([id]) => id))
   const speakersTotal = [...stances.values()].reduce((a, st) => a + speakersOf(st), 0)
   const nameOf = (id: string) => grid.feats.find((f) => f.id === id)?.name ?? id
@@ -261,7 +307,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       ? positionLine({ state_code: id, ...sumStances(ps), silent_meetings: ps.reduce((a, p) => a + Math.max(0, p.silent_meetings ?? 0), 0) }, positions)
       : stanceLine(stances.get(id))
     const lean = leanLine(leans.get(id))
-    return `${countyLabel(id)}: ${plural(n)} (${parts.join(', ')})${st ? `; ${st}` : '; no stance on record'}.${lean ? ` ${lean}` : ''}`
+    const evidence = ps.map((p) => {
+      const text = placeEvidence(p)
+      return text ? `${p.jurisdiction_name ?? p.jurisdiction_id}. ${text}` : ''
+    }).filter(Boolean).join(' ')
+    return `${countyLabel(id)}: ${plural(n)} (${parts.join(', ')})${st ? `; ${st}` : ''}.${lean ? ` ${lean}` : ''}${evidence ? ` ${evidence}` : ''}`
   }
 
   // Only while a county is hovered, on a desktop: the newest passage from one of its governments, if the scope has one. A
@@ -300,6 +350,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     pick: clickCounty,
   }
 
+  const passagePlace = hover && passage
+    ? (byCounty.get(hover) ?? []).find((p) => p.jurisdiction_id === passage.jurisdiction_id)
+    : undefined
+  const passageEvidence = passagePlace ? placeEvidence(passagePlace) : ''
+
   const card = passage ? (
         // Desktop only (#1277): under the legend, never over the map; one recording at a time.
         <QuoteCard
@@ -317,6 +372,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           speakerName={passage.speaker_display_name ?? null}
           role={passage.speaker_display_name ? passage.speaker_role ?? null : null}
         >
+          {passageEvidence && <p className="stance-note">{passageEvidence}</p>}
           {onDrill && hover && (
             // The same action as a click on the county (#1307).
             <button type="button" className="map-hover-open" onClick={() => clickCounty(hover)}>
@@ -423,10 +479,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ...(stances.size > 0
       ? LEGEND_STANCES.map((k) => ({ key: k, label: positions ? (k === 'neutral' ? positions.split : positions[k]) : LEGEND_LABEL[k], color: BOX_COLORS[k] }))
       : []),
+    ...(captions.size ? [
+      { key: 'caption-for', label: 'Public captions: for wording', color: CAPTION_COLORS.for },
+      { key: 'caption-against', label: 'Public captions: against wording', color: CAPTION_COLORS.against },
+      { key: 'caption-other', label: 'Other public caption comments', color: CAPTION_COLORS.neutral },
+    ] : []),
     ...(leanCounties > 0 ? [{ key: 'lean', label: PUBLIC_AGAINST_LABEL, color: PUBLIC_AGAINST_COLOR }] : []),
+    ...(officialsOnly.size ? [{ key: 'official-position', label: 'Official position recorded (see data table)', color: OFFICIAL_POSITION_COLOR }] : []),
     {
       key: 'meetings',
-      label: stances.size > 0 || leanCounties > 0 ? 'Meetings, no stance on record (darker = more)' : `Meetings on ${subjectWords} (darker = more)`,
+      label: stances.size > 0 || leanCounties > 0 || captions.size > 0 ? 'Meetings, no stance on record (darker = more)' : `Meetings on ${subjectWords} (darker = more)`,
       color: MEETING_GREYS[2],
       shape: 'ramp',
       ramp: MEETING_GREYS,
@@ -604,9 +666,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               ? stances.size > 0
                 ? `Broken down by a reading of ${plural(speakersTotal)} where the public spoke, in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show meetings only. Each meeting is read by a classifier from its transcript; these are not counted speakers.${positions.forMeans ? ` ${positions.forMeans}.` : ''}`
                 : `No reading of ${stateName}'s meetings found the public taking a side yet; counties show meetings only.`
-              : stances.size > 0
+              : captions.size > 0
+                ? 'Caption colors use keyword cues. The bands include all eligible public comments. A cue can refer to a project, a restriction, or another proposal.'
+                : stances.size > 0
                 ? `Broken down by ${fmt(speakersTotal)} ${speakersTotal === 1 ? 'speaker' : 'speakers'} on record in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show meetings only.`
-                : `No speaker positions on record in ${stateName} yet; counties show meetings only.`}
+                : `No analyzed speaker positions on record in ${stateName} yet.`}
             {leans.size > 0
               ? ' Each meeting is read by a classifier from its transcript; these are not counted speakers. Only “the public mostly opposed” and “officials sided against the public” are shown.'
               : ''}
@@ -645,7 +709,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 <tr key={id}>
                   <td>{countyLabel(id)}</td>
                   <td>{fmt(n)}</td>
-                  <td>{(byCounty.get(id) ?? []).map((p) => `${p.jurisdiction_name ?? p.jurisdiction_id} (${fmt(p.meetings)})`).join(', ')}</td>
+                  <td>
+                    {(byCounty.get(id) ?? []).map((p) => (
+                      <div key={p.jurisdiction_id}>
+                        <strong>{p.jurisdiction_name ?? p.jurisdiction_id}</strong> ({fmt(p.meetings)})
+                        {placeEvidence(p) && <div>{placeEvidence(p)}</div>}
+                      </div>
+                    ))}
+                  </td>
                   {leans.size > 0 && (
                     <>
                       <td>{fmt(leans.get(id)?.public_against_meetings ?? 0)}</td>

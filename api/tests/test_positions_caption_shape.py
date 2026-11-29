@@ -7,7 +7,9 @@ from api.routes.data_centers import (
     PositionStateCount,
     PositionTotals,
     _speaker_sum,
+    build_caption_by_place_query,
     build_caption_shape_queries,
+    build_lean_by_place_query,
     merge_caption_speakers_by_state,
 )
 
@@ -44,3 +46,17 @@ def test_merge_caption_fills_only_empty_analysis_states() -> None:
     assert by_code["FL"].speakers_against == 7
     assert by_code["FL"].meetings == 5
     assert source == "mixed"
+
+def test_county_comment_rating_uses_each_matching_comment_and_keeps_its_source() -> None:
+    sql, params = build_caption_by_place_query("FL", "site-1", "site_specific")
+    assert params == ["FL", "site-1", "site_specific"]
+    assert "SELECT DISTINCT m.jurisdiction_id, m.video_id" in sql
+    assert "c.video_id = mv.video_id AND c.jurisdiction_id = mv.jurisdiction_id" in sql
+    assert "count(*)::int AS caption_comments" in sql
+    assert "c.possible_minor IS FALSE" in sql
+    assert "caption_for_cues" in sql and "caption_against_cues" in sql
+
+    official_sql, params = build_lean_by_place_query("FL", "site-1", "site_specific")
+    assert params == ["FL", "site-1", "site_specific"]
+    assert "official_for_meetings" in official_sql and "official_against_meetings" in official_sql
+    assert "official_divided_meetings" in official_sql
