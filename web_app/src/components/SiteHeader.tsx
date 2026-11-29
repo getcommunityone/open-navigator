@@ -60,13 +60,13 @@ const HEADER_CSS = `
 .site-header { font-family: 'Source Sans 3', system-ui, sans-serif; background: #fff; border-bottom: 1px solid ${HEADER_LINE}; }
 .site-header .font-display { font-family: 'Playfair Display', Georgia, serif; }
 .site-header .font-mono-x { font-family: 'IBM Plex Mono', monospace; }
-.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 10px 20px; position: relative; z-index: 3; background: #fff; }
+.site-header .sh-top { display: flex; align-items: center; gap: 16px; max-width: 1280px; margin: 0 auto; padding: 5px 20px; position: relative; z-index: 3; background: #fff; }
 .site-header .sh-burger { display: none; place-items: center; flex: none; width: 40px; height: 40px; border: none; border-radius: 8px; background: transparent; color: ${INK}; font-size: 20px; cursor: pointer; }
 .site-header .sh-burger:hover { background: ${TEAL_TINT}; }
 .site-header .sh-brand { display: flex; align-items: center; gap: 10px; flex-shrink: 0; text-decoration: none; color: ${INK}; }
 .site-header .sh-nav { display: flex; align-items: center; gap: 20px; flex: none; }
 .site-header .sh-navlink { position: relative; background: none; border: none; padding: 6px 0; font-size: 15px; font-weight: 600; color: #3f3f3a; cursor: pointer; font-family: inherit; text-decoration: none; white-space: nowrap; }
-.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -8px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
+.site-header .sh-navlink::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
@@ -89,7 +89,8 @@ const HEADER_CSS = `
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
 .site-header .sh-btn-solid:hover { background: #115e59; }
-.site-header .sh-account-login { gap: 6px; }
+.site-header .sh-account-login { gap: 6px; min-height: 36px; padding: 0 14px; background: ${INK}; }
+.site-header .sh-account-login:hover { background: #292524; }
 .site-header .sh-account-icon { display: none; }
 .site-header .sh-profile { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0 2px 6px; border: 0; border-radius: 8px; background: transparent; color: #44403c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
 .site-header .sh-profile:hover { background: ${TEAL_TINT}; }
@@ -133,12 +134,10 @@ const HEADER_CSS = `
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
-.site-header .sh-brand-home { display: none; }
 @media (max-width: 519px) {
   .site-header .sh-brand-text { display: none; }
-  .site-header .sh-brand-home { display: block; font-size: 13px; font-weight: 700; color: ${TEAL_DARK}; line-height: 1; }
 }
-@media (max-width: 379px) {
+@media (max-width: 359px) {
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
   .site-header .sh-account-login { width: 40px; padding: 0; }
@@ -387,11 +386,8 @@ export default function SiteHeader() {
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
     window.dispatchEvent(new CustomEvent('open-navigator:go-home'))
   }
-  // Places dropped from the primary nav (#1378); /jurisdictions stays reachable from search and elsewhere.
-  // Each is a real link (#1430) so crawlers find the pages behind the nav: the href is the page that section stands for
-  // (every data story, the search page). A plain click keeps the home-section scroll; a modified click (new tab) follows
-  // the href. Home leads the row (#1513), Ground News–style.
   const carried = carriedQuery()
+  const homeHref = `/${carried || (searchParams.get('scope') === 'national' ? '?scope=national' : '')}`
   const searchHref = (term: string) => {
     const params = new URLSearchParams(carried)
     if (term) params.set('q', term)
@@ -412,9 +408,7 @@ export default function SiteHeader() {
   }
   const onSearchPage = location.pathname === '/search'
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
-    { key: 'home', label: 'Home', href: `/${carried}`, onClick: goHome },
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
-    { key: 'search', label: 'Search', href: `/search${carried}`, onClick: () => goSection('search') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
@@ -465,7 +459,7 @@ export default function SiteHeader() {
           {menuOpen ? '✕' : '☰'}
         </button>
 
-        <Link to="/" onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
+        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
           <div
             className="font-mono-x"
             aria-hidden="true"
@@ -473,7 +467,6 @@ export default function SiteHeader() {
           >
             C1
           </div>
-          <div className="sh-brand-home" aria-hidden="true">Home</div>
           <div className="sh-brand-text">
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
               Open Navigator
@@ -548,11 +541,11 @@ export default function SiteHeader() {
               <button
                 type="button"
                 className="sh-btn sh-btn-solid sh-account-login"
-                aria-label="Register / Login"
+                aria-label="Register/Login"
                 aria-expanded={showLoginMenu && !menuOpen}
                 onClick={() => setShowLoginMenu(!showLoginMenu)}
               >
-                <span className="sh-account-label">Register / Login</span>
+                <span className="sh-account-label">Register/Login</span>
                 <ChevronDown size={14} className="sh-account-caret" aria-hidden="true" />
                 <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>
@@ -680,7 +673,6 @@ export default function SiteHeader() {
                 <a
                   key={key}
                   href={href}
-                  data-testid={key === 'home' ? 'menu-home' : undefined}
                   className={'sh-mitem' + (active === key ? ' active' : '')}
                   aria-current={active === key ? 'page' : undefined}
                   onClick={onNavClick(() => {
