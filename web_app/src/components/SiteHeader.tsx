@@ -1,4 +1,4 @@
-import { Search, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronDown, Search, SlidersHorizontal, UserRound, X } from 'lucide-react'
 import HeaderPlaceScope from './HeaderPlaceScope'
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -89,8 +89,12 @@ const HEADER_CSS = `
 .site-header .sh-btn { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; white-space: nowrap; text-decoration: none; }
 .site-header .sh-btn-solid { border: none; background: ${TEAL_DARK}; color: #fff; }
 .site-header .sh-btn-solid:hover { background: #115e59; }
-.site-header .sh-btn-ghost { border: 1px solid ${TEAL_BORDER}; background: transparent; color: ${TEAL_DARK}; }
-.site-header .sh-btn-ghost:hover { background: ${TEAL_TINT}; }
+.site-header .sh-account-login { gap: 6px; }
+.site-header .sh-account-icon { display: none; }
+.site-header .sh-profile { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 2px 0 2px 6px; border: 0; border-radius: 8px; background: transparent; color: #44403c; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.site-header .sh-profile:hover { background: ${TEAL_TINT}; }
+.site-header .sh-profile-name { max-width: 10em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
 .site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
 .site-header .sh-trend-scroll { display: flex; align-items: center; gap: 8px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
@@ -119,7 +123,6 @@ const HEADER_CSS = `
 @media (max-width: ${MENU_BREAKPOINT - 1}px) {
   .site-header .sh-nav { display: none; }
   .site-header .sh-burger { display: grid; }
-  .site-header .sh-actions .sh-btn-solid { display: none; }
   .site-header .sh-mobile { display: block; }
   .site-header .sh-top { padding-left: 12px; padding-right: 12px; gap: 10px; }
   .site-header .sh-trend { padding-left: 12px; padding-right: 12px; }
@@ -127,12 +130,18 @@ const HEADER_CSS = `
 }
 @media (max-width: 760px) {
   .site-header .sh-brand-sub { display: none; }
-  .site-header .sh-actions .sh-btn-ghost { padding: 0 12px; }
+  .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
+  .site-header .sh-profile-name { display: none; }
 }
 .site-header .sh-brand-home { display: none; }
 @media (max-width: 519px) {
   .site-header .sh-brand-text { display: none; }
   .site-header .sh-brand-home { display: block; font-size: 13px; font-weight: 700; color: ${TEAL_DARK}; line-height: 1; }
+}
+@media (max-width: 379px) {
+  .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
+  .site-header .sh-account-icon { display: block; }
+  .site-header .sh-account-login { width: 40px; padding: 0; }
 }
 .site-header .sh-backdrop { position: fixed; left: 0; right: 0; bottom: 0; background: rgba(28,25,23,0.45); animation: sh-fade .15s ease; z-index: 1; }
 .site-header .sh-panel { position: fixed; left: 0; right: 0; background: #fff; border-bottom: 1px solid #e7e5e4; box-shadow: 0 18px 40px ${TEAL_BORDER}; overflow-y: auto; overscroll-behavior: contain; padding: 12px 16px 20px; animation: sh-drop .18s ease; z-index: 2; display: flex; flex-direction: column; gap: 4px; text-align: left; box-sizing: border-box; }
@@ -508,30 +517,38 @@ export default function SiteHeader() {
             <div style={{ position: 'relative' }}>
               <button
                 type="button"
-                className="sh-btn sh-btn-ghost"
-                aria-expanded={showLoginMenu}
+                className="sh-profile"
+                aria-label={`Profile menu for ${userName}`}
+                aria-expanded={showLoginMenu && !menuOpen}
                 onClick={() => setShowLoginMenu(!showLoginMenu)}
               >
+                <span className="sh-profile-name">{userName}</span>
                 {user.avatar_url ? (
-                  <img src={user.avatar_url} alt="" referrerPolicy="no-referrer" style={{ width: 22, height: 22, borderRadius: '50%', objectFit: 'cover', marginRight: 8 }} />
-                ) : null}
-                {userName}
+                  <img src={user.avatar_url} className="sh-profile-avatar" alt="" referrerPolicy="no-referrer" />
+                ) : (
+                  <span className="sh-profile-avatar" aria-hidden="true">{userName.charAt(0).toUpperCase()}</span>
+                )}
               </button>
-              {showLoginMenu && (
+              {showLoginMenu && !menuOpen && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
                   {accountLinks(undefined, menuBtn, () => setShowLoginMenu(false))}
                 </div>
               )}
             </div>
           ) : (
-            <div style={{ position: 'relative', display: 'flex', gap: 8 }}>
-              <button type="button" className="sh-btn sh-btn-ghost" aria-expanded={showLoginMenu} onClick={() => setShowLoginMenu(!showLoginMenu)}>
-                Login
+            <div style={{ position: 'relative' }}>
+              <button
+                type="button"
+                className="sh-btn sh-btn-solid sh-account-login"
+                aria-label="Register / Login"
+                aria-expanded={showLoginMenu && !menuOpen}
+                onClick={() => setShowLoginMenu(!showLoginMenu)}
+              >
+                <span className="sh-account-label">Register / Login</span>
+                <ChevronDown size={14} className="sh-account-caret" aria-hidden="true" />
+                <UserRound size={18} className="sh-account-icon" aria-hidden="true" />
               </button>
-              <button type="button" className="sh-btn sh-btn-solid" onClick={() => setShowLoginMenu(true)}>
-                Register
-              </button>
-              {showLoginMenu && (
+              {showLoginMenu && !menuOpen && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 8, zIndex: 60 }}>
                   <button type="button" onClick={() => { setShowLoginMenu(false); navigate('/chat') }} style={menuBtn}>
                     Chat & Contact
