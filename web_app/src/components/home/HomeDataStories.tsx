@@ -262,7 +262,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     : null
 
   return (
-    <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 72 }}>
+    <section id="data-stories" aria-label="Data stories" className="home-stories" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
       <div className="home-stories-inner">
         <div id="home-story-panel">
         {resolving ? (

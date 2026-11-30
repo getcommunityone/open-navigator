@@ -20,7 +20,7 @@ inconsistent (25 Nov 2026). Measured in a browser, they were three different sit
 The header's main tabs are **Data Stories**, **Places**, **Search** and **How It Works**
 ([#1191](https://github.com/getcommunityone/open-navigator/issues/1191) added Places and moved **Impact** to the footer's
 Site links, which still scroll to `#impact`). Data Stories, Search and How It Works scroll to a section of the home page;
-Places opens `/jurisdictions`. A detail page opens only from an action inside its section. The full header, phone menu,
+Places opens `/jurisdictions`. A detail page opens only from an action inside its section. The full header, phone layout,
 place control and page titles are described in [Site navigation](../guides/site-navigation.md).
 
 | Tab | Home section | Detail pages it opens |
