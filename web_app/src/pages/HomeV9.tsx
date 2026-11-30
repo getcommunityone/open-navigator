@@ -146,7 +146,7 @@ html { scroll-behavior: smooth; }
 .v9 .home-topic-company-quote footer { font-style: normal; font-size: 12px; color: #78716c; margin-top: 4px; }
 .v9 .home-topic-company-quote a { color: #0f766e; }
 @media (max-width: 860px) {
-  .v9 .home-story-card { grid-template-columns: minmax(0, 1fr); }
+  .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { grid-template-columns: minmax(0, 1fr); }
   .v9 .home-story-actions { flex-direction: column; }
   .v9 .home-story-actions a { display: block; width: 100%; box-sizing: border-box; }
 }
