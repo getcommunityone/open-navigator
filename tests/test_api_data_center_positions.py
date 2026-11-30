@@ -362,4 +362,5 @@ def test_lean_by_state_and_totals_drop_no_item_meetings_and_count_officials_acti
     for sql in (LEAN_BY_STATE_SQL, LEAN_TOTALS_SQL):
         assert "AS official_action_for_meetings" in sql and "AS official_action_against_meetings" in sql
     assert "AS excluded_no_item_meetings" in LEAN_TOTALS_SQL
+    assert LEAN_TOTALS_SQL.count("NOT coalesce((to_jsonb(l) ->> 'excluded_no_item')::boolean, false)") == 3
     assert "l.excluded_no_item" not in LEAN_BY_STATE_SQL + LEAN_TOTALS_SQL

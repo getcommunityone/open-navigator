@@ -2364,10 +2364,14 @@ LEAN_TOTALS_SQL = (
     "count(*) FILTER (WHERE l.dc_outcome IN ('tabled_or_deferred', 'denied', 'moratorium'))::int AS stopped_meetings, "
     "count(*) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_meetings, "
     "count(DISTINCT l.state_code) FILTER (WHERE l.officials_sided_against_public)::int AS disagreement_states, "
-    f"count(*) FILTER (WHERE l.public_lean = 'mostly_supported' AND {_LEAN_CONFIDENT})::int AS public_for_meetings, "
-    f"count(*) FILTER (WHERE l.public_lean = 'mixed' AND {_LEAN_CONFIDENT})::int AS public_mixed_meetings, "
+    # #1136: an excluded no-item meeting can't be public-against, disagreement, stopped or an officials' action (the
+    # mart's rules), but it can carry a confident supported/mixed lean: leave it out of those totals as from the maps.
+    f"count(*) FILTER (WHERE l.public_lean = 'mostly_supported' AND {_LEAN_CONFIDENT} "
+    f"AND {LEAN_NOT_EXCLUDED_SQL})::int AS public_for_meetings, "
+    f"count(*) FILTER (WHERE l.public_lean = 'mixed' AND {_LEAN_CONFIDENT} "
+    f"AND {LEAN_NOT_EXCLUDED_SQL})::int AS public_mixed_meetings, "
     "count(*) FILTER (WHERE l.public_lean IN ('mostly_opposed', 'mostly_supported', 'mixed') "
-    f"AND {_LEAN_CONFIDENT})::int AS public_spoke_meetings, "
+    f"AND {_LEAN_CONFIDENT} AND {LEAN_NOT_EXCLUDED_SQL})::int AS public_spoke_meetings, "
     f"{OFFICIAL_ACTION_COUNTS_SQL}, "
     "count(*) FILTER (WHERE coalesce((to_jsonb(l) ->> 'excluded_no_item')::boolean, false))::int "
     "AS excluded_no_item_meetings "
