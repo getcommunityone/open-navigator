@@ -103,7 +103,7 @@ Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `
 
 ## Sign-in recovery
 
-If Google sign-in takes too long or the browser opens a used sign-in link, CommunityOne shows a retry message. It returns to the original page and keeps its place filter when the sign-in request is still available. Otherwise, it returns to the homepage. An existing sign-in session is still loaded.
+If Google sign-in takes too long or the browser opens a used sign-in link, CommunityOne shows a retry message. It returns to the original page and keeps its place filter when the sign-in request included a return page and is still available. Otherwise, it returns to the homepage. An existing sign-in session is still loaded.
 
 ## Page titles
 
