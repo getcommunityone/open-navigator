@@ -103,6 +103,8 @@ interface Props {
    * ring's town, or the county's town with the most meetings on record, or null for the state. None → a click selects.
    */
   onDrill?: (city: string | null) => void
+  /** Called at the click, before the drill's zoom (#1564): the page can warm what the next view needs meanwhile. */
+  onDrillStart?: (city: string | null) => void
   /** What came up, for the title and captions ("water fluoridation", #1349); the data center story by default. */
   subject?: string
   /**
@@ -134,7 +136,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
   const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
@@ -144,8 +146,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const { ref: fitRef, width: drawnWidth } = useChartWidth<HTMLDivElement>(0)
   // A county or town drill (#1552): the map zooms straight into the county, then the page opens it.
   const svgRef = useRef<SVGSVGElement>(null)
-  const drillTo = (county: string, city: string | null) =>
+  const drillTo = (county: string, city: string | null) => {
+    onDrillStart?.(city)
     drillThen(svgRef.current, { selector: `rect[data-group="${county}"]` }, () => onDrill?.(city))
+  }
   // With the card outside the map (#1307), leaving the map hides it after a moment, so the mouse can reach its link.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keepCard = () => {

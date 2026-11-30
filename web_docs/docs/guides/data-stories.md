@@ -995,3 +995,11 @@ Owner feedback (2026-11-29): the #1550 zoom swirled (d3 `interpolateZoom` pulls 
   - **County maps** (`StoryCountyMap`): clicking a county or a town ring zooms into that county, framed from its boxes (`data-group` on each `MapBox`), then opens it.
 - **Home hero place change** (National ↔ state from the place control, `useHeroStateZoom` → `components/stance/useMapZoom.ts`): the new map's viewBox flies from the old map's frame along the same straight path, in 450 ms. State → state crossfades.
 - With **prefers-reduced-motion**, nothing zooms; the switch happens at once.
+
+## The story fetches once, at the level it speaks for ([#1564](https://github.com/getcommunityone/open-navigator/issues/1564))
+
+Owner report: clicking Tallahassee on the home Florida map left the story's map blank for a long time. The story started every screen's queries (about 20) for the town while `useStoryScope` was still deciding the level. A town with few meetings then stepped up to its state, and every query ran again. Measured locally, the county map drew 5.3–5.8 s after the click.
+
+- `useStoryScope` now returns `settled`: true once the place's caption facts (and, for a city, its county inputs) have loaded. The Data Center story renders one map placeholder until then and only then mounts the story, so each query runs once, at the settled level. The #1285 step-up and its note are unchanged.
+- A county or town click on the home map calls `prefetchStoryScope` at the click (`StoryCountyMap` `onDrillStart`), so the check runs during the drill zoom and is usually ready when the story opens.
+- Same measurement after the change: the map drew at 2.9–3.4 s, with no town-scoped story requests. Most of the remaining time is rendering the story's screens in dev mode.

@@ -16,7 +16,7 @@ import { parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
 import { useTopicStories } from '../../hooks/useTopicStories'
-import { useStoryScope } from '../../hooks/useStoryScope'
+import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import StoryStatesMap, { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
 import { useHeroStateZoom } from './useHeroStateZoom'
@@ -316,6 +316,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   passages={statePlaces.data?.items}
                   cardSlot={cardSlot}
                   onDrill={drill}
+                  onDrillStart={(c) => scope.stateCode && prefetchStoryScope(qc, 'data-centers', scope.stateCode, c)}
                   chrome={false}
                   insightExtras={{ years: dcYears, ...dcHeatConcern }}
                 />
