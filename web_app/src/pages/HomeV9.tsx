@@ -29,6 +29,7 @@ import LocationPickerDialog from '../components/LocationPickerDialog'
 import { PLACE_PICKED_EVENT, usePlacePick } from '../hooks/usePlacePick'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
+import AuthErrorBanner from '../components/AuthErrorBanner'
 import SiteFooter from '../components/SiteFooter'
 import { LensCarousel, type ApiCard } from '../components/StoryLenses'
 import MeetingThumbnail from '../components/MeetingThumbnail'
@@ -957,6 +958,7 @@ export default function HomeV9() {
 
       {/* ── Shared header (identical to the search page) ── */}
       <SiteHeader homeTopics={{ stateCode, city, live: homeTopics }} />
+      <AuthErrorBanner />
 
       {/* ── Data stories first (#995): the conclusion, the quote map and the topics; the header's Data Stories tab. ── */}
       <main id="main-content" tabIndex={-1} style={{ outline: 'none' }}>
