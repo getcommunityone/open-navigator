@@ -98,8 +98,7 @@ BILL_MEETINGS_SQL = f"""
     LIMIT $2
 """
 
-# One row per bill. A bill named both in the recording and in the agenda or minutes keeps the recording's row (it
-# has the moment); ties break on the id so the pick is stable.
+# One row per bill (the mart grain is one row per meeting_key and bill_uid already; DISTINCT ON keeps that explicit).
 VIDEO_BILLS_SQL = f"""
     SELECT DISTINCT ON (l.bill_uid) {_COLS}
     FROM meeting_bill_link l

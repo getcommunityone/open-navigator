@@ -59,6 +59,8 @@ export function meetingLinkTarget(m: Pick<BillMeeting, 'event_meeting_id' | 'sta
   if (m.event_meeting_id != null) {
     return { internal: true, href: meetingMomentPath(String(m.event_meeting_id), m.start_seconds ?? null) }
   }
+  // A decision link is one of our own pages (/decisions/<id>); open it in the app.
+  if (m.url.startsWith('/')) return { internal: true, href: m.url }
   return { internal: false, href: m.url }
 }
 

@@ -104,6 +104,7 @@ export function DiscussedAtMeetings({ billUid }: { billUid: string }) {
     staleTime: 5 * 60_000,
   })
   const meetings = data?.meetings ?? []
+  if (!/^[0-9a-f]{32}$/.test(billUid)) return null
 
   return (
     <section className="bg-white rounded-lg shadow-sm p-6 mb-6" data-testid="discussed-at-meetings">

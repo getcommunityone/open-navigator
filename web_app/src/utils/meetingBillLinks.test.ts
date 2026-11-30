@@ -18,6 +18,13 @@ describe('meeting bill links (#1072)', () => {
     expect(meetingLinkTarget({ event_meeting_id: null, start_seconds: 1166.4, url })).toEqual({ internal: false, href: url })
   })
 
+  it('opens a decision link in the app', () => {
+    expect(meetingLinkTarget({ event_meeting_id: null, start_seconds: null, url: '/decisions/abc' })).toEqual({
+      internal: true,
+      href: '/decisions/abc',
+    })
+  })
+
   it('says where the number was found', () => {
     expect(sourceLabel({ match_method: 'transcript', start_seconds: 1166.4 })).toBe('Said in the meeting at 19:26')
     expect(sourceLabel({ match_method: 'transcript', start_seconds: null })).toBe('Said in the meeting')
