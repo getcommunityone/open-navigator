@@ -170,3 +170,24 @@ a light run. The Jev gate (`--skip-jev-meeting-below`) still applies where it al
 
 Needs `DEEPSEEK_API_KEY` in `.env`. To put light back on Gemini, set `LIGHT_MODEL=` (empty) or a
 `gemini-*` id in the environment that launches the job.
+
+## Update 2026-11-29 — Discover kept stopping with an empty log (#1569)
+
+Three things made step 1 · Discover look dead:
+
+- **VPN route flaps ended the crawl.** Under WSL mirrored networking the home default route (and
+  sometimes the `0.0.0.0/1` tunnel route) drops out of `/proc/net/route` for a few seconds while
+  Surfshark is still connected. `scrapers.youtube.vpn_guard.require_vpn` failed closed on that one
+  read, so a multi-hour discover run exited 5 (`no home default route found to compare against;
+  tunnel=eth2, home=none`). `require_vpn` now re-checks a failed verdict every
+  `VPN_FLAP_POLL_SECONDS` (default 15) for up to `VPN_FLAP_GRACE_SECONDS` (default 90; `0` restores
+  fail-fast) before it raises. It sends no YouTube request while it waits, and still exits 5 when
+  the VPN stays down.
+- **The stall watchdog ignored discover's log.** Launch-log lines carry local wall time with no
+  offset, while `started_at` is UTC; they were compared as strings, so a busy discover launch counted
+  as "no activity" and was reaped an hour after it started. Log times are now read as local time and
+  compared as UTC datetimes.
+- **A fresh or auto-resumed launch showed "No log for this step yet".** Every launch log now starts
+  with `[launch] <local time> step=<step> resume=<n> states=<n> cohort=<cohort>`, written before the
+  process starts, and the panel says "Launched — waiting for the first output" while the log has no
+  output yet.

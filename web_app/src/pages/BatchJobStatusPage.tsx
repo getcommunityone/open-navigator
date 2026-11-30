@@ -2478,7 +2478,11 @@ export default function BatchJobStatusPage() {
                             ? `(waiting) Run ${fullRunLogStep} is in ${fullRunPhaseLabel(fullRunPhase)} — no ${st.stage} output yet.`
                             : displayLog?.lines?.length
                               ? displayLog.lines.join('\n')
-                              : 'No log for this step yet — launch it to see live output.'}
+                              : displayLog?.path
+                                ? // Log file exists but has no lines yet: the step was
+                                  // just (re)launched and is still starting up (#1569).
+                                  'Launched — waiting for the first output (startup and the VPN check take about 30s).'
+                                : 'No log for this step yet — launch it to see live output.'}
                         </pre>
                         {!(fullRunLogStep && !expandedOwnsFullRunLog) && displayLog?.path ? (
                           <div className="mt-1 text-[10px] text-slate-400">
