@@ -965,7 +965,7 @@ export default function HomeV9() {
       <div className="v9-main" style={{ maxWidth: 1180, margin: '0 auto', padding: '0 24px' }}>
         {/* ── Hero: thesis + search + trending ── */}
         {/* The header's magnifying glass scrolls here; results open on /search from this search. */}
-        <section id="search" className="v9-hero" style={{ padding: '44px 0 6px', textAlign: 'center', scrollMarginTop: 112 }}>
+        <section id="search" className="v9-hero" style={{ padding: '44px 0 6px', textAlign: 'center', scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
           {/* #995: the thesis ("Every local decision, in one place.") now closes the page, under Impact. */}
           <h2 className="font-display" style={{ fontSize: 'clamp(28px, 4vw, 40px)', fontWeight: 800, margin: 0, lineHeight: 1.1, color: INK }}>
             Search your community
@@ -1938,7 +1938,7 @@ export default function HomeV9() {
       {/* ── How It Works (ported from the original home page, restyled for v9).
           Header format matches the sibling "Our Impact" section: section name as
           the centered <h2>, no mono eyebrow. ── */}
-      <section id="how-it-works" className="v9-section-full" style={{ background: '#fff', borderTop: '1px solid #e7e5e4', padding: '40px 24px', scrollMarginTop: 72 }}>
+      <section id="how-it-works" className="v9-section-full" style={{ background: '#fff', borderTop: '1px solid #e7e5e4', padding: '40px 24px', scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
         <div style={{ maxWidth: 1180, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', maxWidth: 720, margin: '0 auto 18px' }}>
             <h2 className="font-display" style={{ fontSize: 'clamp(26px, 3.6vw, 34px)', fontWeight: 800, margin: 0, color: INK }}>
@@ -2035,7 +2035,7 @@ export default function HomeV9() {
       </section>
 
       {/* ── Our Impact / Our Mission (ported from the original home page) ── */}
-      <section id="impact" className="v9-section-full" style={{ background: '#fafaf9', borderTop: '1px solid #e7e5e4', padding: '56px 24px', scrollMarginTop: 72 }}>
+      <section id="impact" className="v9-section-full" style={{ background: '#fafaf9', borderTop: '1px solid #e7e5e4', padding: '56px 24px', scrollMarginTop: 'calc(var(--site-header-h, 104px) - 32px)' }}>
         <div style={{ maxWidth: 1180, margin: '0 auto' }}>
           <div style={{ textAlign: 'center', marginBottom: 32 }}>
             <h2 className="font-display" style={{ fontSize: 'clamp(26px, 3.6vw, 34px)', fontWeight: 800, margin: 0, color: INK }}>

@@ -27,15 +27,17 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     return { over: hd.scrollWidth > innerWidth + 1, tall: inner.getBoundingClientRect().height, tr: t ? t.right : null, tl: t ? t.left : null, vw: innerWidth }
   })
   ok(!fit.over, 'no horizontal overflow in the header')
-  ok(fit.tall <= 52, `primary header row is compact (${Math.round(fit.tall)}px)`)
+  // Below 1024px the place toggle takes its own second row (#1566).
+  ok(fit.tall <= (w >= 1024 ? 52 : 100), `primary header is compact (${Math.round(fit.tall)}px)`)
+  ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen at every width')
+  const nav = await page.locator('.site-header .sh-nav').boundingBox()
+  const brand = await page.locator('.site-header .sh-brand').boundingBox()
+  ok(nav && nav.x + nav.width <= w && nav.x > brand.x + brand.width, 'the text links are visible, right of the brand, at every width')
   if (w >= 1024) {
-    ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen')
-    const nav = await page.locator('.site-header .sh-nav').boundingBox()
     const search = await page.locator('.site-header .sh-search-controls').boundingBox()
     ok(fit.tr < nav.x && nav.x + nav.width < search.x && search.x - nav.x - nav.width <= 20, 'the desktop text links sit in the right-hand control group')
   }
-  const menu = page.getByRole('button', { name: 'Open menu' })
-  ok((await menu.isVisible()) === (w < 1024), 'the hamburger is visible only on mobile')
+  ok(await page.getByRole('button', { name: /^(Open|Close) menu$/ }).count() === 0, 'there is no hamburger menu at any width')
   const header = page.locator('.site-header')
   const selectedStory = header.locator('.sh-trend .sh-pill[aria-current=true]')
   ok(await selectedStory.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the current story pill uses bold text')
@@ -71,22 +73,30 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   ok(searchUrl.searchParams.get('q') === 'data centers' && searchUrl.searchParams.get('state') === 'AL' && searchUrl.searchParams.get('city') === 'Tuscaloosa', 'submitting search keeps the query and place')
   const sliders = header.getByRole('link', { name: 'Open search filters' })
   const filters = page.getByRole('dialog', { name: 'Advanced Filters' })
-  await sliders.click()
-  await filters.waitFor()
-  const scopedFiltersUrl = new URL(page.url())
-  ok(
-    ['q', 'state', 'city'].every((key) => scopedFiltersUrl.searchParams.get(key) === searchUrl.searchParams.get(key)),
-    'opening filters on Search preserves the query and scope',
-  )
-  await filters.getByRole('button', { name: 'Close search filters' }).click()
-  await sliders.click()
-  await filters.waitFor()
-  await filters.getByRole('button', { name: 'Close search filters' }).click()
-  await page.goto(storyUrl, { waitUntil: 'domcontentloaded' })
-  await sliders.click()
-  await filters.waitFor()
-  const filterUrl = new URL(page.url())
-  ok(filterUrl.pathname === '/search' && filterUrl.searchParams.get('state') === 'AL' && filterUrl.searchParams.get('city') === 'Tuscaloosa', 'the header sliders open Search filters and carry the place')
+  if (w < 520) {
+    // Phones drop the header sliders to keep one row (#1566); Search keeps its own Filters button.
+    ok(!(await sliders.isVisible()), 'phones hide the header filters icon')
+    await page.getByRole('button', { name: /^Filters/ }).click()
+    await filters.waitFor()
+    ok(true, 'Search opens its filters from the in-page button on phones')
+  } else {
+    await sliders.click()
+    await filters.waitFor()
+    const scopedFiltersUrl = new URL(page.url())
+    ok(
+      ['q', 'state', 'city'].every((key) => scopedFiltersUrl.searchParams.get(key) === searchUrl.searchParams.get(key)),
+      'opening filters on Search preserves the query and scope',
+    )
+    await filters.getByRole('button', { name: 'Close search filters' }).click()
+    await sliders.click()
+    await filters.waitFor()
+    await filters.getByRole('button', { name: 'Close search filters' }).click()
+    await page.goto(storyUrl, { waitUntil: 'domcontentloaded' })
+    await sliders.click()
+    await filters.waitFor()
+    const filterUrl = new URL(page.url())
+    ok(filterUrl.pathname === '/search' && filterUrl.searchParams.get('state') === 'AL' && filterUrl.searchParams.get('city') === 'Tuscaloosa', 'the header sliders open Search filters and carry the place')
+  }
   await filters.getByRole('button', { name: 'Close search filters' }).click()
   await page.goto(storyUrl, { waitUntil: 'domcontentloaded' })
   ok(await header.evaluate((element) => getComputedStyle(element).borderBottomWidth === '1px'), 'the header keeps its thin divider')
@@ -132,13 +142,6 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     ok(await selectedTopic.count() === 1 && await selectedTopic.evaluate((pill) => Number(getComputedStyle(pill).fontWeight) >= 700), 'the selected home topic is bold')
   }
   if (shots) await page.screenshot({ path: `${shots}/home-${w}-home.png`, clip: { x: 0, y: 0, width: w, height: 160 } })
-  if (w < 760) {
-    await page.goto(`${base}/chat?state=AL&city=Tuscaloosa`, { waitUntil: 'networkidle', timeout: 120_000 })
-    await page.getByRole('button', { name: 'Open menu' }).click()
-    const menuNav = page.getByRole('dialog', { name: 'Site menu' }).getByRole('navigation', { name: 'Main' })
-    ok(await menuNav.getByRole('link', { name: /^(Home|Search)$/ }).count() === 0, 'the mobile menu omits Home and Search links')
-    if (shots) await page.screenshot({ path: `${shots}/home-${w}-menu.png` })
-  }
   await ctx.close()
 }
 const signedIn = await browser.newPage({ viewport: { width: 1440, height: 900 } })
