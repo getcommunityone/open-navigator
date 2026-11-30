@@ -73,8 +73,8 @@ Run for the three test states (Georgia, Virginia, Alabama), nonprofits tied by a
 In `topic_upcoming` as `hosted_by_org`: animal shelters 113 (Virginia 76, Georgia 36, Alabama 1), homelessness and
 shelters 36 (Virginia 34, Georgia 2), domestic violence 3 (Georgia), traffic safety 5 (Virginia). **None for water
 fluoridation in Georgia, data centers in Virginia or guns in Alabama**: none of those nonprofits with a website publishes
-event markup or a feed. The four topics with events are the crime and safety topics of #1128, so on `main` they show once
-those topics are merged. Most events come from WordPress sites running The Events Calendar (iCal feed and JSON-LD).
+event markup or a feed. The four topics with events are curated topics from #1128, #1131 and #1132, whose seed rows reached
+`main` with #1493. Most events come from WordPress sites running The Events Calendar (iCal feed and JSON-LD).
 
 ## Limits and next steps
 
