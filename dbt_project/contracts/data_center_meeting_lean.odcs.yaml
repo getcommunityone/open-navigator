@@ -19,7 +19,7 @@ schema:
   name: data_center_meeting_lean
   physicalName: public.data_center_meeting_lean
   logicalType: object
-  description: One row per data center meeting video (in data_center_meeting_mention) with a Jev screen under the current question version. public_lean / official_lean are Jev's (a classifier's) reading of the transcript, not counted speakers. public_against = the public mostly opposed with P >= 0.7. officials_sided_against_public = the public mostly opposed, officials mostly supportive, the outcome not a moratorium or denial, and not an approval of rules (dc_outcome approved with project_approved_p < 0.3). Supported and mixed public leans are kept for audit only; they are not shown on maps.
+  description: 'One row per data center meeting video (in data_center_meeting_mention) with a Jev screen under the current question version. public_lean / official_lean are Jev''s (a classifier''s) reading of the transcript, not counted speakers. public_against = the public mostly opposed with P >= 0.7. officials_sided_against_public = the public mostly opposed, officials mostly supportive, the outcome not a moratorium or denial, and not an approval of rules (dc_outcome approved with project_approved_p < 0.3). Supported and mixed public leans are kept for audit only; they are not shown on maps. excluded_no_item (#1136) marks meetings Jev read as having no data center item (no served public reading, and every matched passage screened, #1145): they leave the maps and counts. official_action (#1136) is what officials did where the public didn''t comment: for (approved a project), against (moratorium, denied, tabled) or none.'
   dataGranularityDescription: One row per data center meeting video (in data_center_meeting_mention) with a Jev screen under the current question version.
   properties:
   - id: video_id
@@ -90,6 +90,11 @@ schema:
     logicalType: string
     physicalType: text
     description: Jev's reading of what happened to the data center item (approved, denied, moratorium, tabled_or_deferred, discussed_no_action, no_data_center_item).
+  - id: dc_outcome_p
+    name: dc_outcome_p
+    logicalType: number
+    physicalType: numeric
+    description: Jev's probability for dc_outcome (#1136, for audit of excluded_no_item).
   - id: project_approved_p
     name: project_approved_p
     logicalType: number
@@ -118,6 +123,40 @@ schema:
       metric: nullValues
       mustBe: 0
       dimension: completeness
+      severity: error
+  - id: excluded_no_item
+    name: excluded_no_item
+    logicalType: boolean
+    physicalType: boolean
+    description: '#1136: true when Jev read no data center item in the meeting (dc_outcome = no_data_center_item), the meeting has no served reading (public_against and officials_sided_against_public both false), and the screen covered all the meeting''s matched passages (passages_covered, #1145). Excluded from the data center maps and counts. False for every row until the screen reports passages_covered: #1145 found the screen read only about the first chunk of each transcript, so "no item" from a partial read isn''t trusted.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: official_action
+    name: official_action
+    logicalType: string
+    physicalType: text
+    description: '#1136: what officials did with the data center item where the public didn''t comment (an AI reading): ''for'' = approved a specific project (project_approved_p >= 0.3); ''against'' = moratorium, denied or tabled/deferred (against or paused); ''none'' = discussed with no action, approved rules, no item, or the public commented (the public reading governs those meetings).'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - for
+        - against
+        - none
+      mustBe: 0
+      dimension: conformity
       severity: error
   - id: question_version
     name: question_version

@@ -214,7 +214,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         text: m.evidence,
         date: m.meeting_date ?? null,
         meeting: m.meeting_title ?? null,
-        stanceNote: dataCenterQuoteNote(m.ai_public_lean),
+        stanceNote: dataCenterQuoteNote(m.ai_public_lean, m.ai_official_action),
         url: m.jump_url ?? m.video_url ?? null,
         videoId: m.video_id ?? null,
         startSeconds: m.start_seconds ?? null,
@@ -223,6 +223,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
         role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
         summary: m.meeting_summary ?? null,
         analysisUrl: scopedMeetingHref(m.meeting_url, { state: stateCode ?? null, city: scope.city }),
+        relatedBills: m.related_bills ?? null,
       })
     }
     // At city level (#1285) the city's state shows only that city's passages: label and quotes move together.

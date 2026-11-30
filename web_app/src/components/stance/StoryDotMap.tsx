@@ -11,7 +11,7 @@ import { HOUSE_THEME } from '../../utils/houseTheme'
 import { excerptAroundMark } from '../../lib/highlight'
 import { pickInsight } from '../../utils/chartInsight'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
-import QuoteCard from './QuoteCard'
+import QuoteCard, { type RelatedBillView } from './QuoteCard'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { resolveVideoId, startFromUrl } from './quoteCardUtils'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -43,6 +43,10 @@ export interface MapPassage {
   speaker_role?: string | null
   /** Jev's reading of the public at that meeting (data_center_meeting_lean, #1230): the card's stance line. */
   ai_public_lean?: string | null
+  /** #1136: where the public didn't comment, what officials did (data_center_meeting_lean.official_action). */
+  ai_official_action?: 'for' | 'against' | null
+  /** #1136: state bills on the subject matched to the meeting by state and date; shown on the card when present. */
+  related_bills?: RelatedBillView[] | null
 }
 
 export interface StateCount {
@@ -368,7 +372,8 @@ export default function StoryDotMap({ byState, stance, scopeStateCode, scopeCity
           date={passage.meeting_date}
           quote={excerptAroundMark(passage.evidence ?? '')}
           meeting={passage.meeting_title}
-          stanceNote={dataCenterQuoteNote(passage.ai_public_lean)}
+          stanceNote={dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action)}
+          relatedBills={passage.related_bills ?? null}
           videoId={resolveVideoId(passage.video_id, passage.jump_url, passage.video_url)}
           startSeconds={passage.start_seconds ?? startFromUrl(passage.jump_url)}
           url={passage.jump_url ?? passage.video_url}

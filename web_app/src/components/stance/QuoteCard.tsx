@@ -6,6 +6,35 @@ import { BOX_COLORS, STANCE_LABEL } from '../home/storyColors'
 import { aiSummary, initialsOf, playLabel, quoteDate, recordedRole } from './quoteCardUtils'
 import './QuoteCard.css'
 
+/** A state bill on the story's subject matched to the meeting (#1136): from the record, never guessed. */
+export interface RelatedBillView {
+  bill_id: string
+  identifier?: string | null
+  title?: string | null
+  /** What the bill does to the subject. */
+  category: 'restrict' | 'incentive' | 'protect'
+  /** Whether the bill points the same way as the story's title. */
+  aligns_with_title: boolean
+  /** The bill's status (enacted, failed, pending, passed_chamber), when known. */
+  status?: string | null
+  url?: string | null
+}
+
+export const BILL_CATEGORY_LABEL: Record<RelatedBillView['category'], string> = {
+  restrict: 'Restricts',
+  incentive: 'Incentivizes',
+  protect: 'Protects',
+}
+
+/** "HB 1: A test moratorium", or the id when the record has neither. */
+export const billName = (b: RelatedBillView) => [b.identifier, b.title].filter(Boolean).join(': ') || b.bill_id
+
+/** "Restricts · pending · agrees with the title" (status with underscores spelled out). */
+export const billMeta = (b: RelatedBillView) =>
+  [BILL_CATEGORY_LABEL[b.category], b.status ? b.status.replace(/_/g, ' ') : null, b.aligns_with_title ? 'agrees with the title' : 'runs against the title']
+    .filter(Boolean)
+    .join(' · ')
+
 export interface QuoteCardProps {
   /** "De Soto, MO", from the record. */
   place: string
@@ -38,6 +67,9 @@ export interface QuoteCardProps {
   summary?: string | null
   /** The meeting page in the app, with the scope already in its query (#1124); none → no link. */
   analysisUrl?: string | null
+  /** State bills matched to the meeting by state and date (#1136); none or empty → no block. The compact map card names
+   *  the closest one as plain text (it holds nothing to click); the full card lists them as links. */
+  relatedBills?: RelatedBillView[] | null
   /** Play the recording inside the card (#1277, the story maps' hover card): `autoplay` embeds it playing, muted, at
    *  `startSeconds`, with no play button (desktop mouse hover only); `click` shows the still image with a play button that
    *  plays it in the card (keyboard focus, reduced motion, data saving). None → the image opens `onPlay` / `url`. */
@@ -88,6 +120,7 @@ export default function QuoteCard({
   onPlay,
   summary,
   analysisUrl,
+  relatedBills,
   inlineVideo,
   compact = false,
   variant = 'card',
@@ -204,6 +237,35 @@ export default function QuoteCard({
             <div className="qcard-summary">
               <span className="qcard-summary-label">AI summary</span>
               <p className="qcard-summary-text">{summaryShown}</p>
+            </div>
+          )}
+          {relatedBills && relatedBills.length > 0 && (
+            <div className="qcard-bills">
+              <span className="qcard-summary-label">{relatedBills.length === 1 ? 'Related state bill' : 'Related state bills'}</span>
+              {compact ? (
+                <p className="qcard-bill-compact">
+                  {billName(relatedBills[0]!)}
+                  <span className="qcard-bill-meta">
+                    {billMeta(relatedBills[0]!)}
+                    {relatedBills.length > 1 ? ` · ${relatedBills.length - 1} more` : ''}
+                  </span>
+                </p>
+              ) : (
+                <ul>
+                  {relatedBills.map((b) => (
+                    <li key={b.bill_id}>
+                      {b.url ? (
+                        <a href={b.url} target="_blank" rel="noopener noreferrer">
+                          {billName(b)}
+                        </a>
+                      ) : (
+                        billName(b)
+                      )}
+                      <span className="qcard-bill-meta">{billMeta(b)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
           )}
           {analysisUrl && !compact && (
