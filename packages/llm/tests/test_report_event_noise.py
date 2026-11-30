@@ -99,7 +99,10 @@ class _Conn:
 
 
 def test_cleanup_dry_run_counts_only_the_two_noise_messages():
-    from llm.gemini.clear_report_error_noise import NOISE_MESSAGES, clear_report_error_noise
+    from llm.gemini.clear_report_error_noise import (
+        NOISE_MESSAGES,
+        clear_report_error_noise,
+    )
 
     conn = _Conn()
     assert clear_report_error_noise(conn, apply=False) == {"policy_report_error": 3, "policy_report_full_error": 3}

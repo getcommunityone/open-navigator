@@ -17,7 +17,6 @@ Dry run by default; ``--apply`` writes.
 from __future__ import annotations
 
 import argparse
-from typing import Dict
 
 from loguru import logger
 
@@ -28,9 +27,9 @@ NOISE_MESSAGES: tuple[str, ...] = (
 REPORT_ERROR_COLUMNS: tuple[str, ...] = ("policy_report_error", "policy_report_full_error")
 
 
-def clear_report_error_noise(conn, *, apply: bool) -> Dict[str, int]:
+def clear_report_error_noise(conn, *, apply: bool) -> dict[str, int]:
     """Count (and with ``apply`` clear) the noise messages per column. Returns ``{column: rows}``."""
-    out: Dict[str, int] = {}
+    out: dict[str, int] = {}
     with conn.cursor() as cur:
         for col in REPORT_ERROR_COLUMNS:  # column names come only from the constant above
             where = f"btrim({col}) = ANY(%s)"
