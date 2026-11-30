@@ -1,5 +1,5 @@
 """#1577: a used, unknown or expired OAuth state sends the user back with a retry message, never a dead-end 400."""
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
@@ -42,7 +42,7 @@ def test_expired_state_redirects_to_its_page_keeping_scope_and_is_deleted(setup)
     client, Session = setup
     db = Session()
     db.add(OAuthState(state_token="old", provider="google", redirect_uri="/?state=GA",
-                      expires_at=datetime.utcnow() - timedelta(minutes=1)))
+                      expires_at=datetime.now(UTC).replace(tzinfo=None) - timedelta(minutes=1)))
     db.commit()
     resp = client.get("/api/auth/callback/google?code=c&state=old", follow_redirects=False)
     loc = _location(resp)

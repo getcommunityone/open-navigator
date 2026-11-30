@@ -65,7 +65,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // phone) must not hide a session the user already has (#1577).
     }
     
-    if (urlToken) {
+    if (urlToken && !urlError) {
       localStorage.setItem('auth_token', urlToken);
       setToken(urlToken);
       fetchUser(urlToken);
