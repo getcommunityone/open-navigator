@@ -125,10 +125,11 @@ class ClaudePromptTooLongError(RuntimeError):
 class ClaudeTruncatedError(RuntimeError):
     """The answer hit ``max_tokens`` and was cut off, so it is not usable as JSON or a report."""
 
-    def __init__(self, max_tokens: int, usage: Any = None) -> None:
+    def __init__(self, max_tokens: int, usage: Any = None, *, text: str = "") -> None:
         super().__init__(f"Claude output was cut off at max_tokens={max_tokens:,}")
         self.max_tokens = max_tokens
         self.usage = usage
+        self.text = text
 
 
 class ClaudeCountTokensError(RuntimeError):
@@ -256,11 +257,12 @@ def call_claude_analysis(
         refusal = ClaudeRefusalError(getattr(details, "category", None))
         refusal.usage = usage  # type: ignore[attr-defined]
         raise refusal
-    if stop_reason == "max_tokens":
-        raise ClaudeTruncatedError(max_tokens, usage)
     text = "".join(
         block.text for block in (message.content or []) if getattr(block, "type", None) == "text"
-    ).strip()
+    )
+    if stop_reason == "max_tokens":
+        raise ClaudeTruncatedError(max_tokens, usage, text=text)
+    text = text.strip()
     if not text:
         empty = RuntimeError(f"Empty response from {model} (stop_reason={stop_reason})")
         empty.usage = usage  # type: ignore[attr-defined]

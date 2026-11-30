@@ -345,12 +345,24 @@ export async function fetchBatchJobsDashboard(
 /** Every stage with a failed badge (#1553). Only the caption stages offer a retry (the API refuses the others). */
 export type FailureStage = 'videos' | 'transcripts' | 'analyses_light' | 'reports_light' | 'analyses_full' | 'reports_full'
 
+export type RetryHow = 'caption_retry' | 'rerun_cli' | 'restamp_cli' | ''
+
+/** What the page says for a group that is retryable but not from the Retry button (#1574). */
+export function retryHowLabel(how: RetryHow | undefined): string {
+  if (how === 'rerun_cli') return 'Retryable: re-queue from the CLI (billed re-run)'
+  if (how === 'restamp_cli') return 'Fixed in code: restamp from the CLI (free)'
+  return ''
+}
+
 export type FailureReasonGroup = {
   key: string
   label: string
   advice: string
   /** True when trying again can work; false for no captions, private or removed videos. */
   retryable: boolean
+  /** How (#1574): 'caption_retry' (the Retry button), 'rerun_cli' (billed re-run, re-queued from the CLI),
+   *  'restamp_cli' (fixed in code, free restamp from the CLI), or '' when nothing can be retried. */
+  retry_how?: RetryHow
   count: number
   reasons: Array<{
     reason: string
@@ -585,6 +597,7 @@ export type FailureGridRow = {
   group_label: string
   advice: string
   retryable: boolean
+  retry_how?: RetryHow
   last_updated: string
   event_id: string
 }

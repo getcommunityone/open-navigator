@@ -1,4 +1,6 @@
-"""#1553: the failure breakdown reads every stage's own error column; analysis/report stages are one non-retryable group."""
+"""#1553: the failure breakdown reads every stage's own error column; report stages are one non-retryable group.
+
+#1574: analysis stages are grouped by reason, with an accurate retryable flag and how to retry."""
 from __future__ import annotations
 
 import importlib.util
@@ -47,8 +49,8 @@ def _no_cohort(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(fr, "_scope_params", lambda cohort, state, conn: (None, None, None))
 
 
-@pytest.mark.parametrize("stage", ["analyses_light", "reports_light", "analyses_full", "reports_full"])
-def test_analysis_and_report_stages_read_their_own_column_as_one_group(stage: str) -> None:
+@pytest.mark.parametrize("stage", ["reports_light", "reports_full"])
+def test_report_stages_read_their_own_column_as_one_group(stage: str) -> None:
     col = fr.STAGE_ERROR_COLUMN[stage]
     rows = [
         ("Could not parse meeting JSON (expected meeting + decisions[])", 7, "Could not parse meeting JSON (expected meeting + decisions[])", "v1"),
@@ -65,6 +67,48 @@ def test_analysis_and_report_stages_read_their_own_column_as_one_group(stage: st
     assert group["reasons"][1]["example"].startswith("prompt is 210,442")
     assert group["reasons"][0]["reason_id"] == fr.reason_id(rows[0][0])
     assert group["advice"] == fr.STAGE_WHERE_TO_LOOK[stage]
+
+
+@pytest.mark.parametrize("stage", ["analyses_light", "analyses_full"])
+def test_analysis_stages_are_grouped_by_reason_with_how_to_retry(stage: str) -> None:
+    col = fr.STAGE_ERROR_COLUMN[stage]
+    caveat = "Video not directly accessible; analysis based on transcript captions only."
+    peer = "peer closed connection without sending complete message body (incomplete chunked read)"
+    promo = "The provided transcript is a promotional video and does not contain any governance meeting discussions."
+    rows = [
+        ("Could not parse meeting JSON (expected meeting + decisions[])", 7, "Could not parse meeting JSON (expected meeting + decisions[])", "v1"),
+        ("prompt is #,# tokens, over the #,#-token price tier", 3, "prompt is 210,442 tokens, over the 200,000-token price tier", "v2"),
+        (caveat, 5, caveat, "v3"),
+        (peer, 2, peer, "v4"),
+        ("No decisions or uncontested items extracted from transcript.", 1, "No decisions or uncontested items extracted from transcript.", "v5"),
+        (promo, 1, promo, "v6"),
+    ]
+    conn = _Conn([(19,), rows])
+    out = fr.failure_reasons(conn, stage=stage, cohort=None, state=None)
+    assert out["total"] == 19 and all(f"y.{col} IS NOT NULL" in sql for sql in conn.cur.sql)
+    groups = {g["key"]: g for g in out["groups"]}
+    assert sum(g["count"] for g in out["groups"]) == 19
+    assert {k: (g["count"], g["retryable"], g["retry_how"]) for k, g in groups.items()} == {
+        "parse_failed": (7, True, "rerun_cli"),
+        "model_note": (5, True, "restamp_cli"),
+        "over_tier": (3, True, "rerun_cli"),
+        "network": (2, True, "rerun_cli"),
+        "no_items": (1, True, "restamp_cli"),
+        "not_a_meeting": (1, False, ""),
+    }
+    assert out["groups"][0]["key"] == "parse_failed"  # biggest first
+    assert groups["over_tier"]["reasons"][0]["example"].startswith("prompt is 210,442")
+
+
+def test_analysis_grid_rows_carry_the_reason_group() -> None:
+    caveat = "Video not directly accessible; analysis based on transcript captions only."
+    row = ("v1", "Council", "j_1", "J", "AL", "", "", None, "", caveat, None, None)
+    conn = _Conn([(1,), [row]])
+    out = fr.failure_grid(conn, stage="analyses_light", cohort=None, state=None)
+    [r] = out["rows"]
+    assert r["group"] == "model_note" and r["retryable"] is True and r["retry_how"] == "restamp_cli"
+    with pytest.raises(ValueError):
+        fr.failure_grid(_Conn([]), stage="analyses_light", cohort=None, state=None, group="bot_block")
 
 
 def test_caption_stages_keep_their_cause_groups() -> None:

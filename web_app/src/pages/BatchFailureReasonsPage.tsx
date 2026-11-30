@@ -5,6 +5,7 @@ import {
   fetchFailureReasons,
   fetchFailureRows,
   retryFailures,
+  retryHowLabel,
   type FailureReasonGroup,
   type FailureGridStage,
   type FailureStage,
@@ -202,7 +203,14 @@ function GroupCard({
           <p className="mt-0.5 text-xs text-slate-600">{group.advice}</p>
         </button>
         <div className="flex shrink-0 items-start gap-3">
-          {group.retryable ? (
+          {group.retryable && (group.retry_how ?? 'caption_retry') !== 'caption_retry' ? (
+            <span
+              className="max-w-[14rem] rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800"
+              title={group.advice}
+            >
+              {retryHowLabel(group.retry_how)}
+            </span>
+          ) : group.retryable ? (
             <button
               type="button"
               disabled={busy}
@@ -260,7 +268,7 @@ function GroupCard({
                         ▶ Watch an example
                       </a>
                     ) : null}
-                    {group.retryable ? (
+                    {group.retryable && (group.retry_how ?? 'caption_retry') === 'caption_retry' ? (
                       <button
                         type="button"
                         disabled={busy}

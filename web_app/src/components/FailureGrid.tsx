@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
   fetchFailureGrid,
+  retryHowLabel,
   type FailureGridRow,
   type FailureGridStage,
 } from '../api/batchJobs'
@@ -59,7 +60,11 @@ function Detail({ row, where }: { row: FailureGridRow; where: string }) {
       </div>
       <div>
         <span className="font-semibold text-slate-900">{row.group_label}.</span> {row.advice}{' '}
-        {row.retryable ? '(Retryable: use Retry on the reasons above, then Backfill.)' : '(Not retryable.)'}
+        {row.retryable && (row.retry_how ?? 'caption_retry') !== 'caption_retry'
+          ? `(${retryHowLabel(row.retry_how)}.)`
+          : row.retryable
+            ? '(Retryable: use Retry on the reasons above, then Backfill.)'
+            : '(Not retryable.)'}
       </div>
       <div>
         <span className="font-semibold text-slate-900">Where to look:</span> {where}

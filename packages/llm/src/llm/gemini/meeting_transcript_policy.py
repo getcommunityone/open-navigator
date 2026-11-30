@@ -53,10 +53,11 @@ import json
 import os
 import re
 import sys
+from collections.abc import Iterator
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, List, Optional
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -189,9 +190,15 @@ from llm.gemini.genai_text_client import (  # noqa: E402
     call_gemini_text,
     default_flash_lite_model,
     ensure_valid_gemini_api_key,
-    extract_json_from_model_text,
 )
-from llm.claude.text_client import ClaudePromptTooLongError  # noqa: E402
+from llm.claude.text_client import ClaudePromptTooLongError, ClaudeTruncatedError
+from llm.gemini.part1_outcome import (
+    PARSE_ERROR,
+    apply_note,
+    classify_part1,
+    coerce_part1_root,
+    parse_model_json,
+)
 from llm.gemini.speaker_hints import (  # noqa: E402
     format_speaker_hints_block,
     known_speaker_names,
@@ -538,27 +545,34 @@ def save_transcript_policy_output(
     )
 
     parsed, markdown_docs = _split_gemini_documents(response_text)
-    if parsed is None:
-        parsed = extract_json_from_model_text(response_text)
+    root = coerce_part1_root(parsed) if parsed is not None else None
+    truncated = bool(extra_meta and extra_meta.get("provider_truncated"))
+    if not isinstance(root, dict) or not isinstance(root.get("meeting"), dict):
+        # Fences, a top-level list, braces in strings, small slips, or a reply cut off at the cap (#1574).
+        reply = parse_model_json(response_text)
+        reply_root = coerce_part1_root(reply.obj)
+        if reply.truncated:
+            root, truncated = reply_root, True
+        elif isinstance(reply_root, dict) and (
+            isinstance(reply_root.get("meeting"), dict) or not isinstance(root, dict)
+        ):
+            root = reply_root
+    outcome = classify_part1(root, response_text=response_text, truncated=truncated)
+    if (
+        outcome.kind == "not_a_meeting"
+        and extra_meta
+        and extra_meta.get("chunked", {}).get("failed_part")
+    ):
+        # A verdict about a single fragment cannot exclude the whole recording.
+        outcome = classify_part1(None, response_text=response_text)
 
-    if not _part1_json_ok(parsed):
-        if isinstance(parsed, dict) and isinstance(parsed.get("meeting"), dict):
-            analysis_payload = _normalize_part1_analysis(parsed, video=video)
-            analysis_payload["_error"] = str(
-                parsed.get("_error")
-                or "No decisions or uncontested items extracted from transcript."
-            )[:2000]
-            json_parsed = False
-        else:
-            analysis_payload = {
-                "_error": "Could not parse meeting JSON (expected meeting + decisions[])",
-                "document1_excerpt": response_text[:4000],
-                "parsed_fragment": parsed,
-            }
-            json_parsed = False
-    else:
+    if outcome.analyzed:
+        analysis_payload = apply_note(_normalize_part1_analysis(outcome.root, video=video), outcome.note)
+        if outcome.kind == "no_items":
+            # A meeting with nothing to extract is a result, not a failure (#1574).
+            analysis_payload["_no_items"] = True
         analysis_payload = enrich_uncontested_media_anchors(
-            _normalize_part1_analysis(parsed, video=video),
+            analysis_payload,
             video_url=video.video_url or "",
         )
         from llm.gemini.meeting_date_qa import qa_recorded_video_meeting_date
@@ -585,7 +599,31 @@ def save_transcript_policy_output(
                 jurisdiction_id=jid,
                 geocode=True,
             )
+        if extra_meta and extra_meta.get("chunked"):
+            analysis_payload["_chunked"] = extra_meta["chunked"]
         json_parsed = True
+    elif outcome.kind == "not_a_meeting" and isinstance(outcome.root, dict) and isinstance(
+        outcome.root.get("meeting"), dict
+    ):
+        analysis_payload = _normalize_part1_analysis(outcome.root, video=video)
+        analysis_payload["_error"] = str(outcome.error)[:2000]
+        json_parsed = False
+    else:
+        analysis_payload = {
+            "video_id": video.video_id,
+            "_error": outcome.error or PARSE_ERROR,
+            "document1_excerpt": response_text[:4000],
+            "parsed_fragment": None if outcome.kind == "truncated" else parsed,
+            **({"_truncated": True, **outcome.extra} if outcome.kind == "truncated" else {}),
+        }
+        json_parsed = False
+        # Keep the whole reply so it can be re-parsed later without a new call (#1574).
+        try:
+            raw_path = meta_path.with_name(meta_path.name.replace(".meta.json", "") + ".response.txt")
+            raw_path.parent.mkdir(parents=True, exist_ok=True)
+            raw_path.write_text(response_text, encoding="utf-8")
+        except OSError as exc:
+            logger.warning("Could not save the raw reply for {}: {}", video.video_id, exc)
 
     analysis_path.write_text(
         json.dumps(analysis_payload, indent=2, ensure_ascii=False) + "\n",
@@ -603,8 +641,10 @@ def save_transcript_policy_output(
             database_url=database_url,
             tier=tier,
         )
-        # Non-meeting uploads (promos, news segments, etc.) must not stay searchable.
-        if analysis_error:
+        # Non-meeting uploads (promos, news segments, etc.) must not stay searchable. Only the
+        # explicit structured "not a meeting" verdict does this: a parse failure, a cut-off answer, a
+        # caveat or an empty meeting never wipes the transcript (#1574).
+        if outcome.kind == "not_a_meeting" and (outcome.root or {}).get("_not_a_meeting") is True:
             db_url = database_url or _database_url(None)
             if db_url:
                 try:
@@ -1326,6 +1366,129 @@ def save_part1_response(
     )
 
 
+def _call_part1_text(request: Part1Request, args: argparse.Namespace, api_key: str, user_text: str) -> Any:
+    return call_gemini_text(
+        api_key=api_key,
+        model=request.model,
+        user_text=user_text,
+        system_instruction=args.system_instruction,
+        temperature=args.temperature,
+        max_output_tokens=args.max_output_tokens,
+        thinking_budget=_thinking_budget_arg(args),
+        thinking_level=_thinking_level_arg(args),
+        json_mode=not getattr(args, "no_json_mode", False),
+    )
+
+
+def _usage_dict(result: Any) -> dict[str, Any] | None:
+    usage = getattr(result, "usage", None)
+    return usage.as_dict() if usage is not None else None
+
+
+def _sum_usage(rows: list[dict[str, Any] | None]) -> dict[str, Any] | None:
+    """Add up the token counts and latency of several calls; ``None`` when none was captured."""
+    present = [r for r in rows if r]
+    if not present:
+        return None
+    out: dict[str, Any] = {}
+    for row in present:
+        for key, val in row.items():
+            if isinstance(val, (int, float)) and not isinstance(val, bool):
+                out[key] = (out.get(key) or 0) + val
+            else:
+                out.setdefault(key, val)
+    return out
+
+
+def call_part1_maybe_chunked(
+    request: Part1Request, args: argparse.Namespace, api_key: str
+) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None]:
+    """Part 1 for one video: ``(response_text, usage, extra_meta)``.
+
+    One call when the prompt fits. When the provider refuses it as over the long-prompt price tier
+    (``ClaudePromptTooLongError``), or ``--chunk-prompt-tokens`` says it is too long up front, the
+    transcript is sent in consecutive parts and the answers are merged (#1574).
+    Metadata identifies chunked responses and answers that hit the provider's output cap.
+    When a part fails, its raw reply lets the save step record the failure and retain the reply.
+    """
+    from llm.gemini.part1_chunking import (
+        chunks_needed,
+        estimate_tokens,
+        transcript_body,
+    )
+
+    message = request.user_message
+    body_chars = len(transcript_body(request.transcript_block)[1])
+    budget = int(getattr(args, "chunk_prompt_tokens", 0) or 0)
+    parts = 0
+    if budget > 0 and estimate_tokens(message) > budget:
+        parts = chunks_needed(
+            prompt_tokens=estimate_tokens(message), limit=budget, prompt_chars=len(message), body_chars=body_chars
+        )
+        logger.info("{}: prompt ~{:,} tokens over --chunk-prompt-tokens {:,}; {} parts",
+                    request.video.video_id, estimate_tokens(message), budget, parts)  # fmt: skip
+    if parts == 0:
+        try:
+            result = _call_part1_text(request, args, api_key, message)
+            return result.text, _usage_dict(result), None
+        except ClaudeTruncatedError as exc:
+            return exc.text, _usage_dict(exc), {"provider_truncated": True}
+        except ClaudePromptTooLongError as exc:
+            parts = chunks_needed(
+                prompt_tokens=exc.tokens, limit=exc.limit, prompt_chars=len(message), body_chars=body_chars
+            )
+            logger.warning("{}: {}; splitting the transcript into {} parts", request.video.video_id, exc, parts)
+    return _run_part1_chunks(request, args, api_key, parts)
+
+
+def _run_part1_chunks(
+    request: Part1Request, args: argparse.Namespace, api_key: str, parts: int
+) -> tuple[str, dict[str, Any] | None, dict[str, Any] | None]:
+    from collections import deque
+
+    from llm.gemini.part1_chunking import merge_part1_analyses, split_transcript_block
+
+    prompt_text = request.prompt_path.read_text(encoding="utf-8").strip()
+    pending = deque((block, 0) for block in split_transcript_block(request.transcript_block, parts))
+    roots: list[dict[str, Any]] = []
+    usages: list[dict[str, Any] | None] = []
+    while pending:
+        block, depth = pending.popleft()
+        part = len(roots) + 1
+        total = part + len(pending)
+        message = build_cacheable_part1_message(prompt_text, block, request.video, task_line=PART1_TASK_LINE)
+        logger.info("{}: Part 1 transcript part {}/{}", request.video.video_id, part, total)
+        try:
+            result = _call_part1_text(request, args, api_key, message)
+        except ClaudePromptTooLongError:
+            children = split_transcript_block(block, 2)
+            if depth >= 2 or len(children) <= 1:
+                raise
+            pending.extendleft((child, depth + 1) for child in reversed(children))
+            continue
+        except ClaudeTruncatedError as exc:
+            usages.append(_usage_dict(exc))
+            return exc.text, _sum_usage(usages), {
+                "chunked": {"chunks": total, "failed_part": part},
+                "provider_truncated": True,
+            }
+        usages.append(_usage_dict(result))
+        reply = parse_model_json(result.text)
+        root = coerce_part1_root(reply.obj)
+        outcome = classify_part1(root, response_text=result.text, truncated=reply.truncated)
+        if not outcome.analyzed or root is None:
+            return result.text, _sum_usage(usages), {"chunked": {"chunks": total, "failed_part": part}}
+        # Nullable item lists mean no items in this part. A null would otherwise
+        # be merged as a scalar and prevent later item lists from being combined.
+        roots.append({
+            **root,
+            "decisions": root.get("decisions") or [],
+            "uncontested_items": root.get("uncontested_items") or [],
+        })
+    merged = merge_part1_analyses(roots)
+    return json.dumps(merged, ensure_ascii=False), _sum_usage(usages), {"chunked": {"chunks": len(roots)}}
+
+
 def process_one_video(
     video: VideoRow,
     args: argparse.Namespace,
@@ -1370,24 +1533,12 @@ def process_one_video(
 
     logger.info("Calling {} ({})", model, "AI Studio API")
     with llm_call_context(stage="part1", video_id=video_id, jurisdiction_id=jurisdiction_id):
-        result = call_gemini_text(
-            api_key=api_key,
-            model=model,
-            user_text=request.user_message,
-            system_instruction=args.system_instruction,
-            temperature=args.temperature,
-            max_output_tokens=args.max_output_tokens,
-            thinking_budget=_thinking_budget_arg(args),
-            thinking_level=_thinking_level_arg(args),
-            json_mode=not getattr(args, "no_json_mode", False),
-        )
+        response_text, usage, chunk_meta = call_part1_maybe_chunked(request, args, api_key)
 
-    analysis_path = save_part1_response(
-        request,
-        result.text,
-        args,
-        usage=result.usage.as_dict() if result.usage is not None else None,
-    )
+    save_kwargs: dict[str, Any] = {"usage": usage}
+    if chunk_meta:
+        save_kwargs["extra_meta"] = chunk_meta
+    analysis_path = save_part1_response(request, response_text, args, **save_kwargs)
     if args.run_part_2 and analysis_path is not None:
         try:
             raw_analysis = json.loads(analysis_path.read_text(encoding="utf-8"))
@@ -1956,6 +2107,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--system-instruction", default="", help="Optional system prompt")
     parser.add_argument("--temperature", type=float, default=0.1)
     parser.add_argument("--max-output-tokens", type=int, default=65536)
+    parser.add_argument(
+        "--chunk-prompt-tokens",
+        type=int,
+        default=int(os.getenv("PART1_CHUNK_PROMPT_TOKENS", "0") or 0),
+        help="Split the transcript into parts when the Part 1 prompt is estimated over this many tokens, "
+        "and merge the answers (#1574). 0 (default) splits only when the provider refuses the prompt as "
+        "over its long-prompt price tier. Use about 60000 to re-run answers that were cut off.",
+    )
     parser.add_argument(
         "--thinking-budget",
         type=int,

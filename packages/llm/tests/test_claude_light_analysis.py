@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import sys
 from pathlib import Path
@@ -13,6 +14,7 @@ import pytest
 from llm.claude import text_client as tc
 from llm.gemini import genai_text_client as gtc
 from llm.gemini import meeting_transcript_policy as mtp
+from llm.gemini.part1_outcome import classify_analysis_error
 from llm.usage import calls
 from llm.usage.prices import call_cost_usd, load_prices
 
@@ -191,6 +193,7 @@ def test_truncation_raises_with_usage():
     with pytest.raises(tc.ClaudeTruncatedError) as caught:
         tc.call_claude_analysis(model=MODEL, system="", user_text="t", max_tokens=1000, client=client)
     assert caught.value.usage.output_token_count == 777
+    assert caught.value.text == '{"cut'
 
 
 def test_empty_text_raises():
@@ -379,9 +382,75 @@ def test_light_stage_defaults_to_claude_haiku():
 
 
 def test_prompt_too_long_is_a_skip_in_both_loops():
-    """A too-long prompt is logged as a skip and recorded as a failed event, ahead of the generic
-    handler, in the analysis loop and in the report loop (the reason text reaches the event)."""
+    """When splitting cannot make the Part 1 prompt fit, the outer loop still records the reason."""
     source = Path(mtp.__file__).read_text(encoding="utf-8")
-    assert source.count("except ClaudePromptTooLongError") == 2
+    assert "except ClaudePromptTooLongError" in inspect.getsource(mtp.call_part1_maybe_chunked)
+    assert "except ClaudePromptTooLongError" in inspect.getsource(mtp._run_part1_chunks)
     assert source.index("except ClaudePromptTooLongError") < source.index('logger.exception("Part 2 failed')
     assert source.rindex("except ClaudePromptTooLongError") < source.index('logger.exception("Failed {}')
+
+
+def test_part1_keeps_the_claude_reply_and_usage_at_the_output_cap(monkeypatch):
+    usage = SimpleNamespace(as_dict=lambda: {"output_token_count": 100})
+    partial = '{"meeting":{"title":"Council"}}'
+
+    def call(*args):
+        raise tc.ClaudeTruncatedError(100, usage, text=partial)
+
+    monkeypatch.setattr(mtp, "_call_part1_text", call)
+    request = SimpleNamespace(user_message="prompt", transcript_block="transcript")
+    text, counts, meta = mtp.call_part1_maybe_chunked(request, SimpleNamespace(), "")
+    assert text == partial
+    assert counts == {"output_token_count": 100}
+    assert meta == {"provider_truncated": True}
+    assert mtp.classify_part1(json.loads(text), response_text=text, truncated=True).kind == "truncated"
+
+
+def test_over_tier_subdivision_resends_only_the_chunk_that_did_not_fit(monkeypatch):
+    from llm.gemini.part1_chunking import transcript_body
+
+    lines = ["line A", "line B", "line C", "line D"]
+    block = "=== TRANSCRIPT ===\n" + "\n".join(lines) + "\n"
+    attempted = []
+
+    def call(request, args, key, message):
+        body = transcript_body(message)[1].splitlines()
+        attempted.append(body)
+        if body == lines[2:]:
+            raise tc.ClaudePromptTooLongError(101, 100)
+        return SimpleNamespace(
+            text=json.dumps({"meeting": {"meeting_summary": ", ".join(body)}, "decisions": []}),
+            usage=SimpleNamespace(as_dict=lambda: {"output_token_count": 10}),
+        )
+
+    monkeypatch.setattr(mtp, "_call_part1_text", call)
+    monkeypatch.setattr(mtp, "build_cacheable_part1_message", lambda prompt, block, *a, **kw: block)
+    request = SimpleNamespace(
+        transcript_block=block,
+        prompt_path=SimpleNamespace(read_text=lambda **kw: "prompt"),
+        video=SimpleNamespace(video_id="test"),
+    )
+    text, usage, meta = mtp._run_part1_chunks(request, SimpleNamespace(), "", 2)
+    assert attempted == [lines[:2], lines[2:], lines[2:3], lines[3:]]
+    assert json.loads(text)["meeting"]["meeting_summary"] == "line A, line B line C line D"
+    assert usage == {"output_token_count": 30}
+    assert meta == {"chunked": {"chunks": 3}}
+
+
+def test_legacy_claude_truncation_error_is_retryable():
+    assert classify_analysis_error(str(tc.ClaudeTruncatedError(100))) == "truncated"
+
+
+@pytest.mark.parametrize("key", ["decisions", "uncontested_items"])
+def test_chunk_with_invalid_item_list_is_returned_for_failure_classification(monkeypatch, key):
+    invalid = json.dumps({"meeting": {}, key: {"headline": "Malformed"}})
+    monkeypatch.setattr(mtp, "_call_part1_text", lambda *a: SimpleNamespace(text=invalid, usage=None))
+    monkeypatch.setattr(mtp, "build_cacheable_part1_message", lambda *a, **kw: "prompt")
+    request = SimpleNamespace(
+        transcript_block="=== TRANSCRIPT ===\nline 1\nline 2\n",
+        prompt_path=SimpleNamespace(read_text=lambda **kw: "prompt"),
+        video=SimpleNamespace(video_id="test"),
+    )
+    text, _, meta = mtp._run_part1_chunks(request, SimpleNamespace(), "", 2)
+    assert text == invalid
+    assert meta["chunked"] == {"chunks": 2, "failed_part": 1}
