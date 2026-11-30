@@ -2,10 +2,12 @@
 Social features API routes - following, followers, feeds
 """
 from fastapi import APIRouter, Depends, HTTPException
+from loguru import logger
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 from typing import List, Optional
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
 from datetime import datetime
 
 from api.database import get_db
@@ -105,8 +107,7 @@ class UserSummary(BaseModel):
     avatar_url: Optional[str]
     created_at: datetime
     
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class OrganizationSummary(BaseModel):
@@ -139,8 +140,41 @@ class TagSummary(BaseModel):
 
 
 # ============================================================================
-# FOLLOW/UNFOLLOW ACTIONS
+# FOLLOW/UNFOLLOW HELPERS & ACTIONS
 # ============================================================================
+
+def _clean_uid(value: str, label: str) -> str:
+    cleaned = value.strip()
+    if not cleaned:
+        raise HTTPException(status_code=400, detail=f"{label} must not be blank")
+    return cleaned
+
+
+def _commit_follow_idempotent(db: Session, follow: SocialFollow) -> bool:
+    """Persist ``follow``, returning False if a concurrent insert won the race."""
+    try:
+        db.add(follow)
+        db.commit()
+        return True
+    except IntegrityError:
+        db.rollback()
+        return False
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Database error while creating follow: {}", exc)
+        raise HTTPException(status_code=500, detail="Failed to follow target") from exc
+
+
+def _commit_unfollow(db: Session, follow: SocialFollow) -> None:
+    """Delete ``follow`` with rollback on database error."""
+    try:
+        db.delete(follow)
+        db.commit()
+    except SQLAlchemyError as exc:
+        db.rollback()
+        logger.error("Database error while removing follow: {}", exc)
+        raise HTTPException(status_code=500, detail="Failed to unfollow target") from exc
+
 
 @router.post("/follow/user/{user_id}")
 async def follow_user(
@@ -149,36 +183,31 @@ async def follow_user(
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Follow another user"""
-    
     if current_user.user_id == user_id:
         raise HTTPException(status_code=400, detail="Cannot follow yourself")
-    
-    # Check if target user exists
+
     target_user = db.query(User).filter(User.user_id == user_id).first()
     if not target_user:
         raise HTTPException(status_code=404, detail="User not found")
-    
-    # Check if already following
-    existing = _get_follow(db, current_user.user_id, "user", user_id)
 
+    existing = _get_follow(db, current_user.user_id, "user", user_id)
     if existing:
         return FollowResponse(
             success=True,
             following=True,
             follower_count=_follower_count(db, "user", user_id),
-            message="Already following this user"
+            message="Already following this user",
         )
 
-    # Create follow
-    follow = SocialFollow(follower_id=current_user.user_id, target_type="user", target_id=user_id)
-    db.add(follow)
-    db.commit()
-
+    created = _commit_follow_idempotent(
+        db,
+        SocialFollow(follower_id=current_user.user_id, target_type="user", target_id=user_id),
+    )
     return FollowResponse(
         success=True,
         following=True,
         follower_count=_follower_count(db, "user", user_id),
-        message="Successfully followed user"
+        message="Successfully followed user" if created else "Already following this user",
     )
 
 
@@ -189,25 +218,21 @@ async def unfollow_user(
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Unfollow a user"""
-    
     follow = _get_follow(db, current_user.user_id, "user", user_id)
-
     if not follow:
         return FollowResponse(
             success=True,
             following=False,
             follower_count=_follower_count(db, "user", user_id),
-            message="Not following this user"
+            message="Not following this user",
         )
 
-    db.delete(follow)
-    db.commit()
-
+    _commit_unfollow(db, follow)
     return FollowResponse(
         success=True,
         following=False,
         follower_count=_follower_count(db, "user", user_id),
-        message="Successfully unfollowed user"
+        message="Successfully unfollowed user",
     )
 
 
@@ -218,28 +243,37 @@ async def follow_organization(
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Follow an organization (keyed by mdm_organization.master_org_id)."""
-
-    org = _mdm_org(db, org_id)
+    clean_org_id = _clean_uid(org_id, "org_id")
+    org = _mdm_org(db, clean_org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    existing = _get_follow_uid(db, current_user.user_id, "organization", org_id)
+    existing = _get_follow_uid(db, current_user.user_id, "organization", clean_org_id)
     if existing:
         return FollowResponse(
             success=True,
             following=True,
-            follower_count=_follower_count_uid(db, "organization", org_id),
-            message="Already following this organization"
+            follower_count=_follower_count_uid(db, "organization", clean_org_id),
+            message="Already following this organization",
         )
 
-    db.add(SocialFollow(follower_id=current_user.user_id, target_type="organization", target_uid=org_id))
-    db.commit()
-
+    created = _commit_follow_idempotent(
+        db,
+        SocialFollow(
+            follower_id=current_user.user_id,
+            target_type="organization",
+            target_uid=clean_org_id,
+        ),
+    )
     return FollowResponse(
         success=True,
         following=True,
-        follower_count=_follower_count_uid(db, "organization", org_id),
-        message="Successfully followed organization"
+        follower_count=_follower_count_uid(db, "organization", clean_org_id),
+        message=(
+            "Successfully followed organization"
+            if created
+            else "Already following this organization"
+        ),
     )
 
 
@@ -250,28 +284,26 @@ async def unfollow_organization(
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Unfollow an organization (keyed by mdm_organization.master_org_id)."""
-
-    org = _mdm_org(db, org_id)
+    clean_org_id = _clean_uid(org_id, "org_id")
+    org = _mdm_org(db, clean_org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    follow = _get_follow_uid(db, current_user.user_id, "organization", org_id)
+    follow = _get_follow_uid(db, current_user.user_id, "organization", clean_org_id)
     if not follow:
         return FollowResponse(
             success=True,
             following=False,
-            follower_count=_follower_count_uid(db, "organization", org_id),
-            message="Not following this organization"
+            follower_count=_follower_count_uid(db, "organization", clean_org_id),
+            message="Not following this organization",
         )
 
-    db.delete(follow)
-    db.commit()
-
+    _commit_unfollow(db, follow)
     return FollowResponse(
         success=True,
         following=False,
-        follower_count=_follower_count_uid(db, "organization", org_id),
-        message="Successfully unfollowed organization"
+        follower_count=_follower_count_uid(db, "organization", clean_org_id),
+        message="Successfully unfollowed organization",
     )
 
 
@@ -282,28 +314,33 @@ async def follow_tag(
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Follow a tag/cause/topic (keyed by tag.tag_id, e.g. 'ntee|E20')."""
-
-    tag = _tag(db, tag_id)
+    clean_tag_id = _clean_uid(tag_id, "tag_id")
+    tag = _tag(db, clean_tag_id)
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
 
-    existing = _get_follow_uid(db, current_user.user_id, "tag", tag_id)
+    existing = _get_follow_uid(db, current_user.user_id, "tag", clean_tag_id)
     if existing:
         return FollowResponse(
             success=True,
             following=True,
-            follower_count=_follower_count_uid(db, "tag", tag_id),
-            message="Already following this tag"
+            follower_count=_follower_count_uid(db, "tag", clean_tag_id),
+            message="Already following this tag",
         )
 
-    db.add(SocialFollow(follower_id=current_user.user_id, target_type="tag", target_uid=tag_id))
-    db.commit()
-
+    created = _commit_follow_idempotent(
+        db,
+        SocialFollow(
+            follower_id=current_user.user_id,
+            target_type="tag",
+            target_uid=clean_tag_id,
+        ),
+    )
     return FollowResponse(
         success=True,
         following=True,
-        follower_count=_follower_count_uid(db, "tag", tag_id),
-        message="Successfully followed tag"
+        follower_count=_follower_count_uid(db, "tag", clean_tag_id),
+        message="Successfully followed tag" if created else "Already following this tag",
     )
 
 
@@ -314,28 +351,26 @@ async def unfollow_tag(
     db: Session = Depends(get_db)
 ) -> FollowResponse:
     """Unfollow a tag/cause/topic (keyed by tag.tag_id)."""
-
-    tag = _tag(db, tag_id)
+    clean_tag_id = _clean_uid(tag_id, "tag_id")
+    tag = _tag(db, clean_tag_id)
     if not tag:
         raise HTTPException(status_code=404, detail="Tag not found")
 
-    follow = _get_follow_uid(db, current_user.user_id, "tag", tag_id)
+    follow = _get_follow_uid(db, current_user.user_id, "tag", clean_tag_id)
     if not follow:
         return FollowResponse(
             success=True,
             following=False,
-            follower_count=_follower_count_uid(db, "tag", tag_id),
-            message="Not following this tag"
+            follower_count=_follower_count_uid(db, "tag", clean_tag_id),
+            message="Not following this tag",
         )
 
-    db.delete(follow)
-    db.commit()
-
+    _commit_unfollow(db, follow)
     return FollowResponse(
         success=True,
         following=False,
-        follower_count=_follower_count_uid(db, "tag", tag_id),
-        message="Successfully unfollowed tag"
+        follower_count=_follower_count_uid(db, "tag", clean_tag_id),
+        message="Successfully unfollowed tag",
     )
 
 
