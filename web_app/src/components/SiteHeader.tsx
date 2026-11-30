@@ -14,11 +14,12 @@ import { headerPlace, headerPlaceLabel, headerPlaceState } from '../utils/header
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
+import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 /** Below this width the place toggle moves to its own row under the brand, links and account (#1566). */
-const MENU_BREAKPOINT = 1024
+const PLACE_ROW_BREAKPOINT = 1024
 
 const menuBtn: CSSProperties = {
   display: 'block',
@@ -111,7 +112,7 @@ const HEADER_CSS = `
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes sh-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes sh-drop { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-@media (max-width: ${MENU_BREAKPOINT - 1}px) {
+@media (max-width: ${PLACE_ROW_BREAKPOINT - 1}px) {
   .site-header .sh-top { flex-wrap: wrap; row-gap: 6px; padding-left: 12px; padding-right: 12px; gap: 10px; }
   .site-header .sh-trend { padding-left: 12px; padding-right: 12px; }
   .site-header .sh-nav { gap: 14px; }
@@ -158,6 +159,14 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const pickPlace = usePlacePick()
   const [pickerOpen, setPickerOpen] = useState(false)
   const [showLoginMenu, setShowLoginMenu] = useState(false)
+  // Story sound (#1017): on a story, the account dropdown carries the switch at every width (it was in the phone menu
+  // until #1566). Settings has the same switch.
+  const [soundOn, setSoundOn] = useState(() => readSoundSetting())
+  useEffect(() => {
+    const on = (e: Event) => setSoundOn(Boolean((e as CustomEvent<boolean>).detail))
+    window.addEventListener(SOUND_EVENT, on)
+    return () => window.removeEventListener(SOUND_EVENT, on)
+  }, [])
   // Which in-page section is currently active, so its nav link stays highlighted
   // after a click and as the user scrolls through it.
   const [activeSection, setActiveSection] = useState('')
@@ -355,25 +364,31 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
 
-  /** The signed-in account's links, shared by the desktop dropdown and the phone menu. */
-  const accountLinks = (itemClass: string | undefined, style: CSSProperties | undefined, done: () => void) =>
+  /** The signed-in account's links in the account dropdown. */
+  const accountLinks = (style: CSSProperties, done: () => void) =>
     user ? (
       <>
-        <button type="button" className={itemClass} style={style} onClick={() => { done(); navigate('/profile') }}>My Profile</button>
-        <button type="button" className={itemClass} style={style} onClick={() => { done(); navigate('/settings?section=account&tab=profile') }}>Settings</button>
-        <button type="button" className={itemClass} style={style} onClick={() => { done(); navigate('/chat') }}>Chat & Contact</button>
-        <a href={DOCS_INTRO} target="_blank" rel="noopener noreferrer" className={itemClass} style={style} onClick={done}>Documentation ↗</a>
-        <button type="button" className={itemClass} style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}>Data explorer</button>
+        <button type="button" style={style} onClick={() => { done(); navigate('/profile') }}>My Profile</button>
+        <button type="button" style={style} onClick={() => { done(); navigate('/settings?section=account&tab=profile') }}>Settings</button>
+        <button type="button" style={style} onClick={() => { done(); navigate('/chat') }}>Chat & Contact</button>
+        <a href={DOCS_INTRO} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Documentation ↗</a>
+        <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}>Data explorer</button>
         {user.is_admin && (
           <>
-            {itemClass ? <div className="sh-mlabel">Databricks</div> : <div style={menuSectionLabel}>Databricks</div>}
-            <a href={DATABRICKS_WORKSPACE_URL} target="_blank" rel="noopener noreferrer" className={itemClass} style={style} onClick={done}>Workspace ↗</a>
-            <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" className={itemClass} style={style} onClick={done}>App ↗</a>
+            <div style={menuSectionLabel}>Databricks</div>
+            <a href={DATABRICKS_WORKSPACE_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Workspace ↗</a>
+            <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>App ↗</a>
           </>
         )}
-        <button type="button" className={itemClass} style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
+        <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
       </>
     ) : null
+  const onStory = location.pathname.startsWith('/stories/')
+  const soundItem = onStory ? (
+    <button type="button" role="switch" aria-checked={soundOn} style={menuBtn} onClick={() => writeSoundSetting(!soundOn)}>
+      Story sound: {soundOn ? 'On' : 'Off'}
+    </button>
+  ) : null
   const providers = ['google', 'facebook', 'github', 'huggingface'] as const
   const providerName = (p: (typeof providers)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
 
@@ -462,7 +477,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               </button>
               {showLoginMenu && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
-                  {accountLinks(undefined, menuBtn, () => setShowLoginMenu(false))}
+                  {soundItem}
+                  {accountLinks(menuBtn, () => setShowLoginMenu(false))}
                 </div>
               )}
             </div>
@@ -484,6 +500,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                   <button type="button" onClick={() => { setShowLoginMenu(false); navigate('/chat') }} style={menuBtn}>
                     Chat & Contact
                   </button>
+                  {soundItem}
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#78716c', padding: '8px 8px 8px', borderTop: '1px solid #f5f5f4', marginTop: 4 }}>Sign in with:</div>
                   {providers.map((provider) => (
                     <button

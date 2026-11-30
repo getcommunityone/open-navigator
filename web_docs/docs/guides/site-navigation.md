@@ -97,7 +97,7 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
   search box. Below 360px the search icons are hidden too, so the two links still fit.
 - The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (Data Stories,
   Search, How It Works, Impact) use it for `scroll-margin-top`, so a section lands just under the taller phone header.
-- The story sound setting, which used to sit in the phone menu, is in Settings.
+- On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
 

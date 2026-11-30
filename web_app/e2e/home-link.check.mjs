@@ -49,6 +49,7 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const google = header.getByRole('button', { name: /^google$/i })
   await google.waitFor({ timeout: 5000 })
   ok(await google.isVisible(), 'the guest dropdown shows sign-in providers')
+  ok(await header.getByRole('switch', { name: /^Story sound: (On|Off)$/ }).isVisible(), 'on a story the account dropdown has the story sound switch')
   await account.click()
   ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
   const searchShortcut = header.getByRole('link', { name: 'Search meetings and stories' })
