@@ -8,6 +8,7 @@ import {
   sampleCrossFlight,
   LANDING_FADE_MS,
   MAX_PARTICLES,
+  MAX_MEASURED,
   type CrossFlightPlan,
   type ParticleBox,
 } from './boxFlightBridge'
@@ -134,7 +135,8 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
   const launch = useCallback(
     (opts: LaunchFlightOptions) => {
       if (typeof document === 'undefined') return
-      const from = eligibleFlightTiles(opts.boxes ?? captureDomBoxes(opts.source ?? null), dividerBottom())
+      const source = opts.source?.querySelector('[data-panel][data-live]') ?? opts.source
+      const from = eligibleFlightTiles(opts.boxes ?? captureDomBoxes(source, MAX_MEASURED, false, true), dividerBottom())
       if (!from.length) {
         setJob(null)
         return
@@ -309,8 +311,8 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
           settled = now - stableSince >= SETTLE_MS
           if (!settled && now - t0 > SETTLE_GIVE_UP_MS) settled = true
         }
-        const to = settled && target ? eligibleFlightTiles(captureDomBoxes(target, MAX_PARTICLES, true), dividerBottom()) : []
-        if (settled && !to.length && !stillLoading) {
+        const to = settled && target ? eligibleFlightTiles(captureDomBoxes(target, MAX_PARTICLES, true, true), dividerBottom()) : []
+        if (settled && !to.length && !stillLoading && now - t0 > TARGET_EMPTY_MS) {
           finish()
           return
         }

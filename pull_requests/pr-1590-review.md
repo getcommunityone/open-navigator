@@ -3,55 +3,33 @@ pr: 1590
 branch: fix/1589-story-tile-flight
 title: "fix(stories): keep tile flights below the story divider"
 author: jcbowyer
-reviewed_at: 2026-11-30
-reviewer: github-actions
-head_sha: fc35687465d8e07ead05f7ecb7997b5acfa61f37
+reviewed_at: 2026-11-29
+reviewer: Codex and read-only reviewer
 verdict: approve
 ---
 
-# PR Review: fix(stories): keep tile flights below the story divider
+# PR Review: Story tile flight boundaries
 
 ## Summary
 
-Automated review (#648) for PR #1590 on `fix/1589-story-tile-flight`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A straight-line flight begins once both ends supply five visible tiles below the story divider. The canvas clips above the divider and around the active story copy. The waiting phase leaves the display clear.
 
 ## Scope of Change
 
-- `web_app/src/components/stance/BoxFlightProvider.tsx`
-- `web_app/src/components/stance/boxFlightBridge.ts`
-- `web_app/src/components/stance/useStoryBoxTransition.ts`
-- `web_app/src/utils/boxFlight.test.ts`
-- `web_app/src/utils/boxFlight.ts`
-- `web_docs/docs/guides/data-stories.md`
-
-## CI Status
-
-See the PR checks on `fc35687465d8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Story flight provider, outgoing snapshot hook, tile capture and matching tests, and the data stories guide.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+Review flagged opacity inherited from a hidden panel and old viewport snapshots. Capture checks computed visibility, including ancestor opacity. The hook keeps only a recent snapshot of the actual outgoing panel and invalidates it on inner scrolling and resizing.
 
-None.
+## Scans
 
-### 🟡 Should fix (Important)
+Clean for secrets, fabricated served data, private personal data, and destructive data changes.
 
-None from automated heuristics.
+## Test Coverage and CI
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+The focused tile tests passed. A Chromium harness confirmed that four-to-five and five-to-four draw no pixels, and that a five-to-five flight draws below the divider and outside the heading region. Required CI must pass on the final head before merging.
 
 ## Verdict
 
-**approve**
+Approve after required checks pass.

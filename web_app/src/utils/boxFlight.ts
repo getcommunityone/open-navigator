@@ -573,7 +573,7 @@ export function eligibleFlightTiles(boxes: ParticleBox[], dividerBottom: number)
 }
 
 /** Snapshot visible tiles in viewport coordinates. */
-export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURED, live = false): ParticleBox[] {
+export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURED, live = false, requireVisible = false): ParticleBox[] {
   if (typeof document === 'undefined' || typeof window === 'undefined') return []
   const scope: ParentNode = root ?? document
   const all = scope.querySelectorAll('[data-box]')
@@ -586,6 +586,7 @@ export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURE
   const vh = window.innerHeight
   const out: ParticleBox[] = []
   nodes.forEach((el) => {
+    if (requireVisible && el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) return
     const b = boxOf(el, vw, vh, live)
     if (b) out.push(b)
   })
