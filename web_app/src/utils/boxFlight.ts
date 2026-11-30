@@ -537,9 +537,6 @@ function readBoxColor(el: Element): string {
   return '#0f766e'
 }
 
-/**
- * Snapshot all visible `[data-box]` elements inside `root` (or the viewport) in viewport coordinates.
- */
 function boxOf(el: Element, vw: number, vh: number, live = false): ParticleBox | null {
   const r = el.getBoundingClientRect()
   if (r.width <= 0.5 || r.height <= 0.5) return null
@@ -569,7 +566,14 @@ function boxOf(el: Element, vw: number, vh: number, live = false): ParticleBox |
   }
 }
 
-export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURED, live = false): ParticleBox[] {
+/** A flight needs five visible tiles fully below the story header. */
+export function eligibleFlightTiles(boxes: ParticleBox[], dividerBottom: number): ParticleBox[] {
+  const visible = boxes.filter((box) => box.y - box.h / 2 >= dividerBottom)
+  return visible.length >= 5 ? visible : []
+}
+
+/** Snapshot visible tiles in viewport coordinates. */
+export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURED, live = false, requireVisible = false): ParticleBox[] {
   if (typeof document === 'undefined' || typeof window === 'undefined') return []
   const scope: ParentNode = root ?? document
   const all = scope.querySelectorAll('[data-box]')
@@ -582,6 +586,7 @@ export function captureDomBoxes(root?: Element | null, maxMeasured = MAX_MEASURE
   const vh = window.innerHeight
   const out: ParticleBox[] = []
   nodes.forEach((el) => {
+    if (requireVisible && el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) return
     const b = boxOf(el, vw, vh, live)
     if (b) out.push(b)
   })

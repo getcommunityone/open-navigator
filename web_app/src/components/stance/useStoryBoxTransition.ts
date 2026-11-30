@@ -1,11 +1,12 @@
 import { useEffect, useRef, type RefObject } from 'react'
-import { captureDomBoxes } from '../../utils/boxFlight'
+import { captureDomBoxes, MAX_MEASURED } from '../../utils/boxFlight'
 import { useBoxFlight } from './BoxFlightProvider'
 
+const MAX_SNAPSHOT_AGE_MS = 1500
+
 /**
- * Connects a story's screen transitions (`active` screen index) to the viewport `BoxFlightProvider` (#1400):
- * - Snapshots `[data-box]` positions on the resting active screen once it settles.
- * - When `active` changes from `prev` to `next`, launches particle flights from `prev`'s boxes into `[data-panel="${next}"]`.
+ * Capture the outgoing panel at the start of navigation, while its tiles are still in view.
+ * Scroll-driven transitions can also use live outgoing tiles when they remain visible.
  */
 export function useStoryBoxTransition(
   rootRef: RefObject<HTMLElement | null>,
@@ -14,52 +15,52 @@ export function useStoryBoxTransition(
 ): void {
   const flight = useBoxFlight()
   const prevActive = useRef<number | null>(null)
-  const byScreen = useRef<Map<number, ReturnType<typeof captureDomBoxes>>>(new Map())
+  const snapshot = useRef<{
+    panel: Element
+    boxes: ReturnType<typeof captureDomBoxes>
+    at: number
+    width: number
+    height: number
+  } | null>(null)
 
-  // Keep a fresh snapshot of the active screen's boxes while resting on it.
   useEffect(() => {
     if (reduced) return
     const root = rootRef.current
     if (!root) return
-    const snap = () => {
-      if (flight.isFlying) return
-      const panel = root.querySelector<HTMLElement>(`[data-panel="${active}"]`)
-      if (!panel) return
-      const boxes = captureDomBoxes(panel)
-      if (boxes.length > 0) {
-        byScreen.current.set(active, boxes)
-        flight.rememberBoxes(boxes)
+    const capture = () => {
+      const panel = root.querySelector(`[data-panel="${active}"]`)
+      if (!panel || flight.isFlying) return
+      snapshot.current = {
+        panel,
+        boxes: captureDomBoxes(panel, MAX_MEASURED, false, true),
+        at: performance.now(),
+        width: window.innerWidth,
+        height: window.innerHeight,
       }
     }
-    // One snapshot, once the screen is quiet and the browser is idle: a flight measures the live boxes itself, this is the
-    // fallback for a screen that has none by then (#1411: two measures of every box per Next were a long task each).
-    const idle = (window as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
-    const cancelIdle = (window as { cancelIdleCallback?: (h: number) => void }).cancelIdleCallback
-    let h = 0
-    const t1 = window.setTimeout(() => {
-      if (idle) h = idle(snap, { timeout: 1500 })
-      else snap()
-    }, 600)
+    const invalidate = () => { snapshot.current = null }
+    root.addEventListener('pointerdown', capture, true)
+    window.addEventListener('keydown', capture, true)
+    root.addEventListener('scroll', invalidate, true)
+    window.addEventListener('resize', invalidate)
     return () => {
-      window.clearTimeout(t1)
-      if (h && cancelIdle) cancelIdle(h)
+      root.removeEventListener('pointerdown', capture, true)
+      window.removeEventListener('keydown', capture, true)
+      root.removeEventListener('scroll', invalidate, true)
+      window.removeEventListener('resize', invalidate)
     }
   }, [rootRef, active, reduced, flight])
 
-  // Trigger particle flight when moving between story screens.
   useEffect(() => {
     const prev = prevActive.current
     prevActive.current = active
-    if (prev == null || prev === active) return
-    const root = rootRef.current
-    if (!root) return
-    const prevPanel = root.querySelector<HTMLElement>(`[data-panel="${prev}"]`)
-    const livePrev = prevPanel ? captureDomBoxes(prevPanel) : []
-    const fromBoxes = livePrev.length > 0 ? livePrev : (byScreen.current.get(prev) ?? flight.getLastBoxes())
-    if (!fromBoxes.length) return
-    flight.launch({
-      boxes: fromBoxes,
-      targetSelector: `.stance-story [data-panel="${active}"]`,
-    })
+    if (reduced || prev == null || prev === active) return
+    const panel = rootRef.current?.querySelector(`[data-panel="${prev}"]`)
+    const saved = snapshot.current
+    snapshot.current = null
+    const recent = saved && saved.panel === panel && saved.width === window.innerWidth &&
+      saved.height === window.innerHeight && performance.now() - saved.at <= MAX_SNAPSHOT_AGE_MS
+    const boxes = recent ? saved.boxes : panel ? captureDomBoxes(panel, MAX_MEASURED, false, true) : []
+    flight.launch({ boxes, targetSelector: `.stance-story [data-panel="${active}"]` })
   }, [rootRef, active, reduced, flight])
 }
