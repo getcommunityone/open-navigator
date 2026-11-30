@@ -146,6 +146,14 @@
       "priority": "0.4"
     },
     {
+      "path": "/about",
+      "title": "About",
+      "description": "CommunityOne Navigator (operating as CommunityOne) is a 501(c)(3) nonprofit and the owner and operator of communityone.com: our mission and how to reach us.",
+      "sitemap": true,
+      "changefreq": "yearly",
+      "priority": "0.4"
+    },
+    {
       "path": "/chat",
       "title": "Chat & contact",
       "description": "Ask questions about local government meetings, or get in touch with CommunityOne.",
