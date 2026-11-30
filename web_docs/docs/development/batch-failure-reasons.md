@@ -105,3 +105,7 @@ The old rows were cleared with `python -m llm.gemini.clear_report_error_noise --
 `--apply`). It sets `policy_report_error` / `policy_report_full_error` to `NULL` only where the value is exactly one
 of those two messages. On 2026-11-29 it cleared 10,963 light and 5,177 full rows; Reports light went from 11,100 to
 137, all real provider errors. Tests: `packages/llm/tests/test_report_event_noise.py`.
+
+The cache-based stamp backfill (`python -m llm.gemini.backfill_policy_event_stamps`) skips generated
+`# Report unavailable` Markdown placeholders. It still records the analysis timestamp and can use an older
+completed report if the newest file is a placeholder. Existing warehouse stamps are preserved. [#1572](https://github.com/getcommunityone/open-navigator/issues/1572)

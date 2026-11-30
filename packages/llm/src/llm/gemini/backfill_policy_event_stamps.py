@@ -7,7 +7,8 @@ Migration 083 added the per-event tracking columns, but files written before the
 pipeline started recording (and standalone runs) have empty stamps, so the dashboard's
 ANALYSIS/REPORTS (24h) cards under-count until enough new runs land. This walks the
 policy cache, maps each analysis JSON (and its sibling report markdown) to a
-``video_id``, and advances the stamps to the file mtimes.
+``video_id``, and advances the stamps to the file mtimes. Generated
+``# Report unavailable`` placeholders do not count as reports.
 
 Stamps only move *forward*: it uses ``GREATEST(existing, file_mtime)`` (Postgres
 ``GREATEST`` ignores NULLs), so it never clobbers a newer stamp written by a live run.
@@ -22,7 +23,8 @@ Usage::
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, timezone
+import os
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
@@ -74,9 +76,21 @@ def _rel(path: Path) -> str:
 
 def _mtime_utc(path: Path) -> Optional[datetime]:
     try:
-        return datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc)
+        return datetime.fromtimestamp(path.stat().st_mtime, tz=UTC)
     except OSError:
         return None
+
+
+def _report_mtime_utc(path: Path) -> datetime | None:
+    """Read the report heading before using its timestamp as evidence of completion."""
+    try:
+        with path.open(encoding="utf-8-sig") as report:
+            heading = next((line.strip() for line in report if line.strip()), "")
+            if heading and not heading.startswith("# Report unavailable"):
+                return datetime.fromtimestamp(os.fstat(report.fileno()).st_mtime, tz=UTC)
+    except (OSError, UnicodeError):
+        pass
+    return None
 
 
 def collect_stamps(
@@ -109,11 +123,10 @@ def collect_stamps(
                 rec["analysis_path"] = _rel(ajson)
 
             report = report_path_for_analysis(ajson)
-            if report and report.is_file():
-                r_mtime = _mtime_utc(report)
-                if r_mtime and (rec["report_at"] is None or r_mtime > rec["report_at"]):
-                    rec["report_at"] = r_mtime
-                    rec["report_path"] = _rel(report)
+            r_mtime = _report_mtime_utc(report)
+            if r_mtime and (rec["report_at"] is None or r_mtime > rec["report_at"]):
+                rec["report_at"] = r_mtime
+                rec["report_path"] = _rel(report)
 
     return by_vid
 
