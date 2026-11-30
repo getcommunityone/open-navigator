@@ -3,9 +3,8 @@ pr: 1579
 branch: perf/1578-topic-story-scope
 title: "perf(stories): settle topic story scope before fetching screens"
 author: jcbowyer
-reviewed_at: 2026-11-30
-reviewer: github-actions
-head_sha: f55f2732c93d117122a4632cf09adb03bf89b0d3
+reviewed_at: 2026-11-29
+reviewer: Codex and frontend review agent
 verdict: approve
 ---
 
@@ -13,43 +12,44 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #1579 on `perf/1578-topic-story-scope`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Topic stories defer screen queries until the state or national scope is known. A home map drill warms the same caption-facts cache entry used by the story, and pending place changes retain the previous map and city together.
 
 ## Scope of Change
 
-- `web_app/src/components/home/HomeTopicStoryCard.tsx`
-- `web_app/src/components/stance/TopicCountyMap.tsx`
-- `web_app/src/pages/TopicStory.tsx`
-- `web_docs/docs/guides/data-stories.md`
+- Web app and data stories guide
+- Feature commit f55f2732 and the regression test in this review commit
+- Base 1b52420e
 
 ## CI Status
 
-See the PR checks on `f55f2732c93d`.
+The final head requires passing Frontend Build, Documentation Build, Backend Tests, API Types, and PR conventions checks before merge.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+All four scans are clean. The regression test uses a test-only topic fixture.
 
 ## Strengths
 
-- Automated scans found no secret/credential patterns in added lines.
+Scope resolution, prefetch, and the headline share a cache key. The city survives a place-dialog pick in the URL and stays paired with the settled state during loading.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+No outstanding findings. Review identified a duplicate caption request and a mismatch between the pending URL city and the retained map. Both were corrected in the feature commit.
 
-None.
+## Repo-Rule Compliance
 
-### 🟡 Should fix (Important)
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue and branch | Yes | Closes #1578 |
+| Scope label and data | Yes | The rendered place updates after the scope check |
+| Documentation | Yes | Updated the data stories guide |
+| Tests | Yes | Added a regression for the first state load |
+| Data, Python, dbt and telemetry | N/A | No changes in these areas |
 
-None from automated heuristics.
+## Test Coverage
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+The focused Vitest regression passed. It confirms a cold state deep link shows the loading placeholder and registers no topic screen queries before the scope settles.
 
 ## Verdict
 
-**approve**
+Approve, pending required CI on the final head.
