@@ -88,11 +88,16 @@ export default function DataStory() {
   const rawState = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
-  const placeScope = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity)
+  const asked = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity)
   // #1564: the story's data is fetched for the level it speaks for, so it waits until that level is known. Starting at the
   // place asked and then stepping up fetched every screen twice (a town with few meetings, then its state), seconds of a
-  // blank map. The home map warms this check while its drill zooms, so it is usually ready on arrival.
-  if (story && !placeScope.settled) {
+  // blank map. The home map warms this check while its drill zooms, so it is usually ready on arrival. Once the story is
+  // showing, a new place keeps it on its last settled scope (label and data together) until the new level is known, so a
+  // place change never blanks the page.
+  const lastSettled = useRef<StoryScopeState | null>(null)
+  if (asked.settled) lastSettled.current = asked
+  const placeScope = asked.settled ? asked : lastSettled.current
+  if (story && !placeScope) {
     const where = askedCity ?? (askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : 'the United States')
     return (
       <div className="folio stance-game stance-story" style={HOUSE_STYLE} aria-busy="true">
@@ -102,7 +107,7 @@ export default function DataStory() {
       </div>
     )
   }
-  return <DataStoryForScope placeScope={placeScope} />
+  return <DataStoryForScope placeScope={placeScope ?? asked} />
 }
 
 /** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
