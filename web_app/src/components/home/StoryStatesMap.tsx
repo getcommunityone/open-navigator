@@ -10,7 +10,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
 import { excerptAroundMark } from '../../lib/highlight'
-import QuoteCard from '../stance/QuoteCard'
+import QuoteCard, { type RelatedBillView } from '../stance/QuoteCard'
 import { resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import {
   BOX_COLORS,
@@ -23,6 +23,11 @@ import {
   leanFill,
   leanLine,
   type LeanCounts,
+  OFFICIAL_ACTION_NOTE_LABEL,
+  OFFICIAL_COLORS,
+  hasOfficialAction,
+  officialBands,
+  type OfficialSide,
 } from './storyColors'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -83,6 +88,8 @@ export interface StateQuote {
   summary?: string | null
   /** The meeting page in the app with the scope in its query (#1124); none → no link. */
   analysisUrl?: string | null
+  /** State bills matched to the meeting (#1136); shown on the card only when present. */
+  relatedBills?: RelatedBillView[] | null
 }
 
 interface Props {
@@ -222,6 +229,8 @@ interface Box {
   bandRank: number
   /** Total boxes in the same side's band within this state. */
   bandCount: number
+  /** #1136: what officials did, for a state with no speakers and no public-against reading; null → grey. */
+  official: OfficialSide | null
 }
 
 /**
@@ -328,6 +337,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const drawn = useFlightProgressiveCount(totalDots)
   const gridPending = revealFullGrid && drawn < totalDots
   const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
+  const meetingsBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
   const boxes = useMemo<Box[] | null>(() => {
     if (!grid) return null
     const byFips = new Map<string, typeof grid.dots>()
@@ -341,7 +351,14 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
       const code = STATE_FIPS_TO_CODE[fips] ?? null
       // Left to right, then top to bottom, so each side fills one contiguous band of the state.
       const sorted = [...ds].sort((a, b) => a.x - b.x || a.y - b.y)
-      const sides = bandSides(code ? stanceBy.get(code) : undefined, sorted.length)
+      const st = code ? stanceBy.get(code) : undefined
+      const sides = bandSides(st, sorted.length)
+      // #1136 (data centers only): no speakers and no public-against reading → band by what officials did, in proportion
+      // to the state's real meetings; the rest stays grey.
+      const officials =
+        !byMeetings && speakersOf(st) === 0 && (st?.public_against_meetings ?? 0) <= 0
+          ? officialBands(st, code ? meetingsBy.get(code) ?? 0 : 0, sorted.length)
+          : []
       const bandTotals: Partial<Record<Stance, number>> = {}
       for (const side of sides) {
         if (side) bandTotals[side] = (bandTotals[side] ?? 0) + 1
@@ -351,11 +368,11 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
         const side = sides[rank] ?? null
         const bandRank = side ? (seen[side] = (seen[side] ?? -1) + 1) : rank
         const bandCount = side ? (bandTotals[side] ?? sorted.length) : sorted.length
-        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount })
+        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null })
       })
     }
     return out
-  }, [grid, stanceBy])
+  }, [grid, stanceBy, meetingsBy, byMeetings])
   // Keyboard (#1146): one tab stop, the arrows move state to state west to east; each state shows its first box's card.
   const firstBox = useMemo(() => {
     const m = new Map<string, number>()
@@ -396,6 +413,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     if (!b.code) return BOX_COLORS.none
     if (b.side) return BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
+    if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : MEETINGS_ONLY
     return BOX_COLORS.none
   }
@@ -407,7 +425,14 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   // #1117: Jev's reading, only where it is served (public against at P >= 0.7; the refined disagreement rule).
   const leanStates = byMeetings ? [] : (stance ?? []).filter((s) => (s.public_against_meetings ?? 0) > 0 && speakersOf(s) === 0)
   const disagreeStates = (stance ?? []).filter((s) => hasDisagreement(s))
-  const hasLean = hasStance && (leanStates.length > 0 || disagreeStates.length > 0)
+  // #1136: states banded by what officials did (no speakers, no public-against reading, at least one action).
+  const officialStates = byMeetings
+    ? []
+    : (stance ?? []).filter(
+        (s) => speakersOf(s) === 0 && (s.public_against_meetings ?? 0) <= 0 && hasOfficialAction(s) && (meetings.get(s.state_code) ?? 0) > 0,
+      )
+  const hasOfficial = hasStance && !byMeetings && (stance ?? []).some((s) => hasOfficialAction(s))
+  const hasLean = hasStance && (leanStates.length > 0 || disagreeStates.length > 0 || hasOfficial)
   const tableStances = byMeetings ? STANCE_ORDER.filter((k) => k !== 'question') : STANCE_ORDER
 
   const shown = hover != null ? boxes[hover] : undefined
@@ -449,6 +474,9 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     (disagreeStates.length
       ? ` In ${plural(disagreeStates.length, 'state', 'states')} a reading of the meetings found officials sided against the public (see the data table): ${disagreeStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
+    (officialStates.length
+      ? ` In ${plural(officialStates.length, 'state', 'states')} where the public didn't comment, lighter tints show what officials did (approved a project, or denied, paused or tabled it): ${officialStates.map((s) => stateName(s.state_code)).join(', ')}.`
+      : '') +
     ' The data table below lists every state; its links open each state’s story.'
 
   // The desktop hover card (#1277): never over the map. On the home page it fills the slot in the text column under Start
@@ -468,6 +496,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
         item={quote.item}
         meeting={quote.meeting}
         stanceNote={quote.stanceNote ?? null}
+        relatedBills={quote.relatedBills ?? null}
         videoId={resolveVideoId(quote.videoId, quote.url)}
         startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
         url={quote.url}
@@ -730,6 +759,17 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
               ? `Broken down by ${plural(speakersTotal, 'speaker', 'speakers')} on record in ${plural(split.length, 'state', 'states')}; other states show meetings only.`
               : 'No speaker positions on record yet; states show meetings only.'}
           {hasLean || (byMeetings && split.length > 0) ? ' Each meeting is read by a classifier from its transcript; these are not counted speakers.' : ''}
+          {officialStates.length > 0 ? (
+            // #1136: not a legend entry (the legend keeps its four colours): the two lighter tints, explained here.
+            <span data-testid="official-action-note">
+              {' '}
+              {OFFICIAL_ACTION_NOTE_LABEL}, a lighter tint shows what officials did:{' '}
+              <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: OFFICIAL_COLORS.official_for, display: 'inline-block', verticalAlign: 'middle' }} /> approved
+              a project;{' '}
+              <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 2, background: OFFICIAL_COLORS.official_against, display: 'inline-block', verticalAlign: 'middle' }} /> denied,
+              paused or tabled it. Discussed with no action stays grey.
+            </span>
+          ) : null}
           {words ? `${split.length > 0 ? ` ${SPLIT_NOTE}` : ''} Grey: ${missingLegend(words).charAt(0).toLowerCase()}${missingLegend(words).slice(1)}.${words.forMeans ? ` ${words.forMeans}.` : ''}` : ''}
         </p>
         )}
@@ -754,6 +794,12 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
                     <>
                       {!byMeetings && <th scope="col" className="py-1 pr-2">Public mostly opposed (meetings)</th>}
                       <th scope="col" className="py-1 pr-2">Officials sided against the public (meetings)</th>
+                      {hasOfficial && (
+                        <>
+                          <th scope="col" className="py-1 pr-2">No public comment: officials approved (meetings)</th>
+                          <th scope="col" className="py-1 pr-2">No public comment: officials denied, paused or tabled (meetings)</th>
+                        </>
+                      )}
                     </>
                   )}
                 </tr>
@@ -778,6 +824,12 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
                       <>
                         {!byMeetings && <td className="py-1 pr-2">{fmt(r.st?.public_against_meetings ?? 0)}</td>}
                         <td className="py-1 pr-2">{fmt(r.st?.disagreement_meetings ?? 0)}</td>
+                        {hasOfficial && (
+                          <>
+                            <td className="py-1 pr-2">{fmt(r.st?.official_action_for_meetings ?? 0)}</td>
+                            <td className="py-1 pr-2">{fmt(r.st?.official_action_against_meetings ?? 0)}</td>
+                          </>
+                        )}
                       </>
                     )}
                   </tr>

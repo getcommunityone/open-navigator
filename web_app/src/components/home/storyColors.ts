@@ -1,5 +1,5 @@
 import { HOUSE_THEME } from '../../utils/houseTheme'
-import type { Stance } from '../../utils/boxSplit'
+import { splitBoxes, type Stance } from '../../utils/boxSplit'
 import { TOPIC_POSITIONS } from '../../utils/topicPositions'
 
 /** Box colours: the house theme's segment colours (no red/green pair), a grey for meetings without a stance, the empty tint. */
@@ -42,7 +42,7 @@ export const PUBLIC_AGAINST_LABEL = TOPIC_POSITIONS['data-centers']!.against
 export const DISAGREEMENT_LABEL = 'Officials sided against the public'
 
 /** Jev's two served meeting counts for an area (#1117); missing means 0. */
-export interface LeanCounts {
+export interface LeanCounts extends OfficialActionCounts {
   public_against_meetings?: number | null
   disagreement_meetings?: number | null
 }
@@ -60,6 +60,11 @@ export function leanLine(l: LeanCounts | null | undefined): string | null {
   const parts: string[] = []
   if (pa > 0) parts.push(`the public mostly opposed in ${m(pa)}`)
   if (dis > 0) parts.push(`officials sided against the public in ${m(dis)}`)
+  const of = count(l?.official_action_for_meetings)
+  const oa = count(l?.official_action_against_meetings)
+  // #1136: only where the public didn't comment (the mart sets official_action only there).
+  if (of > 0) parts.push(`where the public didn't comment, officials approved a project in ${m(of)}`)
+  if (oa > 0) parts.push(`${of > 0 ? '' : "where the public didn't comment, "}officials denied, paused or tabled it in ${m(oa)}`)
   if (!parts.length) return null
   const line = parts.join('; ')
   return `${line.charAt(0).toUpperCase()}${line.slice(1)}.`
@@ -72,3 +77,40 @@ export function leanFill(l: LeanCounts | null | undefined, fallback: string): st
 
 /** True when the area should carry the disagreement outline. */
 export const hasDisagreement = (l: LeanCounts | null | undefined) => count(l?.disagreement_meetings) > 0
+
+/**
+ * #1136: where the public didn't comment, what officials did with the data center item (Jev's reading of the outcome,
+ * `official_action_*_meetings`). Drawn as lighter tints still of Spoke for / Spoke against, so the legend keeps its four
+ * colours (#1111) and a note under the map explains them; lighter than the public-against tint.
+ */
+export interface OfficialActionCounts {
+  official_action_for_meetings?: number | null
+  official_action_against_meetings?: number | null
+}
+export type OfficialSide = 'official_against' | 'official_for'
+export const OFFICIAL_COLORS: Record<OfficialSide, string> = {
+  official_against: tint(BOX_COLORS.against, 0.7),
+  official_for: tint(BOX_COLORS.for, 0.6),
+}
+export const OFFICIAL_ACTION_NOTE_LABEL = 'Where the public didn’t comment'
+
+export const hasOfficialAction = (l: OfficialActionCounts | null | undefined) =>
+  count(l?.official_action_for_meetings) > 0 || count(l?.official_action_against_meetings) > 0
+
+/**
+ * #1136: an area's boxes (in band order) by what officials did, in proportion to its real meetings: against or paused,
+ * then approved, then the rest null (grey). Always `boxes` long; all null without an officials' action. Nothing is
+ * estimated: counts larger than the area's meetings just fill the area.
+ */
+export function officialBands(l: OfficialActionCounts | null | undefined, meetings: number, boxes: number): Array<OfficialSide | null> {
+  const oa = count(l?.official_action_against_meetings)
+  const of = count(l?.official_action_for_meetings)
+  if (oa + of === 0 || boxes <= 0) return new Array(Math.max(0, boxes)).fill(null)
+  const grey = Math.max(0, count(meetings) - oa - of)
+  const split = splitBoxes({ speakers_against: oa, speakers_for: of, speakers_question: 0, speakers_neutral: grey }, boxes)
+  const out: Array<OfficialSide | null> = []
+  for (let i = 0; i < split.against; i++) out.push('official_against')
+  for (let i = 0; i < split.for; i++) out.push('official_for')
+  while (out.length < boxes) out.push(null)
+  return out
+}

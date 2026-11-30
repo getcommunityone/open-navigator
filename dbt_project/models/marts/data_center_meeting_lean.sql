@@ -10,7 +10,30 @@
                                       (dc_outcome = 'approved' with P(project approved) < 0.3 doesn't count).
     "Mostly supported" and "mixed" public leans stay in public_lean for audit but are not flagged or served on maps
     (about 2 of 4 right in the hand checks).
+
+    #1136 adds two more:
+      excluded_no_item  Jev read no data center item in the meeting (dc_outcome = 'no_data_center_item': the keyword
+                        hit was IT equipment, a records "data center", a passing remark), the meeting carries no
+                        served public reading, AND the screen covered every matched passage of the meeting
+                        (passages_covered >= the meeting's passages in data_center_meeting_mention). #1145 found the
+                        screen read only the first chunk or so of each transcript, so "no item" from a partial read
+                        is not trusted: until the screen reports passages_covered (#1145), this is false for every
+                        row and no meeting leaves the maps.
+      official_action   Where the public didn't comment on a data center, what officials did with the item:
+                        'for'     approved, and Jev read it as a specific project (project_approved_p >= 0.3, the same
+                                  cut as the disagreement rule; approving rules is not "for the project");
+                        'against' a moratorium, a denial, or tabled/deferred (against or paused);
+                        'none'    anything else, including discussed with no action, and every meeting where the
+                                  public did comment (the public reading takes the map there) or that is excluded.
 */
+
+{#- #1145: passages_covered arrives with the passage-aware re-screen; until the staging model has it, nothing is
+    excluded. Checked at run time so this model builds before and after that column lands. -#}
+{%- set screen_cols = [] -%}
+{%- if execute -%}
+    {%- set screen_cols = adapter.get_columns_in_relation(ref('stg_jev__transcript_screen')) | map(attribute='name') | list -%}
+{%- endif -%}
+{%- set has_coverage = 'passages_covered' in screen_cols -%}
 
 with screen as (
     select *
@@ -25,6 +48,12 @@ meeting as (
     order by video_id, passage_index
 ),
 
+passages as (
+    select video_id, count(distinct passage_index) as passages_total
+    from {{ ref('data_center_meeting_mention') }}
+    group by video_id
+),
+
 joined as (
     select
         m.video_id,
@@ -37,11 +66,32 @@ joined as (
         s.dc_official_lean      as official_lean,
         s.dc_official_lean_p    as official_lean_p,
         s.dc_outcome,
+        s.dc_outcome_p,
         s.dc_project_approved_p as project_approved_p,
         s.question_version,
-        s.screened_at
+        s.screened_at,
+        {% if has_coverage -%}
+        coalesce(s.passages_covered, 0) >= coalesce(p.passages_total, 0) as all_passages_screened
+        {%- else -%}
+        false as all_passages_screened
+        {%- endif %}
     from meeting as m
     inner join screen as s on s.video_id = m.video_id
+    left join passages as p on p.video_id = m.video_id
+),
+
+flagged as (
+    select
+        joined.*,
+        coalesce(public_lean = 'mostly_opposed' and coalesce(public_lean_p, 0) >= 0.7, false) as is_public_against,
+        coalesce(
+            public_lean = 'mostly_opposed'
+            and official_lean = 'mostly_supportive'
+            and coalesce(dc_outcome, '') not in ('moratorium', 'denied')
+            and not (dc_outcome = 'approved' and coalesce(project_approved_p, 0) < 0.3),
+            false
+        ) as is_sided_against
+    from joined
 )
 
 select
@@ -55,14 +105,24 @@ select
     official_lean::text                 as official_lean,
     official_lean_p::numeric            as official_lean_p,
     dc_outcome::text                    as dc_outcome,
+    dc_outcome_p::numeric               as dc_outcome_p,
     project_approved_p::numeric         as project_approved_p,
-    (public_lean = 'mostly_opposed' and coalesce(public_lean_p, 0) >= 0.7)::boolean as public_against,
+    is_public_against::boolean          as public_against,
+    is_sided_against::boolean           as officials_sided_against_public,
     (
-        public_lean = 'mostly_opposed'
-        and official_lean = 'mostly_supportive'
-        and coalesce(dc_outcome, '') not in ('moratorium', 'denied')
-        and not (dc_outcome = 'approved' and coalesce(project_approved_p, 0) < 0.3)
-    )::boolean                          as officials_sided_against_public,
+        coalesce(dc_outcome = 'no_data_center_item', false)
+        and all_passages_screened
+        and not is_public_against
+        and not is_sided_against
+    )::boolean                          as excluded_no_item,
+    (
+        case
+            when public_lean is distinct from 'no_public_comment_on_data_center' then 'none'
+            when dc_outcome = 'approved' and coalesce(project_approved_p, 0) >= 0.3 then 'for'
+            when dc_outcome in ('moratorium', 'denied', 'tabled_or_deferred') then 'against'
+            else 'none'
+        end
+    )::text                             as official_action,
     question_version::text              as question_version,
     screened_at::timestamptz            as screened_at
-from joined
+from flagged
