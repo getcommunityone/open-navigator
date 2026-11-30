@@ -26,10 +26,7 @@ export function useStoryBoxTransition(
       const panel = root.querySelector<HTMLElement>(`[data-panel="${active}"]`)
       if (!panel) return
       const boxes = captureDomBoxes(panel)
-      if (boxes.length > 0) {
-        byScreen.current.set(active, boxes)
-        flight.rememberBoxes(boxes)
-      }
+      byScreen.current.set(active, boxes)
     }
     // One snapshot, once the screen is quiet and the browser is idle: a flight measures the live boxes itself, this is the
     // fallback for a screen that has none by then (#1411: two measures of every box per Next were a long task each).
@@ -50,13 +47,12 @@ export function useStoryBoxTransition(
   useEffect(() => {
     const prev = prevActive.current
     prevActive.current = active
-    if (prev == null || prev === active) return
+    if (reduced || prev == null || prev === active) return
     const root = rootRef.current
     if (!root) return
     const prevPanel = root.querySelector<HTMLElement>(`[data-panel="${prev}"]`)
     const livePrev = prevPanel ? captureDomBoxes(prevPanel) : []
-    const fromBoxes = livePrev.length > 0 ? livePrev : (byScreen.current.get(prev) ?? flight.getLastBoxes())
-    if (!fromBoxes.length) return
+    const fromBoxes = livePrev.length > 0 ? livePrev : (byScreen.current.get(prev) ?? [])
     flight.launch({
       boxes: fromBoxes,
       targetSelector: `.stance-story [data-panel="${active}"]`,

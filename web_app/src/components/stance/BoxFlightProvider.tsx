@@ -2,7 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import usePrefersReducedMotion from '../../hooks/usePrefersReducedMotion'
 import {
   captureDomBoxes,
-  easeOutCubicSafe,
+  eligibleFlightTiles,
   planCrossFlight,
   retargetPlan,
   sampleCrossFlight,
@@ -36,10 +36,6 @@ export interface BoxFlightApi {
   /** Start a cross-page or cross-screen particle flight toward `targetSelector`. */
   launch: (opts: LaunchFlightOptions) => void
   cancel: () => void
-  /** Save a clean snapshot of visible boxes before a scroll/navigation hides or moves them. */
-  rememberBoxes: (boxes: ParticleBox[]) => void
-  /** Last remembered snapshot (or empty). */
-  getLastBoxes: () => ParticleBox[]
   /** True while a flight is waiting for its target or animating across the viewport. */
   isFlying: boolean
 }
@@ -47,8 +43,6 @@ export interface BoxFlightApi {
 const NOOP_API: BoxFlightApi = {
   launch: () => {},
   cancel: () => {},
-  rememberBoxes: () => {},
-  getLastBoxes: () => [],
   isFlying: false,
 }
 
@@ -56,6 +50,11 @@ const BoxFlightContext = createContext<BoxFlightApi>(NOOP_API)
 
 export function useBoxFlight(): BoxFlightApi {
   return useContext(BoxFlightContext)
+}
+
+function dividerBottom(): number {
+  const top = document.querySelector('.stance-story .stance-top')
+  return top ? Math.max(0, top.getBoundingClientRect().bottom) : 0
 }
 
 const WAIT_TARGET_MS = 5000
@@ -132,20 +131,14 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [job, setJob] = useState<FlightJob | null>(null)
   const seqRef = useRef(1)
-  const lastBoxesRef = useRef<ParticleBox[]>([])
-
-  const rememberBoxes = useCallback((boxes: ParticleBox[]) => {
-    if (boxes.length > 0) lastBoxesRef.current = boxes
-  }, [])
-
-  const getLastBoxes = useCallback(() => lastBoxesRef.current, [])
-
   const launch = useCallback(
     (opts: LaunchFlightOptions) => {
       if (typeof document === 'undefined') return
-      const from = opts.boxes && opts.boxes.length > 0 ? opts.boxes : captureDomBoxes(opts.source ?? null)
-      if (!from.length) return
-      lastBoxesRef.current = from
+      const from = eligibleFlightTiles(opts.boxes ?? captureDomBoxes(opts.source ?? null), dividerBottom())
+      if (!from.length) {
+        setJob(null)
+        return
+      }
       setJob({
         id: seqRef.current++,
         from,
@@ -215,6 +208,22 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
     ) => {
       if (!ctx) return
       syncSize()
+      const top = dividerBottom()
+      const width = window.innerWidth
+      const height = window.innerHeight
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, top, width, Math.max(0, height - top))
+      ctx.clip()
+      const active = hiddenTarget?.closest('[data-panel]') ?? resolveTarget(job.targetSelector)?.closest('[data-panel]')
+      active?.querySelectorAll('.stance-head, .stance-card').forEach((copy) => {
+        const rect = copy.getBoundingClientRect()
+        if (!rect.width || !rect.height) return
+        ctx.beginPath()
+        ctx.rect(0, 0, width, height)
+        ctx.rect(rect.left, rect.top, rect.width, rect.height)
+        ctx.clip('evenodd')
+      })
       for (let i = frames.length - 1; i >= 0; i--) {
         const f = frames[i]!
         const o = f.opacity * alpha
@@ -232,7 +241,7 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
         drawRoundedBox(ctx, -f.w / 2, -f.h / 2, f.w, f.h, f.rx)
         ctx.restore()
       }
-      ctx.globalAlpha = 1
+      ctx.restore()
     }
 
     const finish = () => {
@@ -282,9 +291,7 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
         }
         const target = resolveTarget(job.targetSelector)
         const count = target ? target.querySelectorAll('[data-box]').length : 0
-        // The target is on screen but has no boxes to land on (a screen of text, a list): there is nothing to fly to, so the
-        // held boxes are let go at once, not left drawn over the new screen for the rest of the wait (#1415).
-        // A map that is still on its skeleton has no boxes yet, and will. A screen of text does not (#1415).
+        // Give a loading chart time to mount its tiles before counting them.
         const stillLoading = !!target?.querySelector('.map-skeleton')
         if (target && count === 0 && !stillLoading && now - t0 > TARGET_EMPTY_MS) {
           finish()
@@ -302,8 +309,12 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
           settled = now - stableSince >= SETTLE_MS
           if (!settled && now - t0 > SETTLE_GIVE_UP_MS) settled = true
         }
-        const to = settled && target ? captureDomBoxes(target, MAX_PARTICLES, true) : []
-        if (target && to.length > 0) {
+        const to = settled && target ? eligibleFlightTiles(captureDomBoxes(target, MAX_PARTICLES, true), dividerBottom()) : []
+        if (settled && !to.length && !stillLoading) {
+          finish()
+          return
+        }
+        if (target && to.length) {
           hiddenTarget = target
           target.setAttribute('data-box-flight-hide', '1')
           if (job.reduced) {
@@ -318,26 +329,6 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
           const plannedAt = performance.now()
           startedAt = job.focusGroup ? plannedAt - Math.min(plan.lift, Math.max(0, plannedAt - t0)) : plannedAt
         } else {
-          // Hold the starting boxes (a gentle lift only when one group is in focus) while the next screen settles.
-          const holdP = easeOutCubicSafe((now - t0) / 140)
-          const focus = job.focusGroup
-          const hasFocusMatch = Boolean(focus && job.from.some((b) => b.group === focus))
-          renderFrames(
-            job.from.map((b) => {
-              const isFocus = hasFocusMatch && b.group === focus
-              const liftScale = isFocus ? 1 + 0.18 * holdP : 1
-              return {
-                x: b.x,
-                y: b.y - (isFocus ? 4 * holdP : 0),
-                w: b.w * liftScale,
-                h: b.h * liftScale,
-                rx: (b.rx ?? Math.min(b.w, b.h) * 0.14) * liftScale,
-                color: b.color,
-                opacity: (b.opacity ?? 1) * (focus && hasFocusMatch && !isFocus ? 1 - 0.55 * holdP : 1),
-                lifted: isFocus ? holdP : 0,
-              }
-            }),
-          )
           raf = requestAnimationFrame(tick)
           return
         }
@@ -401,13 +392,11 @@ export function BoxFlightProvider({ children }: { children: ReactNode }) {
     () => ({
       launch,
       cancel,
-      rememberBoxes,
-      getLastBoxes,
       get isFlying() {
         return flyingRef.current
       },
     }),
-    [launch, cancel, rememberBoxes, getLastBoxes],
+    [launch, cancel],
   )
 
   return (

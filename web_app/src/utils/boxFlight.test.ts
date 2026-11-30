@@ -3,6 +3,7 @@ import {
   MAX_PARTICLES,
   cubicBezier,
   easeFlight,
+  eligibleFlightTiles,
   retargetPlan,
   planCrossFlight,
   sampleBoxes,
@@ -21,6 +22,13 @@ const pbox = (x: number, y: number, color = '#0f766e', group?: string, w = 10): 
 })
 
 describe('boxFlight (#1400)', () => {
+  it('requires five tiles fully below the divider', () => {
+    const visible = Array.from({ length: 5 }, (_, i) => pbox(20 + i * 10, 105))
+    const overlap = pbox(20, 104)
+    expect(eligibleFlightTiles([...visible.slice(0, 4), overlap], 100)).toEqual([])
+    expect(eligibleFlightTiles([...visible, overlap], 100)).toEqual(visible)
+  })
+
   it('downsamples deterministically when exceeding maxParticles', () => {
     const many = Array.from({ length: 600 }, (_, i) => pbox(i, i))
     const sampled = sampleBoxes(many, 360)

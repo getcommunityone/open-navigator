@@ -1,6 +1,7 @@
 export {
   MAX_PARTICLES,
   captureDomBoxes,
+  eligibleFlightTiles,
   planCrossFlight,
   retargetPlan,
   LANDING_FADE_MS,

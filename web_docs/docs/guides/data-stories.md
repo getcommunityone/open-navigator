@@ -1005,3 +1005,8 @@ Owner report: clicking Tallahassee on the home Florida map left the story's map 
 - Same measurement after the change: the map drew at 2.9–3.4 s, with no town-scoped story requests. Most of the remaining time is rendering the story's screens in dev mode.
 
 Topic stories also wait for the effective state or national scope before fetching their screens ([#1578](https://github.com/getcommunityone/open-navigator/issues/1578)). The first load shows a map placeholder. A later place change keeps the current story visible until the new scope is resolved. Clicking a county or town on the home topic map starts the state scope lookup during the zoom.
+
+
+## Story tile flight boundaries
+
+Story tile flights run when both screens have at least five visible tiles below the black header divider. The straight-line flight starts once the destination tiles are ready. The canvas stays below the divider and clips around the active screen’s heading and lead text so they remain readable.
