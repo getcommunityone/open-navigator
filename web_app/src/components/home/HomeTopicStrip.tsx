@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { Bike, Camera, ChevronLeft, ChevronRight, Crosshair, Droplets, HandHeart, House, MessagesSquare, Server, ShieldCheck, Volleyball, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Bike, Camera, ChevronLeft, ChevronRight, Crosshair, Droplets, Flame, HandHeart, HeartHandshake, House, KeyRound, MessagesSquare, Pill, School, Server, ShieldCheck, Siren, TrafficCone, Users, Volleyball, type LucideIcon } from 'lucide-react'
 import { useQueries } from '@tanstack/react-query'
 import TopicCompaniesPanel from './TopicCompaniesPanel'
 import { fetchTopicCaptionFacts } from '../../api/topics'
@@ -25,6 +25,16 @@ const LOOK: Record<string, { Icon: LucideIcon; tint: string; ink: string }> = {
   fluoride: { Icon: Droplets, tint: '#e0f2fe', ink: '#0369a1' },
   nonprofit: { Icon: HandHeart, tint: '#fce7f3', ink: '#be185d' },
   insurance: { Icon: ShieldCheck, tint: '#e0f2fe', ink: '#0369a1' },
+  // Crime and safety (#1128): tiles that appear once the topic has meetings (utils/homeTopicTiles LIVE_TOPIC_DECOR).
+  'topic-violent-crime': { Icon: Siren, tint: '#fee2e2', ink: '#991b1b' },
+  'topic-theft-and-break-ins': { Icon: KeyRound, tint: '#fef3c7', ink: '#b45309' },
+  'topic-drugs-and-overdoses': { Icon: Pill, tint: '#f3e8ff', ink: '#7e22ce' },
+  'topic-traffic-safety': { Icon: TrafficCone, tint: '#ffedd5', ink: '#c2410c' },
+  'topic-police-staffing': { Icon: BadgeCheck, tint: '#dbeafe', ink: '#1e40af' },
+  'topic-youth-crime': { Icon: Users, tint: '#e0e7ff', ink: '#4338ca' },
+  'topic-domestic-violence': { Icon: HeartHandshake, tint: '#fce7f3', ink: '#9d174d' },
+  'topic-school-safety': { Icon: School, tint: '#e0f2fe', ink: '#075985' },
+  'topic-fire-and-ems': { Icon: Flame, tint: '#ffe4e6', ink: '#be123c' },
 }
 const PLAIN_LOOK = { Icon: MessagesSquare, tint: '#f5f5f4', ink: '#44403c' }
 
