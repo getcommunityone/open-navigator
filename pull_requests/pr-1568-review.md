@@ -3,57 +3,67 @@ pr: 1568
 branch: fix/1566-no-header-hamburger
 title: "fix(web): drop the header hamburger; links on the right and place toggle on phones"
 author: jcbowyer
-reviewed_at: 2026-11-30
-reviewer: github-actions
-head_sha: 053f275b17a59800dfffb512241bd20d32eb26c1
+reviewed_at: 2026-11-29
+reviewer: frontend-specialist subagent (read-only) and coordinator
 verdict: approve
 ---
 
 # PR Review: fix(web): drop the header hamburger; links on the right and place toggle on phones
 
 ## Summary
-
-Automated review (#648) for PR #1568 on `fix/1566-no-header-hamburger`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The owner asked for no hamburger at any width. This PR removes the ☰ menu. Data Stories and How It Works stay on the right at every width, and below 1024px the Local/National toggle (which used to be hidden) takes its own row. The header publishes its real height as `--site-header-h`, so the home page's in-page jumps land below the taller phone header. The read-only reviewer found no Critical issues. It found one Important regression: the story sound switch had lived only in the phone menu. That is fixed in `1a36188b`, which moves the switch into the account dropdown on story pages. Verdict: approve.
 
 ## Scope of Change
-
-- `web_app/e2e/home-link.check.mjs`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/components/home/HomeDataStories.tsx`
-- `web_app/src/pages/HomeV9.tsx`
-- `web_docs/docs/development/site-header-ground-news.md`
-- `web_docs/docs/development/site-look-and-navigation.md`
-- `web_docs/docs/guides/data-stories.md`
-- `web_docs/docs/guides/site-navigation.md`
+- Files changed: 8 (about +130 / -320)
+- Areas touched: web_app, web_docs
+- Commits:
+  - `053f275b` fix(web): drop the header hamburger; links on the right and place toggle on phones
+  - `665db5d5` docs(pr-1568): auto-write rubric review
+  - `1a36188b` fix(web): story sound switch in the account dropdown; drop dead menu code
+- Range reviewed: `origin/main..HEAD`
 
 ## CI Status
-
-See the PR checks on `053f275b17a5`.
+| Check | Status |
+|---|---|
+| Required checks | Read on the head commit before merge |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- **Secrets:** clean.
+- **Fabricated data:** clean.
+- **Personal data:** clean.
+- **Destructive changes:** clean.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Removes about 300 lines of phone-menu code: the panel, the focus trap, the scroll lock and their styles.
+- The scope label and URL logic are unchanged (`HeaderPlaceScope`). Only the CSS placement moved, so the Scope Label rule holds.
+- The scroll offsets now follow the header's measured height instead of fixed pixel values.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
 
 ### 🟡 Should fix (Important)
+- **Fixed:** story sound lost its phone control. Verified: the only other place to change it is Settings, which the signed-out dropdown doesn't link to. Fix: on stories, the account dropdown now has a `role="switch"` "Story sound" item, at every width, signed in or out. There's an e2e assertion for it at 360, 412 and 1440px.
+- **Not a regression:** Docs and Data explorer for signed-out phone users. The phone menu on `main` didn't offer them to signed-out users either; it showed only Chat & Contact and the sign-in providers.
 
-None from automated heuristics.
+### 🔵 Nits / suggestions (Minor)
+- **Fixed:** removed the dead `itemClass` path in `accountLinks`, and renamed `MENU_BREAKPOINT` to `PLACE_ROW_BREAKPOINT`.
 
-### 🔵 Nit (Minor)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | ✅ | #1566 has all four parts; branch and `Closes #1566` |
+| Conventional Commits | ✅ | |
+| No fabricated data | ✅ | |
+| Scope label matches filter | ✅ | The toggle shows at every width; its logic is unchanged |
+| Docs | ✅ | `guides/site-navigation.md` and three related pages; docs build passes |
+| Tests | ✅ | e2e asserts no hamburger, the links and toggle on screen, and the sound switch |
 
-None from automated heuristics.
+## Test Coverage
+- `npx tsc --noEmit` and `eslint` on the changed files: clean.
+- `npm run build` and the `web_docs` build: pass.
+- `node e2e/phone-place-header.check.mjs`: all pass, including a 320px phone.
+- `node e2e/home-link.check.mjs`: every assertion this PR touches passes at 360, 412 and 1440px. One check fails at 360px, the selected-topic scroll. It fails the same way on unchanged `main`, so it's logged as #1567 and isn't from this PR.
 
 ## Verdict
-
-**approve**
+approve
