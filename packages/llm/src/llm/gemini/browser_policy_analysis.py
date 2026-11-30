@@ -836,7 +836,7 @@ Populate `meeting.media_sources[]` from this block exactly — do not invent URL
 | event_date | {event_date} |
 {local_note}
 {jurisdiction_line}
-**Task:** {task_line or "Apply the policy analysis instructions below to this recording."} If you cannot access the video directly, state that limitation in JSON under a top-level `"_error"` field with a short explanation.
+**Task:** {task_line or "Apply the policy analysis instructions below to this recording."} If you cannot access the video directly, state that limitation in JSON under a top-level `"_note"` field with a short explanation. Set the top-level boolean `"_not_a_meeting": true` only when the recording is clearly not a governance meeting. Explain that verdict in `"_error"`. A meeting with zero extractable items is still a meeting.
 
 ---
 """.strip()

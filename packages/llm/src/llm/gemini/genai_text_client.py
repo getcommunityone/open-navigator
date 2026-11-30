@@ -5,7 +5,6 @@ Text-only Google AI Studio calls (``google-genai``) with quota retry.
 from __future__ import annotations
 
 import concurrent.futures
-import json
 import os
 import re
 import threading
@@ -1115,6 +1114,37 @@ def _anthropic_api_key() -> str:
     return key
 
 
+_TRANSPORT_ERROR_NAMES = frozenset(
+    {
+        "TransportError",
+        "NetworkError",
+        "ProtocolError",
+        "RemoteProtocolError",
+        "LocalProtocolError",
+        "ReadError",
+        "WriteError",
+        "ConnectError",
+        "CloseError",
+        "TimeoutException",
+        "ReadTimeout",
+        "WriteTimeout",
+        "ConnectTimeout",
+        "PoolTimeout",
+    }
+)
+
+
+def is_transient_transport_error(exc: BaseException) -> bool:
+    """True for a connection dropped or timed out at the transport layer (httpx, httpcore, h11, or a
+    vendored copy such as the ``httpx2`` the Anthropic SDK ships). Matched by class name and module so
+    it does not depend on which copy raised it; a retry can fix these (#1574)."""
+    for cls in type(exc).__mro__:
+        mod = (getattr(cls, "__module__", "") or "").split(".")[0]
+        if cls.__name__ in _TRANSPORT_ERROR_NAMES and mod.startswith(("httpx", "httpcore", "h11")):
+            return True
+    return False
+
+
 def _claude_retry_delay(exc: BaseException, attempt: int) -> float:
     """Seconds to wait before retry ``attempt + 1``: the server's ``retry-after`` if it sent one,
     else 2s doubling; never more than 60s."""
@@ -1138,8 +1168,8 @@ def _call_claude_text(
     Builds on :func:`llm.claude.text_client.call_claude_analysis` (streaming, prompt caching,
     effort, the long-prompt guard). ``temperature`` is not taken: current Claude models reject it.
     At most 3 attempts; the SDK's own retries are turned off so the waits are not multiplied.
-    Rate limits (honouring ``retry-after``), 5xx and connection errors are retried; 4xx, a refusal,
-    a truncated answer and a too-long prompt are not.
+    Rate limits (honouring ``retry-after``), 5xx, connection errors and a connection dropped
+    mid-stream are retried; 4xx, a refusal, a truncated answer and a too-long prompt are not.
     """
     import anthropic
 
@@ -1185,7 +1215,14 @@ def _call_claude_text(
                 _failed(exc, attempt + 1)
                 raise RuntimeError(f"Claude call failed for {model}: {exc}") from exc
             last_exc = exc
-        except BaseException as exc:  # too long, refusal, truncated, empty, count failure
+        except Exception as exc:
+            # A drop mid-stream ("peer closed connection without sending complete message body")
+            # surfaces as the SDK's own httpx RemoteProtocolError, not APIConnectionError (#1574).
+            if not is_transient_transport_error(exc):
+                _failed(exc, attempt + 1)  # too long, refusal, truncated, empty, count failure
+                raise
+            last_exc = exc
+        except BaseException as exc:
             _failed(exc, attempt + 1)
             raise
         if attempt < max_attempts - 1:
@@ -1467,25 +1504,17 @@ def call_gemini_text(
 
 
 def extract_json_from_model_text(text: str) -> Optional[dict[str, Any]]:
-    """Best-effort JSON object from fenced or bare model output."""
-    raw = text.strip()
-    fence = re.search(r"```(?:json)?\s*(\{.*\})\s*```", raw, re.DOTALL | re.IGNORECASE)
-    if fence:
-        raw = fence.group(1).strip()
-    start = raw.find("{")
-    if start < 0:
+    """Best-effort JSON object from fenced or bare model output.
+
+    Reads an unclosed fence, braces inside strings, a top-level list (its first object) and small
+    slips such as a trailing comma (``llm.gemini.part1_outcome.parse_model_json``, #1574). A reply
+    cut off mid-object returns ``None``: a partial object is not passed off as a whole one."""
+    from llm.gemini.part1_outcome import parse_model_json
+
+    reply = parse_model_json(text or "")
+    if reply.truncated:
         return None
-    depth = 0
-    for i in range(start, len(raw)):
-        if raw[i] == "{":
-            depth += 1
-        elif raw[i] == "}":
-            depth -= 1
-            if depth == 0:
-                try:
-                    obj = json.loads(raw[start : i + 1])
-                    if isinstance(obj, dict):
-                        return obj
-                except json.JSONDecodeError:
-                    return None
-    return None
+    obj = reply.obj
+    if isinstance(obj, list):
+        obj = next((o for o in obj if isinstance(o, dict)), None)
+    return obj if isinstance(obj, dict) else None

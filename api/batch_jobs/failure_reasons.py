@@ -193,6 +193,7 @@ def build_groups(rows: Iterable[Tuple[Any, ...]]) -> List[Dict[str, Any]]:
                 "label": label,
                 "advice": advice,
                 "retryable": key in RETRYABLE_GROUPS,
+                "retry_how": "caption_retry" if key in RETRYABLE_GROUPS else "",
                 "count": sum(i["count"] for i in items),
                 "reasons": items,
             }
@@ -237,9 +238,10 @@ def failure_reasons(
 ) -> Dict[str, Any]:
     """Failed videos for a stage and scope, grouped by reason. Empty groups when none failed.
 
-    Caption stages (``STAGES``) are grouped by cause and may be retried. The analysis and report stages (#1553) read their own
-    error column and come back as one group per stage: their messages are model and parser errors, not caption causes, and a
-    retry there is a billed re-run, so it is never offered from this page."""
+    Caption stages (``STAGES``) are grouped by cause and may be retried. The analysis stages are grouped by
+    ``llm.gemini.part1_outcome.classify_analysis_error`` (#1574) with an accurate ``retryable`` flag; ``retry_how`` says how
+    (a billed re-run, or a free restamp from the saved file, both from the CLI — never from this page). The report stages
+    (#1553) come back as one group per stage."""
     col = STAGE_ERROR_COLUMN[stage]
     where = _where_for(col)
     norm = _norm_sql_for(col)
@@ -280,7 +282,12 @@ def failure_reasons(
     shown = sum(r[1] for r in rows)
     if truncated and total > shown:
         rows.append((f"(+{total - shown} more rows in rarer messages)", total - shown, ""))
-    groups = build_groups(rows) if stage in STAGES else _stage_group(stage, rows)
+    if stage in STAGES:
+        groups = build_groups(rows)
+    elif stage in ANALYSIS_STAGES:
+        groups = build_analysis_groups(rows)
+    else:
+        groups = _stage_group(stage, rows)
     base.update(total=total, truncated=truncated, groups=groups)
     return base
 
@@ -294,7 +301,7 @@ _STAGE_GROUP_LABEL: dict[str, str] = {
 
 
 def _stage_group(stage: str, rows: list[tuple[Any, ...]]) -> list[dict[str, Any]]:
-    """One group holding every reason of an analysis or report stage (#1553), biggest first. Never retryable here."""
+    """One group holding every reason of a report stage (#1553), biggest first. Never retryable here."""
     items = [
         {
             "reason": r[0],
@@ -314,10 +321,93 @@ def _stage_group(stage: str, rows: list[tuple[Any, ...]]) -> list[dict[str, Any]
             "label": _STAGE_GROUP_LABEL.get(stage, stage),
             "advice": STAGE_WHERE_TO_LOOK.get(stage, ""),
             "retryable": False,
+            "retry_how": "",
             "count": sum(i["count"] for i in items),
             "reasons": items,
         }
     ]
+
+
+# --- #1574: analysis stages grouped by reason ------------------------------------------------------
+ANALYSIS_STAGES = ("analyses_light", "analyses_full")
+# fix (part1_outcome) -> how the failure page says it can be retried. Neither runs from the page.
+_RETRY_HOW = {"rerun": "rerun_cli", "restamp": "restamp_cli", "none": ""}
+
+
+def _analysis_meta(key: str) -> tuple[str, str, bool, str]:
+    from llm.gemini.part1_outcome import ANALYSIS_GROUP_META
+
+    label, advice, fix = ANALYSIS_GROUP_META.get(key, ANALYSIS_GROUP_META["other"])
+    return label, advice, fix != "none", _RETRY_HOW[fix]
+
+
+def classify_stage_reason(stage: str, text: str | None) -> str:
+    """Group key for one stored error of ``stage``: caption causes, analysis reasons, or the stage itself."""
+    if stage in STAGES:
+        return classify_reason(text)
+    if stage in ANALYSIS_STAGES:
+        from llm.gemini.part1_outcome import classify_analysis_error
+
+        return classify_analysis_error(text)
+    return stage
+
+
+def stage_group_meta(stage: str, key: str) -> tuple[str, str, bool, str]:
+    """``(label, advice, retryable, retry_how)`` for one group of ``stage``."""
+    if stage in STAGES:
+        label, advice = _META[key]
+        retryable = key in RETRYABLE_GROUPS
+        return label, advice, retryable, "caption_retry" if retryable else ""
+    if stage in ANALYSIS_STAGES:
+        return _analysis_meta(key)
+    return _STAGE_GROUP_LABEL.get(stage, stage), STAGE_WHERE_TO_LOOK.get(stage, ""), False, ""
+
+
+def stage_group_keys(stage: str) -> tuple[str, ...]:
+    if stage in STAGES:
+        return tuple(_META)
+    if stage in ANALYSIS_STAGES:
+        from llm.gemini.part1_outcome import ANALYSIS_GROUP_META
+
+        return tuple(ANALYSIS_GROUP_META)
+    return (stage,)
+
+
+def build_analysis_groups(rows: Iterable[tuple[Any, ...]]) -> list[dict[str, Any]]:
+    """Like ``build_groups`` for an analysis stage: one group per ``classify_analysis_error`` key, biggest first.
+
+    Every input row lands in exactly one group, so the group counts sum to the input total."""
+    buckets: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        reason, count, example = row[0], row[1], row[2]
+        example_video_id = (row[3] if len(row) > 3 else None) or None
+        key = classify_stage_reason("analyses_light", example or reason)
+        buckets.setdefault(key, []).append(
+            {
+                "reason": reason,
+                "reason_id": reason_id(reason),
+                "count": int(count),
+                "example": example or reason,
+                "example_video_id": example_video_id,
+            }
+        )
+    out: list[dict[str, Any]] = []
+    for key, items in buckets.items():
+        items.sort(key=lambda r: r["count"], reverse=True)
+        label, advice, retryable, how = _analysis_meta(key)
+        out.append(
+            {
+                "key": key,
+                "label": label,
+                "advice": advice,
+                "retryable": retryable,
+                "retry_how": how,
+                "count": sum(i["count"] for i in items),
+                "reasons": items,
+            }
+        )
+    out.sort(key=lambda g: g["count"], reverse=True)
+    return out
 
 
 def failure_rows(
@@ -458,7 +548,7 @@ def failure_grid(
         raise ValueError(f"unknown stage {stage!r}")
     if sort not in _SORT_SQL:
         raise ValueError(f"unknown sort {sort!r}")
-    if group is not None and group != "" and group not in _META:
+    if group is not None and group != "" and group not in stage_group_keys(stage):
         raise ValueError(f"unknown group {group!r}")
     desc = str(direction).lower() != "asc"
     jids, states, st = _scope_params(cohort, state, conn)
@@ -498,7 +588,7 @@ def failure_grid(
                 f"SELECT {norm} AS reason FROM bronze.bronze_event_youtube y "
                 f"WHERE y.{col} IS NOT NULL GROUP BY 1 LIMIT 5000"
             )
-            ids = [reason_id(r[0] or "") for r in cur.fetchall() if classify_reason(r[0]) == group]
+            ids = [reason_id(r[0] or "") for r in cur.fetchall() if classify_stage_reason(stage, r[0]) == group]
             if not ids:
                 return out
             where += f" AND md5({norm}) = ANY(%(gids)s)"
@@ -521,8 +611,8 @@ def failure_grid(
         fetched = cur.fetchall()
     rows = []
     for r in fetched:
-        key = classify_reason(r[9])
-        label, advice = _META[key]
+        key = classify_stage_reason(stage, r[9])
+        label, advice, retryable, how = stage_group_meta(stage, key)
         rows.append(
             {
                 "video_id": r[0] or "",
@@ -538,7 +628,8 @@ def failure_grid(
                 "group": key,
                 "group_label": label,
                 "advice": advice,
-                "retryable": key in RETRYABLE_GROUPS,
+                "retryable": retryable,
+                "retry_how": how,
                 "last_updated": _iso(r[10]),
                 "event_id": "" if r[11] is None else str(r[11]),  # bigint in the warehouse (#1556)
             }

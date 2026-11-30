@@ -1673,6 +1673,9 @@ class FailureReasonGroup(BaseModel):
     label: str
     advice: str
     retryable: bool = False
+    # How (#1574): caption_retry (the Retry button), rerun_cli (a billed re-run, re-queued from the CLI),
+    # restamp_cli (fixed in code; a free restamp from the saved file), or "" when nothing can be retried.
+    retry_how: str = ""
     count: int
     reasons: List[FailureReasonItem] = Field(default_factory=list)
 
@@ -1797,6 +1800,7 @@ class FailureGridRow(BaseModel):
     group_label: str = ""
     advice: str = ""
     retryable: bool = False
+    retry_how: str = ""
     last_updated: str = ""
     event_id: str = ""
 

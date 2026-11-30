@@ -337,7 +337,8 @@ def resolve_event_id_for_video(database_url_str: str, video_id: str) -> Optional
                 (video_id.strip(),),
             )
             row = cur.fetchone()
-            return int(row[0]) if row else None
+            # event_id is NULL until the video is promoted to an event; that is "no event", not a crash (#1562).
+            return int(row[0]) if row and row[0] is not None else None
     finally:
         conn.close()
 
