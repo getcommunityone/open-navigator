@@ -87,3 +87,21 @@ The red failed badge on the Analysis light, Reports light, Analysis full and Rep
 - The caption stages keep their cause groups (bot block, rate limit, no captions and so on). The analysis and report stages come back as **one group per stage**, listing every distinct message with its count, an example and an example video. Their messages are model and parser errors, so the caption causes don't apply.
 - **Retry stays caption-only.** `POST /api/batch-jobs/failures/retry` refuses the analysis and report stages with a 422, and their groups are never `retryable`. Re-running an analysis is a billed Gemini call and needs the owner's yes (AGENTS.md, "GPU and paid compute").
 - Tests: `tests/test_failure_reasons_1553.py`.
+
+## A report error means a report was tried and failed ([#1570](https://github.com/getcommunityone/open-navigator/issues/1570))
+
+Reports light showed ~11k failed videos, and almost none were report failures. The transcript-policy pipeline
+(`packages/llm/src/llm/gemini/meeting_transcript_policy.py`) stamped two messages for reports it never tried:
+
+- `No Part 2 report markdown produced (Part 1 JSON-only run)`: a Part 1-only run (no `--run-part-2`) asks for no
+  report. The stamp also left out the tier, so full-tier runs wrote into the light column.
+- `Skipped Part 2 — Part 1 JSON invalid`: the analysis failed, and the analysis error column already records it.
+
+Now a report stamp is written only for a report that was attempted: a success (on the run's own tier) or a real
+failure (model, network, rate limit, billing). A video whose analysis succeeded but has no report yet is pending,
+not failed. A video whose analysis failed shows under Analysis errors only.
+
+The old rows were cleared with `python -m llm.gemini.clear_report_error_noise --apply` (dry run without
+`--apply`). It sets `policy_report_error` / `policy_report_full_error` to `NULL` only where the value is exactly one
+of those two messages. On 2026-11-29 it cleared 10,963 light and 5,177 full rows; Reports light went from 11,100 to
+137, all real provider errors. Tests: `packages/llm/tests/test_report_event_noise.py`.
