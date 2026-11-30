@@ -3,52 +3,42 @@ pr: 1584
 branch: fix/1572-skip-report-placeholders
 title: "fix(llm): skip report placeholders when backfilling timestamps"
 author: jcbowyer
-reviewed_at: 2026-11-30
-reviewer: github-actions
-head_sha: e23b464d97d9a77c7041fc3cf3f14666f1a3bb3f
+reviewed_at: 2026-11-29
+reviewer: Codex and LLM package reviewer
 verdict: approve
 ---
 
-# PR Review: fix(llm): skip report placeholders when backfilling timestamps
+# PR Review: Report placeholder stamps
 
 ## Summary
 
-Automated review (#648) for PR #1584 on `fix/1572-skip-report-placeholders`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The report backfill verifies that a file contains a report before using its timestamp. Analysis timestamps still come from the analysis files. An older completed report remains eligible when the newest candidate is a placeholder.
 
 ## Scope of Change
 
-- `packages/llm/src/llm/gemini/backfill_policy_event_stamps.py`
-- `packages/llm/tests/test_backfill_policy_event_stamps.py`
-- `web_docs/docs/development/batch-failure-reasons.md`
+Three files added or changed for the collector, tests and batch failure guide. The review covers the issue branch against main.
 
 ## CI Status
 
-See the PR checks on `e23b464d97d9`.
+Required checks must pass on the final head before merge.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Scans
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+Secrets, fabricated served data, personal data and destructive changes are clean. Backfill collection only reads cache files.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+No blocking findings. The existing monotonic SQL update remains in place.
 
-None.
+## Repo-Rule Compliance
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first and branch convention | Yes | Closes #1572. |
+| Data and privacy | Yes | No new status columns or personal data. |
+| Docs | Yes | Batch failure reasons guide records the behavior. |
+| Tests | Yes | Both regressions failed on the original collector. Eight focused tests passed with the fix. |
 
 ## Verdict
 
-**approve**
+Approve after required checks pass.
