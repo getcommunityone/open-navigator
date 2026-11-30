@@ -3,9 +3,8 @@ pr: 1565
 branch: fix/1564-story-scope-before-data
 title: "perf(stories): settle the story's level before fetching, warm it on the drill"
 author: jcbowyer
-reviewed_at: 2026-11-30
-reviewer: github-actions
-head_sha: a635425e2cd142a94a2f4e847f86bc60e9a35518
+reviewed_at: 2026-11-29
+reviewer: coordinator
 verdict: approve
 ---
 
@@ -13,31 +12,25 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #1565 on `fix/1564-story-scope-before-data`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+The Data Center story now waits until it knows which level it speaks for (`useStoryScope().settled`) before mounting its data queries. A town drill therefore no longer fetches every screen for the town and then again for its state. The home county map warms that check at the click, during the drill zoom.
+
+Measured locally, the Tallahassee drill's map drew at 2.5–3.4 s, down from 5.3–5.8 s, with no town-scoped story requests.
+
+Self-review caught one regression risk: a place change inside the story would have unmounted the page to the placeholder. It is fixed in the follow-up commit. The placeholder now shows only before the first settle, and a probe showed zero placeholder frames on FL → United States and US → Texas, with the header kept. Approve.
 
 ## Scope of Change
 
-- `web_app/src/components/home/HomeDataStories.tsx`
-- `web_app/src/components/stance/StoryCountyMap.tsx`
-- `web_app/src/hooks/useStoryScope.test.tsx`
-- `web_app/src/hooks/useStoryScope.ts`
-- `web_app/src/pages/DataStory.tsx`
-- `web_app/src/styles/stance.css`
-- `web_docs/docs/guides/data-stories.md`
+- Files: `DataStory.tsx`, `useStoryScope.ts` (+ test), `StoryCountyMap.tsx`, `HomeDataStories.tsx`, `stance.css`, `data-stories.md`.
 
 ## CI Status
 
-See the PR checks on `a635425e2cd1`.
+| Check | Status |
+|---|---|
+| Required checks | pending at review time (local `tsc` clean, vitest 1121 passed) |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All four are clean. This changes query timing only, and no data is added.
 
 ## Findings
 
@@ -45,14 +38,25 @@ See the PR checks on `a635425e2cd1`.
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix (Important, non-blocking)
 
-None from automated heuristics.
+None open. The in-story place-change unmount was fixed (see the summary).
 
-### 🔵 Nit (Minor)
+### 🔵 Nits / suggestions (Minor)
 
-None from automated heuristics.
+1. During an in-story place change, the old place's label and data stay until the new level settles (typically ~100 ms for a state's caption facts). Label and data still move together, as CLAUDE.md requires.
+2. `TopicStory` has the same step-up pattern and isn't changed here. A follow-up is listed in the PR.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | ✅ | #1564 has all four parts |
+| Conventional Commits | ✅ | |
+| Scope label matches filter | ✅ | One settled scope drives the label and every query |
+| Docs | ✅ | `data-stories.md` #1564 section |
+| Tests | ✅ | `useStoryScope.test.tsx` (settled for country, state and city; prefetch keys) |
 
 ## Verdict
 
-**approve**
+**approve.** Merge when the required checks are green.
