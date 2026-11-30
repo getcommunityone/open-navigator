@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
-import { BadgeCheck, Bike, Camera, ChevronLeft, ChevronRight, Crosshair, Droplets, Flame, HandHeart, HeartHandshake, House, KeyRound, MessagesSquare, Pill, School, Server, ShieldCheck, Siren, TrafficCone, Users, Volleyball, type LucideIcon } from 'lucide-react'
+import { BadgeCheck, Bike, Camera, ChevronLeft, ChevronRight, Crosshair, Droplets, Flame, Globe, HandHeart, HeartHandshake, House, KeyRound, MessagesSquare, PawPrint, Pill, School, Server, ShieldCheck, Siren, Tent, TrafficCone, Trees, Users, Volleyball, type LucideIcon } from 'lucide-react'
 import { useQueries } from '@tanstack/react-query'
 import TopicCompaniesPanel from './TopicCompaniesPanel'
 import { fetchTopicCaptionFacts } from '../../api/topics'
@@ -35,6 +35,11 @@ const LOOK: Record<string, { Icon: LucideIcon; tint: string; ink: string }> = {
   'topic-domestic-violence': { Icon: HeartHandshake, tint: '#fce7f3', ink: '#9d174d' },
   'topic-school-safety': { Icon: School, tint: '#e0f2fe', ink: '#075985' },
   'topic-fire-and-ems': { Icon: Flame, tint: '#ffe4e6', ink: '#be123c' },
+  // Community topics (#1131, #1132).
+  'topic-parks-funding': { Icon: Trees, tint: '#dcfce7', ink: '#166534' },
+  'topic-animal-shelters': { Icon: PawPrint, tint: '#fef3c7', ink: '#92400e' },
+  'topic-homelessness-and-shelters': { Icon: Tent, tint: '#e0e7ff', ink: '#3730a3' },
+  'topic-immigration-and-sanctuary': { Icon: Globe, tint: '#ccfbf1', ink: '#115e59' },
 }
 const PLAIN_LOOK = { Icon: MessagesSquare, tint: '#f5f5f4', ink: '#44403c' }
 

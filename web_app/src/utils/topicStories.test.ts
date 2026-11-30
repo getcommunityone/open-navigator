@@ -103,6 +103,21 @@ describe('home tiles', () => {
     expect(tiles.find((t) => t.key === 'topic-domestic-violence')).toBeUndefined()
   })
 
+  it('community topics sit together at their busiest topic, with their own blurbs (#1131, #1132)', () => {
+    const tiles = buildTiles([
+      ...CATALOG,
+      topic(100007, 'violent-crime', 'Violent crime', 100),
+      topic(100018, 'homelessness-and-shelters', 'Homelessness and shelters', 500),
+      topic(100016, 'parks-funding', 'Parks funding', 40),
+      topic(100019, 'immigration-and-sanctuary', 'Immigration and sanctuary', 0),
+    ])
+    const extraStories = tiles.filter((t) => t.key.startsWith('topic-')).map((t) => t.story)
+    // Community ranks at 500, so homelessness, parks and animal shelters (12) come before violent crime (100).
+    expect(extraStories).toEqual(['homelessness-and-shelters', 'parks-funding', 'animal-shelters', 'violent-crime'])
+    expect(tiles.find((t) => t.story === 'animal-shelters')!.blurb).toBe(LIVE_TOPIC_DECOR['animal-shelters']!.blurb)
+    expect(tiles.find((t) => t.key === 'topic-immigration-and-sanctuary')).toBeUndefined()
+  })
+
   it('the nonprofit guide links to its page; insurance stays coming soon', () => {
     const by = Object.fromEntries(buildTiles(CATALOG).map((t) => [t.key, t]))
     expect(by.nonprofit).toMatchObject({ status: 'guide', guide: '/guides/starting-a-nonprofit' })
