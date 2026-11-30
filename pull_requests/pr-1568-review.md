@@ -20,6 +20,7 @@ The owner asked for no hamburger at any width. This PR removes the ☰ menu. Dat
   - `053f275b` fix(web): drop the header hamburger; links on the right and place toggle on phones
   - `665db5d5` docs(pr-1568): auto-write rubric review
   - `1a36188b` fix(web): story sound switch in the account dropdown; drop dead menu code
+  - `37b6c260` fix(web): phones get one header row with State/National; links in the profile menu (owner follow-up)
 - Range reviewed: `origin/main..HEAD`
 
 ## CI Status
@@ -64,6 +65,14 @@ None.
 - `npm run build` and the `web_docs` build: pass.
 - `node e2e/phone-place-header.check.mjs`: all pass, including a 320px phone.
 - `node e2e/home-link.check.mjs`: every assertion this PR touches passes at 360, 412 and 1440px. One check fails at 360px, the selected-topic scroll. It fails the same way on unchanged `main`, so it's logged as #1567 and isn't from this PR.
+
+## Follow-up commit `37b6c260` (owner request)
+On phones below 640px the header is one row (mark · State/National · profile), and Data Stories, How It Works and Search moved into the profile menu. I checked:
+- `tsc` and `eslint` are clean, and `npm run build` passes.
+- `home-link.check.mjs` asserts at 360px and 412px that the links are absent from the header row, that the toggle sits beside the mark, and that the menu has all three links. At 1440px it asserts the menu has none of them. Only #1567 still fails.
+- `phone-place-header.check.mjs` passes.
+
+One bug came up while testing. The shared `menuBtn` style sets an inline `display: block`, which overrode the CSS that hides the phone links on wider screens. It's fixed with `display: undefined` on those links, and the 1440px assertion covers it.
 
 ## Verdict
 approve
