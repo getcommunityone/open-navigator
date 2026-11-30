@@ -266,6 +266,14 @@ class RouteMeta:
     # The path (and query) these tags were rendered for; set by render_spa_page.
     rendered_for: str = ""
 
+    @property
+    def heading(self) -> str:
+        """The page's own name for the body ``<h1>``: the title without the `` | CommunityOne`` suffix."""
+        suffix = f" | {TITLE_SUFFIX}"
+        if self.title.endswith(suffix):
+            return self.title[: -len(suffix)]
+        return SITE_NAME if self.title == DEFAULT_TITLE else self.title
+
 
 def _norm_path(path: str) -> str:
     """Decoded, slash-trimmed path, so `/admi%6e` is checked as `/admin`."""
@@ -425,9 +433,52 @@ def _meta_pattern(attr: str, name: str) -> str:
     return rf'<meta\s+{attr}="{re.escape(name)}"[^>]*>'
 
 
+def section_links() -> list[tuple[str, str]]:
+    """``(path, title)`` for the public sections: the routes.json routes flagged ``sitemap`` that have a title."""
+    return [
+        (r["path"], r["title"])
+        for r in ROUTES_DATA.get("routes", [])
+        if r.get("sitemap") and r.get("title")
+    ]
+
+
+def render_body(meta: RouteMeta) -> str:
+    """The text that goes inside ``#root`` before JavaScript runs (#1559): the page's heading, its description and
+    plain links to the public sections. Crawlers and link previews read it; ``createRoot`` replaces it when the app
+    mounts. It holds only what the head meta already says, so nothing here is made up."""
+    parts = [
+        "<main data-seo-fallback>",
+        f"<h1>{_attr(meta.heading)}</h1>",
+    ]
+    if meta.description:
+        parts.append(f"<p>{_attr(meta.description)}</p>")
+    if "nofollow" not in meta.robots:
+        items = "".join(
+            f'<li><a href="{_attr(path)}">{_attr(title)}</a></li>'
+            for path, title in section_links()
+        )
+        parts.append(
+            f'<nav aria-label="Sections"><ul><li><a href="/">{_attr(SITE_NAME)}</a></li>{items}</ul></nav>'
+        )
+    parts.append("</main>")
+    return "".join(parts)
+
+
 def render_index(doc: str, meta: RouteMeta) -> str:
     """``index.html`` with this route's title, description, canonical, robots and OpenGraph/Twitter tags, plus a
-    BreadcrumbList JSON-LD block when the route has breadcrumbs."""
+    BreadcrumbList JSON-LD block when the route has breadcrumbs, and the route's text in ``#root`` (``render_body``)."""
+    body = render_body(meta)
+    doc, n = re.subn(
+        r'<div id="root">\s*</div>',
+        lambda _m: f'<div id="root">{body}</div>',
+        doc,
+        count=1,
+    )
+    if not n:
+        logger.warning(
+            'SPA shell has no empty <div id="root">; page text not rendered for {}',
+            meta.canonical,
+        )
     t, d, c = _attr(meta.title), _attr(meta.description), _attr(meta.canonical)
     doc = _sub_or_insert(doc, r"<title>.*?</title>", f"<title>{t}</title>")
     for attr, name, value in (

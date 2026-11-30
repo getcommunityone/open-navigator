@@ -492,3 +492,106 @@ def test_outage_serves_the_stale_list_and_backs_off(monkeypatch, stories):
     assert (
         calls["n"] == 1
     )  # the second call is inside the back-off and doesn't hit the warehouse
+
+
+# --- Body text for crawlers (#1559) -------------------------------------------------------------------------------
+
+
+class _Body(HTMLParser):
+    """The text and links inside ``#root``."""
+
+    def __init__(self):
+        super().__init__()
+        self.depth = 0
+        self.h1 = ""
+        self.p = ""
+        self.links: list[tuple[str, str]] = []
+        self._tag = None
+        self._href = None
+
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "div" and a.get("id") == "root":
+            self.depth = 1
+            return
+        if not self.depth:
+            return
+        if tag == "div":
+            self.depth += 1
+        self._tag = tag
+        if tag == "a":
+            self._href = a.get("href")
+            self.links.append((self._href, ""))
+
+    def handle_endtag(self, tag):
+        if self.depth and tag == "div":
+            self.depth -= 1
+        self._tag = None
+
+    def handle_data(self, data):
+        if not self.depth:
+            return
+        if self._tag == "h1":
+            self.h1 += data
+        elif self._tag == "p":
+            self.p += data
+        elif self._tag == "a":
+            href, text = self.links[-1]
+            self.links[-1] = (href, text + data)
+
+
+def _body(html_text: str) -> _Body:
+    b = _Body()
+    b.feed(html_text)
+    return b
+
+
+def test_story_page_body_has_heading_lede_and_section_links(stories, built_index):
+    b = _body(_get("/api/spa-shell", headers={"X-Original-URI": "/stories/guns"}).text)
+    assert b.h1 == "Gun control — Data story"
+    assert b.p.startswith("Firearm rules")
+    hrefs = dict(b.links)
+    assert hrefs["/"] == "CommunityOne"
+    assert hrefs["/stories"] == "All data stories"
+    assert set(hrefs) - {"/"} == {p for p, _ in seo.section_links()}
+
+
+def test_every_core_page_body_matches_its_head(stories, built_index):
+    for path in ("/", "/stories", "/browse-topics", "/search", "/nonprofits"):
+        text = _get("/api/spa-shell", headers={"X-Original-URI": path}).text
+        h, b = _head(text), _body(text)
+        expected = h.title if path == "/" else f"{b.h1} | CommunityOne"
+        assert b.h1 and (
+            b.h1 == "CommunityOne" if path == "/" else expected == h.title
+        ), (path, b.h1, h.title)
+        assert b.p == h.meta["description"], path
+    assert _body(_get("/api/spa-shell?uri=/").text).h1 == "CommunityOne"
+
+
+def test_private_page_body_has_no_section_links(stories, built_index):
+    b = _body(_get("/api/spa-shell?uri=/settings").text)
+    assert b.h1 and b.links == []
+
+
+def test_body_escapes_markup():
+    meta = seo.RouteMeta(
+        "<script>alert(1)</script> | CommunityOne", "<img src=x onerror=1>", f"{BASE}/x"
+    )
+    out = seo.render_index(INDEX_HTML.read_text(encoding="utf-8"), meta)
+    root = out[out.index('<div id="root">') :]
+    assert "<script>alert" not in root and "<img src=x" not in root
+    assert "&lt;script&gt;alert(1)&lt;/script&gt;" in root
+
+
+def test_query_string_markup_never_reaches_the_body(stories, built_index):
+    text = _get(
+        "/api/spa-shell",
+        headers={"X-Original-URI": "/stories/guns?state=%3Cscript%3Ex%3C/script%3E"},
+    ).text
+    assert "<script>x" not in text
+
+
+def test_body_fills_a_root_div_with_whitespace():
+    shell = '<html><head><title>x</title></head><body><div id="root">\n  </div></body></html>'
+    out = seo.render_index(shell, seo.route_meta("/stories"))
+    assert '<div id="root"><main data-seo-fallback><h1>All data stories</h1>' in out
