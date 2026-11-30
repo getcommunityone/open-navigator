@@ -9,6 +9,7 @@ import { pctLabel } from '../utils/storyTimeline'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import {
   changeLabel,
+  countLabel,
   filterTopics,
   parseTopicFilter,
   parseYoySort,
@@ -29,7 +30,6 @@ import '../styles/folio.css'
 import '../components/stance/storyCharts.css'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
-const countLabel = (v: number) => fmt(Math.round(v))
 
 const FILTER_LABEL: Record<YoyTopicFilter, string> = {
   all: 'All major topics',
@@ -237,7 +237,7 @@ export default function BrowseAllTopics() {
               <p className="sc-note" aria-live="polite">
                 <b>{rising}</b> {rising === 1 ? 'topic is' : 'topics are'} up and <b>{falling}</b> down
                 {filter === 'all' && candidateRows > 0 ? ` (${candidateRows} without a story yet)` : ''}. Hollow dot = {yA}, filled dot ={' '}
-                {yB}; teal rises, ochre falls. Tap a row to open its story or meetings.
+                {yB}; teal rises, ochre falls.{sort !== 'heat' && ' The change is relative (+100% means it doubled).'} Tap a row to open its story or meetings.
                 {sort === 'heat' &&
                   ` Most heated: the mean heat (1-5) a classifier rated from public speakers' own words on the topic, all years, shown with at least ${d.min_heat_rated ?? 20} rated speakers; fewer says "too few rated".`}
               </p>

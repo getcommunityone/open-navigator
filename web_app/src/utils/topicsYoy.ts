@@ -29,6 +29,14 @@ export function relChange(a: number, b: number): number | null {
   return a > 0 ? b / a - 1 : null
 }
 
+/**
+ * A meeting-count axis or dot label (#1596). Counts are whole numbers ("1,234"); an axis tick between them prints its
+ * value (12.5), never a rounded integer that doesn't match its position.
+ */
+export function countLabel(v: number): string {
+  return v.toLocaleString('en-US', { maximumFractionDigits: 2 })
+}
+
 /** "+459%", "−20%", "0%" (a true minus sign); "—" when the change can't be computed. */
 export function changeLabel(c: number | null): string {
   if (c == null || !Number.isFinite(c)) return '—'
