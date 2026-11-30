@@ -53,7 +53,7 @@ export const TILE_DECOR: TileDecor[] = [
 ]
 
 /**
- * Copy for curated topics that get a tile only once they have meetings (#1128). Unlike TILE_DECOR, a topic here never
+ * Copy for curated topics that get a tile only once they have meetings (#1128, #1131, #1132). Unlike TILE_DECOR, a topic here never
  * shows a "coming soon" tile: with no meetings it has no tile at all. Tiles that share a `group` sit together, the
  * group placed by its busiest topic. Keyed by query slug; the tile key stays `topic-<slug>`.
  */
@@ -68,6 +68,11 @@ export const LIVE_TOPIC_DECOR: Record<string, { blurb: string; group?: string }>
   'domestic-violence': { group: 'crime-and-safety', blurb: 'Protective orders, shelters and response programs, as councils and police report them.' },
   'school-safety': { group: 'crime-and-safety', blurb: 'School resource officers, security and lockdown drills, as boards and councils weigh them.' },
   'fire-and-ems': { group: 'crime-and-safety', blurb: 'Ambulance service, new fire stations and EMS staffing, as councils weigh them.' },
+  // Community topics (#1131, #1132): policy and places only, never a person's status.
+  'parks-funding': { group: 'community', blurb: 'Park bonds and levies, playgrounds, splash pads and recreation centers, as councils weigh them.' },
+  'animal-shelters': { group: 'community', blurb: 'Animal control, shelter contracts and spay and neuter programs, as councils weigh them.' },
+  'homelessness-and-shelters': { group: 'community', blurb: 'Homeless shelters, encampments and warming centers, as councils weigh them.' },
+  'immigration-and-sanctuary': { group: 'community', blurb: 'Sanctuary policies, cooperation with ICE and migrant shelters, as councils debate them.' },
 }
 
 export const GUIDE_DECOR: TileDecor[] = [
