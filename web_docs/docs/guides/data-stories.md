@@ -1003,3 +1003,5 @@ Owner report: clicking Tallahassee on the home Florida map left the story's map 
 - `useStoryScope` now returns `settled`: true once the place's caption facts (and, for a city, its county inputs) have loaded. The Data Center story renders one map placeholder until then and only then mounts the story, so each query runs once, at the settled level. The #1285 step-up and its note are unchanged.
 - A county or town click on the home map calls `prefetchStoryScope` at the click (`StoryCountyMap` `onDrillStart`), so the check runs during the drill zoom and is usually ready when the story opens.
 - Same measurement after the change: the map drew at 2.9–3.4 s, with no town-scoped story requests. Most of the remaining time is rendering the story's screens in dev mode.
+
+Topic stories also wait for the effective state or national scope before fetching their screens ([#1578](https://github.com/getcommunityone/open-navigator/issues/1578)). The first load shows a map placeholder. A later place change keeps the current story visible until the new scope is resolved. Clicking a county or town on the home topic map starts the state scope lookup during the zoom.

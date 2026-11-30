@@ -1,11 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStanceMap, fetchTopicStates } from '../../api/topics'
 import { topicStanceForMap } from '../../utils/topicStance'
 import { quoteStanceNote, topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
-import { useStoryScope } from '../../hooks/useStoryScope'
+import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
@@ -102,6 +102,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   // Start opens the story past its cover (#1222).
   const href = storyStartHref(def.slug, query)
   const navigate = useNavigate()
+  const qc = useQueryClient()
   const positions = topicPositions(def.slug)
   // At state scope (#1349) the hero draws the story Overview's county map: a county or a town ring opens the story there.
   const drill = (city: string | null) => {
@@ -188,6 +189,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             cardSlot={cardSlot}
             onPickState={(code) => onPlaceApply?.(code, null)}
             onDrill={drill}
+            onDrillStart={() => scope.stateCode && prefetchStoryScope(qc, def.slug, scope.stateCode, null)}
             chrome={false}
             fallback={statesMap}
           />

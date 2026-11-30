@@ -24,6 +24,8 @@ interface Props {
   onPickState: (stateCode: string | null) => void
   /** A ring or a county opens the story at that town (null: the state). */
   onDrill?: (city: string | null) => void
+  /** At the click, before the drill's zoom (#1578): warm what the next view needs. */
+  onDrillStart?: (city: string | null) => void
   /** Drawn when no meeting in the state can be placed, or the place counts can't be read: the honest state outline. */
   fallback: ReactNode
   /** Forwarded to `StoryCountyMap` (#1374): home passes false to drop the side legend panel. */
@@ -50,6 +52,7 @@ export default function TopicCountyMap({
   labelledBy,
   onPickState,
   onDrill,
+  onDrillStart,
   fallback,
   chrome = true,
   topicSlug,
@@ -82,6 +85,7 @@ export default function TopicCountyMap({
       labelledBy={labelledBy}
       onPickState={onPickState}
       onDrill={onDrill}
+      onDrillStart={onDrillStart}
       chrome={chrome}
       insightExtras={{ years, ...heatConcern }}
     />
