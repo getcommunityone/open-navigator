@@ -75,6 +75,8 @@ class _Net:
 @pytest.fixture(autouse=True)
 def _reset(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("YOUTUBE_REQUIRE_VPN", raising=False)
+    # Existing tests pin the fail-fast verdict; flap tests below opt back in.
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "0")
     clock = _Clock()
     monkeypatch.setattr(vg, "_clock", clock)
     vg.reset_cache()
@@ -197,6 +199,84 @@ def test_failure_is_never_cached(monkeypatch, clock):
     net.public = VPN_IP
     vg.require_vpn()
     assert net.public_calls == 2
+
+
+# --- route flap grace (#1569) -------------------------------------------------------
+
+# Surfshark up, but eth3's home default route is momentarily missing (WSL flap).
+ROUTES_HOME_FLAP = """Iface\tDestination\tGateway \tFlags\tRefCnt\tUse\tMetric\tMask\t\tMTU\tWindow\tIRTT
+eth2\t00000000\t00000000\t0001\t0\t0\t5\t00000080\t0\t0\t0
+eth2\t00000080\t00000000\t0001\t0\t0\t5\t00000080\t0\t0\t0
+"""
+
+
+class _Sleeper:
+    """Fake sleep that advances the fake clock and can run a hook per nap."""
+
+    def __init__(self, clock: _Clock, on_sleep=None) -> None:
+        self.clock = clock
+        self.naps: list[float] = []
+        self.on_sleep = on_sleep
+
+    def __call__(self, seconds: float) -> None:
+        self.naps.append(seconds)
+        self.clock.t += seconds
+        if self.on_sleep:
+            self.on_sleep(len(self.naps))
+
+
+def test_home_route_flap_recovers_inside_grace(monkeypatch, clock):
+    net = _Net(routes=ROUTES_HOME_FLAP).install(monkeypatch)
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "90")
+    monkeypatch.setenv("VPN_FLAP_POLL_SECONDS", "15")
+
+    def restore(n: int) -> None:
+        if n == 2:
+            net.routes = ROUTES_VPN_UP
+
+    sleeper = _Sleeper(clock, restore)
+    monkeypatch.setattr(vg, "_sleep", sleeper)
+    vg.require_vpn()  # does not raise: the home route came back
+    assert sleeper.naps == [15, 15]
+    assert net.home_calls == ["eth3"]
+
+
+def test_tunnel_flap_recovers_without_lookups_while_down(monkeypatch, clock):
+    net = _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "60")
+    monkeypatch.setenv("VPN_FLAP_POLL_SECONDS", "10")
+
+    def restore(n: int) -> None:
+        assert net.public_calls == 0  # never looked up while the tunnel was gone
+        if n == 3:
+            net.routes = ROUTES_VPN_UP
+
+    monkeypatch.setattr(vg, "_sleep", _Sleeper(clock, restore))
+    vg.require_vpn()
+    assert net.public_calls == 1
+
+
+def test_vpn_staying_down_still_raises_after_grace(monkeypatch, clock):
+    net = _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "45")
+    monkeypatch.setenv("VPN_FLAP_POLL_SECONDS", "15")
+    sleeper = _Sleeper(clock)
+    monkeypatch.setattr(vg, "_sleep", sleeper)
+    with pytest.raises(vg.VpnRequiredError, match="no VPN tunnel route"):
+        vg.require_vpn()
+    assert sum(sleeper.naps) == pytest.approx(45)
+    assert net.public_calls == 0
+
+
+def test_flap_grace_env_parsing(monkeypatch):
+    monkeypatch.delenv("VPN_FLAP_GRACE_SECONDS", raising=False)
+    assert vg._flap_grace_seconds() == vg.DEFAULT_FLAP_GRACE_SECONDS
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "bad")
+    assert vg._flap_grace_seconds() == vg.DEFAULT_FLAP_GRACE_SECONDS
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "-5")
+    assert vg._flap_grace_seconds() == 0.0
+    monkeypatch.setenv("VPN_FLAP_POLL_SECONDS", "0")
+    assert vg._flap_poll_seconds() == 1.0
 
 
 # --- opt-out -----------------------------------------------------------------------
