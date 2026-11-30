@@ -4,7 +4,7 @@ Sync ``openstates.public.opencivicdata_person`` (plus ``personlink`` + ``personi
 into ``bronze.bronze_jurisdiction_openstates`` on Neon dev.
 
 Source DB:  ``OPENSTATES_DATABASE_URL`` (read-only OpenStates Postgres)
-Target DB:  ``NEON_DATABASE_URL_DEV``
+Target DB:  ``OPEN_NAVIGATOR_DATABASE_URL`` / ``NEON_DATABASE_URL_DEV`` / ``NEON_DATABASE_URL`` / ``DATABASE_URL``
 
 Aggregates the two child tables into JSONB arrays per person so downstream queries
 don't need cross-database joins. State filter optional but recommended (the source
@@ -165,6 +165,31 @@ def insert_into_neon(target_conn, batch_id: str, rows: list[dict[str, Any]]) -> 
     return len(values)
 
 
+def _normalize_pg_url(url: str) -> str:
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql://" + cleaned[len("postgres://") :]
+    return cleaned
+
+
+def _resolve_source_db_url() -> str:
+    url = os.getenv("OPENSTATES_DATABASE_URL", "").strip()
+    return _normalize_pg_url(url) if url else ""
+
+
+def _resolve_target_db_url() -> str:
+    for var in (
+        "OPEN_NAVIGATOR_DATABASE_URL",
+        "NEON_DATABASE_URL_DEV",
+        "NEON_DATABASE_URL",
+        "DATABASE_URL",
+    ):
+        val = os.getenv(var, "").strip()
+        if val:
+            return _normalize_pg_url(val)
+    return ""
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--states", default=",".join(DEFAULT_PRIORITY_STATES),
@@ -181,13 +206,16 @@ def main(argv: list[str] | None = None) -> int:
         format="%(asctime)s %(levelname)s %(name)s: %(message)s",
     )
 
-    src_url = os.getenv("OPENSTATES_DATABASE_URL", "").strip()
+    src_url = _resolve_source_db_url()
     if not src_url:
         logger.error("OPENSTATES_DATABASE_URL is not set in .env")
         return 2
-    target_url = os.getenv("NEON_DATABASE_URL_DEV", "").strip()
+    target_url = _resolve_target_db_url()
     if not target_url:
-        logger.error("NEON_DATABASE_URL_DEV is not set in .env")
+        logger.error(
+            "Target DB URL is not set (checked OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, DATABASE_URL)"
+        )
         return 2
 
     states: tuple[str, ...] | None
