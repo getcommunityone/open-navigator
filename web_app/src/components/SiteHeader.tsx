@@ -18,8 +18,10 @@ import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanc
 import LocationPickerDialog from './LocationPickerDialog'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
-/** Below this width the place toggle moves to its own row under the brand, links and account (#1566). */
+/** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
 const PLACE_ROW_BREAKPOINT = 1024
+/** Below this width the header is one row (brand, State/National, account) and the links live in the account menu. */
+const PHONE_BREAKPOINT = 640
 
 const menuBtn: CSSProperties = {
   display: 'block',
@@ -123,21 +125,19 @@ const HEADER_CSS = `
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
   .site-header .sh-profile-name { display: none; }
 }
-@media (max-width: 639px) {
+/* Phones (#1566): one row of brand · State/National · account. The links and search move into the account menu. */
+.site-header .sh-dd-nav, .site-header .sh-dd-sep { display: none; }
+@media (max-width: ${PHONE_BREAKPOINT - 1}px) {
+  .site-header .sh-top { flex-wrap: nowrap; gap: 8px; }
+  .site-header .sh-brand-text { display: none; }
+  .site-header .sh-place-slot { order: 0; flex: 1 1 auto; min-width: 0; padding-bottom: 0; }
+  .site-header .sh-nav, .site-header .sh-search-controls { display: none; }
+  .site-header .sh-actions { margin-left: auto; }
   .site-header .sh-account-label, .site-header .sh-account-caret { display: none; }
   .site-header .sh-account-icon { display: block; }
   .site-header .sh-account-login { width: 40px; padding: 0; }
-}
-@media (max-width: 519px) {
-  .site-header .sh-brand-text { display: none; }
-  .site-header .sh-top { gap: 8px; }
-  .site-header .sh-nav { gap: 12px; }
-  .site-header .sh-navlink { font-size: 14px; }
-  .site-header .sh-search-filters { display: none; }
-}
-@media (max-width: 359px) {
-  .site-header .sh-navlink { font-size: 13px; }
-  .site-header .sh-search-controls { display: none; }
+  .site-header .sh-dd-nav { display: block; }
+  .site-header .sh-dd-sep { display: block; height: 1px; margin: 4px 6px; background: #f5f5f4; }
 }
 `
 
@@ -383,6 +383,38 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
       </>
     ) : null
+  /** On phones the account menu leads with the site links and search (#1566); hidden from 640px up by CSS. */
+  const phoneNav = (
+    <>
+      {navItems.map(({ key, label, href, onClick }) => (
+        <a
+          key={key}
+          href={href === '/?' ? '/' : href}
+          className="sh-dd-nav"
+          aria-current={active === key ? 'page' : undefined}
+          style={{ ...menuBtn, display: undefined, fontWeight: 600, color: active === key ? TEAL_DARK : menuBtn.color }}
+          onClick={onNavClick(() => {
+            setShowLoginMenu(false)
+            onClick()
+          })}
+        >
+          {label}
+        </a>
+      ))}
+      <a
+        href={`/${carried}#search`}
+        className="sh-dd-nav"
+        style={{ ...menuBtn, display: undefined, fontWeight: 600 }}
+        onClick={onNavClick(() => {
+          setShowLoginMenu(false)
+          goSection('search')
+        })}
+      >
+        Search
+      </a>
+      <div className="sh-dd-sep" aria-hidden="true" />
+    </>
+  )
   const onStory = location.pathname.startsWith('/stories/')
   const soundItem = onStory ? (
     <button type="button" role="switch" aria-checked={soundOn} style={menuBtn} onClick={() => writeSoundSetting(!soundOn)}>
@@ -477,6 +509,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               </button>
               {showLoginMenu && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 6, zIndex: 60 }}>
+                  {phoneNav}
                   {soundItem}
                   {accountLinks(menuBtn, () => setShowLoginMenu(false))}
                 </div>
@@ -497,6 +530,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
               </button>
               {showLoginMenu && (
                 <div style={{ position: 'absolute', right: 0, top: '100%', marginTop: 8, width: 220, background: '#fff', border: '1px solid #e7e5e4', borderRadius: 12, boxShadow: '0 16px 32px rgba(28,25,23,0.12)', padding: 8, zIndex: 60 }}>
+                  {phoneNav}
                   <button type="button" onClick={() => { setShowLoginMenu(false); navigate('/chat') }} style={menuBtn}>
                     Chat & Contact
                   </button>

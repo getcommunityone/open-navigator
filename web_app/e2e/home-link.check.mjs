@@ -27,12 +27,19 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
     return { over: hd.scrollWidth > innerWidth + 1, tall: inner.getBoundingClientRect().height, tr: t ? t.right : null, tl: t ? t.left : null, vw: innerWidth }
   })
   ok(!fit.over, 'no horizontal overflow in the header')
-  // Below 1024px the place toggle takes its own second row (#1566).
-  ok(fit.tall <= (w >= 1024 ? 52 : 100), `primary header is compact (${Math.round(fit.tall)}px)`)
+  // Phones (<640px): one row, brand · State/National · account; links live in the account menu. Tablets: the toggle
+  // takes a second row (#1566).
+  const phone = w < 640
+  ok(fit.tall <= (phone || w >= 1024 ? 52 : 100), `primary header is compact (${Math.round(fit.tall)}px)`)
   ok(fit.tl !== null && fit.tl >= 0 && fit.tr <= fit.vw, 'the place toggle is fully on screen at every width')
   const nav = await page.locator('.site-header .sh-nav').boundingBox()
   const brand = await page.locator('.site-header .sh-brand').boundingBox()
-  ok(nav && nav.x + nav.width <= w && nav.x > brand.x + brand.width, 'the text links are visible, right of the brand, at every width')
+  if (phone) {
+    ok(nav === null, 'phones keep the text links out of the header row')
+    ok(fit.tl > brand.x + brand.width - 1, 'phones show State/National in the header row beside the mark')
+  } else {
+    ok(nav && nav.x + nav.width <= w && nav.x > brand.x + brand.width, 'the text links are visible, right of the brand')
+  }
   if (w >= 1024) {
     const search = await page.locator('.site-header .sh-search-controls').boundingBox()
     ok(fit.tr < nav.x && nav.x + nav.width < search.x && search.x - nav.x - nav.width <= 20, 'the desktop text links sit in the right-hand control group')
@@ -50,10 +57,19 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   await google.waitFor({ timeout: 5000 })
   ok(await google.isVisible(), 'the guest dropdown shows sign-in providers')
   ok(await header.getByRole('switch', { name: /^Story sound: (On|Off)$/ }).isVisible(), 'on a story the account dropdown has the story sound switch')
+  const menuLinks = header.locator('a.sh-dd-nav:visible')
+  ok((await menuLinks.count()) === (phone ? 3 : 0), phone ? 'on phones the account menu has Data Stories, How It Works and Search' : 'wider screens keep the links out of the account menu')
   await account.click()
   ok(await header.getByRole('searchbox').count() === 0, 'the header has no search field')
-  const searchShortcut = header.getByRole('link', { name: 'Search meetings and stories' })
-  await searchShortcut.click()
+  const clickSearch = async () => {
+    if (phone) {
+      await account.click()
+      await header.getByRole('link', { name: 'Search', exact: true }).click()
+    } else {
+      await header.getByRole('link', { name: 'Search meetings and stories' }).click()
+    }
+  }
+  await clickSearch()
   await page.waitForURL((url) => url.pathname === '/' && url.hash === '#search')
   const searchSection = page.locator('#search')
   await page.waitForFunction(() => {
@@ -63,7 +79,7 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   })
   ok(new URL(page.url()).searchParams.get('city') === 'Tuscaloosa', 'the search icon opens the home search section and keeps the place')
   await page.evaluate(() => window.scrollTo(0, 0))
-  await searchShortcut.click()
+  await clickSearch()
   await page.waitForFunction(() => document.querySelector('#search')?.getBoundingClientRect().top < 200)
   ok(await searchSection.getByRole('heading', { name: 'Search your community' }).isVisible(), 'clicking search on home scrolls to the search section')
   const searchBox = searchSection.locator('input').first()
@@ -74,8 +90,8 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   ok(searchUrl.searchParams.get('q') === 'data centers' && searchUrl.searchParams.get('state') === 'AL' && searchUrl.searchParams.get('city') === 'Tuscaloosa', 'submitting search keeps the query and place')
   const sliders = header.getByRole('link', { name: 'Open search filters' })
   const filters = page.getByRole('dialog', { name: 'Advanced Filters' })
-  if (w < 520) {
-    // Phones drop the header sliders to keep one row (#1566); Search keeps its own Filters button.
+  if (w < 640) {
+    // Phones keep search in the account menu (#1566); Search keeps its own Filters button.
     ok(!(await sliders.isVisible()), 'phones hide the header filters icon')
     await page.getByRole('button', { name: /^Filters/ }).click()
     await filters.waitFor()
