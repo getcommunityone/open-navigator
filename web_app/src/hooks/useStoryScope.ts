@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, type QueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import { fetchDataCenterMeetingMentions } from '../api/dataCenters'
 import { resolveStoryScope, scopeForLevel, type ResolvedScope } from '../utils/resolveStoryScope'
@@ -29,6 +29,12 @@ export interface StoryScopeState {
   pin: StoryPin | null
   /** True once the pin lookup has an answer (found or not). */
   pinKnown: boolean
+  /**
+   * True once the level is known (#1564): the place's caption facts (and, for a city, its county) have loaded. Until then
+   * `effective` is the place asked, which may step up; a page that starts its data queries before this fetches the asked
+   * place's data and then the level's again.
+   */
+  settled: boolean
 }
 
 const norm = (s: string | null | undefined) => (s ?? '').trim().toLowerCase().replace(/\s+(city|town|village|borough|cdp)$/, '')
@@ -96,6 +102,28 @@ export function useStoryScope(topicSlug: string, topicNoun: string, stateCode: s
     const byPlace = (places.data?.counts as { by_place?: { jurisdiction_name?: string | null; latitude?: number | null; longitude?: number | null }[] } | undefined)?.by_place
     const hit = c ? byPlace?.find((p) => norm(p.jurisdiction_name) === norm(c) && p.latitude != null && p.longitude != null) : undefined
     const pin = hit && c ? { name: c, lat: hit.latitude!, lon: hit.longitude! } : null
-    return { resolved, effective: scopeForLevel(resolved), pin, pinKnown: !c || !places.isPending }
-  }, [facts.data, places.data, places.isPending, places.isError, topo.data, topo.isPending, topo.isError, countyGrain, saved, st, c, topicNoun])
+    const settled = !st || (!facts.isPending && !countyPending)
+    return { resolved, effective: scopeForLevel(resolved), pin, pinKnown: !c || !places.isPending, settled }
+  }, [facts.data, facts.isPending, places.data, places.isPending, places.isError, topo.data, topo.isPending, topo.isError, countyGrain, saved, st, c, topicNoun])
+}
+
+/**
+ * Warm the queries `useStoryScope` waits on for a place (#1564), with the same keys, so a page opened there (a county or town
+ * drilled from the home map) knows its level at once instead of after a round trip.
+ */
+export function prefetchStoryScope(qc: QueryClient, topicSlug: string, stateCode: string, city: string | null): void {
+  void qc.prefetchQuery({
+    queryKey: ['caption-facts', topicSlug, stateCode, city ?? ''],
+    queryFn: () => fetchTopicCaptionFacts(topicSlug, stateCode, city),
+    staleTime: 5 * 60_000,
+  })
+  if (!city) return
+  void qc.prefetchQuery({
+    queryKey: ['story-scope', 'place-coords', stateCode],
+    queryFn: () => fetchDataCenterMeetingMentions({ state: stateCode, limit: 1 }),
+    staleTime: 30 * 60_000,
+  })
+  if (topicSlug === 'data-centers') {
+    void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
+  }
 }

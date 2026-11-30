@@ -3838,3 +3838,10 @@ html.stance-snap .stance-intro {
   min-width: 44px;
   min-height: 44px;
 }
+
+/* #1564: while the story learns which level it speaks for (a town may step up to its state), one quiet map placeholder. */
+.stance-story-loading {
+  max-width: 960px;
+  margin: 96px auto 0;
+  padding: 0 24px;
+}

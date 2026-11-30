@@ -59,12 +59,14 @@ import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { captionSubhead, captionText, pickCaption, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
+import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
+import MapSkeleton from '../components/stance/MapSkeleton'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { SOUND_EVENT, createSoundBoard } from '../utils/stanceSound'
 import { getStancePlayerId } from '../utils/stancePlayer'
 import { nextStoryLink, storyCloseHref, storyStartHref, storyTopicOptions } from '../utils/storyNav'
 import { optionLabel, questionText } from '../utils/storyQuestion'
-import { useStoryScope } from '../hooks/useStoryScope'
+import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
 
@@ -82,6 +84,31 @@ const ANSWER_HOLD_MS = 700
 export default function DataStory() {
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
+  const [sp] = useSearchParams()
+  const rawState = (sp.get('state') ?? '').trim().toUpperCase()
+  const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
+  const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
+  const placeScope = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity)
+  // #1564: the story's data is fetched for the level it speaks for, so it waits until that level is known. Starting at the
+  // place asked and then stepping up fetched every screen twice (a town with few meetings, then its state), seconds of a
+  // blank map. The home map warms this check while its drill zooms, so it is usually ready on arrival.
+  if (story && !placeScope.settled) {
+    const where = askedCity ?? (askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : 'the United States')
+    return (
+      <div className="folio stance-game stance-story" style={HOUSE_STYLE} aria-busy="true">
+        <div className="stance-story-loading">
+          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
+        </div>
+      </div>
+    )
+  }
+  return <DataStoryForScope placeScope={placeScope} />
+}
+
+/** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
+function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
+  const { storyId = 'data-centers' } = useParams()
+  const story = STORIES[storyId]
   const [sp, setSp] = useSearchParams()
   const reduced = usePrefersReducedMotion()
   const navigate = useNavigate()
@@ -95,7 +122,6 @@ export default function DataStory() {
   const askedState = STATE_CODES.includes(rawState) ? rawState : undefined
   const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
   const askedQuery = scopeQuery({ stateCode: askedState, city: askedCity })
-  const placeScope = useStoryScope(storyId, story?.topic ?? storyId, askedState, askedCity)
   const stateCode = placeScope.effective.stateCode
   const stateName = placeScope.effective.stateName
   const city = placeScope.effective.city
