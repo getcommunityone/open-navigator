@@ -67,3 +67,14 @@ curl -s -H 'X-Original-URI: /stories/guns' http://localhost:8001/api/spa-shell |
 ```
 
 The second command needs a built frontend (`api/static/index.html`, from `npm run build` in `web_app/`).
+
+
+## Checking the public homepage
+
+The production nginx route serves existing frontend files directly and sends page URLs, including `/`, to FastAPI.
+Check the response before JavaScript runs. Both commands should find the rendered heading and section links.
+
+```bash
+curl -fsS https://www.communityone.com/ | grep -Fq '<main data-seo-fallback>'
+curl -fsS 'https://www.communityone.com/?state=GA' | grep -Fq '<main data-seo-fallback>'
+```
