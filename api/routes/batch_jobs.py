@@ -615,6 +615,43 @@ def _iso_age_seconds(iso: str) -> Optional[float]:
         return None
 
 
+def _log_ts_to_utc_iso(ts: str) -> str:
+    """Loguru/launch-header timestamp (local wall time, no offset) -> aware UTC ISO.
+
+    Launch logs stamp lines in the machine's local time with no offset, while
+    ``started_at`` is UTC with one. Comparing the two as strings let the UTC
+    start always win, so discover's activity never followed its log and a busy
+    run was reaped as "stalled" an hour after start (#1569).
+    """
+    if not ts:
+        return ""
+    try:
+        dt = datetime.fromisoformat(ts.replace("Z", "+00:00"))
+    except ValueError:
+        return ""
+    if dt.tzinfo is None:
+        dt = dt.astimezone()  # naive -> machine local time
+    return dt.astimezone(timezone.utc).isoformat()
+
+
+def _latest_iso(*isos: str) -> str:
+    """The latest of several ISO timestamps, compared as datetimes (not strings)."""
+    best = ""
+    best_dt: Optional[datetime] = None
+    for iso in isos:
+        if not iso:
+            continue
+        try:
+            dt = datetime.fromisoformat(iso.replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        if best_dt is None or dt > best_dt:
+            best, best_dt = iso, dt
+    return best
+
+
 def _latest_launch_log(step: str) -> Optional[Path]:
     log_dir = _repo_root() / "data" / "cache" / "batch_jobs"
     candidates = sorted(log_dir.glob(f"launch_{step}_*.log"), reverse=True)
@@ -633,6 +670,7 @@ def _launch_log_signals(step: str, *, lines: int = 80) -> Dict[str, Any]:
         }
     tail = _tail_lines(path, lines)
     _current, since = _parse_current(tail)
+    since = _log_ts_to_utc_iso(since)
     if not since:
         try:
             since = datetime.fromtimestamp(path.stat().st_mtime, tz=timezone.utc).isoformat()
@@ -660,8 +698,8 @@ def _launch_activity_iso(live: Dict[str, Any], freshest: str) -> str:
     started = str(live.get("started_at") or "")
     log_at = str(_launch_log_signals(step).get("last_at") or "")
     if step in ("discover", "backfill"):
-        return max(started, log_at)
-    return max(freshest or "", started, log_at)
+        return _latest_iso(started, log_at)
+    return _latest_iso(freshest or "", started, log_at)
 
 
 def _launch_stalled(live: Dict[str, Any], freshest: str) -> bool:
@@ -955,6 +993,19 @@ def _build_launch_argv(
     return ["bash", "--noprofile", "--norc", str(script), shell_step], env
 
 
+def _launch_header_line(
+    step: str, *, resume_count: int, states: List[str], cohort: str
+) -> str:
+    """First line of every launch log (#1569). Local wall time, like loguru lines."""
+    import datetime as _dt
+
+    now = _dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    return (
+        f"[launch] {now} step={step} resume={int(resume_count)} "
+        f"states={len(states)} cohort={cohort or '-'}\n"
+    )
+
+
 def _spawn_launch(
     step: str,
     *,
@@ -991,6 +1042,14 @@ def _spawn_launch(
         f"{inner}; ec=$?; echo \"$ec\" > {shlex.quote(str(exit_path))}; exit \"$ec\""
     )
     logf = open(log_path, "ab")
+    # Header first so a fresh (or auto-resumed) launch never shows an empty log
+    # while Python imports and the VPN check run silently for ~30 s (#1569).
+    logf.write(
+        _launch_header_line(
+            step, resume_count=resume_count, states=states, cohort=cohort
+        ).encode("utf-8")
+    )
+    logf.flush()
     proc = subprocess.Popen(
         ["bash", "--noprofile", "--norc", "-c", wrapper],
         cwd=str(root),

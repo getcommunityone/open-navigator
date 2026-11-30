@@ -30,6 +30,14 @@ Environment:
     treating the lookup as failed (default ``3``). Softens one-shot ifconfig
     blips that used to abort overnight crawls (#644).
   VPN_IP_LOOKUP_DELAY_SECONDS — sleep between lookup attempts (default ``2``).
+  VPN_FLAP_GRACE_SECONDS — how long :func:`require_vpn` keeps re-checking a failed
+    verdict before it raises (default ``90``; ``0`` raises on the first failure).
+    Under WSL mirrored networking the home default route (or the tunnel route)
+    drops out of the route table for a few seconds now and then while Surfshark
+    is still up; failing on that one read ended multi-hour discover crawls with
+    exit 5 (#1569). No YouTube request is made while it waits: the check stays
+    fail-closed, it just doesn't give up on a blip.
+  VPN_FLAP_POLL_SECONDS — sleep between those re-checks (default ``15``).
 """
 
 from __future__ import annotations
@@ -53,6 +61,8 @@ VPN_EXIT_CODE = 5
 DEFAULT_RECHECK_SECONDS = 120.0
 DEFAULT_IP_LOOKUP_ATTEMPTS = 3
 DEFAULT_IP_LOOKUP_DELAY_SECONDS = 2.0
+DEFAULT_FLAP_GRACE_SECONDS = 90.0
+DEFAULT_FLAP_POLL_SECONDS = 15.0
 ROUTE_TABLE = Path("/proc/net/route")
 OFF_MESSAGE = "Surfshark is off: connect it, then re-run"
 
@@ -150,6 +160,24 @@ def _ip_lookup_delay_seconds() -> float:
         return max(0.0, float(raw))
     except ValueError:
         return DEFAULT_IP_LOOKUP_DELAY_SECONDS
+
+
+def _env_seconds(name: str, default: float) -> float:
+    raw = (os.getenv(name) or "").strip()
+    if not raw:
+        return default
+    try:
+        return max(0.0, float(raw))
+    except ValueError:
+        return default
+
+
+def _flap_grace_seconds() -> float:
+    return _env_seconds("VPN_FLAP_GRACE_SECONDS", DEFAULT_FLAP_GRACE_SECONDS)
+
+
+def _flap_poll_seconds() -> float:
+    return max(1.0, _env_seconds("VPN_FLAP_POLL_SECONDS", DEFAULT_FLAP_POLL_SECONDS))
 
 
 def _valid_ip(text: str) -> Optional[str]:
@@ -270,6 +298,7 @@ _last_pass: Optional[float] = None
 _last_routes: Optional[RouteInfo] = None
 _opt_out_warned = False
 _clock: Callable[[], float] = time.monotonic
+_sleep: Callable[[float], None] = time.sleep
 
 
 def reset_cache() -> None:
@@ -308,27 +337,20 @@ def require_vpn(*, recheck_seconds: float = DEFAULT_RECHECK_SECONDS) -> None:
                 )
         return
 
-    routes = read_routes()
     with _lock:
-        if not routes.tunnel_interface:
-            _last_pass = None
-            raise _error(
-                {
-                    "reason": "no VPN tunnel route (0.0.0.0/1) in the route table",
-                    "tunnel_interface": None,
-                    "home_interface": routes.home_interface,
-                    "public_ip": None,
-                    "home_ip": None,
-                }
-            )
+        routes = read_routes()
         now = _clock()
         if (
-            _last_pass is not None
+            routes.tunnel_interface
+            and _last_pass is not None
             and routes == _last_routes
             and now - _last_pass < recheck_seconds
         ):
             return
-        status = vpn_status(routes=routes)
+        status = _check(routes)
+        if not status["vpn_up"]:
+            _last_pass = None
+            status, routes = _recheck_through_flap(status)
         if not status["vpn_up"]:
             _last_pass = None
             raise _error(status)
@@ -342,6 +364,51 @@ def require_vpn(*, recheck_seconds: float = DEFAULT_RECHECK_SECONDS) -> None:
             )
         _last_pass = _clock()
         _last_routes = routes
+
+
+def _check(routes: RouteInfo) -> dict[str, Any]:
+    """One verdict; no IP lookups at all when the tunnel route is missing."""
+    if not routes.tunnel_interface:
+        return {
+            "reason": "no VPN tunnel route (0.0.0.0/1) in the route table",
+            "tunnel_interface": None,
+            "home_interface": routes.home_interface,
+            "public_ip": None,
+            "home_ip": None,
+            "vpn_up": False,
+        }
+    return vpn_status(routes=routes)
+
+
+def _recheck_through_flap(
+    status: dict[str, Any],
+) -> tuple[dict[str, Any], RouteInfo]:
+    """Re-check a failed verdict for ``VPN_FLAP_GRACE_SECONDS`` before giving up (#1569).
+
+    Returns the last verdict and the routes it was taken on. Caller holds ``_lock``,
+    so other threads wait here too instead of reaching YouTube unverified.
+    """
+    routes = read_routes()
+    grace = _flap_grace_seconds()
+    if grace <= 0:
+        return status, routes
+    poll = _flap_poll_seconds()
+    deadline = _clock() + grace
+    logger.warning(
+        "vpn_guard: VPN check failed ({}); re-checking every {:.0f}s for up to {:.0f}s "
+        "before stopping",
+        status["reason"],
+        poll,
+        grace,
+    )
+    while _clock() < deadline:
+        _sleep(min(poll, max(0.0, deadline - _clock())))
+        routes = read_routes()
+        status = _check(routes)
+        if status["vpn_up"]:
+            logger.info("vpn_guard: VPN check passed again after a route blip")
+            return status, routes
+    return status, routes
 
 
 def require_vpn_for_url(

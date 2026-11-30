@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -37,7 +37,8 @@ import { highlightSnippet } from '../lib/highlight'
 import { STATE_CODES } from '../lib/usStates'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
-import { useStoryScope } from '../hooks/useStoryScope'
+import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
+import MapSkeleton from '../components/stance/MapSkeleton'
 import StoryStatesMap, { type StateQuote } from '../components/home/StoryStatesMap'
 import { stanceFromPublicLean } from '../utils/mapQuote'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
@@ -142,18 +143,48 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
       </div>
     )
   }
-  return <TopicStoryScreens key={def.slug} def={def} live={topicStories.live} />
+  return <TopicStoryScoped key={def.slug} def={def} live={topicStories.live} />
 }
 
-function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live'] }) {
+/**
+ * The level the story speaks for, settled before the story mounts (#1578, as #1564 for the Data Center story). A state with
+ * fewer than 5 meetings on the topic steps up to the country (#1285, `useStoryScope`); starting the screens' queries at the
+ * state and then stepping up fetched them twice. Topic stories are drawn by state (#1186), so a city asked is handled by the
+ * cover's note, not here. Once the story is showing, a new place keeps it on its last settled scope until the new level is
+ * known, so a place change never blanks the page.
+ */
+function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live'] }) {
+  const [sp] = useSearchParams()
+  const raw = (sp.get('state') ?? '').trim().toUpperCase()
+  const askedState = STATE_CODES.includes(raw) ? raw : null
+  const asked = useStoryScope(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), askedState, null)
+  const city = asked.effective.stateCode ? (sp.get('city') ?? '').trim() || null : null
+  const current = { scope: asked, city }
+  const lastSettled = useRef<typeof current | null>(null)
+  if (asked.settled) lastSettled.current = current
+  const place = asked.settled ? current : lastSettled.current
+  if (!place) {
+    const where = askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : 'the United States'
+    return (
+      <div className="folio stance-game stance-story" aria-busy="true">
+        <div className="stance-story-loading">
+          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
+        </div>
+      </div>
+    )
+  }
+  return <TopicStoryScreens def={def} live={live} placeScope={place.scope} cityAsked={place.city} />
+}
+
+function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
+  def: TopicStoryDef
+  live: ReturnType<typeof useTopicStories>['live']
+  placeScope: StoryScopeState
+  cityAsked: string | null
+}) {
   const [sp, setSp] = useSearchParams()
   const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
-  const raw = (sp.get('state') ?? '').trim().toUpperCase()
-  const askedState = STATE_CODES.includes(raw) ? raw : null
-  // A state with fewer than 5 meetings on the topic steps up to the country, and says why (#1285, `useStoryScope`).
-  // Topic stories are drawn by state (#1186), so a city asked is handled by the cover's note below, not here.
-  const placeScope = useStoryScope(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), askedState, null)
   const stateCode = placeScope.effective.stateCode ?? null
   const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
   const label = stateName ?? 'National'
@@ -166,24 +197,16 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
   const topicWord = CAPTION_COPY[def.slug]?.topic ?? subject
   const words = topicPositions(def.slug)
 
-  // A city picked in the place dialog: topic stories are drawn by state (#1186), so its state applies and the cover says so.
-  // A deep link with ?city= gets the same note (the page shows its state only).
-  const [cityAsked, setCityAsked] = useState<string | null>(() => (stateCode ? (sp.get('city') ?? '').trim() || null : null))
-  // A town ring on the county map (#1349) opens the story with ?city=: the note and the map's highlighted county follow it.
-  const urlCity = stateCode ? (sp.get('city') ?? '').trim() || null : null
-  useEffect(() => {
-    if (urlCity) setCityAsked(urlCity)
-  }, [urlCity])
   const [placeOpen, setPlaceOpen] = useState(false)
   const applyPlace = useCallback(
     (code: string | null, community: string | null) => {
-      setCityAsked(code && community ? community : null)
       setSp(
         (prev) => {
           const n = new URLSearchParams(prev)
           if (code) n.set('state', code)
           else n.delete('state')
-          n.delete('city')
+          if (code && community) n.set('city', community)
+          else n.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
           n.set('screen', 'overview')
           return n
@@ -209,7 +232,7 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
   const stance = useMemo(() => topicStanceForMap(stanceQ.data), [stanceQ.data])
   // The headline's facts (#1125), keyed on the scope so the label and the numbers move together.
   const captionQ = useQuery({
-    queryKey: ['caption-facts', def.slug, stateCode ?? ''],
+    queryKey: ['caption-facts', def.slug, stateCode ?? '', ''],
     queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined),
     staleTime: 5 * 60_000,
     retry: 1,
@@ -471,7 +494,6 @@ function TopicStoryScreens({ def, live }: { def: TopicStoryDef; live: ReturnType
                   onDrill={(city) => {
                     const p = new URLSearchParams({ state: stateCode, screen: 'overview' })
                     if (city) p.set('city', city)
-                    else setCityAsked(null)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
                   }}
                   fallback={statesMap}

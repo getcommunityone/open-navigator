@@ -1,6 +1,6 @@
 ---
 title: Site navigation
-description: The shared header on every page — its links, the place control, the phone menu and per-page titles (#1191).
+description: The shared header on every page — its links, the place control, the phone layout and per-page titles (#1191, #1566).
 ---
 
 # Site navigation
@@ -26,7 +26,7 @@ sections: [Site look and navigation](../development/site-look-and-navigation.md)
 
 ## Place control
 
-The place control sits in the header on desktop and at the top of the phone menu; phones also keep a compact selector in the header row (see below). On a page whose data follows
+The place control sits in the header at every width: beside the brand on desktop and phones, and on its own row on tablets (640–1023px; see below). On a page whose data follows
 `?state=&city=`, it names that page's **actual scope**
 ([#1205](https://github.com/getcommunityone/open-navigator/issues/1205), CLAUDE.md scope label rule). The scope-aware
 pages are `/stories*`, `/search`, `/jurisdictions`, `/browse-topics`, `/browse-causes`, `/decisions-map`,
@@ -64,10 +64,10 @@ The dialog traps Tab and locks the page's scroll while open.
 
 ## Phone header place selector
 
-Below the 1024px menu breakpoint the header row keeps a place selector on every page, beside the C1 mark and outside the
-☰ menu ([#1301](https://github.com/getcommunityone/open-navigator/issues/1301); owner, 27 Nov 2026: *"the location
+Below 640px the place selector sits in the header row beside the C1 mark; from 640 to 1023px it takes its own row under the brand, links and account controls, on every page
+([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); first asked in [#1301](https://github.com/getcommunityone/open-navigator/issues/1301); owner, 27 Nov 2026: *"the location
 selector should always be in the header on mobile … the simple pin + ZIP version … a way to quickly toggle national"*).
-On a phone narrower than 520px the "Open Navigator" name is hidden so the selector fits; the C1 mark stays.
+On a phone narrower than 520px the "Open Navigator" name is hidden; the C1 mark stays.
 
 | State | Selector |
 | --- | --- |
@@ -80,20 +80,26 @@ One tap switches sides and the saved town is kept, so going back needs no retypi
 the ZIP field to change it (✕ keeps the current place). The toggle replaces #1285's phone-bar "× National"; desktop keeps
 "× National" beside its place control. The rules are `phonePlaceState()` and `searchForScope()` in
 `web_app/src/utils/headerPlace.ts` (tested in `headerPlacePhone.test.ts`). The component is
-`web_app/src/components/HeaderPlacePhone.tsx`. Check it in a browser with `node web_app/e2e/phone-place-header.check.mjs`.
+`web_app/src/components/HeaderPlaceScope.tsx` (wrapping `PlaceScopeToggle.tsx`). Check it in a browser with `node web_app/e2e/phone-place-header.check.mjs`.
 
-## Phone menu
+## Phone layout (no menu)
 
-Below 1024px the links fold into a menu behind the ☰ button.
+There is no ☰ menu at any width ([#1566](https://github.com/getcommunityone/open-navigator/issues/1566); owner, 29 Nov
+2026: *"we don't want the left hand hamburger menu ever even on mobile put those menu items on the right hand like it
+used to be and make sure the local national toggle display on mobile"*). Everything stays in the header:
 
-- A full-width panel under the header, over a dimmed backdrop. The page behind it does not scroll.
-- It closes on Escape, a tap on the backdrop, the ✕, or any route change. Escape, the backdrop and the ✕ give focus back
-  to the ☰ button; a route change leaves focus to the new page.
-- Opening moves focus into the panel, and Tab stays inside the menu. The button has `aria-expanded` and
-  `aria-controls="site-mobile-menu"`.
-- From the top: the place control, the four links (left-aligned, at least 48px tall), the story sound setting on a
-  story, then the account block. Signed out, that is Chat & Contact and full-width Register / Login buttons, one per
-  sign-in provider. Signed in, it is the account links.
+- **Phones (below 640px):** one row: the C1 mark, the State/National toggle, and the profile button on the right.
+  Data Stories, How It Works and Search are at the top of the profile menu, followed by Chat & Contact and the sign-in
+  providers (or the account links when signed in). The owner, 29 Nov 2026: *"these should be on profile / right menu in
+  mobile and state /national in header"*. On Search, the in-page **Filters** button opens the filters.
+- **Tablets (640–1023px):** the top row has the brand, Data Stories and How It Works, search, and the account control on
+  the right. The place toggle takes a second row under it.
+- **Desktop (1024px and up):** a single row: brand, place toggle, links, search, account.
+- The header publishes its real height as `--site-header-h` on `<html>`. The home page's in-page jumps (Data Stories,
+  Search, How It Works, Impact) use it for `scroll-margin-top`, so a section lands just under the header whatever its height (the tablet header has two rows).
+- On a story, the account dropdown has a **Story sound: On/Off** switch at every width, signed in or out. It used to be in the phone menu. Settings has the same switch.
+
+Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
 
 ## Page titles
 

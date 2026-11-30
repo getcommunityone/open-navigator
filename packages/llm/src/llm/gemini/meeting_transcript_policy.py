@@ -701,14 +701,16 @@ def save_transcript_policy_output(
             encoding="utf-8",
         )
 
-    if record_db_events and not defer_report_event:
+    # A Part 1-only run asks for no report, so a missing one is not a report failure (#1570):
+    # stamp the report only when this answer carried one, on this answer's tier.
+    if record_db_events and not defer_report_event and report_body:
         _record_policy_event_safe(
             video.video_id,
             stage="report",
-            ok=bool(report_body),
-            path=report_md_path if report_body else None,
-            error=None if report_body else "No Part 2 report markdown produced (Part 1 JSON-only run)",
+            ok=True,
+            path=report_md_path,
             database_url=database_url,
+            tier=tier,
         )
 
     has_diagrams = False
@@ -1579,18 +1581,12 @@ def process_one_video(
                     )
                 raise
         else:
+            # No report stamp: the analysis stamp already holds this failure, and a report
+            # that was never attempted is not a report error (#1570).
             logger.error(
                 "Skipping Part 2 for {} — Part 1 JSON invalid (re-run Part 1 or check 02_analysis/)",
                 video_id,
             )
-            if _db_events_enabled(args):
-                _record_policy_event_safe(
-                    video_id,
-                    stage="report",
-                    ok=False,
-                    error="Skipped Part 2 — Part 1 JSON invalid",
-                    tier=_analysis_tier(args),
-                )
     return analysis_path
 
 
