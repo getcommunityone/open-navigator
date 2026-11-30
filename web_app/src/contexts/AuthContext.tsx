@@ -31,6 +31,15 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+/** The current URL minus the OAuth `token`/`error` params, keeping the page's own scope (`?state=&city=`, CLAUDE.md). */
+function urlWithoutAuthParams(): string {
+  const params = new URLSearchParams(window.location.search);
+  params.delete('token');
+  params.delete('error');
+  const q = params.toString();
+  return `${window.location.pathname}${q ? `?${q}` : ''}${window.location.hash}`;
+}
+
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
@@ -51,9 +60,9 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       // Show OAuth error to user
       setAuthError(urlError);
       // Clean URL (remove error from address bar)
-      window.history.replaceState({}, document.title, window.location.pathname);
-      setIsLoading(false);
-      return;
+      window.history.replaceState({}, document.title, urlWithoutAuthParams());
+      // Fall through: a failed retry of the callback (e.g. a second load on a
+      // phone) must not hide a session the user already has (#1577).
     }
     
     if (urlToken) {
@@ -62,7 +71,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       fetchUser(urlToken);
       
       // Clean URL (remove token from address bar)
-      window.history.replaceState({}, document.title, window.location.pathname);
+      window.history.replaceState({}, document.title, urlWithoutAuthParams());
       return; // Exit early, fetchUser will handle loading state
     }
     

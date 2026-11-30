@@ -101,6 +101,10 @@ used to be and make sure the local national toggle display on mobile"*). Everyth
 
 Check it with `node web_app/e2e/home-link.check.mjs` (360, 412 and 1440px) and `node web_app/e2e/phone-place-header.check.mjs`.
 
+## Sign-in recovery
+
+If Google sign-in takes too long or the browser opens a used sign-in link, CommunityOne shows a retry message. It returns to the original page and keeps its place filter when the sign-in request is still available. Otherwise, it returns to the homepage. An existing sign-in session is still loaded.
+
 ## Page titles
 
 `useDocumentTitle(page)` (`web_app/src/utils/useDocumentTitle.ts`) sets `document.title` to `"<page> | Open Navigator"`

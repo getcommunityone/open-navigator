@@ -284,6 +284,12 @@ async def oauth_login(
     return RedirectResponse(url=auth_url)
 
 
+def _with_query(url: str, params: str) -> str:
+    """Append encoded ``params`` to ``url``, keeping a query it already has (``/?state=GA``)."""
+    base, separator, fragment = url.partition("#")
+    return f"{base}{'&' if '?' in base else '?'}{params}{separator}{fragment}"
+
+
 def _safe_error_redirect_base(oauth_state) -> str:
     """Base URL for an OAuth *error* redirect, re-validated against the allowlist.
 
@@ -327,7 +333,18 @@ async def oauth_callback(
     ).first()
     
     if not oauth_state or oauth_state.expires_at < datetime.utcnow():
-        raise HTTPException(status_code=400, detail="Invalid or expired state token")
+        # Phones often load the callback twice (Android Google handoff, Back after
+        # signing in, a restored tab): the state row is deleted on first use, so the
+        # second load lands here. Never log the user in (CSRF), but send them back
+        # with a retry message instead of a dead-end 400 page (#1577).
+        reason = "missing" if not oauth_state else "expired"
+        logger.warning("OAuth callback for {} rejected: state {}", provider, reason)
+        redirect_url = _safe_error_redirect_base(oauth_state) if oauth_state else '/'
+        if oauth_state:
+            db.delete(oauth_state)
+            db.commit()
+        params = urlencode({'error': "Your sign-in timed out or was already used. Please sign in again."})
+        return RedirectResponse(url=_with_query(redirect_url, params), status_code=302)
     
     config = OAUTH_PROVIDERS[provider]
     client_id = os.getenv(config['client_id_env'])
@@ -391,7 +408,7 @@ async def oauth_callback(
                 # Redirect to frontend with error
                 redirect_url = _safe_error_redirect_base(oauth_state)
                 params = urlencode({'error': f'{provider.title()} login failed: {error_msg}'})
-                return RedirectResponse(url=f"{redirect_url}?{params}")
+                return RedirectResponse(url=_with_query(redirect_url, params))
             
             token_data = token_response.json()
             logger.info(f"✅ [{provider.upper()}] Token response keys: {list(token_data.keys())}")
@@ -402,7 +419,7 @@ async def oauth_callback(
                 logger.error(f"No access token in response from {provider}: {token_data}")
                 redirect_url = _safe_error_redirect_base(oauth_state)
                 params = urlencode({'error': f'{provider.title()} login failed: No access token received'})
-                return RedirectResponse(url=f"{redirect_url}?{params}")
+                return RedirectResponse(url=_with_query(redirect_url, params))
             
             logger.info(f"✅ [{provider.upper()}] Got access token (first 20 chars): {access_token[:20]}...")
             
@@ -417,13 +434,13 @@ async def oauth_callback(
             logger.error(f"Could not retrieve user info from {provider}. Check API response logs above.")
             redirect_url = _safe_error_redirect_base(oauth_state)
             params = urlencode({'error': f'{provider.title()} login failed: Could not retrieve user information'})
-            return RedirectResponse(url=f"{redirect_url}?{params}")
+            return RedirectResponse(url=_with_query(redirect_url, params))
     
     except Exception as e:
         logger.error(f"Unexpected error during {provider} OAuth: {str(e)}")
         redirect_url = _safe_error_redirect_base(oauth_state)
         params = urlencode({'error': f'{provider.title()} login failed: {str(e)}'})
-        return RedirectResponse(url=f"{redirect_url}?{params}")
+        return RedirectResponse(url=_with_query(redirect_url, params))
     
     # Get or create user. A verified-email conflict (an existing account owns
     # this email under a different identity) surfaces as a friendly error
@@ -442,7 +459,7 @@ async def oauth_callback(
     except HTTPException as exc:
         redirect_url = _safe_error_redirect_base(oauth_state)
         params = urlencode({'error': exc.detail})
-        return RedirectResponse(url=f"{redirect_url}?{params}")
+        return RedirectResponse(url=_with_query(redirect_url, params))
 
     # Clean up state token
     db.delete(oauth_state)
