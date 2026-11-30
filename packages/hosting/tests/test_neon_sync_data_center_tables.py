@@ -104,3 +104,8 @@ def test_meeting_document_index_matches_the_search_expression() -> None:
     assert expr in ddl
     api = (Path(__file__).resolve().parents[3] / "api" / "routes" / "search_postgres.py").read_text()
     assert "coalesce(content, '') || ' ' || coalesce(meeting_title, '')" in api
+
+
+def test_meeting_bill_link_is_mirrored() -> None:
+    # #1072: the meeting and decision pages read the bills a meeting names from Neon in production.
+    assert "meeting_bill_link" in CIVIC_SERVING
