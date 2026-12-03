@@ -131,6 +131,11 @@ def _entities_with_checked_column(conn: Any) -> frozenset[str]:
     return frozenset(e for e in ENTITIES if f"bronze_jurisdictions_{e}_scraped" in names)
 
 
+def _like_escape(text: str) -> str:
+    """Make ``%`` and ``_`` in a search match literally (paired with ``ESCAPE '\\'``)."""
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _iso(v: Any) -> str:
     return v.isoformat() if v is not None and hasattr(v, "isoformat") else ""
 
@@ -190,7 +195,7 @@ def discover_misses(
         "state": st,
         "entity": ent,
         "status": stat,
-        "q": f"%{q.strip()}%" if q and q.strip() else None,
+        "q": f"%{_like_escape(q.strip())}%" if q and q.strip() else None,
         "limit": int(limit),
         "offset": int(offset),
     }
@@ -198,8 +203,8 @@ def discover_misses(
     filt = """
         WHERE (%(entity)s::text IS NULL OR entity = %(entity)s)
           AND (%(status)s::text IS NULL OR status = %(status)s)
-          AND (%(q)s::text IS NULL OR name ILIKE %(q)s OR jurisdiction_id ILIKE %(q)s
-               OR geoid ILIKE %(q)s OR website_url ILIKE %(q)s)
+          AND (%(q)s::text IS NULL OR name ILIKE %(q)s ESCAPE '\\' OR jurisdiction_id ILIKE %(q)s ESCAPE '\\'
+               OR geoid ILIKE %(q)s ESCAPE '\\' OR website_url ILIKE %(q)s ESCAPE '\\')
     """
     with conn.cursor() as cur:
         # Facet counts ignore the entity/status/q filters so the chips always show the whole scope.
@@ -216,7 +221,9 @@ def discover_misses(
                    last_checked_at, discovered_at, candidate_count, checks_count, last_error
               FROM classified"""
             + filt
-            + f" ORDER BY {sort_col} {dir_sql} NULLS FIRST, state_code, name"
+            # Unknown values sort to the end either way; entity and geoid make the order total so paging is stable.
+            + f" ORDER BY {sort_col} {dir_sql} NULLS {'LAST' if dir_sql == 'DESC' else 'FIRST'},"
+            + " state_code, name, entity, geoid, jurisdiction_id"
             + " LIMIT %(limit)s OFFSET %(offset)s",
             params,
         )

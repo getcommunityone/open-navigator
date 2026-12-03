@@ -102,3 +102,7 @@ def test_filters_narrow_and_rows_carry_detail(conn):
     for r in out["rows"]:
         assert r["status"] in dm.STATUSES
         assert r["state_code"] and r["geoid"]
+
+
+def test_search_text_matches_wildcards_literally():
+    assert dm._like_escape("50%_off\\x") == "50\\%\\_off\\\\x"

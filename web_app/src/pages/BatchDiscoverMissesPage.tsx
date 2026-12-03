@@ -53,22 +53,31 @@ function youtubeSearchUrl(r: DiscoverMissRow): string {
 
 export default function BatchDiscoverMissesPage() {
   const [params, setParams] = useSearchParams()
-  const cohort = params.get('cohort') || 'all'
+  const cohortParam = params.get('cohort') || 'all'
+  const cohort = cohortParam in COHORT_LABEL ? cohortParam : 'all'
   const state = (params.get('state') || '').toUpperCase()
   const entity = params.get('entity') || ''
   const status = params.get('status') || ''
   const q = params.get('q') || ''
-  const sort = (params.get('sort') as SortKey) || 'last_checked_at'
+  const sortParam = params.get('sort') || ''
+  const sort: SortKey = COLUMNS.some((c) => c.key === sortParam) ? (sortParam as SortKey) : 'last_checked_at'
   const dir = params.get('dir') === 'desc' ? 'desc' : 'asc'
-  const [offset, setOffset] = useState(0)
+  // Paging rides in the URL too, so refresh and back keep the page; any filter or sort change resets it.
+  const offset = Math.max(0, Number.parseInt(params.get('offset') || '0', 10) || 0)
+  const setOffset = (n: number) => {
+    const next = new URLSearchParams(params)
+    if (n > 0) next.set('offset', String(n))
+    else next.delete('offset')
+    setParams(next, { replace: true })
+  }
   const [draft, setDraft] = useState(q)
-
-  useEffect(() => setOffset(0), [cohort, state, entity, status, q, sort, dir])
+  useEffect(() => setDraft(q), [q])
 
   const setParam = (key: string, value: string) => {
     const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
+    next.delete('offset')
     setParams(next, { replace: true })
   }
 
@@ -93,6 +102,7 @@ export default function BatchDiscoverMissesPage() {
       next.set('sort', key)
       next.set('dir', key === 'candidate_count' || key === 'checks_count' ? 'desc' : 'asc')
     }
+    next.delete('offset')
     setParams(next, { replace: true })
   }
 
@@ -208,7 +218,7 @@ export default function BatchDiscoverMissesPage() {
             </thead>
             <tbody className="divide-y divide-slate-100">
               {data.rows.map((r) => (
-                <tr key={`${r.entity}-${r.state_code}-${r.geoid}`} className="align-top">
+                <tr key={`${r.entity}-${r.state_code}-${r.geoid}-${r.jurisdiction_id}`} className="align-top">
                   <td className="px-3 py-2 font-medium text-slate-700">{r.state_code}</td>
                   <td className="px-3 py-2">
                     <div className="font-medium text-slate-900">{r.name || '—'}</div>
