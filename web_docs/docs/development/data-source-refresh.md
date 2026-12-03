@@ -96,3 +96,33 @@ the page shows them. A re-run starts from the download again; downloaders skip f
 - API: each refusal reason returns 409 with its reason; dry run builds the expected argv and env override; list counts
   come from a mocked connection. **No test connects to a real database or sets `TEST_PG_DSN`.**
 - Page: the Refresh button is disabled and shows `blocked_reason` when the API reports one.
+
+## How to add a source
+
+A source is one entry in `packages/ingestion/src/ingestion/sources/registry.yaml`. No page or API change is needed.
+
+1. Add an entry with these fields:
+   - `key`: a short, URL-safe id, unique in the file (for example `openstates`).
+   - `label`: the name shown on the page.
+   - `bronze_tables`: the bronze tables the load fills. Their row counts are shown on the page.
+   - `download_cmd`: the argv to fetch the raw files, in `-m module` form. Use `[]` when the load fetches itself.
+   - `load_cmd`: the argv that loads the files, in `-m module` form. It runs after a successful download.
+   - `cost_class`: see below.
+   - `expected_gb`: the disk the refresh may write. It is checked against free space before launch.
+   - `docs_url`: where the data comes from.
+2. Pick the `cost_class` honestly:
+   - `free`: public files with no key, no VPN and no per-run charge (all three current sources).
+   - `needs_vpn`: the download only works through a VPN.
+   - `needs_key`: the download needs a secret or API key.
+   - `billed`: the run costs money per use. A `billed` source can never be launched from the page.
+3. Run the registry test. It checks that every entry parses, keys are unique, the cost class is valid and the commands are real modules:
+
+   ```bash
+   python -m pytest packages/ingestion/tests/test_source_registry.py -q
+   ```
+
+## Operating it
+
+- Launches are off until the API runs with `SOURCES_ALLOW_LAUNCH=1`. Preview (dry run) works either way.
+- Before a launch the server checks free space on Windows `C:` (WSL's disk). It needs `SOURCES_MIN_FREE_GB` (default 30) plus the source's `expected_gb` free. Linux `df` does not show this.
+- Each run writes its status file and log to `data/cache/batch_jobs/sources/`. The page reads the status from there.
