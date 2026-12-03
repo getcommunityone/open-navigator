@@ -150,15 +150,38 @@ def _clean_uid(value: str, label: str) -> str:
     return cleaned
 
 
+_UNIQUE_VIOLATION = "23505"
+
+
+def _is_unique_violation(exc: IntegrityError) -> bool:
+    """True only for a duplicate-key error, i.e. a concurrent insert won the race.
+
+    A CHECK (23514) or foreign-key (23503) violation also raises IntegrityError, but
+    means the row was rejected, so it must not be reported as "already following".
+    """
+    orig = getattr(exc, "orig", None)
+    code = getattr(orig, "pgcode", None) or getattr(orig, "sqlstate", None)
+    if code:
+        return code == _UNIQUE_VIOLATION
+    msg = str(orig or exc)
+    return (
+        "duplicate key value violates unique constraint" in msg
+        or "UNIQUE constraint failed" in msg  # SQLite (legacy user DB)
+    )
+
+
 def _commit_follow_idempotent(db: Session, follow: SocialFollow) -> bool:
-    """Persist ``follow``, returning False if a concurrent insert won the race."""
+    """Persist ``follow``; return False only if a concurrent insert won the race."""
     try:
         db.add(follow)
         db.commit()
         return True
-    except IntegrityError:
+    except IntegrityError as exc:
         db.rollback()
-        return False
+        if _is_unique_violation(exc):
+            return False
+        logger.error("Follow rejected by a database constraint: {}", exc)
+        raise HTTPException(status_code=500, detail="Failed to follow target") from exc
     except SQLAlchemyError as exc:
         db.rollback()
         logger.error("Database error while creating follow: {}", exc)

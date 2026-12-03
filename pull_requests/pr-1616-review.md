@@ -5,7 +5,7 @@ title: "fix(api): handle concurrent follow IntegrityError and add rollback guard
 author: BlueHopper6
 reviewed_at: 2026-12-02
 reviewer: claude (agent /pr-review, supersedes the automated #648 pass)
-verdict: request-changes
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(api): handle concurrent follow IntegrityError and add rollback guards in social routes
@@ -54,6 +54,15 @@ None beyond the blocker.
 
 - After a race-lost insert, the response message "Already following" is right, but `follower_count` is read in the same session after the rollback. That is fine, just worth a comment.
 
+## Update 2026-12-03: blocker fixed
+
+At the owner's request ("finish the open items"), the agent pushed a follow-up commit:
+- `_is_unique_violation()` returns True only for SQLSTATE 23505 (`pgcode`, or `sqlstate` for asyncpg). It falls back to the Postgres/SQLite duplicate-key messages when no code is present.
+- `_commit_follow_idempotent` returns False ("already following") only for a unique violation. Any other IntegrityError (CHECK 23514, FK 23503) rolls back, logs and returns 500.
+- Tests now fake a realistic duplicate (`pgcode='23505'`). New: a CHECK violation on a tag follow returns 500, plus a unit test of the code/message matrix. 10/10 pass. ruff count unchanged (42 pre-existing).
+
+The tag-follow CHECK constraint itself is tracked in #1629. Note: the same agent wrote the fix and this review.
+
 ## Verdict
 
-**request-changes**: only for distinguishing unique violations from other integrity errors. The rest is ready.
+**approve-with-nits**

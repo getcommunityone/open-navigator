@@ -104,10 +104,18 @@ async def test_follow_user_missing_target_returns_404():
     assert resp.status_code == 404
 
 
+class _PgError(Exception):
+    """Stand-in for a psycopg2 error carrying a SQLSTATE code."""
+
+    def __init__(self, pgcode: str, message: str = ""):
+        super().__init__(message)
+        self.pgcode = pgcode
+
+
 @pytest.mark.asyncio
 async def test_follow_user_integrity_error_race_rolls_back_and_is_idempotent():
     db = _FakeSession(
-        commit_error=IntegrityError("insert", {}, Exception("duplicate key")),
+        commit_error=IntegrityError("insert", {}, _PgError("23505", "duplicate key value violates unique constraint")),
         follower_count=3,
     )
     app = _make_app(db, current_user_id=1)
@@ -134,7 +142,7 @@ async def test_follow_organization_blank_id_returns_400():
 async def test_follow_organization_integrity_error_is_idempotent(monkeypatch):
     monkeypatch.setattr(social, "_mdm_org", lambda _db, oid: {"master_org_id": oid})
     db = _FakeSession(
-        commit_error=IntegrityError("insert", {}, Exception("duplicate key")),
+        commit_error=IntegrityError("insert", {}, _PgError("23505", "duplicate key value violates unique constraint")),
         follower_count=5,
     )
     app = _make_app(db)
@@ -178,3 +186,30 @@ async def test_unfollow_tag_blank_id_returns_400():
     async with _client(app) as client:
         resp = await client.delete("/api/social/follow/tag/%20%20")
     assert resp.status_code == 400
+
+
+@pytest.mark.asyncio
+async def test_follow_check_violation_is_an_error_not_already_following(monkeypatch):
+    """#1616 review: a CHECK violation means nothing was saved (e.g. tag follows, #1629)."""
+    monkeypatch.setattr(social, "_tag", lambda _db, tid: {"tag_id": tid})
+    db = _FakeSession(
+        commit_error=IntegrityError(
+            "insert", {}, _PgError("23514", 'violates check constraint "social_follows_target_type_check"')
+        ),
+    )
+    app = _make_app(db)
+    async with _client(app) as client:
+        resp = await client.post("/api/social/follow/tag/ntee|E20")
+    assert resp.status_code == 500
+    assert db.rolled_back is True
+
+
+def test_is_unique_violation_codes_and_messages():
+    def err(orig):
+        return IntegrityError("insert", {}, orig)
+
+    assert social._is_unique_violation(err(_PgError("23505"))) is True
+    assert social._is_unique_violation(err(_PgError("23514"))) is False
+    assert social._is_unique_violation(err(_PgError("23503"))) is False
+    assert social._is_unique_violation(err(Exception("UNIQUE constraint failed: social_follows.x"))) is True
+    assert social._is_unique_violation(err(Exception("something else"))) is False
