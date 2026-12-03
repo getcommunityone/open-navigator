@@ -232,9 +232,9 @@ def test_data_centers_reviewed_no_votes(get):
 
 
 def test_lean_sql_scopes():
-    sql, params = tcf.build_lean_sql(100001, "GA", "%Fayette%")
+    sql, params = tcf.build_lean_sql(100001, "GA", "Fayette")
     assert "data_center_meeting_lean" in sql and "topic_id" not in sql
-    assert params == ["GA", "%Fayette%"]
+    assert params == ["GA", "Fayette"]
     sql, params = tcf.build_lean_sql(100005, None, None)
     assert "topic_meeting_lean" in sql and params == [100005]
 
@@ -344,7 +344,7 @@ def test_vote_sides_and_comments_scope_like_the_speakers(get):
     conn = dc_conn(routes={"FROM data_center_decision": [{"decisions_tallied": 1, "decisions_for": 1, "decisions_against": 0, "has_side": True}]})
     get(conn, "data-centers", {"state": "AL", "city": "Tuscaloosa"})
     for marker in ("FROM data_center_decision", "FROM data_center_comment"):
-        assert next(p for sql, p in conn.calls if marker in sql) == ("AL", "%Tuscaloosa%")
+        assert next(p for sql, p in conn.calls if marker in sql) == ("AL", "Tuscaloosa")
 
 
 def test_missing_vote_side_or_comment_table_is_null_not_zero(get):
@@ -403,7 +403,7 @@ def test_classifier_speakers_are_a_labelled_separate_source(get):
                  "no_position": 1, "meetings": 6}
     assert d["speakers"] is None
     sql, params = next((s, p) for s, p in conn.calls if "meeting_speaker_topic_side" in s)
-    assert "not_sure" in sql and params == (100003, "GA", "%Atlanta%")  # topic_conn resolves every slug to 100003
+    assert "not_sure" in sql and params == (100003, "GA", "Atlanta")  # topic_conn resolves every slug to 100003
 
 
 def test_classifier_speakers_null_when_missing_or_none_read(get):

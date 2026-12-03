@@ -117,7 +117,7 @@ def test_community_events_confirmed_only_with_sources(get) -> None:
     assert item["sources"][0]["evidence"].count("<mark>") == 1
     events_sql, params = conn.calls[0]
     assert "e.status = 'confirmed'" in events_sql
-    assert params[:2] == ("AL", "%Brookwood%")
+    assert params[:2] == ("AL", "Brookwood")
 
 
 def test_community_events_missing_relation_is_empty(get) -> None:

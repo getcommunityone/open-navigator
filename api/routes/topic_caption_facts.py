@@ -23,6 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 import asyncpg
+from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -573,7 +574,7 @@ async def topic_caption_facts(
     slug = TOPIC_ALIASES.get(topic.strip().lower(), topic.strip().lower())
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() and state_code else None
-    city_like = f"%{city_clean}%" if city_clean else None
+    city_like = exact_name_pattern(city_clean)
     with tracer.start_as_current_span("topics.caption-facts") as span:
         span.set_attribute("caption.topic", slug)
         span.set_attribute("caption.state", state_code or "")

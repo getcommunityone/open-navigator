@@ -19,6 +19,7 @@ from __future__ import annotations
 from typing import Any
 
 import asyncpg
+from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -112,7 +113,7 @@ def _where(scope: JobClaimScope, year: int | None, alias: str = "") -> tuple[str
         params.append(scope.state_code)
         clauses.append(f"{a}state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
+        params.append(exact_name_pattern(scope.city))
         clauses.append(f"{a}jurisdiction_name ILIKE ${len(params)}")
     if scope.jurisdiction_id:
         params.append(scope.jurisdiction_id)

@@ -208,6 +208,6 @@ def test_disagreement_meetings_total_is_the_flag_count_and_rows_link_the_recordi
 def test_disagreement_meetings_city_scope_and_missing_mart(get) -> None:
     conn = _Conn(count={"n": 0})
     get(conn, "/api/data-centers/disagreement-meetings", {"state": "AL", "city": "Tuscaloosa"})
-    assert conn.calls[0][1] == ("AL", "%Tuscaloosa%")
+    assert conn.calls[0][1] == ("AL", "Tuscaloosa")
     b = get(_Conn(error=asyncpg.exceptions.UndefinedTableError("nope")), "/api/data-centers/disagreement-meetings", {}).json()
     assert b["available"] is False and b["total"] is None

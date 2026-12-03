@@ -270,3 +270,11 @@ def test_lean_queries_read_only_columns_in_the_model_contract() -> None:
     assert "excluded_no_item" not in MENTION_LEAN_SQL
     for col in ("dc_outcome", "public_lean", "video_id"):
         assert col in dc_cols
+
+
+def test_city_scope_matches_the_government_exactly_not_as_a_substring():
+    """#1171: ?city=Tuscaloosa must not also count Tuscaloosa County."""
+    params: list[Any] = []
+    clauses = tt._where(tt.build_scope("AL", "Tuscaloosa"), "state_code", ("city", "jurisdiction_name"), params)
+    assert params == ["AL", "Tuscaloosa"]  # no %...% wildcards: ILIKE with a bare name is a case-insensitive equality
+    assert clauses[1] == "(city ILIKE $2 OR jurisdiction_name ILIKE $2)"

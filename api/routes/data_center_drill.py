@@ -25,6 +25,7 @@ from datetime import date
 from typing import Any, Literal
 
 import asyncpg
+from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -78,7 +79,7 @@ def position_where(scope: JobClaimScope, params: list[Any]) -> str:
         params.append(scope.state_code)
         where.append(f"p.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
+        params.append(exact_name_pattern(scope.city))
         where.append(f"p.jurisdiction_name ILIKE ${len(params)}")
     return " AND ".join(where) or "TRUE"
 
@@ -145,7 +146,7 @@ def build_speaker_queries(
 async def data_center_speakers(
     side: Literal["for", "against", "question"] = Query(..., description="The tile: for, against or question."),
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; case-insensitive exact match on the jurisdiction name."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> SpeakersResponse:
@@ -240,7 +241,7 @@ def build_vote_queries(
 async def data_center_vote_decisions(
     side: Literal["for", "against"] = Query(..., description="The tile: for or against."),
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; case-insensitive exact match on the jurisdiction name."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> VoteDecisionsResponse:
@@ -465,7 +466,7 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
         params.append(scope.state_code)
         where.append(f"l.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
+        params.append(exact_name_pattern(scope.city))
         where.append(f"l.jurisdiction_name ILIKE ${len(params)}")
     where_sql = " AND ".join(where)
     total_sql = f"SELECT count(*)::int AS n FROM data_center_meeting_lean l WHERE {where_sql}"
@@ -484,7 +485,7 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
 @router.get("/disagreement-meetings", response_model=DisagreementMeetingsResponse)
 async def data_center_disagreement_meetings(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; case-insensitive exact match on the jurisdiction name."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> DisagreementMeetingsResponse:

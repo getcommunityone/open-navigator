@@ -134,9 +134,9 @@ def test_city_scope_counts_evidence_and_jump(get) -> None:
     assert item["jump_url"] == "https://www.youtube.com/watch?v=7VghnjHd_1w&t=7747s"
     items_sql, params = conn.calls[0]
     assert "m.state_code = $1" in items_sql and "m.jurisdiction_name ILIKE $2" in items_sql
-    assert params == ("NC", "%Charlotte%", 100)
+    assert params == ("NC", "Charlotte", 100)
     counts_sql, counts_params = conn.calls[1]
-    assert counts_params == ("NC", "%Charlotte%") and "LIMIT" not in counts_sql
+    assert counts_params == ("NC", "Charlotte") and "LIMIT" not in counts_sql
 
 
 def test_untimed_passage_has_no_jump(get) -> None:
@@ -196,7 +196,7 @@ def test_counts_by_state_are_real_distinct_meetings_in_scope(get) -> None:
     sql, params = next(c for c in conn.calls if "GROUP BY m.state_code" in c[0])
     assert "m.state_code = $" not in sql and "ILIKE" not in sql and params == ()
     items_sql, items_params = conn.calls[0]
-    assert "m.state_code = $1" in items_sql and items_params[:2] == ("NC", "%Charlotte%")
+    assert "m.state_code = $1" in items_sql and items_params[:2] == ("NC", "Charlotte")
 
     conn = _Conn(counts=[{"passages": 1, "meetings": 1, "site_specific": 1}])
     get(conn, {"strength": "site_specific"})

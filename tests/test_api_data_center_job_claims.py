@@ -144,7 +144,7 @@ def test_all_filters_bind_params_in_order() -> None:
     assert "(city ILIKE $2 OR jurisdiction_name ILIKE $2)" in sql
     assert "jurisdiction_id = $3" in sql
     assert "LIMIT $4" in sql
-    assert params == ["AL", "%Tuscaloosa%", "ocd-jurisdiction/x", 25]
+    assert params == ["AL", "Tuscaloosa", "ocd-jurisdiction/x", 25]
     # Values are bound, never inlined.
     assert "Tuscaloosa" not in sql and "'AL'" not in sql
 
@@ -154,7 +154,7 @@ def test_city_only_uses_first_placeholder() -> None:
         data_centers.build_scope(None, "Mobile", None), 10
     )
     assert "(city ILIKE $1 OR jurisdiction_name ILIKE $1)" in sql
-    assert params == ["%Mobile%", 10]
+    assert params == ["Mobile", 10]
 
 
 def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
@@ -162,7 +162,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
     sql, params = data_centers.build_job_claims_totals_query(scope)
     assert "GROUP BY phase" in sql and "LIMIT" not in sql
     assert "project_type = 'data_center'" in sql and "state_code = $1" in sql
-    assert params == ["AL", "%Mobile%"]
+    assert params == ["AL", "Mobile"]
 
 
 # --- scope echo ----------------------------------------------------------------
@@ -252,8 +252,8 @@ def test_route_echoes_scope_and_passes_params(make_client) -> None:
     assert body["items"] == []
     assert body["totals"] == {"construction": 0, "operations": 0}
     (_sql, params), (_totals_sql, totals_params) = conn.calls
-    assert params == ("AL", "%tuscaloosa%", 100)
-    assert totals_params == ("AL", "%tuscaloosa%")
+    assert params == ("AL", "tuscaloosa", 100)
+    assert totals_params == ("AL", "tuscaloosa")
 
 
 def test_totals_count_the_whole_scope_not_just_the_page(make_client) -> None:

@@ -154,7 +154,7 @@ def test_coverage_counts_and_scope(monkeypatch):
     conn = _Conn(row={"governments": 2, "meetings": 300, "states": 1})
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "AL", "city": "Tuscaloosa"})
     assert r.json()["scope"]["level"] == "city"
-    assert conn.calls[0][1] == ("AL", "%Tuscaloosa%")
+    assert conn.calls[0][1] == ("AL", "Tuscaloosa")
     # a city without a state is national
     conn = _Conn(row={"governments": 2061, "meetings": 137661, "states": 40})
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"city": "Tuscaloosa"})

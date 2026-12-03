@@ -7,6 +7,7 @@ meeting / decision, with a verbatim excerpt). Counts are distinct meetings and d
 from __future__ import annotations
 
 import asyncpg
+from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -56,7 +57,7 @@ class TopicCompanies(BaseModel):
 
 def build_companies_query(query_id: str, state_code: str | None, city: str | None) -> tuple[str, list]:
     """SQL and params: every company of the topic, with its counts and newest mention in scope (busiest first)."""
-    params: list = [query_id, state_code, f"%{city}%" if city else None]
+    params: list = [query_id, state_code, exact_name_pattern(city)]
     sql = """
     WITH c AS (SELECT * FROM topic_company WHERE topic_query_id = $1::text),
     m AS (

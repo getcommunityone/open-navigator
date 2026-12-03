@@ -134,7 +134,7 @@ def test_topic_list_city_grain_uses_place_transcript_counts(get):
     body = get(conn, "/api/topics", {"state": "ga", "city": "Atlanta"}).json()
     assert body[0]["meeting_count"] == 101
     sql, params = conn.calls[0]
-    assert params == (None, "GA", "%Atlanta%", "Atlanta")
+    assert params == (None, "GA", "Atlanta", "Atlanta")
     assert "browse_entity_place_transcript_count" in sql
     assert "jurisdiction_name ILIKE $3" in sql
 
@@ -145,7 +145,7 @@ def test_topic_list_city_count_picks_one_place(get):
     conn = _Conn(rows=[])
     get(conn, "/api/topics", {"state": "AL", "city": "Tuscaloosa"})
     sql, params = conn.calls[0]
-    assert params == (None, "AL", "%Tuscaloosa%", "Tuscaloosa")
+    assert params == (None, "AL", "Tuscaloosa", "Tuscaloosa")
     count_expr = sql.split("AS meeting_count")[0]
     assert "ORDER BY (lower(p.jurisdiction_name) = lower($4::text)) DESC" in count_expr
     assert "LIMIT 1" in count_expr
@@ -187,9 +187,9 @@ def test_topic_meetings_returns_highlighted_passages_in_scope(get):
     assert "<mark>data</mark>" in item["excerpt"]
     count_sql, count_params = conn.calls[0]
     assert "topic_transcript_link" in count_sql
-    assert count_params == (100001, "GA", "%Coweta%")
+    assert count_params == (100001, "GA", "Coweta")
     _, list_params = conn.calls[1]
-    assert list_params == (100001, "GA", "%Coweta%", 6, 0)
+    assert list_params == (100001, "GA", "Coweta", 6, 0)
 
 
 def test_topic_meetings_national_scope_passes_nulls(get):

@@ -97,9 +97,9 @@ def test_city_scope_counts_and_evidence(get) -> None:
     assert item["doc_date"] == "2026-12-01" and item["mentions_zoning_or_utility"] is True
     items_sql, params = conn.calls[0]
     assert "a.state_code = $1" in items_sql and "a.jurisdiction_name ILIKE $2" in items_sql
-    assert params == ("AL", "%Tuscaloosa%", 100)
+    assert params == ("AL", "Tuscaloosa", 100)
     counts_sql, counts_params = conn.calls[1]
-    assert counts_params == ("AL", "%Tuscaloosa%") and "current_date" in counts_sql
+    assert counts_params == ("AL", "Tuscaloosa") and "current_date" in counts_sql
 
 
 def test_when_filters_items_only() -> None:

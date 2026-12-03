@@ -132,9 +132,9 @@ def test_city_scope_totals_quotes_and_bound_params(get) -> None:
     assert "stance_bucket" not in q and "side_rank" not in q
     totals_sql, params = conn.calls[0]
     assert "p.state_code = $1" in totals_sql and "p.jurisdiction_name ILIKE $2" in totals_sql
-    assert params == ("AL", "%Testville%")
+    assert params == ("AL", "Testville")
     quotes_sql, quote_params = conn.calls[1]
-    assert quote_params == ("AL", "%Testville%", 3) and "q.side_rank <= $3" in quotes_sql
+    assert quote_params == ("AL", "Testville", 3) and "q.side_rank <= $3" in quotes_sql
 
 
 def test_votes_are_null_not_zero_when_no_tally_is_recorded(get) -> None:
@@ -320,7 +320,7 @@ def test_scope_lean_totals_take_the_state_and_city(get) -> None:
     calls = [c for c in conn.calls if "AS stopped_meetings" in c[0]]
     assert len(calls) == 2
     sql, params = calls[1]
-    assert params == ("AL", "%Tuscaloosa%")
+    assert params == ("AL", "Tuscaloosa")
     assert "l.state_code = $1" in sql and "l.jurisdiction_name ILIKE $2" in sql
 
 

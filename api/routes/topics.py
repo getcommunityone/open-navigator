@@ -24,6 +24,7 @@ from typing import Any, List, Literal, Optional
 
 import asyncpg
 
+from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -139,7 +140,7 @@ async def list_topics(
         like = f"%{q.strip()}%" if q and q.strip() else None
         # Normalize to the 2-letter upper-case form the bridge stores; blank -> None.
         state_code = state.strip().upper() if state and state.strip() else None
-        city_like = f"%{city.strip()}%" if city and city.strip() else None
+        city_like = exact_name_pattern(city)
         # City grain needs a state; ignore a lone city rather than invent a scope.
         if city_like and not state_code:
             city_like = None
@@ -505,7 +506,7 @@ async def list_topic_meetings(
     (total 0) for a topic without stored links (the CivicSearch topics) or an empty scope."""
     with tracer.start_as_current_span("topic-meetings") as span:
         state_code = state.strip().upper() if state and state.strip() else None
-        city_like = f"%{city.strip()}%" if city and city.strip() else None
+        city_like = exact_name_pattern(city)
         order = sort if sort in SAID_SORTS else "newest"
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code or "")
@@ -1215,7 +1216,7 @@ async def list_topic_decisions(
 
     with tracer.start_as_current_span("topic-decisions") as span:
         state_code = state.strip().upper() if state and state.strip() else None
-        city_like = f"%{city.strip()}%" if city and city.strip() and state_code else None
+        city_like = exact_name_pattern(city) if state_code else None
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code or "")
         tsq = await resolve_topic_tsquery(topic_id)

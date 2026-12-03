@@ -221,7 +221,7 @@ def shape(rows: list[dict[str, Any]], scope: TimelineScope, ya: int, yb: int) ->
 @router.get("/yoy", response_model=YoyResponse)
 async def topics_yoy(
     state: str | None = Query(None, description="2-letter state code (or full name)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the government's name. Needs state."),
+    city: str | None = Query(None, description="City; case-insensitive exact match on the government's name. Needs state."),
     source: str | None = Query(None, description="Optional filter: 'curated' or 'civicsearch'. Omit for all topics."),
 ) -> YoyResponse:
     """Every major topic's meetings and share of recorded meetings, last full year against this year to date.

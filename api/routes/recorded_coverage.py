@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Any
 
 import asyncpg
+from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
@@ -36,15 +37,15 @@ class RecordedCoverageResponse(BaseModel):
 
 
 def build_coverage_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
-    """Governments, meetings and states in scope. A city matches like the story's other city filters: a substring of
-    the government's name (so "Tuscaloosa" counts the city and the Tuscaloosa City School District)."""
+    """Governments, meetings and states in scope. A city matches like the story's other city filters: the
+    government's name exactly, ignoring case (#1171), so "Tuscaloosa" no longer counts Tuscaloosa County."""
     where: list[str] = []
     params: list[Any] = []
     if scope.state_code:
         params.append(scope.state_code)
         where.append(f"state_code = ${len(params)}")
         if scope.city:
-            params.append(f"%{scope.city}%")
+            params.append(exact_name_pattern(scope.city))
             where.append(f"jurisdiction_name ILIKE ${len(params)}")
     sql = (
         "SELECT count(DISTINCT jurisdiction_id)::int AS governments, coalesce(sum(recorded_meetings), 0)::int AS meetings, "
