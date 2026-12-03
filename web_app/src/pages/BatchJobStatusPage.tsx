@@ -1699,6 +1699,12 @@ export default function BatchJobStatusPage() {
               if (scope !== 'ALL') q.set('state', scope)
               navigate(`/admin/batch-jobs/failures?${q}`)
             }
+            // #1592: the Discover failed count opens the jurisdictions behind it, same Filter and Scope.
+            const openDiscoverMisses = () => {
+              const q = new URLSearchParams({ cohort: allScope })
+              if (scope !== 'ALL') q.set('state', scope)
+              navigate(`/admin/batch-jobs/discover-misses?${q}`)
+            }
             const setScope = (sc: string) => {
               const next = new URLSearchParams(searchParams)
               if (sc) next.set('state', sc)
@@ -1769,8 +1775,8 @@ export default function BatchJobStatusPage() {
                 unit: 'jurisdictions',
                 sub: 'channel discovery + load — scrape sites / search YouTube, then catalog matches',
                 pill: true,
-                drill: null,
-                failTitle: 'Jurisdictions still missing a YouTube channel',
+                drill: openDiscoverMisses,
+                failTitle: 'Jurisdictions still missing a YouTube channel — tap to see which',
                 inRunAll: true,
               },
               {
