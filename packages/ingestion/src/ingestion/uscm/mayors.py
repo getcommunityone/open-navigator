@@ -80,7 +80,7 @@ class MayorRow(RawRow):
     email: str | None = Field(default=None, max_length=255)
     search_term_used: str | None = Field(default=None, max_length=120)
     source_url: str | None = Field(default=None, max_length=500)
-    scraped_at: str | None = None  # passthrough (timestamptz-castable)
+    scraped_at: datetime | None = None  # ISO string parsed to an aware datetime; asyncpg won't cast text to timestamptz
     raw_json: dict[str, Any] = Field(default_factory=dict)
 
 

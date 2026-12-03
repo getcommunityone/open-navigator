@@ -225,3 +225,29 @@ def test_extract_limit_caps_rows(tmp_path):
 
     extracted = asyncio.run(collect())
     assert len(extracted) == 3
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["2026-05-13T23:51:34.485223+00:00", "2026-05-13T23:51:34.485223Z"],
+)
+def test_league_row_extracted_at_parses_iso_to_aware_datetime(raw):
+    # asyncpg will not cast text to timestamptz, so the row must carry a datetime (#1630).
+    r = LeagueDirectoryRow(
+        source="leagueofcities_directories", source_version="AL",
+        natural_key="abc", row_key="abc", state_code="AL",
+        municipality_name="Selma", league_state_extracted_at=raw,
+    )
+    assert isinstance(r.league_state_extracted_at, datetime)
+    assert r.league_state_extracted_at == datetime(
+        2026, 5, 13, 23, 51, 34, 485223, tzinfo=timezone.utc
+    )
+
+
+def test_league_row_extracted_at_missing_is_none():
+    r = LeagueDirectoryRow(
+        source="leagueofcities_directories", source_version="AL",
+        natural_key="abc", row_key="abc", state_code="AL",
+        municipality_name="Selma",
+    )
+    assert r.league_state_extracted_at is None

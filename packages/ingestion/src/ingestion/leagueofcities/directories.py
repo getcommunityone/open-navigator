@@ -40,6 +40,7 @@ import hashlib
 import json
 import re
 from collections import defaultdict
+from datetime import datetime
 from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, AsyncIterator
@@ -462,7 +463,7 @@ class LeagueDirectoryRow(RawRow):
     state: str | None = None
     league_organization: str | None = None
     league_base_url: str | None = None
-    league_state_extracted_at: str | None = None
+    league_state_extracted_at: datetime | None = None  # parsed to an aware datetime for asyncpg timestamptz
     state_extraction_status: str | None = None
     municipality_name: str = Field(min_length=1, max_length=500)
     population_raw: str | None = None

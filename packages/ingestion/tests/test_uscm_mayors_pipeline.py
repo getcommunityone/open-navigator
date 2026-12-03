@@ -132,3 +132,26 @@ def test_extract_raises_when_no_file(tmp_path, monkeypatch):
 
     with pytest.raises(FileNotFoundError):
         asyncio.run(go())
+
+
+@pytest.mark.parametrize(
+    "raw",
+    ["2026-05-10T19:31:33Z", "2026-05-10T19:31:33+00:00"],
+)
+def test_mayor_row_scraped_at_parses_iso_to_aware_datetime(raw):
+    # asyncpg will not cast text to timestamptz, so the row must carry a datetime (#1630).
+    row = MayorRow(
+        source="uscm", source_version="v", natural_key="k",
+        state_code="CA", municipality_name="Anaheim", scraped_at=raw,
+    )
+    assert isinstance(row.scraped_at, datetime)
+    assert row.scraped_at.utcoffset().total_seconds() == 0
+    assert row.scraped_at == datetime(2026, 5, 10, 19, 31, 33, tzinfo=timezone.utc)
+
+
+def test_mayor_row_scraped_at_missing_is_none():
+    row = MayorRow(
+        source="uscm", source_version="v", natural_key="k",
+        state_code="CA", municipality_name="Anaheim",
+    )
+    assert row.scraped_at is None
