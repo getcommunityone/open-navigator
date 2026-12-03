@@ -153,7 +153,11 @@ jobs:
       # The root tests/ folder and every package's tests (pytest.ini testpaths), not only datamodels (#305). Tests
       # marked `live` (real websites, local services) skip unless RUN_LIVE_TESTS=1, and tests that need local crawl
       # files under data/cache/ skip when those aren't in the checkout.
+      # Tests marked `db` start a throwaway Postgres from the runner image's own server programs and run the routes'
+      # SQL on a synthetic seed (#1662). REQUIRE_DB_TESTS=1 makes them fail, not skip, if Postgres is missing.
       - name: Tests (root and packages)
+        env:
+          REQUIRE_DB_TESTS: '1'
         run: python -m pytest -q -p no:cacheprovider
 
   # Test 5: API contract types (OpenAPI -> TypeScript)
