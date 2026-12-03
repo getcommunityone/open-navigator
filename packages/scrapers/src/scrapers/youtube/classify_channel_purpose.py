@@ -325,6 +325,20 @@ def load_seed_channels(conn) -> set[str]:
         return {r[0] for r in cur.fetchall()}
 
 
+
+PAID_METHODS = ("jev", "llm")
+
+
+def load_paid_verdicts(conn) -> set[str]:
+    """Channel ids that already carry a paid (Jev / Gemini) verdict (#1637)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT channel_id FROM bronze.bronze_youtube_channel_classification "
+            "WHERE classification_method IN ('jev', 'llm')"
+        )
+        return {r[0] for r in cur.fetchall()}
+
+
 def write_back(
     conn,
     verdicts: Dict[str, Verdict],
@@ -368,6 +382,11 @@ def write_back(
                 classified_at        = now()
             WHERE bronze_youtube_channel_classification.classification_method
                   NOT LIKE '%%seed%%'
+              AND (
+                  EXCLUDED.classification_method IN ('jev', 'llm')
+                  OR bronze_youtube_channel_classification.classification_method
+                     NOT IN ('jev', 'llm')
+              )
             """,
             rows,
         )
@@ -586,6 +605,7 @@ def classify(
     llm_provider: str = "jev",
     jev_gov_threshold: float = DEFAULT_JEV_GOV_THRESHOLD,
     jev_nongov_threshold: float = DEFAULT_JEV_NONGOV_THRESHOLD,
+    readjudicate: bool = False,
 ) -> Dict[str, int]:
     """Classify every served channel and upsert verdicts. Returns run stats."""
     seeds = load_seed_channels(conn)
@@ -608,6 +628,17 @@ def classify(
 
     counts["seeds_preserved"] = len(seeds & {c.channel_id for c in channels})
 
+    if use_llm and undecided and not readjudicate:
+        already = load_paid_verdicts(conn)
+        skipped = [c for c in undecided if c.channel_id in already]
+        undecided = [c for c in undecided if c.channel_id not in already]
+        if skipped:
+            logger.info(
+                "Keeping {:,} existing paid verdicts (use --readjudicate to ask again)",
+                len(skipped),
+            )
+            counts["undecided"] -= len(skipped)
+            counts["paid_kept"] += len(skipped)
     if use_llm and undecided:
         logger.info("{}-adjudicating {:,} undecided channels", llm_provider, len(undecided))
         adjudicated = _adjudicate(
@@ -665,6 +696,11 @@ def main() -> int:
     )
     parser.add_argument("--validate-limit", type=int, default=None, help="Max channels per class")
     parser.add_argument(
+        "--readjudicate",
+        action="store_true",
+        help="With --llm, ask again for channels that already have a paid verdict.",
+    )
+    parser.add_argument(
         "--sample-titles",
         type=int,
         default=30,
@@ -697,6 +733,7 @@ def main() -> int:
             llm_provider=args.llm_provider,
             jev_gov_threshold=args.jev_gov_threshold,
             jev_nongov_threshold=args.jev_nongov_threshold,
+            readjudicate=args.readjudicate,
         )
     return 0
 

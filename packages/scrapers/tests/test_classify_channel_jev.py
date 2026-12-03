@@ -118,3 +118,40 @@ def test_classify_without_llm_makes_no_paid_calls(fake_jev, monkeypatch):
     monkeypatch.setattr(ccp, "_llm_verdict", lambda c: pytest.fail("no paid call without --llm"))
     ccp.classify(object(), dry_run=True, use_llm=False)
     assert fake_jev.calls == 0
+
+
+def test_llm_run_keeps_existing_paid_verdicts(fake_jev, monkeypatch):
+    monkeypatch.setattr(ccp, "load_seed_channels", lambda conn: set())
+    monkeypatch.setattr(
+        ccp, "load_channel_stats", lambda conn, sample_titles=30: [_stats("UC_old"), _stats("UC_new")]
+    )
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(None, None, "heuristic", 0.0, "u"))
+    monkeypatch.setattr(ccp, "load_paid_verdicts", lambda conn: {"UC_old"})
+    written = {}
+    monkeypatch.setattr(
+        ccp,
+        "write_back",
+        lambda conn, verdicts, preserve, dry_run: written.update(verdicts) or {"written": 0, "eligible": 0},
+    )
+    stats = ccp.classify(object(), dry_run=True, use_llm=True, llm_provider="jev")
+    assert fake_jev.calls == 1  # only UC_new is asked
+    assert stats["paid_kept"] == 1
+    assert written["UC_new"].method == "jev"
+
+
+def test_readjudicate_asks_again(fake_jev, monkeypatch):
+    monkeypatch.setattr(ccp, "load_seed_channels", lambda conn: set())
+    monkeypatch.setattr(ccp, "load_channel_stats", lambda conn, sample_titles=30: [_stats("UC_old")])
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(None, None, "heuristic", 0.0, "u"))
+    monkeypatch.setattr(ccp, "load_paid_verdicts", lambda conn: {"UC_old"})
+    monkeypatch.setattr(ccp, "write_back", lambda conn, verdicts, preserve, dry_run: {"written": 0, "eligible": 0})
+    ccp.classify(object(), dry_run=True, use_llm=True, readjudicate=True)
+    assert fake_jev.calls == 1
+
+
+def test_write_back_never_lets_heuristic_overwrite_paid_verdict():
+    import inspect
+
+    src = inspect.getsource(ccp.write_back)
+    assert "EXCLUDED.classification_method IN ('jev', 'llm')" in src
+    assert "NOT IN ('jev', 'llm')" in src
