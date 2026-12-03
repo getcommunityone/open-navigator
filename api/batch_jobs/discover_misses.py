@@ -1,0 +1,241 @@
+"""Jurisdictions Discover hasn't found a YouTube channel for: the rows behind the Discover failed badge (#1592).
+
+A jurisdiction is a miss when its scraped bronze row has neither ``youtube_channel_id`` nor
+``youtube_channel_url``, the same test ``pipeline_stage_report`` uses for the Discover row. With no
+``q``/``entity``/``status`` filter, ``total`` equals that row's failed count for the same cohort and state.
+
+Every value shown comes from the scraped row: no status or reason is inferred beyond what it records.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+ENTITIES = ("counties", "municipalities")
+
+STATUSES = (
+    "never_searched",
+    "candidates_unaccepted",
+    "site_error",
+    "searched_no_match",
+)
+
+STATUS_LABELS = {
+    "never_searched": "Never searched",
+    "candidates_unaccepted": "Candidates found, none accepted",
+    "site_error": "Website could not be read",
+    "searched_no_match": "Searched, no channel found",
+}
+
+# Fixed allow-list: no request text reaches ORDER BY.
+SORT_COLUMNS = {
+    "state_code": "state_code",
+    "name": "name",
+    "entity": "entity",
+    "status": "status",
+    "last_checked_at": "last_checked_at",
+    "candidate_count": "candidate_count",
+    "checks_count": "checks_count",
+}
+
+_BASE = """
+WITH scraped AS (
+    SELECT s.usps, s.geoid, s.homepage_url, s.discovered_at, {checked_counties} AS channel_checked_at, s.payload,
+           'counties' AS entity
+      FROM bronze.bronze_jurisdictions_counties_scraped s
+     WHERE COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
+    UNION ALL
+    SELECT s.usps, s.geoid, s.homepage_url, s.discovered_at, {checked_municipalities} AS channel_checked_at, s.payload,
+           'municipalities' AS entity
+      FROM bronze.bronze_jurisdictions_municipalities_scraped s
+     WHERE COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
+),
+base AS (
+    SELECT
+        s.usps AS state_code,
+        s.geoid,
+        s.entity,
+        COALESCE(j.jurisdiction_id, '') AS jurisdiction_id,
+        COALESCE(j.name, s.payload->'jurisdiction'->>'name', '') AS name,
+        COALESCE(s.homepage_url, '') AS website_url,
+        s.channel_checked_at AS last_checked_at,
+        s.discovered_at,
+        CASE WHEN jsonb_typeof(s.payload->'youtube_channels') = 'array'
+             THEN jsonb_array_length(s.payload->'youtube_channels') ELSE 0 END AS candidate_count,
+        CASE WHEN jsonb_typeof(s.payload->'youtube_channel_checks') = 'array'
+             THEN jsonb_array_length(s.payload->'youtube_channel_checks') ELSE 0 END AS checks_count,
+        COALESCE(NULLIF(BTRIM(s.payload->>'homepage_rescan_error'), ''),
+                 NULLIF(BTRIM(s.payload->>'error'), ''), '') AS last_error
+    FROM scraped s
+    {join}
+    WHERE COALESCE(s.usps, '') <> ''
+      {cohort}
+      AND (%(states)s::text[] IS NULL OR s.usps = ANY(%(states)s))
+      AND (%(state)s::text IS NULL OR s.usps = %(state)s)
+),
+classified AS (
+    SELECT b.*,
+        CASE
+            WHEN b.last_checked_at IS NULL AND b.checks_count = 0 THEN 'never_searched'
+            WHEN b.candidate_count > 0 THEN 'candidates_unaccepted'
+            WHEN b.last_error <> '' THEN 'site_error'
+            ELSE 'searched_no_match'
+        END AS status
+    FROM base b
+)
+"""
+
+# The cohort path joins int_jurisdictions the same way pipeline_stage_report does, so the counts match.
+_JOIN_COHORT = (
+    "JOIN intermediate.int_jurisdictions j ON j.geoid = s.geoid AND j.state_code = s.usps"
+)
+# Without a cohort the report counts scraped rows only; pick one jurisdiction per row so none duplicate.
+_JOIN_ALL = """LEFT JOIN LATERAL (
+        SELECT ij.jurisdiction_id, ij.name
+          FROM intermediate.int_jurisdictions ij
+         WHERE ij.geoid = s.geoid AND ij.state_code = s.usps
+         ORDER BY ij.jurisdiction_id
+         LIMIT 1
+    ) j ON true"""
+
+
+_CHECKED = "s.channel_checked_at"
+_NO_CHECKED = "NULL::timestamptz"
+
+
+def build_sql(*, with_cohort: bool, checked: frozenset[str] = frozenset(ENTITIES)) -> str:
+    """``checked`` names the entities whose scraped table has ``channel_checked_at``.
+
+    Discover adds that column on its first run (``scrapers.youtube.discover_progress``), so a rebuilt table can
+    lack it; a read-only page must not add it, so the date shows as unknown instead.
+    """
+    return _BASE.format(
+        checked_counties=_CHECKED if "counties" in checked else _NO_CHECKED,
+        checked_municipalities=_CHECKED if "municipalities" in checked else _NO_CHECKED,
+        join=_JOIN_COHORT if with_cohort else _JOIN_ALL,
+        cohort="AND j.jurisdiction_id = ANY(%(jids)s)" if with_cohort else "",
+    )
+
+
+def _entities_with_checked_column(conn: Any) -> frozenset[str]:
+    with conn.cursor() as cur:
+        cur.execute(
+            """
+            SELECT table_name FROM information_schema.columns
+             WHERE table_schema = 'bronze' AND column_name = 'channel_checked_at'
+               AND table_name IN ('bronze_jurisdictions_counties_scraped',
+                                  'bronze_jurisdictions_municipalities_scraped')
+            """
+        )
+        names = {r[0] for r in cur.fetchall()}
+    return frozenset(e for e in ENTITIES if f"bronze_jurisdictions_{e}_scraped" in names)
+
+
+def _iso(v: Any) -> str:
+    return v.isoformat() if v is not None and hasattr(v, "isoformat") else ""
+
+
+def discover_misses(
+    conn: Any,
+    *,
+    cohort: str | None = None,
+    state: str | None = None,
+    entity: str | None = None,
+    status: str | None = None,
+    q: str | None = None,
+    sort: str = "last_checked_at",
+    direction: str = "asc",
+    limit: int = 50,
+    offset: int = 0,
+) -> dict[str, Any]:
+    """Missing-channel jurisdictions for one cohort and state, with per-status and per-entity counts."""
+    from api.batch_jobs.batch_job_db import _stage_report_filters
+
+    ent = (entity or "").strip().lower() or None
+    if ent is not None and ent not in ENTITIES:
+        raise ValueError(f"Unknown entity {entity!r}; supported: {', '.join(ENTITIES)}")
+    stat = (status or "").strip().lower() or None
+    if stat is not None and stat not in STATUSES:
+        raise ValueError(f"Unknown status {status!r}; supported: {', '.join(STATUSES)}")
+    sort_col = SORT_COLUMNS.get((sort or "").strip())
+    if sort_col is None:
+        raise ValueError(f"Unknown sort {sort!r}; supported: {', '.join(SORT_COLUMNS)}")
+    dir_sql = "DESC" if (direction or "").lower() == "desc" else "ASC"
+    st = (state or "").strip().upper() or None
+    cohort_norm = (cohort or "").strip().lower() or "all"
+
+    jids, states = _stage_report_filters(cohort, conn)
+    if st is None:
+        # The ALL row on the dashboard sums only the states the report lists (those that have entered the
+        # video pipeline), so read that same list rather than re-deriving it.
+        from api.batch_jobs.batch_job_db import pipeline_stage_report
+
+        report_states = list((pipeline_stage_report(conn, cohort=cohort) or {}).get("states") or [])
+        states = [x for x in report_states if states is None or x in states]
+    payload: dict[str, Any] = {
+        "cohort": cohort_norm,
+        "state": st or "",
+        "total": 0,
+        "status_counts": {k: 0 for k in STATUSES},
+        "status_labels": dict(STATUS_LABELS),
+        "entity_counts": {k: 0 for k in ENTITIES},
+        "rows": [],
+    }
+    if jids is not None and not jids:
+        return payload  # cohort resolved to no jurisdictions: nothing to show
+
+    params: dict[str, Any] = {
+        "jids": jids,
+        "states": states,
+        "state": st,
+        "entity": ent,
+        "status": stat,
+        "q": f"%{q.strip()}%" if q and q.strip() else None,
+        "limit": int(limit),
+        "offset": int(offset),
+    }
+    cte = build_sql(with_cohort=jids is not None, checked=_entities_with_checked_column(conn))
+    filt = """
+        WHERE (%(entity)s::text IS NULL OR entity = %(entity)s)
+          AND (%(status)s::text IS NULL OR status = %(status)s)
+          AND (%(q)s::text IS NULL OR name ILIKE %(q)s OR jurisdiction_id ILIKE %(q)s
+               OR geoid ILIKE %(q)s OR website_url ILIKE %(q)s)
+    """
+    with conn.cursor() as cur:
+        # Facet counts ignore the entity/status/q filters so the chips always show the whole scope.
+        cur.execute(cte + "SELECT status, entity, COUNT(*)::int FROM classified GROUP BY 1, 2", params)
+        for s_val, e_val, n in cur.fetchall():
+            payload["status_counts"][str(s_val)] = payload["status_counts"].get(str(s_val), 0) + int(n)
+            payload["entity_counts"][str(e_val)] = payload["entity_counts"].get(str(e_val), 0) + int(n)
+        cur.execute(cte + "SELECT COUNT(*)::int FROM classified" + filt, params)
+        payload["total"] = int(cur.fetchone()[0])
+        cur.execute(
+            cte
+            + """
+            SELECT jurisdiction_id, geoid, state_code, name, entity, website_url, status,
+                   last_checked_at, discovered_at, candidate_count, checks_count, last_error
+              FROM classified"""
+            + filt
+            + f" ORDER BY {sort_col} {dir_sql} NULLS FIRST, state_code, name"
+            + " LIMIT %(limit)s OFFSET %(offset)s",
+            params,
+        )
+        for r in cur.fetchall():
+            payload["rows"].append(
+                {
+                    "jurisdiction_id": r[0] or "",
+                    "geoid": r[1] or "",
+                    "state_code": r[2] or "",
+                    "name": r[3] or "",
+                    "entity": r[4] or "",
+                    "website_url": r[5] or "",
+                    "status": r[6] or "",
+                    "last_checked_at": _iso(r[7]),
+                    "discovered_at": _iso(r[8]),
+                    "candidate_count": int(r[9] or 0),
+                    "checks_count": int(r[10] or 0),
+                    "last_error": (r[11] or "")[:500],
+                }
+            )
+    return payload
+
