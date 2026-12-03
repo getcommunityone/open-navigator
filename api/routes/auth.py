@@ -357,10 +357,9 @@ async def oauth_callback(
     # Exchange code for access token
     try:
         logger.info(f"🔐 [{provider.upper()}] Starting token exchange")
-        logger.info(f"🔐 [{provider.upper()}] Token URL: {config['token_url']}")
-        logger.info(f"🔐 [{provider.upper()}] Callback URL: {callback_url}")
-        logger.info(f"🔐 [{provider.upper()}] Client ID configured: {bool(client_id)}")
-        logger.info(f"🔐 [{provider.upper()}] Client Secret configured: {bool(client_secret)}")
+        logger.info(
+            f"🔐 [{provider.upper()}] Client credentials configured: {bool(client_id and client_secret)}"
+        )
         
         async with httpx.AsyncClient() as client:
             token_response = await client.post(
@@ -379,7 +378,6 @@ async def oauth_callback(
             
             if token_response.status_code != 200:
                 logger.error(f"❌ [{provider.upper()}] Token exchange failed!")
-                logger.error(f"❌ [{provider.upper()}] Response: {token_response.text}")
                 
                 # Parse error response for user-friendly message
                 error_msg = "Authentication failed"
@@ -402,8 +400,8 @@ async def oauth_callback(
                 except:
                     error_msg = f"Authentication failed (HTTP {token_response.status_code})"
                 
-                # Log full error for debugging
-                logger.error(f"OAuth token exchange failed for {provider}: {token_response.text}")
+                # Provider and status only: the body can echo codes, tokens or user details (#1582).
+                logger.error(f"OAuth token exchange failed for {provider}: HTTP {token_response.status_code}")
                 
                 # Redirect to frontend with error
                 redirect_url = _safe_error_redirect_base(oauth_state)
@@ -411,17 +409,15 @@ async def oauth_callback(
                 return RedirectResponse(url=_with_query(redirect_url, params))
             
             token_data = token_response.json()
-            logger.info(f"✅ [{provider.upper()}] Token response keys: {list(token_data.keys())}")
             access_token = token_data.get('access_token')
             
             if not access_token:
                 logger.error(f"❌ [{provider.upper()}] No access token in response!")
-                logger.error(f"No access token in response from {provider}: {token_data}")
                 redirect_url = _safe_error_redirect_base(oauth_state)
                 params = urlencode({'error': f'{provider.title()} login failed: No access token received'})
                 return RedirectResponse(url=_with_query(redirect_url, params))
             
-            logger.info(f"✅ [{provider.upper()}] Got access token (first 20 chars): {access_token[:20]}...")
+            logger.info(f"✅ [{provider.upper()}] Access token received")
             
             # Get user info from provider
             logger.info(f"🔍 [{provider.upper()}] Fetching user info...")
@@ -430,14 +426,14 @@ async def oauth_callback(
         
         # Validate we got user info (email is now always set, even if placeholder for Facebook)
         if not user_info:
-            logger.error(f"❌ [{provider.upper()}] Could not retrieve user info! Check API response logs above.")
-            logger.error(f"Could not retrieve user info from {provider}. Check API response logs above.")
+            logger.error(f"❌ [{provider.upper()}] Could not retrieve user info")
             redirect_url = _safe_error_redirect_base(oauth_state)
             params = urlencode({'error': f'{provider.title()} login failed: Could not retrieve user information'})
             return RedirectResponse(url=_with_query(redirect_url, params))
     
     except Exception as e:
-        logger.error(f"Unexpected error during {provider} OAuth: {str(e)}")
+        # Exception type only: the message can carry URLs, tokens or response text (#1582).
+        logger.error(f"Unexpected error during {provider} OAuth: {type(e).__name__}")
         redirect_url = _safe_error_redirect_base(oauth_state)
         params = urlencode({'error': f'{provider.title()} login failed: {str(e)}'})
         return RedirectResponse(url=_with_query(redirect_url, params))
@@ -551,35 +547,25 @@ async def get_user_info(provider: str, access_token: str, config: dict) -> dict:
             # Add appsecret_proof for security
             userinfo_url_with_token = f"{config['userinfo_url']}&access_token={access_token}&appsecret_proof={appsecret_proof}"
             
-            logger.info(f"🔍 [FACEBOOK] Requesting user info from: {config['userinfo_url']}")
-            logger.info(f"🔍 [FACEBOOK] Access token (first 20 chars): {access_token[:20]}...")
-            logger.info(f"🔐 [FACEBOOK] Generated appsecret_proof: {appsecret_proof[:20]}...")
+            logger.info("🔍 [FACEBOOK] Requesting user info")
             
             try:
                 resp = await client.get(userinfo_url_with_token)
                 
-                # Enhanced logging for debugging
                 logger.info(f"📊 [FACEBOOK] API response status: {resp.status_code}")
-                logger.info(f"📊 [FACEBOOK] API response headers: {dict(resp.headers)}")
-                logger.info(f"📊 [FACEBOOK] API response body: {resp.text[:1000]}")
                 
                 if resp.status_code != 200:
-                    logger.error(f"❌ [FACEBOOK] Userinfo request failed!")
-                    logger.error(f"❌ [FACEBOOK] Status: {resp.status_code}")
-                    logger.error(f"❌ [FACEBOOK] Full response: {resp.text}")
+                    logger.error(f"❌ [FACEBOOK] Userinfo request failed: HTTP {resp.status_code}")
                     return None
                 
                 data = resp.json()
-                logger.info(f"✅ [FACEBOOK] Successfully parsed JSON response")
-                logger.info(f"✅ [FACEBOOK] Data keys: {list(data.keys())}")
+                logger.info("✅ [FACEBOOK] Parsed user info response")
                 
                 # Validate we got required data
                 if not data.get('id'):
-                    logger.error(f"❌ [FACEBOOK] Missing user ID in response!")
-                    logger.error(f"❌ [FACEBOOK] Full response data: {data}")
+                    logger.error("❌ [FACEBOOK] Missing user ID in response")
                     return None
                 
-                logger.info(f"✅ [FACEBOOK] Got user ID: {data.get('id')}")
                 
                 # Facebook may not return email if permission not approved in App Review
                 # Generate a placeholder email using Facebook ID if email not available
@@ -587,9 +573,7 @@ async def get_user_info(provider: str, access_token: str, config: dict) -> dict:
                 if not email:
                     fb_id = data.get('id')
                     email = f"facebook_{fb_id}@communityone.placeholder"
-                    logger.warning(f"⚠️  [FACEBOOK] No email returned for user {fb_id}. Using placeholder: {email}")
-                else:
-                    logger.info(f"✅ [FACEBOOK] Got email: {email}")
+                    logger.warning("⚠️  [FACEBOOK] No email returned; using a placeholder")
                 
                 user_info = {
                     'email': email,
@@ -602,13 +586,10 @@ async def get_user_info(provider: str, access_token: str, config: dict) -> dict:
                     'avatar_url': data.get('picture', {}).get('data', {}).get('url') if isinstance(data.get('picture'), dict) else None,
                     'username': data.get('name', '').replace(' ', '_').lower(),
                 }
-                logger.info(f"✅ [FACEBOOK] Created user_info: {user_info}")
+                logger.info("✅ [FACEBOOK] User info built")
                 
             except Exception as e:
-                logger.error(f"❌ [FACEBOOK] Exception during user info fetch: {str(e)}")
-                logger.error(f"❌ [FACEBOOK] Exception type: {type(e).__name__}")
-                import traceback
-                logger.error(f"❌ [FACEBOOK] Traceback: {traceback.format_exc()}")
+                logger.error(f"❌ [FACEBOOK] Exception during user info fetch: {type(e).__name__}")
                 return None
         
         elif provider == 'github':
