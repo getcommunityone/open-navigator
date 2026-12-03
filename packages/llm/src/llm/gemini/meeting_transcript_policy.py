@@ -977,11 +977,26 @@ def run_part2_only_batch(args: argparse.Namespace, api_key: str) -> None:
             paths = [p for p in paths if _video_id_from_analysis_path(p) == video_filter]
     if getattr(args, "latest_only", True):
         paths = _dedupe_latest_analysis_per_video(paths)
+    if not paths:
+        raise SystemExit(f"No analysis JSON under {folder} (check 02_analysis/ or legacy flat files)")
+
+    # A report already on disk was already billed: skip it, and let --limit count only
+    # the files that still need one, so each run makes progress (#1634).
+    if not getattr(args, "force_reports", False):
+        todo: List[Path] = []
+        for p in paths:
+            rp = report_path_for_analysis(p)
+            if rp.is_file() and rp.stat().st_size > 0:
+                logger.info("Skip {}: report exists", p.name)
+            else:
+                todo.append(p)
+        paths = todo
     if args.limit is not None:
         paths = paths[: int(args.limit)]
 
     if not paths:
-        raise SystemExit(f"No analysis JSON under {folder} (check 02_analysis/ or legacy flat files)")
+        logger.info("Part 2 only: nothing to do under {} (every report exists)", folder)
+        return
 
     logger.info("Part 2 only (tier={}): {} analysis file(s)", tier, len(paths))
     for i, path in enumerate(paths, 1):
@@ -2187,6 +2202,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Skip Part 1; generate *_report.md from existing *_analysis.json in output dir",
     )
     parser.add_argument(
+        "--force-reports",
+        action="store_true",
+        help="With --part-2-only: regenerate (and re-bill) reports that already exist on disk. "
+        "Default: skip an analysis whose 03_reports file exists and is non-empty.",
+    )
+    parser.add_argument(
         "--latest-only",
         action="store_true",
         default=True,
@@ -2269,6 +2290,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    from core_lib.redact import install_log_redaction
+
+    install_log_redaction()  # no credential in any log line of this run (#882)
     parser = build_parser()
     args = parser.parse_args()
     run_pipeline(args)

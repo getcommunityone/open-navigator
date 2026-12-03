@@ -110,8 +110,8 @@ def test_city_scope_and_when(get) -> None:
     conn = _Conn(counts=[{"upcoming": 0, "past": 0}])
     get(conn, {"state": "GA", "city": "Savannah", "when": "past"})
     items_sql, params = conn.calls[0]
-    assert "h.jurisdiction_name ILIKE $2" in items_sql and "h.meeting_date < current_date" in items_sql
-    assert params[:2] == ("GA", "Savannah")
+    assert "btrim(h.jurisdiction_name)" in items_sql and "') = $2" in items_sql and "h.meeting_date < current_date" in items_sql
+    assert params[:2] == ("GA", "savannah")
 
 
 def test_missing_table_is_unavailable_not_zero(get) -> None:

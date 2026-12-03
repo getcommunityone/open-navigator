@@ -329,7 +329,8 @@ def is_scrape_transport_or_vpn_failure(
     """True when a one-shot direct-egress retry is worth trying."""
     if status_code is not None:
         # 429 is not here (#1081): "too many requests" means slow down, never try from another address.
-        if status_code in (407, 502, 503, 504, 403):
+        # 403 is not here either (#1474): a block means stop, not retry from another interface.
+        if status_code in (407, 502, 503, 504):
             return True
     if exc is None:
         return False

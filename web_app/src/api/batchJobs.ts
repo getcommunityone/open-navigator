@@ -667,3 +667,62 @@ export async function refreshDataSource(key: string, dryRun: boolean): Promise<R
   if (!r.ok) throw new Error((body as { detail?: string }).detail || `HTTP ${r.status}`)
   return body as RefreshResult
 }
+
+// #1592: jurisdictions Discover hasn't found a YouTube channel for (the Discover failed badge).
+export type DiscoverMissStatus =
+  | 'never_searched'
+  | 'candidates_unaccepted'
+  | 'site_error'
+  | 'searched_no_match'
+
+export type DiscoverMissEntity = 'counties' | 'municipalities'
+
+export type DiscoverMissRow = {
+  jurisdiction_id: string
+  geoid: string
+  state_code: string
+  name: string
+  entity: DiscoverMissEntity | string
+  website_url: string
+  status: DiscoverMissStatus | string
+  last_checked_at: string
+  discovered_at: string
+  candidate_count: number
+  checks_count: number
+  last_error: string
+}
+
+export type DiscoverMissesPayload = {
+  cohort: string
+  state: string
+  total: number
+  status_counts: Record<string, number>
+  status_labels: Record<string, string>
+  entity_counts: Record<string, number>
+  rows: DiscoverMissRow[]
+}
+
+export function fetchDiscoverMisses(opts: {
+  cohort: string
+  state: string
+  entity: string
+  status: string
+  q: string
+  sort: string
+  dir: 'asc' | 'desc'
+  limit: number
+  offset: number
+}): Promise<DiscoverMissesPayload> {
+  const q = new URLSearchParams({
+    cohort: opts.cohort,
+    sort: opts.sort,
+    dir: opts.dir,
+    limit: String(opts.limit),
+    offset: String(opts.offset),
+  })
+  if (opts.state) q.set('state', opts.state)
+  if (opts.entity) q.set('entity', opts.entity)
+  if (opts.status) q.set('status', opts.status)
+  if (opts.q) q.set('q', opts.q)
+  return getJson<DiscoverMissesPayload>('/api/batch-jobs/discover-misses', q)
+}

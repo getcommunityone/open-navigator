@@ -12,23 +12,27 @@ verdict: approve-with-nits
 # PR Review: fix(stories): city scope matches the government's name exactly, not as a substring
 
 ## Summary
-Every `ILIKE '%<city>%'` city filter on the data-center story endpoints, the topic endpoints, the timeline and recorded
-coverage now binds the bare name (`core_lib.text.exact_name_pattern`), so `ILIKE` is a case-insensitive equality and
-"Tuscaloosa" no longer counts "Tuscaloosa County". The helper escapes `%`, `_` and `\`. SQL text is unchanged, only the
-bound parameter. No blocking finding.
+Reworked on 2026-12-03 after the owner's review note. #1651 (merged) already fixed the data-center routes with a
+normalized whole-name match, so this PR no longer touches them. It moves that rule to `core_lib.text`
+(`normalize_place_name`, `place_name_sql`; `data_centers.place_sql` now calls it) and applies it to the topic routes:
+`topics.py`, `topic_timeline.py` (and so `topic_yoy.py`), `topic_companies.py`, `topic_caption_facts.py`. "Tuscaloosa"
+no longer counts "Tuscaloosa County", and "City of Tuscaloosa" still matches. `exact_name_pattern` is gone.
+No blocking finding.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 - Secrets: none added. Fabricated data: none (test fixtures reuse existing place names). Personal data: none.
-- Destructive data changes: none; read-only query parameters.
+- Destructive data changes: none; read-only queries.
 
 ## Findings
-- Nit: not run against a database. If a stored `jurisdiction_name` is "City of X" rather than "X", the city scope now
-  finds nothing where a substring found it. The issue prefers `jurisdiction_id`; that follow-up is not in this PR.
+- Decision: `recorded_coverage.py` is unchanged. Its docstring says the substring match is deliberate, so that
+  "Tuscaloosa" also counts the Tuscaloosa City School District in the coverage count.
+- Nit: not run against a database. The SQL is the expression #1651 already ships; here it is only checked as text.
+  It wraps the column in functions, so a plain index on `jurisdiction_name` is not used for the city filter.
 - Nit: other routes with the same `%city%` pattern (`meeting_browse`, `decision_browse`, `stats`, `search*`, `lenses`,
   `money_flow`, `policy_questions`) are outside the issue's list and unchanged.
-- Tests: a new timeline test and a helper test were written first and failed for the right reason. About 25 existing
-  assertions were updated from `%City%` to `City` because the contract changed; none skipped or weakened.
-- Docs: `web_docs/docs/guides/data-stories.md` gains "How a city scope is matched (#1171)".
+- Tests: topic tests now expect the normalized bound value and no `ILIKE` on the place column; the helper has its own
+  tests in `packages/core-lib/tests/test_city_scope.py`. None skipped or weakened.
+- Docs: `web_docs/docs/guides/data-stories.md`, "How a city scope is matched (#1171)".
 
 ## Verification
-Full suite: 3761 passed, 79 skipped.
+`pytest tests packages/core-lib/tests`: 1789 passed, 78 skipped (this container, no database). CI runs the full suite.

@@ -64,11 +64,11 @@ Owner, 27 Nov 2026: with Tuscaloosa, AL chosen, the Overview said "A data center
 
 ### How a city scope is matched (#1171)
 
-A city scope (`?state=AL&city=Tuscaloosa`) matches the government's name exactly, ignoring case. It used to match any
-name that contained the city, so Tuscaloosa also counted "Tuscaloosa County" and Lancaster also counted "Lancaster
-County", while the scope label named only the city. Now `city` is compared as a whole name (`ILIKE` with no wildcards,
-`core_lib.text.exact_name_pattern`, which keeps `%` and `_` in a name literal), on the data-center story endpoints, the
-topic story endpoints (`/api/topics`, `meetings`, `decisions`, `caption-facts`, `companies`), the timeline and the
+A city scope (`?state=AL&city=Tuscaloosa`) matches the government's whole name, ignoring case and a "City of" or
+trailing "city" style word. It used to match any name that contained the city, so Tuscaloosa also counted "Tuscaloosa
+County" and Lancaster also counted "Lancaster County", while the scope label named only the city. Now both sides are
+normalized and compared whole (`core_lib.text.normalize_place_name` and `place_name_sql`, the same rule #946 gave the
+data-center story endpoints), on the topic story endpoints (`/api/topics`, `meetings`, `decisions`, `caption-facts`, `companies`), the timeline and the
 year-over-year view. A county or school district is reached by its own name. The endpoints' `city` parameter and its
 meaning (a city or town name, with `state`) are unchanged.
 

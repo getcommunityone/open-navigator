@@ -19,13 +19,12 @@ from __future__ import annotations
 from typing import Any
 
 import asyncpg
-from core_lib.text import exact_name_pattern
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
-from api.routes.data_centers import JobClaimScope, build_scope
+from api.routes.data_centers import JobClaimScope, build_scope, place_match
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/data-centers", tags=["data-centers"])
@@ -113,8 +112,7 @@ def _where(scope: JobClaimScope, year: int | None, alias: str = "") -> tuple[str
         params.append(scope.state_code)
         clauses.append(f"{a}state_code = ${len(params)}")
     if scope.city:
-        params.append(exact_name_pattern(scope.city))
-        clauses.append(f"{a}jurisdiction_name ILIKE ${len(params)}")
+        clauses.append(place_match(f"{a}jurisdiction_name", scope.city, params))
     if scope.jurisdiction_id:
         params.append(scope.jurisdiction_id)
         clauses.append(f"{a}jurisdiction_id = ${len(params)}")
@@ -280,7 +278,7 @@ def shape_response(
 async def data_center_comment_metrics(
     year: int = Query(2026, ge=0, le=2100, description="Meeting year (default 2026); 0 for all years."),
     state: str | None = Query(None, description="2-letter code or full state name."),
-    city: str | None = Query(None, description="City / jurisdiction name (substring)."),
+    city: str | None = Query(None, description="City or county, matched by its whole name (#946)."),
     jurisdiction_id: str | None = Query(None),
 ) -> CommentMetricsResponse:
     scope = build_scope(state, city, jurisdiction_id)

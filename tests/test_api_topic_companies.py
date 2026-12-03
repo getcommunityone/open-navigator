@@ -78,7 +78,7 @@ def test_scope_binds_topic_state_and_city(monkeypatch) -> None:
     assert r.status_code == 200
     assert body["topic_query_id"] == "guns"
     assert body["scope"] == {"level": "city", "state_code": "AL", "city": "Montgomery"}
-    assert conn.calls[0][1] == ("guns", "AL", "Montgomery")
+    assert conn.calls[0][1] == ("guns", "AL", "montgomery")
     first, second = body["companies"]
     assert first["meetings"] == 4 and first["newest"]["evidence"].count("<mark>") == 1
     assert first["newest"]["date"] == "2026-05-01"

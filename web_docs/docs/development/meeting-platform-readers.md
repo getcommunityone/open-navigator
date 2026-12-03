@@ -42,6 +42,9 @@ python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meet
 - `bronze.bronze_platform_portal`: PK `(platform, portal)`. Each portal read or probed
   has a status: `ok`, `empty`, `robots_disallowed`, `blocked`, `not_configured`,
   `token_required` or `error`. A portal that couldn't be read is recorded, not dropped.
+  `robots_disallowed` means the host's robots.txt was read and forbids the URL (or answered
+  5xx). A robots.txt that times out or can't be reached is recorded as `error`, because it
+  says nothing about the host's rules (#1503); the next run tries the portal again.
 
 Re-runs update rows in place. A Legistar meeting whose `EventLastModifiedUtc` hasn't
 changed is skipped, and its event items are not fetched again.

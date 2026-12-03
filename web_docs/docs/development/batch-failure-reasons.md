@@ -109,3 +109,31 @@ of those two messages. On 2026-11-29 it cleared 10,963 light and 5,177 full rows
 The cache-based stamp backfill (`python -m llm.gemini.backfill_policy_event_stamps`) skips generated
 `# Report unavailable` Markdown placeholders. It still records the analysis timestamp and can use an older
 completed report if the newest file is a placeholder. Existing warehouse stamps are preserved. [#1572](https://github.com/getcommunityone/open-navigator/issues/1572)
+
+## Discover: which jurisdictions are still missing a channel (#1592)
+
+The red **failed** count on the Discover row opens `/admin/batch-jobs/discover-misses`, carrying the same
+Filter and Scope in the URL (`?cohort=priority&state=AL`). The page title names that scope, and with no
+type, status or search filter its total equals the badge it came from. The API is
+`GET /api/batch-jobs/discover-misses` (`cohort`, `state`, `entity`, `status`, `q`, `sort`, `dir`, `limit`,
+`offset`).
+
+A jurisdiction is listed when its row in `bronze.bronze_jurisdictions_counties_scraped` or
+`bronze.bronze_jurisdictions_municipalities_scraped` has neither `youtube_channel_id` nor
+`youtube_channel_url`, the same test the badge uses. Each row shows state, name, type, website, status,
+when Discover last searched it, how many channel URLs it tried, and how many candidates it saw.
+
+| Status | Meaning (read from the scraped row) |
+|---|---|
+| `never_searched` | no `channel_checked_at` and no channel checks recorded |
+| `candidates_unaccepted` | channels were found (`payload.youtube_channels`) but none was accepted |
+| `site_error` | the homepage rescan recorded an error |
+| `searched_no_match` | searched, nothing found |
+
+`channel_checked_at` is added by the first Discover run (`scrapers.youtube.discover_progress`). A table
+rebuilt without it (as after the 2026-11-30 bronze drop) shows "Last searched" as `—` rather than failing;
+the page never alters the table.
+
+Discover itself searches counties only (see [Batch jobs: Discover](./batch-jobs-discover.md)), so most
+municipalities here stay `searched_no_match` or `candidates_unaccepted` from older runs until municipal
+search exists.

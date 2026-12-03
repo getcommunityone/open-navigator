@@ -117,7 +117,7 @@ def test_city_scope_filters_by_jurisdiction(get) -> None:
     body = get(conn, {"state": "GA", "city": "Fayetteville"}).json()
     assert body["scope"]["level"] == "city" and body["scope"]["city"] == "Fayetteville"
     sql, params = conn.calls[0]
-    assert "d.jurisdiction_name ILIKE $2" in sql and params == ("GA", "Fayetteville")
+    assert "btrim(d.jurisdiction_name)" in sql and "') = $2" in sql and params == ("GA", "fayetteville")
 
 
 def test_route_reads_the_mart_only() -> None:

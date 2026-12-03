@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-__all__ = ["exact_name_pattern", "slug_snake_case"]
+__all__ = ["normalize_place_name", "place_name_sql", "slug_snake_case"]
 
 
 def slug_snake_case(text: str, *, max_length: int = 64) -> str:
@@ -22,16 +22,22 @@ def slug_snake_case(text: str, *, max_length: int = 64) -> str:
     return (s[:max_length].rstrip("_") or "unknown")
 
 
-def exact_name_pattern(name: str | None) -> str | None:
-    """An ``ILIKE`` pattern that matches ``name`` exactly (case-insensitive), not as a substring.
+_PLACE_PREFIX = r"^(city|town|village|borough) of "
+_PLACE_SUFFIX = r" (city|town|village|borough)$"
 
-    A city scope used ``%name%``, so ``Tuscaloosa`` also counted "Tuscaloosa County" (#1171). With no wildcards
-    around it, ``ILIKE`` is a case-insensitive equality; ``%``, ``_`` and ``\\`` in the name are escaped so
-    they stay literal. Blank gives ``None``.
-    """
-    if name is None:
-        return None
-    n = str(name).strip()
-    if not n:
-        return None
-    return n.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+def normalize_place_name(name: str) -> str:
+    """Lowercase, trim and drop a leading "City of" or trailing " City" style word (#946), so "Jefferson", "City of
+    Jefferson" and "Jefferson city" are one place. "Jefferson County" stays distinct: a county is its own scope."""
+    cleaned = re.sub(r"\s+", " ", name.strip().lower())
+    return re.sub(_PLACE_SUFFIX, "", re.sub(_PLACE_PREFIX, "", cleaned))
+
+
+def place_name_sql(column: str, param: str) -> str:
+    """SQL: ``column``, normalized like ``normalize_place_name``, equals the bound parameter ``param`` (``"$3"`` or
+    ``"$3::text"``). A city scope compares whole names, never substrings, so "Tuscaloosa" does not count
+    "Tuscaloosa County" (#946, #1171). Bind ``normalize_place_name(city)``."""
+    return (
+        f"regexp_replace(regexp_replace(lower(btrim({column})), '{_PLACE_PREFIX}', ''), "
+        f"'{_PLACE_SUFFIX}', '') = {param}"
+    )

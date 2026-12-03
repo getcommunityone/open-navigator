@@ -30,6 +30,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth import require_admin
+from core_lib.redact import redact_secrets
 
 router = APIRouter(prefix="/batch-jobs", tags=["batch-jobs"])
 
@@ -1505,7 +1506,8 @@ def _tail_lines(path: Path, n: int) -> List[str]:
                 fh.seek(-262144, 2)
             data = fh.read()
         text = data.decode("utf-8", "replace")
-        return text.splitlines()[-n:]
+        # A key a library printed into the file is blanked before it leaves the API (#882).
+        return [redact_secrets(ln) for ln in text.splitlines()[-n:]]
     except Exception:
         return []
 
@@ -1856,6 +1858,70 @@ async def failure_grid_route(
         logger.exception("failure grid failed")
         raise HTTPException(status_code=500, detail=f"Failure grid failed: {exc}") from exc
     return FailureGridResponse(**payload)
+
+
+class DiscoverMissRow(BaseModel):
+    jurisdiction_id: str = ""
+    geoid: str = ""
+    state_code: str = ""
+    name: str = ""
+    entity: str = ""
+    website_url: str = ""
+    status: str = ""
+    last_checked_at: str = ""
+    discovered_at: str = ""
+    candidate_count: int = 0
+    checks_count: int = 0
+    last_error: str = ""
+
+
+class DiscoverMissesResponse(BaseModel):
+    cohort: str
+    state: str = ""
+    total: int = 0
+    status_counts: Dict[str, int] = Field(default_factory=dict)
+    status_labels: Dict[str, str] = Field(default_factory=dict)
+    entity_counts: Dict[str, int] = Field(default_factory=dict)
+    rows: List[DiscoverMissRow] = Field(default_factory=list)
+
+
+@router.get("/discover-misses", response_model=DiscoverMissesResponse)
+async def discover_misses_route(
+    cohort: Optional[str] = Query(None, description="all | priority | data_centers"),
+    state: Optional[str] = Query(None, description="2-letter state code; omit for the whole cohort"),
+    entity: Optional[str] = Query(None, description="counties or municipalities"),
+    status: Optional[str] = Query(
+        None, description="never_searched, candidates_unaccepted, site_error or searched_no_match"
+    ),
+    q: Optional[str] = Query(None, max_length=200, description="Text search over name, id, geoid and website"),
+    sort: str = Query("last_checked_at", description="state_code, name, entity, status, last_checked_at, candidate_count or checks_count"),
+    dir: str = Query("asc", pattern="^(asc|desc)$"),
+    limit: int = Query(50, ge=1, le=200),
+    offset: int = Query(0, ge=0),
+) -> DiscoverMissesResponse:
+    """Jurisdictions still missing a YouTube channel: the rows behind the Discover failed badge (#1592).
+
+    With no ``entity``, ``status`` or ``q``, ``total`` equals that badge for the same cohort and state.
+    """
+    from api.batch_jobs.discover_misses import discover_misses
+
+    def _run() -> Dict[str, Any]:
+        from api.batch_jobs.batch_job_db import get_db_connection
+
+        with get_db_connection() as conn:
+            return discover_misses(
+                conn, cohort=cohort, state=state, entity=entity, status=status, q=q,
+                sort=sort, direction=dir, limit=limit, offset=offset,
+            )
+
+    try:
+        payload = await asyncio.to_thread(_run)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except Exception as exc:
+        logger.exception("discover misses failed")
+        raise HTTPException(status_code=500, detail=f"Discover misses failed: {exc}") from exc
+    return DiscoverMissesResponse(**payload)
 
 
 class RetryFailuresRequest(BaseModel):

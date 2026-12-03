@@ -630,6 +630,9 @@ def backfill_transcripts(
 
 @exit_if_vpn_off
 def main():
+    from core_lib.redact import install_log_redaction
+
+    install_log_redaction()  # no credential in any log line of this run (#882)
     parser = argparse.ArgumentParser(description='Backfill transcripts for YouTube events')
     parser.add_argument(
         '--states',

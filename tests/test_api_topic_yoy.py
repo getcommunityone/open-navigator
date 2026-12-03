@@ -119,7 +119,7 @@ def test_scope_params_reach_every_leg(monkeypatch) -> None:
     assert body["scope"] == {"level": "city", "state_code": "GA", "state": "Georgia", "city": "Atlanta"}
     sql, params = conn.calls[0]
     # Two legs (topic_meeting_year and recorded_meeting_year) each filter on state and city.
-    assert params.count("GA") == 2 and params.count("Atlanta") == 2
+    assert params.count("GA") == 2 and params.count("atlanta") == 2
     assert "topic_meeting_year" in sql and "recorded_meeting_year" in sql
 
 
@@ -283,7 +283,7 @@ def test_heat_mean_needs_the_minimum_rated_and_is_scoped(monkeypatch) -> None:
     assert by["data-centers"]["heat_rated"] == 25 and by["data-centers"]["heat_mean"] == 3.55
     assert by["guns"]["heat_rated"] == 19 and by["guns"]["heat_mean"] is None  # too few rated: no mean
     sql, params = next(c for c in conn.calls if "meeting_speaker_topic_side" in c[0])
-    assert params == ("GA", "Atlanta") and "h.heat IS NOT NULL" in sql
+    assert params == ("GA", "atlanta") and "h.heat IS NOT NULL" in sql
 
 
 def test_missing_heat_table_leaves_heat_empty_not_a_failed_page(monkeypatch) -> None:

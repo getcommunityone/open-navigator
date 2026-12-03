@@ -11,6 +11,8 @@ import httpx
 import yaml
 from fastapi import FastAPI
 
+from core_lib.text import place_name_sql
+
 from api.routes import topic_timeline as tt
 from api.routes.data_centers import MENTION_LEAN_SQL
 
@@ -276,5 +278,6 @@ def test_city_scope_matches_the_government_exactly_not_as_a_substring():
     """#1171: ?city=Tuscaloosa must not also count Tuscaloosa County."""
     params: list[Any] = []
     clauses = tt._where(tt.build_scope("AL", "Tuscaloosa"), "state_code", ("city", "jurisdiction_name"), params)
-    assert params == ["AL", "Tuscaloosa"]  # no %...% wildcards: ILIKE with a bare name is a case-insensitive equality
-    assert clauses[1] == "(city ILIKE $2 OR jurisdiction_name ILIKE $2)"
+    assert params == ["AL", "tuscaloosa"]  # the normalized name, compared whole: no %...% wildcards
+    assert "ILIKE" not in clauses[1]
+    assert clauses[1] == "(" + place_name_sql("city", "$2") + " OR " + place_name_sql("jurisdiction_name", "$2") + ")"

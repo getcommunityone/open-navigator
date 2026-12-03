@@ -37,6 +37,7 @@ import StoryQualityPage from './pages/StoryQualityPage'
 import LighthouseReportPage from './pages/LighthouseReportPage'
 import BatchJobStatusPage from './pages/BatchJobStatusPage'
 import BatchFailureReasonsPage from './pages/BatchFailureReasonsPage'
+import BatchDiscoverMissesPage from './pages/BatchDiscoverMissesPage'
 import ApplicationLinksAdminPage from './pages/ApplicationLinksAdminPage'
 import MeetingKindsAdminPage from './pages/MeetingKindsAdminPage'
 import Hackathons from './pages/Hackathons'
@@ -317,6 +318,7 @@ function App() {
           <Route path="lighthouse-report" element={<LighthouseReportPage />} />
           <Route path="batch-jobs" element={<BatchJobStatusPage />} />
           <Route path="batch-jobs/failures" element={<BatchFailureReasonsPage />} />
+          <Route path="batch-jobs/discover-misses" element={<BatchDiscoverMissesPage />} />
           <Route path="application-links" element={<ApplicationLinksAdminPage />} />
           <Route path="meeting-kinds" element={<MeetingKindsAdminPage />} />
         </Route>

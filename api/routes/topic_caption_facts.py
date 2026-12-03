@@ -23,7 +23,7 @@ from __future__ import annotations
 from typing import Any
 
 import asyncpg
-from core_lib.text import exact_name_pattern
+from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -236,7 +236,7 @@ DC_PLACES_SQL = (
 )
 DC_CITY_SQL = (
     "SELECT count(DISTINCT m.video_id)::int AS n FROM data_center_meeting_mention m "
-    "WHERE m.state_code = $1 AND m.jurisdiction_name ILIKE $2"
+    "WHERE m.state_code = $1 AND " + place_name_sql("m.jurisdiction_name", "$2")
 )
 
 # --- every other topic: the browse transcript-count marts -----------------------------------------------------------
@@ -266,7 +266,7 @@ SPEAKERS_SQL = (
     "coalesce(sum(p.decisions_with_tally), 0)::int AS decisions_with_tally, "
     "coalesce(sum(p.votes_for), 0)::int AS votes_for, coalesce(sum(p.votes_against), 0)::int AS votes_against "
     "FROM data_center_meeting_position p "
-    "WHERE ($1::text IS NULL OR p.state_code = $1::text) AND ($2::text IS NULL OR p.jurisdiction_name ILIKE $2::text)"
+    "WHERE ($1::text IS NULL OR p.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("p.jurisdiction_name", "$2::text") + ")"
 )
 
 
@@ -278,12 +278,12 @@ VOTE_SIDES_SQL = (
     "count(*) FILTER (WHERE to_jsonb(d) ->> 'vote_side' = 'against')::int AS decisions_against, "
     "coalesce(bool_or(to_jsonb(d) ? 'vote_side'), false) AS has_side "
     "FROM data_center_decision d WHERE d.votes_for IS NOT NULL AND d.votes_against IS NOT NULL "
-    "AND ($1::text IS NULL OR d.state_code = $1::text) AND ($2::text IS NULL OR d.jurisdiction_name ILIKE $2::text)"
+    "AND ($1::text IS NULL OR d.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("d.jurisdiction_name", "$2::text") + ")"
 )
 CAPTION_COMMENTS_SQL = (
     "SELECT count(*)::int AS comments, count(DISTINCT c.jurisdiction_id)::int AS governments "
     "FROM data_center_comment c "
-    "WHERE ($1::text IS NULL OR c.state_code = $1::text) AND ($2::text IS NULL OR c.jurisdiction_name ILIKE $2::text)"
+    "WHERE ($1::text IS NULL OR c.state_code = $1::text) AND ($2::text IS NULL OR " + place_name_sql("c.jurisdiction_name", "$2::text") + ")"
 )
 
 CLASSIFIER_SPEAKERS_SQL = (
@@ -291,7 +291,7 @@ CLASSIFIER_SPEAKERS_SQL = (
     "count(*) FILTER (WHERE s.side = 'concerns_only')::int AS concerns_only, "
     "count(*) FILTER (WHERE s.side = 'no_position')::int AS no_position, count(DISTINCT s.video_id)::int AS meetings "
     "FROM meeting_speaker_topic_side s WHERE s.topic_id = $1::int AND s.side <> 'not_sure' "
-    "AND ($2::text IS NULL OR s.state_code = $2::text) AND ($3::text IS NULL OR s.jurisdiction_name ILIKE $3::text)"
+    "AND ($2::text IS NULL OR s.state_code = $2::text) AND ($3::text IS NULL OR " + place_name_sql("s.jurisdiction_name", "$3::text") + ")"
 )
 
 
@@ -371,7 +371,7 @@ def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None)
         where.append(f"l.state_code = ${len(params)}")
     if city_like:
         params.append(city_like)
-        where.append(f"l.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_name_sql("l.jurisdiction_name", f"${len(params)}"))
     sql = (
         "SELECT count(*)::int AS lean_meetings, "
         "count(*) FILTER (WHERE l.public_against)::int AS public_against_meetings, "
@@ -574,7 +574,7 @@ async def topic_caption_facts(
     slug = TOPIC_ALIASES.get(topic.strip().lower(), topic.strip().lower())
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() and state_code else None
-    city_like = exact_name_pattern(city_clean)
+    city_like = (normalize_place_name(city_clean) or None) if city_clean else None
     with tracer.start_as_current_span("topics.caption-facts") as span:
         span.set_attribute("caption.topic", slug)
         span.set_attribute("caption.state", state_code or "")

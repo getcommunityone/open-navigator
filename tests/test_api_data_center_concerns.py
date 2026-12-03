@@ -83,7 +83,7 @@ def test_city_returns_area_and_national(get) -> None:
     assert body["items"][0]["is_dominant"] and body["items"][0]["share"] == 0.75
     assert body["national"][0]["share"] == 0.5
     area_sql, area_params = conn.calls[1]
-    assert "area_level = 'jurisdiction'" in area_sql and area_params == ("AL", "Tuscaloosa")
+    assert "area_level = 'jurisdiction'" in area_sql and area_params == ("AL", "tuscaloosa")
     assert body["items"][0]["jurisdictions"] == ["Tuscaloosa"]
     assert body["national"][0]["jurisdictions"] == []
 
@@ -132,8 +132,8 @@ def test_city_sql_aggregates_too() -> None:
     scope = data_centers.JobClaimScope(level="city", state_code="AL", state="Alabama", city="Tuscaloosa")
     area_sql, params, _ = data_centers.build_concerns_queries(scope)
     sql = _norm(area_sql)
-    assert params == ["AL", "Tuscaloosa"]
-    assert "jurisdiction_name ILIKE $2" in sql and "GROUP BY concern" in sql
+    assert params == ["AL", "tuscaloosa"]
+    assert "btrim(jurisdiction_name)" in sql and "') = $2" in sql and "GROUP BY concern" in sql
 
 
 def test_national_scope_has_no_area_sql() -> None:

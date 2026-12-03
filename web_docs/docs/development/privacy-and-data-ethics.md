@@ -134,6 +134,11 @@ in served data stay "First L." unless the person claims their comment and choose
   CCPA/CPRA, Virginia, Colorado, Connecticut and others) give these rights to their residents; we give them to everyone.
 - **Logs.** We don't log emails, tokens, exact locations or chat text next to a user's identity. Telemetry records
   kinds and counts, not people.
+- **Sign-in (OAuth) logs.** The routes in `api/routes/auth.py` log the provider, the step and its outcome (an HTTP
+  status, "access token received", "could not retrieve user info"). They never log tokens or any part of one,
+  client or app secrets, request or response bodies and headers, names, email addresses, provider user IDs, or an
+  exception's message (only its type). `tests/test_oauth_log_redaction.py` fails if any of these reaches the log
+  (#1582).
 
 ## Correction and removal
 

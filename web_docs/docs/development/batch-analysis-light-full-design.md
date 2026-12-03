@@ -38,6 +38,11 @@ default.
 launches (#763) — each with its own log / Stop / VPN auto-resume — not a
 sequential shell chain. Analysis/reports full stay opt-in.
 
+**Reports never re-bill (#1634).** `reports-light` / `reports-full` run `meeting_transcript_policy --part-2-only`.
+That run skips an analysis whose `03_reports/` file already exists and is non-empty (log line
+`Skip <file>: report exists`), and `--limit N` counts only the files that still need a report, so each run makes
+progress instead of redoing the same N. `--force-reports` regenerates (and bills again) on purpose.
+
 **Discover's Last activity** is the latest of two stamps on the scraped-jurisdiction tables
 (`bronze.bronze_jurisdictions_counties_scraped`, `bronze.bronze_jurisdictions_municipalities_scraped`):
 `discovered_at`, when a channel was found, and `channel_checked_at`, the last time a Discover run tried that
