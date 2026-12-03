@@ -17,7 +17,7 @@ one request outside the tunnel and remember the host ([#767](https://github.com/
 A request goes out normally first, through the VPN. It is retried once outside the VPN when:
 
 - it raised a connection, TLS, proxy or timeout error;
-- it came back 403, 407, 502, 503 or 504;
+- it came back 407, 502, 503 or 504 (a 403 or 429 is never retried from another interface: it means stop or back off, #1474);
 - it came back 200 but `looks_blocked_or_partial` says the page is a block page or a near-empty page.
 
 If the retry works (a status under 400, and for a 200, not a block page), the host is remembered and later requests

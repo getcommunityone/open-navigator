@@ -80,7 +80,7 @@ def test_host_blocked_on_vpn_is_remembered_and_tried_direct_first(monkeypatch):
 
     def vpn_handler(request: httpx.Request) -> httpx.Response:
         calls.append("vpn")
-        return httpx.Response(403)
+        return httpx.Response(503)
 
     async def fake_direct(client, url, kwargs):
         calls.append("direct")

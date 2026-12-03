@@ -35,7 +35,8 @@ def _env(monkeypatch, tmp_path):
 
 def test_429_is_not_a_reason_to_switch_route():
     assert not sh.is_scrape_transport_or_vpn_failure(status_code=429)
-    assert sh.is_scrape_transport_or_vpn_failure(status_code=403)
+    assert not sh.is_scrape_transport_or_vpn_failure(status_code=403)  # #1474
+    assert sh.is_scrape_transport_or_vpn_failure(status_code=503)
 
 
 def test_retry_after_seconds_and_backoff(monkeypatch):
@@ -107,3 +108,29 @@ def test_429_gives_up_after_the_limit(monkeypatch, _env):
 
     assert asyncio.run(go()).status_code == 429
     assert len(_env) == 2
+
+
+def test_403_answers_exactly_one_request_and_is_not_retried_direct(monkeypatch, _env):
+    """#1474: a 403 means stop; it is never retried from another interface."""
+
+    direct_calls = []
+
+    async def fake_direct(client, url, kwargs):
+        direct_calls.append(url)
+        return httpx.Response(200, request=httpx.Request("GET", url))
+
+    monkeypatch.setattr(sh, "_direct_get", fake_direct)
+    gets = []
+
+    def handler(request):
+        gets.append(str(request.url))
+        return httpx.Response(403, request=request)
+
+    async def run():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            return await sh.async_get_with_vpn_bypass(client, "https://blocked.example/")
+
+    assert asyncio.run(run()).status_code == 403
+    assert gets == ["https://blocked.example/"]
+    assert direct_calls == []
+    assert not sh.prefers_direct("https://blocked.example/")
