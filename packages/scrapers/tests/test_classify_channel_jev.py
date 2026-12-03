@@ -155,3 +155,50 @@ def test_write_back_never_lets_heuristic_overwrite_paid_verdict():
     src = inspect.getsource(ccp.write_back)
     assert "EXCLUDED.classification_method IN ('jev', 'llm')" in src
     assert "NOT IN ('jev', 'llm')" in src
+
+
+def test_recheck_junk_clears_only_confident_government(fake_jev, monkeypatch):
+    chans = [_stats("UC_realgov", title="City of Boston"), _stats("UC_realjunk", title="Epic Horror")]
+    monkeypatch.setattr(ccp, "load_seed_channels", lambda conn: set())
+    monkeypatch.setattr(ccp, "load_channel_stats", lambda conn, sample_titles=30: chans)
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(False, True, "heuristic", 0.8, "junk"))
+    monkeypatch.setattr(ccp, "load_paid_verdicts", lambda conn: set())
+    written = {}
+    monkeypatch.setattr(
+        ccp,
+        "write_back",
+        lambda conn, verdicts, preserve, dry_run: written.update(verdicts) or {"written": 0, "eligible": 0},
+    )
+    stats = ccp.classify(object(), dry_run=True, use_llm=True, recheck_junk=True)
+    assert written["UC_realgov"].is_government is True and written["UC_realgov"].method == "jev"
+    assert written["UC_realjunk"].is_junk is True and written["UC_realjunk"].method == "jev"
+    assert stats["junk_cleared_gov"] == 1 and stats["junk_confirmed"] == 1
+
+
+def test_no_recheck_without_flag(fake_jev, monkeypatch):
+    monkeypatch.setattr(ccp, "load_seed_channels", lambda conn: set())
+    monkeypatch.setattr(ccp, "load_channel_stats", lambda conn, sample_titles=30: [_stats("UC1")])
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(False, True, "heuristic", 0.8, "junk"))
+    monkeypatch.setattr(ccp, "load_paid_verdicts", lambda conn: set())
+    monkeypatch.setattr(ccp, "write_back", lambda conn, verdicts, preserve, dry_run: {"written": 0, "eligible": 0})
+    ccp.classify(object(), dry_run=True, use_llm=True)
+    assert fake_jev.calls == 0
+
+
+@pytest.mark.parametrize(
+    "p, expected",
+    [
+        (0.92, (True, False)),
+        (0.63, (None, None)),
+        (0.50, (None, None)),
+        (0.40, None),
+        (0.10, (False, True)),
+    ],
+)
+def test_recheck_junk_verdict_clear_band(p, expected):
+    v = ccp.recheck_junk_verdict(p)
+    if expected is None:
+        assert v is None
+    else:
+        assert (v.is_government, v.is_junk) == expected
+        assert v.method == "jev"
