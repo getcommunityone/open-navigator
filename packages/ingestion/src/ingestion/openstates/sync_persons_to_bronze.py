@@ -4,7 +4,9 @@ Sync ``openstates.public.opencivicdata_person`` (plus ``personlink`` + ``personi
 into ``bronze.bronze_jurisdiction_openstates`` on Neon dev.
 
 Source DB:  ``OPENSTATES_DATABASE_URL`` (read-only OpenStates Postgres)
-Target DB:  ``OPEN_NAVIGATOR_DATABASE_URL`` / ``NEON_DATABASE_URL_DEV`` / ``NEON_DATABASE_URL`` / ``DATABASE_URL``
+Target DB:  ``OPEN_NAVIGATOR_DATABASE_URL`` or ``NEON_DATABASE_URL_DEV`` only (local warehouse / Neon dev).
+            This module writes to bronze, so it never falls back to ``NEON_DATABASE_URL`` (prod) or
+            ``DATABASE_URL``; it exits 2 when neither dev variable is set (#1614, #1627).
 
 Aggregates the two child tables into JSONB arrays per person so downstream queries
 don't need cross-database joins. State filter optional but recommended (the source
@@ -35,6 +37,7 @@ import time
 import uuid
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlparse
 
 import psycopg2
 from dotenv import load_dotenv
@@ -177,17 +180,25 @@ def _resolve_source_db_url() -> str:
     return _normalize_pg_url(url) if url else ""
 
 
+# Dev/local targets only. This module writes to bronze, so it must never fall through to
+# NEON_DATABASE_URL (prod Neon) or DATABASE_URL (#1614, #1627).
+_TARGET_DB_ENV_VARS: tuple[str, ...] = ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV")
+
+
 def _resolve_target_db_url() -> str:
-    for var in (
-        "OPEN_NAVIGATOR_DATABASE_URL",
-        "NEON_DATABASE_URL_DEV",
-        "NEON_DATABASE_URL",
-        "DATABASE_URL",
-    ):
+    for var in _TARGET_DB_ENV_VARS:
         val = os.getenv(var, "").strip()
         if val:
             return _normalize_pg_url(val)
     return ""
+
+
+def _target_host(url: str) -> str:
+    """Host:port/db of a DSN for logging, without credentials."""
+    parsed = urlparse(url)
+    host = parsed.hostname or "?"
+    port = f":{parsed.port}" if parsed.port else ""
+    return f"{host}{port}{parsed.path or ''}"
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -213,10 +224,11 @@ def main(argv: list[str] | None = None) -> int:
     target_url = _resolve_target_db_url()
     if not target_url:
         logger.error(
-            "Target DB URL is not set (checked OPEN_NAVIGATOR_DATABASE_URL, "
-            "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, DATABASE_URL)"
+            "Target DB URL is not set: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV. "
+            "NEON_DATABASE_URL (prod) and DATABASE_URL are deliberately not used for this bronze writer."
         )
         return 2
+    logger.info("target database: %s", _target_host(target_url))
 
     states: tuple[str, ...] | None
     if args.all:

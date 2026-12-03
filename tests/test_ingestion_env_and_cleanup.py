@@ -22,24 +22,38 @@ def test_sync_persons_target_db_resolution_priority_and_normalization(monkeypatc
 
     assert sync_mod._resolve_target_db_url() == ""
 
+    # Prod Neon and DATABASE_URL are never used by this bronze writer (#1614, #1627).
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@db.example/nav")
-    assert sync_mod._resolve_target_db_url() == "postgresql://u:p@db.example/nav"
-
     monkeypatch.setenv("NEON_DATABASE_URL", "postgres://u:p@neon.example/nav")
-    assert sync_mod._resolve_target_db_url() == "postgresql://u:p@neon.example/nav"
+    assert sync_mod._resolve_target_db_url() == ""
 
-    monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://dev@localhost/nav")
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgres://dev@localhost/nav")
     assert sync_mod._resolve_target_db_url() == "postgresql://dev@localhost/nav"
 
-    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgres://primary@neon.example/nav")
-    assert sync_mod._resolve_target_db_url() == "postgresql://primary@neon.example/nav"
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgres://primary@localhost:5433/nav")
+    assert sync_mod._resolve_target_db_url() == "postgresql://primary@localhost:5433/nav"
 
 
-def test_sync_persons_main_accepts_prod_neon_env_var(monkeypatch):
+def test_sync_persons_main_refuses_prod_neon_only(monkeypatch):
+    """With only the prod Neon variable set, the writer exits 2 and never connects."""
     monkeypatch.setenv("OPENSTATES_DATABASE_URL", "postgres://os@localhost/os")
     for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV", "DATABASE_URL"):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("NEON_DATABASE_URL", "postgres://prod@neon.example/nav")
+
+    def _no_connect(_dsn):
+        raise AssertionError("must not connect when only prod Neon is configured")
+
+    monkeypatch.setattr(sync_mod.psycopg2, "connect", _no_connect)
+
+    assert sync_mod.main(["--dry-run"]) == 2
+
+
+def test_sync_persons_main_dev_target_runs_and_logs_host_without_credentials(monkeypatch, caplog):
+    monkeypatch.setenv("OPENSTATES_DATABASE_URL", "postgres://os@localhost/os")
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL", "DATABASE_URL"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://u:secretpw@localhost:5433/open_navigator")
 
     class _FakeConn:
         def close(self):
@@ -48,7 +62,10 @@ def test_sync_persons_main_accepts_prod_neon_env_var(monkeypatch):
     monkeypatch.setattr(sync_mod.psycopg2, "connect", lambda _dsn: _FakeConn())
     monkeypatch.setattr(sync_mod, "fetch_persons", lambda _conn, _states: [])
 
-    assert sync_mod.main(["--dry-run"]) == 0
+    with caplog.at_level("INFO"):
+        assert sync_mod.main(["--dry-run"]) == 0
+    assert "localhost:5433/open_navigator" in caplog.text
+    assert "secretpw" not in caplog.text
 
 
 def test_sync_persons_main_returns_2_when_no_target_db_set(monkeypatch):

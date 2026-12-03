@@ -6,7 +6,7 @@ author: BlueHopper6
 reviewed_at: 2026-12-02
 reviewer: claude (agent /pr-review, supersedes the automated #648 pass)
 head_sha: 9d74ea0e
-verdict: request-changes
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(ingestion): resolve prod DB env vars, UTC timestamps, and dead scripts.discovery refs
@@ -61,6 +61,15 @@ None beyond the blocker.
 
 - The PR title says "resolve prod DB env vars". After the fix above it should read as dev/local resolution, so nobody reads it as permission to load prod.
 
+## Update 2026-12-02: blocker fixed
+
+At the owner's request, the agent pushed a follow-up commit to this branch:
+- `sync_persons_to_bronze` now resolves only `OPEN_NAVIGATOR_DATABASE_URL` / `NEON_DATABASE_URL_DEV`, exits 2 otherwise, and logs the target host without credentials before connecting.
+- Tests updated: `test_sync_persons_main_refuses_prod_neon_only` asserts exit 2 and no connection when only `NEON_DATABASE_URL` is set; a new test checks the host log omits the password.
+- 7/7 tests in `tests/test_ingestion_env_and_cleanup.py` pass locally against the branch code.
+
+Note: the same agent wrote the fix and this review. The repo-wide fall-through in `core_lib.db.resolve_target_database_url` and four YouTube loaders is tracked separately in #1627. There are two pre-existing ruff findings in the touched files (unused `sys` import, test import order), unchanged by this PR.
+
 ## Verdict
 
-**request-changes**: only for the prod fall-through in the bronze writer. Everything else is ready.
+**approve-with-nits**
