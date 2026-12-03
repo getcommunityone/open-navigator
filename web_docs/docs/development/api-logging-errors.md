@@ -289,3 +289,9 @@ curl https://www.communityone.com/api/bills?state=ZZ
  - Complete audit trail of API usage
  - Automatic cleanup of old logs
  - Configurable log levels
+
+## Stats endpoints when the query fails
+
+`GET /api/stats`, `/api/stats/detailed` and `POST /api/stats/refresh` answer **503** ("Statistics are
+temporarily unavailable") when the stats query fails. They never return placeholder counts, so a client has no figure to show
+and should render "—" or "No data available" (issue #1626).

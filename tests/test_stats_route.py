@@ -197,3 +197,51 @@ async def test_stats_endpoints_offload_and_redact_errors(monkeypatch):
         r_err = await client.get("/api/stats")
     assert r_err.status_code == 500
     assert "secret-db-password" not in r_err.text
+
+
+def test_get_cached_stats_failure_returns_no_invented_counts(monkeypatch):
+    """#1626: a failed stats query must not yield realistic-looking constants."""
+
+    def _boom(**_kw):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(stats_mod, "calculate_stats_from_db", _boom)
+    with pytest.raises(stats_mod.StatsUnavailableError):
+        stats_mod.get_cached_stats()
+
+
+@pytest.mark.asyncio
+async def test_stats_endpoint_503_without_counts_on_query_failure(monkeypatch):
+    def _boom(**_kw):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(stats_mod, "calculate_stats_from_db", _boom)
+    async with _client(_make_app()) as client:
+        for path in ("/api/stats", "/api/stats/detailed"):
+            resp = await client.get(path)
+            assert resp.status_code == 503
+            body = resp.text
+            assert not any(ch.isdigit() for ch in body)
+            assert "43,726" not in body and "925" not in body
+
+
+@pytest.mark.asyncio
+async def test_real_db_outage_returns_503_not_zero_counts(monkeypatch):
+    """#1649 review: a failing connection (not a patched function) must give 503."""
+    def _no_db(_dsn):
+        raise stats_mod.psycopg2.OperationalError("could not connect to server")
+
+    monkeypatch.setattr(stats_mod.psycopg2, "connect", _no_db)
+    async with _client(_make_app()) as client:
+        for path in ("/api/stats", "/api/stats?state=AL", "/api/stats?state=AL&city=Tuscaloosa"):
+            resp = await client.get(path)
+            assert resp.status_code == 503, path
+            assert not any(ch.isdigit() for ch in resp.json().get("detail", ""))
+
+
+def test_no_invented_values_remain_in_stats_source():
+    from pathlib import Path
+
+    src = Path(stats_mod.__file__).read_text()
+    for literal in ("1,000s", "4,372", "County (TBD)", "School District'}", "* 0.1"):
+        assert literal not in src, literal
