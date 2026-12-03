@@ -19,7 +19,6 @@ def test_registry_loads_the_three_initial_sources():
         assert s.expected_gb >= 0
 
 
-@pytest.mark.xfail(reason="localview downloader lands in Task 5", strict=False)
 def test_every_command_module_exists():
     for s in load_registry().values():
         for cmd in (s.download_cmd, s.load_cmd):
