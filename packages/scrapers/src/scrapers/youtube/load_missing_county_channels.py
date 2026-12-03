@@ -29,7 +29,7 @@ _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scrapers.youtube.discover_progress import stamp_channel_checked
+from scrapers.youtube.discover_progress import ensure_channel_checked_column, stamp_channel_checked
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
 
@@ -51,12 +51,22 @@ def resolve_database_url(explicit: str | None) -> str:
     )
 
 
-def fetch_missing_counties(
-    database_url: str,
-    state_code: str,
-    *,
-    data_center_jids: frozenset[str] | None = None,
-) -> list[dict[str, Any]]:
+DEFAULT_RECHECK_AFTER_DAYS = 7
+
+
+def missing_counties_sql(
+    *, with_cohort: bool, recheck_after_days: int
+) -> str:
+    """SQL for counties Discover should search this run (#1591).
+
+    A county is done when it has a channel in ``int_events_channels`` (matched on
+    ``jurisdiction_id``) or a channel id/url on its scraped bronze row, which is
+    the same "done" the dashboard counts. Ids are ``<slug>_<geoid>``; the old
+    ``LIKE 'county_%'`` filter matched nothing, so every county was re-searched
+    every run. Counties tried within ``recheck_after_days`` are skipped, and the
+    rest come never-checked first, then oldest check, so a run that stops resumes
+    where it left off instead of restarting at the top of the alphabet.
+    """
     sql = """
         SELECT
             j.jurisdiction_id,
@@ -76,25 +86,47 @@ def fetch_missing_counties(
             ORDER BY iw.website_source NULLS LAST, iw.website_url
             LIMIT 1
         ) w ON true
-                LEFT JOIN bronze.bronze_jurisdictions_counties_scraped s
-                    ON s.usps = j.state_code
-                 AND s.geoid = j.geoid
-        WHERE j.state_code = %s
+        LEFT JOIN bronze.bronze_jurisdictions_counties_scraped s
+          ON s.usps = j.state_code
+         AND s.geoid = j.geoid
+        WHERE j.state_code = %(state)s
           AND j.jurisdiction_type = 'county'
-          AND j.jurisdiction_id NOT IN (
-              SELECT DISTINCT jurisdiction_id
-              FROM intermediate.int_events_channels
-              WHERE state_code = %s
-                AND jurisdiction_id LIKE 'county_%%'
+          AND COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
+          AND NOT EXISTS (
+              SELECT 1
+              FROM intermediate.int_events_channels c
+              WHERE c.jurisdiction_id = j.jurisdiction_id
           )
     """
-    params: list[Any] = [state_code, state_code]
+    if recheck_after_days > 0:
+        sql += """
+          AND (s.channel_checked_at IS NULL
+               OR s.channel_checked_at < NOW() - make_interval(days => %(recheck_days)s))
+    """
+    if with_cohort:
+        sql += "          AND j.jurisdiction_id = ANY(%(jids)s)\n"
+    sql += "        ORDER BY s.channel_checked_at ASC NULLS FIRST, j.name"
+    return sql
+
+
+def fetch_missing_counties(
+    database_url: str,
+    state_code: str,
+    *,
+    data_center_jids: frozenset[str] | None = None,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+) -> list[dict[str, Any]]:
+    recheck = max(0, int(recheck_after_days))
+    sql = missing_counties_sql(
+        with_cohort=data_center_jids is not None, recheck_after_days=recheck
+    )
+    params: dict[str, Any] = {"state": state_code, "recheck_days": recheck}
     if data_center_jids is not None:
-        sql += " AND j.jurisdiction_id = ANY(%s)"
-        params.append(list(data_center_jids))
-    sql += " ORDER BY j.name"
+        params["jids"] = list(data_center_jids)
 
     with psycopg2.connect(database_url) as conn:
+        # channel_checked_at is added by the progress writer; make sure it exists before we filter on it.
+        ensure_channel_checked_column(conn)
         with conn.cursor() as cur:
             cur.execute(sql, params)
             rows = cur.fetchall()
@@ -381,6 +413,7 @@ def discover_one_state(
     python: str | None = None,
     max_videos: int = 100,
     min_duration_seconds: int = 120,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
 ) -> int:
     """Discover candidate channels for one state; returns # rows with a channel.
 
@@ -388,7 +421,10 @@ def discover_one_state(
     so scraped bronze ``discovered_at`` advances during the run (#740).
     """
     missing = fetch_missing_counties(
-        db_url, state_code, data_center_jids=data_center_jids,
+        db_url,
+        state_code,
+        data_center_jids=data_center_jids,
+        recheck_after_days=recheck_after_days,
     )
     logger.info("Missing county mappings in {}: {}", state_code, len(missing))
     if not missing:
@@ -491,6 +527,15 @@ def main() -> int:
         default=120,
         help="When --load, skip videos shorter than this (default: 120)",
     )
+    p.add_argument(
+        "--recheck-after-days",
+        type=int,
+        default=DEFAULT_RECHECK_AFTER_DAYS,
+        help=(
+            "Skip counties a Discover run already searched within this many days "
+            f"(default: {DEFAULT_RECHECK_AFTER_DAYS}; 0 = search every county still missing a channel)"
+        ),
+    )
     args = p.parse_args()
 
     require_vpn()
@@ -526,6 +571,7 @@ def main() -> int:
             python=sys.executable,
             max_videos=int(args.max_videos),
             min_duration_seconds=int(args.min_duration_seconds),
+            recheck_after_days=int(args.recheck_after_days),
         )
     return 0
 

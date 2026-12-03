@@ -637,3 +637,92 @@ export function fetchFailureGrid(opts: {
   if (opts.group) q.set('group', opts.group)
   return getJson<FailureGridPayload>('/api/batch-jobs/failure-grid', q)
 }
+
+// #1623: refresh public data sources from the batch-jobs page.
+export type DataSourceRow = {
+  key: string
+  label: string
+  cost_class: 'free' | 'needs_vpn' | 'needs_key' | 'billed' | string
+  docs_url: string
+  bronze_tables: string[]
+  rows: Record<string, number | null>
+  last_refresh_at: string | null
+  last_state: string | null
+  running: boolean
+  blocked_reason: string | null
+}
+export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
+export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean }
+
+export function fetchDataSources(): Promise<DataSourcesPayload> {
+  return getJson<DataSourcesPayload>('/api/batch-jobs/sources', new URLSearchParams())
+}
+
+export async function refreshDataSource(key: string, dryRun: boolean): Promise<RefreshResult> {
+  const r = await tracedFetch(`/api/batch-jobs/sources/${encodeURIComponent(key)}/refresh?dry_run=${dryRun}`, {
+    method: 'POST',
+    headers: authHeaders(),
+  })
+  const body = await r.json()
+  if (!r.ok) throw new Error((body as { detail?: string }).detail || `HTTP ${r.status}`)
+  return body as RefreshResult
+}
+
+// #1592: jurisdictions Discover hasn't found a YouTube channel for (the Discover failed badge).
+export type DiscoverMissStatus =
+  | 'never_searched'
+  | 'candidates_unaccepted'
+  | 'site_error'
+  | 'searched_no_match'
+
+export type DiscoverMissEntity = 'counties' | 'municipalities'
+
+export type DiscoverMissRow = {
+  jurisdiction_id: string
+  geoid: string
+  state_code: string
+  name: string
+  entity: DiscoverMissEntity | string
+  website_url: string
+  status: DiscoverMissStatus | string
+  last_checked_at: string
+  discovered_at: string
+  candidate_count: number
+  checks_count: number
+  last_error: string
+}
+
+export type DiscoverMissesPayload = {
+  cohort: string
+  state: string
+  total: number
+  status_counts: Record<string, number>
+  status_labels: Record<string, string>
+  entity_counts: Record<string, number>
+  rows: DiscoverMissRow[]
+}
+
+export function fetchDiscoverMisses(opts: {
+  cohort: string
+  state: string
+  entity: string
+  status: string
+  q: string
+  sort: string
+  dir: 'asc' | 'desc'
+  limit: number
+  offset: number
+}): Promise<DiscoverMissesPayload> {
+  const q = new URLSearchParams({
+    cohort: opts.cohort,
+    sort: opts.sort,
+    dir: opts.dir,
+    limit: String(opts.limit),
+    offset: String(opts.offset),
+  })
+  if (opts.state) q.set('state', opts.state)
+  if (opts.entity) q.set('entity', opts.entity)
+  if (opts.status) q.set('status', opts.status)
+  if (opts.q) q.set('q', opts.q)
+  return getJson<DiscoverMissesPayload>('/api/batch-jobs/discover-misses', q)
+}

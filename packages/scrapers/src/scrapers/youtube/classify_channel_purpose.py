@@ -53,7 +53,7 @@ import re
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -162,7 +162,7 @@ class ChannelStats:
 class Verdict:
     is_government: Optional[bool]
     is_junk: Optional[bool]
-    method: str  # heuristic | llm | seed
+    method: str  # heuristic | llm | jev | seed
     confidence: float
     reason: str
 
@@ -325,6 +325,20 @@ def load_seed_channels(conn) -> set[str]:
         return {r[0] for r in cur.fetchall()}
 
 
+
+PAID_METHODS = ("jev", "llm")
+
+
+def load_paid_verdicts(conn) -> set[str]:
+    """Channel ids that already carry a paid (Jev / Gemini) verdict (#1637)."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT channel_id FROM bronze.bronze_youtube_channel_classification "
+            "WHERE classification_method IN ('jev', 'llm')"
+        )
+        return {r[0] for r in cur.fetchall()}
+
+
 def write_back(
     conn,
     verdicts: Dict[str, Verdict],
@@ -368,6 +382,11 @@ def write_back(
                 classified_at        = now()
             WHERE bronze_youtube_channel_classification.classification_method
                   NOT LIKE '%%seed%%'
+              AND (
+                  EXCLUDED.classification_method IN ('jev', 'llm')
+                  OR bronze_youtube_channel_classification.classification_method
+                     NOT IN ('jev', 'llm')
+              )
             """,
             rows,
         )
@@ -433,12 +452,208 @@ def _llm_verdict(stats: ChannelStats) -> Optional[Verdict]:
 # ---------------------------------------------------------------------------
 
 
+
+# ---------------------------------------------------------------------------
+# Jev adjudication (default provider for --llm, #1637)
+# ---------------------------------------------------------------------------
+
+JEV_QUESTION = (
+    "This YouTube channel belongs to an official US local government or public body "
+    "(a city, town, county, school district, council, board or commission), not to "
+    "entertainment, music, sports, a news network, a business or a private person."
+)
+DEFAULT_JEV_GOV_THRESHOLD = 0.85
+DEFAULT_JEV_NONGOV_THRESHOLD = 0.15
+DEFAULT_JUNK_CLEAR_THRESHOLD = 0.5
+
+
+def channel_state(stats: ChannelStats, max_titles: int = 20) -> str:
+    """The text Jev reads for one channel: title, counts and sample video titles."""
+    titles = "\n".join(f"- {t}" for t in stats.sample_titles[:max_titles])
+    return (
+        f"Channel title (may be unreliable): {stats.channel_title or ''}\n"
+        f"Total videos: {stats.total_videos}; max views: {stats.max_views}\n"
+        f"Recent video titles:\n{titles}"
+    )
+
+
+def verdict_from_probability(
+    p: Optional[float],
+    *,
+    gov_threshold: float = DEFAULT_JEV_GOV_THRESHOLD,
+    nongov_threshold: float = DEFAULT_JEV_NONGOV_THRESHOLD,
+) -> Optional[Verdict]:
+    """Map Jev's P(government) to a verdict; the band between thresholds stays undecided."""
+    if p is None:
+        return None
+    if p >= gov_threshold:
+        return Verdict(True, False, "jev", round(p, 4), f"jev: p_gov={p:.3f}")
+    if p <= nongov_threshold:
+        return Verdict(False, True, "jev", round(1.0 - p, 4), f"jev: p_gov={p:.3f}")
+    return None
+
+
+def jev_probability(stats: ChannelStats, client) -> Optional[float]:
+    """Ask Jev for P(government) for one channel; None on any error (stays undecided)."""
+    from llm.typesafe.client import noul  # type: ignore
+
+    try:
+        resp = client.system_one(
+            state=channel_state(stats),
+            questions={"is_government": noul(JEV_QUESTION)},
+        )
+        return resp.answers["is_government"].noul
+    except Exception as err:  # pragma: no cover - network/runtime
+        logger.warning("Jev call failed for {}: {}", stats.channel_id, err)
+        return None
+
+
+def recheck_junk_verdict(
+    p: Optional[float],
+    *,
+    gov_threshold: float = DEFAULT_JEV_GOV_THRESHOLD,
+    nongov_threshold: float = DEFAULT_JEV_NONGOV_THRESHOLD,
+    clear_threshold: float = DEFAULT_JUNK_CLEAR_THRESHOLD,
+) -> Optional[Verdict]:
+    """Verdict for a heuristic-junk channel re-checked by Jev (#1639).
+
+    Undoing a junk flag needs less evidence than declaring a channel government:
+    p >= gov_threshold means government; p >= clear_threshold means no longer junk
+    but undecided (not claimed as government); p <= nongov_threshold confirms junk;
+    anything else leaves the heuristic row alone.
+    """
+    v = verdict_from_probability(p, gov_threshold=gov_threshold, nongov_threshold=nongov_threshold)
+    if v is not None:
+        return v
+    if p is not None and p >= clear_threshold:
+        return Verdict(None, None, "jev", round(p, 4), f"jev: junk cleared, p_gov={p:.3f}")
+    return None
+
+
+def _jev_recheck_junk(
+    channels: List[ChannelStats],
+    *,
+    gov_threshold: float,
+    nongov_threshold: float,
+    clear_threshold: float,
+) -> Dict[str, Verdict]:
+    from llm.typesafe.client import JevClient  # type: ignore
+
+    out: Dict[str, Verdict] = {}
+    with JevClient() as client:
+        for c in channels:
+            v = recheck_junk_verdict(
+                jev_probability(c, client),
+                gov_threshold=gov_threshold,
+                nongov_threshold=nongov_threshold,
+                clear_threshold=clear_threshold,
+            )
+            if v is not None:
+                out[c.channel_id] = v
+    return out
+
+
+def _adjudicate(
+    undecided: List[ChannelStats],
+    *,
+    provider: str,
+    gov_threshold: float,
+    nongov_threshold: float,
+) -> Dict[str, Verdict]:
+    """Run the opt-in paid pass over undecided channels with the chosen provider."""
+    out: Dict[str, Verdict] = {}
+    if provider == "gemini":
+        for c in undecided:
+            lv = _llm_verdict(c)
+            if lv is not None:
+                out[c.channel_id] = lv
+        return out
+    if provider != "jev":
+        raise ValueError(f"unknown provider {provider!r}")
+    from llm.typesafe.client import JevClient  # type: ignore
+
+    with JevClient() as client:
+        for i, c in enumerate(undecided, 1):
+            v = verdict_from_probability(
+                jev_probability(c, client),
+                gov_threshold=gov_threshold,
+                nongov_threshold=nongov_threshold,
+            )
+            if v is not None:
+                out[c.channel_id] = v
+            if i % 100 == 0:
+                logger.info("Jev adjudicated {:,}/{:,}", i, len(undecided))
+    return out
+
+
+def load_validation_labels(conn) -> Tuple[set, set]:
+    """Known answers: channels linked from official homepages (gov) vs heuristic junk."""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT DISTINCT channel_id FROM intermediate.int_jurisdiction_homepage_youtube_channels "
+            "WHERE channel_id IS NOT NULL AND channel_id <> ''"
+        )
+        gov = {r[0] for r in cur.fetchall()}
+        cur.execute(
+            "SELECT channel_id FROM bronze.bronze_youtube_channel_classification "
+            "WHERE is_junk IS TRUE AND classification_method = 'heuristic'"
+        )
+        junk = {r[0] for r in cur.fetchall()} - gov
+    return gov, junk
+
+
+def validate(
+    conn,
+    *,
+    provider: str = "jev",
+    gov_threshold: float = DEFAULT_JEV_GOV_THRESHOLD,
+    nongov_threshold: float = DEFAULT_JEV_NONGOV_THRESHOLD,
+    sample_titles: int = 30,
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Score the provider on known labels; writes nothing."""
+    gov, junk = load_validation_labels(conn)
+    stats = {c.channel_id: c for c in load_channel_stats(conn, sample_titles=sample_titles)}
+    pos = sorted(c for c in gov if c in stats)
+    neg = sorted(c for c in junk if c in stats)
+    if limit:
+        pos, neg = pos[:limit], neg[:limit]
+    verdicts = _adjudicate(
+        [stats[c] for c in pos + neg],
+        provider=provider,
+        gov_threshold=gov_threshold,
+        nongov_threshold=nongov_threshold,
+    )
+
+    def tally(ids: List[str]) -> Dict[str, int]:
+        t = {"gov": 0, "junk": 0, "undecided": 0}
+        for cid in ids:
+            v = verdicts.get(cid)
+            t["undecided" if v is None else ("gov" if v.is_government else "junk")] += 1
+        return t
+
+    result = {"provider": provider, "known_gov": tally(pos), "known_junk": tally(neg)}
+    kg, kj = result["known_gov"], result["known_junk"]
+    decided = kg["gov"] + kg["junk"] + kj["gov"] + kj["junk"]
+    correct = kg["gov"] + kj["junk"]
+    result["accuracy_on_decided"] = round(correct / decided, 4) if decided else None
+    result["coverage"] = round(decided / (len(pos) + len(neg)), 4) if (pos or neg) else None
+    logger.info("VALIDATION {}", result)
+    return result
+
+
 def classify(
     conn,
     *,
     dry_run: bool = False,
     use_llm: bool = False,
     sample_titles: int = 30,
+    llm_provider: str = "jev",
+    jev_gov_threshold: float = DEFAULT_JEV_GOV_THRESHOLD,
+    jev_nongov_threshold: float = DEFAULT_JEV_NONGOV_THRESHOLD,
+    readjudicate: bool = False,
+    recheck_junk: bool = False,
+    junk_clear_threshold: float = DEFAULT_JUNK_CLEAR_THRESHOLD,
 ) -> Dict[str, int]:
     """Classify every served channel and upsert verdicts. Returns run stats."""
     seeds = load_seed_channels(conn)
@@ -461,15 +676,66 @@ def classify(
 
     counts["seeds_preserved"] = len(seeds & {c.channel_id for c in channels})
 
+    if use_llm and undecided and not readjudicate:
+        already = load_paid_verdicts(conn)
+        skipped = [c for c in undecided if c.channel_id in already]
+        undecided = [c for c in undecided if c.channel_id not in already]
+        if skipped:
+            logger.info(
+                "Keeping {:,} existing paid verdicts (use --readjudicate to ask again)",
+                len(skipped),
+            )
+            counts["undecided"] -= len(skipped)
+            counts["paid_kept"] += len(skipped)
     if use_llm and undecided:
-        logger.info("LLM-adjudicating {:,} undecided channels", len(undecided))
-        for c in undecided:
-            lv = _llm_verdict(c)
-            if lv is None:
-                continue
-            verdicts[c.channel_id] = lv
+        logger.info("{}-adjudicating {:,} undecided channels", llm_provider, len(undecided))
+        adjudicated = _adjudicate(
+            undecided,
+            provider=llm_provider,
+            gov_threshold=jev_gov_threshold,
+            nongov_threshold=jev_nongov_threshold,
+        )
+        for cid, lv in adjudicated.items():
+            verdicts[cid] = lv
             counts["undecided"] -= 1
-            counts["llm_gov" if lv.is_government else "llm_junk"] += 1
+            counts[f"{llm_provider}_gov" if lv.is_government else f"{llm_provider}_junk"] += 1
+
+    if use_llm and recheck_junk:
+        # #1639: heuristic junk is never revisited otherwise, and the rules mis-flag some
+        # real government channels. Ask the provider again; only a confident "government"
+        # (or a confirmed junk) replaces the heuristic row. Already-paid channels are skipped.
+        already = set() if readjudicate else load_paid_verdicts(conn)
+        heur_junk = [
+            c
+            for c in channels
+            if verdicts[c.channel_id].is_junk
+            and verdicts[c.channel_id].method == "heuristic"
+            and c.channel_id not in seeds
+            and c.channel_id not in already
+        ]
+        if heur_junk:
+            logger.info("{}-rechecking {:,} heuristic-junk channels", llm_provider, len(heur_junk))
+            if llm_provider == "jev":
+                rechecked = _jev_recheck_junk(
+                    heur_junk,
+                    gov_threshold=jev_gov_threshold,
+                    nongov_threshold=jev_nongov_threshold,
+                    clear_threshold=junk_clear_threshold,
+                )
+            else:
+                rechecked = _adjudicate(
+                    heur_junk,
+                    provider=llm_provider,
+                    gov_threshold=jev_gov_threshold,
+                    nongov_threshold=jev_nongov_threshold,
+                )
+            for cid, v in rechecked.items():
+                verdicts[cid] = v
+                if v.is_junk:
+                    counts["junk_confirmed"] += 1
+                else:
+                    counts["junk"] -= 1
+                    counts["junk_cleared_gov" if v.is_government else "junk_cleared_undecided"] += 1
 
     logger.info(
         "Heuristic verdicts: {:,} government, {:,} junk, {:,} undecided "
@@ -498,7 +764,37 @@ def main() -> int:
     parser.add_argument(
         "--llm",
         action="store_true",
-        help="Adjudicate the undecided middle with the Gemini client (opt-in).",
+        help="Opt-in PAID pass: adjudicate the undecided middle (Jev by default).",
+    )
+    parser.add_argument(
+        "--llm-provider",
+        choices=("jev", "gemini"),
+        default="jev",
+        help="Provider for --llm / --validate (default: jev).",
+    )
+    parser.add_argument("--jev-gov-threshold", type=float, default=DEFAULT_JEV_GOV_THRESHOLD)
+    parser.add_argument("--jev-nongov-threshold", type=float, default=DEFAULT_JEV_NONGOV_THRESHOLD)
+    parser.add_argument(
+        "--validate",
+        action="store_true",
+        help="PAID: score the provider on known labels and print accuracy; writes nothing.",
+    )
+    parser.add_argument("--validate-limit", type=int, default=None, help="Max channels per class")
+    parser.add_argument(
+        "--readjudicate",
+        action="store_true",
+        help="With --llm, ask again for channels that already have a paid verdict.",
+    )
+    parser.add_argument(
+        "--recheck-junk",
+        action="store_true",
+        help="With --llm, also re-adjudicate heuristic-junk channels (#1639).",
+    )
+    parser.add_argument(
+        "--junk-clear-threshold",
+        type=float,
+        default=DEFAULT_JUNK_CLEAR_THRESHOLD,
+        help="Jev P(government) at or above which a heuristic-junk flag is cleared to undecided.",
     )
     parser.add_argument(
         "--sample-titles",
@@ -515,11 +811,27 @@ def main() -> int:
     import psycopg2
 
     with psycopg2.connect(db_url) as conn:
+        if args.validate:
+            validate(
+                conn,
+                provider=args.llm_provider,
+                gov_threshold=args.jev_gov_threshold,
+                nongov_threshold=args.jev_nongov_threshold,
+                sample_titles=args.sample_titles,
+                limit=args.validate_limit,
+            )
+            return 0
         classify(
             conn,
             dry_run=args.dry_run,
             use_llm=args.llm,
             sample_titles=args.sample_titles,
+            llm_provider=args.llm_provider,
+            jev_gov_threshold=args.jev_gov_threshold,
+            jev_nongov_threshold=args.jev_nongov_threshold,
+            readjudicate=args.readjudicate,
+            recheck_junk=args.recheck_junk,
+            junk_clear_threshold=args.junk_clear_threshold,
         )
     return 0
 

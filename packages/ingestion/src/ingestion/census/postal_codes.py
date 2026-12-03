@@ -178,7 +178,7 @@ class PostalCodeRow(RawRow):
 
 _CREATE_TABLE_SQL = text(
     """
-    CREATE TABLE IF NOT EXISTS bronze_jurisdictions_postal_codes (
+    CREATE TABLE IF NOT EXISTS bronze.bronze_jurisdictions_postal_codes (
         zcta VARCHAR(10) PRIMARY KEY,
         geoid VARCHAR(10) NOT NULL,
         aland BIGINT,
@@ -194,16 +194,16 @@ _CREATE_TABLE_SQL = text(
 )
 
 _CREATE_INDEXES_SQL = (
-    text("CREATE INDEX IF NOT EXISTS idx_bronze_postal_codes_zcta ON bronze_jurisdictions_postal_codes(zcta)"),
-    text("CREATE INDEX IF NOT EXISTS idx_bronze_postal_codes_geoid ON bronze_jurisdictions_postal_codes(geoid)"),
-    text("CREATE INDEX IF NOT EXISTS idx_bronze_postal_codes_location ON bronze_jurisdictions_postal_codes(intptlat, intptlong)"),
+    text("CREATE INDEX IF NOT EXISTS idx_bronze_postal_codes_zcta ON bronze.bronze_jurisdictions_postal_codes(zcta)"),
+    text("CREATE INDEX IF NOT EXISTS idx_bronze_postal_codes_geoid ON bronze.bronze_jurisdictions_postal_codes(geoid)"),
+    text("CREATE INDEX IF NOT EXISTS idx_bronze_postal_codes_location ON bronze.bronze_jurisdictions_postal_codes(intptlat, intptlong)"),
 )
 
-_TRUNCATE_SQL = text("TRUNCATE TABLE bronze_jurisdictions_postal_codes")
+_TRUNCATE_SQL = text("TRUNCATE TABLE bronze.bronze_jurisdictions_postal_codes")
 
 _UPSERT_SQL = text(
     """
-    INSERT INTO bronze_jurisdictions_postal_codes
+    INSERT INTO bronze.bronze_jurisdictions_postal_codes
         (zcta, geoid, aland, awater, aland_sqmi, awater_sqmi, intptlat, intptlong, source_file)
     VALUES
         (:zcta, :geoid, :aland, :awater, :aland_sqmi, :awater_sqmi, :intptlat, :intptlong, :source_file)

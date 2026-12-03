@@ -1,0 +1,92 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
+import { fetchDataSources, refreshDataSource, type DataSourceRow } from '../../api/batchJobs'
+import { formatCount, refreshState } from './dataSourcesLogic'
+
+// #1623: one row per refreshable source. Counts come only from the API; a missing count shows an em dash.
+
+const COST_LABEL: Record<string, string> = { free: 'Free', needs_vpn: 'Needs VPN', needs_key: 'Needs API key', billed: 'Billed' }
+
+export function DataSourcesTable({ rows, onPreview, onRefresh }: {
+  rows: DataSourceRow[]
+  onPreview: (key: string) => void
+  onRefresh: (key: string) => void
+}) {
+  return (
+    <table className="min-w-full text-sm">
+      <thead className="text-left text-xs uppercase text-slate-500">
+        <tr><th className="px-3 py-2">Source</th><th className="px-3 py-2">Rows</th><th className="px-3 py-2">Last refreshed</th><th className="px-3 py-2" /></tr>
+      </thead>
+      <tbody className="divide-y divide-slate-100">
+        {rows.map((s) => {
+          const st = refreshState(s)
+          return (
+          <tr key={s.key} className="align-top">
+            <td className="px-3 py-2">
+              <div className="font-medium text-slate-900">{s.label}</div>
+              <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-700">{COST_LABEL[s.cost_class] ?? s.cost_class}</span>
+            </td>
+            <td className="px-3 py-2 tabular-nums text-slate-700">
+              {Object.entries(s.rows).map(([t, n]) => (
+                <div key={t} title={t}>{formatCount(n)}</div>
+              ))}
+            </td>
+            <td className="px-3 py-2 text-slate-700">
+              {s.running ? 'Running…' : s.last_refresh_at ? `${new Date(s.last_refresh_at).toLocaleString()} (${s.last_state})` : '—'}
+            </td>
+            <td className="px-3 py-2 text-right">
+              <button type="button" className="mr-2 text-xs font-medium text-teal-700 hover:underline" onClick={() => onPreview(s.key)}>
+                Preview
+              </button>
+              <button type="button" aria-label={`Refresh ${s.key}`} disabled={st.disabled}
+                onClick={() => onRefresh(s.key)}
+                className="rounded bg-teal-700 px-2.5 py-1 text-xs font-medium text-white disabled:opacity-40">
+                Refresh
+              </button>
+              {st.reason ? <div className="mt-1 text-[11px] text-slate-500">{st.reason}</div> : null}
+            </td>
+          </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+export default function DataSourcesPanel() {
+  const qc = useQueryClient()
+  const [preview, setPreview] = useState<{ key: string; commands: string[][] } | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const { data, isLoading } = useQuery({ queryKey: ['batch-data-sources'], queryFn: fetchDataSources, refetchInterval: 15_000 })
+  const run = useMutation({
+    mutationFn: ({ key, dryRun }: { key: string; dryRun: boolean }) => refreshDataSource(key, dryRun),
+    onSuccess: (r, v) => {
+      setError(null)
+      if (v.dryRun) setPreview({ key: v.key, commands: r.commands })
+      else void qc.invalidateQueries({ queryKey: ['batch-data-sources'] })
+    },
+    onError: (e) => setError((e as Error).message),
+  })
+  return (
+    <section className="rounded-xl border border-slate-200 bg-white shadow-sm">
+      <div className="flex items-baseline justify-between border-b border-slate-100 px-4 py-2">
+        <h2 className="text-sm font-semibold text-slate-900">Data sources</h2>
+        <span className="text-xs text-slate-500">
+          C: free {data?.disk_free_gb == null ? '—' : `${data.disk_free_gb} GB`} · launches {data?.launch_enabled ? 'on' : 'off'}
+        </span>
+      </div>
+      {isLoading ? <p className="px-4 py-3 text-sm text-slate-500">Loading…</p> : null}
+      {error ? <p className="px-4 py-2 text-sm text-red-700">{error}</p> : null}
+      {data ? (
+        <DataSourcesTable rows={data.sources}
+          onPreview={(key) => run.mutate({ key, dryRun: true })}
+          onRefresh={(key) => run.mutate({ key, dryRun: false })} />
+      ) : null}
+      {preview ? (
+        <pre className="m-4 overflow-x-auto rounded bg-slate-50 p-3 text-xs text-slate-700">
+          {`${preview.key}:\n` + preview.commands.map((c) => c.join(' ')).join('\n')}
+        </pre>
+      ) : null}
+    </section>
+  )
+}

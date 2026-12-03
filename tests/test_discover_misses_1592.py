@@ -1,0 +1,108 @@
+"""#1592: the jurisdictions behind the Discover failed badge.
+
+Pure checks always run. The warehouse checks run only when TEST_PG_DSN points at a database that has the
+scraped-jurisdiction tables; they are read-only.
+"""
+
+from __future__ import annotations
+
+import os
+
+import pytest
+
+from api.batch_jobs import discover_misses as dm
+
+
+class _NoDb:
+    def cursor(self):  # pragma: no cover - must never be reached
+        raise AssertionError("validation must fail before any SQL")
+
+
+@pytest.mark.parametrize(
+    "kw",
+    [{"entity": "townships"}, {"status": "lost"}, {"sort": "payload; DROP TABLE x"}],
+)
+def test_bad_entity_status_or_sort_is_rejected_before_sql(kw):
+    with pytest.raises(ValueError):
+        dm.discover_misses(_NoDb(), **kw)
+
+
+def test_sort_allow_list_and_statuses_match_the_contract():
+    assert set(dm.SORT_COLUMNS) == {
+        "state_code", "name", "entity", "status", "last_checked_at", "candidate_count", "checks_count",
+    }
+    assert set(dm.STATUSES) == set(dm.STATUS_LABELS)
+
+
+def test_missing_means_no_channel_id_or_url_on_both_scraped_tables():
+    sql = dm.build_sql(with_cohort=False)
+    assert sql.count("COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL") == 2
+    assert "bronze_jurisdictions_counties_scraped" in sql
+    assert "bronze_jurisdictions_municipalities_scraped" in sql
+    # The all-cohort path must not duplicate a scraped row when two jurisdictions share a geoid.
+    assert "LIMIT 1" in sql
+    assert "ANY(%(jids)s)" in dm.build_sql(with_cohort=True)
+
+
+def test_missing_checked_column_reads_as_unknown_not_an_error():
+    # A rebuilt scraped table has no channel_checked_at until Discover runs; the page must still load.
+    sql = dm.build_sql(with_cohort=False, checked=frozenset({"counties"}))
+    assert sql.count("s.channel_checked_at AS channel_checked_at") == 1
+    assert sql.count("NULL::timestamptz AS channel_checked_at") == 1
+    assert "s.channel_checked_at AS channel_checked_at" not in dm.build_sql(with_cohort=False, checked=frozenset())
+
+
+def test_empty_cohort_returns_zero_without_querying(monkeypatch):
+    import api.batch_jobs.batch_job_db as db
+
+    monkeypatch.setattr(db, "_stage_report_filters", lambda cohort, conn: ([], None))
+    monkeypatch.setattr(dm, "_entities_with_checked_column", lambda conn: frozenset())
+    out = dm.discover_misses(_NoDb(), cohort="data_centers", state="AL")
+    assert out["total"] == 0 and out["rows"] == []
+    assert set(out["status_counts"]) == set(dm.STATUSES)
+
+
+DSN = os.environ.get("TEST_PG_DSN")
+
+
+@pytest.fixture
+def conn():
+    if not DSN:
+        pytest.skip("TEST_PG_DSN not set")
+    psycopg2 = pytest.importorskip("psycopg2")
+    c = psycopg2.connect(DSN)
+    with c.cursor() as cur:
+        cur.execute("SELECT to_regclass('bronze.bronze_jurisdictions_counties_scraped')")
+        if cur.fetchone()[0] is None:
+            c.close()
+            pytest.skip("scraped-jurisdiction tables absent")
+    yield c
+    c.close()
+
+
+@pytest.mark.parametrize("cohort", ["data_centers", "priority"])
+def test_total_equals_the_discover_badge(conn, cohort):
+    from api.batch_jobs.batch_job_db import pipeline_stage_report
+
+    report = pipeline_stage_report(conn, cohort=cohort)
+    badge = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == "ALL")
+    out = dm.discover_misses(conn, cohort=cohort, limit=5)
+    assert out["total"] == badge["failed"]
+    assert sum(out["status_counts"].values()) == out["total"]
+    assert sum(out["entity_counts"].values()) == out["total"]
+    for st in report["states"][:3]:
+        row = next(r for r in report["rows"] if r["stage"] == "discover" and r["scope"] == st)
+        assert dm.discover_misses(conn, cohort=cohort, state=st, limit=1)["total"] == row["failed"]
+
+
+def test_filters_narrow_and_rows_carry_detail(conn):
+    out = dm.discover_misses(conn, cohort="priority", entity="counties", limit=5)
+    assert all(r["entity"] == "counties" for r in out["rows"])
+    assert out["total"] == out["entity_counts"]["counties"]
+    for r in out["rows"]:
+        assert r["status"] in dm.STATUSES
+        assert r["state_code"] and r["geoid"]
+
+
+def test_search_text_matches_wildcards_literally():
+    assert dm._like_escape("50%_off\\x") == "50\\%\\_off\\\\x"
