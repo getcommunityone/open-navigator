@@ -25,6 +25,7 @@ import {
   type StageReportRow,
 } from '../api/batchJobs'
 import DeploymentPanel from '../components/DeploymentPanel'
+import DataSourcesPanel from '../components/batch/DataSourcesPanel'
 import { LinkifiedText } from '../utils/linkifiedText'
 import {
   formatCompactHours,
@@ -2506,6 +2507,7 @@ export default function BatchJobStatusPage() {
                   {ls && !ls.enabled ? ' · launch disabled (set BATCH_JOBS_ALLOW_LAUNCH=1)' : ''}
                 </div>
               </section>
+              <DataSourcesPanel />
 
               {stateOpts.length > 0 ? (
                 <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
