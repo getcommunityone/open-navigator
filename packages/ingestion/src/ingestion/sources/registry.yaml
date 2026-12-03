@@ -1,0 +1,25 @@
+# Data sources the batch-jobs page can refresh (#1623). Commands are argv after the python executable.
+- key: tpc
+  label: TPC Government Finance Database
+  bronze_tables: [bronze_jurisdiction_tpc]
+  download_cmd: []                       # the load fetches itself
+  load_cmd: [-m, ingestion.tpc.finance, --fetch]
+  cost_class: free
+  expected_gb: 2
+  docs_url: https://state-local-finance-data.taxpolicycenter.org/
+- key: localview
+  label: LocalView meetings (Harvard Dataverse)
+  bronze_tables: [bronze_events_localview]
+  download_cmd: [-m, ingestion.localview.download]
+  load_cmd: [-m, ingestion.localview.events]
+  cost_class: free
+  expected_gb: 3
+  docs_url: https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/NJTBEM
+- key: openstates
+  label: OpenStates bills and officials (load from local openstates DB)
+  bronze_tables: [bronze_bills_openstates, bronze_officials_openstates]
+  download_cmd: []                       # refreshing the openstates DB itself is #1624
+  load_cmd: [-m, ingestion.openstates.bills]
+  cost_class: free
+  expected_gb: 4
+  docs_url: https://open.pluralpolicy.com/data/

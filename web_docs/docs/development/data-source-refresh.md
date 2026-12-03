@@ -53,9 +53,9 @@ A loader in `packages/ingestion/src/ingestion/sources/registry.py` parses and va
 ### 2. LocalView downloader — `python -m ingestion.localview.download`
 
 Fetches the public LocalView meeting dataset (Harvard Dataverse, `doi:10.7910/DVN/NJTBEM`, via the Dataverse file
-access API) into `data/cache/localview/`, the parquet files `ingestion.localview.events` already reads. It is a port of
-the legacy downloader in `scripts/datasources/localview/` into `packages/` (CLAUDE.md: `scripts/` is frozen). Identifies
-as `open-navigator`, skips files already present with the right size, and logs with loguru.
+access API) into `data/cache/localview/`, the parquet files `ingestion.localview.events` already reads. There is no
+automated downloader today (the legacy `scripts/` code only prints download instructions), so this is new code in
+`packages/`. Identifies as `open-navigator`, skips files already present with the right size, and logs with loguru.
 
 ### 3. API — `api/routes/batch_job_sources.py`
 
