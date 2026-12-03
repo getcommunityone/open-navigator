@@ -197,3 +197,29 @@ async def test_stats_endpoints_offload_and_redact_errors(monkeypatch):
         r_err = await client.get("/api/stats")
     assert r_err.status_code == 500
     assert "secret-db-password" not in r_err.text
+
+
+def test_get_cached_stats_failure_returns_no_invented_counts(monkeypatch):
+    """#1626: a failed stats query must not yield realistic-looking constants."""
+
+    def _boom(**_kw):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(stats_mod, "calculate_stats_from_db", _boom)
+    with pytest.raises(stats_mod.StatsUnavailableError):
+        stats_mod.get_cached_stats()
+
+
+@pytest.mark.asyncio
+async def test_stats_endpoint_503_without_counts_on_query_failure(monkeypatch):
+    def _boom(**_kw):
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(stats_mod, "calculate_stats_from_db", _boom)
+    async with _client(_make_app()) as client:
+        for path in ("/api/stats", "/api/stats/detailed"):
+            resp = await client.get(path)
+            assert resp.status_code == 503
+            body = resp.text
+            assert not any(ch.isdigit() for ch in body)
+            assert "43,726" not in body and "925" not in body

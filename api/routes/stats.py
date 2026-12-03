@@ -388,6 +388,10 @@ def _build_cache_key(
     return "national"
 
 
+class StatsUnavailableError(RuntimeError):
+    """The stats query failed; callers answer 503 and show no counts."""
+
+
 def get_cached_stats(
     state: Optional[str] = None,
     county: Optional[str] = None,
@@ -420,25 +424,8 @@ def get_cached_stats(
         return stats
     except Exception as e:
         logger.error(f"Error calculating stats for {cache_key}: {e}")
-        return {
-            'level': 'national' if not state else ('state' if not county else ('county' if not city else 'city')),
-            'location': state or 'United States',
-            'jurisdictions_display': '925',
-            'nonprofits_display': '43,726',
-            'meetings_display': '6,913',
-            'contacts_display': '362',
-            'school_districts_display': '306',
-            'causes_display': '196',
-            'churches': '4,372',
-            'budget_tracked': 'N/A',
-            'fact_checks': 'N/A',
-            'grant_opportunities': '1,000s',
-            'policy_decisions': 'N/A',
-            'states_with_data': 5,
-            'states_total': 5,
-            'last_updated': datetime.now(timezone.utc).isoformat(),
-            'error': 'Stats calculation failed',
-        }
+        # No fallback constants: invented counts are worse than none (#1626).
+        raise StatsUnavailableError("Statistics are temporarily unavailable") from e
 
 
 def _fetch_state_breakdown() -> Dict[str, Dict[str, int]]:
@@ -497,6 +484,9 @@ async def get_stats(
             'success': True,
             'data': stats
         }
+    except StatsUnavailableError as e:
+        logger.error(f"Error fetching stats: {e}")
+        raise HTTPException(status_code=503, detail="Statistics are temporarily unavailable") from e
     except Exception as e:
         logger.error(f"Error fetching stats: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch statistics") from e
@@ -523,6 +513,9 @@ async def get_detailed_stats(
             'success': True,
             'data': stats
         }
+    except StatsUnavailableError as e:
+        logger.error(f"Error fetching detailed stats: {e}")
+        raise HTTPException(status_code=503, detail="Statistics are temporarily unavailable") from e
     except Exception as e:
         logger.error(f"Error fetching detailed stats: {e}")
         raise HTTPException(status_code=500, detail="Failed to fetch detailed statistics") from e
@@ -541,6 +534,9 @@ async def refresh_stats(
             'message': message,
             'data': stats
         }
+    except StatsUnavailableError as e:
+        logger.error(f"Error refreshing stats: {e}")
+        raise HTTPException(status_code=503, detail="Statistics are temporarily unavailable") from e
     except Exception as e:
         logger.error(f"Error refreshing stats: {e}")
         raise HTTPException(status_code=500, detail="Failed to refresh statistics") from e
