@@ -117,7 +117,7 @@ def test_metrics_shape_and_stance_unknown(get) -> None:
     assert body["meetings_with_no_supporters"] is None and "phase 2" in body["no_supporters_reason"]
     assert body["positions"] is None
     sqls = " ".join(s for s, _ in conn.calls)
-    assert "state_code = $" in sqls and "jurisdiction_name ILIKE $" in sqls
+    assert "state_code = $" in sqls and "btrim(jurisdiction_name)" in sqls
 
 
 def test_no_comments_gives_null_shares(get) -> None:

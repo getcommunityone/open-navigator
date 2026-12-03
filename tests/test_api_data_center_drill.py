@@ -80,7 +80,7 @@ def test_speaker_list_scopes_on_the_position_row_like_the_tile() -> None:
     scope = drill.applied_scope("Alabama", "Tuscaloosa")
     count_sql, params, page_sql, page_params = drill.build_speaker_queries(scope, "against", 25, 50)
     totals_sql, tparams, _, _ = dc.build_position_queries(scope, 5)
-    for clause in ("p.state_code = $", "p.jurisdiction_name ILIKE $"):
+    for clause in ("p.state_code = $", "btrim(p.jurisdiction_name)"):
         assert clause in count_sql and clause in totals_sql
     assert "c.is_counted AND c.stance_bucket = $1" in count_sql
     assert "JOIN data_center_meeting_position p" in count_sql
@@ -208,6 +208,6 @@ def test_disagreement_meetings_total_is_the_flag_count_and_rows_link_the_recordi
 def test_disagreement_meetings_city_scope_and_missing_mart(get) -> None:
     conn = _Conn(count={"n": 0})
     get(conn, "/api/data-centers/disagreement-meetings", {"state": "AL", "city": "Tuscaloosa"})
-    assert conn.calls[0][1] == ("AL", "%Tuscaloosa%")
+    assert conn.calls[0][1] == ("AL", "tuscaloosa")
     b = get(_Conn(error=asyncpg.exceptions.UndefinedTableError("nope")), "/api/data-centers/disagreement-meetings", {}).json()
     assert b["available"] is False and b["total"] is None
