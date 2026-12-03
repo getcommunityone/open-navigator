@@ -38,6 +38,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+from datetime import datetime
 import re
 from collections import defaultdict
 from difflib import SequenceMatcher
@@ -462,7 +463,8 @@ class LeagueDirectoryRow(RawRow):
     state: str | None = None
     league_organization: str | None = None
     league_base_url: str | None = None
-    league_state_extracted_at: str | None = None
+    # asyncpg does not cast text to timestamptz; pydantic parses ISO strings (#1630).
+    league_state_extracted_at: datetime | None = None
     state_extraction_status: str | None = None
     municipality_name: str = Field(min_length=1, max_length=500)
     population_raw: str | None = None
