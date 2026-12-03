@@ -31,7 +31,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.routes.data_center_comments import _where as comment_where
-from api.routes.data_centers import JobClaimScope, build_scope, jump_url
+from api.routes.data_centers import JobClaimScope, build_scope, jump_url, place_match
 from api.routes.search_postgres import get_db_pool
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
@@ -61,7 +61,7 @@ def mark_terms(quote: str | None) -> str | None:
 
 
 def applied_scope(state: str | None, city: str | None) -> JobClaimScope:
-    """The scope ``/positions`` and ``/decisions`` apply: state, then city as a jurisdiction-name substring."""
+    """The scope ``/positions`` and ``/decisions`` apply: state, then city matched by its whole jurisdiction name (#946)."""
     s = build_scope(state, city, None)
     return JobClaimScope(
         level="city" if s.city else ("state" if s.state_code else "national"),
@@ -78,8 +78,7 @@ def position_where(scope: JobClaimScope, params: list[Any]) -> str:
         params.append(scope.state_code)
         where.append(f"p.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"p.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("p.jurisdiction_name", scope.city, params))
     return " AND ".join(where) or "TRUE"
 
 
@@ -145,7 +144,7 @@ def build_speaker_queries(
 async def data_center_speakers(
     side: Literal["for", "against", "question"] = Query(..., description="The tile: for, against or question."),
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> SpeakersResponse:
@@ -240,7 +239,7 @@ def build_vote_queries(
 async def data_center_vote_decisions(
     side: Literal["for", "against"] = Query(..., description="The tile: for or against."),
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> VoteDecisionsResponse:
@@ -380,7 +379,7 @@ def shape_comment(row: dict[str, Any]) -> CaptionComment:
 async def data_center_caption_comments(
     year: int = Query(2026, ge=0, le=2100, description="Meeting year (default 2026); 0 for all years."),
     state: str | None = Query(None, description="2-letter code or full state name."),
-    city: str | None = Query(None, description="City / jurisdiction name (substring)."),
+    city: str | None = Query(None, description="City or county, matched by its whole name (#946)."),
     ai: bool = Query(False, description="Only comments that mention AI (the 'Mention AI' tile)."),
     company: str | None = Query(None, max_length=64, description="Only comments naming this company key."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
@@ -465,8 +464,7 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
         params.append(scope.state_code)
         where.append(f"l.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"l.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("l.jurisdiction_name", scope.city, params))
     where_sql = " AND ".join(where)
     total_sql = f"SELECT count(*)::int AS n FROM data_center_meeting_lean l WHERE {where_sql}"
     page_params = [*params, limit, offset]
@@ -484,7 +482,7 @@ def build_disagreement_queries(scope: JobClaimScope, limit: int, offset: int) ->
 @router.get("/disagreement-meetings", response_model=DisagreementMeetingsResponse)
 async def data_center_disagreement_meetings(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     limit: int = Query(PAGE_DEFAULT, ge=1, le=PAGE_MAX),
     offset: int = Query(0, ge=0),
 ) -> DisagreementMeetingsResponse:

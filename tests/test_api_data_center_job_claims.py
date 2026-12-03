@@ -130,7 +130,7 @@ def test_national_query_only_filters_project_type() -> None:
     assert scope.level == "national"
     assert "FROM job_claim" in sql
     assert "project_type = 'data_center'" in sql
-    assert "state_code =" not in sql and "jurisdiction_name ILIKE" not in sql
+    assert "state_code =" not in sql and "btrim(" not in sql
     assert "jurisdiction_id =" not in sql
     assert "ORDER BY meeting_date DESC NULLS LAST, start_seconds" in sql
     assert "LIMIT $1" in sql
@@ -141,10 +141,10 @@ def test_all_filters_bind_params_in_order() -> None:
     scope = data_centers.build_scope(" al ", "  Tuscaloosa ", "ocd-jurisdiction/x")
     sql, params = data_centers.build_job_claims_query(scope, 25)
     assert "state_code = $1" in sql
-    assert "(city ILIKE $2 OR jurisdiction_name ILIKE $2)" in sql
+    assert "btrim(city)" in sql
     assert "jurisdiction_id = $3" in sql
     assert "LIMIT $4" in sql
-    assert params == ["AL", "%Tuscaloosa%", "ocd-jurisdiction/x", 25]
+    assert params == ["AL", "tuscaloosa", "ocd-jurisdiction/x", 25]
     # Values are bound, never inlined.
     assert "Tuscaloosa" not in sql and "'AL'" not in sql
 
@@ -153,8 +153,8 @@ def test_city_only_uses_first_placeholder() -> None:
     sql, params = data_centers.build_job_claims_query(
         data_centers.build_scope(None, "Mobile", None), 10
     )
-    assert "(city ILIKE $1 OR jurisdiction_name ILIKE $1)" in sql
-    assert params == ["%Mobile%", 10]
+    assert "btrim(city)" in sql
+    assert params == ["mobile", 10]
 
 
 def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
@@ -162,7 +162,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
     sql, params = data_centers.build_job_claims_totals_query(scope)
     assert "GROUP BY phase" in sql and "LIMIT" not in sql
     assert "project_type = 'data_center'" in sql and "state_code = $1" in sql
-    assert params == ["AL", "%Mobile%"]
+    assert params == ["AL", "mobile"]
 
 
 # --- scope echo ----------------------------------------------------------------
@@ -179,6 +179,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "state": None,
                 "city": None,
                 "jurisdiction_id": None,
+                "jurisdiction_type": None,
             },
         ),
         (
@@ -189,6 +190,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "state": "Alabama",
                 "city": None,
                 "jurisdiction_id": None,
+                "jurisdiction_type": None,
             },
         ),
         (
@@ -199,6 +201,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "state": "Alabama",
                 "city": None,
                 "jurisdiction_id": None,
+                "jurisdiction_type": None,
             },
         ),
         (
@@ -209,6 +212,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "state": "Alabama",
                 "city": "Tuscaloosa",
                 "jurisdiction_id": None,
+                "jurisdiction_type": "city",
             },
         ),
         (
@@ -219,6 +223,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "state": None,
                 "city": None,
                 "jurisdiction_id": "j-1",
+                "jurisdiction_type": None,
             },
         ),
         (
@@ -229,6 +234,7 @@ def test_totals_query_uses_the_same_scope_without_a_limit() -> None:
                 "state": None,
                 "city": None,
                 "jurisdiction_id": None,
+                "jurisdiction_type": None,
             },
         ),
     ],
@@ -248,12 +254,13 @@ def test_route_echoes_scope_and_passes_params(make_client) -> None:
         "state": "Alabama",
         "city": "tuscaloosa",
         "jurisdiction_id": None,
+        "jurisdiction_type": "city",
     }
     assert body["items"] == []
     assert body["totals"] == {"construction": 0, "operations": 0}
     (_sql, params), (_totals_sql, totals_params) = conn.calls
-    assert params == ("AL", "%tuscaloosa%", 100)
-    assert totals_params == ("AL", "%tuscaloosa%")
+    assert params == ("AL", "tuscaloosa", 100)
+    assert totals_params == ("AL", "tuscaloosa")
 
 
 def test_totals_count_the_whole_scope_not_just_the_page(make_client) -> None:
@@ -376,6 +383,7 @@ def test_missing_relation_returns_empty_items_with_scope(make_client) -> None:
             "state": None,
             "city": None,
             "jurisdiction_id": "j-1",
+            "jurisdiction_type": None,
         },
         "totals": {"construction": 0, "operations": 0},
         "items": [],
@@ -434,3 +442,52 @@ def test_payroll_jobs_and_sources_ride_along(make_client) -> None:
     assert body["sources"][0]["automated_access"] == "prohibited_by_terms"
     payroll_sql, payroll_params = conn.side_calls[0]
     assert "data_center_employment" in payroll_sql and payroll_params == ("AL",)
+
+
+# --- city filter matches the place, not any longer name containing it (#946) ----------------------
+
+
+@pytest.mark.parametrize(
+    "city, normalized",
+    [
+        ("Jefferson", "jefferson"),
+        ("  City of Jefferson ", "jefferson"),
+        ("Jefferson city", "jefferson"),
+        ("Jefferson County", "jefferson county"),
+        ("Camden", "camden"),
+        ("Camden County", "camden county"),
+    ],
+)
+def test_place_names_normalize_to_whole_names(city, normalized) -> None:
+    assert data_centers.normalize_place_name(city) == normalized
+
+
+@pytest.mark.parametrize("city", ["Jefferson", "Camden"])
+def test_city_filter_is_an_equality_never_a_substring(city) -> None:
+    """"Jefferson" must not match "Jefferson County": the SQL compares the whole normalized name."""
+    scope = data_centers.build_scope("AL", city, None)
+    items_sql, params, _, _ = data_centers.build_agenda_queries(scope, "all", 10)
+    assert "ILIKE" not in items_sql and "LIKE" not in items_sql
+    assert params[1] == city.lower()
+    assert "btrim(a.jurisdiction_name)" in items_sql and ") = $2" in items_sql
+
+
+def test_county_scope_is_its_own_scope_and_says_so() -> None:
+    city = data_centers.build_scope("AL", "Jefferson", None)
+    county = data_centers.build_scope("AL", "Jefferson County", None)
+    assert (city.jurisdiction_type, county.jurisdiction_type) == ("city", "county")
+    assert data_centers.build_scope("LA", "Orleans Parish", None).jurisdiction_type == "county"
+    assert data_centers.build_scope("AL", None, None).jurisdiction_type is None
+    _, city_params, _, _ = data_centers.build_agenda_queries(city, "all", 10)
+    _, county_params, _, _ = data_centers.build_agenda_queries(county, "all", 10)
+    assert city_params[1] == "jefferson" and county_params[1] == "jefferson county"
+
+
+def test_every_data_center_builder_uses_the_shared_helper() -> None:
+    """One helper, no per-endpoint ILIKE (#946): the substring clause is gone from every data-center route module."""
+    import inspect
+
+    from api.routes import data_center_comments, data_center_drill
+
+    for module in (data_centers, data_center_comments, data_center_drill):
+        assert "ILIKE" not in inspect.getsource(module), module.__name__

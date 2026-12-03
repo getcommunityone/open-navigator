@@ -115,6 +115,7 @@ def test_city_scope_totals_quotes_and_bound_params(get) -> None:
     body = resp.json()
     assert body["scope"] == {
         "level": "city", "state_code": "AL", "state": "Alabama", "city": "Testville", "jurisdiction_id": None,
+        "jurisdiction_type": "city",
     }
     assert body["available"] is True
     assert body["totals"] == {
@@ -131,10 +132,10 @@ def test_city_scope_totals_quotes_and_bound_params(get) -> None:
     assert q["jump_url"] == "https://www.youtube.com/watch?v=vidA&t=200s"
     assert "stance_bucket" not in q and "side_rank" not in q
     totals_sql, params = conn.calls[0]
-    assert "p.state_code = $1" in totals_sql and "p.jurisdiction_name ILIKE $2" in totals_sql
-    assert params == ("AL", "%Testville%")
+    assert "p.state_code = $1" in totals_sql and "btrim(p.jurisdiction_name)" in totals_sql and "') = $2" in totals_sql
+    assert params == ("AL", "testville")
     quotes_sql, quote_params = conn.calls[1]
-    assert quote_params == ("AL", "%Testville%", 3) and "q.side_rank <= $3" in quotes_sql
+    assert quote_params == ("AL", "testville", 3) and "q.side_rank <= $3" in quotes_sql
 
 
 def test_votes_are_null_not_zero_when_no_tally_is_recorded(get) -> None:
@@ -218,7 +219,7 @@ def test_by_state_is_national_even_on_a_scoped_page(get) -> None:
     assert resp.json()["by_state"] == [{**r, "public_against_meetings": 0, "disagreement_meetings": 0, **OFFICIAL_ACTION_ZERO} for r in rows]
     (sql, params) = next(c for c in conn.calls if "GROUP BY p.state_code" in c[0])
     assert params == ()
-    assert "$1" not in sql and "ILIKE" not in sql
+    assert "$1" not in sql and "btrim(" not in sql
     assert "FROM data_center_meeting_position" in sql and "p.state_code IS NOT NULL" in sql
 
 
@@ -272,7 +273,7 @@ def test_lean_totals_are_national_even_on_a_scoped_page(get) -> None:
     assert resp.status_code == 200, resp.text
     assert resp.json()["lean_totals"] == _lean_totals()
     (sql, params) = next(c for c in conn.calls if "AS stopped_meetings" in c[0])
-    assert params == () and "$1" not in sql and "ILIKE" not in sql
+    assert params == () and "$1" not in sql and "btrim(" not in sql
     assert "'tabled_or_deferred', 'denied', 'moratorium'" in sql
     assert "l.public_against" in sql and "l.officials_sided_against_public" in sql
 
@@ -320,8 +321,8 @@ def test_scope_lean_totals_take_the_state_and_city(get) -> None:
     calls = [c for c in conn.calls if "AS stopped_meetings" in c[0]]
     assert len(calls) == 2
     sql, params = calls[1]
-    assert params == ("AL", "%Tuscaloosa%")
-    assert "l.state_code = $1" in sql and "l.jurisdiction_name ILIKE $2" in sql
+    assert params == ("AL", "tuscaloosa")
+    assert "l.state_code = $1" in sql and "btrim(l.jurisdiction_name)" in sql and "') = $2" in sql
 
 
 def test_scope_lean_totals_nationally_reuse_the_national_query(get) -> None:

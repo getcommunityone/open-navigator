@@ -127,16 +127,17 @@ def test_city_scope_counts_evidence_and_jump(get) -> None:
     body = resp.json()
     assert body["scope"] == {
         "level": "city", "state_code": "NC", "state": "North Carolina", "city": "Charlotte", "jurisdiction_id": None,
+        "jurisdiction_type": "city",
     }
     assert body["counts"] == {"passages": 30, "meetings": 1, "site_specific": 0, "by_state": [], "by_place": []}
     (item,) = body["items"]
     assert "<mark>data</mark>" in item["evidence"]
     assert item["jump_url"] == "https://www.youtube.com/watch?v=7VghnjHd_1w&t=7747s"
     items_sql, params = conn.calls[0]
-    assert "m.state_code = $1" in items_sql and "m.jurisdiction_name ILIKE $2" in items_sql
-    assert params == ("NC", "%Charlotte%", 100)
+    assert "m.state_code = $1" in items_sql and "btrim(m.jurisdiction_name)" in items_sql and "') = $2" in items_sql
+    assert params == ("NC", "charlotte", 100)
     counts_sql, counts_params = conn.calls[1]
-    assert counts_params == ("NC", "%Charlotte%") and "LIMIT" not in counts_sql
+    assert counts_params == ("NC", "charlotte") and "LIMIT" not in counts_sql
 
 
 def test_untimed_passage_has_no_jump(get) -> None:
@@ -194,9 +195,9 @@ def test_counts_by_state_are_real_distinct_meetings_in_scope(get) -> None:
     conn = _Conn(counts=[{"passages": 1, "meetings": 1, "site_specific": 0}])
     get(conn, {"state": "NC", "city": "Charlotte"})
     sql, params = next(c for c in conn.calls if "GROUP BY m.state_code" in c[0])
-    assert "m.state_code = $" not in sql and "ILIKE" not in sql and params == ()
+    assert "m.state_code = $" not in sql and "btrim(" not in sql and params == ()
     items_sql, items_params = conn.calls[0]
-    assert "m.state_code = $1" in items_sql and items_params[:2] == ("NC", "%Charlotte%")
+    assert "m.state_code = $1" in items_sql and items_params[:2] == ("NC", "charlotte")
 
     conn = _Conn(counts=[{"passages": 1, "meetings": 1, "site_specific": 1}])
     get(conn, {"strength": "site_specific"})
@@ -233,7 +234,7 @@ def test_by_place_only_at_state_scope_and_not_narrowed_by_city(get) -> None:
     assert body["counts"]["by_place"] == [{**place, **no_speakers}]
     sql, params = next(c for c in conn.calls if "GROUP BY m.jurisdiction_id" in c[0])
     assert params == ("GA",)
-    assert "ILIKE" not in sql
+    assert "btrim(" not in sql
 
     conn = _Conn(by_place=[place])
     body = get(conn).json()
@@ -281,7 +282,7 @@ def test_by_place_carries_jev_lean_counts(get) -> None:
     assert (by_id["b_2"]["public_against_meetings"], by_id["b_2"]["disagreement_meetings"]) == (0, 0)
     sql, params = next(c for c in conn.calls if "data_center_meeting_lean" in c[0])
     assert params == ("GA",)  # the state only: never narrowed to the city
-    assert "ILIKE" not in sql
+    assert "btrim(" not in sql
     assert "l.public_against" in sql and "l.officials_sided_against_public" in sql
     # The public's supported / mixed leans are never read: only public-against and disagreement.
     assert "public_lean" not in sql

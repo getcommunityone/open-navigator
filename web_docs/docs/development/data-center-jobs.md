@@ -19,7 +19,7 @@ meeting, split by phase, with the speaker and the words they used. It is part of
 | Bronze | `bronze.bronze_events_analysis_ai.structured_analysis` | The analysis JSON, as for every other `*_from_ai` extraction |
 | Staging | `staging.stg_job_claim_ai` (view) | Each claim typed, with guarded casts; rows that break the rules are kept so warn tests count them |
 | Mart | `job_claim` (gold, published to `public`) | One row per claim per meeting. PK `job_claim_id`; FK `jurisdiction_id` → `jurisdictions` |
-| API | `GET /api/data-centers/job-claims?state=&city=&jurisdiction_id=&limit=` | Each claim with `speaker_role` and `body_name` (DC-1.2). The data center claims for the scope (newest first), the scope echoed back, and the claims per phase for the whole scope (`totals`). `city` matches a substring of the city or the jurisdiction name, as the browse routes do |
+| API | `GET /api/data-centers/job-claims?state=&city=&jurisdiction_id=&limit=` | Each claim with `speaker_role` and `body_name` (DC-1.2). The data center claims for the scope (newest first), the scope echoed back, and the claims per phase for the whole scope (`totals`). `city` matches the city or the jurisdiction name by its whole name after dropping a leading "City of" or trailing "city" (#946): `Jefferson` is not `Jefferson County`, and `Jefferson County` is the county. `scope.jurisdiction_type` says `city` or `county` |
 | UI | `/data-centers?state=&city=` | Construction and operations side by side, with the quote, who said it (with role), the meeting body, and a link to the moment on the meeting page |
 
 ## Who promised it (DC-1.2)

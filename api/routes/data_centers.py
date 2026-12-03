@@ -9,7 +9,7 @@ shaping lives in dbt.
 
 ``GET /api/data-centers/job-claims`` filters to ``project_type = 'data_center'``
 and narrows by ``state`` (2-letter code, or a full name normalized to one),
-``city`` (case-insensitive match on ``jurisdiction_name``) and/or
+``city`` (the place matched by its whole ``jurisdiction_name``, #946) and/or
 ``jurisdiction_id`` (exact). The response echoes the applied filters as
 ``scope`` so the UI label always matches the data (CLAUDE.md, scope label rule).
 
@@ -28,7 +28,7 @@ import asyncpg
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
@@ -75,6 +75,18 @@ class JobClaimScope(BaseModel):
     jurisdiction_id: str | None = Field(
         None, description="Exact jurisdiction_id filter."
     )
+    jurisdiction_type: Literal["city", "county"] | None = Field(
+        None,
+        description="What a city filter resolved to (#946): county when the name ends in County or Parish, else city. "
+        "The filter matches that one place by its whole name, never a longer name containing it.",
+    )
+
+    @model_validator(mode="after")
+    def _resolve_jurisdiction_type(self) -> "JobClaimScope":
+        """Every echoed scope carries the type its city resolved to, however the route built it."""
+        if self.jurisdiction_type is None and self.city:
+            self.jurisdiction_type = place_type(self.city)
+        return self
 
 
 class JobClaim(BaseModel):
@@ -182,6 +194,43 @@ _SELECT_SQL = """
 """
 
 
+_PLACE_PREFIX = r"^(city|town|village|borough) of "
+_PLACE_SUFFIX = r" (city|town|village|borough)$"
+
+
+def normalize_place_name(name: str) -> str:
+    """Lowercase, trim and drop a leading "City of" or trailing " City" style word (#946), so "Jefferson", "City of
+    Jefferson" and "Jefferson city" are one place. "Jefferson County" stays distinct: a county is its own scope."""
+    cleaned = re.sub(r"\s+", " ", name.strip().lower())
+    return re.sub(_PLACE_SUFFIX, "", re.sub(_PLACE_PREFIX, "", cleaned))
+
+
+def place_sql(column: str, n: int) -> str:
+    """``column`` normalized like ``normalize_place_name`` equals bound parameter ``$n``."""
+    return (
+        f"regexp_replace(regexp_replace(lower(btrim({column})), '{_PLACE_PREFIX}', ''), "
+        f"'{_PLACE_SUFFIX}', '') = ${n}"
+    )
+
+
+def place_match(columns: str | tuple[str, ...], city: str, params: list[Any]) -> str:
+    """The SQL for a city scope (#946), replacing a substring match, which made "Jefferson" match "Jefferson
+    County". Each column is compared whole, after normalizing, to the normalized city. Appends the one bound value to
+    ``params``; several columns are ORed on it."""
+    params.append(normalize_place_name(city))
+    cols = (columns,) if isinstance(columns, str) else columns
+    parts = [place_sql(c, len(params)) for c in cols]
+    return parts[0] if len(parts) == 1 else "(" + " OR ".join(parts) + ")"
+
+
+def place_type(city: str | None) -> Literal["city", "county"] | None:
+    """The jurisdiction type a city-scope name resolves to, read from the name (#946): a name ending in County or
+    Parish is a county, any other name a city. None when there is no city scope."""
+    if not city:
+        return None
+    return "county" if re.search(r"\b(county|parish)$", city.strip().lower()) else "city"
+
+
 def _clean(value: str | None) -> str | None:
     """Strip a query value; blank becomes None."""
     if value is None:
@@ -217,7 +266,7 @@ def build_scope(
 
 def _scope_where(scope: JobClaimScope) -> tuple[list[str], list[Any]]:
     """WHERE clauses + params for the scope. ``city`` matches like the browse routes
-    (meeting_browse, decision_browse): a substring of the city or the jurisdiction name,
+    (meeting_browse, decision_browse): the city or the jurisdiction name by its whole name (#946),
     so a scope carried over from another page finds the same place."""
     clauses: list[str] = ["project_type = 'data_center'"]
     params: list[Any] = []
@@ -225,10 +274,7 @@ def _scope_where(scope: JobClaimScope) -> tuple[list[str], list[Any]]:
         params.append(scope.state_code)
         clauses.append(f"state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        clauses.append(
-            f"(city ILIKE ${len(params)} OR jurisdiction_name ILIKE ${len(params)})"
-        )
+        clauses.append(place_match(("city", "jurisdiction_name"), scope.city, params))
     if scope.jurisdiction_id:
         params.append(scope.jurisdiction_id)
         clauses.append(f"jurisdiction_id = ${len(params)}")
@@ -316,7 +362,7 @@ async def list_job_claims(
     ),
     city: str | None = Query(
         None,
-        description="City name; case-insensitive substring of city or jurisdiction_name.",
+        description="City name; the place by its whole name (city or jurisdiction_name), not a longer name containing it.",
     ),
     jurisdiction_id: str | None = Query(None, description="Exact jurisdiction_id."),
     limit: int = Query(
@@ -600,8 +646,7 @@ def build_agenda_queries(
         params.append(scope.state_code)
         where.append(f"a.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"a.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("a.jurisdiction_name", scope.city, params))
     counts_where = " AND ".join(where) or "TRUE"
     counts_params = list(params)
     if when == "upcoming":
@@ -645,7 +690,7 @@ def build_agenda_queries(
 @router.get("/agenda-items", response_model=DataCenterAgendaItemsResponse)
 async def list_data_center_agenda_items(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     when: AgendaWhen = Query("all", description="upcoming (today or later), past, or all."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
 ) -> DataCenterAgendaItemsResponse:
@@ -742,8 +787,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
         params.append(scope.state_code)
         where.append(f"state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("jurisdiction_name", scope.city, params))
     area_sql = (
         "WITH scoped AS ("
         "  SELECT state_code, jurisdiction_name, concern, mention_count, objection_count, last_meeting_on"
@@ -774,7 +818,7 @@ def build_concerns_queries(scope: JobClaimScope) -> tuple[str | None, list[Any],
 @router.get("/concerns", response_model=AreaConcernsResponse)
 async def list_area_concerns(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
 ) -> AreaConcernsResponse:
     """
     What residents object to in their own meetings, by concern, for the area and nationally.
@@ -1002,8 +1046,7 @@ def _mention_where(
         params.append(state_code)
         where.append(f"m.state_code = ${len(params)}")
     if city:
-        params.append(f"%{city}%")
-        where.append(f"m.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("m.jurisdiction_name", city, params))
     if site_id:
         params.append(site_id)
         where.append(f"m.data_center_site_id = ${len(params)}")
@@ -1385,7 +1428,7 @@ def jump_url(video_url: str, start_seconds: float | None) -> str | None:
 @router.get("/meeting-mentions", response_model=DataCenterMeetingMentionsResponse)
 async def list_data_center_meeting_mentions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     site_id: str | None = Query(None, description="Only passages linked to this data_center_site_id."),
     strength: MentionStrength | None = Query(
         None, description="site_specific (names a tracked site/owner) or data_center."
@@ -1582,8 +1625,7 @@ def build_community_event_queries(
         params.append(scope.state_code)
         where.append(f"e.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"(e.city ILIKE ${len(params)} OR j.name ILIKE ${len(params)})")
+        where.append(place_match(("e.city", "j.name"), scope.city, params))
     if project_id:
         params.append(project_id)
         where.append(f"e.project_id = ${len(params)}")
@@ -1631,7 +1673,7 @@ async def _fetch_optional(conn: Any, sql: str, *params: Any) -> list[Any]:
 @router.get("/community-events", response_model=CommunityEventsResponse)
 async def list_community_events(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the city or government name."),
+    city: str | None = Query(None, description="City; the place by its whole name (city or government), not a longer name containing it."),
     project_id: str | None = Query(None, description="Only events about this data_center_project."),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
 ) -> CommunityEventsResponse:
@@ -1777,11 +1819,11 @@ def build_project_queries(
         params.append(scope.state_code)
         where.append(f"p.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
+        params.append(normalize_place_name(scope.city))
         where.append(
-            f"(p.city ILIKE ${len(params)} OR EXISTS (SELECT 1 FROM data_center_project_jurisdiction pj "
+            f"({place_sql('p.city', len(params))} OR EXISTS (SELECT 1 FROM data_center_project_jurisdiction pj "
             f"JOIN jurisdictions j ON j.jurisdiction_id = pj.jurisdiction_id "
-            f"WHERE pj.project_id = p.project_id AND j.name ILIKE ${len(params)}))"
+            f"WHERE pj.project_id = p.project_id AND {place_sql('j.name', len(params))}))"
         )
     if project_id:
         params.append(project_id)
@@ -2146,8 +2188,8 @@ class DataCenterPositionsResponse(BaseModel):
     )
     scope_lean_totals: LeanTotals | None = Field(
         None,
-        description="The same totals narrowed to the scope (#1134): the state, or the city as a case-insensitive "
-        "substring of the meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null "
+        description="The same totals narrowed to the scope (#1134): the state, or the city matched by its whole name (#946), not a substring of the "
+        "meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null "
         "when data_center_meeting_lean (or a column) isn't in this database.",
     )
     speaker_source: Literal["analysis", "caption_shape", "mixed"] | None = Field(
@@ -2173,8 +2215,7 @@ def build_position_queries(
         params.append(scope.state_code)
         where.append(f"p.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"p.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("p.jurisdiction_name", scope.city, params))
     where_sql = " AND ".join(where) or "TRUE"
     totals_sql = (
         "SELECT count(*)::int AS meetings_reviewed, "
@@ -2227,8 +2268,7 @@ def build_caption_shape_queries(
         params.append(scope.state_code)
         where.append(f"c.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"c.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("c.jurisdiction_name", scope.city, params))
     where_sql = " AND ".join(where)
     totals_sql = (
         "SELECT count(DISTINCT c.video_id)::int AS meetings, "
@@ -2382,7 +2422,7 @@ under the current Jev question version."""
 
 
 def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]:
-    """``LEAN_TOTALS_SQL`` narrowed to the scope (#1134): state code, then the city as an ILIKE substring of the
+    """``LEAN_TOTALS_SQL`` narrowed to the scope (#1134): state code, then the city matched by its whole name (#946), not a substring of the
     meeting's jurisdiction name (the speaker totals' rule). Nationally it is ``LEAN_TOTALS_SQL`` with no parameters."""
     where: list[str] = []
     params: list[Any] = []
@@ -2390,8 +2430,7 @@ def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]
         params.append(scope.state_code)
         where.append(f"l.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"l.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("l.jurisdiction_name", scope.city, params))
     if not where:
         return LEAN_TOTALS_SQL, []
     return f"{LEAN_TOTALS_SQL} WHERE {' AND '.join(where)}", params
@@ -2426,7 +2465,7 @@ def merge_lean_by_state(state_rows: list[Any], lean: dict[str, dict[str, int]]) 
 @router.get("/positions", response_model=DataCenterPositionsResponse)
 async def data_center_positions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     limit: int = Query(
         POSITION_QUOTES_DEFAULT, ge=1, le=POSITION_QUOTES_MAX, description="Quotes per side."
     ),
@@ -2622,8 +2661,7 @@ def build_decision_queries(scope: JobClaimScope, limit: int) -> tuple[str, list[
         params.append(scope.state_code)
         where.append(f"d.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"d.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("d.jurisdiction_name", scope.city, params))
     where_sql = " AND ".join(where) or "TRUE"
     counts_sql = (
         "SELECT count(*) FILTER (WHERE d.contested)::int AS contested, "
@@ -2651,8 +2689,7 @@ def decision_headlines_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
         params.append(scope.state_code)
         where.append(f"d.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"d.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("d.jurisdiction_name", scope.city, params))
     return f"SELECT d.headline FROM data_center_decision d WHERE {' AND '.join(where) or 'TRUE'}", params
 
 
@@ -2703,7 +2740,7 @@ def mark_decision_relevance(counts: "DataCenterDecisionCounts", items: list["Dat
 @router.get("/decisions", response_model=DataCenterDecisionsResponse)
 async def data_center_decisions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     limit: int = Query(DECISIONS_DEFAULT, ge=1, le=DECISIONS_MAX, description="Decisions to list, newest first."),
 ) -> DataCenterDecisionsResponse:
     """
@@ -2802,8 +2839,7 @@ def build_hearing_queries(scope: JobClaimScope, when: str, limit: int) -> tuple[
         params.append(scope.state_code)
         where.append(f"h.state_code = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        where.append(f"h.jurisdiction_name ILIKE ${len(params)}")
+        where.append(place_match("h.jurisdiction_name", scope.city, params))
     counts_where = " AND ".join(where) or "TRUE"
     counts_params = list(params)
     if when == "upcoming":
@@ -2832,7 +2868,7 @@ def build_hearing_queries(scope: JobClaimScope, when: str, limit: int) -> tuple[
 @router.get("/hearings", response_model=DataCenterHearingsResponse)
 async def list_data_center_hearings(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the jurisdiction name."),
+    city: str | None = Query(None, description="City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County)."),
     when: Literal["upcoming", "past", "all"] = Query("upcoming", description="Which meetings to list."),
     limit: int = Query(HEARINGS_DEFAULT, ge=1, le=HEARINGS_MAX, description="Hearings to list."),
 ) -> DataCenterHearingsResponse:
