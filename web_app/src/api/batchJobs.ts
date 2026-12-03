@@ -637,3 +637,33 @@ export function fetchFailureGrid(opts: {
   if (opts.group) q.set('group', opts.group)
   return getJson<FailureGridPayload>('/api/batch-jobs/failure-grid', q)
 }
+
+// #1623: refresh public data sources from the batch-jobs page.
+export type DataSourceRow = {
+  key: string
+  label: string
+  cost_class: 'free' | 'needs_vpn' | 'needs_key' | 'billed' | string
+  docs_url: string
+  bronze_tables: string[]
+  rows: Record<string, number | null>
+  last_refresh_at: string | null
+  last_state: string | null
+  running: boolean
+  blocked_reason: string | null
+}
+export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
+export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean; refused_reason: string | null }
+
+export function fetchDataSources(): Promise<DataSourcesPayload> {
+  return getJson<DataSourcesPayload>('/api/batch-jobs/sources', new URLSearchParams())
+}
+
+export async function refreshDataSource(key: string, dryRun: boolean): Promise<RefreshResult> {
+  const r = await tracedFetch(`/api/batch-jobs/sources/${encodeURIComponent(key)}/refresh?dry_run=${dryRun}`, {
+    method: 'POST',
+    headers: authHeaders(),
+  })
+  const body = await r.json()
+  if (!r.ok) throw new Error((body as { detail?: string }).detail || `HTTP ${r.status}`)
+  return body as RefreshResult
+}
