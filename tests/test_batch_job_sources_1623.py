@@ -158,3 +158,35 @@ def test_latest_ignores_key_prefix_collisions(env, tmp_path):
     (tmp_path / "src_tpc_x_20260102_000000.json").write_text(json.dumps({"key": "tpc_x", "state": "failed"}))
     assert m._latest("tpc")["state"] == "ok"
     assert m._latest("tpc_x")["state"] == "failed"
+
+
+def test_reaped_zombie_child_is_not_alive(env, monkeypatch):
+    m, _, _ = env
+    monkeypatch.setattr(m.os, "kill", lambda pid, sig: None)  # kill(pid, 0) succeeds on zombies
+    monkeypatch.setattr(m.os, "waitpid", lambda pid, flags: (pid, 0))
+    assert m._pid_alive(4242) is False
+
+
+def test_running_child_and_non_child_pids_are_alive(env, monkeypatch):
+    m, _, _ = env
+    monkeypatch.setattr(m.os, "kill", lambda pid, sig: None)
+    monkeypatch.setattr(m.os, "waitpid", lambda pid, flags: (0, 0))
+    assert m._pid_alive(4242) is True
+
+    def not_child(pid, flags):
+        raise ChildProcessError
+    monkeypatch.setattr(m.os, "waitpid", not_child)
+    assert m._pid_alive(4242) is True
+
+
+def test_pid_rewrite_does_not_clobber_child_final_state(env, monkeypatch, tmp_path):
+    import json
+    m, c, launched = env
+
+    def popen(argv, **kw):  # the child finishes before the API records its pid
+        f = next(tmp_path.glob("src_tpc_*.json"))
+        f.write_text(json.dumps({"key": "tpc", "state": "ok"}))
+        return types.SimpleNamespace(pid=77)
+    monkeypatch.setattr(m.subprocess, "Popen", popen)
+    assert c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false").status_code == 200
+    assert json.loads(next(tmp_path.glob("src_tpc_*.json")).read_text()) == {"key": "tpc", "state": "ok"}

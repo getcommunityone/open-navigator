@@ -96,6 +96,14 @@ def _pid_alive(pid) -> bool:
     if not isinstance(pid, int) or pid <= 0:
         return False
     try:
+        # Our own child that exited is a zombie (kill(pid, 0) still succeeds): reap it and report it dead.
+        done, _ = os.waitpid(pid, os.WNOHANG)
+        return done == 0
+    except ChildProcessError:
+        pass  # not our child (e.g. API restarted): fall back to the liveness probe
+    except OSError:
+        pass
+    try:
         os.kill(pid, 0)
     except ProcessLookupError:
         return False
@@ -170,8 +178,14 @@ def refresh_source(key: str, dry_run: bool = Query(True)) -> RefreshResponse:
                                            "finished_at": datetime.now(timezone.utc).isoformat()}))
         logger.error("source refresh {} failed to launch: {}", job_id, exc)
         raise HTTPException(status_code=500, detail=f"failed to launch refresh: {exc}")
-    st = json.loads(status_file.read_text())
-    st["pid"] = proc.pid
-    status_file.write_text(json.dumps(st))
+    try:
+        st = json.loads(status_file.read_text())
+        if st.get("state") == "running":  # don't clobber a state the child already wrote
+            st["pid"] = proc.pid
+            tmp = status_file.with_suffix(".json.tmp")
+            tmp.write_text(json.dumps(st))
+            tmp.replace(status_file)
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("could not record pid for {}: {}", job_id, exc)
     logger.info("launched source refresh {} ({})", job_id, key)
     return RefreshResponse(job_id=job_id, dry_run=False, commands=cmds, started=True)
