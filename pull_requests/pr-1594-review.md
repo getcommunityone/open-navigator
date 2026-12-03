@@ -3,9 +3,9 @@ pr: 1594
 branch: fix/1591-discover-county-selection
 title: "fix(scrapers): Discover skips counties that already have a channel or were searched this week"
 author: jcbowyer
-reviewed_at: 2026-11-30
+reviewed_at: 2026-12-03
 reviewer: github-actions
-head_sha: 5831685c93f8884144609cc12614004392d2f5f1
+head_sha: b24de902b947639d50c04c1fd69c408be3343a0a
 verdict: approve
 ---
 
@@ -20,11 +20,12 @@ Automated review (#648) for PR #1594 on `fix/1591-discover-county-selection`. He
 
 - `packages/scrapers/src/scrapers/youtube/load_missing_county_channels.py`
 - `packages/scrapers/tests/test_load_missing_county_channels_selection.py`
+- `pull_requests/pr-1594-review.md`
 - `web_docs/docs/development/batch-jobs-discover.md`
 
 ## CI Status
 
-See the PR checks on `5831685c93f8`.
+See the PR checks on `b24de902b947`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
