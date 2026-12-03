@@ -8,7 +8,7 @@ Uses Delta Lake on Databricks for:
 - Support for streaming and batch processing
 """
 from typing import List, Dict, Any, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 import pandas as pd
 from loguru import logger
@@ -177,7 +177,7 @@ class DeltaLakePipeline:
             return
         
         df = pd.DataFrame(documents)
-        df['_ingestion_timestamp'] = datetime.utcnow()
+        df['_ingestion_timestamp'] = datetime.now(timezone.utc)
         
         # Convert to Delta Lake format
         # In production: df.to_spark().write.format("delta").mode("append").save(...)
@@ -194,7 +194,7 @@ class DeltaLakePipeline:
         for doc in documents:
             processed_docs.append({
                 **doc,
-                '_processing_timestamp': datetime.utcnow()
+                '_processing_timestamp': datetime.now(timezone.utc)
             })
         
         df = pd.DataFrame(processed_docs)
@@ -219,7 +219,7 @@ class DeltaLakePipeline:
                 'confidence': classification.get('confidence'),
                 'relevant_excerpts': classification.get('relevant_excerpts', []),
                 'classified_at': classification.get('classified_at'),
-                '_processing_timestamp': datetime.utcnow()
+                '_processing_timestamp': datetime.now(timezone.utc)
             })
         
         logger.info(f"Wrote {len(classifications)} classifications to Delta Lake")
@@ -246,7 +246,7 @@ class DeltaLakePipeline:
                 'advocacy_urgency': sentiment.get('advocacy_urgency'),
                 'key_arguments': sentiment.get('key_arguments'),
                 'analyzed_at': sentiment.get('analyzed_at'),
-                '_processing_timestamp': datetime.utcnow()
+                '_processing_timestamp': datetime.now(timezone.utc)
             })
         
         logger.info(f"Wrote {len(analyses)} sentiment analyses to Delta Lake")
@@ -257,9 +257,9 @@ class DeltaLakePipeline:
             return
         
         for opp in opportunities:
-            opp['_processing_timestamp'] = datetime.utcnow()
+            opp['_processing_timestamp'] = datetime.now(timezone.utc)
             opp['status'] = 'active'
-            opp['created_at'] = datetime.utcnow()
+            opp['created_at'] = datetime.now(timezone.utc)
         
         logger.info(f"Wrote {len(opportunities)} opportunities to Delta Lake")
     
@@ -283,7 +283,7 @@ class DeltaLakePipeline:
                 'social_media': material['materials']['social_media'],
                 'policy_brief': str(material['materials']['policy_brief']),
                 'generated_at': material['generated_at'],
-                '_processing_timestamp': datetime.utcnow()
+                '_processing_timestamp': datetime.now(timezone.utc)
             })
         
         logger.info(f"Wrote {len(flattened)} advocacy materials to Delta Lake")
