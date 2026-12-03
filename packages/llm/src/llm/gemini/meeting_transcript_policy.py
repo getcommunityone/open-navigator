@@ -1618,6 +1618,7 @@ def select_bronze_videos(
         order_by=args.order_by,
         only_has_transcript=getattr(args, "only_has_transcript", False),
         dedupe_duplicate_meetings=not newest_n,
+        include_localview=getattr(args, "include_localview", False),
     )
     if not videos:
         hint = ""
@@ -2022,6 +2023,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--only-has-transcript",
         action="store_true",
         help="(default with --from-bronze) only rows where bronze.has_transcript is true",
+    )
+    parser.add_argument(
+        "--include-localview",
+        action="store_true",
+        help="Also analyze LocalView videos (datasource='localview'); off by default (#1660)",
     )
     parser.add_argument(
         "--include-no-transcript",
