@@ -321,9 +321,13 @@ PENDING_BY_JURISDICTION_SQL = """
         SELECT 1 FROM bronze.bronze_youtube_channel_classification c
         WHERE c.channel_id = v.channel_id AND c.is_junk IS TRUE
       )
+      AND COALESCE(v.datasource, '') <> 'localview'
     GROUP BY v.jurisdiction_id
     ORDER BY newest_pending DESC NULLS LAST
 """
+# LocalView rows (datasource='localview', #1660) are tracked for visibility but kept out of
+# the paid backlog unless --include-localview is passed.
+LOCALVIEW_EXCLUSION = "      AND COALESCE(v.datasource, '') <> 'localview'\n"
 # NOTE: "pending" = no ``policy_analysis_at`` stamp on bronze_event_youtube. The
 # text/policy pipeline (llm.gemini.meeting_transcript_policy) marks a video done by
 # stamping ``policy_analysis_at`` (and writing the disk analysis), NOT by inserting
@@ -479,7 +483,10 @@ def _resolve_database_url(explicit: Optional[str]) -> str:
 
 
 def fetch_pending_plans(
-    database_url: str, *, states: Optional[Sequence[str]] = None
+    database_url: str,
+    *,
+    states: Optional[Sequence[str]] = None,
+    include_localview: bool = False,
 ) -> List[JurisdictionPlan]:
     """Run the recency work-list query and build the jurisdiction plan.
 
@@ -499,6 +506,8 @@ def fetch_pending_plans(
 
     state_codes = parse_states(list(states) if states else None)
     sql = PENDING_BY_JURISDICTION_SQL
+    if include_localview:
+        sql = sql.replace(LOCALVIEW_EXCLUSION, "")
     params: Tuple = ()
     if state_codes:
         # Inject the IN-filter before GROUP BY; parameterised to avoid injection.
@@ -528,6 +537,7 @@ def build_pipeline_namespace(
     database_url: str,
     limit: Optional[int],
     prompt_file: str = "",
+    include_localview: bool = False,
 ) -> argparse.Namespace:
     """Mirror the working CLI invocation as a fully-populated Namespace.
 
@@ -547,6 +557,7 @@ def build_pipeline_namespace(
     ns.ensure_local_from_bronze = True
     ns.model = model
     ns.jurisdiction_id = plan.jurisdiction_id
+    ns.include_localview = include_localview
     ns.state = plan.state_code or "AL"
     ns.database_url = database_url
     ns.limit = limit
@@ -590,7 +601,9 @@ def run_backlog(args: argparse.Namespace) -> None:
     states = parse_states(getattr(args, "state", None))
     shard = parse_shard(getattr(args, "shard", None))
 
-    plans = fetch_pending_plans(database_url, states=states)
+    plans = fetch_pending_plans(
+        database_url, states=states, include_localview=getattr(args, "include_localview", False)
+    )
     plans = filter_plans(plans, states=states, shard=shard)
     total_pending = sum(p.pending for p in plans)
     if args.max_jurisdictions is not None:
@@ -633,6 +646,7 @@ def run_backlog(args: argparse.Namespace) -> None:
                 database_url=database_url,
                 limit=args.limit_per_jurisdiction,
                 prompt_file=getattr(args, "prompt_file", "") or "",
+                include_localview=getattr(args, "include_localview", False),
             )
             model = ns.model
             logger.info(
@@ -797,6 +811,11 @@ def build_parser() -> argparse.ArgumentParser:
         default="",
         help="Part-1 prompt passed through to run_pipeline (default: pipeline default). "
         "Use prompts/policy_analysis_lite.md for the cheap decisions+classification pass.",
+    )
+    parser.add_argument(
+        "--include-localview",
+        action="store_true",
+        help="Also analyze LocalView videos (datasource='localview'); off by default (#1660).",
     )
     parser.add_argument(
         "--max-jurisdictions",

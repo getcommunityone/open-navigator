@@ -324,6 +324,7 @@ def fetch_videos(
     order_by: str = "last_updated",
     dedupe_duplicate_meetings: bool = True,
     only_has_transcript: bool = False,
+    include_localview: bool = False,
 ) -> List[VideoRow]:
     import os
 
@@ -390,6 +391,9 @@ def fetch_videos(
             WHERE c.channel_id = y.channel_id AND c.is_junk IS TRUE
           )
         """
+        # LocalView rows are tracked but not analyzed unless opted in (#1660).
+        if not include_localview:
+            sql += " AND COALESCE(y.datasource, '') <> 'localview'"
     sql += " ORDER BY y.video_url, y.last_updated DESC NULLS LAST"
     if order_by == "published_at":
         sub_order = (
