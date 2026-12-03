@@ -188,10 +188,12 @@ def calculate_stats_from_db(state: Optional[str] = None,
             'note': 'Data from local PostgreSQL' if (jurisdictions > 0 or contacts > 0 or nonprofits > 0) else 'No data available for this location'
         }
         
+    except StatsUnavailableError:
+        raise
     except Exception as e:
+        # A real query failure must surface as "unavailable" (503), never as zeros (#1626).
         logger.error(f"Database query failed: {e}")
-        # Fallback to parquet files
-        return calculate_stats(state=state, county=county, city=city)
+        raise StatsUnavailableError("Statistics are temporarily unavailable") from e
 
 
 def calculate_stats(state: Optional[str] = None, 
@@ -305,7 +307,9 @@ def calculate_stats(state: Optional[str] = None,
             cursor.execute("SELECT count(*) FROM public.tag")
             causes = cursor.fetchone()[0] or 0
     except Exception as e:
+        # Do not fall through with zero counts: report the outage instead (#1626).
         logger.error(f"Error counting stats from public schema: {e}")
+        raise StatsUnavailableError("Statistics are temporarily unavailable") from e
 
     # Count states with data
     states_with_data = len(list(Path('data/gold/states').glob('*/')))
@@ -322,12 +326,11 @@ def calculate_stats(state: Optional[str] = None,
     # Build jurisdictions breakdown for city-level views
     jurisdictions_breakdown = None
     if city and state:
-        jurisdictions_breakdown = [
-            {'type': 'City', 'name': city},
-            {'type': 'County', 'name': county if county else 'County (TBD)'},
-            {'type': 'State', 'name': state},
-            {'type': 'School District', 'name': f'{city} School District'}
-        ]
+        # Only names we actually know; never invent a county or school district (#1626).
+        jurisdictions_breakdown = [{'type': 'City', 'name': city}]
+        if county:
+            jurisdictions_breakdown.append({'type': 'County', 'name': county})
+        jurisdictions_breakdown.append({'type': 'State', 'name': state})
     
     return {
         'level': level,
@@ -365,8 +368,9 @@ def calculate_stats(state: Optional[str] = None,
         # Calculated metrics (use N/A for unavailable data)
         'budget_tracked': 'N/A',
         'fact_checks': 'N/A',
-        'grant_opportunities': '1,000s',
-        'churches': f'{int(nonprofits * 0.1):,}' if nonprofits > 0 else '4,372',
+        # No real source for these yet: unavailable, never estimated (#1626).
+        'grant_opportunities': None,
+        'churches': None,
         'policy_decisions': 'N/A',
         'states_total': states_with_data,
     }
