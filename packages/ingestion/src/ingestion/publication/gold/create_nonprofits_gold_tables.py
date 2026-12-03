@@ -39,15 +39,6 @@ from config.settings import settings
 from scripts.utils.calendar_year_util import calendar_year_label
 from scrapers.irs.nonprofit_discovery import NonprofitDiscovery
 
-try:
-    from scripts.discovery.irs_bmf_ingestion import IRSBMFIngestion
-except ImportError:
-    # The IRS EO-BMF bulk-ingestion module was removed in an earlier refactor
-    # with no replacement, so the use_irs_data=True path is unavailable. The
-    # default ProPublica discovery path is unaffected; importing this module
-    # must not fail just because the IRS bulk path is gone.
-    IRSBMFIngestion = None
-
 
 class NonprofitGoldTableCreator:
     """Discover nonprofits and create curated gold tables"""
@@ -69,15 +60,7 @@ class NonprofitGoldTableCreator:
         
         # Initialize discovery modules
         self.discovery = NonprofitDiscovery(cache_dir=str(self.cache_dir))
-        # IRS EO-BMF bulk path is optional and currently unavailable (module
-        # removed); only construct it if present, otherwise the use_irs_data
-        # path raises a clear error when actually invoked.
-        self.irs = (
-            IRSBMFIngestion(cache_dir=str(self.cache_dir.parent / "irs_bmf"))
-            if IRSBMFIngestion is not None
-            else None
-        )
-        
+
         logger.info(f"Cache directory: {self.cache_dir}")
         logger.info(f"Bronze directory: {self.bronze_dir}")
         logger.info(f"Gold directory: {self.gold_dir}")
@@ -89,50 +72,15 @@ class NonprofitGoldTableCreator:
         download_all: bool = False
     ) -> pd.DataFrame:
         """
-        Discover ALL nonprofits from IRS EO-BMF bulk data (1.9M+ organizations)
-        
-        This is MUCH faster and more complete than API-based discovery!
-        
-        Args:
-            states: List of state codes to download (None = all states via regional files)
-            ntee_codes: Optional NTEE codes to filter (None = all nonprofits)
-            download_all: If True, download all 4 regional files (~1.9M orgs)
-        
-        Returns:
-            DataFrame with nonprofit data
-        """
-        if self.irs is None:
-            raise RuntimeError(
-                "IRS EO-BMF bulk ingestion is unavailable: the "
-                "scripts.discovery.irs_bmf_ingestion module was removed in an "
-                "earlier refactor with no replacement. Use ProPublica discovery "
-                "(use_irs_data=False) until the IRS bulk path is reinstated."
-            )
+        Discover nonprofits from IRS EO-BMF bulk data (currently unavailable).
 
-        logger.info("=" * 60)
-        logger.info("IRS EO-BMF BULK DATA DOWNLOAD")
-        logger.info("=" * 60)
-        
-        if download_all:
-            # Download all 4 regional files (~1.9M+ organizations)
-            logger.info("Downloading ALL U.S. nonprofits from IRS (4 regional files)...")
-            df = self.irs.download_all_regions()
-        elif states:
-            # Download specific states
-            logger.info(f"Downloading {len(states)} states from IRS...")
-            df = self.irs.download_states(states)
-        else:
-            raise ValueError("Must specify either states or download_all=True")
-        
-        # Filter by NTEE codes if specified
-        if ntee_codes and len(ntee_codes) > 0:
-            df = self.irs.filter_by_ntee(df, ntee_codes)
-        
-        # Convert to ProPublica-compatible format
-        standardized = self.irs.standardize_to_propublica_format(df)
-        
-        logger.success(f"IRS data ready: {len(standardized):,} organizations")
-        return standardized
+        The legacy IRS EO-BMF bulk ingestion module was removed without
+        replacement. Use ProPublica discovery (``use_irs_data=False``).
+        """
+        raise RuntimeError(
+            "IRS EO-BMF bulk ingestion is unavailable: use ProPublica discovery "
+            "(use_irs_data=False)."
+        )
     
     def discover_nonprofits_by_state(
         self,

@@ -1,23 +1,73 @@
 """
 Statistics endpoint with cached metrics from database tables
 """
-from fastapi import APIRouter, HTTPException, Query
+from __future__ import annotations
+
+import asyncio
+from collections import OrderedDict
+from contextlib import contextmanager
+from datetime import datetime, timedelta, timezone
+import os
 from pathlib import Path
-from datetime import datetime, timedelta
-from typing import Dict, Any, Optional
+import threading
+import time
+from typing import Any, Dict, Iterator, Optional
+
+from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 import psycopg2
-import os
 
 router = APIRouter()
 
-# Database connection URL for stats queries
-LOCAL_DB_URL = os.getenv("NEON_DATABASE_URL_DEV", "postgresql://postgres:password@localhost:5433/open_navigator")
+_DEFAULT_LOCAL_DB_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
 
-# Multi-level cache: {cache_key: {stats_data, timestamp}}
-# Cache key format: "national" or "state:MA" or "county:MA:Suffolk" or "city:MA:Boston"
-STATS_CACHE: Dict[str, Dict[str, Any]] = {}
-CACHE_DURATION = timedelta(hours=1)
+
+def _normalize_pg_url(url: str) -> str:
+    cleaned = url.strip()
+    if cleaned.startswith("postgres://"):
+        return "postgresql://" + cleaned[len("postgres://") :]
+    return cleaned
+
+
+def _resolve_db_url() -> str:
+    for var in (
+        "OPEN_NAVIGATOR_DATABASE_URL",
+        "NEON_DATABASE_URL_DEV",
+        "NEON_DATABASE_URL",
+        "DATABASE_URL",
+    ):
+        val = os.getenv(var, "").strip()
+        if val:
+            return _normalize_pg_url(val)
+    return _DEFAULT_LOCAL_DB_URL
+
+
+# Database connection URL for stats queries (resolved dynamically at runtime)
+LOCAL_DB_URL = _resolve_db_url()
+
+_CACHE_TTL_S = 3600.0
+_MAX_CACHE_ENTRIES = 256
+CACHE_DURATION = timedelta(seconds=_CACHE_TTL_S)
+
+# Multi-level bounded cache: {cache_key: {..., "_expires_at": float}}
+_cache_lock = threading.Lock()
+STATS_CACHE: OrderedDict[str, Dict[str, Any]] = OrderedDict()
+
+
+@contextmanager
+def _db_connection() -> Iterator[Any]:
+    """Open a psycopg2 connection and guarantee rollback-on-error and close."""
+    conn = psycopg2.connect(_resolve_db_url())
+    try:
+        yield conn
+    except Exception:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
+        raise
+    finally:
+        conn.close()
 
 
 def calculate_stats_from_db(state: Optional[str] = None, 
@@ -38,9 +88,6 @@ def calculate_stats_from_db(state: Optional[str] = None,
         city: City name (e.g., 'Boston')
     """
     try:
-        conn = psycopg2.connect(LOCAL_DB_URL)
-        cursor = conn.cursor()
-        
         # Determine geographic level
         if city and state:
             level = 'city'
@@ -95,10 +142,9 @@ def calculate_stats_from_db(state: Optional[str] = None,
             LIMIT 1
         """
 
-        cursor.execute(stats_query, stats_params)
-        result = cursor.fetchone()
-        cursor.close()
-        conn.close()
+        with _db_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(stats_query, stats_params)
+            result = cursor.fetchone()
 
         # The precomputed aggregate is authoritative only once its rollups are
         # populated. Today it holds national + a few seeded states, with
@@ -186,115 +232,80 @@ def calculate_stats(state: Optional[str] = None,
     school_districts = 0
     nonprofits = 0
     meetings = 0
-    try:
-        conn = psycopg2.connect(LOCAL_DB_URL)
-        cursor = conn.cursor()
-
-        # --- Jurisdictions (public.jurisdictions) ---
-        # "All jurisdictions" deliberately EXCLUDES school_district (counted
-        # separately below). city/town/county only.
-        if city:
-            # When a city is selected, show 4 jurisdictions:
-            # 1. City, 2. County, 3. State, 4. School District
-            jurisdictions = 4
-        elif county and state_code:
-            # Count cities/townships in this county's state.
-            # For now, count all in state - proper county filtering needs geocoding.
-            cursor.execute(
-                "SELECT count(*) FROM public.jurisdictions "
-                "WHERE jurisdiction_type IN ('city','town') AND state_code = %s",
-                [state_code],
-            )
-            count = cursor.fetchone()[0] or 0
-            jurisdictions = count if count > 0 else 1  # At least the county itself
-        else:
-            jur_where = "jurisdiction_type IN ('city','town','county')"
-            jur_params: list = []
-            if state_code:
-                jur_where += " AND state_code = %s"
-                jur_params.append(state_code)
-            cursor.execute(
-                f"SELECT count(*) FROM public.jurisdictions WHERE {jur_where}",
-                jur_params,
-            )
-            jurisdictions = cursor.fetchone()[0] or 0
-
-        # School districts (same table, jurisdiction_type='school_district').
-        sd_where = "jurisdiction_type = 'school_district'"
-        sd_params: list = []
-        if state_code:
-            sd_where += " AND state_code = %s"
-            sd_params.append(state_code)
-        cursor.execute(
-            f"SELECT count(*) FROM public.jurisdictions WHERE {sd_where}", sd_params
-        )
-        school_districts = cursor.fetchone()[0] or 0
-
-        # --- Nonprofits (public.mdm_organization_nonprofit) ---
-        # This table has NO state_code column, and mdm_bridge_org_address shares
-        # zero master_org_id values with it (different ID namespaces), so a clean
-        # state/county/city join is not available.
-        # TODO: state-filtered nonprofit count needs org->location join
-        # (mdm_bridge_org_address currently does not link to mdm_organization_nonprofit).
-        cursor.execute("SELECT count(*) FROM public.mdm_organization_nonprofit")
-        nonprofits = cursor.fetchone()[0] or 0
-
-        # --- Events / meetings (public.event) ---
-        ev_where = "TRUE"
-        ev_params: list = []
-        if state_code:
-            ev_where = "state_code = %s"
-            ev_params.append(state_code)
-        cursor.execute(
-            f"SELECT count(*) FROM public.event WHERE {ev_where}", ev_params
-        )
-        meetings = cursor.fetchone()[0] or 0
-
-        cursor.close()
-        conn.close()
-    except Exception as e:
-        logger.error(f"Error counting jurisdictions/nonprofits/events from public schema: {e}")
-    
-    # Count contacts (officials) from the contact_official table — replaces
-    # the retired gold officials parquet feed (data/gold/contact_official.parquet).
-    # state -> state_code (2-letter); city -> jurisdiction ILIKE.
     contacts = 0
-    try:
-        conn = psycopg2.connect(LOCAL_DB_URL)
-        cursor = conn.cursor()
-        where_clauses = []
-        params: list = []
-        if state:
-            where_clauses.append("state_code = %s")
-            params.append(state.upper() if len(state) == 2 else state)
-        if city:
-            where_clauses.append("jurisdiction ILIKE %s")
-            params.append(f"%{city}%")
-        where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
-        cursor.execute(
-            f"SELECT count(*) FROM contact_official WHERE {where_sql}", params
-        )
-        row = cursor.fetchone()
-        contacts = row[0] if row else 0
-        cursor.close()
-        conn.close()
-    except Exception as e:
-        logger.error(f"Error counting contacts from contact_official: {e}")
-        contacts = 0
-    
-    # Count causes (NTEE cause taxonomy - always national).
-    # public.tag replaced the retired reference/causes_ntee_codes.parquet feed.
     causes = 0
     try:
-        conn = psycopg2.connect(LOCAL_DB_URL)
-        cursor = conn.cursor()
-        cursor.execute("SELECT count(*) FROM public.tag")
-        causes = cursor.fetchone()[0] or 0
-        cursor.close()
-        conn.close()
+        with _db_connection() as conn, conn.cursor() as cursor:
+            # --- Jurisdictions (public.jurisdictions) ---
+            if city:
+                jurisdictions = 4
+            elif county and state_code:
+                cursor.execute(
+                    "SELECT count(*) FROM public.jurisdictions "
+                    "WHERE jurisdiction_type IN ('city','town') AND state_code = %s",
+                    [state_code],
+                )
+                count = cursor.fetchone()[0] or 0
+                jurisdictions = count if count > 0 else 1
+            else:
+                jur_where = "jurisdiction_type IN ('city','town','county')"
+                jur_params: list = []
+                if state_code:
+                    jur_where += " AND state_code = %s"
+                    jur_params.append(state_code)
+                cursor.execute(
+                    f"SELECT count(*) FROM public.jurisdictions WHERE {jur_where}",
+                    jur_params,
+                )
+                jurisdictions = cursor.fetchone()[0] or 0
+
+            # School districts (same table, jurisdiction_type='school_district').
+            sd_where = "jurisdiction_type = 'school_district'"
+            sd_params: list = []
+            if state_code:
+                sd_where += " AND state_code = %s"
+                sd_params.append(state_code)
+            cursor.execute(
+                f"SELECT count(*) FROM public.jurisdictions WHERE {sd_where}", sd_params
+            )
+            school_districts = cursor.fetchone()[0] or 0
+
+            # --- Nonprofits (public.mdm_organization_nonprofit) ---
+            cursor.execute("SELECT count(*) FROM public.mdm_organization_nonprofit")
+            nonprofits = cursor.fetchone()[0] or 0
+
+            # --- Events / meetings (public.event) ---
+            ev_where = "TRUE"
+            ev_params: list = []
+            if state_code:
+                ev_where = "state_code = %s"
+                ev_params.append(state_code)
+            cursor.execute(
+                f"SELECT count(*) FROM public.event WHERE {ev_where}", ev_params
+            )
+            meetings = cursor.fetchone()[0] or 0
+
+            # --- Contacts (contact_official) ---
+            where_clauses = []
+            params: list = []
+            if state:
+                where_clauses.append("state_code = %s")
+                params.append(state.upper() if len(state) == 2 else state)
+            if city:
+                where_clauses.append("jurisdiction ILIKE %s")
+                params.append(f"%{city}%")
+            where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
+            cursor.execute(
+                f"SELECT count(*) FROM contact_official WHERE {where_sql}", params
+            )
+            row = cursor.fetchone()
+            contacts = row[0] if row else 0
+
+            # --- Causes (public.tag) ---
+            cursor.execute("SELECT count(*) FROM public.tag")
+            causes = cursor.fetchone()[0] or 0
     except Exception as e:
-        logger.error(f"Error counting causes from public.tag: {e}")
-        causes = 0
+        logger.error(f"Error counting stats from public schema: {e}")
 
     # Count states with data
     states_with_data = len(list(Path('data/gold/states').glob('*/')))
@@ -349,7 +360,7 @@ def calculate_stats(state: Optional[str] = None,
         'causes_display': f'{causes}',
         'states_with_data': states_with_data,
         'domains': domains,
-        'last_updated': datetime.now().isoformat(),
+        'last_updated': datetime.now(timezone.utc).isoformat(),
         
         # Calculated metrics (use N/A for unavailable data)
         'budget_tracked': 'N/A',
@@ -361,54 +372,54 @@ def calculate_stats(state: Optional[str] = None,
     }
 
 
-def get_cached_stats(state: Optional[str] = None, 
-                    county: Optional[str] = None, 
-                    city: Optional[str] = None) -> Dict[str, Any]:
-    """Get stats with multi-level caching"""
-    global STATS_CACHE
-    
-    # Build cache key based on geographic level
+def _build_cache_key(
+    state: Optional[str] = None,
+    county: Optional[str] = None,
+    city: Optional[str] = None,
+) -> str:
     if city and state:
-        # City level (county is optional)
         if county:
-            cache_key = f"city:{state}:{county}:{city}"
-        else:
-            cache_key = f"city:{state}:{city}"
-    elif county and state:
-        cache_key = f"county:{state}:{county}"
-    elif state:
-        cache_key = f"state:{state}"
-    else:
-        cache_key = "national"
-    
-    now = datetime.now()
-    
-    # Check if cached stats exist and are still valid
-    if cache_key in STATS_CACHE:
-        cached_entry = STATS_CACHE[cache_key]
-        cache_timestamp = cached_entry.get('_cache_timestamp')
-        
-        if cache_timestamp and (now - cache_timestamp) < CACHE_DURATION:
-            # Return cached stats (remove internal timestamp before returning)
-            stats = cached_entry.copy()
-            stats.pop('_cache_timestamp', None)
-            return stats
-    
-    # Calculate fresh stats
+            return f"city:{state}:{county}:{city}"
+        return f"city:{state}:{city}"
+    if county and state:
+        return f"county:{state}:{county}"
+    if state:
+        return f"state:{state}"
+    return "national"
+
+
+def get_cached_stats(
+    state: Optional[str] = None,
+    county: Optional[str] = None,
+    city: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Get stats with thread-safe, bounded, monotonic-TTL caching."""
+    cache_key = _build_cache_key(state=state, county=county, city=city)
+    now_mono = time.monotonic()
+
+    with _cache_lock:
+        cached_entry = STATS_CACHE.get(cache_key)
+        if cached_entry is not None:
+            expires_at = cached_entry.get("_expires_at", 0.0)
+            if now_mono < expires_at:
+                STATS_CACHE.move_to_end(cache_key)
+                stats = cached_entry.copy()
+                stats.pop("_expires_at", None)
+                return stats
+            del STATS_CACHE[cache_key]
+
     try:
-        # Use database version for faster queries
         stats = calculate_stats_from_db(state=state, county=county, city=city)
-        
-        # Add to cache with timestamp
         cache_entry = stats.copy()
-        cache_entry['_cache_timestamp'] = now
-        STATS_CACHE[cache_key] = cache_entry
-        
+        cache_entry["_expires_at"] = time.monotonic() + _CACHE_TTL_S
+        with _cache_lock:
+            STATS_CACHE[cache_key] = cache_entry
+            STATS_CACHE.move_to_end(cache_key)
+            while len(STATS_CACHE) > _MAX_CACHE_ENTRIES:
+                STATS_CACHE.popitem(last=False)
         return stats
     except Exception as e:
-        print(f"Error calculating stats for {cache_key}: {e}")
-        
-        # Return fallback stats if calculation fails (use real numbers only)
+        logger.error(f"Error calculating stats for {cache_key}: {e}")
         return {
             'level': 'national' if not state else ('state' if not county else ('county' if not city else 'city')),
             'location': state or 'United States',
@@ -425,9 +436,48 @@ def get_cached_stats(state: Optional[str] = None,
             'policy_decisions': 'N/A',
             'states_with_data': 5,
             'states_total': 5,
-            'last_updated': now.isoformat(),
-            'error': str(e)
+            'last_updated': datetime.now(timezone.utc).isoformat(),
+            'error': 'Stats calculation failed',
         }
+
+
+def _fetch_state_breakdown() -> Dict[str, Dict[str, int]]:
+    """Fetch per-state meeting and nonprofit-officer counts using a single connection."""
+    states: Dict[str, Dict[str, int]] = {}
+    try:
+        with _db_connection() as conn, conn.cursor() as cursor:
+            cursor.execute(
+                "SELECT state_code, count(*) FROM public.event "
+                "WHERE state_code IS NOT NULL GROUP BY state_code"
+            )
+            for sc, cnt in cursor.fetchall():
+                states.setdefault(sc, {})['meetings'] = cnt
+
+            cursor.execute(
+                "SELECT state_code, count(*) FROM mdm_bridge_person_organization "
+                "WHERE state_code IS NOT NULL GROUP BY state_code"
+            )
+            for sc, cnt in cursor.fetchall():
+                states.setdefault(sc, {})['contacts_nonprofit_officers'] = cnt
+    except Exception as e:
+        logger.error(f"Error building per-state breakdown from public schema: {e}")
+    return states
+
+
+def _evict_state_cache(state: Optional[str]) -> str:
+    with _cache_lock:
+        if state:
+            keys_to_remove = [
+                k for k in STATS_CACHE.keys()
+                if k == f"state:{state}"
+                or k.startswith(f"county:{state}:")
+                or k.startswith(f"city:{state}:")
+            ]
+            for key in keys_to_remove:
+                STATS_CACHE.pop(key, None)
+            return f"Statistics cache refreshed for {state}"
+        STATS_CACHE.clear()
+        return "All statistics cache refreshed"
 
 
 @router.get("/stats")
@@ -437,84 +487,31 @@ async def get_stats(
     city: Optional[str] = Query(None, description="City name (e.g., 'Boston')")
 ):
     """
-    Get platform statistics from real data with optional geographic filtering
-    
-    **Examples:**
-    - `/api/stats` - National statistics
-    - `/api/stats?state=MA` - Massachusetts statistics  
-    - `/api/stats?state=MA&county=Suffolk` - Suffolk County, MA statistics
-    - `/api/stats?state=MA&county=Suffolk&city=Boston` - Boston, MA statistics
-    
-    **Returns:** Cached metrics calculated from parquet files:
-    - Jurisdictions tracked (cities, counties, townships, school districts)
-    - Nonprofits monitored 
-    - Meetings analyzed
-    - Officials and contacts tracked
-    - Causes and NTEE codes
-    
+    Get platform statistics from real data with optional geographic filtering.
+
     **Cache duration:** 1 hour per geographic level
     """
     try:
-        stats = get_cached_stats(state=state, county=county, city=city)
+        stats = await asyncio.to_thread(get_cached_stats, state=state, county=county, city=city)
         return {
             'success': True,
             'data': stats
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error fetching stats: {str(e)}")
+        logger.error(f"Error fetching stats: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch statistics") from e
 
 
 @router.get("/stats/detailed")
 async def get_detailed_stats(
     state: Optional[str] = Query(None, description="Two-letter state code (e.g., 'MA')")
 ):
-    """
-    Get detailed statistics including breakdowns by state
-    
-    Returns:
-    - Overall totals
-    - Per-state breakdowns (if no state specified)
-    - Data quality metrics
-    """
+    """Get detailed statistics including breakdowns by state."""
     try:
-        stats = get_cached_stats(state=state)
-        
-        # Add state-by-state breakdown (only for national view).
-        # Served from the Postgres `public` schema via single grouped queries
-        # (NOT per-state parquet dirs) per CLAUDE.md.
+        stats = await asyncio.to_thread(get_cached_stats, state=state)
+
         if not state:
-            states: Dict[str, Dict[str, int]] = {}
-            try:
-                conn = psycopg2.connect(LOCAL_DB_URL)
-                cursor = conn.cursor()
-
-                # meetings -> public.event grouped by state_code
-                cursor.execute(
-                    "SELECT state_code, count(*) FROM public.event "
-                    "WHERE state_code IS NOT NULL GROUP BY state_code"
-                )
-                for sc, cnt in cursor.fetchall():
-                    states.setdefault(sc, {})['meetings'] = cnt
-
-                # contacts_nonprofit_officers -> mdm_bridge_person_organization
-                # (Form-990 officers) grouped by state_code.
-                cursor.execute(
-                    "SELECT state_code, count(*) FROM mdm_bridge_person_organization "
-                    "WHERE state_code IS NOT NULL GROUP BY state_code"
-                )
-                for sc, cnt in cursor.fetchall():
-                    states.setdefault(sc, {})['contacts_nonprofit_officers'] = cnt
-
-                cursor.close()
-                conn.close()
-            except Exception as e:
-                logger.error(f"Error building per-state breakdown from public schema: {e}")
-
-            # nonprofits_organizations per-state is intentionally omitted:
-            # public.mdm_organization_nonprofit has no state_code and no usable
-            # org->location join (mdm_bridge_org_address does not link to it).
-            # TODO: state-filtered nonprofit count needs org->location join.
-
+            states = await asyncio.to_thread(_fetch_state_breakdown)
             return {
                 'success': True,
                 'data': {
@@ -522,46 +519,28 @@ async def get_detailed_stats(
                     'state_breakdown': states
                 }
             }
-        else:
-            return {
-                'success': True,
-                'data': stats
-            }
+        return {
+            'success': True,
+            'data': stats
+        }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error fetching detailed stats: {str(e)}")
+        logger.error(f"Error fetching detailed stats: {e}")
+        raise HTTPException(status_code=500, detail="Failed to fetch detailed statistics") from e
 
 
 @router.post("/stats/refresh")
 async def refresh_stats(
     state: Optional[str] = Query(None, description="State to refresh (or all if not specified)")
 ):
-    """
-    Force refresh of statistics cache
-    
-    Useful after data updates or imports.
-    Can refresh a specific state or all levels.
-    """
-    global STATS_CACHE
-    
+    """Force refresh of statistics cache for a specific state or all levels."""
     try:
-        if state:
-            # Clear cache for specific state and its derivatives
-            keys_to_remove = [k for k in STATS_CACHE.keys() if k.startswith(f'state:{state}') or k.startswith(f'county:{state}') or k.startswith(f'city:{state}')]
-            for key in keys_to_remove:
-                STATS_CACHE.pop(key, None)
-            message = f'Statistics cache refreshed for {state}'
-        else:
-            # Clear all cache
-            STATS_CACHE = {}
-            message = 'All statistics cache refreshed'
-        
-        # Recalculate to warm cache
-        stats = get_cached_stats(state=state)
-        
+        message = _evict_state_cache(state)
+        stats = await asyncio.to_thread(get_cached_stats, state=state)
         return {
             'success': True,
             'message': message,
             'data': stats
         }
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Error refreshing stats: {str(e)}")
+        logger.error(f"Error refreshing stats: {e}")
+        raise HTTPException(status_code=500, detail="Failed to refresh statistics") from e
