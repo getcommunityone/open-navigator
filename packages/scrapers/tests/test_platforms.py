@@ -19,7 +19,7 @@ import pytest
 
 from scrapers.platforms import granicus, legistar
 from scrapers.platforms.discover import Candidate, candidate_slugs, legistar_client_from_url, probe_legistar, survey_targets
-from scrapers.platforms.http import Blocked, PoliteClient, RobotsDisallowed
+from scrapers.platforms.http import Blocked, PlatformFetchError, PoliteClient, RobotsDisallowed
 from scrapers.platforms.model import CaptionCue, MeetingCaption, PlatformMeeting, PortalResult
 from scrapers.platforms.store import _upsert_sql, caption_row, meeting_row, portal_row
 from scrapers.discovery.survey_meeting_sources import Government
@@ -92,6 +92,44 @@ def test_robots_5xx_means_disallow():
             return await http.allowed("https://x.example/page")
 
     assert run(go()) is False
+
+
+def test_robots_timeout_is_an_error_not_robots_disallowed():
+    """#1503: a robots.txt that times out says nothing about what the host allows."""
+    paths = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        paths.append(req.url.path)
+        if req.url.path == "/robots.txt":
+            raise httpx.ReadTimeout("timed out", request=req)
+        return httpx.Response(200, text="<html></html>")
+
+    async def go():
+        async with polite(handler) as http:
+            from scrapers.platforms.public_portals import read_portal
+
+            return await read_portal(
+                http, platform="iqm2", url="https://x.iqm2.com/Citizens/Calendar.aspx"
+            )
+
+    res = run(go())
+    assert res.status == "error" and not res.meetings
+    assert "robots.txt" in res.detail
+    assert paths == ["/robots.txt"]
+
+
+def test_robots_timeout_raises_a_fetch_error_that_is_not_robots_disallowed():
+    def handler(req: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectTimeout("timed out", request=req)
+
+    async def go():
+        async with polite(handler) as http:
+            await http.get("https://x.example/page")
+
+    with pytest.raises(PlatformFetchError) as info:
+        run(go())
+    assert not isinstance(info.value, RobotsDisallowed)
+    assert info.value.status == "error"
 
 
 def test_403_is_reported_as_blocked_not_retried_around():

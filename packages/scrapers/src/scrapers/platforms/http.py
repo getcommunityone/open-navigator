@@ -4,8 +4,11 @@ Every request the Granicus and Legistar readers make goes through :class:`Polite
 
 - **A descriptive User-Agent** naming the project, with no personal details.
 - **robots.txt is honoured.** Each host's robots.txt is read once (RFC 9309: a 4xx
-  means no rules, a 5xx or an unreachable host means "assume everything is
-  disallowed"). A disallowed URL raises :class:`RobotsDisallowed` before any request.
+  means no rules, a 5xx means "assume everything is disallowed"). A disallowed URL
+  raises :class:`RobotsDisallowed` before any request. A robots.txt that cannot be
+  fetched at all (timeout, connection error) tells us nothing about the host's rules:
+  it raises :class:`RobotsUnreachable` (status ``error``), never ``robots_disallowed``
+  (#1503); nothing is fetched from that host.
   A public-meeting vendor that lets in only named search engines is the exception
   in ``AGENTS.md``: the government's archive is fetched as ``open-navigator`` when
   Googlebot, Slurp or msnbot may fetch that URL. A path those agents may not fetch
@@ -79,6 +82,12 @@ class RobotsDisallowed(PlatformFetchError):
     status = "robots_disallowed"
 
 
+class RobotsUnreachable(PlatformFetchError):
+    """robots.txt could not be fetched (timeout, connection error). Not a disallow (#1503)."""
+
+    status = "error"
+
+
 class Blocked(PlatformFetchError):
     """The host answered with bot protection (403/429 or a challenge page)."""
 
@@ -117,6 +126,7 @@ class PoliteClient:
         self.min_interval_s = min_interval_s
         self.use_vpn_bypass = use_vpn_bypass
         self._robots: dict[str, Optional[RobotFileParser]] = {}
+        self._robots_errors: dict[str, str] = {}
         self._robots_locks: dict[str, asyncio.Lock] = {}
         self._host_locks: dict[str, asyncio.Lock] = {}
         self._last_request: dict[str, float] = {}
@@ -166,6 +176,8 @@ class PoliteClient:
         async with lock:
             if origin not in self._robots:
                 self._robots[origin] = await self._load_robots(origin)
+        if origin in self._robots_errors:
+            raise RobotsUnreachable(f"robots.txt unreachable at {origin}: {self._robots_errors[origin]}")
         parser = self._robots[origin]
         assert parser is not None
         return parser
@@ -177,7 +189,8 @@ class PoliteClient:
         try:
             resp = await self._raw_get(robots_url)
         except httpx.HTTPError as exc:
-            logger.info("robots.txt unreachable at {} ({!r}); treating the host as disallowed", origin, exc)
+            logger.info("robots.txt unreachable at {} ({!r}); recording an error, not a disallow", origin, exc)
+            self._robots_errors[origin] = repr(exc)
             parser.disallow_all = True
             return parser
         if resp.status_code >= 500:
