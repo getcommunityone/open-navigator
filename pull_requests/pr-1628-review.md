@@ -4,68 +4,74 @@ branch: feat/1623-data-source-refresh
 title: "feat(batch-jobs): refresh public data sources from the batch-jobs page"
 author: jcbowyer
 reviewed_at: 2026-12-03
-reviewer: github-actions
+reviewer: claude (per-task reviewers + whole-branch reviewer subagents, coordinator verification); supersedes the automated #648 pass
 head_sha: 27bc7efa46a1f5b8880c57e49a843ff5a7295eaa
-verdict: request-changes
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(batch-jobs): refresh public data sources from the batch-jobs page
 
 ## Summary
-
-Automated review (#648) for PR #1628 on `feat/1623-data-source-refresh`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a "Data sources" panel to `/admin/batch-jobs` that previews and launches a re-download + reload of public sources
+(TPC, LocalView, OpenStates bills, OpenStates officials). A YAML registry describes sources; pure gate functions refuse
+billed sources, launches without `SOURCES_ALLOW_LAUNCH`, low Windows C: space, non-local warehouse DSNs and concurrent
+runs; a runner executes download then load with atomic status files; the API lists live local bronze row counts and
+launches detached jobs; a new LocalView Dataverse downloader verifies sizes. Every task passed a spec + quality review,
+the whole branch passed a final review, and its three Important findings were fixed and re-reviewed clean. CI is green.
+Approve with nits.
 
 ## Scope of Change
-
-- `api/batch_jobs/source_refresh.py`
-- `api/main.py`
-- `api/routes/batch_job_sources.py`
-- `packages/ingestion/src/ingestion/localview/download.py`
-- `packages/ingestion/src/ingestion/sources/__init__.py`
-- `packages/ingestion/src/ingestion/sources/registry.py`
-- `packages/ingestion/src/ingestion/sources/registry.yaml`
-- `packages/ingestion/src/ingestion/sources/run_refresh.py`
-- `packages/ingestion/tests/test_localview_download.py`
-- `packages/ingestion/tests/test_run_refresh.py`
-- `packages/ingestion/tests/test_source_registry.py`
-- `tests/test_batch_job_sources_1623.py`
-- `tests/test_source_refresh_gates_1623.py`
-- `web_app/src/api/batchJobs.ts`
-- `web_app/src/components/batch/DataSourcesPanel.tsx`
-- `web_app/src/components/batch/dataSourcesLogic.test.ts`
-- `web_app/src/components/batch/dataSourcesLogic.ts`
-- `web_app/src/pages/BatchJobStatusPage.tsx`
-- `web_docs/docs/development/data-source-refresh-plan.md`
-- `web_docs/docs/development/data-source-refresh.md`
+- Areas: packages/ingestion, api, web_app, web_docs
+- 13 commits, f99d2716..27bc7efa (plus this review)
 
 ## CI Status
-
-See the PR checks on `27bc7efa46a1`.
+| Check | Status |
+|---|---|
+| Frontend Build (TypeScript + Vite) | ✅ |
+| Backend Tests (Python) | ✅ |
+| Documentation Build (Docusaurus) | ✅ |
+| API Types (OpenAPI -> TypeScript) | ✅ |
+| PR conventions | ✅ |
+| Docker Build Test | skipped (no Docker changes) |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: **findings**
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- (blocked on scan findings below)
+- **Secrets:** clean. The automated pass flagged `postgresql://…:…@` patterns; all 10 are test fixtures with the
+  placeholder credentials `u:p` (`localhost`, fake `ep-x.neon.tech`, a deliberately malformed URL). The real warehouse
+  password does not occur anywhere in the diff (searched: 0 matches). False positive.
+- **Fabricated data:** clean. Unknown counts are `null` and render as `—`; no estimated numbers.
+- **Personal data / privacy:** clean. Public datasets only; the downloader identifies as `open-navigator` and stops on
+  HTTP errors (`raise_for_status`).
+- **Destructive changes:** none. Refreshes never run dbt, never touch gold, and launches are off by default.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
-- Possible secret or credential pattern matched: `(?i)postgres(ql)?://[^:\s]+:[^@\s]+@…`
+None.
 
 ### 🟡 Should fix (Important)
+None open. Fixed during review: stale/zombie "running" status blocking launches (Task 4, 2 rounds); unverified
+download sizes (Task 5); row counts read via the Neon-preferring resolver, crashed runs hidden, OpenStates officials
+never refreshed (final review).
 
-None from automated heuristics.
+### 🔵 Nits (deferred)
+- No delay between LocalView files / no explicit 429 backoff (few large files; `raise_for_status` stops).
+- `refreshDataSource` parses JSON before checking `r.ok`; non-JSON error bodies show a SyntaxError.
+- Panel does not show a query error; multi-table counts unlabeled on touch devices.
+- Registry loader raises non-`ValueError` on malformed YAML shapes; `registry.yaml` relies on editable installs (same
+  as `everyorg/causes.yaml`).
+- Small read-then-replace window in the post-launch pid rewrite (self-heals on the child's next write).
+- First live LocalView `--dry-run` should confirm Dataverse returns `originalFileSize`.
 
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | ✅ | #1623 (four parts); branch `feat/1623-…`; `Closes #1623`; follow-up #1624 |
+| Conventional Commits | ✅ | co-author trailers present |
+| No fabricated data | ✅ | |
+| New Python in `packages/` | ✅ | nothing in `scripts/`; CLIs are `python -m` |
+| dbt for transformations | ✅ | no SQL transformation logic; refresh never runs dbt |
+| Docs | ✅ | design, plan, how-to-add, operating notes |
+| Telemetry and logging | ✅ | loguru in packages |
+| Tests | ✅ | 60 Python + 4 vitest; none touch DB/network/subprocess or set `TEST_PG_DSN` |
 
 ## Verdict
-
-**request-changes**
+**approve-with-nits.** Nothing blocking; the nits above can follow.
