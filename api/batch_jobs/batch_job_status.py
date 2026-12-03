@@ -1554,6 +1554,9 @@ def _cli_finish(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    from core_lib.redact import install_log_redaction
+
+    install_log_redaction()  # no credential in any log line of this run (#882)
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 

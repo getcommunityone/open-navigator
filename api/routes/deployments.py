@@ -32,6 +32,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth import require_admin
+from core_lib.redact import redact_secrets
 
 # Every deployment endpoint (list/status/log/launch/stop) is admin-only. Unlike
 # batch_jobs there is no SSE endpoint here, so gating the whole router is safe —
@@ -588,7 +589,7 @@ async def deployment_log(
             if size > 262144:
                 fh.seek(-262144, 2)
             data = fh.read()
-        tail = data.decode("utf-8", "replace").splitlines()[-lines:]
+        tail = [redact_secrets(ln) for ln in data.decode("utf-8", "replace").splitlines()[-lines:]]  # #882
     except Exception:
         tail = []
     return DeploymentLogResponse(

@@ -484,6 +484,9 @@ def discover_one_state(
 
 @exit_if_vpn_off
 def main() -> int:
+    from core_lib.redact import install_log_redaction
+
+    install_log_redaction()  # no credential in any log line of this run (#882)
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--state", default="GA", help="Two-letter state code (default: GA)")
     p.add_argument(
