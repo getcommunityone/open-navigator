@@ -1,0 +1,106 @@
+"""#1623: /api/batch-jobs/sources lists sources and refuses unsafe refreshes. No DB, no subprocess, no network."""
+from __future__ import annotations
+
+import asyncio
+import importlib.util
+import sys
+import types
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("fastapi")
+httpx = pytest.importorskip("httpx")
+from fastapi import FastAPI  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[1]
+LOCAL = "postgresql://u:p@localhost:5433/open_navigator"
+
+
+class Client:
+    __test__ = False
+
+    def __init__(self, app):
+        self.app = app
+
+    def req(self, m, url, **kw):
+        async def go():
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=self.app), base_url="http://t") as c:
+                return await c.request(m, url, **kw)
+        return asyncio.run(go())
+
+
+@pytest.fixture()
+def env(monkeypatch, tmp_path):
+    auth = types.ModuleType("api.auth")
+    auth.require_admin = lambda: None
+    monkeypatch.setitem(sys.modules, "api.auth", auth)
+    spec = importlib.util.spec_from_file_location("sources_under_test", ROOT / "api" / "routes" / "batch_job_sources.py")
+    m = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, m)
+    spec.loader.exec_module(m)
+    launched = []
+    monkeypatch.setattr(m, "_status_dir", lambda: tmp_path)
+    monkeypatch.setattr(m, "_row_counts", lambda tables: {t: (None if "localview" in t else 7) for t in tables})
+    monkeypatch.setattr(m.sr, "windows_free_gb", lambda path="/mnt/c": 100.0)
+    monkeypatch.setattr(m.subprocess, "Popen", lambda argv, **kw: launched.append((argv, kw)) or types.SimpleNamespace(pid=1))
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", LOCAL)
+    monkeypatch.setenv("SOURCES_ALLOW_LAUNCH", "1")
+    app = FastAPI()
+    app.include_router(m.router, prefix="/api")
+    return m, Client(app), launched
+
+
+def test_list_reports_real_counts_and_null_for_missing(env):
+    _, c, _ = env
+    r = c.req("GET", "/api/batch-jobs/sources")
+    assert r.status_code == 200
+    body = r.json()
+    by = {s["key"]: s for s in body["sources"]}
+    assert by["tpc"]["rows"] == {"bronze_jurisdiction_tpc": 7}
+    assert by["localview"]["rows"] == {"bronze_events_localview": None}
+    assert body["launch_enabled"] is True and body["disk_free_gb"] == 100.0
+
+
+def test_dry_run_returns_commands_and_launches_nothing(env):
+    _, c, launched = env
+    r = c.req("POST", "/api/batch-jobs/sources/localview/refresh?dry_run=true")
+    assert r.status_code == 200
+    assert r.json()["started"] is False
+    assert [cmd[1:] for cmd in r.json()["commands"]] == [["-m", "ingestion.localview.download"], ["-m", "ingestion.localview.events"]]
+    assert launched == []
+
+
+def test_real_launch_is_detached_with_local_env(env):
+    _, c, launched = env
+    r = c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false")
+    assert r.status_code == 200 and r.json()["started"] is True
+    argv, kw = launched[0]
+    assert argv[1:3] == ["-m", "ingestion.sources.run_refresh"] and "--key" in argv and "tpc" in argv
+    assert kw["start_new_session"] is True
+    assert kw["env"]["NEON_DATABASE_URL"] == LOCAL and kw["env"]["DATABASE_URL"] == LOCAL
+
+
+@pytest.mark.parametrize("setup,needle", [
+    (lambda m, mp: mp.delenv("SOURCES_ALLOW_LAUNCH"), "SOURCES_ALLOW_LAUNCH"),
+    (lambda m, mp: mp.setattr(m.sr, "windows_free_gb", lambda path="/mnt/c": 5.0), "free on C:"),
+    (lambda m, mp: mp.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://u:p@ep.neon.tech/db"), "local warehouse"),
+])
+def test_refused_launches_return_409(env, monkeypatch, setup, needle):
+    m, c, launched = env
+    setup(m, monkeypatch)
+    r = c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false")
+    assert r.status_code == 409 and needle in r.json()["detail"]
+    assert launched == []
+
+
+def test_second_launch_while_running_is_refused(env):
+    m, c, launched = env
+    assert c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false").status_code == 200
+    r = c.req("POST", "/api/batch-jobs/sources/localview/refresh?dry_run=false")
+    assert r.status_code == 409 and "already running" in r.json()["detail"]
+
+
+def test_unknown_source_is_404(env):
+    _, c, _ = env
+    assert c.req("POST", "/api/batch-jobs/sources/nope/refresh?dry_run=true").status_code == 404
