@@ -652,7 +652,7 @@ export type DataSourceRow = {
   blocked_reason: string | null
 }
 export type DataSourcesPayload = { sources: DataSourceRow[]; disk_free_gb: number | null; launch_enabled: boolean }
-export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean; refused_reason: string | null }
+export type RefreshResult = { job_id: string | null; dry_run: boolean; commands: string[][]; started: boolean }
 
 export function fetchDataSources(): Promise<DataSourcesPayload> {
   return getJson<DataSourcesPayload>('/api/batch-jobs/sources', new URLSearchParams())

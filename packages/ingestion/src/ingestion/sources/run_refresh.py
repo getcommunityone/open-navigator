@@ -41,18 +41,25 @@ def run(cmds, *, job_id, key, status_dir: Path, dry_run: bool, runner=subprocess
         st["finished_at"] = _now()
         _write(status_dir, st)
         return st
-    with log.open("ab") as fh:
-        for i, cmd in enumerate(cmds):
-            st["step"] = i
-            _write(status_dir, st)
-            logger.info("{} step {}: {}", job_id, i, " ".join(cmd))
-            rc = runner(cmd, stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
-            st["exit_code"] = rc
-            if rc != 0:
-                st["state"] = "failed"
-                break
-        else:
-            st["state"] = "ok"
+    try:
+        with log.open("ab") as fh:
+            for i, cmd in enumerate(cmds):
+                st["step"] = i
+                _write(status_dir, st)
+                logger.info("{} step {}: {}", job_id, i, " ".join(cmd))
+                rc = runner(cmd, stdout=fh, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL).returncode
+                st["exit_code"] = rc
+                if rc != 0:
+                    st["state"] = "failed"
+                    break
+            else:
+                st["state"] = "ok"
+    except Exception as exc:  # noqa: BLE001 - record the failure, then surface it
+        st["state"] = "failed"
+        st["error"] = f"{type(exc).__name__}: {exc}"
+        st["finished_at"] = _now()
+        _write(status_dir, st)
+        raise
     st["finished_at"] = _now()
     _write(status_dir, st)
     return st

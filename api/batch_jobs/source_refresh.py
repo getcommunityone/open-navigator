@@ -36,7 +36,13 @@ def windows_free_gb(path: str = "/mnt/c") -> Optional[float]:
 
 def local_dsn(env: Mapping[str, str]) -> Optional[str]:
     dsn = (env.get("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-    return dsn if dsn and urlparse(dsn).hostname in _LOCAL_HOSTS else None
+    if not dsn:
+        return None
+    try:
+        host = urlparse(dsn).hostname
+    except ValueError:
+        return None
+    return dsn if host in _LOCAL_HOSTS else None
 
 
 def blocked_reason(src: Source, *, enabled: bool, free_gb: Optional[float], running_key: Optional[str],

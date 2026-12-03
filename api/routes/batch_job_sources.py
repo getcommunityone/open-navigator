@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, List, Optional
@@ -53,7 +54,6 @@ class RefreshResponse(BaseModel):
     dry_run: bool
     commands: List[List[str]]
     started: bool = False
-    refused_reason: Optional[str] = None
 
 
 def _status_dir() -> Path:
@@ -62,11 +62,14 @@ def _status_dir() -> Path:
 
 def _row_counts(tables: List[str]) -> Dict[str, Optional[int]]:
     """Live count(*) per bronze table; None when the table is missing or the warehouse is unreachable."""
-    from api.batch_jobs.batch_job_db import get_db_connection
+    import psycopg2
 
     out: Dict[str, Optional[int]] = {t: None for t in tables}
+    dsn = sr.local_dsn(os.environ)  # never the Neon-preferring resolver: counts must describe the local warehouse
+    if dsn is None:
+        return out
     try:
-        with get_db_connection() as conn, conn.cursor() as cur:
+        with closing(psycopg2.connect(dsn, connect_timeout=3)) as conn, conn.cursor() as cur:
             for t in tables:
                 cur.execute("SELECT to_regclass(%s)", [f"bronze.{t}"])
                 if cur.fetchone()[0] is None:
@@ -136,11 +139,15 @@ def list_sources() -> SourcesResponse:
     rows = []
     for s in reg.values():
         st = _latest(s.key) or {}
+        running_now = _is_running(st)
+        state = st.get("state")
+        if state == "running" and not running_now:
+            state = "interrupted"  # the process died without writing a final state
         rows.append(SourceRow(
             key=s.key, label=s.label, cost_class=s.cost_class, docs_url=s.docs_url,
             bronze_tables=list(s.bronze_tables), rows=_row_counts(list(s.bronze_tables)),
-            last_refresh_at=st.get("finished_at"), last_state=st.get("state"),
-            running=_is_running(st),
+            last_refresh_at=st.get("finished_at") or st.get("started_at"), last_state=state,
+            running=running_now,
             blocked_reason=sr.blocked_reason(s, enabled=enabled, free_gb=free, running_key=running, dsn=dsn),
         ))
     return SourcesResponse(sources=rows, disk_free_gb=None if free is None else round(free, 1), launch_enabled=enabled)

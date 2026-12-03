@@ -190,3 +190,39 @@ def test_pid_rewrite_does_not_clobber_child_final_state(env, monkeypatch, tmp_pa
     monkeypatch.setattr(m.subprocess, "Popen", popen)
     assert c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false").status_code == 200
     assert json.loads(next(tmp_path.glob("src_tpc_*.json")).read_text()) == {"key": "tpc", "state": "ok"}
+
+
+def test_row_counts_never_connect_when_dsn_is_remote(monkeypatch):
+    psycopg2 = pytest.importorskip("psycopg2")
+    spec = importlib.util.spec_from_file_location("sources_rc", ROOT / "api" / "routes" / "batch_job_sources.py")
+    auth = types.ModuleType("api.auth")
+    auth.require_admin = lambda: None
+    monkeypatch.setitem(sys.modules, "api.auth", auth)
+    m = importlib.util.module_from_spec(spec)
+    monkeypatch.setitem(sys.modules, spec.name, m)
+    spec.loader.exec_module(m)
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://u:p@ep-x.neon.tech/db")
+
+    def boom(*a, **k):
+        raise AssertionError("must not connect")
+    monkeypatch.setattr(psycopg2, "connect", boom)
+    assert m._row_counts(["a", "b"]) == {"a": None, "b": None}
+
+
+def test_running_file_with_dead_pid_reports_interrupted(env, monkeypatch, tmp_path):
+    import json
+    m, c, _ = env
+    (tmp_path / "src_tpc_20260101_000000.json").write_text(
+        json.dumps({"key": "tpc", "state": "running", "pid": 999999, "started_at": "2026-01-01T00:00:00+00:00"}))
+
+    def dead(pid, sig):
+        raise ProcessLookupError
+    monkeypatch.setattr(m.os, "kill", dead)
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["tpc"]["last_state"] == "interrupted" and by["tpc"]["running"] is False
+    assert by["tpc"]["last_refresh_at"] == "2026-01-01T00:00:00+00:00"
+
+
+def test_router_requires_admin(env):
+    m, _, _ = env
+    assert any(d.dependency is m.require_admin for d in m.router.dependencies)

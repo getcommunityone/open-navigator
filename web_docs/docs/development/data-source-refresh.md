@@ -43,7 +43,7 @@ Initial entries:
 
 - **TPC:** `ingestion.tpc.finance --fetch` (downloads the public bundle, then loads).
 - **LocalView:** new `ingestion.localview.download`, then `ingestion.localview.events`.
-- **OpenStates (load only):** `ingestion.openstates.bills` and `ingestion.openstates.officials`, read from the local
+- **OpenStates bills (`openstates`) and OpenStates officials (`openstates_officials`), load only:** `ingestion.openstates.bills` and `ingestion.openstates.officials`, read from the local
   `openstates` Postgres database (`OPENSTATES_DATABASE_URL`). Refreshing that database itself means restoring a monthly
   dump (`ingestion.openstates.download --postgres`), which overwrites it; that is out of scope here and tracked as a
   follow-up issue.
@@ -72,7 +72,7 @@ API; nothing is estimated.
 
 ## Safety rules (enforced on the server, not the page)
 
-A launch is refused (HTTP 409, `refused_reason`) when any of these holds:
+A launch is refused (HTTP 409, the reason in `detail`) when any of these holds:
 
 1. `cost_class` is `billed`.
 2. `SOURCES_ALLOW_LAUNCH` is not on (default off).

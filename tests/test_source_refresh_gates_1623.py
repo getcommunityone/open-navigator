@@ -79,3 +79,7 @@ def test_launch_switch_defaults_off(monkeypatch):
     assert sr.launch_enabled() is False
     monkeypatch.setenv("SOURCES_ALLOW_LAUNCH", "yes")
     assert sr.launch_enabled() is True
+
+
+def test_local_dsn_malformed_url_is_none():
+    assert sr.local_dsn({"OPEN_NAVIGATOR_DATABASE_URL": "postgresql://u:p@[::1/db"}) is None

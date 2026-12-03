@@ -37,3 +37,15 @@ def test_dry_run_runs_nothing(tmp_path: Path):
     r, calls = fake_runner([0])
     st = run([["py", "-m", "a"]], job_id="j3", key="lv", status_dir=tmp_path, dry_run=True, runner=r)
     assert calls == [] and st["state"] == "dry_run" and st["commands"] == [["py", "-m", "a"]]
+
+
+def test_runner_exception_records_failed_and_reraises(tmp_path: Path):
+    import pytest
+
+    def boom(cmd, **kw):
+        raise OSError("no such interpreter")
+
+    with pytest.raises(OSError):
+        run([["py", "-m", "a"]], job_id="j4", key="lv", status_dir=tmp_path, dry_run=False, runner=boom)
+    st = json.loads((tmp_path / "j4.json").read_text())
+    assert st["state"] == "failed" and "no such interpreter" in st["error"] and st["finished_at"]

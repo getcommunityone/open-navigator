@@ -16,10 +16,18 @@
   expected_gb: 3
   docs_url: https://dataverse.harvard.edu/dataset.xhtml?persistentId=doi:10.7910/DVN/NJTBEM
 - key: openstates
-  label: OpenStates bills and officials (load from local openstates DB)
-  bronze_tables: [bronze_bills_openstates, bronze_officials_openstates]
+  label: OpenStates bills (load from local openstates DB)
+  bronze_tables: [bronze_bills_openstates]
   download_cmd: []                       # refreshing the openstates DB itself is #1624
   load_cmd: [-m, ingestion.openstates.bills]
   cost_class: free
   expected_gb: 4
+  docs_url: https://open.pluralpolicy.com/data/
+- key: openstates_officials
+  label: OpenStates officials (load from local openstates DB)
+  bronze_tables: [bronze_officials_openstates]
+  download_cmd: []
+  load_cmd: [-m, ingestion.openstates.officials]
+  cost_class: free
+  expected_gb: 1
   docs_url: https://open.pluralpolicy.com/data/
