@@ -1,7 +1,7 @@
 """#800: the failed-items grid for every stage.
 
-Pure checks always run. The SQL checks run against a real Postgres only when TEST_PG_DSN is set
-(they build a throwaway bronze.bronze_event_youtube); otherwise they are skipped.
+Pure checks always run. The SQL checks DROP and recreate the ``bronze`` schema, so they run only when TEST_PG_DSN names
+a disposable database whose name ends in 'test' (#1607); otherwise they are skipped. Never point it at a real warehouse.
 """
 
 from __future__ import annotations
@@ -60,10 +60,28 @@ def test_bad_stage_sort_or_group_is_rejected_before_sql(kw):
 DSN = os.environ.get("TEST_PG_DSN")
 
 
+def is_disposable_dsn(dsn: str | None) -> bool:
+    """True only for a DSN whose database name ends in 'test' (#1607).
+
+    The fixture below drops and recreates the whole ``bronze`` schema. Run against the live warehouse on 2026-11-30, it
+    wiped bronze; the same rule as ``packages/scrapers/tests/test_meetings_doctext.py`` now keeps it off any real database.
+    """
+    return bool(dsn) and dsn.rsplit("/", 1)[-1].split("?", 1)[0].endswith("test")
+
+
+def test_guard_refuses_a_real_warehouse():
+    assert not is_disposable_dsn(None)
+    assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator")
+    assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator?sslmode=disable")
+    assert not is_disposable_dsn("postgresql://u:p@localhost:5433/test_open_navigator")
+    assert is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator_test")
+    assert is_disposable_dsn("postgresql://u:p@localhost:5433/failure_grid_test?sslmode=disable")
+
+
 @pytest.fixture()
 def conn(monkeypatch):
-    if not DSN:
-        pytest.skip("TEST_PG_DSN not set")
+    if not is_disposable_dsn(DSN):
+        pytest.skip("needs TEST_PG_DSN naming a disposable database whose name ends in 'test' (#1607)")
     import psycopg2
 
     c = psycopg2.connect(DSN)
