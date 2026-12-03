@@ -464,7 +464,7 @@ def test_scrape_http_city_site_still_retries_on_home(monkeypatch):
     sh._DIRECT_FIRST_HOSTS.clear()
 
     async def go() -> int:
-        async with _client(lambda r: httpx.Response(403)) as client:
+        async with _client(lambda r: httpx.Response(503)) as client:
             resp = await sh.async_get_with_vpn_bypass(
                 client, "https://www.tuscaloosa.com/x"
             )
