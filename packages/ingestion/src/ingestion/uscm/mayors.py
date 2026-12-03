@@ -80,7 +80,8 @@ class MayorRow(RawRow):
     email: str | None = Field(default=None, max_length=255)
     search_term_used: str | None = Field(default=None, max_length=120)
     source_url: str | None = Field(default=None, max_length=500)
-    scraped_at: str | None = None  # passthrough (timestamptz-castable)
+    # asyncpg does not cast text to timestamptz; pydantic parses ISO strings ('...Z', '+00:00') (#1630).
+    scraped_at: datetime | None = None
     raw_json: dict[str, Any] = Field(default_factory=dict)
 
 
