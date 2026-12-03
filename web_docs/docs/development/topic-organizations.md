@@ -84,8 +84,8 @@ NTEE fields that name the work (family violence shelters, homeless services, ani
 ## Counts
 
 Organizations per topic and strongest method, local warehouse build of 27 Nov 2026 (`gold.topic_organization`,
-147,267 rows). The crime and safety topics are in the warehouse from the #1128 branch; on `main` their seed rows wait
-for those topics.
+147,267 rows). The crime and safety topics of #1128 were built from their branch; their seed rows reached `main` with
+#1493.
 
 | Topic | Total | Named in a meeting | Mission | Name | IRS category | With a side |
 |---|---:|---:|---:|---:|---:|---:|

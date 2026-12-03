@@ -399,3 +399,37 @@ div.qcard-media {
 .qcard--compact .qcard-speaker + .qcard-attrib {
   margin-top: 4px;
 }
+
+/* #1136: state bills matched to the meeting. */
+.qcard-bills {
+  margin: 10px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #e7e5e4;
+}
+.qcard-bills ul {
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.qcard-bills li,
+.qcard-bill-compact {
+  font-size: 13px;
+  line-height: 1.4;
+  color: #44403c;
+  margin: 2px 0 0;
+}
+.qcard-bill-compact {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.qcard-bills a {
+  color: #0f766e;
+  font-weight: 600;
+}
+.qcard-bill-meta {
+  display: block;
+  font-size: 12px;
+  color: #78716c;
+}

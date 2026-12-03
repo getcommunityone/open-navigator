@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicSummary } from '../api/topics'
-import { GUIDE_DECOR, TILE_DECOR, buildTiles } from './homeTopicTiles'
+import { GUIDE_DECOR, LIVE_TOPIC_DECOR, TILE_DECOR, buildTiles } from './homeTopicTiles'
 import { CAPTION_COPY } from './storyCaption'
 import { nextStoryLink } from './storyNav'
 import { deriveTopicStories, isLiveTopic, liveStories, storyRoute } from './topicStories'
@@ -87,6 +87,35 @@ describe('home tiles', () => {
     const tiles = buildTiles(CATALOG)
     expect(tiles.find((t) => t.story === 'animal-shelters')).toMatchObject({ status: 'live', title: 'Animal shelters', captionKey: 'animal-shelters' })
     expect(tiles.find((t) => t.story === 'immigration')).toBeUndefined()
+  })
+
+  it('crime and safety topics get their own blurb, sit together, and have no tile without meetings (#1128)', () => {
+    const tiles = buildTiles([
+      ...CATALOG,
+      topic(100007, 'violent-crime', 'Violent crime', 50),
+      topic(100015, 'fire-and-ems', 'Fire and EMS', 9000),
+      topic(100013, 'domestic-violence', 'Domestic violence', 0),
+    ])
+    const extraStories = tiles.filter((t) => t.key.startsWith('topic-')).map((t) => t.story)
+    // The group sorts at its busiest topic (9000), ahead of animal shelters (12), and its tiles are adjacent.
+    expect(extraStories).toEqual(['fire-and-ems', 'violent-crime', 'animal-shelters'])
+    expect(tiles.find((t) => t.story === 'violent-crime')).toMatchObject({ status: 'live', blurb: LIVE_TOPIC_DECOR['violent-crime']!.blurb })
+    expect(tiles.find((t) => t.key === 'topic-domestic-violence')).toBeUndefined()
+  })
+
+  it('community topics sit together at their busiest topic, with their own blurbs (#1131, #1132)', () => {
+    const tiles = buildTiles([
+      ...CATALOG,
+      topic(100007, 'violent-crime', 'Violent crime', 100),
+      topic(100018, 'homelessness-and-shelters', 'Homelessness and shelters', 500),
+      topic(100016, 'parks-funding', 'Parks funding', 40),
+      topic(100019, 'immigration-and-sanctuary', 'Immigration and sanctuary', 0),
+    ])
+    const extraStories = tiles.filter((t) => t.key.startsWith('topic-')).map((t) => t.story)
+    // Community ranks at 500, so homelessness, parks and animal shelters (12) come before violent crime (100).
+    expect(extraStories).toEqual(['homelessness-and-shelters', 'parks-funding', 'animal-shelters', 'violent-crime'])
+    expect(tiles.find((t) => t.story === 'animal-shelters')!.blurb).toBe(LIVE_TOPIC_DECOR['animal-shelters']!.blurb)
+    expect(tiles.find((t) => t.key === 'topic-immigration-and-sanctuary')).toBeUndefined()
   })
 
   it('the nonprofit guide links to its page; insurance stays coming soon', () => {

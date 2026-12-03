@@ -52,6 +52,29 @@ export const TILE_DECOR: TileDecor[] = [
   { key: 'fluoride', title: 'Water fluoridation', blurb: 'Whether to keep fluoride in the water, as councils and water boards weigh it.', match: slug('water-fluoridation'), caption: 'water-fluoridation' },
 ]
 
+/**
+ * Copy for curated topics that get a tile only once they have meetings (#1128, #1131, #1132). Unlike TILE_DECOR, a topic here never
+ * shows a "coming soon" tile: with no meetings it has no tile at all. Tiles that share a `group` sit together, the
+ * group placed by its busiest topic. Keyed by query slug; the tile key stays `topic-<slug>`.
+ */
+export const LIVE_TOPIC_DECOR: Record<string, { blurb: string; group?: string }> = {
+  // Crime and safety (#1128).
+  'violent-crime': { group: 'crime-and-safety', blurb: 'Homicides, assaults, robberies and crime rates, as councils and police report them.' },
+  'theft-and-break-ins': { group: 'crime-and-safety', blurb: 'Car break-ins, catalytic converters and retail theft, as councils and police report them.' },
+  'drugs-and-overdoses': { group: 'crime-and-safety', blurb: 'Fentanyl, opioid settlement money and naloxone, as councils weigh them.' },
+  'traffic-safety': { group: 'crime-and-safety', blurb: 'Speed limits, traffic calming and red-light cameras, as councils weigh them.' },
+  'police-staffing': { group: 'crime-and-safety', blurb: 'Police budgets, hiring, overtime and union contracts, as councils weigh them.' },
+  'youth-crime': { group: 'crime-and-safety', blurb: 'Juvenile justice, curfew ordinances and gang violence, as councils weigh them.' },
+  'domestic-violence': { group: 'crime-and-safety', blurb: 'Protective orders, shelters and response programs, as councils and police report them.' },
+  'school-safety': { group: 'crime-and-safety', blurb: 'School resource officers, security and lockdown drills, as boards and councils weigh them.' },
+  'fire-and-ems': { group: 'crime-and-safety', blurb: 'Ambulance service, new fire stations and EMS staffing, as councils weigh them.' },
+  // Community topics (#1131, #1132): policy and places only, never a person's status.
+  'parks-funding': { group: 'community', blurb: 'Park bonds and levies, playgrounds, splash pads and recreation centers, as councils weigh them.' },
+  'animal-shelters': { group: 'community', blurb: 'Animal control, shelter contracts and spay and neuter programs, as councils weigh them.' },
+  'homelessness-and-shelters': { group: 'community', blurb: 'Homeless shelters, encampments and warming centers, as councils weigh them.' },
+  'immigration-and-sanctuary': { group: 'community', blurb: 'Sanctuary policies, cooperation with ICE and migrant shelters, as councils debate them.' },
+}
+
 export const GUIDE_DECOR: TileDecor[] = [
   // Guides, not meeting stories (#1078, #1079). Insurance stays "coming soon" until #1079 has real data.
   { key: 'nonprofit', title: 'Starting a nonprofit', blurb: 'Every step, filing and fee to start one, with the official source for each.', caption: 'starting-a-nonprofit', guide: '/guides/starting-a-nonprofit' },
@@ -70,13 +93,25 @@ export function buildTiles(topics: TopicSummary[] | null | undefined): Tile[] {
     return { ...d, status: story ? 'live' : 'soon', story, captionKey: d.caption ?? story ?? d.key }
   })
   // Any other live curated topic gets a plain tile of its own (#1128, #1131, #1132 add them).
-  const extra = live
-    .filter((t) => !used.has(t.query_id!) && !tiles.some((x) => x.story === t.query_id))
-    .sort((a, b) => (b.meeting_count ?? 0) - (a.meeting_count ?? 0) || a.name.localeCompare(b.name))
+  const rest = live.filter((t) => !used.has(t.query_id!) && !tiles.some((x) => x.story === t.query_id))
+  const count = (t: TopicSummary) => t.meeting_count ?? 0
+  // A grouped topic sorts at its group's busiest count, so the group's tiles stay adjacent (#1128).
+  const groupOf = (t: TopicSummary) => LIVE_TOPIC_DECOR[t.query_id!]?.group
+  const groupTop = new Map<string, number>()
+  for (const t of rest) {
+    const g = groupOf(t)
+    if (g) groupTop.set(g, Math.max(groupTop.get(g) ?? 0, count(t)))
+  }
+  const rank = (t: TopicSummary) => {
+    const g = groupOf(t)
+    return g ? groupTop.get(g)! : count(t)
+  }
+  const extra = rest
+    .sort((a, b) => rank(b) - rank(a) || (groupOf(a) ?? '').localeCompare(groupOf(b) ?? '') || count(b) - count(a) || a.name.localeCompare(b.name))
     .map<Tile>((t) => ({
       key: `topic-${t.query_id}`,
       title: t.name,
-      blurb: `What local meetings said about ${t.name.toLowerCase()}, in their own words.`,
+      blurb: LIVE_TOPIC_DECOR[t.query_id!]?.blurb ?? `What local meetings said about ${t.name.toLowerCase()}, in their own words.`,
       status: 'live',
       story: t.query_id!,
       captionKey: t.query_id!,

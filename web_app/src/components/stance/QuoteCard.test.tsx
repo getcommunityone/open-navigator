@@ -117,4 +117,23 @@ describe('QuoteCard inline video (#1277, the story maps hover card)', () => {
     expect(bare).not.toContain('In the meeting')
     expect(bare).not.toContain('qcard-speaker')
   })
+  it('names related state bills only when present, with what they do and whether they agree with the title (#1136)', () => {
+    const bills = [
+      { bill_id: 'b1', identifier: 'HB 1', title: 'A test moratorium', category: 'restrict' as const, aligns_with_title: true, status: 'passed_chamber', url: 'https://example.test/hb1' },
+      { bill_id: 'b2', identifier: 'SB 2', title: null, category: 'incentive' as const, aligns_with_title: false, url: null },
+    ]
+    const html = renderToStaticMarkup(<QuoteCard place="Testville, MO" quote="q" relatedBills={bills} />)
+    expect(html).toContain('Related state bills')
+    expect(html).toContain('href="https://example.test/hb1"')
+    expect(html).toContain('HB 1: A test moratorium')
+    expect(html).toContain('Restricts · passed chamber · agrees with the title')
+    expect(html).toContain('Incentivizes · runs against the title')
+    expect(renderToStaticMarkup(<QuoteCard place="T" quote="q" relatedBills={[]} />)).not.toContain('qcard-bills')
+    expect(renderToStaticMarkup(<QuoteCard place="T" quote="q" />)).not.toContain('Related state bill')
+    // The compact map card names the closest bill as plain text: nothing to click.
+    const compact = renderToStaticMarkup(<QuoteCard compact place="T" quote="q" relatedBills={bills} />)
+    expect(compact).toContain('HB 1: A test moratorium')
+    expect(compact).toContain('1 more')
+    expect(compact).not.toContain('href="https://example.test/hb1"')
+  })
 })

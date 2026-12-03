@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { expandStateName } from '../utils/formatters'
 import MeetingPlayer from '../components/MeetingPlayer'
+import { BillsMentioned } from '../components/bills/MeetingBillLinks'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
@@ -330,6 +331,9 @@ function MeetingDetailBody() {
             </div>
           </div>
         )}
+
+        {/* State bills its records name by number (#1072) */}
+        <BillsMentioned endpoint={`/meeting/${data.event_meeting_id}/bills`} showEmpty />
 
         {data.decisions.length === 0 && data.financial_items.length === 0 && !data.video_id && (
           <div className="rounded-lg border border-dashed border-gray-200 bg-white p-8 text-center text-sm text-gray-400">

@@ -154,6 +154,18 @@ export default function SiteFooter() {
             >
               Chat & Contact
             </Link>
+            <Link
+              to="/about"
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'underline',
+                textUnderlineOffset: 3,
+              }}
+            >
+              About
+            </Link>
             {/* Impact moved here from the header (#1191): the home page's Impact section. */}
             <a
               href="/#impact"

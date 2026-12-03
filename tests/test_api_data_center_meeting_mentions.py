@@ -25,7 +25,12 @@ class _Conn:
         self, rows=None, counts=None, error: Exception | None = None, by_state=None, by_place=None,
         lean=None, lean_error: Exception | None = None,
         meetings=None, speakers=None, extras_error: Exception | None = None,
+        lean_cols=None, bills=None,
     ):
+        # #1136: the lean mart's column probe and the related-bills read are kept apart from ``calls``.
+        self.lean_cols = lean_cols or []
+        self.bills = bills or []
+        self.probes: list[tuple[str, tuple[Any, ...]]] = []
         self.meetings = meetings or []
         self.speakers = speakers or []
         self.extras_error = extras_error
@@ -39,6 +44,12 @@ class _Conn:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
+        if "pg_attribute" in sql:
+            self.probes.append((sql, params))
+            return [{"column_name": c} for c in self.lean_cols]
+        if "topic_legislation_bill" in sql:
+            self.probes.append((sql, params))
+            return self.bills
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -202,6 +213,7 @@ def test_by_state_is_empty_not_missing_when_none(get) -> None:
 _NO_CAPTION_OR_OFFICIAL = {
     "caption_comments": 0, "caption_for_cues": 0, "caption_against_cues": 0,
     "official_for_meetings": 0, "official_against_meetings": 0, "official_divided_meetings": 0,
+    "official_action_for_meetings": 0, "official_action_against_meetings": 0,
 }
 
 
@@ -349,3 +361,65 @@ def test_first_l() -> None:
     assert data_centers.first_l("Audra T.") == "Audra T."
     assert data_centers.first_l("Audra") == "Audra"
     assert data_centers.first_l("  ") is None and data_centers.first_l(None) is None
+
+
+# --- #1136: no-item meetings leave the maps, officials' action, related bills ----------------------------------------
+
+
+def test_no_item_meetings_excluded_only_when_the_column_is_served(get) -> None:
+    conn = _Conn(by_place=_PLACES, counts=_COUNTS, lean_cols=["video_id", "excluded_no_item", "official_action"])
+    get(conn, {"state": "GA"})
+    mention_sql = [c[0] for c in conn.calls if "FROM data_center_meeting_mention m" in c[0]]
+    assert mention_sql and all("x.excluded_no_item" in sql for sql in mention_sql)
+
+    conn = _Conn(by_place=_PLACES, counts=_COUNTS, lean_cols=["video_id", "public_against"])
+    get(conn, {"state": "GA"})
+    assert not any("excluded_no_item" in c[0] for c in conn.calls if "FROM data_center_meeting_mention m" in c[0])
+
+
+def test_by_place_counts_officials_action_apart_from_their_lean(get) -> None:
+    lean = [{"jurisdiction_id": "a_1", "public_against_meetings": 0, "disagreement_meetings": 0,
+             "official_action_for_meetings": 2, "official_action_against_meetings": 1}]
+    conn = _Conn(by_place=_PLACES, lean=lean)
+    body = get(conn, {"state": "GA"}).json()
+    by_id = {p["jurisdiction_id"]: p for p in body["counts"]["by_place"]}
+    assert (by_id["a_1"]["official_action_for_meetings"], by_id["a_1"]["official_action_against_meetings"]) == (2, 1)
+    assert by_id["b_2"]["official_action_for_meetings"] == 0
+    sql, _ = next(c for c in conn.calls if "GROUP BY mv.jurisdiction_id" in c[0] and "data_center_meeting_lean" in c[0])
+    # Read through to_jsonb so a serving copy without the column counts 0 instead of failing (#1207).
+    assert "to_jsonb(l) ->> 'official_action'" in sql
+
+
+def test_card_carries_officials_action_and_related_bills(get) -> None:
+    lean = [{"video_id": "7VghnjHd_1w", "ai_outcome": "approved", "ai_public_lean": "no_public_comment_on_data_center",
+             "ai_official_action": "for"}]
+    bills = [
+        {"video_id": "7VghnjHd_1w", "bill_id": "b1", "identifier": "HB 1", "title": "Data center moratorium",
+         "category": "restriction", "status": "pending", "url": "https://example.test/hb1"},
+        {"video_id": "7VghnjHd_1w", "bill_id": "b2", "identifier": "SB 2", "title": "Sales tax exemption",
+         "category": "incentive", "status": "enacted", "url": None},
+        {"video_id": "7VghnjHd_1w", "bill_id": "b3", "identifier": "HB 3", "title": "Study", "category": "study",
+         "status": None, "url": None},
+    ]
+    conn = _Conn(rows=[_item()], counts=_COUNTS, lean=lean, bills=bills)
+    (item,) = get(conn).json()["items"]
+    assert item["ai_official_action"] == "for"
+    assert [(b["bill_id"], b["category"], b["aligns_with_title"]) for b in item["related_bills"]] == [
+        ("b1", "restrict", True),
+        ("b2", "incentive", False),
+    ]
+    _, params = next(p for p in conn.probes if "topic_legislation_bill" in p[0])
+    assert params[0] == data_centers.DATA_CENTER_TOPIC_ID and params[1] == ["7VghnjHd_1w"] and params[2] == ["NC"]
+
+
+def test_card_without_bills_table_has_no_bills(get) -> None:
+    class _NoBills(_Conn):
+        async def fetch(self, sql: str, *params: Any):
+            if "topic_legislation_bill" in sql:
+                raise asyncpg.exceptions.UndefinedTableError("relation \"topic_legislation_bill\" does not exist")
+            return await super().fetch(sql, *params)
+
+    resp = get(_NoBills(rows=[_item()], counts=_COUNTS))
+    assert resp.status_code == 200, resp.text
+    (item,) = resp.json()["items"]
+    assert item["related_bills"] == [] and item["ai_official_action"] is None

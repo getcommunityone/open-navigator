@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   changeLabel,
+  countLabel,
   filterTopics,
   heatColumnLabel,
   parseTopicFilter,
@@ -117,6 +118,15 @@ describe('Browse all topics (#1343, #1361)', () => {
 })
 
 // #1407: Most heated ranks by the classifier's mean heat; under the minimum a topic says "too few rated", never a number.
+describe('count labels (#1596)', () => {
+  it('prints whole counts as before and an in-between axis tick at its value, never rounded', () => {
+    expect(countLabel(1234)).toBe('1,234')
+    expect(countLabel(0)).toBe('0')
+    expect(countLabel(12.5)).toBe('12.5')
+    expect(countLabel(3.25)).toBe('3.25')
+  })
+})
+
 describe('most heated sort (#1407)', () => {
   const t = (slug: string, heat_mean: number | null, change = 0.1) =>
     ({ topic_id: slug.length, slug, name: slug, source: 'curated', has_story: true, year_a: '2025', year_b: '2026',

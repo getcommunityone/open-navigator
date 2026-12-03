@@ -642,7 +642,7 @@ export function chartSpec(
               quote: m.evidence ?? null,
               speakerName: m.speaker_display_name ?? null,
               role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
-              stanceNote: dataCenterQuoteNote(m.ai_public_lean),
+              stanceNote: dataCenterQuoteNote(m.ai_public_lean, m.ai_official_action),
               facets: {
                 year: yearOf(m.meeting_date) ?? null,
                 state: m.state_code ?? null,

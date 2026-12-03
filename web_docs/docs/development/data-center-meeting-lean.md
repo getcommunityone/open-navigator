@@ -1,7 +1,7 @@
 ---
 sidebar_position: 62
 title: Data center meeting lean
-description: How the story maps read the public's and officials' lean on data centers from Jev's screen of each meeting, the thresholds, the hand checks and the limits (#1113, #1117).
+description: How the story maps read the public's and officials' lean on data centers from Jev's screen of each meeting, the thresholds, the hand checks, the no-item exclusion, officials' action, related bills and the limits (#1113, #1117, #1136).
 ---
 
 # Data center meeting lean (AI reading)
@@ -44,6 +44,94 @@ counts are 0 and nothing fails.
 
 On the maps, an area with **no counted speakers** and at least one public-against meeting is a lighter tint of the
 Spoke against red; disagreement meetings are not drawn on the map (no outlines, at the owner's request) but are stated in the hover card, readout and data table. Counted speakers always win the fill.
+
+## Meetings with no data center item, and what officials did (#1136)
+
+Most meetings used to be grey "no position": the public didn't comment on a data center. #1136 adds two columns to
+`data_center_meeting_lean`:
+
+- **`excluded_no_item`**: Jev's `dc_outcome` is `no_data_center_item` (the keyword hit was IT equipment, a records
+  "data center", a passing remark), the meeting has no served reading (`public_against` and
+  `officials_sided_against_public` both false), **and** the screen covered every matched passage of the meeting
+  (`passages_covered` ≥ its passages in `data_center_meeting_mention`). Such meetings leave the data center maps, the
+  meeting list, the counts and the hero totals. **Today it is false for every row**: #1145 found the screen read only
+  the first chunk or so of each transcript (1.45 chunks per meeting on average), so "no item" from a partial read is
+  not trusted. For example, Albuquerque City Council (2026-11-02) scored `no_data_center_item` from one chunk while
+  a resident condemned "AI data centers" at 1:22:10. The model reads `passages_covered` as soon as the passage-aware
+  re-screen (#1145) adds it to `stg_jev__transcript_screen`, and starts excluding then; no code change is needed.
+- **`official_action`**: where the public didn't comment (`public_lean = 'no_public_comment_on_data_center'`), what
+  officials did with the item:
+  - `for`: approved, and Jev read it as a specific project (`project_approved_p` ≥ 0.3, the same cut as the
+    disagreement rule; approving rules that limit data centers is not "for the project");
+  - `against`: a moratorium, a denial, or tabled/deferred (against or paused);
+  - `none`: discussed with no action, approved rules, no item, or the public commented (the public reading governs).
+
+The API counts them as `official_action_for_meetings` and `official_action_against_meetings` per state (positions
+`by_state`), per government (meeting-mentions `by_place`) and nationally (`lean_totals`, `scope_lean_totals`, with
+`excluded_no_item_meetings`). They are named apart from `official_for_meetings` / `official_against_meetings`, which
+#1549 already serves per government from the officials' **lean** (`official_lean`, how officials spoke), not from what
+they did. The counts read the columns through `to_jsonb(l) ->> '…'` (the #1207 rule), so a serving copy built before
+this change counts 0 instead of failing. The meeting-mentions list, its counts and the maps leave out
+`excluded_no_item` meetings only when this database's mart has the column.
+
+On the home states map (data centers only), a state with no counted speakers and no public-against reading is banded
+by what officials did, in proportion to its real meetings: a lighter tint of Spoke against (denied, paused or tabled),
+then a lighter tint of Spoke for (approved a project), and the rest grey. The legend keeps its four colours (#1111);
+the two tints are explained in a note under the map (no "(AI reading)" in visible labels, #1277: the method note names
+the classifier), named in the hover line, and listed in the data table. The state's county map keeps the #1549 colour
+for counties whose only reading is the officials' own.
+
+### Counts (local warehouse, 2026-11-26)
+
+| | Before | After |
+|---|---|---|
+| Meetings on the data center maps, national | 1,831 | 1,831 (0 dropped until #1145; 617 would qualify as no item on today's partial read) |
+| Officials acted for / against or paused, national | not shown | 36 / 64 |
+| Meetings without a public or officials' reading (grey), national | 1,552 | 1,452 |
+| Meetings, Alabama | 71 | 71 (11 would qualify as no item) |
+| Officials acted for / against or paused, Alabama | not shown | 6 / 11 |
+| Grey, Alabama | 65 | 48 |
+
+Only 36 of 170 no-comment approvals count as "for": Jev read the other 134 as approving rules, not a project.
+
+### The meeting's own line on its card
+
+Each meeting-mentions item carries `ai_official_action` (`for`, `against` or null). Where the public didn't comment,
+the card's stance line says what officials did: "No public stance; officials approved the project" or "No public
+stance; officials denied, paused or tabled it". Discussed with no action keeps "Mentions data centers; no public stance
+in this meeting".
+
+### Hand check of no-item meetings
+
+22 meetings with `dc_outcome = no_data_center_item`, sampled at random (12 with P ≥ 0.7, 10 below), read against
+their transcript passages:
+
+- 20 had no data center item: IT server rooms (Calaveras County, Pacifica, Ceres, Woodford County schools), records
+  or research "data centers" (Everett schools' Education Research and Data Center, Douglas County's juvenile data
+  center, Little Rock schools), passing remarks (Brook Park on Facebook's Ohio campus, Madison Heights, Saginaw,
+  Forest Lake, North Reading, Boston, Armada, Monte Vista, Federal Way, Snoqualmie, Marion County schools).
+- 2 were misses: Chandler, AZ (2026-05-21, P 0.70), where residents asked about AWS data centers in public comment,
+  and Philadelphia (2026-04-15, P 0.51), a council discussion of data center demand on the grid. Neither had a vote.
+  Brisbane, CA (zoning classifications for data centers, P 0.62) is borderline and counted as right (no item).
+
+So about 9 in 10 of the passages read look like no item, whatever the confidence, but the check read only the
+matched passages shown here, and the screen itself read only part of each transcript (#1145). The exclusion therefore
+waits for full passage coverage rather than a probability cut.
+
+## Related state bills (#1136)
+
+Each meeting-mentions item carries `related_bills` (`api/routes/topic_related_bills.py`): state bills on data
+centers from `topic_legislation_bill` (#1130; data centers are topic 100001), in the meeting's state, where the
+meeting falls between a year before the bill was introduced and a year after its last action. Up to three, closest in
+time first, each with `category` (`restrict` for a ban, moratorium or restriction; `incentive`; `protect`; other
+categories such as `study` are not shown), `status`, `url` and `aligns_with_title` (the story says "America hates data
+centers", so a restricting bill agrees with it and an incentive doesn't). The full card lists them as links; the
+compact map hover card names the closest one as plain text, with "N more". When the table isn't in the database the
+list is empty. Ballot measures are not shown: `event_ballot_measure` isn't built yet.
+
+In the local warehouse (2026-11-30), every one of Alabama's 40 newest meeting passages has a related bill (for
+example SB 270, on Public Service Commission review of large-load data center contracts, `restrict`, passed one
+chamber).
 
 ## Hand checks (#1113)
 
@@ -89,3 +177,5 @@ state had 6 confident public-against meetings (under 10) and no officials-sided 
   screened under it count, so the numbers grow as it finishes.
 - A meeting is placed by its government; a meeting whose government isn't in `jurisdictions` counts for its state but
   isn't on the county map.
+- Officials' action is an AI reading of the outcome, not a recorded vote. "Tabled" is grouped with "against" as
+  "against or paused"; a tabled item may come back.

@@ -253,7 +253,7 @@ export interface paths {
         };
         /**
          * List Failure Reasons
-         * @description Failed videos for a stage, grouped by the reason stored in ``transcript_file_error`` (#792).
+         * @description Failed videos for a stage, grouped by the reason stored in that stage's error column (#792, #1553).
          *
          *     The group counts sum to ``total``, which is the number on the stage row's failed badge for the
          *     same cohort and state.
@@ -2366,6 +2366,11 @@ export interface components {
         /** DataCenterMeetingMention */
         DataCenterMeetingMention: {
             /**
+             * Ai Official Action
+             * @description #1136: where the public didn't comment, what officials did (data_center_meeting_lean.official_action, an AI reading of the outcome): for = approved a specific project; against = a moratorium, denial or tabling (against or paused). Null otherwise, or when the column isn't in this database.
+             */
+            ai_official_action?: ("for" | "against") | null;
+            /**
              * Ai Outcome
              * @description AI reading (#1140, data_center_meeting_lean.dc_outcome) of what officials did with the item: approved, denied, tabled_or_deferred, moratorium or discussed_no_action. Null when not screened or no item.
              */
@@ -2416,6 +2421,11 @@ export interface components {
             meeting_url?: string | null;
             /** Passage Index */
             passage_index: number;
+            /**
+             * Related Bills
+             * @description #1136: state bills on data centers matched to the meeting by state and a date window (from topic_legislation_bill); empty when none match or the table isn't in this database.
+             */
+            related_bills?: components["schemas"]["RelatedBill"][];
             /** Site Match Basis */
             site_match_basis?: ("named_in_passage" | "nearby_site") | null;
             /**
@@ -2519,6 +2529,18 @@ export interface components {
             /** Meetings */
             meetings: number;
             /**
+             * Official Action Against Meetings
+             * @description #1136: meetings where the public didn't comment and Jev read a moratorium, denial or tabling (official_action = 'against': against or paused). An AI reading. 0 when none or the column isn't loaded.
+             * @default 0
+             */
+            official_action_against_meetings: number;
+            /**
+             * Official Action For Meetings
+             * @description #1136: meetings where the public didn't comment and Jev read officials as approving a specific data center project (data_center_meeting_lean.official_action = 'for'): an AI reading of the outcome. Distinct from official_for_meetings (officials' lean, #1549). 0 when none or the column isn't loaded.
+             * @default 0
+             */
+            official_action_for_meetings: number;
+            /**
              * Official Against Meetings
              * @default 0
              */
@@ -2598,6 +2620,11 @@ export interface components {
             scope: components["schemas"]["JobClaimScope"];
             /** @description The same totals narrowed to the scope (#1134): the state, or the city as a case-insensitive substring of the meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null when data_center_meeting_lean (or a column) isn't in this database. */
             scope_lean_totals?: components["schemas"]["LeanTotals"] | null;
+            /**
+             * Speaker Source
+             * @description Where scoped speaker for/against counts and quotes come from (#1500): analysed public_comment rows, free caption stance_shape (clear_for/clear_against), or both when the scope mixes states. Null when no speakers are on either path.
+             */
+            speaker_source?: ("analysis" | "caption_shape" | "mixed") | null;
             totals?: components["schemas"]["PositionTotals"];
         };
         /** DataCenterProject */
@@ -3180,6 +3207,11 @@ export interface components {
              */
             meeting_type: string;
             /**
+             * Retry How
+             * @default
+             */
+            retry_how: string;
+            /**
              * Retryable
              * @default false
              */
@@ -3212,6 +3244,11 @@ export interface components {
             label: string;
             /** Reasons */
             reasons?: components["schemas"]["FailureReasonItem"][];
+            /**
+             * Retry How
+             * @default
+             */
+            retry_how: string;
             /**
              * Retryable
              * @default false
@@ -3365,7 +3402,10 @@ export interface components {
              * @description Verbatim words of the claim; the mart drops rows without one.
              */
             quote: string;
-            /** Speaker Name */
+            /**
+             * Speaker Name
+             * @description "First L." unless an official of that government (#1468).
+             */
             speaker_name?: string | null;
             /**
              * Speaker Role
@@ -3695,6 +3735,24 @@ export interface components {
              */
             disagreement_states: number;
             /**
+             * Excluded No Item Meetings
+             * @description #1136: meetings left off the maps and every other total here: Jev read no data center item in them (excluded_no_item). 0 until the screen covers every matched passage (#1145).
+             * @default 0
+             */
+            excluded_no_item_meetings: number;
+            /**
+             * Official Action Against Meetings
+             * @description #1136: meetings where the public didn't comment and Jev read a moratorium, denial or tabling.
+             * @default 0
+             */
+            official_action_against_meetings: number;
+            /**
+             * Official Action For Meetings
+             * @description #1136: meetings where the public didn't comment and Jev read officials approving a project.
+             * @default 0
+             */
+            official_action_for_meetings: number;
+            /**
              * Public Against Meetings
              * @description Meetings where Jev read the public as mostly opposed.
              * @default 0
@@ -3848,9 +3906,9 @@ export interface components {
             jurisdiction_name?: string | null;
             /**
              * Match Basis
-             * @description Why the comment counts: its decision or uncontested item names a data center, its own words do, or another speaker on the same item does (#932).
+             * @description Why the comment counts: its decision or uncontested item names a data center, its own words do, another speaker on the same item does (#932), or a free caption stance_shape cue (clear_for / clear_against) when analysed speakers are missing (#1500).
              */
-            match_basis?: ("data_center_decision" | "data_center_item" | "own_words" | "same_item") | null;
+            match_basis?: ("data_center_decision" | "data_center_item" | "own_words" | "same_item" | "caption_shape") | null;
             /** Meeting Date */
             meeting_date?: string | null;
             /** Public Comment Id */
@@ -3900,6 +3958,18 @@ export interface components {
              * @default 0
              */
             meetings: number;
+            /**
+             * Official Action Against Meetings
+             * @description #1136: meetings where the public didn't comment and Jev read a moratorium, denial or tabling (official_action = 'against': against or paused). An AI reading. 0 when none.
+             * @default 0
+             */
+            official_action_against_meetings: number;
+            /**
+             * Official Action For Meetings
+             * @description #1136: meetings where the public didn't comment and Jev read officials as approving a specific data center project (official_action = 'for'): an AI reading. 0 when none or the column isn't loaded.
+             * @default 0
+             */
+            official_action_for_meetings: number;
             /**
              * Public Against Meetings
              * @description Meetings where Jev read the public as mostly opposed to a data center (P >= 0.7) (#1117): an AI reading of the transcript, not counted speakers. 0 when none or when data_center_meeting_lean isn't loaded.
@@ -4057,6 +4127,36 @@ export interface components {
             title?: string | null;
             /** Video Url */
             video_url: string;
+        };
+        /**
+         * RelatedBill
+         * @description A state bill on the story's subject, matched to a meeting by its state and a date window (#1136).
+         */
+        RelatedBill: {
+            /**
+             * Aligns With Title
+             * @description True when the bill points the same way as the story's title (a restricting bill under "America hates data centers").
+             */
+            aligns_with_title: boolean;
+            /** Bill Id */
+            bill_id: string;
+            /**
+             * Category
+             * @description restrict (a ban, moratorium or restriction), incentive, or protect.
+             * @enum {string}
+             */
+            category: "restrict" | "incentive" | "protect";
+            /** Identifier */
+            identifier?: string | null;
+            /**
+             * Status
+             * @description The bill's status in topic_legislation_bill, when it has one.
+             */
+            status?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Url */
+            url?: string | null;
         };
         /** RetryFailuresRequest */
         RetryFailuresRequest: {

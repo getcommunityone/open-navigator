@@ -1,6 +1,7 @@
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
+import { DiscussedAtMeetings } from '../components/bills/MeetingBillLinks'
 import { ArrowLeftIcon, CalendarIcon, DocumentTextIcon, BuildingLibraryIcon } from '@heroicons/react/24/outline'
 
 interface BillDetail {
@@ -189,6 +190,9 @@ export default function BillDetail() {
             )}
           </div>
         </div>
+
+        {/* Meetings that named this bill by number (#1072) */}
+        <DiscussedAtMeetings billUid={bill.bill_id} />
 
         {/* Sponsors */}
         {bill.sponsors && bill.sponsors.length > 0 && (

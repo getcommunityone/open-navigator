@@ -349,6 +349,7 @@ from api.routes import trending as trending_routes
 from api.routes import lighthouse_reports as lighthouse_reports_routes
 from api.routes import jurisdiction_mapping as jurisdiction_mapping_routes
 from api.routes import batch_jobs as batch_jobs_routes
+from api.routes import batch_job_sources as batch_job_sources_routes
 from api.routes import deployments as deployments_routes
 from api.routes import locations as locations_routes
 from api.routes import addresses as addresses_routes
@@ -370,6 +371,7 @@ from api.routes import topic_policy as topic_policy_routes
 from api.routes import topic_upcoming as topic_upcoming_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
+from api.routes import meeting_bill_links as meeting_bill_links_routes
 from api.routes import topic_caption_facts as topic_caption_facts_routes
 from api.routes import organizations as organizations_routes
 from api.routes import money_and_talk as money_and_talk_routes
@@ -408,6 +410,7 @@ app.include_router(data_deletion_routes.router, prefix="/api", tags=["privacy"])
 app.include_router(trending_routes.router)
 app.include_router(lighthouse_reports_routes.router, prefix="/api")
 app.include_router(jurisdiction_mapping_routes.router, prefix="/api")
+app.include_router(batch_job_sources_routes.router, prefix="/api")  # before batch_jobs: /batch-jobs/sources must not hit /batch-jobs/{...}
 app.include_router(batch_jobs_routes.router, prefix="/api")
 app.include_router(deployments_routes.router, prefix="/api")
 app.include_router(locations_routes.router, prefix="/api")
@@ -441,6 +444,8 @@ app.include_router(topic_upcoming_routes.router)
 # The nonprofits tied to a topic, ranked by evidence (#1345).
 app.include_router(topic_organizations_routes.router)
 app.include_router(topic_outcomes_routes.router)
+# Meetings <-> the state bills they name (#1072); prefix /api baked in.
+app.include_router(meeting_bill_links_routes.router)
 # Prefix ("/api/topics") baked into the router (#1125): the facts behind a topic caption.
 app.include_router(topic_caption_facts_routes.router)
 # Prefix ("/api/organizations") baked into the router (#1015): the organization page.

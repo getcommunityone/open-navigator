@@ -548,9 +548,25 @@ export function quoteStanceNote(slug: string | null | undefined, subject: string
  * lean under P 0.7 already served as 'mixed'). Only the readings the maps serve are named: a confident "mostly opposed",
  * or no public comment on the data center. "Supported" and "mixed" are audit-only (data-center-meeting-lean.md), so
  * they get no line rather than a claim.
+ *
+ * #1136: where the public didn't comment, the line says what officials did instead (`ai_official_action`, an AI reading
+ * of the outcome): approved a specific project, or denied, paused or tabled it. Discussed with no action stays as before.
  */
-export function dataCenterQuoteNote(aiPublicLean: string | null | undefined): string | null {
+export function dataCenterQuoteNote(
+  aiPublicLean: string | null | undefined,
+  aiOfficialAction?: 'for' | 'against' | null,
+): string | null {
   if (aiPublicLean === 'mostly_opposed') return `Public: ${TOPIC_POSITIONS['data-centers']!.against}`
-  if (aiPublicLean === 'no_public_comment_on_data_center') return 'Mentions data centers; no public stance in this meeting'
+  if (aiPublicLean === 'no_public_comment_on_data_center') {
+    if (aiOfficialAction === 'for') return `No public stance; ${OFFICIAL_ACTION_WORDS.for}`
+    if (aiOfficialAction === 'against') return `No public stance; ${OFFICIAL_ACTION_WORDS.against}`
+    return 'Mentions data centers; no public stance in this meeting'
+  }
   return null
 }
+
+/** #1136: what officials did with a data center item where the public didn't comment (an AI reading of the outcome). */
+export const OFFICIAL_ACTION_WORDS = {
+  for: 'officials approved the project',
+  against: 'officials denied, paused or tabled it',
+} as const

@@ -124,6 +124,13 @@ describe('map quote stance line (#1230)', () => {
     expect(dataCenterQuoteNote('mixed')).toBeNull()
     expect(dataCenterQuoteNote(null)).toBeNull()
   })
+  it('data centers: with no public comment, the line says what officials did (#1136)', () => {
+    expect(dataCenterQuoteNote('no_public_comment_on_data_center', 'for')).toBe('No public stance; officials approved the project')
+    expect(dataCenterQuoteNote('no_public_comment_on_data_center', 'against')).toBe('No public stance; officials denied, paused or tabled it')
+    expect(dataCenterQuoteNote('no_public_comment_on_data_center', null)).toBe('Mentions data centers; no public stance in this meeting')
+    // The public's own reading wins: officials' action is only for meetings where the public didn't comment.
+    expect(dataCenterQuoteNote('mostly_opposed', 'for')).toBe(`Public: ${TOPIC_POSITIONS['data-centers']!.against}`)
+  })
 })
 
 // #1391: every topic the speaker classifier reads (llm.typesafe.speaker_stance.TOPICS) has its own plain words.

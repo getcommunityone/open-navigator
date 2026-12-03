@@ -109,7 +109,10 @@ export default function DumbbellRows({
       const a = r.a == null ? null : { x: xs(r.a), width: labelWidth(format(r.a)) }
       const b = { x: xs(r.b), width: labelWidth(format(r.b)) }
       const right = single ? '' : r.right
-      const lines = compact ? wrapLabel(r.label, Math.max(8, Math.floor((w - right.length * 7.5 - 14) / 6.9))) : [r.label]
+      // Wide rows wrap a long name inside the label column so it never runs into the plot (#1596).
+      const lines = compact
+        ? wrapLabel(r.label, Math.max(8, Math.floor((w - right.length * 7.5 - 14) / 6.9)))
+        : wrapLabel(r.label, Math.max(8, Math.floor((labelW - 10) / 6.9)))
       return [r.key, { lines, right, values: compact ? placeValueLabels(a, b, 0, w, 8) : placeValueLabels(a, b, plotL, plotR, 8) }] as const
     }),
   )
@@ -119,7 +122,9 @@ export default function DumbbellRows({
   const wideValues = !compact && valuesOverDots
   const rowH = compact ? (twoLines ? 72 : 64) + (anyBelow ? 12 : 0) : wideValues ? 46 + (anyBelow ? 12 : 0) : 40
   const trackY = compact ? (twoLines ? 58 : 50) : wideValues ? 28 : 20
-  const textY = compact ? 15 : wideValues ? 32 : 24
+  // A two-line wide label starts higher so both lines fit the row (#1596).
+  const wideTwo = wideValues && [...plan.values()].some((p) => p.lines.length > 1)
+  const textY = compact ? 15 : wideValues ? (wideTwo ? 24 : 32) : 24
   const h = topPad + visible.length * rowH + (compact ? 4 : 30)
 
   // The key (#1409): the same CSS colours the dots and lines draw with (storyCharts.css).
@@ -182,7 +187,7 @@ export default function DumbbellRows({
                 }
               >
                 <rect className="sc-row-hit" x={0} y={0} width={w} height={rowH} fill="transparent" />
-                {compact && p ? (
+                {(compact || wideValues) && p ? (
                   p.lines.map((line, i) => (
                     <text key={i} className="sc-label" x={0} y={textY + i * 15}>
                       {line}

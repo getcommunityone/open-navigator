@@ -39,7 +39,7 @@ API DOCUMENTATION:
 - Query Examples: https://www.wikidata.org/wiki/Wikidata:SPARQL_query_service/queries/examples
 
 USAGE:
-    from scripts.discovery.wikidata_integration import WikidataQuery
+    from scrapers.wikidata.wikidata_integration import WikidataQuery
     
     wikidata = WikidataQuery()
     
@@ -55,7 +55,7 @@ USAGE:
 import asyncio
 from collections import defaultdict, deque
 from typing import List, Dict, Optional, Any, Deque, Tuple
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 import httpx
 import random
@@ -982,7 +982,7 @@ class WikidataQuery:
                 "board_id": result.get("board", "").split("/")[-1],
                 "position": result.get("positionLabel"),
                 "source": "wikidata",
-                "fetched_at": datetime.utcnow().isoformat()
+                "fetched_at": datetime.now(timezone.utc).isoformat()
             })
         
         logger.info(f"✅ Found {len(members)} school board members")
@@ -1035,7 +1035,7 @@ class WikidataQuery:
                 "county": county,
                 "state": state,
                 "source": "wikidata",
-                "fetched_at": datetime.utcnow().isoformat()
+                "fetched_at": datetime.now(timezone.utc).isoformat()
             })
         
         logger.info(f"✅ Found {len(cities)} cities in {county}")
@@ -1079,7 +1079,7 @@ class WikidataQuery:
                 "organization_id": result.get("org", "").split("/")[-1],
                 "position": result.get("positionLabel"),
                 "source": "wikidata",
-                "fetched_at": datetime.utcnow().isoformat()
+                "fetched_at": datetime.now(timezone.utc).isoformat()
             })
         
         logger.info(f"✅ Found {len(organizations)} organizations for {person_name}")
@@ -1140,7 +1140,7 @@ class WikidataQuery:
                 "city": city,
                 "state": state,
                 "source": "wikidata",
-                "fetched_at": datetime.utcnow().isoformat()
+                "fetched_at": datetime.now(timezone.utc).isoformat()
             })
         
         logger.info(f"✅ Found {len(officials)} elected officials")
@@ -1229,7 +1229,7 @@ class WikidataQuery:
                 "state": state,
                 "source": "wikidata",
                 "confidence": 0.8,  # Medium confidence for automated matching
-                "fetched_at": datetime.utcnow().isoformat()
+                "fetched_at": datetime.now(timezone.utc).isoformat()
             }
             
             logger.info(f"✅ Found Wikidata entry for {name}, {state}")

@@ -1,6 +1,6 @@
 ---
 title: How meetings are linked to state bills
-description: The decision and rule behind meeting_bill_link (#1314, porting #1072's draft) — a meeting is tied to a state bill only when its transcript, a decision, its agenda or minutes, or the AI analysis writes the bill's number, in the same state — with the counts by method and what is left out.
+description: The decision and rule behind meeting_bill_link (#1314, porting #1072's draft), and where the links show (#1072) — a meeting is tied to a state bill only when its transcript, a decision, its agenda or minutes, or the AI analysis writes the bill's number, in the same state — with the counts by method and what is left out.
 ---
 
 # How meetings are linked to state bills
@@ -56,9 +56,58 @@ in `topic_legislation_bill` for the topic, in the scope. A meeting about data ce
 cannabis bill does not count for data centers. National counts: water fluoridation 5 meetings (3 bills, for example Fort
 Worth, TX, on SB 2653), data centers 24 meetings (20 bills). Georgia fluoridation and Virginia data centers have none.
 
+### Bill and meeting pages (#1072)
+
+[#1072](https://github.com/getcommunityone/open-navigator/issues/1072) puts the same links on the pages people open:
+
+- **Bill page** (`/bill/:billId`): **Discussed at meetings**, newest first. Each row has the place, the date, the
+  verbatim excerpt with the bill's number marked, and a link: our meeting page at that moment when the meeting is
+  analyzed, otherwise the recording at that moment or the agenda/minutes document. No links: "No recorded meeting has
+  named this bill yet."
+- **Meeting page** (`/meetings/:id`): **Bills mentioned**, the bills named in the recording, a decision, the agenda or
+  the minutes of that meeting, one row per bill, each linking to its bill page.
+- **Decision page** (`/decisions/:id`): **Bills mentioned at this meeting**, the bills named in the decision's
+  recording. It is hidden when there are none. The label says "at this meeting" because the link is to the meeting,
+  not to that one decision.
+
+Links point at `/bill/<bill_uid>`. The bill page now also accepts a `bill_uid`, because "HB 445" alone exists in every
+session and the old `/bill/AL-HB 445` form opens the session with the latest action.
+
+| Endpoint | Returns |
+|---|---|
+| `GET /api/bills/{bill_uid}/meetings?limit=50` | `{bill_uid, available, total, meetings[]}`, newest first; `total` counts all links |
+| `GET /api/meetings/{video_id}/bills` | `{available, total, bills[]}` for one recording, sorted HB 2, HB 10, SB 3 |
+| `GET /api/meeting/{event_meeting_id}/bills` | The same for an analyzed meeting, adding its agenda and minutes |
+
+Each row carries `match_text`, `match_method`, `match_methods`, `start_seconds` and `url` from the mart.
+`match_text` is meeting text, so it goes through the serve-time name redaction (#1468). When `meeting_bill_link` is not
+published on a database the response says `available: false`, and the page says the links aren't available rather than
+"none".
+
+Counts on the local warehouse (30 Nov 2026):
+
+| Scope | Links | Meetings | Bills | On an analyzed meeting page |
+|---|---|---|---|---|
+| National | 14,353 | 7,718 | 7,174 | 537 |
+| Alabama | 135 | 106 | 99 | 33 |
+
+Spot check by eye, Alabama, 2026 meetings:
+
+- Montgomery (6 April) on SB 310, "City of Montgomery; municipal occupational tax": right bill.
+- Clay (15 April) on SB 197, statewide food truck health and fire inspections, said in a fire service update: right bill.
+- Auburn (20 May) on HB 445: **wrong session**. The speaker says "in 2025, the Alabama legislature passed House Bill
+  445, which authorized the ABC board" (hemp retail), but the 2026 session also has an HB 445 (an income tax bill), so the
+  session-year rule picks it. The excerpt on the page shows the speaker's words, so a reader can tell; the fix (read a
+  year said next to the number) is [#1598](https://github.com/getcommunityone/open-navigator/issues/1598).
+
+**Neon:** `meeting_bill_link` (~14 MB) is on the Neon allow-list (`CIVIC_SERVING`), so the meeting and decision pages
+show the bills in production. The raw `bills` table is not mirrored (`NON_SERVING`, ~0.6 GB), so the bill page itself
+does not open on Neon yet ([#1599](https://github.com/getcommunityone/open-navigator/issues/1599)).
+
 ## Known limits
 
 - The session-year rule can pick the wrong session when a speaker names an old bill ("the 2017 SB4"). The excerpt shows
   the words, so a reader can tell.
 - The build reads every transcript that mentions a bill form; it took about 17 minutes on the local warehouse.
-- The bill page and the meeting page don't show these links yet (#1072).
+- The Auburn example shows the session-year limit: a 2026 meeting saying "in 2025 … passed House Bill 445" is
+  matched to the 2026 session's HB 445 when that session has one.

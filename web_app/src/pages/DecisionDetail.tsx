@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BillsMentioned } from '../components/bills/MeetingBillLinks'
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -1554,6 +1555,14 @@ export default function DecisionDetail() {
 
         {/* Human Element — named voices with avatars + room sentiment */}
         {!isEmpty(decision.human_element) && <HumanElement data={decision.human_element} />}
+
+        {/* State bills named at this decision's meeting (#1072) */}
+        {decision.meeting_video_id && (
+          <BillsMentioned
+            endpoint={`/meetings/${encodeURIComponent(decision.meeting_video_id)}/bills`}
+            title="Bills mentioned at this meeting"
+          />
+        )}
 
         {/* Related decisions — shared theme / body */}
         <RelatedDecisions id={decision.event_decision_id} />

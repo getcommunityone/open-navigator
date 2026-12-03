@@ -19,6 +19,7 @@ from fastapi import FastAPI
 from api.routes import data_centers
 
 PATH = "/api/data-centers/positions"
+OFFICIAL_ACTION_ZERO = {"official_action_for_meetings": 0, "official_action_against_meetings": 0}  # #1136
 
 
 class _Conn:
@@ -214,7 +215,7 @@ def test_by_state_is_national_even_on_a_scoped_page(get) -> None:
     conn = _Conn(totals=[_totals()], by_state=rows)
     resp = get(conn, {"state": "AL", "city": "Testville"})
     assert resp.status_code == 200, resp.text
-    assert resp.json()["by_state"] == [{**r, "public_against_meetings": 0, "disagreement_meetings": 0} for r in rows]
+    assert resp.json()["by_state"] == [{**r, "public_against_meetings": 0, "disagreement_meetings": 0, **OFFICIAL_ACTION_ZERO} for r in rows]
     (sql, params) = next(c for c in conn.calls if "GROUP BY p.state_code" in c[0])
     assert params == ()
     assert "$1" not in sql and "ILIKE" not in sql
@@ -231,14 +232,14 @@ def test_by_state_carries_jev_lean_counts_nationally(get) -> None:
     rows = [_state("AZ", speakers_against=11, meetings=3)]
     lean = [
         {"state_code": "AZ", "public_against_meetings": 2, "disagreement_meetings": 0},
-        {"state_code": "GA", "public_against_meetings": 9, "disagreement_meetings": 2},
+        {"state_code": "GA", "public_against_meetings": 9, "disagreement_meetings": 2, **OFFICIAL_ACTION_ZERO},
     ]
     conn = _Conn(totals=[_totals()], by_state=rows, lean=lean)
     body = get(conn, {"state": "AL", "city": "Testville"}).json()
     by = {s["state_code"]: s for s in body["by_state"]}
     assert [s["state_code"] for s in body["by_state"]] == ["AZ", "GA"]
     assert by["AZ"]["speakers_against"] == 11 and by["AZ"]["public_against_meetings"] == 2
-    assert by["GA"] == {**_state("GA", meetings=0), "public_against_meetings": 9, "disagreement_meetings": 2}
+    assert by["GA"] == {**_state("GA", meetings=0), "public_against_meetings": 9, "disagreement_meetings": 2, **OFFICIAL_ACTION_ZERO}
     (sql, params) = next(c for c in conn.calls if "GROUP BY l.state_code" in c[0])
     assert params == () and "$1" not in sql
     assert "mostly_supported" not in sql and "mixed" not in sql
@@ -250,13 +251,14 @@ def test_by_state_lean_missing_table_is_zero_not_a_failure(get) -> None:
     resp = get(_Conn(totals=[_totals()], by_state=rows, lean_error=err))
     assert resp.status_code == 200, resp.text
     assert resp.json()["available"] is True
-    assert resp.json()["by_state"] == [{**rows[0], "public_against_meetings": 0, "disagreement_meetings": 0}]
+    assert resp.json()["by_state"] == [{**rows[0], "public_against_meetings": 0, "disagreement_meetings": 0, **OFFICIAL_ACTION_ZERO}]
 
 
 def _lean_totals(**kw) -> dict[str, Any]:
     base = dict(
         public_against_meetings=12, public_against_states=5, stopped_meetings=4,
         disagreement_meetings=3, disagreement_states=2,
+        official_action_for_meetings=0, official_action_against_meetings=0, excluded_no_item_meetings=0,
         public_for_meetings=2, public_mixed_meetings=1, public_spoke_meetings=15,
     )
     base.update(kw)
@@ -349,3 +351,16 @@ def test_named_speakers_come_first_and_per_state_ranks_within_each_state() -> No
 def test_per_state_is_bounded(get) -> None:
     conn = _Conn(totals=[_totals()])
     assert get(conn, {"per_state": data_centers.POSITION_QUOTES_PER_STATE_MAX + 1}).status_code == 422
+
+
+def test_lean_by_state_and_totals_drop_no_item_meetings_and_count_officials_action() -> None:
+    """#1136: no-item meetings leave the per-state counts; officials' action is counted where the public didn't
+    comment; both read through to_jsonb so an older serving copy keeps working (#1207)."""
+    from api.routes.data_centers import LEAN_BY_STATE_SQL, LEAN_TOTALS_SQL
+
+    assert "NOT coalesce((to_jsonb(l) ->> 'excluded_no_item')::boolean, false)" in LEAN_BY_STATE_SQL
+    for sql in (LEAN_BY_STATE_SQL, LEAN_TOTALS_SQL):
+        assert "AS official_action_for_meetings" in sql and "AS official_action_against_meetings" in sql
+    assert "AS excluded_no_item_meetings" in LEAN_TOTALS_SQL
+    assert LEAN_TOTALS_SQL.count("NOT coalesce((to_jsonb(l) ->> 'excluded_no_item')::boolean, false)") == 3
+    assert "l.excluded_no_item" not in LEAN_BY_STATE_SQL + LEAN_TOTALS_SQL

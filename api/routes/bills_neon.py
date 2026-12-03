@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from typing import Optional, List, Dict, Any
 import asyncpg
 import json
+import re
 from loguru import logger
 import os
 from datetime import datetime, timedelta
@@ -774,12 +775,17 @@ async def get_bill_details(bill_id: str):
         - `/api/bills/mo-SB 1548` - Missouri Senate Bill 1548
     """
     try:
-        if '-' not in bill_id:
-            raise HTTPException(status_code=400, detail="Invalid bill ID format. Expected: STATE-BILLNUMBER")
+        # A bill_uid (32 hex) names one bill in one session; links from meetings use it (#1072).
+        by_uid = bool(re.fullmatch(r"[0-9a-f]{32}", bill_id))
+        if not by_uid and '-' not in bill_id:
+            raise HTTPException(status_code=400, detail="Invalid bill ID format. Expected: STATE-BILLNUMBER or bill_uid")
 
-        parts = bill_id.split('-', 1)
-        state = parts[0].upper()
-        bill_number = parts[1]
+        state: Optional[str] = None
+        bill_number: Optional[str] = None
+        if not by_uid:
+            parts = bill_id.split('-', 1)
+            state = parts[0].upper()
+            bill_number = parts[1]
 
         pool = await get_pool()
         if pool is None:
@@ -796,21 +802,27 @@ async def get_bill_details(bill_id: str):
                 b.session_identifier,
                 b.session_name,
                 b.jurisdiction_id,
+                b.state_code,
                 j.name AS jurisdiction_name
             FROM bills b
             LEFT JOIN jurisdictions j ON j.jurisdiction_id = b.jurisdiction_id
-            WHERE b.state_code = $1 AND b.identifier = $2
+            WHERE __WHERE__
             ORDER BY b.latest_action_date DESC NULLS LAST
             LIMIT 1
         """
 
         async with pool.acquire() as conn:
-            row = await conn.fetchrow(bill_sql, state, bill_number)
+            if by_uid:
+                row = await conn.fetchrow(bill_sql.replace("__WHERE__", "b.bill_uid = $1"), bill_id)
+            else:
+                row = await conn.fetchrow(
+                    bill_sql.replace("__WHERE__", "b.state_code = $1 AND b.identifier = $2"), state, bill_number
+                )
 
             if not row:
                 raise HTTPException(
                     status_code=404,
-                    detail=f"Bill {bill_number} not found in {state}."
+                    detail=f"Bill {bill_id} not found." if by_uid else f"Bill {bill_number} not found in {state}."
                 )
 
             bill_uid = row["bill_uid"]
@@ -825,18 +837,23 @@ async def get_bill_details(bill_id: str):
                 "session": row["session_identifier"],
                 "session_name": row["session_name"],
                 "jurisdiction": row["jurisdiction_name"],
-                "state": state,
+                "state": row["state_code"] or state,
             }
 
-            sponsor_rows = await conn.fetch(
-                """
-                SELECT sponsor_name, is_primary, classification
-                FROM bill_sponsorship
-                WHERE bill_uid = $1
-                ORDER BY is_primary DESC NULLS LAST
-                """,
-                bill_uid,
-            )
+            try:
+                sponsor_rows = await conn.fetch(
+                    """
+                    SELECT sponsor_name, is_primary, classification
+                    FROM bill_sponsorship
+                    WHERE bill_uid = $1
+                    ORDER BY is_primary DESC NULLS LAST
+                    """,
+                    bill_uid,
+                )
+            except asyncpg.exceptions.UndefinedTableError:
+                # bill_sponsorship is gold-only (not in public): show the bill without sponsors, not a 500.
+                logger.warning("bill_sponsorship not available; bill {} shown without sponsors", bill_uid)
+                sponsor_rows = []
             bill_data["sponsors"] = [
                 {
                     "name": s["sponsor_name"],

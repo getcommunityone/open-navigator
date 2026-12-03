@@ -595,3 +595,13 @@ def test_body_fills_a_root_div_with_whitespace():
     shell = '<html><head><title>x</title></head><body><div id="root">\n  </div></body></html>'
     out = seo.render_index(shell, seo.route_meta("/stories"))
     assert '<div id="root"><main data-seo-fallback><h1>All data stories</h1>' in out
+
+
+def test_about_page_is_indexable_and_in_the_sitemap(stories):
+    """#1605: the public ownership page Google asks for. Without a routes.json entry the server served /about
+    ``noindex`` (the app's fallback), so search engines never saw it."""
+    meta = seo.route_meta("/about")
+    assert meta.robots == "index, follow"
+    assert meta.canonical == f"{BASE}/about"
+    assert "501(c)(3)" in meta.description
+    assert f"{BASE}/about" in _locs(_get("/sitemap-app.xml").text, "url")
