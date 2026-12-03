@@ -11,6 +11,8 @@ import httpx
 import yaml
 from fastapi import FastAPI
 
+from core_lib.text import place_name_sql
+
 from api.routes import topic_timeline as tt
 from api.routes.data_centers import MENTION_LEAN_SQL
 
@@ -270,3 +272,12 @@ def test_lean_queries_read_only_columns_in_the_model_contract() -> None:
     assert "excluded_no_item" not in MENTION_LEAN_SQL
     for col in ("dc_outcome", "public_lean", "video_id"):
         assert col in dc_cols
+
+
+def test_city_scope_matches_the_government_exactly_not_as_a_substring():
+    """#1171: ?city=Tuscaloosa must not also count Tuscaloosa County."""
+    params: list[Any] = []
+    clauses = tt._where(tt.build_scope("AL", "Tuscaloosa"), "state_code", ("city", "jurisdiction_name"), params)
+    assert params == ["AL", "tuscaloosa"]  # the normalized name, compared whole: no %...% wildcards
+    assert "ILIKE" not in clauses[1]
+    assert clauses[1] == "(" + place_name_sql("city", "$2") + " OR " + place_name_sql("jurisdiction_name", "$2") + ")"

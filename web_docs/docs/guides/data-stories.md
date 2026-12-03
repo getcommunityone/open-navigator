@@ -62,6 +62,16 @@ Owner, 27 Nov 2026: with Tuscaloosa, AL chosen, the Overview said "A data center
 - **No "AI reading" label** on the home topic-strip tiles.
 - `web_app/e2e/place-scope.check.mjs` checks the zoom, the pin, the reason, "× National" and the story note at 1440×900 and Pixel 7.
 
+### How a city scope is matched (#1171)
+
+A city scope (`?state=AL&city=Tuscaloosa`) matches the government's whole name, ignoring case and a "City of" or
+trailing "city" style word. It used to match any name that contained the city, so Tuscaloosa also counted "Tuscaloosa
+County" and Lancaster also counted "Lancaster County", while the scope label named only the city. Now both sides are
+normalized and compared whole (`core_lib.text.normalize_place_name` and `place_name_sql`, the same rule #946 gave the
+data-center story endpoints), on the topic story endpoints (`/api/topics`, `meetings`, `decisions`, `caption-facts`, `companies`), the timeline and the
+year-over-year view. A county or school district is reached by its own name. The endpoints' `city` parameter and its
+meaning (a city or town name, with `state`) are unchanged.
+
 ### The home map at a state or city (#1307)
 
 Owner, 27 Nov 2026, on `/?state=AL&city=Tuscaloosa` after #1285: "The Alabama map should match the drill-down one; I have no clue what this is." The zoomed home map was the national box grid cropped to the state, every box the same colour.

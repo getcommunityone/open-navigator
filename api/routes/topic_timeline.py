@@ -28,6 +28,7 @@ from datetime import date
 from typing import Any, Literal
 
 import asyncpg
+from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -168,8 +169,8 @@ def _where(scope: TimelineScope, state_col: str, place_cols: tuple[str, ...], pa
         params.append(scope.state_code)
         out.append(f"{state_col} = ${len(params)}")
     if scope.city:
-        params.append(f"%{scope.city}%")
-        out.append("(" + " OR ".join(f"{c} ILIKE ${len(params)}" for c in place_cols) + ")")
+        params.append(normalize_place_name(scope.city))
+        out.append("(" + " OR ".join(place_name_sql(c, f"${len(params)}") for c in place_cols) + ")")
     return out
 
 
@@ -434,7 +435,7 @@ async def _exists(conn, rel: str) -> bool:
 async def topic_timeline(
     topic: str = Path(..., description="Topic slug (civicsearch_topic.query_id), e.g. data-centers."),
     state: str | None = Query(None, description="2-letter state code (or full name)."),
-    city: str | None = Query(None, description="City; case-insensitive substring of the government's name. Needs state."),
+    city: str | None = Query(None, description="City; matches the government's whole name, ignoring case and a 'City of' style word. Needs state."),
 ) -> TopicTimelineResponse:
     """Meetings per year for a topic and scope, the share of all recorded meetings, and the milestone track.
 

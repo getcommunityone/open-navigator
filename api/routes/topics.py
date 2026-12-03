@@ -24,6 +24,7 @@ from typing import Any, List, Literal, Optional
 
 import asyncpg
 
+from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
@@ -57,10 +58,15 @@ class TopicSummary(BaseModel):
 # top-N is the topics that actually come up most in the record; name breaks ties.
 # keyword_stats is JSONB (returned as TEXT by this pool) — parsed below.
 #
-# $2 = optional 2-letter state code. $3 = optional city / jurisdiction ILIKE
-# pattern (e.g. '%Atlanta%'); $4 = the bare city, to prefer an exact name match. When $3 is set, meeting_count and the existence
+# $2 = optional 2-letter state code. $3 = optional city, normalized (core_lib.text.normalize_place_name) and
+# compared whole to the normalized jurisdiction name (#1171); $4 = the bare city, to prefer an exact name match. When $3 is set, meeting_count and the existence
 # filter come from browse_entity_place_transcript_count (city grain, #590).
 # Otherwise: browse_transcript_count (national) or browse_entity_state_… ($2).
+def _city_param(city: Optional[str]) -> Optional[str]:
+    """The bound value for a city scope: the normalized place name, or None when blank (#1171)."""
+    return (normalize_place_name(city) or None) if city else None
+
+
 _TOPICS_SQL = """
     SELECT t.topic_id, t.name, t.query_id, t.keyword_stats, t.transcript_occurrences,
            -- Defensive read: works before the `source` column reaches Neon.
@@ -72,7 +78,7 @@ _TOPICS_SQL = """
                     SELECT p.transcript_count FROM browse_entity_place_transcript_count p
                     WHERE p.entity_type = 'topic' AND p.entity_id = t.topic_id::text
                       AND p.state_code = $2::text
-                      AND p.jurisdiction_name ILIKE $3::text
+                      AND """ + place_name_sql("p.jurisdiction_name", "$3::text") + """
                     ORDER BY (lower(p.jurisdiction_name) = lower($4::text)) DESC, p.transcript_count DESC
                     LIMIT 1
                 )
@@ -97,7 +103,7 @@ _TOPICS_SQL = """
             WHERE bp.entity_type = 'topic'
               AND bp.entity_id = t.topic_id::text
               AND bp.state_code = $2::text
-              AND bp.jurisdiction_name ILIKE $3::text
+              AND """ + place_name_sql("bp.jurisdiction_name", "$3::text") + """
       ))
     ORDER BY t.transcript_occurrences DESC NULLS LAST, t.name ASC
 """
@@ -139,7 +145,7 @@ async def list_topics(
         like = f"%{q.strip()}%" if q and q.strip() else None
         # Normalize to the 2-letter upper-case form the bridge stores; blank -> None.
         state_code = state.strip().upper() if state and state.strip() else None
-        city_like = f"%{city.strip()}%" if city and city.strip() else None
+        city_like = _city_param(city)
         # City grain needs a state; ignore a lone city rather than invent a scope.
         if city_like and not state_code:
             city_like = None
@@ -254,7 +260,7 @@ class TopicMeetingList(BaseModel):
 _TOPIC_MEETINGS_WHERE = """
     WHERE l.topic_id = $1
       AND ($2::text IS NULL OR l.state_code = $2::text)
-      AND ($3::text IS NULL OR l.city ILIKE $3::text OR l.jurisdiction_name ILIKE $3::text)
+      AND ($3::text IS NULL OR """ + place_name_sql("l.city", "$3::text") + """ OR """ + place_name_sql("l.jurisdiction_name", "$3::text") + """)
 """
 
 _TOPIC_MEETINGS_SQL = f"""
@@ -491,7 +497,7 @@ def said_counts(row: Optional[Any]) -> Optional[TopicSaidCounts]:
 async def list_topic_meetings(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
     state: Optional[str] = Query(None, description="Optional 2-letter state code."),
-    city: Optional[str] = Query(None, description="Optional city / jurisdiction name (ILIKE)."),
+    city: Optional[str] = Query(None, description="Optional city; matches the government's whole name, ignoring case and a 'City of' style word."),
     limit: int = Query(12, ge=1, le=60, description="Page size (1..60)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
     sort: str = Query(
@@ -505,7 +511,7 @@ async def list_topic_meetings(
     (total 0) for a topic without stored links (the CivicSearch topics) or an empty scope."""
     with tracer.start_as_current_span("topic-meetings") as span:
         state_code = state.strip().upper() if state and state.strip() else None
-        city_like = f"%{city.strip()}%" if city and city.strip() else None
+        city_like = _city_param(city)
         order = sort if sort in SAID_SORTS else "newest"
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code or "")
@@ -1118,7 +1124,7 @@ _TOPIC_DECISIONS_SQL = """
     ) m ON TRUE
     WHERE d.search_tsv @@ to_tsquery('english', $1)
       AND ($2::text IS NULL OR d.state_code = $2::text)
-      AND ($3::text IS NULL OR d.city ILIKE $3::text OR d.jurisdiction_name ILIKE $3::text)
+      AND ($3::text IS NULL OR """ + place_name_sql("d.city", "$3::text") + """ OR """ + place_name_sql("d.jurisdiction_name", "$3::text") + """)
     ORDER BY meeting_date DESC NULLS LAST, d.event_decision_id DESC
     LIMIT 2000
 """
@@ -1205,7 +1211,7 @@ def shape_topic_decisions(
 async def list_topic_decisions(
     topic_id: int = Path(..., description="Topic id."),
     state: Optional[str] = Query(None, description="Optional 2-letter state code."),
-    city: Optional[str] = Query(None, description="Optional city / jurisdiction name (ILIKE)."),
+    city: Optional[str] = Query(None, description="Optional city; matches the government's whole name, ignoring case and a 'City of' style word."),
     limit: int = Query(12, ge=1, le=60, description="Decisions listed per group (1..60); the totals are the scope's."),
 ) -> TopicDecisionList:
     """Decisions whose headline or statement matched the topic's keywords, split into decisions on the topic and ones
@@ -1215,7 +1221,7 @@ async def list_topic_decisions(
 
     with tracer.start_as_current_span("topic-decisions") as span:
         state_code = state.strip().upper() if state and state.strip() else None
-        city_like = f"%{city.strip()}%" if city and city.strip() and state_code else None
+        city_like = _city_param(city) if state_code else None
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code or "")
         tsq = await resolve_topic_tsquery(topic_id)

@@ -32,6 +32,8 @@ from pydantic import BaseModel, Field, model_validator
 
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from core_lib.text import normalize_place_name, place_name_sql
+
 from api.routes.decision_people import DecisionPeople, DecisionPerson
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
@@ -194,23 +196,9 @@ _SELECT_SQL = """
 """
 
 
-_PLACE_PREFIX = r"^(city|town|village|borough) of "
-_PLACE_SUFFIX = r" (city|town|village|borough)$"
-
-
-def normalize_place_name(name: str) -> str:
-    """Lowercase, trim and drop a leading "City of" or trailing " City" style word (#946), so "Jefferson", "City of
-    Jefferson" and "Jefferson city" are one place. "Jefferson County" stays distinct: a county is its own scope."""
-    cleaned = re.sub(r"\s+", " ", name.strip().lower())
-    return re.sub(_PLACE_SUFFIX, "", re.sub(_PLACE_PREFIX, "", cleaned))
-
-
 def place_sql(column: str, n: int) -> str:
     """``column`` normalized like ``normalize_place_name`` equals bound parameter ``$n``."""
-    return (
-        f"regexp_replace(regexp_replace(lower(btrim({column})), '{_PLACE_PREFIX}', ''), "
-        f"'{_PLACE_SUFFIX}', '') = ${n}"
-    )
+    return place_name_sql(column, f"${n}")
 
 
 def place_match(columns: str | tuple[str, ...], city: str, params: list[Any]) -> str:
