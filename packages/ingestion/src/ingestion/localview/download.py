@@ -35,11 +35,23 @@ def list_files(client: httpx.Client) -> list[dict]:
     return out
 
 
+class DownloadSizeError(RuntimeError):
+    """A downloaded body did not match the size Dataverse declared (or came back empty)."""
+
+
+def _already_present(target: Path, size: int) -> bool:
+    """A known size (> 0) must match exactly; an unknown size (<= 0) only needs a non-empty file."""
+    if not target.exists():
+        return False
+    got = target.stat().st_size
+    return got == size if size > 0 else got > 0
+
+
 def download(client: httpx.Client, files: list[dict], dest: Path, *, dry_run: bool) -> dict:
     done = skipped = 0
     for f in files:
         target = dest / f["name"]
-        if target.exists() and target.stat().st_size == f["size"]:
+        if _already_present(target, f["size"]):
             skipped += 1
             continue
         logger.info("{} {} ({:,} bytes)", "would fetch" if dry_run else "fetch", f["name"], f["size"])
@@ -47,12 +59,21 @@ def download(client: httpx.Client, files: list[dict], dest: Path, *, dry_run: bo
             continue
         dest.mkdir(parents=True, exist_ok=True)
         part = target.with_suffix(target.suffix + ".part")
-        with client.stream("GET", f"/api/access/datafile/{f['id']}", params={"format": "original"}) as r:
-            r.raise_for_status()
-            with part.open("wb") as fh:
-                for chunk in r.iter_bytes(1 << 20):
-                    fh.write(chunk)
-        part.replace(target)
+        ok = False
+        try:
+            with client.stream("GET", f"/api/access/datafile/{f['id']}", params={"format": "original"}) as r:
+                r.raise_for_status()
+                with part.open("wb") as fh:
+                    for chunk in r.iter_bytes(1 << 20):
+                        fh.write(chunk)
+            got = part.stat().st_size
+            if got == 0 or (f["size"] > 0 and got != f["size"]):
+                raise DownloadSizeError(f"{f['name']}: got {got:,} bytes, expected {f['size']:,}")
+            part.replace(target)
+            ok = True
+        finally:
+            if not ok and part.exists():
+                part.unlink()
         done += 1
     return {"downloaded": done, "skipped": skipped}
 
