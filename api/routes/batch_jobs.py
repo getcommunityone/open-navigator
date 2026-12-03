@@ -30,6 +30,7 @@ from loguru import logger
 from pydantic import BaseModel, Field
 
 from api.auth import require_admin
+from core_lib.redact import redact_secrets
 
 router = APIRouter(prefix="/batch-jobs", tags=["batch-jobs"])
 
@@ -1505,7 +1506,8 @@ def _tail_lines(path: Path, n: int) -> List[str]:
                 fh.seek(-262144, 2)
             data = fh.read()
         text = data.decode("utf-8", "replace")
-        return text.splitlines()[-n:]
+        # A key a library printed into the file is blanked before it leaves the API (#882).
+        return [redact_secrets(ln) for ln in text.splitlines()[-n:]]
     except Exception:
         return []
 

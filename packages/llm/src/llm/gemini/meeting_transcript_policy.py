@@ -2269,6 +2269,9 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    from core_lib.redact import install_log_redaction
+
+    install_log_redaction()  # no credential in any log line of this run (#882)
     parser = build_parser()
     args = parser.parse_args()
     run_pipeline(args)
