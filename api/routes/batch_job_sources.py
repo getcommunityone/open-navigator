@@ -79,20 +79,41 @@ def _row_counts(tables: List[str]) -> Dict[str, Optional[int]]:
 
 
 def _latest(key: str) -> Optional[dict]:
+    """Newest status file whose stored ``key`` is exactly ``key`` (the glob alone also matches ``{key}_x``)."""
     d = _status_dir()
     files = sorted(d.glob(f"src_{key}_*.json")) if d.exists() else []
-    if not files:
-        return None
+    for f in reversed(files):
+        try:
+            st = json.loads(f.read_text())
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(st, dict) and st.get("key") == key:
+            return st
+    return None
+
+
+def _pid_alive(pid) -> bool:
+    if not isinstance(pid, int) or pid <= 0:
+        return False
     try:
-        return json.loads(files[-1].read_text())
-    except (OSError, json.JSONDecodeError):
-        return None
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True  # exists, owned by someone else
+    except OSError:
+        return False
+    return True
+
+
+def _is_running(st: Optional[dict]) -> bool:
+    """A state=running file only counts while its process is alive; a crashed child never blocks launches forever."""
+    return bool(st) and st.get("state") == "running" and _pid_alive(st.get("pid"))
 
 
 def _running_key() -> Optional[str]:
     for key in load_registry():
-        st = _latest(key)
-        if st and st.get("state") == "running":
+        if _is_running(_latest(key)):
             return key
     return None
 
@@ -111,7 +132,7 @@ def list_sources() -> SourcesResponse:
             key=s.key, label=s.label, cost_class=s.cost_class, docs_url=s.docs_url,
             bronze_tables=list(s.bronze_tables), rows=_row_counts(list(s.bronze_tables)),
             last_refresh_at=st.get("finished_at"), last_state=st.get("state"),
-            running=st.get("state") == "running",
+            running=_is_running(st),
             blocked_reason=sr.blocked_reason(s, enabled=enabled, free_gb=free, running_key=running, dsn=dsn),
         ))
     return SourcesResponse(sources=rows, disk_free_gb=None if free is None else round(free, 1), launch_enabled=enabled)
@@ -136,10 +157,21 @@ def refresh_source(key: str, dry_run: bool = Query(True)) -> RefreshResponse:
     job_id = f"src_{key}_{datetime.now(timezone.utc).strftime('%Y%m%d_%H%M%S')}"
     # Mark running before the child boots so a second click is refused immediately.
     (d / f"{job_id}.json").write_text(json.dumps({"job_id": job_id, "key": key, "state": "running",
+                                                  "pid": os.getpid(),  # API pid until the child's pid is known
                                                   "started_at": datetime.now(timezone.utc).isoformat()}))
     argv = [sys.executable, "-m", "ingestion.sources.run_refresh", "--key", key, "--job-id", job_id, "--status-dir", str(d)]
-    with open(d / f"{job_id}.boot.log", "ab") as logf:
-        subprocess.Popen(argv, cwd=str(Path(__file__).resolve().parents[2]), env=sr.local_env(os.environ, dsn),
-                         stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    status_file = d / f"{job_id}.json"
+    try:
+        with open(d / f"{job_id}.boot.log", "ab") as logf:
+            proc = subprocess.Popen(argv, cwd=str(Path(__file__).resolve().parents[2]), env=sr.local_env(os.environ, dsn),
+                                    stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, start_new_session=True)
+    except Exception as exc:  # noqa: BLE001 - never leave a phantom "running" file behind
+        status_file.write_text(json.dumps({"job_id": job_id, "key": key, "state": "failed", "error": str(exc),
+                                           "finished_at": datetime.now(timezone.utc).isoformat()}))
+        logger.error("source refresh {} failed to launch: {}", job_id, exc)
+        raise HTTPException(status_code=500, detail=f"failed to launch refresh: {exc}")
+    st = json.loads(status_file.read_text())
+    st["pid"] = proc.pid
+    status_file.write_text(json.dumps(st))
     logger.info("launched source refresh {} ({})", job_id, key)
     return RefreshResponse(job_id=job_id, dry_run=False, commands=cmds, started=True)

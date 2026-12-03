@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -34,7 +35,7 @@ def run(cmds, *, job_id, key, status_dir: Path, dry_run: bool, runner=subprocess
     status_dir.mkdir(parents=True, exist_ok=True)
     log = status_dir / f"{job_id}.log"
     st = {"job_id": job_id, "key": key, "state": "dry_run" if dry_run else "running", "step": None, "exit_code": None,
-          "started_at": _now(), "finished_at": None, "commands": cmds, "log": str(log)}
+          "pid": os.getpid(), "started_at": _now(), "finished_at": None, "commands": cmds, "log": str(log)}
     _write(status_dir, st)
     if dry_run:
         st["finished_at"] = _now()

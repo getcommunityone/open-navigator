@@ -94,8 +94,9 @@ def test_refused_launches_return_409(env, monkeypatch, setup, needle):
     assert launched == []
 
 
-def test_second_launch_while_running_is_refused(env):
+def test_second_launch_while_running_is_refused(env, monkeypatch):
     m, c, launched = env
+    monkeypatch.setattr(m.os, "kill", lambda pid, sig: None)
     assert c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false").status_code == 200
     r = c.req("POST", "/api/batch-jobs/sources/localview/refresh?dry_run=false")
     assert r.status_code == 409 and "already running" in r.json()["detail"]
@@ -104,3 +105,56 @@ def test_second_launch_while_running_is_refused(env):
 def test_unknown_source_is_404(env):
     _, c, _ = env
     assert c.req("POST", "/api/batch-jobs/sources/nope/refresh?dry_run=true").status_code == 404
+
+
+def test_popen_failure_marks_failed_and_does_not_block(env, monkeypatch, tmp_path):
+    import json
+    m, c, launched = env
+
+    def boom(argv, **kw):
+        raise OSError("no exec")
+    monkeypatch.setattr(m.subprocess, "Popen", boom)
+    monkeypatch.setattr(m.os, "kill", lambda pid, sig: None)  # even the API's own pid reads alive
+    r = c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false")
+    assert r.status_code == 500
+    st = json.loads(next(tmp_path.glob("src_tpc_*.json")).read_text())
+    assert st["state"] == "failed" and "no exec" in st["error"]
+    monkeypatch.setattr(m.subprocess, "Popen", lambda argv, **kw: launched.append(argv) or types.SimpleNamespace(pid=1))
+    r2 = c.req("POST", "/api/batch-jobs/sources/localview/refresh?dry_run=false")
+    assert r2.status_code == 200
+
+
+def test_launch_records_child_pid(env, tmp_path):
+    import json
+    _, c, _ = env
+    assert c.req("POST", "/api/batch-jobs/sources/tpc/refresh?dry_run=false").status_code == 200
+    assert json.loads(next(tmp_path.glob("src_tpc_*.json")).read_text())["pid"] == 1
+
+
+def test_running_file_with_dead_pid_does_not_block(env, monkeypatch, tmp_path):
+    import json
+    m, c, _ = env
+    (tmp_path / "src_tpc_20260101_000000.json").write_text(json.dumps({"key": "tpc", "state": "running", "pid": 999999}))
+
+    def dead(pid, sig):
+        raise ProcessLookupError
+    monkeypatch.setattr(m.os, "kill", dead)
+    assert m._running_key() is None
+    by = {s["key"]: s for s in c.req("GET", "/api/batch-jobs/sources").json()["sources"]}
+    assert by["tpc"]["running"] is False
+    assert c.req("POST", "/api/batch-jobs/sources/localview/refresh?dry_run=false").status_code == 200
+
+
+def test_running_file_without_pid_is_not_running(env):
+    import json
+    m, _, _ = env
+    assert m._is_running({"state": "running"}) is False
+
+
+def test_latest_ignores_key_prefix_collisions(env, tmp_path):
+    import json
+    m, _, _ = env
+    (tmp_path / "src_tpc_20260101_000000.json").write_text(json.dumps({"key": "tpc", "state": "ok"}))
+    (tmp_path / "src_tpc_x_20260102_000000.json").write_text(json.dumps({"key": "tpc_x", "state": "failed"}))
+    assert m._latest("tpc")["state"] == "ok"
+    assert m._latest("tpc_x")["state"] == "failed"
