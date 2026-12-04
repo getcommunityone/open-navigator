@@ -245,6 +245,47 @@ discovery, meeting documents, [application links](./data-center-application-link
 meeting until that crawl confirms it, as with recording candidates today, and a channel is never tied to a
 government by its name alone.
 
+## News leads for the crawls
+
+`news_place_lead` (#1784) lists the places that news headlines name and that our crawls may not cover. It is built
+in `gold` only: a work list for a person, not served from `public`, and nothing starts a crawl from it yet. Handing
+it to channel discovery or the YouTube crawl is a later change that waits for the owner, because analysis is a paid
+call.
+
+It is made from `news_item_jurisdiction` (rule `gdelt_place`, above) and counts only stories whose headline names
+the place (`named_in_title`) from the last 30 days. The meeting words are the seed `news_meeting_term`, not SQL.
+
+**Grain:** one row per `jurisdiction_id` (primary key, foreign key to `jurisdictions`).
+
+**Columns:** `jurisdiction_name`, `state_code`, `state`, `stories` (headlines naming the place), `meeting_stories`
+(of those, a meeting word in the headline), `topic_query_ids`, `latest_story_title`, `latest_story_url`,
+`latest_story_at`, `youtube_channels` (channels we know for the place), `videos_held`, `newest_video_date`
+(never a future date) and `lead_kind`.
+
+| `lead_kind` | Means | What a person does |
+|---|---|---|
+| `covered` | A video dated in the last 60 days | Nothing; the story may match a meeting we hold |
+| `crawl` | We know a channel or hold older videos, but none dated in the last 60 days | Run the YouTube crawl for that place |
+| `find_channel` | No channel known and no video held | Look for the government's channel and add it by hand to channel discovery |
+
+A place can have videos but no known channel, because some videos landed without a channel id. Such a place is
+`covered` or `crawl` by the date of its newest video, never `find_channel`.
+
+How much the place rule reaches, on the first two days landed (December 3 and 4, 2026): 680 of 1,855 stories are
+tied to at least one place, and 139 name it in the headline. Every county GDELT tagged matched by id. Of 1,459
+city tags, 424 name something that is no city or town in that state (a neighbourhood, a campus, a region), and a
+name that fits two governments in one county is dropped.
+
+To read the list, newest meeting talk first:
+
+```sql
+select jurisdiction_name, state_code, stories, meeting_stories, lead_kind,
+       latest_story_title, latest_story_url
+from gold.news_place_lead
+where lead_kind <> 'covered'
+order by meeting_stories desc, stories desc;
+```
+
 ## Podcast transcripts
 
 **Decision (owner, December 3, 2026):** we transcribe high-value podcast episodes ourselves, where that is legal.

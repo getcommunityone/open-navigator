@@ -2006,6 +2006,19 @@ sources:
           - name: video_id
             description: "YouTube video id of the meeting recording."
             tests: [not_null]
+      - name: bronze_news_item
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 3, period: day}
+        description: >
+          News and podcast items (#1672, #1784), one per (source, url), landed by `python -m ingestion.news.*`
+          (today GDELT's GKG feed, source gdelt_gkg). raw holds the feed's own fields: places (name, type,
+          adm1, adm2, feature_id), organizations, topic_query_ids.
+        columns:
+          - name: news_item_id
+            description: "md5(source | url)."
+            tests: [unique, not_null]
       - name: bronze_data_center_news_item
         config:
           loaded_at_field: last_seen_at
