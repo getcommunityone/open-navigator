@@ -253,12 +253,28 @@ it to channel discovery or the YouTube crawl is a later change that waits for th
 call.
 
 It is made from `news_item_jurisdiction` (rule `gdelt_place`, above) and counts only stories whose headline names
-the place (`named_in_title`) from the last 30 days. The meeting words are the seed `news_meeting_term`, not SQL.
+the place (`named_in_title`) from the last 30 days.
+
+**Which headlines are about a meeting.** Jev reads each headline once and answers one question: does it report a
+local government body considering, voting on or holding a meeting about something (#1803)? A crime report, a
+lawsuit between private parties, state or federal action and a company announcement are a no.
+
+- Jev is sent the headline and the outlet's name. Never the link, never the article.
+- Before the first run the question was checked against 70 headlines labelled by hand (31 yes, 39 no; 10 more that
+  a careful reader could take either way were left out). Jev agreed on all 70. The labels are in
+  `packages/llm/src/llm/typesafe/gold/news_headline_gold.json`, with title hashes and no headline text; a test
+  recomputes the result.
+- A headline costs about 390 input tokens, so 1,000 headlines cost under 2 cents at $0.042 per million tokens.
+- A story is read once. Rewording the question does not resend anything: applying a new wording to stories
+  already read is `python -m llm.typesafe.screen_news_headlines --apply-new-wording`, which prints the count and
+  the cost and sends nothing without `--yes`.
+- For a story Jev has not read yet, the list falls back to a word list (seed `news_meeting_term`).
+  `screened_stories` says how many of a place's stories Jev has read.
 
 **Grain:** one row per `jurisdiction_id` (primary key, foreign key to `jurisdictions`).
 
 **Columns:** `jurisdiction_name`, `state_code`, `state`, `stories` (headlines naming the place), `meeting_stories`
-(of those, a meeting word in the headline), `topic_query_ids`, `latest_story_title`, `latest_story_url`,
+(of those, about a local government body acting), `screened_stories` (of those, read by Jev), `topic_query_ids`, `latest_story_title`, `latest_story_url`,
 `latest_story_at`, `youtube_channels` (channels we know for the place), `videos_held`, `newest_video_date`
 (never a future date) and `lead_kind`.
 
