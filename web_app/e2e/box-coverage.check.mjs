@@ -39,7 +39,7 @@ for (const path of paths) {
       const top = document.querySelector('.stance-top')?.getBoundingClientRect().bottom ?? 0
       const bar = document.querySelector('[data-testid="story-bottombar"]')?.getBoundingClientRect().top ?? innerHeight
       const hl = panel?.querySelector('.stance-headline')?.getBoundingClientRect()
-      const vz = panel ? [...panel.querySelectorAll('[data-screen-boxes], .wf-wrap')].filter((e) => e.getBoundingClientRect().height > 0) : []
+      const vz = panel ? [...panel.querySelectorAll('[data-screen-boxes]')].filter((e) => e.getBoundingClientRect().height > 0) : []
       const vEnd = vz.length ? Math.max(...vz.map((e) => e.getBoundingClientRect().bottom)) : 0
       const fitInfo = { headTop: hl ? Math.round(hl.top - top) : null, visEnd: Math.round(bar - vEnd) }
       return { ...fitInfo, screen: new URLSearchParams(location.search).get('screen'), panel: panel?.getAttribute('data-panel'), boxes, emptyQuotes }

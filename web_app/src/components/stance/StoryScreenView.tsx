@@ -59,16 +59,17 @@ interface Props {
 }
 
 /**
- * The box strip of a chart screen whose own figure is a list or a sentence (a few records, #1289): the same cached dataset, one
- * box per record by its group. Screens that already draw boxes (the unit matrix, the box waffle) get none, so there is one visual.
+ * The box strip of a chart screen whose own figure is a list, a sentence or sorted bars (#1289, #1770): the same cached
+ * dataset, boxes by group (one box per record, or per a stated number of records). The unit matrix draws its own boxes and
+ * gets none, so there is one visual of boxes per screen.
  */
 function ChartScreenBoxes({ chartKey, scope }: { chartKey: string; scope: StoryScope }) {
   const q = useChartData(chartKey, true, scope.stateCode, scope.city)
   const spec = q.data ? chartSpec(chartKey, q.data, scope.stateName, undefined) : null
   if (!spec) return null
   const kind = specDisplay(spec).display.kind
-  const small = specDisplay(spec).rows.reduce((n, r) => n + r.count, 0) < 20
-  if (kind !== 'list' && kind !== 'sentence' && kind !== 'line' && !((kind === 'bars' || kind === 'top-bars') && small)) return null
+  // Bars carry no boxes of their own since the grid of 100 squares went (#1770), so every bars screen gets the strip.
+  if (kind !== 'list' && kind !== 'sentence' && kind !== 'line' && kind !== 'bars' && kind !== 'top-bars') return null
   const place = storyScopeLabel(scope)
   const colors = groupColors(spec.groups)
   const groups = spec.groups.map((g, i) => ({ key: g.key, label: g.label, count: g.total ?? g.shown, color: colors[i]! }))
