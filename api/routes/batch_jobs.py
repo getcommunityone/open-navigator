@@ -51,7 +51,7 @@ _VPN_DOWN_RE = re.compile(
 # Gemini prepaid billing exhaustion in launch logs (#699) — not free-tier daily 429.
 _BILLING_EXHAUSTED_RE = re.compile(
     r"402\s*RESOURCE_EXHAUSTED|prepayment credits are depleted|credits are depleted|"
-    r"billing exhaustion \(402|ClientError:\s*402|prepaid credits depleted",
+    r"billing exhaustion \(402|billing exhausted \(402|ClientError:\s*402|prepaid credits depleted",
     re.IGNORECASE,
 )
 
