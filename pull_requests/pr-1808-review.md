@@ -5,7 +5,7 @@ title: "feat(llm): item-episode splitter with vote and chair cues, coverage gate
 author: jcbowyer
 reviewed_at: 2026-12-04
 reviewer: github-actions
-head_sha: 3f80d43e9270eb8e82857ea658327f875bf0da2b
+head_sha: 6af5d6f95e0003f119de7c686a02123c3f11737f
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #1808 on `feat/1791-episode-splitter`. Heuristic 
 
 - `packages/llm/src/llm/typesafe/episodes.py`
 - `packages/llm/tests/test_episodes.py`
+- `pull_requests/pr-1808-review.md`
 
 ## CI Status
 
-See the PR checks on `3f80d43e9270`.
+See the PR checks on `6af5d6f95e00`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
