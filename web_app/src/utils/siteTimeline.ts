@@ -132,6 +132,32 @@ export function timelineYears(res: SitesTimelineResponse | null | undefined): nu
   return (res?.years ?? []).map((y) => num(y.year)).filter((y): y is number => y != null)
 }
 
+/**
+ * The year the timeline rests on (#1698): this year, or the last year on record before it, never a projected one. 0 with no years.
+ */
+export function restYear(res: SitesTimelineResponse | null | undefined): number {
+  const years = timelineYears(res)
+  if (!years.length) return 0
+  const first = years[0]!
+  const last = years[years.length - 1]!
+  const current = Number.parseInt(res?.current_year ?? '', 10)
+  return Math.min(last, Number.isFinite(current) ? Math.max(current, first) : last)
+}
+
+/**
+ * Where Play starts (#1698). At the resting year (where the screen opens) or beyond it, Play runs the whole history from
+ * the first year, so the first press is never just the projected years. From an earlier year the reader paused on or
+ * moved to, it carries on from there.
+ */
+export function playStart(year: number, firstYear: number, restingYear: number): number {
+  return year >= restingYear ? firstYear : year
+}
+
+/** A site's dot fades or pops in only after the reader has moved the year: nothing moves on landing (#1698). */
+export function dotEnters({ isNew, reduced, moved }: { isNew: boolean; reduced: boolean; moved: boolean }): boolean {
+  return isNew && !reduced && moved
+}
+
 export function yearRow(res: SitesTimelineResponse | null | undefined, year: number): TimelineYear | undefined {
   return res?.years?.find((y) => num(y.year) === year)
 }

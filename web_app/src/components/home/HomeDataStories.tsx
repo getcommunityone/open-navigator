@@ -5,7 +5,7 @@ import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../
 import { STORIES, scopeQuery, storyScopeLabel } from '../../utils/dataStory'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { fetchTopicCaptionFacts } from '../../api/topics'
-import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import { askedStory as askedStoryOf, withStory } from '../../utils/homeTopic'
 import { storyTopicOptions } from '../../utils/storyNav'
@@ -336,6 +336,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 highlight={scope.stateCode ?? null}
                 zoom={zoom}
                 href={(code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`}
+                strongVerbNote={strongVerbNote('data-centers')}
                 cardSlot={cardSlot}
               />
             )}

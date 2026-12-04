@@ -5,6 +5,7 @@ import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { changeLabel, relChange, topicDestination, yearBLabel } from '../../utils/topicsYoy'
+import { strongVerbNote } from '../../utils/storyCaption'
 import TopicCountyMap from '../stance/TopicCountyMap'
 import PlaceControl from '../stance/PlaceControl'
 import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
@@ -95,6 +96,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
   const statesMap = (
     <StoryStatesMap
       revealFullGrid
+      strongVerbNote={strongVerbNote(topic.slug)}
       byState={states.data?.states}
       quotes={quotes}
       highlight={stateCode ?? null}

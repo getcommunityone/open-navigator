@@ -56,7 +56,7 @@ import { storyHeroPoints } from '../utils/heroPoints'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
-import { captionSubhead, captionText, pickCaption, withTopicBlank } from '../utils/storyCaption'
+import { captionSubhead, captionText, pickCaption, strongVerbNote, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -612,6 +612,7 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
                   nextLabel={common.nextLabel}
                   onNext={common.onNext}
                   onPrev={common.onPrev}
+                  figureFirst
                   boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel)} />}
                   right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenIndex={i} reduced={reduced} />}
                 />
@@ -692,6 +693,7 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
             return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey], () => (
               <StoryScreenView
                 {...common}
+                strongVerbNote={strongVerbNote(storyId)}
                 data={data}
                 status={status}
                 onBroaden={applyPlaceStable}

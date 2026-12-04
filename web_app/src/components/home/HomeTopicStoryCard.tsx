@@ -6,7 +6,7 @@ import { topicStanceForMap } from '../../utils/topicStance'
 import { quoteStanceNote, topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
-import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel } from '../../utils/storyCaption'
+import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
 import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
@@ -115,6 +115,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const statesMap = (
     <StoryStatesMap
       revealFullGrid
+      strongVerbNote={strongVerbNote(def.slug)}
       insightExtras={{ years: natYears, ...natHeatConcern }}
       byState={states.data?.states}
       quotes={quotes}

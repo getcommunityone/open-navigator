@@ -112,6 +112,8 @@ interface Props {
   /** The topic's own position words (#1200, utils/topicPositions) for an AI-read meeting split: legend, hover line and
    *  table headers say "Want limits on short-term rentals" instead of "Public mostly opposed". */
   positions?: TopicPositions
+  /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
+  strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
    *  None → under the legend. The card never covers the map. */
   cardSlot?: HTMLElement | null
@@ -303,7 +305,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false }: Props) {
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -784,6 +786,11 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
           {words ? `${split.length > 0 ? ` ${SPLIT_NOTE}` : ''} Grey: ${missingLegend(words).charAt(0).toLowerCase()}${missingLegend(words).slice(1)}.${words.forMeans ? ` ${words.forMeans}.` : ''}` : ''}
         </p>
         )}
+        {strongVerbNote ? (
+          <p className="mt-1 text-xs text-stone-500" data-testid="strong-verb-note">
+            {strongVerbNote}
+          </p>
+        ) : null}
 
         {listed.length === 0 ? (
           <p className="mt-1 text-stone-500">No meetings on record.</p>
