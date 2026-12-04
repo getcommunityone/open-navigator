@@ -40,4 +40,7 @@ select
     p.state::text                                               as state
 from {{ ref('int_data_center__public_comment') }} as c
 inner join {{ ref('data_center_meeting_position') }} as p on p.event_meeting_id = c.event_meeting_id
-left join {{ ref('int_data_center__public_comment_moment') }} as mo on mo.public_comment_id = c.public_comment_id
+-- a matched time is used only when it was found in the recording this row links to (video_id)
+left join {{ ref('int_data_center__public_comment_moment') }} as mo
+    on mo.public_comment_id = c.public_comment_id
+   and mo.video_id = nullif(trim(p.video_id), '')

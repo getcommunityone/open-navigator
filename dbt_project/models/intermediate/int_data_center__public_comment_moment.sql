@@ -8,10 +8,12 @@
     speaker's verbatim words) is placed in the meeting's timed captions, deterministically:
       1. quote and captions are normalised the same way: lower case, caption notes in [] or <>
          dropped, apostrophes dropped, every other non-letter/digit run becomes one space;
+         (a note is dropped with nothing in its place, on both sides alike)
       2. the cues are joined in order, so a sentence split across cues is still one run of words;
       3. the quote's words must occur as consecutive whole words. Found exactly once: the match
          is placed at the start of the cue holding the quote's first word (match_kind
-         whole_quote). Found more than once: no time (ambiguous);
+         whole_quote). Found more than once: no time (ambiguous), and its first words are
+         not tried;
       4. only when the whole quote is not found, and it has more than 8 words, its first 8
          words are tried the same way and are accepted only if they occur exactly once in the
          meeting (match_kind first_words);
@@ -60,6 +62,8 @@ candidates as (
             nullif(trim(t.caption_text_timed), '') as caption_text_timed,
             row_number() over (partition by trim(t.video_id) order by t.last_updated desc nulls last, t.id desc) as _rn
         from {{ source('bronze', 'bronze_event_youtube_transcript') }} as t
+        -- trim() keeps an index on video_id from being used, as in the staging models that read
+        -- this table; the scan filters on the id before any caption text is read
         where trim(t.video_id) in (select video_id from comments where video_id is not null)
           and lower(coalesce(trim(t.transcript_source), '')) not like 'excluded:%'
           and lower(coalesce(trim(t.transcript_source), '')) not like 'tombstone:%'
@@ -136,6 +140,19 @@ decided as (
             else anchor_pos + 1
         end as word_pos
     from counted
+),
+
+-- the cue holding the quote's first word: the last cue that starts at or before it (a join on
+-- the video, so the cost grows with a meeting's cues, not with every meeting's)
+starts as (
+    select distinct on (d.public_comment_id)
+        d.public_comment_id,
+        pc.start_s
+    from decided as d
+    inner join placed_cues as pc
+        on pc.video_id = d.video_id and pc.cue_pos <= d.word_pos
+    where d.match_status = 'placed'
+    order by d.public_comment_id, pc.cue_pos desc
 )
 
 select
@@ -145,11 +162,6 @@ select
     case when d.match_status = 'placed'
          then case when d.whole_pos > 0 then 'whole_quote' else 'first_words' end
     end::text                                                as match_kind,
-    (
-        select pc.start_s
-        from placed_cues as pc
-        where d.match_status = 'placed' and pc.video_id = d.video_id and pc.cue_pos <= d.word_pos
-        order by pc.cue_pos desc
-        limit 1
-    )::numeric(12, 3)                                        as transcript_start_seconds
+    st.start_s::numeric(12, 3)                               as transcript_start_seconds
 from decided as d
+left join starts as st on st.public_comment_id = d.public_comment_id

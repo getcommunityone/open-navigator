@@ -121,18 +121,21 @@ time for the comment (`public_comment.timestamp_start_seconds`) comes first (`st
 analysis gave none, `int_data_center__public_comment_moment` looks for the quote in the meeting's timed captions, with no
 fuzzy matching:
 
-1. The quote and the captions are cleaned the same way: lower case, notes in brackets and apostrophes removed, every other
-   run of punctuation or spaces made one space.
+1. The quote and the captions are cleaned the same way: lower case, notes in square or angle brackets and apostrophes
+   removed, every other run of punctuation or spaces made one space.
 2. The cues are joined in order, so a sentence that a caption splits across two cues is still one run of words. The quote's
    words must occur there as consecutive whole words.
 3. The quote must occur exactly once in that meeting. The time is the start of the cue that holds the quote's first word
    (`start_basis` is `transcript_match`).
 4. Only if the whole quote is not found and has more than 8 words, its first 8 words are tried, under the same exactly
-   once rule.
+   once rule. A whole quote that is found more than once gets no time; its first words are not tried.
 5. A quote of fewer than 4 words is never placed, however often it is said: "Thank you." said once is as likely someone
    else's.
 6. Found more than once, or not found, or too short, or the meeting has no timed captions: `start_seconds` and
    `start_basis` stay null, and the story's button reads "Watch the meeting". A wrong moment is worse than none.
+
+A matched time is served only with the recording it was found in: the mart joins it on the same `video_id` its link
+uses.
 
 The captions come from the transcript table for every meeting that has public comments, not only the meetings that say
 "data center" (`stg_event_youtube_transcript__data_center`). The cue reading is the `timed_transcript_cues` macro, shared

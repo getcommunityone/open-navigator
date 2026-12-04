@@ -240,16 +240,26 @@ unit_tests:
           - {public_comment_id: c5, event_meeting_id: 2, stance_evidence: 'Please deny this PAD.'}
           - {public_comment_id: c6, event_meeting_id: 1, stance_evidence: null}
           - {public_comment_id: c7, event_meeting_id: 1, stance_evidence: 'We are almost done here.'}
+          - {public_comment_id: c8, event_meeting_id: 3, stance_evidence: 'The water table is already low.'}
+          - {public_comment_id: c9, event_meeting_id: 1, stance_evidence: 'Good evening, I say, please deny'}
+          - {public_comment_id: c10, event_meeting_id: 1, stance_evidence: 'We do not we do not'}
+          - {public_comment_id: c11, event_meeting_id: 1, stance_evidence: 'One two three four five six seven eight eleven twelve.'}
       - input: ref('event_meeting')
         rows:
           - {event_meeting_id: 1, video_id: v1, extracted_at: '2026-11-01 00:00:00'}
           - {event_meeting_id: 2, video_id: v2, extracted_at: '2026-11-01 00:00:00'}
+          - {event_meeting_id: 3, video_id: v3, extracted_at: '2026-11-01 00:00:00'}
       - input: source('bronze', 'bronze_event_youtube_transcript')
         rows:
           - id: 1
             video_id: v1
             transcript_source: youtube_transcript_api
-            segments: '[{"start": 10, "text": "Good evening [Music]"}, {"start": 20, "text": "I say, please deny"}, {"start": 25, "text": "this PAD. Thank you."}, {"start": 40, "text": "Next speaker. Thank you."}, {"start": 50, "text": "It will use far too much water and power, and the neighbors never"}, {"start": 55, "text": "agreed to it, and that is all."}, {"start": 60, "text": "We are almost done here."}, {"start": 70, "text": "We are almost done here, folks."}]'
+            segments: '[{"start": 10, "text": "Good evening [Music]"}, {"start": 20, "text": "I say, please deny"}, {"start": 25, "text": "this PAD. Thank you."}, {"start": 40, "text": "Next speaker. Thank you."}, {"start": 50, "text": "It will use far too much water and power, and the neighbors never"}, {"start": 55, "text": "agreed to it, and that is all."}, {"start": 60, "text": "We are almost done here."}, {"start": 70, "text": "We are almost done here, folks."}, {"start": 80, "text": "No, we do not we do not we do not consent."}, {"start": 90, "text": "one two three four five six seven eight nine"}, {"start": 100, "text": "one two three four five six seven eight ten"}]'
+          # no segments: the cues come from caption_text_timed (21 markers; fewer than 20 would be untimed)
+          - id: 2
+            video_id: v3
+            transcript_source: youtube_transcript_api
+            caption_text_timed: '{0:00:00} item 0 goes here {0:00:05} item 5 goes here {0:00:10} item 10 goes here {0:00:15} item 15 goes here {0:00:20} item 20 goes here {0:00:25} item 25 goes here {0:00:30} item 30 goes here {0:00:35} item 35 goes here {0:00:40} item 40 goes here {0:00:45} item 45 goes here {0:00:50} item 50 goes here {0:00:55} item 55 goes here {0:01:00} so the water table is {0:01:05} already low, thank you {0:01:10} item 70 goes here {0:01:15} item 75 goes here {0:01:20} item 80 goes here {0:01:25} item 85 goes here {0:01:30} item 90 goes here {0:01:35} item 95 goes here {0:01:40} item 100 goes here'
     expect:
       rows:
         # split across the 20s and 25s cues: starts at the cue holding "please"
@@ -265,3 +275,11 @@ unit_tests:
         - {public_comment_id: c6, video_id: v1, match_status: no_quote, match_kind: null, transcript_start_seconds: null}
         # said twice, at 60s and 70s: no time
         - {public_comment_id: c7, video_id: v1, match_status: ambiguous, match_kind: null, transcript_start_seconds: null}
+        # captions with "{H:MM:SS}" markers and no segments; split across the 60s and 65s markers
+        - {public_comment_id: c8, video_id: v3, match_status: placed, match_kind: whole_quote, transcript_start_seconds: 60}
+        # the transcript's very first words (the [Music] note is dropped)
+        - {public_comment_id: c9, video_id: v1, match_status: placed, match_kind: whole_quote, transcript_start_seconds: 10}
+        # two occurrences that overlap ("we do not we do not we do not"): still more than once
+        - {public_comment_id: c10, video_id: v1, match_status: ambiguous, match_kind: null, transcript_start_seconds: null}
+        # whole quote not found, and its first 8 words are said twice: no time
+        - {public_comment_id: c11, video_id: v1, match_status: ambiguous, match_kind: null, transcript_start_seconds: null}
