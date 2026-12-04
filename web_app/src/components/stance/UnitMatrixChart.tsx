@@ -2,15 +2,18 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { TONE_COLOR } from '../chart/toneColors'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
-import type { DotsSpec } from '../../utils/stanceGame'
+import { isRecordDot, type DotsSpec } from '../../utils/stanceGame'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { groupColor } from '../../utils/groupColor'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import { availableGroupings, groupRecords, layoutMatrix, sideLabelsFor, type GroupingKey, type MatrixRecord } from '../../utils/unitMatrix'
+import { availableGroupings, groupRecords, layoutMatrix, overlayContentFor, sideLabelsFor, type GroupingKey, type MatrixRecord, type OverlayPick } from '../../utils/unitMatrix'
 import { DataTable } from '../matrix/SectionShell'
 import { Tooltip, useTooltip } from '../matrix/Tooltip'
 import { youtubeThumbnail } from '../../lib/youtubeThumbnail'
 import { staggerDelayMs } from '../../utils/folioMotion'
+import { pointerInViewBox, tapOutcome } from '../../utils/siteTimeline'
+import { pickCardCorner } from './countyCardCorner'
+import RecordOverlay, { type OverlayContent } from './RecordOverlay'
 import { useChartReveal } from './useChartReveal'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
 import { useChartWidth } from './useChartWidth'
@@ -29,6 +32,12 @@ const NATIVE_NAMES: Record<string, string> = {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** A tap counts every square whose centre is within this many screen pixels (a 24px target, #1699, #1700). */
+const HIT_RADIUS_PX = 12
+
+/** A finger or a pen: its tap is placed by proximity, because a square is smaller than a fingertip. */
+const isFinger = (t: string | null | undefined): boolean => t === 'touch' || t === 'pen'
 
 interface Props {
   spec: DotsSpec
@@ -59,6 +68,12 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
   const [hoveredGroup, setHoveredGroup] = useState<string | null>(null)
   const [pinnedGroup, setPinnedGroup] = useState<string | null>(null)
   const playingFrom = useRef<number | null>(null)
+  /** The record or the chooser open over the chart (#1700): one square's index, or the indexes a tap landed on. */
+  const [shown, setShown] = useState<OverlayPick | null>(null)
+  /** Where the tapped square is, in SVG units, so the overlay sits in the corner farthest from it. */
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
+  const openerIdx = useRef<number | null>(null)
+  const overlayHead = useRef<HTMLElement>(null)
 
   const records = useMemo(
     () => spec.groups.flatMap((g) => g.dots.map((d) => ({ d, nativeKey: g.key, group: g.label, facets: d.facets }))),
@@ -101,6 +116,63 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
     [revealRef],
   )
 
+  // A new scope, data or grouping moves the squares: the open record would point at the wrong one.
+  useEffect(() => setShown(null), [spec, active])
+  // The record or chooser takes focus when it opens.
+  useEffect(() => {
+    if (shown) overlayHead.current?.focus({ preventScroll: true })
+  }, [shown])
+  const centre = useCallback((i: number) => {
+    const sq = layout.squares[i]!
+    return { x: sq.x + sq.size / 2, y: sq.y + sq.size / 2 }
+  }, [layout])
+  const openRecord = (i: number, from: number | null = i) => {
+    setAnchor(centre(i))
+    openerIdx.current = from
+    setShown({ kind: 'one', i })
+  }
+  /**
+   * The pointer that pressed last (#1700). A tap is told from a mouse click by its press, not by its click: Safari's
+   * engine reports a finger's click as a mouse click, while every engine reports the press as `touch`.
+   */
+  const downType = useRef<string | null>(null)
+  const isTouchLike = (e: { nativeEvent: Event }): boolean => isFinger(downType.current ?? (e.nativeEvent as PointerEvent).pointerType)
+  /** Close the record or chooser. From the record itself (Close, Escape) focus returns to the square that opened it, never scrolling. */
+  const closeOverlay = (returnFocus = true) => {
+    setShown(null)
+    const from = openerIdx.current
+    if (returnFocus && from != null) svgRef.current?.querySelector<SVGElement>(`[data-sq="${from}"]`)?.focus({ preventScroll: true })
+  }
+  /**
+   * A tap by finger or pen anywhere on the chart (#1700): `tapOutcome` over the squares' centres decides, as on the Over
+   * time map. It listens on the whole svg, not the squares, which are smaller than a fingertip. A mouse click keeps exact
+   * targeting (the square's own onClick); a click on empty chart only closes an open record.
+   */
+  const onSvgClick = (e: MouseEvent<SVGSVGElement>) => {
+    // This handler runs after the square's own (the click bubbles here), so the press is forgotten here, once.
+    const finger = isTouchLike(e)
+    downType.current = null
+    if (!recordChart) return
+    const target = (e.target as Element).closest?.('[data-sq]')?.getAttribute('data-sq') ?? null
+    if (!finger) {
+      if (target == null && shown) closeOverlay(false)
+      return
+    }
+    hide()
+    const at = pointerInViewBox(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), [0, 0, layout.width, layout.height])
+    const points = records.map((_, i) => ({ i, ...centre(i) }))
+    // `detail` is the click count: 0 means no pointer made this click (a screen reader's "activate").
+    const out = tapOutcome(points, at, HIT_RADIUS_PX, at?.scale ?? 0, (p) => String(p.i), target, e.detail === 0)
+    if (out.kind === 'none') {
+      if (shown) closeOverlay(false)
+    } else if (out.kind === 'one') openRecord(out.site.i)
+    else {
+      openerIdx.current = out.sites[0]!.i
+      setAnchor(at ? { x: at.x, y: at.y } : null)
+      setShown({ kind: 'many', ids: out.sites.map((p) => p.i) })
+    }
+  }
+
   const closeVideo = useCallback(() => {
     const from = playingFrom.current
     playingFrom.current = null
@@ -132,6 +204,8 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
   const spotlight = spotlightRaw && groups.some((g) => g.key === spotlightRaw) ? spotlightRaw : null
   const capped = spec.grandTotal != null ? spec.drawn < spec.grandTotal : /Showing/.test(spec.note ?? '')
   const hasVideo = records.some((r) => r.d.video)
+  /** Every square is a record dot: the touch path (one handler on the svg) applies, and the hint says a record opens. */
+  const recordChart = records.length > 0 && records.every((r) => isRecordDot(r.d))
 
   // Title and key (#1409): the largest group as the takeaway when it is clear, every group's colour in the key.
   const top = [...groups].sort((a, b) => b.count - a.count)[0]
@@ -149,6 +223,9 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
           color: g.tone ? TONE_COLOR[g.tone] : g.key === 'none' ? 'var(--paper-raised)' : colour(gi, g.tone, g.key, g.label),
         }))
 
+  // What the open overlay says (null while it points at a square that is no longer drawn).
+  const overlay: OverlayContent | null = overlayContentFor(shown, records, spec.unit)
+
   return (
     <div className="sc-block">
       {options.length > 1 && (
@@ -163,12 +240,20 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
         </div>
       )}
       <ChartFrame title={frameTitle} legend={legend} caption={`One square per ${spec.unit}, grouped ${groupingName(active).toLowerCase()}.`}>
+      <div className="sc-record-box">
       <div ref={ref} data-keys-own onKeyDown={onKey}>
         <svg
           ref={svgRefs}
           className={`sc-svg sc-matrix${revealed ? ' is-revealed' : ''}`}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           role="group"
+          onClick={onSvgClick}
+          onPointerDown={(e) => {
+            downType.current = e.pointerType
+          }}
+          onPointerCancel={() => {
+            downType.current = null
+          }}
           aria-label={`${spec.title}, ${scopeLabel}: one square per ${spec.unit}, ${groupingName(active)}`}
         >
           {layout.labels.map((l) => (
@@ -209,7 +294,7 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
               sub: [sub, ...(r.d.detail ?? [])].filter(Boolean).join(' · ') || undefined,
               thumb: r.d.video ? youtubeThumbnail(r.d.video.videoId, 'mqdefault') ?? undefined : undefined,
             })
-            const label = `${r.d.title}${sub ? `, ${sub}` : ''}${g && active !== 'all' ? `, ${g.label}` : ''}${r.d.video ? ' (plays the recording)' : r.d.url ? ' (opens the source)' : ''}`
+            const label = `${r.d.title}${sub ? `, ${sub}` : ''}${g && active !== 'all' ? `, ${g.label}` : ''}${r.d.video ? ' (plays the recording)' : isRecordDot(r.d) ? ' (opens its record)' : r.d.url ? ' (opens the source)' : ''}`
             const open = (e: MouseEvent | KeyboardEvent) => {
               if (r.d.video) {
                 if ('metaKey' in e && (e.metaKey || e.ctrlKey)) return
@@ -217,6 +302,12 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
                 hide()
                 playingFrom.current = i
                 setPlaying({ ...r.d.video, title: r.d.title, sub, url: r.d.url, quote: r.d.quote ?? null, place: r.d.place, date: r.d.date, speakerName: r.d.speakerName ?? null, role: r.d.role ?? null, stanceNote: r.d.stanceNote ?? null })
+              } else if (recordChart && isRecordDot(r.d)) {
+                // A finger's tap is placed by proximity on the svg's own handler (it bubbles there); this is the mouse, the keys and a screen reader.
+                if ('nativeEvent' in e && isTouchLike(e) && e.detail !== 0) return
+                e.preventDefault()
+                hide()
+                openRecord(i)
               } else if (r.d.url) {
                 window.open(r.d.url, '_blank', 'noopener,noreferrer')
               }
@@ -262,6 +353,16 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
           })}
         </svg>
       </div>
+      {shown && overlay && (
+        <RecordOverlay
+          content={overlay}
+          corner={pickCardCorner(anchor ? anchor.x / layout.width : 0.5, anchor ? anchor.y / layout.height : 0.5)}
+          headRef={overlayHead}
+          onClose={() => closeOverlay()}
+          onChoose={(id) => openRecord(Number(id), openerIdx.current)}
+        />
+      )}
+      </div>
       </ChartFrame>
       {active !== 'all' && (
       <p className="sc-note">
@@ -273,7 +374,9 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
       </p>
       )}
       <p className="stance-note stance-hint-keys">Use the arrow keys to move between squares.</p>
-      {records.some((r) => r.d.url) && <p className="stance-note stance-hint-touch">{hasVideo ? 'Tap a square to play the meeting.' : 'Tap a square to open it.'}</p>}
+      {(recordChart || records.some((r) => r.d.url)) && (
+        <p className="stance-note stance-hint-touch">{recordChart ? 'Tap a square to see its record.' : hasVideo ? 'Tap a square to play the meeting.' : 'Tap a square to open it.'}</p>
+      )}
       <button type="button" className="folio-btn" aria-expanded={tableOpen} aria-controls={`${idBase}-matrix-table`} onClick={() => setTableOpen((o) => !o)}>
         {tableOpen ? 'Hide data table' : 'Show data table'} {tableOpen ? '↑' : '↓'}
       </button>

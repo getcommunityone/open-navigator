@@ -218,6 +218,18 @@ describe('chartSpec', () => {
     expect(spec.groups.map((g) => [g.label, g.shown])).toEqual([['Operating', 2], ['Planned', 1]])
     expect(spec.groups[0]!.dots[1]!.url).toBeNull()
   })
+  it('sites: a dot is a record dot, carrying the served source name and URL (#1700)', () => {
+    const spec = chartSpec('sites', {
+      counts: { planned: 0, under_construction: 0, operating: 2, no_longer_listed: 0, status_not_published: 0 },
+      items: [
+        { data_center_site_id: '1', site_name: 'A', status: 'operating', source_name: 'Epoch AI', source_url: 'https://epoch.ai/x' },
+        { data_center_site_id: '2', site_name: 'B', status: 'operating', source_name: null, source_url: '' },
+      ],
+    } as never)!
+    if (spec.kind !== 'dots') throw new Error('dots')
+    expect(spec.groups[0]!.dots[0]!.source).toEqual({ name: 'Epoch AI', url: 'https://epoch.ai/x' })
+    expect(spec.groups[0]!.dots[1]!.source).toEqual({ name: null, url: null })
+  })
   it('concerns: one dot per mention, sorted by mentions, with real counts and shares', () => {
     const spec = chartSpec('concerns', { items: [], national: [{ concern: 'noise', mention_count: 2 }, { concern: 'water', mention_count: 9 }] } as never)!
     expect(spec.groups.map((g) => [g.total, g.shown, g.share])).toEqual([[9, 9, 82], [2, 2, 18]])

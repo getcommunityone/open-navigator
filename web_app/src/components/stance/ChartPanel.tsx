@@ -121,7 +121,7 @@ export function Dots({ spec }: { spec: DotsSpec }) {
               const sub = [d.place, d.date].filter(Boolean).join(' · ') || undefined
               const info = { cat: g.label, val: d.title, sub, thumb: d.video ? youtubeThumbnail(d.video.videoId, 'mqdefault') ?? undefined : undefined }
               const label = `${d.title}${d.place ? `, ${d.place}` : ''}${d.date ? `, ${d.date}` : ''}${
-                d.video ? ' (plays the recording)' : d.url ? ' (opens the source)' : ''
+                d.video ? ' (plays the recording)' : d.url && !d.source ? ' (opens the source)' : ''
               }`
               const b = bind(info)
               const play = d.video
@@ -158,7 +158,8 @@ export function Dots({ spec }: { spec: DotsSpec }) {
                   },
                 }),
               }
-              return d.url ? (
+              // A record dot (#1700) never navigates away: its source is named in the record and the data table, not opened from the dot.
+              return d.url && !d.source ? (
                 <a key={d.id + i} role="listitem" href={d.url} target="_blank" rel="noopener noreferrer" {...common} />
               ) : (
                 <span key={d.id + i} role="listitem" {...common} />
@@ -170,7 +171,7 @@ export function Dots({ spec }: { spec: DotsSpec }) {
       })}
       {typeof document !== 'undefined' && createPortal(<div className="folio" style={HOUSE_STYLE}><Tooltip tip={tip} /></div>, document.body)}
       <p className="stance-note stance-hint-keys">Use the arrow keys to move between dots.</p>
-      {flat.some((x) => x.d.url) && (
+      {flat.some((x) => x.d.url && !x.d.source) && (
         <p className="stance-note stance-hint-touch">{flat.some((x) => x.d.video) ? 'Tap a dot to play the meeting.' : 'Tap a dot to open it.'}</p>
       )}
     </div>
@@ -189,7 +190,9 @@ export default function ChartPanel({ chartKey, round, enabled, stateCode, stateN
   const [open, setOpen] = useState(false)
   const fig = String(round).padStart(2, '0')
   const scope = scopeLabel ?? stateName ?? 'National'
-  const hasLinks = Boolean(spec?.groups.some((g) => g.dots.some((d) => d.url)))
+  const hasLinks = Boolean(spec?.groups.some((g) => g.dots.some((d) => d.url && !d.source)))
+  /** A record dot (#1700) opens its record in the page; only the unit matrix draws that record. */
+  const hasRecords = Boolean(spec?.groups.some((g) => g.dots.some((d) => d.source && !d.video)))
   const hasVideos = Boolean(spec?.groups.some((g) => g.dots.some((d) => d.video)))
   const matrix = Boolean(spec && !spec.countsOnly && MATRIX_CHARTS.has(chartKey) && !view && spec.drawn >= 6 && spec.drawn <= 400)
   /** The caption names the mark drawn: a square in the unit matrix, a dot otherwise. */
@@ -266,7 +269,7 @@ export default function ChartPanel({ chartKey, round, enabled, stateCode, stateN
       {spec && (chartForm || matrix) && (
         <figcaption className="folio-fig">
           <b>FIG. {fig}</b> — {`${spec.title}, ${scope}.`}
-          {mark(` ${spec.dotMeans} ${hasVideos ? 'Hover or focus a dot to preview the meeting; select it to play the recording from the quoted moment.' : hasLinks ? 'Select a dot to open it.' : 'Hover or focus a dot for details.'}`)}
+          {mark(` ${spec.dotMeans} ${hasVideos ? 'Hover or focus a dot to preview the meeting; select it to play the recording from the quoted moment.' : hasLinks ? 'Select a dot to open it.' : hasRecords && matrix ? 'Select a dot to see its record.' : 'Hover or focus a dot for details.'}`)}
           {` Source: ${spec.source}.`}
           {spec.note && ` ${spec.note}`}
           {chartKey === 'sites' && city && ' Sites are listed by state only: the source has no city.'}

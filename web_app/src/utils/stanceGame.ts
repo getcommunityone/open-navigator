@@ -279,11 +279,22 @@ export interface Dot {
   role?: string | null
   /** Where the public stood at the passage's meeting, labelled as the meeting's (#1230, #1293); null: no line. */
   stanceNote?: string | null
+  /**
+   * A record dot (#1700): the source a site's record names. It opens a record in the page, never the source itself; the
+   * source appears in the record as a named line with an "Open on <host>" link. `url` stays for readers that only list.
+   */
+  source?: { name: string | null; url: string | null }
   /** More lines a record list shows under the record (#1320: who supported and opposed a decision, its vote). */
   detail?: string[]
   /** Real fields the unit matrix can regroup this record by (#1140): year, state, town, AI outcome, AI public lean. */
   facets?: DotFacets
 }
+
+/**
+ * A record dot (#1700): it carries the source it names and has no recording to play. Activating it opens its record in
+ * the page; no consumer navigates away from it.
+ */
+export const isRecordDot = (d: Dot): boolean => Boolean(d.source) && !d.video
 
 /** A stance a dot group stands for: it picks the group's colour and its shape, so colour is never the only signal. */
 export type DotTone = 'for' | 'against' | 'question' | 'neutral'
@@ -613,6 +624,7 @@ export function chartSpec(
               place: i.state ?? i.state_code ?? null,
               date: i.status_as_of ?? null,
               url: i.source_url || null,
+              source: { name: i.source_name || null, url: i.source_url || null },
             })),
         })),
         on,
