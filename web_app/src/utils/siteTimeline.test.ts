@@ -3,6 +3,8 @@ import type { SitesTimelineResponse, TimelineSite } from '../api/sitesTimeline'
 import {
   appearText,
   sitesNear,
+  tapOutcome,
+  pointerInViewBox,
   sourceHost,
   sourceLinkText,
   capacityText,
@@ -320,5 +322,66 @@ describe('sourceHost / sourceLinkText (#1699)', () => {
     expect(sourceHost('not a url')).toBeNull()
     expect(sourceLinkText('not a url')).toBeNull()
     expect(sourceLinkText(null)).toBeNull()
+  })
+})
+
+describe('tapOutcome: what a tap on the map opens (#1699)', () => {
+  // Scale 2: one SVG unit is 2 screen px, so the 12px reach is 6 units.
+  const pts = [
+    { id: 'a', x: 10, y: 10 },
+    { id: 'b', x: 11, y: 10 },
+    { id: 'c', x: 12, y: 10 },
+    { id: 'far', x: 100, y: 100 },
+  ]
+  const idOf = (p: { id: string }) => p.id
+  const tap = (at: { x: number; y: number } | null, targetId: string | null = null, synthetic = false) => tapOutcome(pts, at, 12, 2, idOf, targetId, synthetic)
+
+  it('opens the one site in reach', () => {
+    expect(tap({ x: 103, y: 100 })).toEqual({ kind: 'one', site: pts[3] })
+  })
+  it('asks which when several sites are in reach, nearest first, and never picks the top one', () => {
+    // The pointer is on c, the last drawn (so the top dot). All three are within 6 units.
+    expect(tap({ x: 12, y: 10 }, 'c')).toEqual({ kind: 'many', sites: [pts[2], pts[1], pts[0]] })
+  })
+  it('gives each site a 24px target: 11.9px away opens it, 12.1px away does not', () => {
+    expect(tap({ x: 100 + 11.9 / 2, y: 100 })).toEqual({ kind: 'one', site: pts[3] })
+    expect(tap({ x: 100 + 12.1 / 2, y: 100 })).toEqual({ kind: 'none' })
+  })
+  it('opens nothing when no site is in reach', () => {
+    expect(tap({ x: 50, y: 50 })).toEqual({ kind: 'none' })
+  })
+  it('opens the dot the event landed on when the pointer cannot be placed', () => {
+    expect(tap(null, 'b')).toEqual({ kind: 'one', site: pts[1] })
+  })
+  it("opens the dot itself on a screen reader's click, whatever its coordinates say", () => {
+    // A click with no pointer behind it reports a position that means nothing (often the window's corner).
+    expect(tap({ x: 10, y: 10 }, 'far', true)).toEqual({ kind: 'one', site: pts[3] })
+    expect(tap({ x: 10, y: 10 }, null, true)).toEqual({ kind: 'none' })
+  })
+})
+
+describe('pointerInViewBox: a pointer in the map’s own units (#1699)', () => {
+  it('maps the box onto the viewBox when their shapes match', () => {
+    const vb = [10, 20, 100, 50] as const
+    const box = { left: 0, top: 0, width: 200, height: 100 }
+    expect(pointerInViewBox(0, 0, box, vb)).toEqual({ x: 10, y: 20, scale: 2 })
+    expect(pointerInViewBox(200, 100, box, vb)).toEqual({ x: 110, y: 70, scale: 2 })
+  })
+  it('centres the drawing in a box of another shape, as the browser does', () => {
+    // A box twice as wide as the drawing needs: 100 units at 2px each sit in the middle 200px of 400.
+    const at = pointerInViewBox(100, 0, { left: 0, top: 0, width: 400, height: 100 }, [0, 0, 100, 50])
+    expect(at).toEqual({ x: 0, y: 0, scale: 2 })
+  })
+  it('agrees with where a phone browser drew a site under the fit zoom', () => {
+    // Measured in Firefox at 390 x 844 with the figure zoomed to 0.8: the site at (56.09, 158.99) was drawn at
+    // (154.4, 592.8). getScreenCTM() put the same pointer at (44.5, 126.4), a fifth of the map away.
+    const at = pointerInViewBox(154.4, 592.8, { left: 36, top: 510.3, width: 318, height: 114.8 }, [25.28, 62.93, 156.16, 133.58])!
+    expect(at.x).toBeCloseTo(56.09, 0)
+    expect(at.y).toBeCloseTo(158.99, 0)
+    expect(at.scale).toBeCloseTo(0.859, 2)
+  })
+  it('gives nothing for a box or viewBox with no size', () => {
+    expect(pointerInViewBox(5, 5, { left: 0, top: 0, width: 0, height: 10 }, [0, 0, 10, 10])).toBeNull()
+    expect(pointerInViewBox(5, 5, { left: 0, top: 0, width: 10, height: 10 }, [0, 0, 0, 10])).toBeNull()
   })
 })

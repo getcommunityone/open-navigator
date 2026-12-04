@@ -487,19 +487,25 @@ FK `data_center_site_id`).
 - **Tapping a site ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)).** A dot is 2 to 4 px wide
   on a phone and some are outlines only, so the map doesn't wait for a tap to land on one. A tap or click anywhere on the
   map counts every site drawn in that year whose centre is within 12 screen px of the pointer, which gives each site a
-  24 x 24 px target. One site opens its record. Several open a list, "N sites here", nearest first, with each site's name
+  24 x 24 px target. The pointer is placed from the map's box on the page and its viewBox (`pointerInViewBox`), not from
+  the SVG's screen matrix: under the phone layout's zoom Firefox reports that matrix in zoomed units, and a tap landed a
+  fifth of the map away. One site opens its record. Several open a list, "N sites here", nearest first, with each site's name
   and status; the reader picks one, and the map never opens the top dot for them. A tap with no site in reach closes an
-  open record. The keyboard still reaches each dot in turn, and Enter opens that dot's own record.
+  open record. In a state or city story the keyboard reaches each dot in turn, as before, and Enter opens that dot's own
+  record; in the national story the dots are not in the tab order
+  ([#1726](https://github.com/getcommunityone/open-navigator/issues/1726)). A screen reader's click on a dot opens that dot.
   - *Where it shows.* On a desktop the record (or the list) sits inside the map's box, in the corner farthest from the
     tapped point, so nothing shifts and it is in view with the map. On a phone the map is too small to hold it, so it
     covers the whole figure, map and year controls, at reading size, with rows 44 px tall; a long list scrolls inside it.
-  - *Focus and closing.* Focus moves to the record. Escape or Close shuts it and returns focus to the dot; Escape closes
-    the record, not the story. Changing the year or place, or pressing Play, closes it too.
+  - *Focus and closing.* Focus moves to the record. Escape or Close shuts it and returns focus to the dot. While focus
+    is in the record, Escape closes the record and not the story; once focus has left it, Escape closes the story, as
+    with the lists that open from a count. Changing the year or place, or pressing Play, closes the record too.
   - *Source.* The record shows only what the site has, and ends with the source: "Source: Epoch AI" or "Source: US Data
     Center Registry (SueDataCenters.org)", then a link reading "Open on epoch.ai ↗" (the host of the link, so the reader
     knows it leaves CommunityOne).
-  - *Check.* `web_app/e2e/site-taps.check.mjs` taps a lone site and the densest cluster on two phone profiles and a
-    desktop. It is run by hand, like the other e2e checks.
+  - *Check.* The choice is one function, `tapOutcome` (`utils/siteTimeline.ts`), with unit tests.
+    `web_app/e2e/site-taps.check.mjs` taps a lone site and the densest cluster on two phone profiles and a desktop, in
+    Chromium, Firefox or WebKit (`--browser`). It is run by hand, like the other e2e checks.
 - **Small counts.** The shared display rule (`utils/displayFit.ts`) decides: 1–5 dated sites (or under 20 with one status)
   are a plain list with their year, status and source link, not an animation. A place with no site on record drops the screen.
 - **Scope.** Sites narrow by state only, so a city's story shows its state and the screen says so.

@@ -5,18 +5,22 @@
 // drawn half a screen below the map.
 //
 // On two phone profiles (touch) and a desktop (mouse) this opens a state's Over time screen and fails unless:
-//   - a tap a few px (5 where there is room) away from a site standing alone opens that site's record: in the window, on top, with focus in it, and
-//     with a "Source:" line whose link, when there is one, says which site it opens;
+//   - a tap a few px (5 where there is room) away from a site standing alone opens that site's record: in the window, on
+//     top, with focus in it, and with a "Source:" line whose link, when there is one, says which site it opens;
+//   - where the site has 23px to itself, a tap 10px away still opens it (the 24px target);
 //   - Escape closes the record and the story stays open;
 //   - a tap on the densest cluster opens a list of the sites there (two or more, the count in its heading), in the
 //     window, each row tall enough to tap (44px on touch, 24px with a mouse);
 //   - choosing the second row opens that site's record, by name, in the window with focus in it.
 //
 //   node e2e/site-taps.check.mjs [--base http://localhost:5173] [--link "/stories/data-centers?state=OR&screen=over-time"]
+//                                [--browser chromium|firefox|webkit]
+//
+// Firefox has no phone emulation, so there the phone profiles are a phone-sized touch window.
 //
 // Run by hand: no CI job runs the e2e checks. Exits 1 on a failure. Needs the app (and its API) running; it reads the
 // page, it changes nothing.
-import { chromium, devices } from 'playwright'
+import { chromium, firefox, webkit, devices } from 'playwright'
 
 const arg = (name, dflt) => {
   const i = process.argv.indexOf(`--${name}`)
@@ -24,16 +28,19 @@ const arg = (name, dflt) => {
 }
 const base = arg('base', 'http://localhost:5173')
 const link = arg('link', '/stories/data-centers?state=OR&screen=over-time')
+const engine = arg('browser', 'chromium')
+/** A device profile the engine accepts: Firefox refuses `isMobile`. */
+const forEngine = ({ isMobile, defaultBrowserType, ...rest }) => (engine === 'firefox' ? rest : { ...rest, isMobile })
 
 const PROFILES = [
-  ['Pixel 7', devices['Pixel 7'], true],
-  ['iPhone 13', devices['iPhone 13'], true],
+  ['Pixel 7', forEngine(devices['Pixel 7']), true],
+  ['iPhone 13', forEngine(devices['iPhone 13']), true],
   ['desktop 1440x900', { viewport: { width: 1440, height: 900 } }, false],
 ]
 const SCREEN = '[data-screen="over-time"]'
 
 // Software GL: on some machines (WSL after a restart) headless Chromium produces no frames with the default GPU path.
-const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-gpu', '--disable-software-rasterizer'] })
+const browser = engine === 'firefox' ? await firefox.launch() : engine === 'webkit' ? await webkit.launch() : await chromium.launch({ args: ['--use-gl=swiftshader', '--disable-gpu', '--disable-software-rasterizer'] })
 let failures = 0
 let checked = 0
 const check = (label, ok, detail) => {
@@ -91,14 +98,14 @@ for (const [name, profile, touch] of PROFILES) {
     const dots = [...document.querySelectorAll(`${SCREEN} .dc-tl-dot`)]
       .map((d) => {
         const r = d.getBoundingClientRect()
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, name: (d.getAttribute('aria-label') ?? '').split(':')[0] }
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, name: ((l) => l.slice(0, Math.max(0, l.lastIndexOf(': '))))(d.getAttribute('aria-label') ?? '') }
       })
       .filter((d) => d.w > 0)
     const near = (d, px) => dots.filter((o) => Math.hypot(o.x - d.x, o.y - d.y) <= px).length
     // The site farthest from its nearest neighbour. The tap goes a few px to its side, and must stay out of reach (12px)
     // of every other site: 5px away when there is room, less when the map is small.
     const gap = (d) => Math.min(...dots.filter((o) => o !== d).map((o) => Math.hypot(o.x - d.x, o.y - d.y)))
-    const far = dots.length > 1 ? dots.map((d) => ({ ...d, off: Math.min(5, Math.floor(gap(d) - 12.5)) })).sort((a, b) => b.off - a.off)[0] : null
+    const far = dots.length > 1 ? dots.map((d) => ({ ...d, gap: gap(d), off: Math.min(5, Math.floor(gap(d) - 12.5)) })).sort((a, b) => b.gap - a.gap)[0] : null
     const alone = far && far.off >= 1 ? far : null
     const cluster = dots.map((d) => ({ ...d, n: near(d, 12) })).sort((a, b) => b.n - a.n)[0] ?? null
     return { alone, cluster: cluster && cluster.n > 1 ? cluster : null, dotPx: dots[0] ? Math.round(dots[0].w * 10) / 10 : null }
@@ -123,6 +130,19 @@ for (const [name, profile, touch] of PROFILES) {
       const after = await readCard(page)
       const path = await page.evaluate(() => location.pathname)
       check(`${name}: Escape closes the record and the story stays open`, !after && path.startsWith('/stories/'), `record ${after ? 'still open' : 'closed'}, page ${path}`)
+      // The 24px target: 10px from the centre is inside it. Only where no other site is within reach of that tap.
+      if (spots.alone.gap >= 23) {
+        await tap(spots.alone.x, spots.alone.y + 10)
+        await page.waitForTimeout(600)
+        const edge = await readCard(page)
+        check(`${name}: a tap 10px from "${spots.alone.name}" still opens it`, edge?.label === spots.alone.name, edge ? `opened "${edge.label}"` : 'nothing opened')
+        if (edge) {
+          await page.keyboard.press('Escape')
+          await page.waitForTimeout(400)
+        }
+      } else {
+        console.log(`      ${name}: no site has 23px to itself, so the 10px tap is not checked here`)
+      }
     }
   }
 

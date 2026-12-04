@@ -289,14 +289,21 @@
   width: min(calc(100% - 16px), 320px);
   max-height: calc(100% - 16px);
   overflow: auto;
+  /* The shadow is on the scrolling box: on the card inside it would be clipped. */
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.18);
+}
+/* A 24px target for the mouse (44px on touch, below). */
+.dc-tl-card-wrap .dc-tl-card-close {
+  min-width: 24px;
+  min-height: 24px;
 }
 .dc-tl-card-wrap[data-h='left'] { left: 8px; }
 .dc-tl-card-wrap[data-h='right'] { right: 8px; }
 .dc-tl-card-wrap[data-v='top'] { top: 8px; }
 .dc-tl-card-wrap[data-v='bottom'] { bottom: 8px; }
-.dc-tl-card {
+.dc-tl-card-wrap .dc-tl-card {
   color: var(--ink, #222);
-  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.18);
 }
 /* Focus moves to the heading so a screen reader starts there. It isn't a control, so it shows no ring (the page's rule
    for [tabindex] would draw one). */
@@ -332,8 +339,8 @@
   text-decoration: underline;
 }
 @media (pointer: coarse) {
-  .dc-tl-choice,
-  .dc-tl-card-close {
+  .dc-tl-card-wrap .dc-tl-choice,
+  .dc-tl-card-wrap .dc-tl-card-close {
     min-height: 44px;
     min-width: 44px;
   }

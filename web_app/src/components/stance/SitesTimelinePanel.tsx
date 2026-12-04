@@ -20,9 +20,10 @@ import {
   restYear as restYearOf,
   operatingText,
   sitesInYear,
-  sitesNear,
   sourceHost,
+  pointerInViewBox,
   sourceLinkText,
+  tapOutcome,
   stripColumns,
   timelineDisplay,
   timelineYears,
@@ -48,7 +49,7 @@ interface Props {
   /** The screen's index: the panel plays when that screen is the one in view. */
   screenIndex?: number
   reduced: boolean
-  /** Opens with this site's record showing (a test seam; the app never passes it). */
+  /** A static render shows this site's record (a test seam; the app never passes it, and on mount the effects clear it). */
   initialPicked?: TimelineSite | null
 }
 
@@ -172,42 +173,38 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     setChoices(null)
     setPicked(site)
   }
-  /** Close the record or chooser; focus goes back to the dot that opened it when that dot is still drawn. */
-  const closeOverlay = () => {
+  /**
+   * Close the record or chooser. From the record itself (Close, Escape) focus goes back to the dot that opened it, when
+   * that dot is still drawn; a tap elsewhere on the map leaves focus alone. It never scrolls the page.
+   */
+  const closeOverlay = (returnFocus = true) => {
     setPicked(null)
     setChoices(null)
     const id = openerId.current
-    if (id) {
+    if (returnFocus && id) {
       const dot = [...(mapRef.current?.querySelectorAll<SVGElement>('[data-site-id]') ?? [])].find((el) => el.getAttribute('data-site-id') === id && el.getAttribute('role') === 'button')
-      dot?.focus()
+      dot?.focus({ preventScroll: true })
     }
   }
   /**
-   * A tap or click anywhere on the map: every site within 12 screen px of the pointer; one opens, several ask which
-   * (#1699). It listens on the whole map, not on the dots: a dot is about 3px on a phone and some are outlines only, so a
-   * finger rarely lands on one. A tap with no site in reach closes an open record.
+   * A tap or click anywhere on the map: `tapOutcome` decides (#1699). It listens on the whole map, not on the dots: a dot
+   * is 2 to 4px on a phone and some are outlines only, so a finger rarely lands on one. A tap with no site in reach closes
+   * an open record.
    */
   const onMapClick = (e: MouseEvent<SVGSVGElement>) => {
-    const svg = e.currentTarget
-    const m = svg.getScreenCTM()
+    const at = geo ? pointerInViewBox(e.clientX, e.clientY, e.currentTarget.getBoundingClientRect(), geo.vb) : null
     const targetId = (e.target as Element).closest?.('[data-site-id]')?.getAttribute('data-site-id') ?? null
-    let near: typeof atYear = []
-    let at: { x: number; y: number } | null = null
-    if (m) {
-      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
-      at = { x: pt.x, y: pt.y }
-      near = sitesNear(atYear, pt.x, pt.y, HIT_RADIUS_PX, Math.hypot(m.a, m.b))
-    }
-    if (!near.length && targetId) near = atYear.filter((d) => d.site.data_center_site_id === targetId)
-    if (!near.length) {
-      if (picked || choices) closeOverlay()
+    // `detail` is the click count: 0 means no pointer made this click (a screen reader's "activate").
+    const out = tapOutcome(atYear, at, HIT_RADIUS_PX, at?.scale ?? 0, (d) => d.site.data_center_site_id, targetId, e.detail === 0)
+    if (out.kind === 'none') {
+      if (picked || choices) closeOverlay(false)
       return
     }
-    if (near.length === 1) return openSite(near[0]!.site, near[0]!.site.data_center_site_id)
-    openerId.current = near[0]!.site.data_center_site_id
-    setAnchor(at)
+    if (out.kind === 'one') return openSite(out.site.site, out.site.site.data_center_site_id)
+    openerId.current = out.sites[0]!.site.data_center_site_id
+    setAnchor(at ? { x: at.x, y: at.y } : null)
     setPicked(null)
-    setChoices(near.map((d) => d.site))
+    setChoices(out.sites.map((d) => d.site))
   }
 
   const display = timelineDisplay(res)
@@ -383,7 +380,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
             >
               {picked ? (
                 <div className="dc-tl-card" role="dialog" aria-label={picked.site_name}>
-                  <button type="button" className="dc-tl-card-close" onClick={closeOverlay} aria-label="Close">
+                  <button type="button" className="dc-tl-card-close" onClick={() => closeOverlay()} aria-label="Close">
                     ×
                   </button>
                   <p className="dc-tl-card-name" tabIndex={-1} ref={overlayHead as React.RefObject<HTMLParagraphElement>}>
@@ -407,7 +404,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                 </div>
               ) : (
                 <div className="dc-tl-card" role="dialog" aria-label={`${choices!.length} sites here`}>
-                  <button type="button" className="dc-tl-card-close" onClick={closeOverlay} aria-label="Close">
+                  <button type="button" className="dc-tl-card-close" onClick={() => closeOverlay()} aria-label="Close">
                     ×
                   </button>
                   <p className="dc-tl-card-name" tabIndex={-1} ref={overlayHead as React.RefObject<HTMLParagraphElement>}>
