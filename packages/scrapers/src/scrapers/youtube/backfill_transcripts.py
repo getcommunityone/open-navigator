@@ -48,6 +48,7 @@ from youtube_transcript_api._errors import (
     VideoUnavailable,
 )
 
+from scrapers.youtube.has_transcript_flag import compute_has_transcript
 from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off
 from scrapers.youtube.transcript_api_client import (
     fetch_transcript_from_api,
@@ -250,6 +251,35 @@ def record_transcript_unavailable(
         logger.debug("Could not record fetch attempt for {}: {}", vid, exc)
     finally:
         cur.close()
+
+
+TRANSCRIPT_INSERT_SQL = """
+    INSERT INTO bronze.bronze_event_youtube_transcript (
+        video_id, raw_text, segments, language,
+        is_auto_generated, transcript_source, has_transcript
+    ) VALUES (
+        %(video_id)s, %(raw_text)s, %(segments)s::jsonb, %(language)s,
+        %(is_auto_generated)s, %(transcript_source)s, %(has_transcript)s
+    )
+    ON CONFLICT (video_id) DO UPDATE SET
+        raw_text = EXCLUDED.raw_text,
+        segments = EXCLUDED.segments,
+        language = EXCLUDED.language,
+        is_auto_generated = EXCLUDED.is_auto_generated,
+        transcript_source = EXCLUDED.transcript_source,
+        has_transcript = EXCLUDED.has_transcript,
+        last_updated = CURRENT_TIMESTAMP
+"""
+
+# Mark the video rows as transcribed (#1815); keeps an existing transcript_source.
+PARENT_STAMP_SQL = """
+    UPDATE bronze.bronze_event_youtube
+    SET transcript_download_at = CURRENT_TIMESTAMP,
+        transcript_file_error = NULL,
+        transcript_source = COALESCE(transcript_source, %s),
+        transcript_download_attempts = COALESCE(transcript_download_attempts, 0) + 1
+    WHERE video_id = %s
+"""
 
 
 def read_video_ids_file(path: str | Path) -> List[str]:
@@ -461,7 +491,7 @@ def backfill_transcripts(
                 time.sleep(base_delay)  # Normal delay between requests
             event_id = event['event_id']
             video_url = event['video_url']
-            title = event['event_title']
+            title = event['event_title'] or ''
             jurisdiction = event['jurisdiction_name']
             state = event['state_code']
             # Geo carried from the event mart (via int_events_union). LocalView
@@ -601,23 +631,19 @@ def backfill_transcripts(
                     # jurisdiction_name) are no longer stored on the transcript row;
                     # they are read from bronze_event_youtube by joining on video_id
                     # (migration 108 dropped the redundant copies + the geo-sync trigger).
-                    insert_query = """
-                        INSERT INTO bronze.bronze_event_youtube_transcript (
-                            video_id, raw_text, segments, language,
-                            is_auto_generated, transcript_source
-                        ) VALUES (
-                            %(video_id)s, %(raw_text)s, %(segments)s::jsonb, %(language)s,
-                            %(is_auto_generated)s, %(transcript_source)s
+                    # has_transcript must reflect the caption text (#470/#1815):
+                    # left unset it defaults to false and readers keyed on the
+                    # flag treat a landed transcript as missing.
+                    transcript_data['has_transcript'] = compute_has_transcript(
+                        transcript_data.get('raw_text'), segments_list
+                    )
+                    cursor.execute(TRANSCRIPT_INSERT_SQL, transcript_data)
+                    # Stamp the parent video rows in the same transaction (#1815).
+                    if transcript_data['has_transcript']:
+                        cursor.execute(
+                            PARENT_STAMP_SQL,
+                            (transcript_data.get('transcript_source'), transcript_data['video_id']),
                         )
-                        ON CONFLICT (video_id) DO UPDATE SET
-                            raw_text = EXCLUDED.raw_text,
-                            segments = EXCLUDED.segments,
-                            language = EXCLUDED.language,
-                            is_auto_generated = EXCLUDED.is_auto_generated,
-                            transcript_source = EXCLUDED.transcript_source
-                    """
-                    
-                    cursor.execute(insert_query, transcript_data)
                     conn.commit()
                     
                     inserted += 1
