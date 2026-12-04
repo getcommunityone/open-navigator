@@ -75,8 +75,10 @@ the rebuild or the publish.
 
 This step never stops the crawl. Whatever it does, go on to step 3.
 
-- **Exit 2:** GDELT refused, answered an error or could not be reached. Don't retry tonight. The files already read
-  stay landed and the next run reads the rest. Report "GDELT unavailable: nothing more read, the next run continues".
+- **Exit 2 with an error line that names GDELT:** it refused, answered an error or could not be reached. Don't retry
+  tonight. The files already read stay landed and the next run reads the rest. Report "GDELT unavailable: nothing
+  more read, the next run continues". (Exit 2 with a `usage:` line instead means the command above is wrong: that is
+  a bug in this file, so report it as one.)
 - **Any other failure:** report the error line and open a `bug` issue (AGENTS.md).
 - A line saying "N file(s) left unread by --max-files" means it is catching up after missed nights, at most four days
   of files a run. Say how many are left.

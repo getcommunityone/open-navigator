@@ -92,7 +92,9 @@ The loader runs every night as step 2b of the [nightly crawl](./nightly-crawl.md
 
 - It reads every file that is not in its file log yet, oldest first. It starts one day before the newest file
   landed, not just after it, so a file that an earlier run could not read is asked for again. Files already
-  landed are skipped without a request. With an empty log it reads the last day.
+  landed are skipped without a request. With an empty log it reads the last day. A file that cannot be read
+  (a broken zip, broken compressed data) is skipped and never stops the run: a run reads oldest first, so a file
+  that stopped it would stop every later run at the same place.
 - It stops one hour (four files) behind the newest file GDELT lists. GDELT lists a file before the file can be
   fetched, and an early request gets a "not found" that Google's servers then repeat for up to an hour. `--last`
   and `--since` stop there too; `--lag-files 0` turns it off.

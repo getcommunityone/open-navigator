@@ -45,7 +45,7 @@ def test_resume_asks_again_for_a_file_a_past_run_could_not_read():
 
 
 def test_resume_looks_back_one_day_from_the_newest_landed_and_no_further():
-    inside, outside = name(8 + 95), name(8 + 96)  # the newest landed is 8 steps back
+    inside, outside = name(8 + 96), name(8 + 97)  # the newest landed is 8 steps back; a day is 96 files
     names = g.resume_file_names(landed_through(8) - {inside, outside}, NEWEST)
     assert inside in names
     assert outside not in names
@@ -54,6 +54,11 @@ def test_resume_looks_back_one_day_from_the_newest_landed_and_no_further():
 def test_resume_reads_nothing_when_the_log_is_already_past_the_newest():
     landed = {g.file_name_for(NEWEST + g.STEP * i) for i in range(-120, 3)}
     assert g.resume_file_names(landed, NEWEST) == []
+
+
+def test_resume_with_the_log_past_the_newest_still_reads_an_older_unread_file():
+    landed = {g.file_name_for(NEWEST + g.STEP * i) for i in range(-120, 3)} - {name(5)}
+    assert g.resume_file_names(landed, NEWEST) == [name(5)]
 
 
 def test_resume_ignores_a_log_entry_that_is_not_a_gkg_file_name():
@@ -74,7 +79,7 @@ class _Resp:
         self.status_code, self.content, self.text = status_code, content, text
 
 
-def run_main(monkeypatch, argv, *, landed=frozenset(), listed="20261204040000"):
+def run_main(monkeypatch, argv, *, landed=frozenset(), listed="20261204040000", listing_text=None, file_status=200):
     """Run ``main(argv)`` with the fetcher and the store replaced. Returns ``(exit code, urls asked, store calls)``.
 
     GDELT lists ``listed`` as its newest file; with the default lag of four files the newest file read is
@@ -93,8 +98,10 @@ def run_main(monkeypatch, argv, *, landed=frozenset(), listed="20261204040000"):
         def get(self, url):
             urls.append(url)
             if url.endswith("lastupdate.txt"):
+                if listing_text is not None:
+                    return _Resp(text=listing_text)
                 return _Resp(text=f"1 a http://data.gdeltproject.org/gdeltv2/{listed}.gkg.csv.zip\n")
-            return _Resp(content=payload)
+            return _Resp(status_code=file_status, content=payload)
 
     class FakeConn:
         def commit(self):
@@ -201,3 +208,106 @@ def test_lag_files_cannot_be_negative(monkeypatch):
     with pytest.raises(SystemExit) as stopped:
         run_main(monkeypatch, ["--last", "1", "--lag-files", "-1", "--dry-run"])
     assert stopped.value.code == 2
+
+
+def test_max_files_cannot_be_negative(monkeypatch):
+    with pytest.raises(SystemExit) as stopped:
+        run_main(monkeypatch, ["--resume", "--max-files", "-1", "--dry-run"])
+    assert stopped.value.code == 2
+
+
+def test_last_with_max_files_keeps_the_newest(monkeypatch):
+    _, urls, _ = run_main(monkeypatch, ["--last", "5", "--max-files", "2", "--dry-run"])
+    assert asked_files(urls) == ["20261204024500.gkg.csv.zip", "20261204030000.gkg.csv.zip"]
+
+
+def test_a_listing_with_no_gkg_file_ends_the_run_with_exit_code_2(monkeypatch):
+    code, urls, _ = run_main(monkeypatch, ["--resume", "--dry-run"], listing_text="<html>temporarily unavailable</html>")
+    assert code == 2
+    assert asked_files(urls) == []
+
+
+def test_resume_exits_2_and_closes_the_connection_when_gdelt_refuses_a_file(monkeypatch):
+    code, urls, store_calls = run_main(monkeypatch, ["--resume"], landed=landed_through(2), file_status=403)
+    assert code == 2
+    assert asked_files(urls) == [name(1)]  # it stops at the refusal: the next file is not asked for
+    assert "record_file" not in store_calls
+    assert store_calls[-1] == "close"
+
+
+# --- a file that cannot be read must not stop the run, or every later resume stops at it too ---------------
+
+def _zip_with_broken_compressed_data() -> bytes:
+    """A zip whose header is intact and whose deflate stream is not, so reading it raises ``zlib.error``."""
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("x.gkg.csv", FIXTURE.read_text(encoding="utf-8"))
+    data = bytearray(buf.getvalue())
+    with zipfile.ZipFile(io.BytesIO(bytes(data))) as zf:
+        info = zf.infolist()[0]
+    start = info.header_offset + 30 + len(info.filename.encode()) + len(info.extra)
+    data[start:start + info.compress_size] = b"\xff" * info.compress_size
+    return bytes(data)
+
+
+def test_the_broken_zip_really_raises_something_other_than_badzipfile():
+    import zlib
+
+    with pytest.raises(zlib.error):
+        g.read_zip_text(_zip_with_broken_compressed_data())
+
+
+def test_a_file_with_broken_compressed_data_is_skipped_and_the_run_goes_on():
+    answers = {name(1): _Resp(content=_zip_with_broken_compressed_data()), name(0): _Resp(content=_zip_of_fixture())}
+
+    class Fetcher:
+        def get(self, url):
+            return answers[url.rsplit("/", 1)[-1]]
+
+    totals = g.run([name(1), name(0)], fetcher=Fetcher(), patterns=g.keyword_regex(g.load_topics(None)), dry_run=True)
+    assert totals["unreadable"] == 1
+    assert totals["files"] == 1 and totals["rows_seen"] == 8
+
+
+# --- the file log read ------------------------------------------------------------------------
+
+class _Cursor:
+    """Stands in for a psycopg2 cursor: answers ``to_regclass`` with ``exists`` and the file names after it."""
+
+    def __init__(self, exists: bool, names: list[str]):
+        self.exists, self.names, self.executed = exists, names, []
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def execute(self, sql, params=None):
+        self.executed.append(" ".join(sql.split()))
+
+    def fetchone(self):
+        return ("bronze.bronze_news_gdelt_file",) if self.exists else (None,)
+
+    def fetchall(self):
+        return [(n,) for n in self.names]
+
+
+class _Conn:
+    def __init__(self, cursor):
+        self._cursor = cursor
+
+    def cursor(self):
+        return self._cursor
+
+
+def test_processed_files_is_empty_and_asks_nothing_more_when_the_file_log_does_not_exist():
+    cursor = _Cursor(exists=False, names=["never-read"])
+    assert g.store.processed_files(_Conn(cursor)) == set()
+    assert len(cursor.executed) == 1 and "to_regclass" in cursor.executed[0]
+
+
+def test_processed_files_returns_the_landed_names():
+    cursor = _Cursor(exists=True, names=[name(1), name(0)])
+    assert g.store.processed_files(_Conn(cursor)) == {name(1), name(0)}
+

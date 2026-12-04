@@ -29,6 +29,7 @@ import io
 import re
 import time
 import zipfile
+import zlib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -290,20 +291,22 @@ def since_file_names(since: datetime, newest: datetime) -> list[str]:
 def resume_file_names(landed: Iterable[str], newest: datetime, *, lookback: int = RESUME_LOOKBACK) -> list[str]:
     """Every file not landed yet, oldest first, up to ``newest``.
 
-    It starts ``lookback`` files back from the newest landed one, not just after it: a file a past run could not
+    It starts ``lookback`` files before the newest landed one, not just after it: a file a past run could not
     read (a 404, a broken zip) is left out of the file log, and this is how it gets asked for again. With nothing
     landed, it is the newest ``lookback`` files.
     """
     landed = set(landed)
     stamps = [ts for ts in (_parse_ts(m.group(1)) for m in map(FILE_RE.fullmatch, landed) if m) if ts]
-    start = (max(stamps) if stamps else newest) - STEP * (lookback - 1)
+    start = max(stamps) - STEP * lookback if stamps else newest - STEP * (lookback - 1)
     return [n for n in since_file_names(start, newest) if n not in landed]
 
 
 def read_zip_text(data: bytes) -> str:
     """Text of the one member of a GKG zip, decoded in memory (nothing is extracted to disk).
 
-    Raises ``zipfile.BadZipFile`` for a corrupt zip and ``ValueError`` for an empty or oversized one.
+    Raises ``zipfile.BadZipFile`` for a corrupt zip, ``ValueError`` for an empty or oversized one, and
+    ``zlib.error``, ``EOFError`` or ``NotImplementedError`` when the member's compressed data cannot be read.
+    ``UNREADABLE`` names them all.
     """
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
         member = next((i for i in zf.infolist() if not i.is_dir()), None)
@@ -312,6 +315,11 @@ def read_zip_text(data: bytes) -> str:
         if member.file_size > 200 * 1024 * 1024:
             raise ValueError(f"{member.filename}: unexpectedly large")
         return zf.read(member).decode("utf-8", errors="replace")
+
+
+# What reading one zip can raise. A file that raises any of these is skipped, not fatal: a resume run reads oldest
+# first, so a file that stopped the run would stop every later run at the same place (#1682).
+UNREADABLE = (zipfile.BadZipFile, ValueError, zlib.error, EOFError, NotImplementedError)
 
 
 # --- landing -----------------------------------------------------------------------------
@@ -434,7 +442,7 @@ def run(
             continue
         try:
             text = read_zip_text(data)
-        except (zipfile.BadZipFile, ValueError) as exc:
+        except UNREADABLE as exc:
             # not recorded in the file log, so a later run reads it again
             logger.warning("{} unreadable ({}); skipping", name, exc)
             totals["unreadable"] += 1
@@ -479,6 +487,8 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--last must be at least 1")
     if args.lag_files < 0:
         parser.error("--lag-files cannot be negative")
+    if args.max_files is not None and args.max_files < 0:
+        parser.error("--max-files cannot be negative (0 means no limit)")
     max_files = args.max_files if args.max_files is not None else (RESUME_MAX_FILES if args.resume else 0)
     since: datetime | None = None
     if args.since:
@@ -496,7 +506,10 @@ def main(argv: list[str] | None = None) -> int:
     try:
         listing = get_with_retry(fetcher, LASTUPDATE_URL, what="lastupdate.txt")
         stop_unless_ok(listing, "lastupdate.txt")
-        newest = newest_from_lastupdate(listing.text) - STEP * args.lag_files
+        try:
+            newest = newest_from_lastupdate(listing.text) - STEP * args.lag_files
+        except ValueError as exc:  # an error page or an empty answer in place of the listing
+            raise GdeltUnavailable(f"GDELT's lastupdate.txt lists no GKG file ({exc}); stopping") from exc
         if args.resume or not args.dry_run:
             conn = store.connect(args.dsn or None)
         if args.resume:
