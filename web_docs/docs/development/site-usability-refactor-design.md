@@ -275,6 +275,7 @@ As of December 4, 2026.
 | On a phone the home map comes first, and a state too small to tap has a button | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | [#1762](https://github.com/getcommunityone/open-navigator/pull/1762) |
 | On a phone the Over time map is as tall as the room allows, and a site's mark is at least 6px wide | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | [#1765](https://github.com/getcommunityone/open-navigator/pull/1765) |
 | On a phone a story's page does not draw the header's row of topic chips: 53px more for every screen | [#1764](https://github.com/getcommunityone/open-navigator/issues/1764) | [#1766](https://github.com/getcommunityone/open-navigator/pull/1766) |
+| The milestone track's row labels ("Approved · 17") are drawn with no outline: a rule for another chart's line was also styling the track | [#1777](https://github.com/getcommunityone/open-navigator/issues/1777) | [#1778](https://github.com/getcommunityone/open-navigator/pull/1778) |
 
 ### Left, in order
 
