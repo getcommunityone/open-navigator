@@ -19,7 +19,7 @@ import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, type StateStance } from '../home/StoryStatesMap'
-import { stateCountsLine } from '../home/stateCountsLine'
+import { cardCountsLine, stateCountsLine } from '../home/stateCountsLine'
 import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
 
 /** A meeting passage to quote on the map: verbatim from the record, with where and when it was said. */
@@ -150,12 +150,13 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   const codeOf = (fips: string) => STATE_FIPS_TO_CODE[fips] ?? null
   const stateNameOf = (code: string) => byState?.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
   const nameOf = (fips: string) => grid?.feats.find((f) => f.id === fips)?.name ?? fips
-  const readout = (fips: string) => {
+  const countsOf = (fips: string) => {
     const code = codeOf(fips)
     const n = code ? counts.get(code)?.meetings ?? 0 : 0
     const sideLine = code ? stanceLine(stanceBy.get(code)) : null
-    return stateCountsLine({ name: nameOf(fips), meetings: n, subject: 'a data center', sides: sideLine })
+    return { name: nameOf(fips), meetings: n, subject: 'a data center', sides: sideLine }
   }
+  const readout = (fips: string) => stateCountsLine(countsOf(fips))
   const pick = (fips: string) => {
     const code = codeOf(fips)
     if (!code) return
@@ -208,6 +209,9 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   // The hovered or focused state has a card (desktop only): it has a quote, or meetings to count (#1691).
   const carded = Boolean(hover && hoverCode && !touch && (passage || (counts.get(hoverCode)?.meetings ?? 0) > 0))
+  // The card's own line: nothing when the state has no counted meeting, even if it has a quote. The line under the map is
+  // taken out of sight only when the card carries it.
+  const cardLine = carded && hover ? cardCountsLine(countsOf(hover)) : null
   const pickLabel = (code: string) =>
     code === scopeStateCode ? (scopeCity ? `Click to show all of ${stateNameOf(code)}` : 'Click to show the whole country') : `Click ${stateNameOf(code)} to open its story`
 
@@ -363,7 +367,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
           While the state's card shows (#1691) the card opens with this same sentence right here, so the line is kept in
           the document and taken out of sight: it is never printed twice, one above the other. */}
-      <p className={`stance-map-readout${carded ? ' is-carded' : ''}`}>
+      <p className={`stance-map-readout${carded && cardLine ? ' is-carded' : ''}`}>
         {touch
           ? 'Tap a state to open its story, or choose one.'
           : hover
@@ -376,7 +380,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
         <QuoteCard
           className="map-hover-card"
           compact
-          counts={readout(hover)}
+          counts={cardLine}
           inlineVideo={inlineVideo}
           place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
           date={passage?.meeting_date}

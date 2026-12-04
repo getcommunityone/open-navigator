@@ -7,8 +7,8 @@
 //       (compared after collapsing spaces; the line under the map goes on with "Click <State> to open its story", so the
 //       card's line must be its start);
 //   (b) the counts line comes before the quote in the card;
-//   (c) a state with meetings and no quote, where the data has one, still shows a card with its counts, and no blockquote
-//       (none in the data: printed as not checked, not a failure);
+//   (c) every hovered state whose line counts meetings shows a card; and a state with meetings and no quote, where the
+//       data has one, shows a card with its counts and no blockquote (none in the data: printed as not checked);
 //   (d) no request to our own /api/ is made between the pointer entering a state and the card showing (nothing is
 //       fetched on hover; the recording's player talks to YouTube, which is not counted);
 //   (e) the card's box does not overlap the map's svg box;
@@ -141,6 +141,7 @@ async function surface(label, path, sel, readoutSel) {
   await page.waitForTimeout(900)
 
   const withQuote = []
+  const noCard = []
   let noQuote = null
   let requestsOk = true
   let offMapOk = true
@@ -153,11 +154,14 @@ async function surface(label, path, sel, readoutSel) {
       .catch(() => {})
     const r = await read(page, sel, readoutSel)
     if (apiCalls !== before) requestsOk = false
+    // A state whose line counts meetings must have a card, quote or not (c).
+    if (!r.hasCard && /\d[\d,]* meetings? where/.test(r.readout)) noCard.push(code)
     if (!r.hasCard || !r.counts) continue
     if (r.overlaps) offMapOk = false
     if (r.quote && withQuote.length < 3) withQuote.push({ code, r })
     else if (!r.quote && !noQuote) noQuote = { code, r }
   }
+  check(`${label} (c) every hovered state with meetings shows a card`, noCard.length === 0, `no card for ${noCard.join(', ')}`)
   check(`${label} (a) three states with meetings show a counts line`, withQuote.length === 3, `${withQuote.length} found`)
   for (const { code, r } of withQuote) {
     const c = norm(r.counts)

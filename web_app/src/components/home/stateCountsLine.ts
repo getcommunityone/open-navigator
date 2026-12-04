@@ -9,8 +9,30 @@ const plural = (n: number, one: string, many: string) => `${n.toLocaleString('en
  * `sides` is the stance/position line (stanceLine, positionLine); `missing` says why there is none ("no stance on record");
  * `lean` is leanLine. No meetings → "Wyoming: no meetings on record."
  */
-export function stateCountsLine(o: { name: string; meetings: number; subject: string; sides?: string | null; missing?: string | null; lean?: string | null }): string {
+export interface StateCounts {
+  name: string
+  meetings: number
+  subject: string
+  sides?: string | null
+  missing?: string | null
+  lean?: string | null
+}
+
+export function stateCountsLine(o: StateCounts): string {
   const head = o.meetings > 0 ? `${plural(o.meetings, 'meeting', 'meetings')} where ${o.subject} came up` : 'no meetings on record'
-  const tail = o.sides ? `; ${o.sides}` : o.missing ? `; ${o.missing}` : ''
+  // A sides line that is a sentence of its own ("In 3 meetings where the public spoke: …") follows a semicolon here.
+  const sides = o.sides ? o.sides.replace(/^In /, 'in ') : null
+  // `missing` ("no stance on record") is about speakers counted by hand; `lean` is a reading of the meeting. With a lean to
+  // state, "no stance on record. The public mostly opposed in 1 meeting." would read as a contradiction, so the lean stands
+  // alone.
+  const tail = sides ? `; ${sides}` : o.missing && !o.lean ? `; ${o.missing}` : ''
   return `${o.name}: ${head}${tail}.${o.lean ? ` ${o.lean}` : ''}`
+}
+
+/**
+ * The line a hover card opens with: the state's line when it has meetings, nothing when none is counted. A card can show a
+ * quote for a state the counts don't cover; it must never open with "no meetings on record" above a meeting's own words.
+ */
+export function cardCountsLine(o: StateCounts): string | null {
+  return o.meetings > 0 ? stateCountsLine(o) : null
 }

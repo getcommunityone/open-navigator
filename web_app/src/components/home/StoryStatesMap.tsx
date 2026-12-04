@@ -41,7 +41,7 @@ import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
-import { stateCountsLine } from './stateCountsLine'
+import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 
 export interface StateMarker {
   state_code: string
@@ -467,17 +467,19 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   // The words for a state with meetings and no reading: the topic's "No AI reading yet" (#1200; guns: "No reading yet", #1237).
   const noReading = words ? words.unread.charAt(0).toLowerCase() + words.unread.slice(1) : 'not read yet'
   // One wording for the line under the map, the keyboard's announcement and the hover card (#1691).
-  const countsFor = (code: string) =>
-    stateCountsLine({
-      name: stateName(code),
-      meetings: meetings.get(code) ?? 0,
-      subject,
-      sides: lineOf(stanceBy.get(code)),
-      missing: hasStance ? (byMeetings ? noReading : 'no stance on record') : null,
-      lean: hasStance ? leanLine(stanceBy.get(code)) : null,
-    })
+  const countsOf = (code: string) => ({
+    name: stateName(code),
+    meetings: meetings.get(code) ?? 0,
+    subject,
+    sides: lineOf(stanceBy.get(code)),
+    missing: hasStance ? (byMeetings ? noReading : 'no stance on record') : null,
+    lean: hasStance ? leanLine(stanceBy.get(code)) : null,
+  })
+  const countsFor = (code: string) => stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
   const shownCounts = shownCode ? countsFor(shownCode) : null
+  // The card's own line: nothing when the state has no counted meeting, even if it has a quote.
+  const cardCounts = shownCode ? cardCountsLine(countsOf(shownCode)) : null
   const size = grid.step * 0.8
   const pad = grid.zoomed ? grid.step * 2 : 4
   const [fx0, fy0, fx1, fy1] = grid.zoomed ? grid.frame : [0, 0, W, H]
@@ -526,7 +528,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
         <QuoteCard
           className="map-hover-card"
           compact
-          counts={shownCounts}
+          counts={cardCounts}
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
@@ -545,7 +547,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
           {opener}
         </QuoteCard>
       ) : (
-        <QuoteCard className="map-hover-card" compact counts={shownCounts} place="" quote="">
+        <QuoteCard className="map-hover-card" compact counts={cardCounts} place="" quote="">
           {opener}
         </QuoteCard>
       )
