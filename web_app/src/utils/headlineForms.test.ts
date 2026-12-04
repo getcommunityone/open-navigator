@@ -8,10 +8,10 @@ const NO_ZERO = /\b0\b/
 
 describe('agendasHeadline (#1774)', () => {
   it('one agenda, its meeting held', () => {
-    expect(agendasHeadline(0, 1, 'Alabama')).toBe('In Alabama, 1 meeting agenda names a data center. Its meeting has already been held.')
+    expect(agendasHeadline(0, 1, 'Alabama')).toBe('In Alabama, 1 meeting agenda names a data center. Its meeting date has passed.')
   })
   it('many agendas, all past', () => {
-    expect(agendasHeadline(0, 12, 'Alabama')).toBe('In Alabama, 12 meeting agendas name a data center. All are for meetings already held.')
+    expect(agendasHeadline(0, 12, 'Alabama')).toBe('In Alabama, 12 meeting agendas name a data center. All are for meetings whose date has passed.')
   })
   it('some upcoming and some past', () => {
     expect(agendasHeadline(3, 9, 'Alabama')).toBe('In Alabama, 12 meeting agendas name a data center: 3 for upcoming meetings, 9 for past ones.')
@@ -22,7 +22,9 @@ describe('agendasHeadline (#1774)', () => {
     expect(agendasHeadline(4, 0, 'Alabama')).toBe('In Alabama, 4 meeting agendas name a data center, all for upcoming meetings.')
   })
   it('the nation', () => {
-    expect(agendasHeadline(0, 1204, null)).toBe('Nationally, 1,204 meeting agendas name a data center. All are for meetings already held.')
+    expect(agendasHeadline(0, 1204, null)).toBe('Nationally, 1,204 meeting agendas name a data center. All are for meetings whose date has passed.')
+    expect(agendasHeadline(0, 1, null)).toBe('Nationally, 1 meeting agenda names a data center. Its meeting date has passed.')
+    expect(agendasHeadline(3, 0, null)).toBe('Nationally, 3 meeting agendas name a data center, all for upcoming meetings.')
     expect(agendasHeadline(20, 1184, null)).toBe('Nationally, 1,204 meeting agendas name a data center: 20 for upcoming meetings, 1,184 for past ones.')
   })
   it('never starts with "None of the" and states no 0', () => {
@@ -47,6 +49,9 @@ describe('sitesNoneOperatingHeadline (#1774)', () => {
     expect(sitesNoneOperatingHeadline(1, 0, 'Alabama')).toBe('The 1 data center site in Alabama is not listed as operating, planned or under construction.')
     expect(sitesNoneOperatingHeadline(4, 0, 'Alabama')).toBe('In Alabama, 4 data center sites are listed: none as operating, planned or under construction.')
     expect(sitesNoneOperatingHeadline(4, 0, 'Alabama')).not.toMatch(NO_ZERO)
+  })
+  it('the nation, one site', () => {
+    expect(sitesNoneOperatingHeadline(1, 1, null)).toBe('The 1 data center site nationally is planned or under construction, not operating yet.')
   })
   it('the nation', () => {
     expect(sitesNoneOperatingHeadline(12, 5, null)).toBe('Nationally, 12 data center sites are listed: none as operating yet, 5 as planned or under construction.')

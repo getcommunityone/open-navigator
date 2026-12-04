@@ -21,15 +21,16 @@ for many. A headline still never starts with a figure, so the place comes first,
 
 | Screen | Before | Now |
 |---|---|---|
-| Agendas, none upcoming, one agenda | None of the 1 meeting agenda that names a data center in Alabama is for an upcoming meeting. | In Alabama, 1 meeting agenda names a data center. Its meeting has already been held. |
-| Agendas, none upcoming, many | None of the 12 meeting agendas that name a data center in Alabama is for an upcoming meeting. | In Alabama, 12 meeting agendas name a data center. All are for meetings already held. |
+| Agendas, none upcoming, one agenda | None of the 1 meeting agenda that names a data center in Alabama is for an upcoming meeting. | In Alabama, 1 meeting agenda names a data center. Its meeting date has passed. |
+| Agendas, none upcoming, many | None of the 12 meeting agendas that name a data center in Alabama is for an upcoming meeting. | In Alabama, 12 meeting agendas name a data center. All are for meetings whose date has passed. |
 | Agendas, some upcoming | Of 12 meeting agendas that name a data center in Alabama, 3 are for upcoming meetings and 9 for past ones. | In Alabama, 12 meeting agendas name a data center: 3 for upcoming meetings, 9 for past ones. |
 | Sites, none operating | None of the 3 data center sites in Alabama are listed as operating; 2 are planned or under construction. | In Alabama, 3 data center sites are listed: none as operating yet, 2 as planned or under construction. |
 | Who spoke, no speaker | None of the 9 meetings reviewed in Alabama had a public speaker on a data center item. | The 9 meetings reviewed in Alabama had no public speaker on a data center item. |
 | How readers answered, nobody chose it | None of the 50 readers across the country answered disagree so far. | No reader across the country has answered disagree so far (50 answers). |
 
 The old Agendas and Sites sentences could also state a 0 ("and 0 for past ones", "0 are planned or under construction")
-when one side was empty. The new forms leave the empty side out: "In Alabama, 4 meeting agendas name a data center, all
+when one side was empty. The new forms leave the empty side out, and say that a past agenda's meeting date has passed,
+not that the meeting was held (the record has the date, not whether it met): "In Alabama, 4 meeting agendas name a data center, all
 for upcoming meetings." The forms are `agendasHeadline`, `sitesNoneOperatingHeadline` and `speakersNoneFound` in
 `web_app/src/utils/dataStory.ts` and `noneChoseSentence` in `stanceContinuum.ts`, with tests in
 `headlineForms.test.ts`.

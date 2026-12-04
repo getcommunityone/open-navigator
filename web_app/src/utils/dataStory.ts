@@ -742,7 +742,8 @@ export function agendasHeadline(upcoming: number, past: number, place: string | 
   const names = n === 1 ? 'names' : 'name'
   // A headline never starts with a figure: the place comes first.
   const lead = `${place ? `In ${place}` : 'Nationally'}, ${plural(n, 'meeting agenda')} ${names} a data center`
-  if (upcoming === 0) return n === 1 ? `${lead}. Its meeting has already been held.` : `${lead}. All are for meetings already held.`
+  // "Past" is an agenda whose meeting date has passed; whether the meeting was held is not on record.
+  if (upcoming === 0) return n === 1 ? `${lead}. Its meeting date has passed.` : `${lead}. All are for meetings whose date has passed.`
   if (past === 0) return n === 1 ? `${lead}, for an upcoming meeting.` : `${lead}, all for upcoming meetings.`
   return `${lead}: ${fmt(upcoming)} for ${upcoming === 1 ? 'an upcoming meeting' : 'upcoming meetings'}, ${fmt(past)} for ${past === 1 ? 'a past one' : 'past ones'}.`
 }
