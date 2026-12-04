@@ -89,21 +89,34 @@ votes went the other way, and votes lean a way only with two thirds of the decis
 so Alabama was divided. Seven of twelve is 58%, so the nation kept the strongest verb we have.
 
 - **The rule.** A strong verb ("hates", "loves") is for a record with nothing pointing the other way. It needs the
-  December 3 thresholds (the public spoke in at least 20 meetings, at least 70% leaned that way) **and** recorded votes
-  that did not mostly go the other way. When more than half of the scope's decisions with a recorded vote went the other
-  way, the title is "[Place] is divided on [topic]." and its basis ends with the votes ("Recorded votes went the other
-  way: 7 of 12 decisions with a recorded vote went for data centers."). The same test runs for the nation, a state and a
-  city (`voteMajoritySide` in `stanceEvidence.ts`, used by `checkAgainstRecord` in `storyCaption.ts`).
+  December 3 thresholds (the public spoke in at least 20 meetings, at least 70% leaned that way) **and** recorded
+  decisions that did not go the other way more often than the public's way. When more of the scope's decisions went the
+  other way than went the public's way, the title is "[Place] is divided on [topic]." and its basis ends with the votes
+  ("Recorded votes went the other way: 7 of 12 decisions with a recorded vote went for data centers."). The same test
+  runs for the nation, a state and a city on its own page (`voteMajoritySide` in `stanceEvidence.ts`, used by
+  `checkAgainstRecord` in `storyCaption.ts`).
+- **What is counted.** A decision counts by which way its vote went for the topic (`decisions_for`,
+  `decisions_against`: a passed moratorium is against, a passed approval is for). A decision that went neither way is in
+  neither count, so "7 of 12" is 7 of the 12 that went one way or the other. There is no minimum number of decisions:
+  one is enough, as it already was for a title without a strong verb (Alabama's one decision). An even split changes
+  nothing. A minimum is a choice still open to the owner.
+- **A place shown a broader title never gets the strong verb.** A town with too few meetings of its own is shown its
+  state's conclusion (#1200, #1316). The facts sent for that carry the state's meetings but not the state's recorded
+  decisions, so the test above cannot be run from the town's page, and the state's own page may read "is divided on".
+  Such a title therefore reads "mostly opposes" or "mostly supports", whatever the state's share. Sending the broader
+  scope's decisions, so that the town's page can show exactly what the state's page shows, is
+  [#1807](https://github.com/getcommunityone/open-navigator/issues/1807).
 - **A title without a strong verb is unchanged.** "Mostly opposes" and "mostly supports" still give way only when two
   thirds of the decisions went the other way (#1290). An even split of decisions changes nothing.
 - **Today** the nation reads "America is divided on data centers." Alabama's title is unchanged.
 - **The story's own line** under the national title ("our nation is clearly at a fever pitch of data center opposition")
   is shown only under a title that says "hates". Under "is divided on" the line is the one every divided place has, and
-  under "mostly opposes" it is the plain line on the method.
+  under "mostly opposes" it is a plain line (on the method, or "the public has mostly spoken against ..." for the older
+  rule that an older server's facts fall back to).
 - **The page says so.** The note behind "How to read this map" (`strongVerbNote`) now states the whole rule: "The title
   says "hates" or "loves" only when the public spoke in at least 20 meetings, at least 70% of them leaned that way, and
-  most recorded votes did not go the other way. A smaller majority reads "mostly opposes" or "mostly supports". Where
-  most recorded votes went the other way, it reads "is divided on"."
+  no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or
+  "mostly supports". Where more recorded decisions went the other way, it reads "is divided on"."
 
 This supersedes the last sentence of the #1290 section below ("nationally the votes are mixed (7 for, 5 against), so the
 title is "America hates data centers." again") and the "unchanged" national title in the December 3 section. Not settled

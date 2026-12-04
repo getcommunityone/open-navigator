@@ -206,15 +206,11 @@ export function officialPositionsLine(e: RecordedEvidence): string | null {
 export const VOTE_LEAN_SHARE = 2 / 3
 
 /**
- * Which way the recorded votes went. #1290: by decision, from which way each vote went for the topic (dbt `vote_side`: a
- * passed moratorium is against, a passed approval or delay is for), leaning a way only with two thirds of the decisions;
- * mixed votes lean neither way. A "yes" is not "for": summed yes votes counted a 23–0 moratorium as support. Only an older
- * server without the sides falls back to the summed yes and no votes. Null with no votes, a tie or mixed votes.
- */
-/**
- * Which way most of the scope's decisions with a recorded vote went (#1781): more than half, where `voteSide` needs two
- * thirds. It is asked only of a title with a strong verb ("hates", "loves"), which is for a record with nothing pointing
- * the other way. Null for a tie, for no decisions, and where the server sends no count by side.
+ * Which way more of the scope's decisions went (#1781): the larger of the decisions that went for the topic and those
+ * that went against it, where `voteSide` needs two thirds of them. A decision that went neither way is in neither count.
+ * It is asked only of a title with a strong verb ("hates", "loves"), which is for a record with nothing pointing the
+ * other way. There is no minimum: one decision is enough, as it is for `voteSide`. Null for a tie, for no decisions, and
+ * where the server sends no count by side.
  */
 export function voteMajoritySide(e: RecordedEvidence): 'for' | 'against' | null {
   if (!e.decisions || e.decisionsFor == null || e.decisionsAgainst == null) return null
@@ -223,6 +219,12 @@ export function voteMajoritySide(e: RecordedEvidence): 'for' | 'against' | null 
   return null
 }
 
+/**
+ * Which way the recorded votes went. #1290: by decision, from which way each vote went for the topic (dbt `vote_side`: a
+ * passed moratorium is against, a passed approval or delay is for), leaning a way only with two thirds of the decisions;
+ * mixed votes lean neither way. A "yes" is not "for": summed yes votes counted a 23–0 moratorium as support. Only an older
+ * server without the sides falls back to the summed yes and no votes. Null with no votes, a tie or mixed votes.
+ */
 export function voteSide(e: RecordedEvidence): 'for' | 'against' | null {
   if (!e.decisions) return null
   if (e.decisionsFor != null && e.decisionsAgainst != null) {

@@ -61,7 +61,7 @@ export function isStrongLean(v: { kind: string; count?: number; of?: number }): 
 export function strongVerbNote(topicKey: string | null | undefined): string | null {
   const c = topicKey ? CAPTION_COPY[topicKey] : undefined
   if (!c?.hates) return null
-  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and most recorded votes did not go the other way. A smaller majority reads "mostly opposes" or "mostly supports". Where most recorded votes went the other way, it reads "is divided on".`
+  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, it reads "is divided on".`
 }
 
 /** True when the title uses the topic's strong verb ("America hates data centers.", "Texas loves data centers."). */
@@ -700,8 +700,10 @@ function widerPosition(
         : `Of its ${meetingsWord(own.read)} read, the public spoke in ${fmt(spoke)}, under the ${fmt(HATES_MIN_MEETINGS[level])} a conclusion of its own needs.`
     return {
       kind: 'wider_position',
-      // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis.
-      template: positionTemplate(copy, words, v, name),
+      // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis. Never with a
+      // strong verb (#1781): these facts carry the broader scope's meetings but not its recorded votes, so the test that
+      // can turn "hates" into "is divided on" cannot be run here, and that scope's own page may say "is divided on".
+      template: positionTemplate({ ...copy, hates: undefined, loves: undefined }, words, v, name),
       place: label,
       widerPlace: name,
       basis: [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic)].filter(Boolean).join(' '),
@@ -888,9 +890,9 @@ export function captionSubhead(caption: Caption, topicKey: string, scope: StoryS
       // Plain words (owner, #1285): "Tuscaloosa hasn't had enough public comment on data centers to call. Showing America."
       return `${storyScopeLabel(scope)} hasn't had enough public comment on ${topic} to call. Showing ${caption.widerPlace ?? 'the whole country'}.`
     case 'sentiment':
-      return national
-        ? (STORIES[topicKey]?.conclusion?.subhead ?? null)
-        : `At local meetings${where}, the public has mostly spoken against ${topic}.`
+      // This title reads "mostly opposes" (#1711), so the story's own line, written for "hates", does not stand under it
+      // (#1781).
+      return `At local meetings${where || ' across the country'}, the public has mostly spoken against ${topic}.`
     case 'disagreement':
       return `At local meetings${where || ' across the country'}, the public and officials don't always land on the same side of ${topic}.`
     case 'insufficient':
