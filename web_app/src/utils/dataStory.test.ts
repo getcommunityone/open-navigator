@@ -356,6 +356,13 @@ describe('stats and links', () => {
     const loadingPlace = screenText(DATA_CENTER_STORY.find((s) => s.id === 'overview')!, { sites: full.sites }, { sites: 'ready', 'meeting-mentions': 'loading' }, al)
     expect(loadingPlace.headline).toBe('Loading Alabama…')
     expect(loadingPlace.empty).toBe(false)
+    // #1708: a failed request for the meeting counts is a failure, never "no records" and never "loading" for ever.
+    const failedPlace = screenText(DATA_CENTER_STORY.find((s) => s.id === 'overview')!, { sites: full.sites }, { sites: 'ready', 'meeting-mentions': 'error' }, al)
+    expect(failedPlace.failed).toBe(true)
+    expect(failedPlace.empty).toBe(false)
+    expect(failedPlace.headline).not.toMatch(/no meeting records/i)
+    expect(failedPlace.headline).not.toMatch(/^Loading/)
+    expect(`${failedPlace.headline} ${failedPlace.context}`).toMatch(/could not be loaded/i)
     expect(onlySites.headline).not.toMatch(/\d/)
     expect(storyStats({})).toEqual([])
     // #1705: the lead's request failed, so there is nothing to wait for: the counts that did load are shown.

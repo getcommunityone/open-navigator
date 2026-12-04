@@ -510,7 +510,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         // The one exit (#1234, owner 2026-11-27): Close (×) top right, back to the home page with the place kept. The bar
         // drops "← Data stories" and the "Showing:" row; the title's place control is the place switcher.
         note={
-          placeScope.resolved.reason ? (
+          // #1708: the note explains the last settled place; it is left out while a new place is pending.
+          placeScope.resolved.reason && !placePending ? (
             // Why the story shows a wider place than the one asked (#1285); the URL keeps the reader's choice.
             <ScopeNote short={placeScope.resolved.short ?? placeScope.resolved.reason} full={placeScope.resolved.reason} level={placeScope.resolved.level} />
           ) : undefined
@@ -522,11 +523,12 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           <>
           <SentenceHeading
             // A place blank that isn't the scope (nationally, the leading state) is plain text, not the place control (#1234).
-            // #1708: while a new place is pending the title says so. The last place's verdict ("America hates …") must not
-            // stand over a screen that reads "Loading Texas…".
+            // #1708: while a new place is pending the title says so, with the place control still in it so the reader can
+            // change place or back out. The last place's verdict ("America hates …") must not stand over a screen that
+            // reads "Loading Texas…".
             template={
               placePending
-                ? [placeLoadingText(placePending.label).headline]
+                ? ['Loading ', { blank: 'place' }, '…']
                 : withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)
             }
             blanks={[
@@ -534,10 +536,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 id: 'place',
                 label: 'Place',
                 value: stateCode ?? '',
-                display: title.place,
+                display: placePending ? placePending.label : title.place,
                 options: [],
                 onChange: () => {},
-                control: placeBlank(placeOpen, setPlaceOpen, title.place),
+                control: placeBlank(placeOpen, setPlaceOpen, placePending ? placePending.label : title.place),
               },
               {
                 id: 'topic',
@@ -720,7 +722,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             const saidLine = overview ? optionLabel(question, before) : null
             // The overview's lead is built each render; it is drawn again only when what it says changes.
             const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
-            return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey, placePending?.label], () => (
+            // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
+            // memo and are not drawn again when the address changes.
+            const pendingHere = overview ? placePending : null
+            return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey, pendingHere?.label], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId)}
@@ -728,11 +733,13 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 status={status}
                 onBroaden={applyPlaceStable}
                 onRetry={() => s.chart && refetchStable(s.chart)}
-                stance={statements.get(s.id)}
-                question={questionLine}
-                said={saidLine}
+                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not its
+                // question ("Should Alabama allow…"), not what was said there, not its statement.
+                stance={pendingHere ? undefined : statements.get(s.id)}
+                question={pendingHere ? null : questionLine}
+                said={pendingHere ? null : saidLine}
                 lead={overview && !placePending ? overviewLead : null}
-                pending={overview ? placePending : null}
+                pending={pendingHere}
               />
             ))
           })}

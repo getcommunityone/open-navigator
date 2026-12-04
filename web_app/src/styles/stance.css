@@ -3921,7 +3921,9 @@ html.stance-snap .stance-intro {
     display: flex;
     flex-direction: column;
   }
-  /* The title row, its note and the caption stay first (-2); the key follows (-1); then the map. */
+  /* The title row, its note and the caption stay first (-2); the key follows (-1); then the map. Only the drawing order
+     changes: in the document the key still follows the map, which is the order a screen reader gets (the map's own label
+     and data table name every colour). */
   .stance-story .stance-map:not(.stance-map--county) > .chart-frame > .chart-frame-head,
   .stance-story .stance-map:not(.stance-map--county) > .chart-frame > [data-chart-why],
   .stance-story .stance-map:not(.stance-map--county) > .chart-frame > [data-chart-caption] {
@@ -3939,6 +3941,8 @@ html.stance-snap .stance-intro {
   /* The national map: capped by the window height, centred, same shape. 1.6 is the us-atlas frame's width over height. */
   .stance-story .stance-map:not(.stance-map--county) .stance-map-stage {
     width: 100%;
+    /* vh first, for a browser without svh: it would otherwise drop the cap and leave the key below the fold again. */
+    max-width: calc(max(280px, 100vh - 380px) * 1.6);
     max-width: calc(max(280px, 100svh - 380px) * 1.6);
     margin-inline: auto;
   }
