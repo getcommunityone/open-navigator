@@ -433,3 +433,23 @@ div.qcard-media {
   font-size: 12px;
   color: #78716c;
 }
+/* The story screen's county card (#1706): inside the map's own box, in the corner away from the county, out of the flow so
+   nothing shifts and it is in view whenever the map is. The wrapper is positioned by the corner the code picks
+   (countyCardCorner.ts); only phones have no card, and they never render it. */
+.map-hover-wrap--overlay {
+  position: absolute;
+  z-index: 20;
+  width: min(calc(100% - 16px), 420px);
+}
+/* A hovered county's card is a preview: the pointer passes through it, so a county under the card can still be
+   reached (the card then moves to the far corner). A click pins the card, and then its link and player take clicks. */
+.map-hover-wrap--overlay { pointer-events: none; }
+.map-hover-wrap--overlay[data-pinned] { pointer-events: auto; }
+.map-hover-wrap--overlay[data-h='left'] { left: 8px; }
+.map-hover-wrap--overlay[data-h='right'] { right: 8px; }
+.map-hover-wrap--overlay[data-v='top'] { top: 8px; }
+.map-hover-wrap--overlay[data-v='bottom'] { bottom: 8px; }
+.map-hover-wrap--overlay .map-hover-card {
+  margin: 0;
+  box-shadow: 0 16px 36px rgba(28, 25, 23, 0.18);
+}

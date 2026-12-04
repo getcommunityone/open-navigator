@@ -2613,7 +2613,7 @@ html.stance-snap {
 svg[data-hero-zoom] {
   overflow: hidden;
 }
-/* The hovered area's passage is a QuoteCard fixed at the map's bottom-left on desktop (.map-hover-card, QuoteCard.css, #1277). */
+/* The hovered area's passage is a QuoteCard inside the map's own box, in the corner away from the county (.map-hover-wrap--overlay, QuoteCard.css, #1706). */
 .stance-map-readout {
   min-height: 1.4em;
   margin: 4px 0 6px;
