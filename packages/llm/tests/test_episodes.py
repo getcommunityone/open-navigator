@@ -135,10 +135,14 @@ def test_coverage_gate_low_coverage_gap_and_mid_sentence():
     gappy[2]["start"] += 200
     g = split_episodes("v", gappy)[0]
     assert not g.coverage_ok and "caption_gap" in g.reasons
-    mid = split_episodes(
+    # A connective start alone is not a failure: auto captions have no punctuation.
+    soft = split_episodes(
         "v", segs(["and so the council then agreed", "The budget is large."])
     )[0]
-    assert not mid.coverage_ok and "mid_sentence" in mid.reasons
+    assert "mid_sentence" not in soft.reasons
+    # Opening on the tail of someone else's vote is.
+    tail = split_episodes("v", segs(["Motion carries.", "The budget is large."]))[0]
+    assert not tail.coverage_ok and "mid_sentence" in tail.reasons
 
 
 def test_privacy_drops_individual_case_chunks_only_when_sensitive():
@@ -209,3 +213,15 @@ def test_load_decisions_parses_rows():
     assert ep.load_decisions(Conn(), "v") == [
         Decision("7", "Approve it", "approved", {"yes": 6}, "Headline")
     ]
+
+
+def test_untimed_text_is_not_a_coverage_failure():
+    # LocalView raw_text has no timings: coverage is unknown there, not failed.
+    untimed = [
+        {
+            "text": "Staff describes the plan. The budget is large. Motion carries.",
+            "start": 0.0,
+        }
+    ]
+    e = split_episodes("v", untimed, video_seconds=7200.0)[0]
+    assert "low_coverage" not in e.reasons

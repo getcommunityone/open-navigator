@@ -104,6 +104,11 @@ _VOTE = re.compile(
     r"|call the question)\b",
     re.IGNORECASE,
 )
+# A vote actually being taken (not "motion" said in discussion): used only by the cut-vote coverage check.
+_VOTE_CALL = re.compile(
+    r"\b(?:all (?:those )?in favor|those in favor|roll call|call the (?:question|roll)|all opposed|any opposed)\b",
+    re.IGNORECASE,
+)
 # A vote that is over: the tally or the result is said.
 _VOTE_CLOSE = re.compile(
     r"\b(?:carries|carried|fails|failed|motion passes|motion passed|passes|passed unanimously|unanimous(?:ly)?"
@@ -394,12 +399,15 @@ def _coverage(
     * low coverage: first start to last end (last start when there is no end) spans under 80% of ``video_seconds``.
       Caption durations overlap in auto captions, so a duration sum would overstate coverage and isn't used.
     * gap: two consecutive segments more than 120 s apart, inside the episode or on either of its edges.
-    * mid: the first segment starts like the continuation of a sentence (lowercase or "and/but/so...") without a
-      cue having opened the episode, the first line is only vote tail ("carries", "aye"), the last line ends on a
-      connective or comma with no closing cue, or a vote opened ("motion") and never closed before the cut.
+    * mid: the first line is only vote tail ("carries", "aye"), or a vote opened ("motion") and was cut off before
+      its result. (Text-based mid-sentence checks are not used: auto captions have no punctuation.)
     """
     low = False
     timed = [s for s in all_segs if s.start is not None]
+    # Untimed text (LocalView raw_text) arrives as one or more segments all at 0 s: coverage can't be measured
+    # there, so it is unknown, not failed. Only real timings (two or more distinct starts) are checked.
+    if len({round(s.start or 0.0, 1) for s in timed}) < 2:
+        timed = []
     if video_seconds and video_seconds > 0 and timed:
         first = timed[0].start or 0.0
         last = max((s.end if s.end is not None else s.start or 0.0) for s in timed)
@@ -420,24 +428,21 @@ def _coverage(
                 gap = True
                 break
         gaps.append(gap)
-        first_text, last_text = d.segs[0].text, d.segs[-1].text
+        # Auto captions carry no punctuation, so "starts or ends mid-sentence" can't be read from the text: a
+        # connective or lowercase heuristic failed more than 40% of real episodes in the 50-meeting dry run
+        # (2026-12-04). Only cuts that lose a decision count: an episode that opens on the tail of someone else's
+        # vote, or a vote that opened and was cut off before its result.
+        first_text = d.segs[0].text
         mid = False
-        if not d.started_by_cue and (
-            _CONNECTIVE_START.search(first_text) or (cased and first_text[:1].islower())
-        ):
-            mid = True
         if _VOTE_CLOSE.search(first_text) and not _VOTE.search(
             " ".join(s.text for s in d.segs[1:])
         ):
             mid = True
-        closed = d.ended_by in ("vote_close", "end_cue")
         if (
-            not closed
-            and _CONNECTIVE_END.search(last_text)
-            and d.ended_by != "transcript_end"
+            d.ended_by == "boundary"
+            and not d.vote_closed
+            and _VOTE_CALL.search(" ".join(s.text for s in d.segs[-3:]))
         ):
-            mid = True
-        if d.in_vote and not d.vote_closed and d.ended_by == "boundary":
             mid = True
         mids.append(mid)
     return low, gaps, mids
@@ -621,12 +626,21 @@ def split_episodes(
     return episodes
 
 
+# decision_id ("D001") repeats in every meeting, so joining the two tables on it alone fans out across meetings.
+# event_policy_decision is per video and carries headline, outcome and vote tally. The statement is added from
+# event_decision only where both the decision id and the analysis id (extraction_key's first field) match.
 DECISIONS_SQL = """
-    SELECT d.decision_id::text, d.decision_statement, d.outcome, d.vote_tally, d.headline
+    SELECT p.decision_id::text,
+           coalesce(d.decision_statement, p.headline) AS statement,
+           p.outcome,
+           p.vote_tally,
+           p.headline
     FROM gold.event_policy_decision p
-    JOIN gold.event_decision d ON d.decision_id = p.decision_id
+    LEFT JOIN gold.event_decision d
+           ON d.decision_id = p.decision_id
+          AND d.analysis_id::text = split_part(p.extraction_key, '|', 1)
     WHERE p.video_id = %s
-    ORDER BY d.decision_id
+    ORDER BY p.decision_id
 """
 
 
@@ -784,6 +798,12 @@ def main(argv: Sequence[str] | None = None) -> int:
             totals["keyword_episodes"] += sum(e.keyword_hit for e in eps)
             totals["truncated"] += sum(e.truncated for e in eps)
             totals["coverage_fail"] += sum(not e.coverage_ok for e in eps)
+            totals["keyword_coverage_fail"] += sum(
+                e.keyword_hit and not e.coverage_ok for e in eps
+            )
+            for e in eps:
+                for r in e.reasons:
+                    totals[f"reason:{r}"] += 1
             totals["privacy_dropped_chunks"] += sum(e.dropped_chunks for e in eps)
             totals["turns_separable"] += sum(e.turns_separable for e in eps)
             totals["decisions"] += len(decisions)
