@@ -19,6 +19,18 @@ describe('coverageText (#1348)', () => {
     )
   })
 
+  it('says "50 states and DC" when DC is one of the counted codes (#1705)', () => {
+    const c = { ...cov(2061, 137661, 51), includes_dc: true } as RecordedCoverageResponse
+    expect(coverageText(c, { stateName: null, city: null })!.full).toBe(
+      "From recordings of 2,061 local governments in 50 states and DC (137,661 meetings). Many governments aren't in our recordings yet.",
+    )
+    const no = { ...cov(2061, 137661, 45), includes_dc: false } as RecordedCoverageResponse
+    expect(coverageText(no, { stateName: null, city: null })!.full).toContain('in 45 states (')
+    // One state beside the District reads "1 state and DC", not "1 states".
+    const two = { ...cov(12, 300, 2), includes_dc: true } as RecordedCoverageResponse
+    expect(coverageText(two, { stateName: null, city: null })!.full).toContain('in 1 state and DC (')
+  })
+
   it('a city counts the governments named for it, singular when one', () => {
     expect(coverageText(cov(1, 1), { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' })).toEqual({
       full: 'From recordings of 1 Tuscaloosa local government (1 meeting).',

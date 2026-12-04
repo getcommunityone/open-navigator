@@ -4101,6 +4101,11 @@ export interface components {
              */
             governments?: number | null;
             /**
+             * Includes Dc
+             * @description True when 'DC' is one of the distinct state codes counted in `states`, so a page can say 'N-1 states and DC'. Null when unavailable. Territories (PR, GU, VI, ...) are not separated out: none had recorded meetings when this was added (#1705).
+             */
+            includes_dc?: boolean | null;
+            /**
              * Meetings
              * @description Recorded meetings in scope, all years.
              */
@@ -4108,7 +4113,7 @@ export interface components {
             scope: components["schemas"]["JobClaimScope"];
             /**
              * States
-             * @description States those governments are in.
+             * @description Distinct state codes those governments are in. This counts the District of Columbia as one when it is present (see includes_dc), so 51 means 50 states and DC.
              */
             states?: number | null;
         };

@@ -40,7 +40,14 @@ export function coverageText(cov: RecordedCoverageResponse | null | undefined, s
       short: `From ${fmt(g)} ${scope.stateCode} ${g === 1 ? 'government' : 'governments'}' recordings (${meetings(m)}); many aren't in yet.`,
     }
   }
-  const states = cov.states && cov.states > 1 ? ` in ${fmt(cov.states)} states` : ''
+  // DC is one of the distinct state codes counted, not a state: "51 states" is "50 states and DC" (#1705). An older API
+  // without `includes_dc` keeps the plain count.
+  const states =
+    cov.states && cov.states > 1
+      ? cov.includes_dc
+        ? ` in ${fmt(cov.states - 1)} ${cov.states - 1 === 1 ? 'state' : 'states'} and DC`
+        : ` in ${fmt(cov.states)} states`
+      : ''
   return {
     full: `From recordings of ${govs(g)}${states} (${meetings(m)}). Many governments aren't in our recordings yet.`,
     short: `Recorded: ${fmt(g)} governments, ${meetings(m)}.`,

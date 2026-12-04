@@ -32,7 +32,17 @@ class RecordedCoverageResponse(BaseModel):
     available: bool = Field(..., description="False when recorded_meeting_year can't be read: every count is null.")
     governments: int | None = Field(None, description="Local governments with at least one recorded meeting in scope.")
     meetings: int | None = Field(None, description="Recorded meetings in scope, all years.")
-    states: int | None = Field(None, description="States those governments are in.")
+    states: int | None = Field(
+        None,
+        description="Distinct state codes those governments are in. This counts the District of Columbia as one when it "
+        "is present (see includes_dc), so 51 means 50 states and DC.",
+    )
+    includes_dc: bool | None = Field(
+        None,
+        description="True when 'DC' is one of the distinct state codes counted in `states`, so a page can say "
+        "'N-1 states and DC'. Null when unavailable. Territories (PR, GU, VI, ...) are not separated out: none had "
+        "recorded meetings when this was added (#1705).",
+    )
 
 
 def build_coverage_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
@@ -48,7 +58,7 @@ def build_coverage_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
             where.append(f"jurisdiction_name ILIKE ${len(params)}")
     sql = (
         "SELECT count(DISTINCT jurisdiction_id)::int AS governments, coalesce(sum(recorded_meetings), 0)::int AS meetings, "
-        "count(DISTINCT state_code)::int AS states FROM recorded_meeting_year "
+        "count(DISTINCT state_code)::int AS states, coalesce(bool_or(state_code = 'DC'), false) AS includes_dc FROM recorded_meeting_year "
         f"WHERE {' AND '.join(where) or 'TRUE'}"
     )
     return sql, params
@@ -93,4 +103,5 @@ async def recorded_meetings_coverage(
             governments=row["governments"] if row else None,
             meetings=row["meetings"] if row else None,
             states=row["states"] if row else None,
+            includes_dc=bool(row["includes_dc"]) if row else None,
         )

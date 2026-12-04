@@ -347,6 +347,13 @@ OFFICIAL_DIVIDED_SQL = (
 )
 OFFICIAL_ANY_SQL = f"(({OFFICIAL_AGAINST_SQL}) OR ({OFFICIAL_FOR_SQL}) OR {OFFICIAL_DIVIDED_SQL})"
 PUBLIC_ANY_SQL = f"(l.public_against OR ({PUBLIC_FOR_SQL}) OR {PUBLIC_SPLIT_SQL})"
+PUBLIC_STANCE_SQL = (
+    f"CASE WHEN l.public_against THEN 'against' WHEN {PUBLIC_FOR_SQL} THEN 'for' "
+    f"WHEN {PUBLIC_SPLIT_SQL} THEN 'split' WHEN {PUBLIC_SILENT_SQL} THEN 'silent' END"
+)
+"""One meeting's public position as a single label (against, for, split, silent; NULL for a label outside the question's
+choices), built from the same four fragments the caption-facts counts use. ``/outcomes`` reads this so the two cannot
+count the public's lean two ways (#1705)."""
 
 
 def split_count(row: dict[str, Any]) -> int:
