@@ -262,9 +262,12 @@ fi
 
 # Ask to create space if it doesn't exist
 echo "🌟 Creating Hugging Face Space (if it doesn't exist)..."
-# hf CLI (huggingface_hub >= 0.30) uses `--repo-type` + `--space_sdk` with a
-# positional repo_id; the old `--type`/`--space-sdk` flags were huggingface-cli.
-hf repo create "${HF_USERNAME}/${SPACE_NAME}" --repo-type space --space_sdk docker --exist-ok || true
+# `hf repos create` with a positional repo_id (#1118). huggingface_hub 2.x removed the old
+# `hf repo` group ("No such command 'repo'"), and the SDK option is `--space-sdk`: `--space_sdk`
+# was never accepted. Both spellings below work on 1.x and 2.x. The `|| true` keeps a deploy to
+# an existing Space going if the Hub refuses the call, so a wrong command line here is silent;
+# packages/hosting/tests/test_deploy_hf_space_create_1118.py parses this line with the installed CLI.
+hf repos create "${HF_USERNAME}/${SPACE_NAME}" --repo-type space --space-sdk docker --exist-ok || true
 echo ""
 
 # Update cache-bust timestamps to force fresh build

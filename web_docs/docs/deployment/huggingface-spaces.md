@@ -100,11 +100,15 @@ Dockerfile.huggingface # Multi-stage Docker build
 pip install huggingface-hub
 
 # Login with your token
-huggingface-cli login
+hf auth login
 
-# Create the Space
-huggingface-cli repo create open-navigator-for-engagement --type space --space-sdk docker
+# Create the Space (replace your_hf_username)
+hf repos create your_hf_username/open-navigator-for-engagement --repo-type space --space-sdk docker
 ```
+
+The CLI is `hf`. The older `huggingface-cli` program and the `hf repo` command group were removed in
+huggingface_hub 2.x; `hf repos create` works on 1.x and 2.x (#1118). The deployment script below runs the same
+command with `--exist-ok`.
 
 ## Step 3: Deploy Your Code
 
