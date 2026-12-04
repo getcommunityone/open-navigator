@@ -10,6 +10,7 @@ import {
   dotEnters,
   playStart,
   restYear,
+  restingCounts,
   sitesInYear,
   stripColumns,
   timelineDisplay,
@@ -116,17 +117,18 @@ describe('the legend and strip count every site (#1428)', () => {
 
 describe('the box summary counts today’s frame, not a sum across years (#1428)', () => {
   // #1705: the served per-year row derives a phase from Epoch's dates, which moved 8 sites from under construction to
-  // operating on the live site (1,170 against the Sites screen's 1,162). With the sites in hand the strip counts each by
-  // its served status, as the Sites screen does.
-  it('counts each site by its served status when the sites are given', () => {
+  // operating on the live site (1,170 against the Sites screen's 1,162). With the resting counts in hand the strip uses
+  // them, so it follows the same rule as the map and the year strip.
+  it('uses the resting counts when they are given', () => {
     const todayRow = [{ year: '2026', operating: 2, under_construction: 0, planned: 0, cancelled: 0, no_longer_listed: 0, status_not_published: 0, total: 2 }]
     const sites = [
-      site({ data_center_site_id: 'a', source: 'epoch', status: 'under_construction', first_report_year: '2020', operating_year: '2025' }),
+      site({ data_center_site_id: 'a', source: 'epoch', status: 'under_construction', appear_year: '2020', first_report_year: '2020', operating_year: '2025' }),
       site({ data_center_site_id: 'b', status: 'operating' }),
     ]
     const byRow = sitesTimelineBoxes(todayRow as never, 'Testland')!
     expect(byRow.groups.find((g) => g.key === 'Operating')!.count).toBe(2)
-    const byStatus = sitesTimelineBoxes(todayRow as never, 'Testland', sites)!
+    const counts = restingCounts(res({ sites, years: [{ year: '2026', total: 2 }] as never }))
+    const byStatus = sitesTimelineBoxes(todayRow as never, 'Testland', counts)!
     expect(byStatus.groups.find((g) => g.key === 'Operating')!.count).toBe(1)
     expect(byStatus.groups.find((g) => g.key === 'Under construction')!.count).toBe(1)
     expect(byStatus.groups.reduce((n, g) => n + g.count, 0)).toBe(2)
@@ -215,11 +217,12 @@ describe('at the resting year the served status wins (#1705)', () => {
     for (const s of sitesInYear(sites, year, 2026, resting)) t[s.phase] = (t[s.phase] ?? 0) + 1
     return t
   }
-  it('counts equal the served status at the resting year, and keep the dated phase elsewhere', () => {
+  it('counts equal the served status at the resting year, and no year shows the site further along than that', () => {
     expect(tallyOf(2026, 2026)).toEqual({ under_construction: 1, operating: 1 })
     expect(phaseInYear(epoch, 2026, 2026)).toBe('operating') // dates alone would flip it
     expect(tallyOf(2025, 2026)).toEqual({ under_construction: 1, operating: 1 })
-    expect(tallyOf(2027, 2026)).toEqual({ operating: 2 }) // a projected year keeps the date-derived phase
+    // Its dated opening (2026) is not ahead of today, so nothing moves it on in a projected year: it keeps today's status.
+    expect(tallyOf(2027, 2026)).toEqual({ under_construction: 1, operating: 1 })
   })
   it('stripColumns uses the same phase at the resting year', () => {
     const res = {
@@ -229,5 +232,49 @@ describe('at the resting year the served status wins (#1705)', () => {
     const col = stripColumns(res).find((c) => c.year === 2026)!
     expect(col.dated.under_construction).toBe(1)
     expect(col.dated.operating).toBe(1)
+  })
+})
+
+// Review of #1716: using the served status only in the resting year made a site jump backwards for one year (operating by
+// its dates, under construction at rest, operating again in the projection). The rule now: up to today a site is never
+// shown further along than its status today; at rest it has its status; after today it only moves on at a dated future
+// step. So a site's phase never goes backwards from one year to the next.
+describe('a site never jumps backwards across the years (#1705)', () => {
+  const REST = 2026
+  const at = (x: TimelineSite, year: number) => phaseInYear(x, year, REST, REST)
+  const order: Record<string, number> = { planned: 0, under_construction: 1, operating: 2 }
+  it('dated operating in the past but under construction today: under construction throughout, no promotion without a future date', () => {
+    const x = site({ source: 'epoch', status: 'under_construction', appear_year: '2020', first_report_year: '2020', operating_year: '2024' })
+    expect([2023, 2024, 2025, 2026, 2027, 2028].map((y) => at(x, y))).toEqual(Array(6).fill('under_construction'))
+  })
+  it('operating today though its dated opening is later: under construction before today, operating from today on', () => {
+    const x = site({ source: 'epoch', status: 'operating', appear_year: '2020', first_report_year: '2020', operating_year: '2028' })
+    expect([2025, 2026, 2027, 2028].map((y) => at(x, y))).toEqual(['under_construction', 'operating', 'operating', 'operating'])
+  })
+  it('under construction today with an opening expected later: moves to operating in that projected year', () => {
+    const x = site({ source: 'epoch', status: 'under_construction', appear_year: '2024', first_report_year: '2025', operating_year: '2028' })
+    expect([2024, 2025, 2026, 2027, 2028].map((y) => at(x, y))).toEqual(['planned', 'under_construction', 'under_construction', 'under_construction', 'operating'])
+  })
+  it('a cancelled site is cancelled at rest and stays cancelled in the projection', () => {
+    const x = site({ source: 'epoch', status: 'cancelled', appear_year: '2020', first_report_year: '2020', operating_year: '2028' })
+    expect([2026, 2027, 2028].map((y) => at(x, y))).toEqual(['cancelled', 'cancelled', 'cancelled'])
+  })
+  it('never goes backwards for any mix of status and dates', () => {
+    for (const status of ['planned', 'under_construction', 'operating'] as const)
+      for (const first of [2019, 2024, 2027])
+        for (const oper of [2021, 2026, 2029]) {
+          const x = site({ source: 'epoch', status, appear_year: String(Math.min(first, 2020)), first_report_year: String(first), operating_year: String(oper) })
+          const seq = [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028, 2029, 2030].map((y) => order[at(x, y) as string]!)
+          for (let i = 1; i < seq.length; i++) expect(seq[i], `${status} first ${first} oper ${oper} year ${2020 + i}`).toBeGreaterThanOrEqual(seq[i - 1]!)
+          expect(at(x, REST)).toBe(status)
+        }
+  })
+  it('a status it does not know is not used: the dated phase stands, and the boxes count the same phase', () => {
+    const odd = site({ source: 'epoch', status: 'weird' as never, appear_year: '2020', first_report_year: '2020', operating_year: '2024' })
+    const none = site({ source: 'epoch', status: null as never, appear_year: '2020', first_report_year: '2020', operating_year: '2030' })
+    expect(at(odd, REST)).toBe('operating')
+    expect(at(none, REST)).toBe('under_construction')
+    const counts = restingCounts(res({ sites: [odd, none], years: [{ year: '2026', total: 2 }] as never }))
+    expect(counts).toEqual({ operating: 1, under_construction: 1 })
   })
 })

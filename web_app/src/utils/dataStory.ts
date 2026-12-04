@@ -784,7 +784,9 @@ export function overviewLean(res: DataCenterPositionsResponse | null | undefined
   const votes = tallies > 0 && vf !== va ? (vf > va ? 'for' : 'against') : null
   const lean = c.against / c.total >= OVERVIEW_LEAN_SHARE ? 'against' : c.for / c.total >= OVERVIEW_LEAN_SHARE ? 'for' : null
   if (lean && votes && lean !== votes) {
-    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while recorded votes went ${fmt(vf)} for and ${fmt(va)} against.`
+    // Ballots, so "votes cast" (#1705); a side with none is left out (no zero is stated).
+    const cast = [vf > 0 ? `${fmt(vf)} for` : '', va > 0 ? `${fmt(va)} against` : ''].filter(Boolean).join(' and ')
+    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while the votes cast were ${cast}.`
   }
   if (c.against / c.total >= OVERVIEW_LEAN_SHARE) {
     return `${place} pushed back: ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`

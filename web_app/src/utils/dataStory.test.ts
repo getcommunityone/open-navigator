@@ -416,7 +416,7 @@ describe('overview headline at a place (#1115)', () => {
   })
   it('a lean opposite the recorded votes is stated as divided, with both (#1289)', () => {
     expect(screenText(overview, withSpeakers(1, 11), ready, al).headline).toBe(
-      'Alabama was divided: 11 of 12 speakers spoke against data centers, while recorded votes went 9 for and 3 against.',
+      'Alabama was divided: 11 of 12 speakers spoke against data centers, while the votes cast were 9 for and 3 against.',
     )
   })
   it('says the place welcomed them when two thirds or more spoke for', () => {

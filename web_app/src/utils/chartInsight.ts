@@ -167,5 +167,6 @@ export function pickInsight(input: InsightInput): Insight {
  */
 export function mapMeetingTotals(placed: number, full?: number | null): { total: number; unplaced: number } {
   const total = full != null && full > placed ? full : placed
-  return { total, unplaced: total - placed }
+  // With no state rows at all (not loaded, or none served) nothing can be called unplaced.
+  return { total, unplaced: placed > 0 ? total - placed : 0 }
 }

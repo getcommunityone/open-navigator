@@ -66,6 +66,8 @@ describe('pickInsight', () => {
 describe('mapMeetingTotals (#1705)', () => {
   it('states the full count and the unplaced difference only when above 0', () => {
     expect(mapMeetingTotals(1831, 1859)).toEqual({ total: 1859, unplaced: 28 })
+    // Review of #1716: with no state rows at all, nothing can be called unplaced.
+    expect(mapMeetingTotals(0, 1859)).toEqual({ total: 1859, unplaced: 0 })
     expect(mapMeetingTotals(1859, 1859)).toEqual({ total: 1859, unplaced: 0 })
     expect(mapMeetingTotals(1831, null)).toEqual({ total: 1831, unplaced: 0 })
     expect(mapMeetingTotals(1831, 1000)).toEqual({ total: 1831, unplaced: 0 })

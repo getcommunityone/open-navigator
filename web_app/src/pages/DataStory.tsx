@@ -22,7 +22,7 @@ import { nonprofitsHeadline } from '../utils/topicOrganizations'
 import CoverageLine from '../components/stance/CoverageLine'
 import SitesTimelinePanel from '../components/stance/SitesTimelinePanel'
 import { fetchSitesTimeline } from '../api/sitesTimeline'
-import { timelineHeadline } from '../utils/siteTimeline'
+import { restingCounts, timelineHeadline } from '../utils/siteTimeline'
 import { useTopicUpcoming } from '../hooks/useTopicUpcoming'
 import { upcomingHeadline } from '../utils/topicUpcoming'
 import OutcomesChain from '../components/stance/OutcomesChain'
@@ -613,7 +613,7 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
                   onNext={common.onNext}
                   onPrev={common.onPrev}
                   figureFirst
-                  boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel, timelineQ.data?.sites)} />}
+                  boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel, restingCounts(timelineQ.data))} />}
                   right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenIndex={i} reduced={reduced} />}
                 />
               ))

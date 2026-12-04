@@ -120,22 +120,15 @@ export function sitesTimelineBoxes(
     | null
     | undefined,
   place: string,
-  /** The sites themselves, when loaded: each is then counted by its served status, as the Sites screen counts (#1705). */
-  sites?: ReadonlyArray<{ status?: string | null }> | null,
+  /** The sites by phase at the resting year (`restingCounts`), when loaded: the strip then follows the same rule as the
+   *  map and the year columns, and equals the Sites screen (#1705). Absent or empty: the served year row. */
+  counts?: Partial<Record<'operating' | 'under_construction' | 'planned' | 'cancelled' | 'no_longer_listed' | 'status_not_published', number>> | null,
 ): BoxesSpec | null {
   if (!years) return null
   const today = [...years].reverse().find((y) => !y.is_future) ?? years[years.length - 1]
   type Key = 'operating' | 'under_construction' | 'planned' | 'cancelled' | 'no_longer_listed' | 'status_not_published'
-  // The served year row derives a phase from Epoch's dates, which can differ from a site's status; with the sites in hand
-  // the strip counts the status itself, so it equals the Sites screen. A site with no status counts as not published.
-  const byStatus = sites?.length
-    ? sites.reduce<Partial<Record<Key, number>>>((acc, x) => {
-        const k = (x.status ?? 'status_not_published') as Key
-        acc[k] = (acc[k] ?? 0) + 1
-        return acc
-      }, {})
-    : null
-  const s = (k: Key) => (byStatus ? (byStatus[k] ?? 0) : today ? (today[k] ?? 0) : 0)
+  const given = counts && Object.keys(counts).length > 0 ? counts : null
+  const s = (k: Key) => (given ? (given[k] ?? 0) : today ? (today[k] ?? 0) : 0)
   const rows = [
     { key: 'Operating', count: s('operating') },
     { key: 'Under construction', count: s('under_construction') },
