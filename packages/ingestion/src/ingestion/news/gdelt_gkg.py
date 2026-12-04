@@ -24,14 +24,16 @@ import csv
 import html
 import io
 import re
+import time
 import zipfile
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import httpx
 from loguru import logger
 
 from ingestion.news import links, store
@@ -320,20 +322,65 @@ def item_rows(kept: list[KeptItem], file_name: str) -> tuple[list[tuple[Any, ...
     return list(items.values()), list(link_rows.values())
 
 
+class GdeltUnavailable(RuntimeError):
+    """GDELT refused, answered an error, or could not be reached twice. The run stops; landed files stay landed."""
+
+
 def stop_if_blocked(resp: Any, what: str) -> None:
     """A 403 or 429 means stop: raise, never retry around it."""
     if resp.status_code in (403, 429):
-        raise RuntimeError(f"GDELT answered HTTP {resp.status_code} for {what}; stopping, not retrying")
+        raise GdeltUnavailable(f"GDELT answered HTTP {resp.status_code} for {what}; stopping, not retrying")
 
 
-def fetch_file(fetcher: Any, name: str) -> bytes | None:
-    """The zip bytes, or None when GDELT has no such file (404). 403 and 429 stop the run."""
-    resp = fetcher.get(BASE_URL + name)
+def stop_unless_ok(resp: Any, what: str) -> None:
+    """Stop on a refusal (403, 429) and on any other error status, such as a 500."""
+    stop_if_blocked(resp, what)
+    if resp.status_code >= 400:
+        raise GdeltUnavailable(f"GDELT answered HTTP {resp.status_code} for {what}; stopping")
+
+
+def get_with_retry(
+    fetcher: Any,
+    url: str,
+    *,
+    what: str,
+    retries: int = 1,
+    pause: float = 10.0,
+    sleep: Callable[[float], None] | None = None,
+) -> Any:
+    """``fetcher.get(url)``, tried again after ``pause`` seconds when the connection drops or times out.
+
+    GDELT's file server closes a reused connection now and then (#1684). That is not a refusal, so one more try
+    is fair. A response of any status is returned as it is: a 403 or 429 is never retried. Nothing else is
+    retried either: ``PoliteFetcher`` raises ``PermissionError`` when robots.txt disallows the URL or could not be
+    read (it then stays out of the host), and that ends the run.
+    """
+    for attempt in range(retries + 1):
+        try:
+            return fetcher.get(url)
+        except PermissionError as exc:
+            raise GdeltUnavailable(f"{exc}; stopping") from exc
+        except httpx.TransportError as exc:
+            if attempt == retries:
+                raise GdeltUnavailable(
+                    f"GDELT unreachable for {what} after {retries + 1} tries ({type(exc).__name__}); stopping"
+                ) from exc
+            logger.warning("{}: {}; trying once more in {:.0f}s", what, type(exc).__name__, pause)
+            (sleep or time.sleep)(pause)  # looked up at call time, so a test can replace time.sleep
+        except httpx.HTTPError as exc:  # not a dropped connection (too many redirects, a bad URL): no retry
+            raise GdeltUnavailable(f"GDELT request for {what} failed ({type(exc).__name__}); stopping") from exc
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
+def fetch_file(
+    fetcher: Any, name: str, *, pause: float = 10.0, sleep: Callable[[float], None] | None = None
+) -> bytes | None:
+    """The zip bytes, or None when GDELT has no such file (404). Any other error status stops the run."""
+    resp = get_with_retry(fetcher, BASE_URL + name, what=name, pause=pause, sleep=sleep)
     if resp.status_code == 404:
         logger.warning("{} not published; skipping", name)
         return None
-    stop_if_blocked(resp, name)
-    resp.raise_for_status()
+    stop_unless_ok(resp, name)
     return resp.content
 
 
@@ -409,25 +456,26 @@ def main(argv: list[str] | None = None) -> int:
         if since is None:
             parser.error("--since must look like YYYYMMDDHHMMSS")
 
-    import httpx
-
     from ingestion.data_centers.community_events import PoliteFetcher
     from ingestion.news import USER_AGENT
 
     patterns = keyword_regex(load_topics(Path(args.topics_seed) if args.topics_seed else None))
     client = httpx.Client(timeout=60.0, follow_redirects=True, headers={"User-Agent": USER_AGENT})
     fetcher = PoliteFetcher(min_interval=args.min_interval, client=client)
-    listing = fetcher.get(LASTUPDATE_URL)
-    stop_if_blocked(listing, "lastupdate.txt")
-    listing.raise_for_status()
-    newest = newest_from_lastupdate(listing.text)
-    names = last_file_names(newest, args.last) if args.last else since_file_names(since, newest)  # type: ignore[arg-type]
-    names = limit_files(names, args.max_files, from_start=since is not None)
-    logger.info("{} file(s) from {} to {}", len(names), names[0] if names else "-", names[-1] if names else "-")
-
-    conn = None if args.dry_run else store.connect(args.dsn or None)
+    conn = None
     try:
+        listing = get_with_retry(fetcher, LASTUPDATE_URL, what="lastupdate.txt")
+        stop_unless_ok(listing, "lastupdate.txt")
+        newest = newest_from_lastupdate(listing.text)
+        names = last_file_names(newest, args.last) if args.last else since_file_names(since, newest)  # type: ignore[arg-type]
+        names = limit_files(names, args.max_files, from_start=since is not None)
+        logger.info("{} file(s) from {} to {}", len(names), names[0] if names else "-", names[-1] if names else "-")
+        conn = None if args.dry_run else store.connect(args.dsn or None)
         run(names, fetcher=fetcher, patterns=patterns, conn=conn, dry_run=args.dry_run)
+    except GdeltUnavailable as exc:
+        # every file read before this one is already committed; a re-run skips them
+        logger.error("{}", exc)
+        return 2
     finally:
         if conn is not None:
             conn.close()
