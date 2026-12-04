@@ -784,11 +784,16 @@ sources:
               assigned to a jurisdiction); NULL/FALSE = not flagged. Folded into
               int_events_channels_registry.flagged_as_junk.
           - name: flag_reason
-            description: "Human-readable reason the channel was flagged junk/non-gov."
+            description: >
+              Human-readable reason for the verdict. 'jev: undecided, p_gov=…' marks a Jev answer between the
+              thresholds (#1641): is_government and is_junk are both NULL.
           - name: classification_method
-            description: "How the classification was produced (e.g. heuristic, llm, manual_seed)."
+            description: >
+              How the classification was produced (e.g. heuristic, jev, llm, manual_seed). A 'jev' or 'llm' row is a
+              paid answer; the classifier's --llm pass does not ask about that channel again, also when the answer was
+              undecided (#1641).
           - name: confidence
-            description: "Classifier confidence 0-1."
+            description: "Classifier confidence 0-1. On an undecided 'jev' row, Jev's probability that the channel is a government's."
           - name: classified_at
             description: "When this channel was classified."
 
