@@ -41,6 +41,7 @@ import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import { stateCountsLine } from './stateCountsLine'
 
 export interface StateMarker {
   state_code: string
@@ -235,19 +236,6 @@ export function positionLine(s: StateStance | undefined, words: TopicPositions):
         : `In ${fmt(silent)} ${silentMeetings} the public didn't speak on it`
       : ''
   return [head, tail].filter(Boolean).join('; ')
-}
-
-/**
- * One state's numbers as one sentence, the single wording for the line under both national maps, the keyboard's
- * announcement and the hover card (#1691): "Montana: 7 meetings where a data center came up; 3 spoke against · 2 spoke for.
- * The public mostly opposed in 2 meetings." Only what the maps already hold; an empty side is left out, so no zero is stated.
- * `sides` is the stance/position line (stanceLine, positionLine); `missing` says why there is none ("no stance on record");
- * `lean` is leanLine. No meetings → "Wyoming: no meetings on record."
- */
-export function stateCountsLine(o: { name: string; meetings: number; subject: string; sides?: string | null; missing?: string | null; lean?: string | null }): string {
-  const head = o.meetings > 0 ? `${plural(o.meetings, 'meeting', 'meetings')} where ${o.subject} came up` : 'no meetings on record'
-  const tail = o.sides ? `; ${o.sides}` : o.missing ? `; ${o.missing}` : ''
-  return `${o.name}: ${head}${tail}.${o.lean ? ` ${o.lean}` : ''}`
 }
 
 interface Box {

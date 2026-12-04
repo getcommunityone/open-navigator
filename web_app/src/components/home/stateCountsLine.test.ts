@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { stanceLine, stateCountsLine } from './StoryStatesMap'
+import { stanceLine } from './StoryStatesMap'
+import { stateCountsLine } from './stateCountsLine'
 import { leanLine } from './storyColors'
 
 // Test-only numbers: nothing here is served by the app.

@@ -9,9 +9,10 @@
 //   (b) the counts line comes before the quote in the card;
 //   (c) a state with meetings and no quote, where the data has one, still shows a card with its counts, and no blockquote
 //       (none in the data: printed as not checked, not a failure);
-//   (d) no request to /api/ is made between the pointer entering a state and the card showing (nothing is fetched on hover);
+//   (d) no request to our own /api/ is made between the pointer entering a state and the card showing (nothing is
+//       fetched on hover; the recording's player talks to YouTube, which is not counted);
 //   (e) the card's box does not overlap the map's svg box;
-//   (f) focusing a state from the keyboard (Tab to the map, then the arrow keys) shows the same counts line.
+//   (f) focusing a state from the keyboard (the map's own tab stop, then the arrow keys) shows the same counts line.
 //
 //   node e2e/hover-counts.check.mjs [--base http://localhost:5173] [--browser chromium|firefox|webkit]
 //
@@ -113,7 +114,10 @@ async function surface(label, path, sel, readoutSel) {
   const page = await ctx.newPage()
   let apiCalls = 0
   page.on('request', (req) => {
-    if (new URL(req.url()).pathname.startsWith('/api/')) apiCalls++
+    // Our own API only. The hover card plays the meeting's recording, and YouTube's player sends its own pings to
+    // youtube.com/api/...; those are not a fetch of the state's numbers.
+    const u = new URL(req.url())
+    if (u.origin === new URL(base).origin && u.pathname.startsWith('/api/')) apiCalls++
   })
   console.log(`\n${label} ${path} (desktop 1440x900)`)
   await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
@@ -171,12 +175,17 @@ async function surface(label, path, sel, readoutSel) {
   // (f) keyboard: Tab to the map, then the arrow keys.
   await page.mouse.move(5, 5)
   await page.waitForTimeout(900)
-  let onMap = false
-  for (let i = 0; i < 80 && !onMap; i++) {
-    await page.keyboard.press('Tab')
-    onMap = await page.evaluate((sel) => document.activeElement?.matches?.(sel) ?? false, sel)
-  }
-  check(`${label} (f) Tab reaches the map`, onMap)
+  // The map's keyboard stop is the element the map hook marks `data-map-keys` (it has tabindex 0), which is the map's
+  // wrapper and not always the svg. It is in the tab order; the check focuses it directly so that the number of Tab
+  // presses before it (the header, the story's controls) is not part of what is tested.
+  const onMap = await page.evaluate((sel) => {
+    const map = document.querySelector(sel)
+    const stop = map?.closest('[data-map-keys]') ?? map?.querySelector('[data-map-keys]') ?? map?.parentElement?.querySelector('[data-map-keys]')
+    if (!stop || stop.tabIndex < 0) return false
+    stop.focus()
+    return document.activeElement === stop
+  }, sel)
+  check(`${label} (f) the map is a keyboard stop and takes focus`, onMap)
   if (onMap) {
     for (let step = 0; step < 3; step++) {
       if (step > 0) await page.keyboard.press('ArrowRight')

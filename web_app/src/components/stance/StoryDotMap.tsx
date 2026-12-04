@@ -18,7 +18,8 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
-import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, stateCountsLine, type StateStance } from '../home/StoryStatesMap'
+import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, type StateStance } from '../home/StoryStatesMap'
+import { stateCountsLine } from '../home/stateCountsLine'
 import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
 
 /** A meeting passage to quote on the map: verbatim from the record, with where and when it was said. */
@@ -205,6 +206,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   })()
   const hoverFeat = hover ? grid.feats.find((f) => f.id === hover) : undefined
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
+  // The hovered or focused state has a card (desktop only): it has a quote, or meetings to count (#1691).
+  const carded = Boolean(hover && hoverCode && !touch && (passage || (counts.get(hoverCode)?.meetings ?? 0) > 0))
   const pickLabel = (code: string) =>
     code === scopeStateCode ? (scopeCity ? `Click to show all of ${stateNameOf(code)}` : 'Click to show the whole country') : `Click ${stateNameOf(code)} to open its story`
 
@@ -357,15 +360,17 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </svg>
       </div>
       </ChartFrame>
-      {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table. */}
-      <p className="stance-map-readout">
+      {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
+          While the state's card shows (#1691) the card opens with this same sentence right here, so the line is kept in
+          the document and taken out of sight: it is never printed twice, one above the other. */}
+      <p className={`stance-map-readout${carded ? ' is-carded' : ''}`}>
         {touch
           ? 'Tap a state to open its story, or choose one.'
           : hover
             ? `${readout(hover)} ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
             : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
       </p>
-      {hover && hoverCode && !touch && (passage || (counts.get(hoverCode)?.meetings ?? 0) > 0) && (
+      {carded && hover && hoverCode && (
         // Desktop only (#1277): under the legend, never over the map; one recording at a time. A state with meetings and no
         // quote still gets its counts and the way in (#1691).
         <QuoteCard
