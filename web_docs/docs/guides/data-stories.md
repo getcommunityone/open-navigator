@@ -1086,6 +1086,8 @@ Across home, maps, and story screens, data units share the `[data-box]` square g
 
 ## Hot and trending topic pills, and the flight on a switch ([#1416](https://github.com/getcommunityone/open-navigator/issues/1416))
 
+**The first chip is fixed ([#1800](https://github.com/getcommunityone/open-navigator/issues/1800)).** The header's row of topic chips starts with Data centers, the site's lead story, on every page and for every place. The chips after it keep the ranking described below. Before, the row was ranked from its first chip, so for a place where other topics were rising faster the story a reader was on could be sixth, after five topics that have no story. The rule is `pinFirst` in `web_app/src/utils/hotTopics.ts`, used by `SiteHeader.tsx`; Browse all topics is not pinned.
+
 The home hero’s headline picker includes live stories and topics that are hot or trending for the page’s place. It is built in the browser (`web_app/src/utils/hotTopics.ts`) from the catalog's live stories and one `GET /api/topics/yoy?state=&city=` response (the same one Browse all topics reads, so there is no new endpoint):
 
 - **Live stories**: always in the picker.

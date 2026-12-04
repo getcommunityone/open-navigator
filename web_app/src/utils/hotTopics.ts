@@ -154,3 +154,14 @@ export function pillBadgeText(p: Pick<HotPill, 'rise' | 'heat' | 'heatRated'>): 
   if (p.heat != null) out.push(`heated: speakers rated it ${p.heat.toFixed(1)} of 5 (${p.heatRated.toLocaleString('en-US')} rated)`)
   return out.join('; ')
 }
+
+/**
+ * The same list with one topic first (#1800): the header's row starts with the site's lead story whatever the ranking
+ * says for the place. The others keep their order. A list without that topic, or with it already first, is returned
+ * as it is. The list given is not changed.
+ */
+export function pinFirst<T extends { id: string }>(pills: readonly T[], id: string): T[] {
+  const i = pills.findIndex((p) => p.id === id)
+  if (i <= 0) return [...pills]
+  return [pills[i]!, ...pills.slice(0, i), ...pills.slice(i + 1)]
+}

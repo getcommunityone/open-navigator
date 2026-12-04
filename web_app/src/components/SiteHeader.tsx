@@ -12,6 +12,7 @@ import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { headerPlace, headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
+import { pinFirst } from '../utils/hotTopics'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
@@ -202,8 +203,10 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
   const rowPills = useMemo(() => {
-    const ranked = trendPills.slice(0, 14)
-    const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
+    // The lead story is the first chip on every page, whatever the place's ranking says (#1800, owner 2026-12-04).
+    const ordered = pinFirst(trendPills, DEFAULT_STORY)
+    const ranked = ordered.slice(0, 14)
+    const selectedBeyondLimit = ordered.slice(14).find((pill) => pill.id === currentTopic)
     return selectedBeyondLimit ? [...ranked.slice(0, 13), selectedBeyondLimit] : ranked
   }, [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
