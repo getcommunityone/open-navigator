@@ -893,6 +893,11 @@ input.range-x:disabled::-moz-range-thumb { border-color: #d6d3d1; cursor: defaul
   outline-offset: 4px;
   border-radius: 6px;
 }
+/* The ring is for the keyboard. A click or a tap focuses the map too (it is a tab stop), and the browser then draws its
+   own dark outline around a focused SVG element: a box around the whole map that stayed until the next click (#1806). */
+[data-map-keys]:focus:not(:focus-visible) {
+  outline: none;
+}
 /* Reduced motion: no animation, transition or smooth scroll for anyone who asks the OS for less motion. */
 @media (prefers-reduced-motion: reduce) {
   *,
