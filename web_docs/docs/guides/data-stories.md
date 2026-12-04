@@ -847,21 +847,24 @@ A strip of segments along the lower edge of the top bar has one segment per scre
 
 *(Data Center Story since #1234, 27 Nov 2026: the fixed bottom-right Next and the top-right Close replace this bar; see above.)* Every screen has one primary action: the three answers on the question and the last screen (then **See every data center record** once you have answered), and **Next →** everywhere else. On a wide screen, when that control is not in view, because it is below the fold or inside a block that scrolls, a bar pinned to the bottom of the window shows the same action, with a quieter **Back** beside it from the second screen on. It presses the real control, so there is one behaviour and one name. The bar is left out of the tab order and hidden from screen readers, because the real control is still in the page for them. The bar is `FloatingNext.tsx`; a screen marks its primary action with `data-primary`. On the hub the same bar carries **Start** whenever the card's own button has scrolled out of view, for example when you are reading the counts.
 
-### What a story's page shows of the site's header on a phone (#1764)
+### What a story shows of the site's header on a phone (#1764)
 
-Under 768px a story's page (`/stories/<id>`) shows the header's first row only: the logo, the place control and the
-account button. The row of topic chips under it is not drawn there. The story's own bar, right below, already chooses the
-place and the topic ("Oregon ▾ talked about data centers ▾"), so the chips said the same thing again, and the two bars
-took 158px before a screen of the story started. Without the row every screen of every story has 53px more: the header
-is 49px where it was 102px (measured December 4, 2026 at 390 wide, in three engines).
+Under 768px, while a story is on screen, the header shows its first row only: the logo, the place control and the
+account button. The row of topic chips under it is not drawn. The story's own bar, right below, chooses the place and
+the topic ("Oregon ▾ talked about data centers ▾"), and with the chips above it the two bars took 158px before a screen
+of the story started. Without the row every screen of every story has 53px more: the header is 49px where it was 102px
+(measured December 4, 2026 at 390 wide, in three engines).
 
-- The row is still drawn on the home page, on the list of stories and on every other page, and on a story's page from
-  768px up. The rule is `isStoryPage` (`web_app/src/utils/storyPage.ts`), a `data-story-page` attribute on the header
-  and one CSS rule in `SiteHeader.tsx`.
+- The rule follows the story's bar, not the address. The bar marks itself (`data-story-bar` in `ScopeBar.tsx`) when it
+  carries the place and topic controls, and one CSS rule in `SiteHeader.tsx` leaves the row out while a bar so marked is
+  in the page. A story's address with no story behind it (still loading, failed, or mistyped) has no bar and keeps the
+  chips.
+- The row is still drawn on the home page, on the list of stories and on every other page, and on a story from 768px up.
 - The story reads the header's height (`--hdr`, set in `useStoryScreens.ts`), so its screens start right under its own
-  bar with no gap.
-- To change topic on a phone from inside a story, use the topic control in the story's bar, or Close and pick a chip on
-  the home page.
+  bar, also when a reader comes into the story from the home page without a reload.
+- What a reader gives up inside a story on a phone: the chips are not only the stories. The story's bar lists the topics
+  that have a story; the chips also carry trending topics with no story yet (drawn with a +, they open a search). To
+  reach one of those, close the story: the home page has the chips.
 - Check: `node e2e/story-header-phone.check.mjs`, in three engines (run by hand, with the app running).
 
 ### Story navigation: one exit, one progress indicator, the next story (#1102, #1192)

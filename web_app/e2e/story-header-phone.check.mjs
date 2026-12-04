@@ -1,13 +1,16 @@
-// On a phone a story's page does not draw the site header's row of topic chips (#1764).
+// On a phone a story does not draw the site header's row of topic chips (#1764).
 //
-// A story has its own bar under the header that chooses the place and the topic. The header's row of topic chips said the
-// same thing again and took 52px from every screen of the story: on a phone the two bars were 158px before a screen
-// started. The row stays on every other page, and on a story's page from 768px up.
+// A story has its own bar under the header that chooses the place and the topic. With the header's row of topic chips
+// above it, the two bars were 158px on a phone before a screen of the story started. The row is left out while the
+// story's bar is in the page; it stays everywhere else, and on a story from 768px up.
 //
-// This opens a story and the home page at a phone size and a story at a desktop size, and fails unless:
+// This fails unless:
 //   - phone, story: the row of topic chips is not drawn, the header is one row tall (under 64px), and the story's first
-//     screen starts right under the header and the story's own bar (the story reads the header's height);
-//   - phone, home: the row is drawn (this is the control: the rule is for a story's page only);
+//     screen starts right under the story's own bar (the story reads the header's height);
+//   - phone, home, then into the story by its Start link: the same, so the header's height is followed when the page
+//     changes without a reload;
+//   - phone, home: the row is drawn (the control: the rule is for a story only);
+//   - phone, a story's address with no story behind it: the row is drawn, because there is no bar to choose a topic with;
 //   - desktop, story: the row is drawn.
 //
 //   node e2e/story-header-phone.check.mjs [--base http://localhost:5173] [--browser chromium|firefox|webkit]
@@ -85,6 +88,33 @@ const chipsReady = (page) => page.waitForSelector('.site-header .sh-trend .sh-pi
   const m = await read(page)
   console.log(`      phone, home: header ${m.header}px, the row of chips ${m.row}px with ${m.chips} chips`)
   check('phone, home: the row of topic chips is drawn', m.row > 0 && m.chips > 0, `${m.row}px, ${m.chips} chips`)
+  // Into the story without a reload: the header loses its row, and the story has to follow the new height.
+  const start = page.locator('a.home-story-start').first()
+  if (await start.count()) {
+    await start.scrollIntoViewIfNeeded()
+    const b = await start.boundingBox()
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    await page.waitForSelector('[data-screen][data-live]', { timeout: 45_000 })
+    await page.waitForTimeout(3000)
+    const s = await read(page)
+    console.log(`      phone, home then story: header ${s.header}px, the row of chips ${s.row}px; the story's bar ends at ${s.storyBarBottom}, the screen starts at ${s.screenTop}`)
+    check('phone, home then story: the row of topic chips is not drawn', s.row === 0 && s.chips > 0, `${s.row}px with ${s.chips} chips in the page`)
+    check('phone, home then story: the header is one row tall', s.header > 0 && s.header < 64, `${s.header}px`)
+    check('phone, home then story: the screen starts right under the story\'s own bar', s.screenTop != null && s.storyBarBottom != null && Math.abs(s.screenTop - s.storyBarBottom) <= 2, `the bar ends at ${s.storyBarBottom}, the screen starts at ${s.screenTop}`)
+  } else {
+    check('phone, home then story: the home page has a Start link to tap', false, 'no a.home-story-start on the home page')
+  }
+  await ctx.close()
+}
+{
+  const ctx = await browser.newContext(phone)
+  const page = await ctx.newPage()
+  await page.goto(`${base}/stories/no-such-story-as-this`, { waitUntil: 'domcontentloaded' })
+  await chipsReady(page)
+  await page.waitForTimeout(3000)
+  const m = await read(page)
+  console.log(`      phone, no such story: header ${m.header}px, the row of chips ${m.row}px with ${m.chips} chips; a story's bar is ${m.storyBarBottom == null ? 'not in the page' : 'in the page'}`)
+  check('phone, no such story: there is no story bar, and the row of topic chips is drawn', m.storyBarBottom == null && m.row > 0 && m.chips > 0, `bar ${m.storyBarBottom == null ? 'absent' : 'present'}, row ${m.row}px, ${m.chips} chips`)
   await ctx.close()
 }
 {

@@ -12,7 +12,6 @@ import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { headerPlace, headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
-import { isStoryPage } from '../utils/storyPage'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
@@ -121,10 +120,12 @@ const HEADER_CSS = `
   .site-header .sh-nav { gap: 14px; }
   .site-header .sh-place-slot { order: 10; flex: 1 0 100%; max-width: none; padding-bottom: 2px; }
 }
-/* A story's page on a phone (#1764): the story's own bar chooses the place and the topic, so the row of topic chips is not
-   drawn. It repeated that bar and took 52px from every screen of the story. 767px is where the story's phone layout starts. */
+/* A story on a phone (#1764): while the story's own bar is in the page (ScopeBar marks itself data-story-bar when it
+   carries the place and topic controls), the row of topic chips is not drawn. The two bars took 158px before a screen of
+   the story started. The rule follows the bar, not the address: a story's address with no story (still loading, failed,
+   or mistyped) has no bar, and keeps the chips. 767px is where the story's phone layout starts. */
 @media (max-width: 767px) {
-  .site-header[data-story-page] .sh-trend { display: none; }
+  body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 }
 @media (max-width: 760px) {
   .site-header .sh-brand-sub { display: none; }
@@ -431,7 +432,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const providerName = (p: (typeof providers)[number]) => (p === 'huggingface' ? 'HuggingFace' : p)
 
   return (
-    <header ref={headerRef} className="site-header" data-story-page={isStoryPage(location.pathname) ? '' : undefined} style={{ position: 'sticky', top: 0, zIndex: 50 }}>
+    <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
         <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
