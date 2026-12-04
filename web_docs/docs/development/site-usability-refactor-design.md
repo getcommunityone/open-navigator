@@ -66,7 +66,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | The same count shows different numbers | 5 | [#1705](https://github.com/getcommunityone/open-navigator/issues/1705) | Built |
 | The county hover card is drawn below the fold | 5 | [#1706](https://github.com/getcommunityone/open-navigator/issues/1706) | Built |
 | A county click does nothing; town rings can't be clicked | 5 | [#1707](https://github.com/getcommunityone/open-navigator/issues/1707) | Open |
-| A state's view: no loading state, the key under the fold, national numbers in the state's list | 5 | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | Open |
+| A state's view: no loading state, the key under the fold, national numbers in the state's list | 5 | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | Built |
 | Small copy and layout faults | 5 | [#1709](https://github.com/getcommunityone/open-navigator/issues/1709) | Open |
 | "hates" on thin evidence | 5 | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | Built |
 | 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
@@ -269,11 +269,12 @@ As of December 4, 2026.
 | The square charts draw one square per place in Safari's engine on a phone | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | [#1728](https://github.com/getcommunityone/open-navigator/pull/1728) |
 | A site's square opens its record in the page, and a link out says where it goes | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) (all but the owner's decision) | [#1729](https://github.com/getcommunityone/open-navigator/pull/1729) |
 | One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
+| A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | [#1736](https://github.com/getcommunityone/open-navigator/pull/1736) |
 
 ### Left, in order
 
-1. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
-   state's counts in the hover card.
+1. **The state's counts in the hover card** ([#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): the meetings and how the public leaned, beside the quote,
+   where the pointer is.
 2. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1731](https://github.com/getcommunityone/open-navigator/issues/1731), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; a chart at rest
    within two seconds of its screen opening; an Over time map large enough to read.
 3. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
