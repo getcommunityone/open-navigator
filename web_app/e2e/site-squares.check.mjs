@@ -97,6 +97,20 @@ for (const [name, profile, touch] of PROFILES) {
     last = y
   }
   await page.waitForTimeout(1500)
+  // And the squares have stopped moving: the phone layout re-fits the figure a few times after landing (the chart's
+  // width changes, the squares slide to their new places), which can take several seconds. Still for a second, 25s at most.
+  let shape = ''
+  let calm = 0
+  for (let i = 0; i < 80 && calm < 4; i++) {
+    await page.waitForTimeout(300)
+    const now = await page.evaluate((SCREEN) => {
+      const els = [...document.querySelectorAll(`${SCREEN} rect.sc-sq`)]
+      const box = (e) => (e ? Object.values(e.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10)).join(',') : '')
+      return [els.length, els[0]?.ownerSVGElement.getAttribute('viewBox'), box(els[0]), box(els[Math.floor(els.length / 2)]), box(els[els.length - 1])].join('|')
+    }, SCREEN)
+    calm = now === shape ? calm + 1 : 0
+    shape = now
+  }
   const path0 = await page.evaluate(() => location.pathname)
 
   // The squares as drawn: centre, width and name (the label up to its first comma).
