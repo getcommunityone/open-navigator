@@ -9,6 +9,10 @@
 //   - no two squares overlap;
 //   - every square is inside the chart's box;
 //   - the same holds after the grouping is changed (when the chart has a grouping toggle).
+// On the two phone profiles it also records the chart on every animation frame from the moment its squares first exist
+// (#1731) and fails unless the chart settles: it is never drawn at a width the page does not have (never the 540 fallback on
+// a phone), it has at most two distinct widths after its first draw, no square is seen sliding without a regrouping, and
+// everything is at rest within two seconds of the first draw.
 // It also prints how far apart the squares are, and whether they were seen moving after a regrouping (a note: the
 // slide is an effect, the places are the fact).
 //
@@ -74,9 +78,49 @@ const measure = (page) =>
     return { n: sq.length, overlaps, worst, outside, width: Math.round(sq[0].width * 10) / 10, step: step == null ? null : Math.round(step * 10) / 10, first: [Math.round(sq[0].left * 10) / 10, Math.round(sq[0].top * 10) / 10] }
   }, SCREEN)
 
+/** Installed before the page runs: waits for the first square, then reads a few numbers per frame (never the chart's text or a clone). */
+const RECORDER = (SCREEN) => {
+  const rec = { t0: null, frames: [], done: false }
+  window.__rec = rec
+  let prev = null
+  const tick = (now) => {
+    if (rec.done) return
+    const first = rec.t0 == null ? document.querySelector(`${SCREEN} rect.sc-sq`) : null
+    if (rec.t0 == null && first) rec.t0 = now
+    if (rec.t0 != null) {
+      const svg = (first ?? document.querySelector(`${SCREEN} rect.sc-sq`))?.ownerSVGElement
+      if (svg) {
+        const sqs = svg.querySelectorAll('rect.sc-sq')
+        const box = svg.getBoundingClientRect()
+        const a = sqs[0].getBoundingClientRect()
+        const b = sqs[sqs.length - 1].getBoundingClientRect()
+        const host = svg.parentElement
+        const f = {
+          t: now - rec.t0,
+          vb: Number((svg.getAttribute('viewBox') || '').split(' ')[2]),
+          host: host ? host.clientWidth : 0,
+          zoom: svg.closest('[data-fit-zoom]')?.style.zoom || '',
+          w: Math.round(box.width * 10) / 10,
+          // Offsets from the chart's own corner, so a page scroll is not a slide.
+          o: [a.left - box.left, a.top - box.top, b.left - box.left, b.top - box.top].map((v) => Math.round(v * 10) / 10),
+        }
+        // Sliding: the squares moved inside the chart while its drawing, zoom and size did not change.
+        f.slide = !!prev && prev.vb === f.vb && prev.zoom === f.zoom && prev.w === f.w && prev.o.some((v, i) => Math.abs(v - f.o[i]) > 0.3)
+        f.moved = !prev || prev.vb !== f.vb || prev.zoom !== f.zoom || prev.w !== f.w || prev.o.some((v, i) => Math.abs(v - f.o[i]) > 0.3)
+        rec.frames.push(f)
+        prev = f
+      }
+    }
+    requestAnimationFrame(tick)
+  }
+  requestAnimationFrame(tick)
+}
+
 for (const [name, profile] of PROFILES) {
   const context = await browser.newContext(profile)
   const page = await context.newPage()
+  const isPhone = name !== 'desktop 1440x900'
+  if (isPhone) await page.addInitScript(RECORDER, SCREEN)
   await page.goto(base + link, { waitUntil: 'domcontentloaded' })
   try {
     await page.waitForSelector(`${SCREEN} rect.sc-sq`, { timeout: 45_000 })
@@ -107,6 +151,27 @@ for (const [name, profile] of PROFILES) {
     }, SCREEN)
     calm = now === shape ? calm + 1 : 0
     shape = now
+  }
+
+  if (isPhone) {
+    const rec = await page.evaluate(() => {
+      window.__rec.done = true
+      return window.__rec
+    })
+    const fr = rec.frames
+    if (!fr.length) check(`${name}: the chart was recorded`, false, 'no frame was recorded')
+    else {
+      const real = new Set(fr.map((f) => f.host).filter((w) => w > 0))
+      const widths = [...new Set(fr.map((f) => f.vb))]
+      const stray = widths.filter((w) => !real.has(w))
+      const lastMove = fr.reduce((t, f) => (f.moved ? f.t : t), 0)
+      const slides = fr.filter((f) => f.slide)
+      console.log(`      ${name}: ${fr.length} frames; chart widths ${widths.join(' then ')}; page widths ${[...real].join(', ')}; last movement at ${Math.round(lastMove)}ms; ${slides.length} frames sliding`)
+      check(`${name}: the chart is only drawn at a width the page has`, stray.length === 0, `drawn at ${stray.join(', ')}, the page was ${[...real].join(', ')} wide`)
+      check(`${name}: the chart has at most two widths after its first draw`, widths.length <= 2, `${widths.length}: ${widths.join(' then ')}`)
+      check(`${name}: no square slides without a regrouping`, slides.length === 0, `${slides.length} frames, first at ${slides[0] && Math.round(slides[0].t)}ms`)
+      check(`${name}: the squares are at rest within 2s of the first draw`, lastMove <= 2000, `still moving at ${Math.round(lastMove)}ms`)
+    }
   }
 
   const m = await measure(page)

@@ -93,3 +93,25 @@ The owner's screenshot (Alabama Meetings screen, Pixel): a 4-line headline, a li
   screen scrolls inside.
 
 The phone header and the county map's phone layout are owned by #1304 and are not changed here.
+
+### How the fit and the chart's width stay out of each other's way (#1731)
+
+On a phone the chart used to re-lay itself out for two to three seconds after a screen opened, and its squares slid each
+time. Three things caused it, and each is now handled where it happens.
+
+- **The width is measured before the first paint.** `useChartWidth` reads its host in a layout effect, so the first drawing
+  already has the real width. A reading of 0 (the fit hides a block with `display: none` for a moment) keeps the last real
+  width; the 540 fallback is only for a render with no host at all, as in static markup. The decision is `chartWidthOf` in
+  `chartSettle.ts`.
+- **The squares slide only for a change of grouping.** A change of width (the zoom arriving, a window resize, the fit
+  measuring again) places the squares at once. The chart turns the slide on with the `is-gliding` class for a render whose
+  grouping changed at the same width (`shouldSlide` in `chartSettle.ts`) and holds it for the length of the slide. The
+  entrance fade and reduced motion are unchanged.
+- **One width-driven layout is left.** The fit zooms the figure with CSS `zoom`, which makes the inside of the figure wider
+  than its box (318 becomes 318 / 0.55 = 578), so the chart is drawn once at the width it had and once at the zoomed width.
+  The fit keeps its loop guards (#1415) and its zoom rule. Drawing the chart once would need the fit to choose its zoom
+  before the chart's first paint, which is a change to `useScreenFit` and is not part of this work.
+
+`e2e/matrix-squares.check.mjs` records the chart on every frame on the two phone profiles and fails when it is drawn at a
+width the page does not have, has more than two widths, slides without a regrouping, or is still moving two seconds after
+its first draw.

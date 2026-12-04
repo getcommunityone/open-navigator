@@ -1,6 +1,6 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { TONE_COLOR } from '../chart/toneColors'
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { isRecordDot, type DotsSpec } from '../../utils/stanceGame'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
@@ -17,6 +17,7 @@ import RecordOverlay, { type OverlayContent } from './RecordOverlay'
 import { useChartReveal } from './useChartReveal'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
 import { useChartWidth } from './useChartWidth'
+import { shouldSlide } from './chartSettle'
 import './storyCharts.css'
 import { topicPositions } from '../../utils/topicPositions'
 
@@ -30,6 +31,9 @@ const NATIVE_NAMES: Record<string, string> = {
   'community-events': 'By kind',
   positions: 'By stance',
 }
+
+/** How long a regrouping's slide runs, with its stagger (the transform duration in storyCharts.css plus the longest delay). */
+const GLIDE_MS = 1200
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
@@ -102,6 +106,15 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
     [records, active, placeGrain, native],
   )
   const layout = useMemo(() => layoutMatrix(records.length, groups, width, active), [records.length, groups, width, active])
+  // The squares glide only for a change of grouping (#1731). The grouping and width of the last committed draw are kept in
+  // refs written after commit (so a strict-mode double render reads the same values); a glide that has started is held for
+  // its length, so a re-render in the middle of it (a hover) does not cut it short. A change of width places at once.
+  const drawn = useRef<{ grouping: string | null; width: number | null; glideUntil: number }>({ grouping: null, width: null, glideUntil: 0 })
+  const regroup = shouldSlide({ prevGrouping: drawn.current.grouping, grouping: active, prevWidth: drawn.current.width, width: layout.width })
+  const glide = regroup || (drawn.current.grouping === active && drawn.current.width === layout.width && Date.now() < drawn.current.glideUntil)
+  useLayoutEffect(() => {
+    drawn.current = { grouping: active, width: layout.width, glideUntil: regroup ? Date.now() + GLIDE_MS : glide ? drawn.current.glideUntil : 0 }
+  })
   const groupOf = useMemo(() => {
     const m = new Array<number>(records.length)
     groups.forEach((g, gi) => g.members.forEach((i) => (m[i] = gi)))
@@ -244,7 +257,7 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
       <div ref={ref} data-keys-own onKeyDown={onKey}>
         <svg
           ref={svgRefs}
-          className={`sc-svg sc-matrix${revealed ? ' is-revealed' : ''}`}
+          className={`sc-svg sc-matrix${revealed ? ' is-revealed' : ''}${glide ? ' is-gliding' : ''}`}
           viewBox={`0 0 ${layout.width} ${layout.height}`}
           role="group"
           onClick={onSvgClick}
@@ -332,7 +345,8 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
                   transformBox: 'fill-box',
                   // A square the layout has no room for has no size: it stays at the origin, drawn as nothing.
                   transform: s.size > 0 ? `translate(${(s.x / s.size) * 100}%, ${(s.y / s.size) * 100}%)` : undefined,
-                  transitionDelay: `${fly}ms, ${fly}ms, ${wave}ms`,
+                  // Delays order: transform, fill, opacity. Only a gliding regroup waits its turn; a change of width places at once.
+                  transitionDelay: glide ? `${fly}ms, ${fly}ms, ${wave}ms` : `0ms, 0ms, ${wave}ms`,
                   fill: dimmed ? 'var(--neutral-data)' : g?.key === 'none' && active !== 'all' ? undefined : g?.tone ? TONE_COLOR[g.tone] : colour(gi, g?.tone, g?.key, g?.label),
                   opacity: dimmed ? 0.3 : undefined,
                 }}
