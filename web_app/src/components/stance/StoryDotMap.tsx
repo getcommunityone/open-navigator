@@ -19,6 +19,7 @@ import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, type StateStance } from '../home/StoryStatesMap'
+import { cardCountsLine, stateCountsLine } from '../home/stateCountsLine'
 import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
 
 /** A meeting passage to quote on the map: verbatim from the record, with where and when it was said. */
@@ -149,12 +150,13 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   const codeOf = (fips: string) => STATE_FIPS_TO_CODE[fips] ?? null
   const stateNameOf = (code: string) => byState?.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
   const nameOf = (fips: string) => grid?.feats.find((f) => f.id === fips)?.name ?? fips
-  const readout = (fips: string) => {
+  const countsOf = (fips: string) => {
     const code = codeOf(fips)
     const n = code ? counts.get(code)?.meetings ?? 0 : 0
     const sideLine = code ? stanceLine(stanceBy.get(code)) : null
-    return `${nameOf(fips)}: ${n ? `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}` : 'no meetings on record'}${sideLine ? `; ${sideLine}` : ''}`
+    return { name: nameOf(fips), meetings: n, subject: 'a data center', sides: sideLine }
   }
+  const readout = (fips: string) => stateCountsLine(countsOf(fips))
   const pick = (fips: string) => {
     const code = codeOf(fips)
     if (!code) return
@@ -205,6 +207,11 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   })()
   const hoverFeat = hover ? grid.feats.find((f) => f.id === hover) : undefined
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
+  // The hovered or focused state has a card (desktop only): it has a quote, or meetings to count (#1691).
+  const carded = Boolean(hover && hoverCode && !touch && (passage || (counts.get(hoverCode)?.meetings ?? 0) > 0))
+  // The card's own line: nothing when the state has no counted meeting, even if it has a quote. The line under the map is
+  // taken out of sight only when the card carries it.
+  const cardLine = carded && hover ? cardCountsLine(countsOf(hover)) : null
   const pickLabel = (code: string) =>
     code === scopeStateCode ? (scopeCity ? `Click to show all of ${stateNameOf(code)}` : 'Click to show the whole country') : `Click ${stateNameOf(code)} to open its story`
 
@@ -357,31 +364,35 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </svg>
       </div>
       </ChartFrame>
-      {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table. */}
-      <p className="stance-map-readout">
+      {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
+          While the state's card shows (#1691) the card opens with this same sentence right here, so the line is kept in
+          the document and taken out of sight: it is never printed twice, one above the other. */}
+      <p className={`stance-map-readout${carded && cardLine ? ' is-carded' : ''}`}>
         {touch
           ? 'Tap a state to open its story, or choose one.'
           : hover
-            ? `${readout(hover)}. ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
+            ? `${readout(hover)} ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
             : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
       </p>
-      {passage && hover && hoverCode && (
-        // Desktop only (#1277): under the legend, never over the map; one recording at a time.
+      {carded && hover && hoverCode && (
+        // Desktop only (#1277): under the legend, never over the map; one recording at a time. A state with meetings and no
+        // quote still gets its counts and the way in (#1691).
         <QuoteCard
           className="map-hover-card"
           compact
+          counts={cardLine}
           inlineVideo={inlineVideo}
-          place={[passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ')}
-          date={passage.meeting_date}
-          quote={excerptAroundMark(passage.evidence ?? '')}
-          meeting={passage.meeting_title}
-          stanceNote={dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action)}
-          relatedBills={passage.related_bills ?? null}
-          videoId={resolveVideoId(passage.video_id, passage.jump_url, passage.video_url)}
-          startSeconds={passage.start_seconds ?? startFromUrl(passage.jump_url)}
-          url={passage.jump_url ?? passage.video_url}
-          speakerName={passage.speaker_display_name ?? null}
-          role={passage.speaker_display_name ? passage.speaker_role ?? null : null}
+          place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
+          date={passage?.meeting_date}
+          quote={passage ? excerptAroundMark(passage.evidence ?? '') : ''}
+          meeting={passage?.meeting_title}
+          stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
+          relatedBills={passage?.related_bills ?? null}
+          videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
+          startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
+          url={passage ? passage.jump_url ?? passage.video_url : null}
+          speakerName={passage?.speaker_display_name ?? null}
+          role={passage?.speaker_display_name ? passage.speaker_role ?? null : null}
         >
           {/* The same action as a click on the state (#1277). */}
           <button type="button" className="map-hover-open" onClick={() => pick(hover)}>

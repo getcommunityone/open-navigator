@@ -82,6 +82,9 @@ export interface QuoteCardProps {
   variant?: 'card' | 'header'
   className?: string
   style?: CSSProperties
+  /** The place's numbers as one line (#1691), shown above the quote: the meetings where the topic came up and how the public
+   *  leaned, from the data the map already holds (never fetched on hover or computed here). None or blank → no line. */
+  counts?: string | null
   /** Extra lines under the card's text (counts, links), from the caller. */
   children?: ReactNode
 }
@@ -145,6 +148,7 @@ export default function QuoteCard({
   variant = 'card',
   className,
   style,
+  counts,
   children,
 }: QuoteCardProps) {
   const when = quoteDate(date)
@@ -219,6 +223,11 @@ export default function QuoteCard({
         <div className="qcard-text">
           {/* Person-first on the map hover card (#1277, the owner's mockup): the quote leads, then who said it, then the
               meeting, place and date. No "In the meeting" filler: what the record lacks is left out. */}
+          {counts?.trim() && (
+            <p className="qcard-counts" data-counts="">
+              {counts.trim()}
+            </p>
+          )}
           {!compact && !hasSpeaker && <p className="qcard-where">{where}</p>}
           {!compact && !hasSpeaker && <p className="qcard-meeting">{meeting ? `In the meeting · ${meeting}` : 'In the meeting'}</p>}
           {!compact && stanceNote && <p className="qcard-stance">{stanceNote}</p>}
