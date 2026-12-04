@@ -512,8 +512,11 @@ FK `data_center_site_id`).
     holds when the figure is zoomed.
   - A phone with the browser's own bars showing has about 664px, and there the screen has about 170px for the whole
     figure. The controls and "More on this screen" stay above the bottom bar, the marks stay 6px, and the map gets what
-    is left: 60 to 77px for a state, 36 to 56px for the country (measured December 4, 2026). What stands above the panel
-    there is the limit: the site's header and the story's bar (158px), the card (69px) and the headline.
+    is left: 60 to 77px for a state, 36 to 56px for the country (measured December 4, 2026). At that size the country's
+    map is too small to read. It was a choice between that and a taller map with its controls under the bar, where only
+    a scroll inside the screen reached them: here everything can be reached, and "More on this screen" shows the map at
+    its full size. What stands above the panel is the limit: the site's header and the story's bar (158px,
+    [#1764](https://github.com/getcommunityone/open-navigator/issues/1764)), the card (69px) and the headline.
   - Check: `node e2e/over-time-phone.check.mjs`, in three engines (run by hand, with the app running).
 - **Tapping a site ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)).** A dot is small on a
   phone (6 px since #1724) and some are outlines only, so the map doesn't wait for a tap to land on one. A tap or click anywhere on the
