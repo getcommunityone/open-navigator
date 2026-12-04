@@ -547,7 +547,8 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   // #1690: the states whose drawn box is under 24px at a phone's width get a button under the map; the rest are tapped on the map.
   const pinPt = grid.zoomed && zoom?.pin ? albersPoint(zoom.pin.lon, zoom.pin.lat) : null
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
-  const drillCueLabel = !touch && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
+  // Not on one state's outline (#1811): the map is that state, and the card and the line under it offer the same click.
+  const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
   const drillCue = drillCueLabel && shownFeat ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =

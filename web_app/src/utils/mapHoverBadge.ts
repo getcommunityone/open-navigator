@@ -25,7 +25,8 @@ export function layoutHoverBadge(
   const [vx, vy, vw, vh] = viewBox
   const margin = Math.max(4, step * 0.5)
   const gap = Math.max(5, step * 0.55)
-  const fontSize = Math.max(12, Math.min(18, step * 1.18))
+  // Bounded by the box too (#1811): on one state's outline a unit is several pixels, and 12 units were 40px letters.
+  const fontSize = Math.min(Math.max(12, Math.min(18, step * 1.18)), vw * 0.02)
   const height = fontSize * 1.95
   const rawWidth = Math.max(fontSize * 6, label.length * fontSize * 0.56 + fontSize * 1.8)
   const width = Math.min(vw - margin * 2, rawWidth)
