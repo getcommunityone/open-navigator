@@ -403,7 +403,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       <details className="stance-map-table">
         <summary>Show data table</summary>
         {listed.length === 0 ? (
-          <p className="stance-note">No meetings on record.</p>
+          <p className="stance-note">No meetings found.</p>
         ) : (
           <table>
             <thead>

@@ -185,8 +185,8 @@ export const LEGEND_LABEL: Record<(typeof LEGEND_STANCES)[number], string> = {
   neutral: 'Spoke, no side',
 }
 /** The ramp entry's words where it means "meetings with no stance on record", the same on every map (#1674). */
-export const MEETINGS_NO_STANCE_LABEL = 'Meetings, no stance on record (darker = more meetings)'
-export const NO_MEETINGS_LABEL = 'No meetings on record'
+export const MEETINGS_NO_STANCE_LABEL = 'Came up at meetings, no side known (darker = more meetings)'
+export const NO_MEETINGS_LABEL = 'No meetings found'
 
 /**
  * The key entries every stance map shares (#1674), so the same data gets the same entries and words on the home map, the
@@ -526,7 +526,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     meetings: meetings.get(code) ?? 0,
     subject,
     sides: lineOf(stanceBy.get(code)),
-    missing: hasStance ? (byMeetings ? noReading : 'no stance on record') : null,
+    missing: hasStance ? (byMeetings ? noReading : 'no side known') : null,
     lean: hasStance ? leanLine(stanceBy.get(code)) : null,
   })
   const countsFor = (code: string) => stateCountsLine(countsOf(code))
@@ -877,7 +877,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
         ) : null}
 
         {listed.length === 0 ? (
-          <p className="mt-1 text-stone-500">No meetings on record.</p>
+          <p className="mt-1 text-stone-500">No meetings found.</p>
         ) : (
           <div className="mt-1 max-h-64 overflow-auto">
             <table className="w-full text-left text-xs">
@@ -894,8 +894,8 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
                   {hasStance && words && <th scope="col" className="py-1 pr-2">{words.silent}</th>}
                   {hasLean && (
                     <>
-                      {!byMeetings && <th scope="col" className="py-1 pr-2">Public mostly opposed (meetings)</th>}
-                      <th scope="col" className="py-1 pr-2">Officials sided against the public (meetings)</th>
+                      {!byMeetings && <th scope="col" className="py-1 pr-2">Meetings where the public was mostly against</th>}
+                      <th scope="col" className="py-1 pr-2">Meetings where officials sided against the public</th>
                       {hasOfficial && (
                         <>
                           <th scope="col" className="py-1 pr-2">No public comment: officials approved (meetings)</th>
