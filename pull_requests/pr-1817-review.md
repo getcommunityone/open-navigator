@@ -5,7 +5,7 @@ title: "fix(scrapers): backfill_transcripts marks landed transcripts and stamps 
 author: jcbowyer
 reviewed_at: 2026-12-04
 reviewer: github-actions
-head_sha: 00d6672e3b4582e46cbe551042fc9a1ebbd7738d
+head_sha: 503165694c0905059a9fa28743f0caeacde4e3ca
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #1817 on `fix/1815-backfill-transcript-flag`. Heu
 
 - `packages/scrapers/src/scrapers/youtube/backfill_transcripts.py`
 - `packages/scrapers/tests/test_backfill_transcript_flag_1815.py`
+- `pull_requests/pr-1817-review.md`
 
 ## CI Status
 
-See the PR checks on `00d6672e3b45`.
+See the PR checks on `503165694c09`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
