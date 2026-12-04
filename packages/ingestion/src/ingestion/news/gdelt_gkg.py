@@ -1,11 +1,14 @@
 """Land news items from GDELT's bulk GKG files into ``bronze.bronze_news_item`` (#1672).
 
+    python -m ingestion.news.gdelt_gkg --resume             # every file not landed yet (the nightly run)
     python -m ingestion.news.gdelt_gkg --last 4 --dry-run
     python -m ingestion.news.gdelt_gkg --since 20261204000000 --max-files 8
     python -m ingestion.news.gdelt_gkg --last 96            # land the last day
 
-GDELT writes a GKG 2.1 file every 15 minutes under http://data.gdeltproject.org/gdeltv2/.
-Each zip is streamed in memory and never written to disk. A row is kept only when its page
+GDELT writes a GKG 2.1 file every 15 minutes under https://data.gdeltproject.org/gdeltv2/.
+It lists a file before the file can be fetched: for up to an hour the newest ones answer 404
+(#1682). Every run therefore stops ``--lag-files`` files (default 4, one hour) behind the
+newest listed. Each zip is streamed in memory and never written to disk. A row is kept only when its page
 title or URL says a keyword of a curated topic (``dbt_project/seeds/curated_topics.csv``) as
 a whole word AND it is likely a US story: it names a US place, or it names no place at all
 and its host is not under a foreign country domain. A row that names only foreign places is
@@ -38,11 +41,14 @@ from loguru import logger
 
 from ingestion.news import links, store
 
-BASE_URL = "http://data.gdeltproject.org/gdeltv2/"
+BASE_URL = "https://data.gdeltproject.org/gdeltv2/"  # http answers 301 to here (#1682)
 LASTUPDATE_URL = BASE_URL + "lastupdate.txt"
 SOURCE = "gdelt_gkg"
 SEED_NAME = "curated_topics.csv"
 STEP = timedelta(minutes=15)
+DEFAULT_LAG_FILES = 4    # one hour: a listed file can answer 404 that long
+RESUME_LOOKBACK = 96     # one day: how far before the newest landed file a resume looks for unread files
+RESUME_MAX_FILES = 384   # four days: the most one resume run reads unless --max-files says otherwise
 FILE_RE = re.compile(r"(\d{14})\.gkg\.csv\.zip")
 N_COLUMNS = 27
 RAW_KEYS = ("gkg_record_id", "source_name", "gdelt_seen_at", "places", "organizations",
@@ -281,6 +287,19 @@ def since_file_names(since: datetime, newest: datetime) -> list[str]:
     return names
 
 
+def resume_file_names(landed: Iterable[str], newest: datetime, *, lookback: int = RESUME_LOOKBACK) -> list[str]:
+    """Every file not landed yet, oldest first, up to ``newest``.
+
+    It starts ``lookback`` files back from the newest landed one, not just after it: a file a past run could not
+    read (a 404, a broken zip) is left out of the file log, and this is how it gets asked for again. With nothing
+    landed, it is the newest ``lookback`` files.
+    """
+    landed = set(landed)
+    stamps = [ts for ts in (_parse_ts(m.group(1)) for m in map(FILE_RE.fullmatch, landed) if m) if ts]
+    start = (max(stamps) if stamps else newest) - STEP * (lookback - 1)
+    return [n for n in since_file_names(start, newest) if n not in landed]
+
+
 def read_zip_text(data: bytes) -> str:
     """Text of the one member of a GKG zip, decoded in memory (nothing is extracted to disk).
 
@@ -385,7 +404,7 @@ def fetch_file(
 
 
 def limit_files(names: list[str], max_files: int, *, from_start: bool) -> list[str]:
-    """At most ``max_files`` names (0 = all): the oldest for a ``--since`` run, the newest for ``--last``."""
+    """At most ``max_files`` names (0 = all): the oldest for ``--since`` and ``--resume``, the newest for ``--last``."""
     if max_files <= 0:
         return names
     return names[:max_files] if from_start else names[-max_files:]
@@ -442,14 +461,25 @@ def main(argv: list[str] | None = None) -> int:
     which = parser.add_mutually_exclusive_group(required=True)
     which.add_argument("--last", type=int, metavar="N", help="The most recent N files.")
     which.add_argument("--since", metavar="YYYYMMDDHHMMSS", help="Every file from this UTC time to the newest.")
-    parser.add_argument("--max-files", type=int, default=0, help="Read at most this many files.")
-    parser.add_argument("--dry-run", action="store_true", help="Read and count, but make no database call.")
+    which.add_argument("--resume", action="store_true",
+                       help="Every file not landed yet, from one day before the newest landed file (the nightly run).")
+    parser.add_argument("--max-files", type=int, default=None,
+                        help=f"Read at most this many files; 0 = no limit (default: {RESUME_MAX_FILES} for --resume, "
+                             "no limit otherwise).")
+    parser.add_argument("--lag-files", type=int, default=DEFAULT_LAG_FILES, metavar="N",
+                        help="Stop this many files behind the newest GDELT lists (default: %(default)s, one hour): "
+                             "a file is listed before it can be fetched.")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Read and count, but write nothing (--resume still reads the file log).")
     parser.add_argument("--topics-seed", default="", help="curated_topics.csv (default: the dbt seed).")
     parser.add_argument("--dsn", default="", help="Postgres URL (default: local warehouse).")
     parser.add_argument("--min-interval", type=float, default=3.0, help="Seconds between requests.")
     args = parser.parse_args(argv)
     if args.last is not None and args.last < 1:
         parser.error("--last must be at least 1")
+    if args.lag_files < 0:
+        parser.error("--lag-files cannot be negative")
+    max_files = args.max_files if args.max_files is not None else (RESUME_MAX_FILES if args.resume else 0)
     since: datetime | None = None
     if args.since:
         since = _parse_ts(args.since)
@@ -466,12 +496,24 @@ def main(argv: list[str] | None = None) -> int:
     try:
         listing = get_with_retry(fetcher, LASTUPDATE_URL, what="lastupdate.txt")
         stop_unless_ok(listing, "lastupdate.txt")
-        newest = newest_from_lastupdate(listing.text)
-        names = last_file_names(newest, args.last) if args.last else since_file_names(since, newest)  # type: ignore[arg-type]
-        names = limit_files(names, args.max_files, from_start=since is not None)
+        newest = newest_from_lastupdate(listing.text) - STEP * args.lag_files
+        if args.resume or not args.dry_run:
+            conn = store.connect(args.dsn or None)
+        if args.resume:
+            if not args.dry_run:
+                store.create_tables(conn)  # a first run has no file log to read yet
+            names = resume_file_names(store.processed_files(conn), newest)
+        elif args.last:
+            names = last_file_names(newest, args.last)
+        else:
+            names = since_file_names(since, newest)  # type: ignore[arg-type]
+        wanted = len(names)
+        names = limit_files(names, max_files, from_start=not args.last)
         logger.info("{} file(s) from {} to {}", len(names), names[0] if names else "-", names[-1] if names else "-")
-        conn = None if args.dry_run else store.connect(args.dsn or None)
-        run(names, fetcher=fetcher, patterns=patterns, conn=conn, dry_run=args.dry_run)
+        if wanted > len(names):
+            logger.warning("{} file(s) left unread by --max-files {}; the next --resume run reads on from there",
+                           wanted - len(names), max_files)
+        run(names, fetcher=fetcher, patterns=patterns, conn=None if args.dry_run else conn, dry_run=args.dry_run)
     except GdeltUnavailable as exc:
         # every file read before this one is already committed; a re-run skips them
         logger.error("{}", exc)

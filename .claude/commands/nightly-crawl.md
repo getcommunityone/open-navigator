@@ -62,6 +62,27 @@ Report the documents found and the texts extracted.
 Exit 3 means Epoch renamed a column: don't load, report the headers it printed (issue #249). Otherwise run it again
 without `--dry-run`.
 
+## 2b. News items (GDELT bulk files)
+
+```bash
+.venv/bin/python -m ingestion.news.gdelt_gkg --resume
+```
+
+It reads every 15-minute GDELT file not landed yet, up to one hour behind the newest, and lands the stories that match
+a curated topic in `bronze.bronze_news_item` (#1682). A night is about 96 files and 5 to 10 minutes: run it in the
+background with a log, like the other long steps. Nothing on the site reads these tables yet, so they are not part of
+the rebuild or the publish.
+
+This step never stops the crawl. Whatever it does, go on to step 3.
+
+- **Exit 2:** GDELT refused, answered an error or could not be reached. Don't retry tonight. The files already read
+  stay landed and the next run reads the rest. Report "GDELT unavailable: nothing more read, the next run continues".
+- **Any other failure:** report the error line and open a `bug` issue (AGENTS.md).
+- A line saying "N file(s) left unread by --max-files" means it is catching up after missed nights, at most four days
+  of files a run. Say how many are left.
+
+Report the files read and the stories kept.
+
 ## 3. YouTube crawl and analysis
 
 ```bash
@@ -128,6 +149,7 @@ Then say whether https://www.communityone.com/data-centers?state=AL&city=Tuscalo
 A few lines, plain words, full links:
 
 - one line per step: what ran and the counts;
+- news: the GDELT files read and the stories kept, or why it read none;
 - YouTube blocks, and what to fix (cookies, VPN, Webshare);
 - Gemini cost or the count of videos analyzed;
 - the dbt result;
