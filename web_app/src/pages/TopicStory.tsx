@@ -61,6 +61,7 @@ import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import TopicPositionsBreakdown from '../components/stance/TopicPositionsBreakdown'
 import StoryNextButton from '../components/stance/StoryNextButton'
 import { useStoryScreens } from '../components/stance/useStoryScreens'
+import { actsKey } from '../components/stance/useActs'
 import LegislationMap from '../components/stance/LegislationMap'
 import LocalActionsTracker from '../components/stance/LocalActionsTracker'
 import PositionBreakdown from '../components/stance/PositionBreakdown'
@@ -875,8 +876,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         {screens[active] ? `${screens[active]!.eyebrow}, ${active + 1} of ${n}.` : ''}
       </p>
       <div className="stance-body">
-        {/* Keyed by which screens are in the story: the pinned layout moves screens into its own wrappers (see DataStory). */}
-        <div className="stance-acts" key={keepKey}>
+        {/* Wide screens: keyed by which screens are in the story, because the pinned layout moves screens into its own
+            wrappers. A phone keeps the list and removes a dropped screen (see DataStory, #1731). */}
+        <div className="stance-acts" key={actsKey(mode, keepKey)}>
           {screens.map((s, i) => {
             const v = screen(s.id)
             return (

@@ -36,6 +36,7 @@ import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransitio
 import { useStoryStatements } from '../components/stance/useStoryStatements'
 import { QuestionScreen, VerdictScreen, type VoteState } from '../components/stance/StoryVoteScreens'
 import { useStoryScreens } from '../components/stance/useStoryScreens'
+import { actsKey } from '../components/stance/useActs'
 import { useStoryData } from '../components/stance/useStoryData'
 import { useIdleNudge } from '../hooks/useIdleNudge'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -275,7 +276,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const boxFlight = useBoxFlight()
   // The screen in view, read by each panel's frame without redrawing the story (#1411); set before paint so data-live is in step.
   const activeStore = useMemo(createActiveScreenStore, [])
-  useLayoutEffect(() => activeStore.set(active), [activeStore, active])
+  useLayoutEffect(() => activeStore.set(screens[active]?.id ?? null), [activeStore, screens, active])
   useStoryBoxTransition(rootRef, active, reduced)
   // A reader who has stopped gets a calm cue on the screen's next step; first idle nudge plays a soft sound when sound is on (#966).
   useIdleNudge({
@@ -573,9 +574,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         {screens[active] ? `${screens[active]!.eyebrow}. ${texts[active]!.headline}` : ''}
       </p>
       <div className="stance-body">
-        {/* Keyed by which screens are in the story: when empty screens drop out (#1002) the list is rebuilt whole, because
-            the pinned layout has moved the old screens into its own wrappers and React can't remove them one by one. */}
-        <div className="stance-acts" key={keepKey}>
+        {/* Wide screens: keyed by which screens are in the story. When empty screens drop out (#1002) the list is rebuilt
+            whole, because the pinned layout has moved the old screens into its own wrappers and React can't remove them
+            one by one. A phone's layout moves nothing, so there the list is kept and a screen that drops out is simply
+            removed (#1731): the screens that stay, and their charts, are built once. */}
+        <div className="stance-acts" key={actsKey(mode, keepKey)}>
           <ActiveScreenContext.Provider value={activeStore}>
           {screens.map((s, i) => {
             const common = {
@@ -646,7 +649,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                   onPrev={common.onPrev}
                   figureFirst
                   boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel, restingCounts(timelineQ.data))} />}
-                  right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenIndex={i} reduced={reduced} />}
+                  right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenId={s.id} reduced={reduced} />}
                 />
               ))
             }

@@ -20,6 +20,7 @@ import {
   stopLabel,
   storyScopeLabel,
   storyScreenIndex,
+  keptScreenIndex,
   storyStats,
   type StoryData,
   type StoryScope,
@@ -537,5 +538,28 @@ describe('the lead count waits for its own data (#1705)', () => {
     const k = storyStats(zero)
     expect(k.some((s) => s.key === 'meetings')).toBe(false)
     expect(k[0]!.key).toBe('agendas')
+  })
+})
+
+describe('keptScreenIndex: the screen in view keeps its place when the list of screens changes (#1731)', () => {
+  const ids = (...xs: string[]) => xs.map((id) => ({ id }))
+  const before = ids('overview', 'upcoming', 'nonprofits', 'voices', 'sites', 'over-time')
+
+  it('follows the screen to its new position when a screen before it drops out', () => {
+    // "upcoming" had nothing on record: the reader was on "sites" (4), which is now at 3. Position 4 is now "over-time".
+    expect(keptScreenIndex(before, ids('overview', 'nonprofits', 'voices', 'sites', 'over-time'), 4)).toBe(3)
+  })
+
+  it('stays where it is when only screens after it drop out', () => {
+    expect(keptScreenIndex(before, ids('overview', 'upcoming', 'nonprofits', 'voices', 'sites'), 4)).toBe(4)
+  })
+
+  it('keeps the old position when the screen itself dropped out: where to go then is the landing rule, not a guess here', () => {
+    expect(keptScreenIndex(before, ids('overview', 'upcoming', 'nonprofits', 'voices', 'over-time'), 4)).toBe(4)
+  })
+
+  it('keeps the old position when there was no list yet, or the position is past its end', () => {
+    expect(keptScreenIndex([], before, 0)).toBe(0)
+    expect(keptScreenIndex(before, before, 9)).toBe(9)
   })
 })

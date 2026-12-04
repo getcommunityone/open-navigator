@@ -97,7 +97,11 @@ The phone header and the county map's phone layout are owned by #1304 and are no
 ### How the fit and the chart's width stay out of each other's way (#1731)
 
 On a phone the chart used to re-lay itself out for two to three seconds after a screen opened, and its squares slid each
-time. Three things caused it, and each is now handled where it happens.
+time. The causes were in three places, and each is handled where it happens. The result, measured on December 4, 2026
+on Pixel 7 and iPhone 13 profiles in Chromium, Firefox and WebKit: the first frame that shows the chart shows it at its
+final zoom and width, and nothing moves after it.
+
+**In the chart**
 
 - **The width is measured before the first paint.** `useChartWidth` reads its host in a layout effect, so the first drawing
   already has the real width. A reading of 0 (the fit hides a block with `display: none` for a moment) keeps the last real
@@ -107,17 +111,65 @@ time. Three things caused it, and each is now handled where it happens.
   measuring again) places the squares at once. The chart turns the slide on with the `is-gliding` class for a render whose
   grouping changed at the same width (`shouldSlide` in `chartSettle.ts`) and holds it for the length of the slide. The
   entrance fade and reduced motion are unchanged.
-- **Still open: the fit can lay the chart out more than once.** The fit zooms the figure with CSS `zoom`, which makes the
-  inside of the figure wider than its box (318 becomes 318 / 0.55 = 578), so the chart is drawn at the width it had and
-  again at the zoomed width. Where the zoom is not at its floor the fit chooses more than once: it picks a zoom from the
-  chart's height before the zoom, the chart is then wider and shorter, and late content (the headline, the caption)
-  changes the room. Measured on December 4, 2026 on a Pixel 7 profile: 340, 567, 466, then 523 wide in Chromium. Each
-  layout now places the squares at once, but it is still more than one visible change, and in WebKit the last comes
-  about 2.5 seconds after the first draw. The fit keeps its loop guards (#1415) and its zoom rule. Settling in one step
-  needs the fit to know the chart's height at the zoomed width before it chooses, which is a change to `useScreenFit`
-  and stays open under [#1731](https://github.com/getcommunityone/open-navigator/issues/1731).
 
-`e2e/matrix-squares.check.mjs` records the chart on every frame on the two phone profiles. It fails when the chart is
-drawn at a width the page does not have, or a square slides without a regrouping. It prints how many widths the chart
-was laid out at and when it was last placed; only with `--strict` does it fail on more than two widths or a last
-placement later than two seconds after the first draw, which is the part still open.
+**In the fit**
+
+- **The fit measures the chart as it will be drawn, not as it stands.** The fit zooms the figure with CSS `zoom`, which
+  makes the inside of the figure wider than its box (340 becomes 340 / 0.65 = 523). A chart that lays itself out from its
+  box's width is a frame behind the box, so what stood in the page after a zoom was the old drawing in the new box, and a
+  zoom chosen from it was wrong: 0.61, then 0.73, then 0.66 on a Pixel 7 profile. A chart now registers its `<svg>`, the
+  element its width is read from and a function from that width to its height (`registerFitHeight` in
+  `chartFitHeight.ts`; the squares chart gives `matrixHeightAt`). While the fit measures, it holds each registered
+  `<svg>` at the height it will have, and lets go before the measure ends.
+- **The zoom is found by trying it.** A figure with such a chart changes shape under the zoom (more squares to a row), so
+  its height is not in proportion to the zoom. The fit lays the figure out at a few candidate zooms and keeps the largest
+  that fits (`largestZoomThatFits` in `fitZoom.ts`, about six layouts). The same screen gets the same zoom every time it
+  is measured, so a later measure changes nothing. Blocks with no such chart keep the old rule, the zoom in proportion.
+  The loop guards (#1415) are unchanged.
+- **The chart takes its new width in the frame the zoom is set.** After a measure the fit asks each registered chart to
+  draw for the width it has now (`sync` from `useChartWidth`, called in a microtask because a measure can run inside
+  React's effects). Left to its own observer the chart would notice a frame later, and that frame would show the old
+  drawing in the new box.
+
+- **The fit watches the headline as well as the panel.** The headline over the panel sets how much room the panel has.
+  While the list of screens was rebuilt several times a load, the fit started over each time and caught a late headline
+  by accident; now that the list is kept, it observes the headline's block and measures again when its height changes.
+
+Only the squares chart registers today. Another chart that draws from its width joins by calling `registerFitHeight`
+with its own layout function; until it does, it is measured as it stands, as before.
+
+**In the story**
+
+- **The screen in view is known by its id.** A story mounts every screen and drops the empty ones as each request
+  answers, which moves every later screen up one place. The screen in view was kept as a position, so each drop left it
+  pointing at a neighbour until a later pass corrected it: the bar named that screen, the fit worked on it, and the
+  screen being read waited unfitted (two to three seconds in WebKit). `useStoryScreens` now starts on the screen the
+  address names and keeps the same screen when the list changes (`keptScreenIndex` in `utils/dataStory.ts`), and the
+  store each screen asks (`ActiveScreen.tsx`) holds the screen's id.
+- **A phone keeps its list of screens.** The list was rebuilt whole each time a screen dropped out, up to five times in
+  one load, because the pinned layout on a wide screen moves each screen into a wrapper of its own and React can't take
+  one out. A phone's layout moves nothing, so there the list is kept and a dropped screen is removed (`actsKey` in
+  `useActs.ts`): the screens that stay, and their charts, are built once. A wide screen still rebuilds
+  ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)).
+
+**What is left.** When the headline over the panel arrives a frame after the chart and takes another line, the panel
+has less room and the fit follows, so the chart is drawn once more, a frame or two later. Seen in Firefox. The headline
+and the chart read the same request through two subscriptions (`useStoryData` and `useChartData`), which can land in
+separate frames ([#1756](https://github.com/getcommunityone/open-navigator/issues/1756)).
+
+**The ResizeObserver notice.** Safari's engine raised "ResizeObserver loop completed with undelivered notifications"
+once on every desktop load of a story. Two observers on the title bar did their work inside the callback: one set
+`--top-h`, which resizes every screen and the story's root (`useStoryScreens.ts`), and the other refreshed the pinned
+layout, which changes the document's height (`useActs.ts`). A size changed while the browser was still handing size
+changes out, and the element it could no longer tell was the root, or the document itself. Both now do that work on the
+next animation frame, as the other observers on the page already did. The rule for a new observer: its callback asks
+for work, it does not do work that changes a size.
+
+**The checks.** `e2e/matrix-squares.check.mjs` reads the chart just before every painted frame on two phone profiles. It fails
+when the chart is drawn at a width the page does not have, when it is painted at more than one width (one more is
+allowed for each time the headline above it changed height), when a square slides without a regrouping, or when the
+squares are not at rest within two seconds of the first frame that shows them. `e2e/story-load-steady.check.mjs` opens a
+link to one screen and fails when any other screen is marked as the one in view, when the mark is ever taken off the
+linked screen, when a script error is raised (the notice above is one), or, on a phone, when that screen's element is
+built more than once. Both are run by hand, in three
+engines; against a production build the numbers are the reader's (`npx vite build`, then `npx vite preview`).

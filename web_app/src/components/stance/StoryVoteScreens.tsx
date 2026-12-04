@@ -121,7 +121,7 @@ function QuestionUnavailable({ vote }: { vote: VoteState }) {
 }
 
 function Frame(p: { screen: StoryScreen; index: number; active?: boolean; single: boolean; className?: string; children: ReactNode }) {
-  const active = useScreenActive(p.index, p.active ?? false)
+  const active = useScreenActive(p.screen.id, p.active ?? false)
   return (
     <section
       className={`stance-panel stance-act stance-vote${p.className ? ` ${p.className}` : ''}`}

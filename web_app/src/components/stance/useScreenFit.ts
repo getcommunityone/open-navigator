@@ -1,4 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
+import { FIT_HEIGHT_ATTR, fitHeightOf } from './chartFitHeight'
+import { largestZoomThatFits } from './fitZoom'
 
 /** Phones only: the width stance.css stacks a screen at. */
 const PHONE = '(max-width: 767px)'
@@ -35,6 +37,27 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
     let lastZoom = 1
     let lastZoomAt = 0
 
+    // Charts that lay themselves out from their box's width are a frame behind it, so what stands in the page after a
+    // zoom is the old drawing in the new box (#1731). While this measures, each such chart's <svg> is held at the height it
+    // will have once it is drawn for the width it has now (`chartFitHeight`), so every measurement is of the screen as it
+    // will be, and the same screen always gets the same zoom. The hold is taken off before the measure ends.
+    const pinned = (): SVGSVGElement[] => [...right.querySelectorAll<SVGSVGElement>(`svg[${FIT_HEIGHT_ATTR}]`)]
+    const pin = () => {
+      for (const svg of pinned()) {
+        const chart = fitHeightOf(svg)
+        const h = chart ? chart.heightAt(chart.host.clientWidth) : 0
+        if (h > 0) svg.style.setProperty('height', `${h}px`)
+      }
+    }
+    const unpin = () => pinned().forEach((svg) => svg.style.removeProperty('height'))
+    // Once a measure has set its zoom, each such chart draws itself for the width it now has, in the same frame: left to
+    // its own observer it would notice a frame later, and that frame would show the old drawing in the new box. It is asked
+    // in a microtask because a measure can run inside React's effects, where a chart may not redraw at once.
+    let alive = true
+    const resync = () =>
+      queueMicrotask(() => {
+        if (alive) pinned().forEach((svg) => fitHeightOf(svg)?.resync?.())
+      })
     const reset = () => {
       section.querySelectorAll<HTMLElement | SVGElement>('.fit-hidden').forEach((e) => e.classList.remove('fit-hidden'))
       section.querySelectorAll<HTMLElement | SVGElement>('[data-fit-zoom]').forEach((e) => {
@@ -43,6 +66,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         e.style.removeProperty('max-height')
         e.removeAttribute('data-fit-zoom')
       })
+      unpin()
     }
     /** The panel's blocks, in order: a wrapper with several blocks counts as its blocks. A <figure> (a map with its title,
      *  key and notes) is one block: split, its title could stay while the map itself waited behind "More" (#1349). */
@@ -63,9 +87,13 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       frame = 0
       reset()
       if (!mq.matches || more || !active) {
+        // The zoom has just come off ("More" opened, or another screen is in view): the charts take their width back now.
+        resync()
         setHasMore(false)
         return
       }
+      // Before anything is read: the room itself can depend on how tall the panel's content stands.
+      pin()
       // Measured in the screen's own coordinates, as if it sat in its snap place (under the top bars), so a page still
       // landing or mid-swipe measures the same room.
       const bar = document.querySelector('[data-testid="story-bottombar"]')
@@ -100,7 +128,17 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         const over = primary.getBoundingClientRect().bottom - top - room
         if (over > 0 && room > 0) {
           const h = primary.getBoundingClientRect().height
-          let z = Math.max(MIN_ZOOM, (h - over) / h)
+          // A block that holds such a chart changes shape under the zoom (a wider box, more squares to a row), so its
+          // height is not in proportion: the zoom is found by laying the block out at a few candidates (#1731). Anything
+          // else keeps its shape, and the zoom is the proportion.
+          const reflows = !(primary instanceof SVGSVGElement) && primary.querySelector(`svg[${FIT_HEIGHT_ATTR}]`) != null
+          const fitsAt = (zoom: number) => {
+            primary.style.setProperty('zoom', String(zoom))
+            pin()
+            return primary.getBoundingClientRect().bottom - top <= room + 0.5
+          }
+          let z = reflows ? largestZoomThatFits(fitsAt, MIN_ZOOM) : Math.max(MIN_ZOOM, (h - over) / h)
+          if (reflows) primary.style.removeProperty('zoom')
           const now = performance.now()
           if (now - lastZoomAt < ZOOM_BURST_MS) z = Math.min(z, lastZoom)
           // A late re-measure that lands within a few percent of the zoom already shown keeps it: no visible nudge.
@@ -111,10 +149,13 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
           // keeps the drawing whole). Anything else is zoomed.
           if (primary instanceof SVGSVGElement) primary.style.setProperty('max-height', `${Math.floor(h * z)}px`)
           else {
-            const zoom = Math.floor(z * 100) / 100
+            // Down to a hundredth. The small addition keeps a zoom that is already one (0.58) from landing on the one below.
+            const zoom = Math.floor(z * 100 + 1e-6) / 100
             primary.style.setProperty('zoom', String(zoom))
             // Published so a block's touch controls can undo the zoom and keep their 44px size (#1698).
             primary.style.setProperty('--fit-zoom', String(zoom))
+            // The blocks after this one are measured next: with the chart at the height it will have under this zoom.
+            pin()
           }
           primary.setAttribute('data-fit-zoom', '')
           hidden = true
@@ -140,6 +181,8 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
           }
         })
       }
+      unpin()
+      resync()
       setHasMore(hidden)
     }
     // A re-measure after our own change lands on the same result and the same size, so the observers settle.
@@ -169,6 +212,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       if (ro && !frozen) {
         ro.disconnect()
         ro.observe(right)
+        if (head) ro.observe(head)
       }
       if (mo) {
         mo.disconnect()
@@ -179,6 +223,10 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
     measure()
     const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(observed) : null
     ro?.observe(right)
+    // The headline over the panel sets how much room the panel has: when it arrives late and takes another line, the fit
+    // measures again (#1731). The fit never changes the headline itself, so this cannot feed back.
+    const head = section.querySelector('.stance-head')
+    if (head) ro?.observe(head)
     const mo = typeof MutationObserver !== 'undefined' ? new MutationObserver(observed) : null
     mo?.observe(right, { childList: true, subtree: true })
     window.addEventListener('resize', rescheduleAll)
@@ -188,6 +236,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       window.setTimeout(schedule, ms),
     )
     return () => {
+      alive = false
       ro?.disconnect()
       mo?.disconnect()
       window.removeEventListener('resize', rescheduleAll)

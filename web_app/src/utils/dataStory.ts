@@ -245,6 +245,19 @@ export function storyScreenIndex(screens: ReadonlyArray<{ id: string }>, param: 
   return screens.findIndex((s) => s.id === id)
 }
 
+/**
+ * The position, in a new list of screens, of the screen that was at `active` in the old one (#1731). A story drops its empty
+ * screens as each request answers, so a position alone points at a neighbour once a screen before it has gone. When the
+ * screen itself is gone, or there was no screen at that position, the position is returned as it was: where the reader
+ * goes then is the landing rule's decision (`useStoryScreens`), not this function's.
+ */
+export function keptScreenIndex(prev: ReadonlyArray<{ id: string }>, next: ReadonlyArray<{ id: string }>, active: number): number {
+  const id = prev[active]?.id
+  if (!id) return active
+  const at = next.findIndex((s) => s.id === id)
+  return at >= 0 ? at : active
+}
+
 /** Every dataset the story reads. */
 export const STORY_CHARTS: ChartKey[] = DATA_CENTER_STORY.flatMap((s) => (s.chart ? [s.chart] : []))
 

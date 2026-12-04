@@ -283,6 +283,17 @@ export function layoutMatrix(n: number, groups: MatrixGroup[], width: number, gr
   return { width: w, height: Math.max(40, rowY - 14), squares, labels }
 }
 
+/**
+ * How tall the chart's drawing is in a box `hostWidth` wide (#1731): the height of the layout for that width, scaled when
+ * the box is narrower than the narrowest layout. The chart's `<svg>` fills its box's width and keeps the layout's shape,
+ * so this is its height on the page. The phone fit asks it for widths the chart has not been drawn at yet.
+ */
+export function matrixHeightAt(n: number, groups: MatrixGroup[], grouping: GroupingKey, hostWidth: number): number {
+  if (!(hostWidth > 0)) return 0
+  const l = layoutMatrix(n, groups, hostWidth, grouping)
+  return (hostWidth * l.height) / l.width
+}
+
 /** The squares an open record overlay points at: one record, or several to choose from (their places in the list). */
 export type OverlayPick = { kind: 'one'; i: number } | { kind: 'many'; ids: number[] }
 

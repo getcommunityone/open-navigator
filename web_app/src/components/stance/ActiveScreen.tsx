@@ -2,24 +2,28 @@ import { createContext, memo, useContext, useSyncExternalStore, type ReactNode }
 
 /**
  * The screen the reader is on (#1411). Moving to the next screen used to re-render every panel of the story (all of them are
- * mounted at once), because `active` was a prop of each. The index now lives in a small store: a panel subscribes to the one
+ * mounted at once), because `active` was a prop of each. It now lives in a small store: a panel subscribes to the one
  * question it asks ("am I the active screen?"), so a Next re-renders the two frames whose answer changed, and the rest of each
  * panel, held by `MemoPanel`, is left alone.
+ *
+ * The store holds the screen's id, not its position (#1731). A story drops its empty screens as their requests answer, which
+ * moves every later screen up one place. Asked by position, the screen in view answered "no" for one render each time, which
+ * reset its phone fit and replayed what plays on arrival. Its id does not change when a neighbour goes.
  */
 export interface ActiveScreenStore {
-  get: () => number | null
-  set: (i: number) => void
+  get: () => string | null
+  set: (id: string | null) => void
   subscribe: (fn: () => void) => () => void
 }
 
 export function createActiveScreenStore(): ActiveScreenStore {
-  let at: number | null = null
+  let at: string | null = null
   const subs = new Set<() => void>()
   return {
     get: () => at,
-    set: (i) => {
-      if (i === at) return
-      at = i
+    set: (id) => {
+      if (id === at) return
+      at = id
       subs.forEach((fn) => fn())
     },
     subscribe: (fn) => {
@@ -31,14 +35,14 @@ export function createActiveScreenStore(): ActiveScreenStore {
 
 export const ActiveScreenContext = createContext<ActiveScreenStore | null>(null)
 
-/** Whether screen `index` is the one in view. Without a provider (a story that still passes `active`), `fallback` decides. */
-export function useScreenActive(index: number, fallback = false): boolean {
+/**
+ * Whether the screen with this id is the one in view. Without a provider (a story that still passes `active`), `fallback`
+ * decides. A reader with no id under a provider is never the one in view.
+ */
+export function useScreenActive(id: string | null | undefined, fallback = false): boolean {
   const store = useContext(ActiveScreenContext)
-  return useSyncExternalStore(
-    store ? store.subscribe : noSubscribe,
-    () => (store ? store.get() === index : fallback),
-    () => (store ? store.get() === index : fallback),
-  )
+  const read = () => (store ? id != null && store.get() === id : fallback)
+  return useSyncExternalStore(store ? store.subscribe : noSubscribe, read, read)
 }
 const noSubscribe = () => () => {}
 
