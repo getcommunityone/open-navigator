@@ -234,8 +234,12 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
                 className={`sc-sq${g?.tone ? ` sc-tone-${g.tone}` : g?.key === 'none' && active !== 'all' ? ' sc-tone-none' : ''}`}
                 width={s.size}
                 height={s.size}
+                // Placed by a percentage of the square's own box, never a CSS pixel length (#1727): under the phone layout's
+                // CSS zoom Safari's engine shrinks a pixel offset twice and the squares land on each other. A percentage is
+                // not a length, so no engine zooms it, and `transform` still transitions, so a regrouping slides the squares.
                 style={{
-                  transform: `translate(${s.x}px, ${s.y}px)`,
+                  transformBox: 'fill-box',
+                  transform: `translate(${(s.x / s.size) * 100}%, ${(s.y / s.size) * 100}%)`,
                   transitionDelay: `${fly}ms, ${fly}ms, ${wave}ms`,
                   fill: dimmed ? 'var(--neutral-data)' : g?.key === 'none' && active !== 'all' ? undefined : g?.tone ? TONE_COLOR[g.tone] : colour(gi, g?.tone, g?.key, g?.label),
                   opacity: dimmed ? 0.3 : undefined,
