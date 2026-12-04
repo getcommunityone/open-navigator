@@ -41,7 +41,7 @@ workflow:
 |---|---|---|
 | `requirements-dbt.txt` | dbt-postgres for the dbt project. Pulls protobuf 6.x / pathspec that **conflict** with the main `.venv`, so it lives in a **separate** `.venv-dbt`. | `./packages/scrapers/scripts/openstates_setup_dbt_venv.sh` |
 | `requirements-gemini-api.txt` | `google-genai` for transcript policy analysis (`meeting_transcript_policy.py`). | `pip install -r requirements-gemini-api.txt` |
-| `requirements-transcript-diarize.txt` | Optional WhisperX speaker diarization (`--diarize`); pins `numpy<2`; needs `HF_TOKEN`. | `.venv/bin/pip install -r requirements-transcript-diarize.txt` |
+| `requirements-transcript-diarize.txt` | Optional WhisperX speaker diarization (`--diarize`); pins `numpy<2`; needs `HF_TOKEN`. | **Not into the main `.venv`**: NumPy 1 there stops `pyarrow` from importing (see [NumPy 2](#numpy-2)). GPU diarization runs on Colab ([Colab GPU diarize](../deployment/colab-gpu-diarize.md)); a local recipe in its own venv is #1742. |
 | `requirements-spark.txt` | Spark / Delta Lake (~300 MB, needs a JDK). Only the discovery batch workflows use it. | `pip install -r requirements-spark.txt` |
 | `requirements-ollama-scraping.txt` | Local Ollama + LangChain structured scraping. | `.venv/bin/pip install -r requirements.txt -r requirements-ollama-scraping.txt` |
 | `requirements-cpu.txt` | CPU-only variant of the runtime (no CUDA), used by `Dockerfile.app` + the databricks/local install scripts. | `pip install -r requirements-cpu.txt` |
@@ -55,6 +55,45 @@ There is intentionally **more than one** venv:
 - **`.venv-dbt`** — isolated dbt environment (protobuf/pathspec pins conflict with
   `.venv`; see `requirements-dbt.txt`). The dbt project under `dbt_project/` is a
   standalone uv project for the same reason.
+
+## NumPy 2
+
+The main `.venv` runs NumPy 2, and so does `uv.lock` (#1632).
+
+- `pyarrow` 26 refuses to import beside NumPy 1 (`ImportError: pyarrow requires NumPy 2.0 or newer`), and it does
+  not declare that requirement. No resolver, and no `pip check`, reports the mismatch: the first sign is a parquet
+  read that fails.
+- So the floor is written down where `pyarrow` is: `numpy>=2` in `packages/ingestion`, `packages/hosting` and
+  `requirements.txt`. `packages/ingestion/tests/test_lock_numpy_pyarrow.py` fails if the lock ever pins NumPy 1
+  again. CI installs from `requirements.txt` and never reads the lock, so that test is the only check on it.
+- Never add a `numpy<2` cap to a workspace package, not even in an optional extra. One lock covers every package and
+  every extra, so a cap in one of them holds the whole workspace on NumPy 1. That is how #1632 happened: a cap in the
+  scrapers `ocr` extra.
+- A tool that still needs NumPy 1 gets its own venv, as dbt does.
+
+## After a dependency change: bring `.venv` up to date
+
+Nothing updates a developer's `.venv` when a pull request changes `requirements.txt`, a `pyproject.toml` or
+`uv.lock`. CI builds a new environment every run, so it stays green while a local venv falls behind. The usual
+signs are an `ImportError` or `ModuleNotFoundError` in tests that pass in CI, or an API that won't start.
+
+```bash
+# 1. See what differs. Nothing is installed.
+uv pip install --dry-run --python .venv/bin/python -r requirements.txt
+
+# 2. Install the packages the change touched (here: the fix for #1632).
+uv pip install --python .venv/bin/python 'numpy>=2.0' 'pyarrow==26.0.1'
+
+# 3. Check declared requirements, then the pair that no resolver checks.
+uv pip check --python .venv/bin/python
+.venv/bin/python -c "import numpy, pyarrow; print(numpy.__version__, pyarrow.__version__)"
+```
+
+Then restart the API, which does not reload itself (`./start-all.sh`, or restart its tmux window).
+
+Install the packages the change touched, not the whole file, unless you mean to. A venv that has been upgraded by
+hand can be ahead of the exact pins in `requirements.txt`, and step 1 then lists downgrades too. Dropping
+`--dry-run` from step 1 applies all of them and makes the venv match CI.
 
 ## Known cleanup follow-ups
 

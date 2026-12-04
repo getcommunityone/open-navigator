@@ -1,10 +1,10 @@
 """
 Optional audio diarization post-processing (WhisperX).
 
-Install optional deps::
+The optional deps are in ``requirements-transcript-diarize.txt``. They go in a venv of their own, never the main
+``.venv``: that file pins ``numpy<2``, and pyarrow 26 refuses to import beside NumPy 1 (#1632). A tested local
+recipe is #1742. The pyannote diarization models need a Hugging Face token::
 
-    pip install -r requirements-transcript-diarize.txt
-    # Hugging Face token for pyannote diarization models:
     export HF_TOKEN=...
 
 Heavy GPU recommended; CPU works but is slow.
@@ -71,7 +71,9 @@ def diarize_audio_whisperx(
         import whisperx
     except ImportError as exc:
         raise ImportError(
-            "WhisperX not installed. Run: pip install -r requirements-transcript-diarize.txt"
+            "WhisperX not installed. It needs a venv of its own: requirements-transcript-diarize.txt pins numpy<2, "
+            "which stops pyarrow from importing in the main .venv (#1632). GPU diarization runs on Colab: "
+            "web_docs/docs/deployment/colab-gpu-diarize.md"
         ) from exc
 
     audio_path = Path(audio_path).expanduser().resolve()
