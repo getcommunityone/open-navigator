@@ -196,7 +196,8 @@ Each step is its own issue and pull request.
 4. `GET /api/news` and the "In the news" block on topic and decision pages, then bill and official pages.
 5. Podcasts: Podcast Index discovery, feed reading, publisher transcripts.
 6. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
-   (its User-Agent needs a contact email, read from the environment and never committed).
+   (its User-Agent needs a contact email, read from `OPEN_NAVIGATOR_CONTACT_EMAIL` in the environment and never
+   committed or logged).
 
 Before step 4 adds these marts to the Neon mirror, step 2 measures their size against the Neon budget.
 
