@@ -84,6 +84,12 @@ video player. From top to bottom it shows:
 
 ### 3. The watch control plays the quoted moment
 
+**Half built on December 3, 2026** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676)). The
+button, the in-page player, the label rule and the quoted words in passage lists are in. The start times are not: none
+of the quotes the API serves for "Who spoke up" has one, because the analysis gave no time for those comments. Until
+each quote is placed in its meeting's timed transcript, every button reads "Watch the meeting" and the player opens at
+the beginning. That is the data half of #1676.
+
 - The control is a button with a play icon, in the same place on every card, at least 44px tall on touch.
 - It plays the recording in the page at the quote's second, with the card beside it and a link out to the source.
 - The label "Watch this moment" is used only when a start time is known. Otherwise it reads "Watch the meeting".

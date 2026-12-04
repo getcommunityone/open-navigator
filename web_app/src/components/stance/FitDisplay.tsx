@@ -4,6 +4,7 @@ import type { DotsSpec } from '../../utils/stanceGame'
 import { groupColors } from '../../utils/groupColor'
 import { countsSentence, specDisplay, topCategories, type CategoryCount } from '../../utils/displayFit'
 import BoxWaffleChart from './BoxWaffleChart'
+import { excerptAroundMark, hasQuoteText, highlightSnippet } from '../../lib/highlight'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 /** "data center project" → "data center projects" (the spec's units are all regular). */
@@ -27,6 +28,13 @@ export function RecordList({ spec, showStatus }: { spec: DotsSpec; showStatus: b
                 <span>{d.title}</span>
               )}
               {meta && <span className="stance-fit-meta">{meta}</span>}
+              {/* #1676: the passage's own words, matched term marked, so the row says what the reader will hear. */}
+              {hasQuoteText(d.quote) && (
+                <blockquote className="stance-fit-quote">
+                  “{highlightSnippet(excerptAroundMark(d.quote))}”
+                  {(d.speakerName || d.role) && <span className="stance-fit-meta">{[d.speakerName, d.role].filter(Boolean).join(' · ')}</span>}
+                </blockquote>
+              )}
               {d.detail?.map((line) => (
                 <span key={line} className="stance-fit-meta">
                   {line}

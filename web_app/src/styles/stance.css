@@ -1466,6 +1466,34 @@ select.stance-blank {
   font-size: 11px;
   color: var(--ink-2);
 }
+/* #1676: the watch control is a button in the same place on every quote; it plays the recording in the page. */
+.stance-watch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0 0 10px;
+  padding: 4px 10px;
+  min-height: 28px;
+  border: 1px solid var(--violet);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--violet-ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.stance-watch-btn:hover,
+.stance-watch-btn:focus-visible {
+  background: var(--violet);
+  color: var(--on-violet);
+}
+@media (pointer: coarse) {
+  .stance-watch-btn {
+    min-height: 44px;
+    padding: 8px 14px;
+  }
+}
 @media (max-width: 767px) {
   .stance-sides {
     grid-template-columns: minmax(0, 1fr);
@@ -3357,6 +3385,18 @@ html.stance-snap .stance-intro {
 .stance-fit-meta {
   font-size: 13px;
   color: var(--ink-2);
+}
+/* #1676: a passage's own words under its record. */
+.stance-fit-quote {
+  margin: 2px 0 0;
+  padding-left: 8px;
+  border-left: 2px solid var(--ink-3);
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink);
+}
+.stance-fit-quote .stance-fit-meta {
+  display: block;
 }
 .stance-fit-more summary {
   cursor: pointer;
