@@ -355,12 +355,16 @@ def prepare_requests(
         except SystemExit as exc:  # "No bronze videos for <id>": nothing to do there
             logger.warning("{}", exc)
             continue
+        if allowed is not None:
+            # Filter before iter_videos_to_analyze: it syncs each video's transcript to the local cache, so
+            # filtering after it touched every video of the jurisdiction, not just the listed ones (#1821).
+            videos = [v for v in videos if v.video_id in allowed]
+            if not videos:
+                continue
         speaker_hints, known = load_speaker_context(ns, jurisdiction_id)
         for video in iter_videos_to_analyze(videos, ns, jurisdiction_id, state_code):
             if args.limit is not None and len(requests) >= args.limit:
                 break
-            if allowed is not None and video.video_id not in allowed:
-                continue
             if video.video_id in skip:
                 logger.info("Skip {} — already in a batch job that has not been collected", video.video_id)
                 continue
