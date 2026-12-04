@@ -97,10 +97,10 @@ Owner, 27 Nov 2026, on the Data Center Overview for Georgia: "it might be flashi
 ### A state's view while it loads, and the key in view (#1708)
 
 - **Three states, one decision.** A place is *pending*, *has records* or *has none* (`placePhase` in `web_app/src/utils/placePhase.ts`). "No meeting records are available for this place." is said only for the third, once the meeting counts have loaded. While a place loads the Overview headline reads **Loading Texas…**, the map area is the skeleton for the state's shape, and the list of points is left out.
-- **The address and the page move together.** When `?state=` changes, the story keeps its last settled place until the new level is known (#1564). Until then the Overview shows the loading state for the asked place, never the previous place's headline, points or map under the new address. The story's title bar still names the previous place until the new one is known.
+- **The address and the page move together.** When `?state=` changes, the story keeps its last settled place until the new level is known (#1564). Until then the Overview shows the loading state for the asked place, never the previous place's headline, points or map under the new address, and the story's title bar reads **Loading Texas…** too. The address is written first and the page follows one render later (0.4 to 0.7 seconds in Chromium and Firefox, about a second in the WebKit test build, measured December 4, 2026); in that moment the previous place's label and numbers still stand together.
 - **A state's list holds only the state's numbers.** A point the state has no figure for falls back to the country's; it is set apart under the heading **Across the U.S.** (`splitHeroPoints`), without its "Nationally:" lead, and never inline in the state's own numbered list.
 - **The key is read with the map (desktop, 768px and wider).** The colour key moves above the national map and above a wide state's map, and the national map is capped by the window's height (`calc(100svh - 380px)`, 280px at least), so at 1694 x 766 and 1440 x 900 the key and the map are both on screen. A tall state keeps its key beside the map. Phones are unchanged.
-- **Checked by** `web_app/e2e/state-view.check.mjs` (run by hand against a running app).
+- **Checked by** `web_app/e2e/state-view.check.mjs` (run by hand against a running app, `--browser chromium|firefox|webkit`). The page records itself on every frame, so the timings are the page's own.
 
 ### Which meeting a map card quotes (#1230)
 
