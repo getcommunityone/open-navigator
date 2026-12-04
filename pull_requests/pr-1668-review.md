@@ -5,7 +5,7 @@ title: "docs(web_docs): design for news and podcasts linked to topics, decisions
 author: jcbowyer
 reviewed_at: 2026-12-04
 reviewer: github-actions
-head_sha: 485bbe5fb06394d6eb8b7b32cdc91a4024bd591f
+head_sha: 29b09280ca9533f60b5a0c7c4a42c66542a6c643
 verdict: approve
 ---
 
@@ -18,11 +18,12 @@ Automated review (#648) for PR #1668 on `docs/1667-news-podcast-linking-design`.
 
 ## Scope of Change
 
+- `pull_requests/pr-1668-review.md`
 - `web_docs/docs/development/news-podcast-linking-design.md`
 
 ## CI Status
 
-See the PR checks on `485bbe5fb063`.
+See the PR checks on `29b09280ca95`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
