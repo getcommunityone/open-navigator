@@ -251,6 +251,31 @@ Where it exists, it **informs** the reading. It is not the answer key:
 
 Topic-linked meetings without this analysis are read the same way, without the named item or the cross-check.
 
+## 1.9 Cost: each passage is read once, for every topic at once
+
+Jev bills by **input tokens per call**, and one call can carry many named questions about the same passage. So a
+passage is sent **once**, with every question that applies to it: all propositions of every topic the meeting is
+linked to, and every axis. It is never re-sent per topic, which is what v1 did.
+
+Measured on 2026-12-04:
+- 67,516 meetings are linked to curated topics, about 1.25 billion tokens of transcript.
+- At Jev's $0.042 per million input tokens, reading **every linked meeting in full, once,** costs about **$52**.
+- The v1 per-topic reads cost $7.48 for about 17,500 meeting-topic reads.
+
+How the cost stays low:
+
+| Rule | Effect |
+|---|---|
+| **One read per passage.** Questions for every topic and axis ride on the same call | No meeting text is sent twice. Meetings average about 2 linked topics, so this halves cost compared with per-topic reads |
+| **Only topic item episodes are sent** (1.4), not whole meetings | Expected to cut the full-read cost by more than half |
+| **Shared rules sent once per call** as a short preamble. Each question carries only its verb phrase and labels | Keeps question text from rivalling the passage when a meeting has many propositions |
+| **Free pre-filter.** An episode with a keyword but no public-comment cue, no vote language and no listed decision gets only the cheap `items` and `no_item` questions, not the full set | Passing mentions cost little |
+| **Hard budget.** Every run has `--max-input-tokens`, and a test run that sends nothing gives the exact token count and price first | No run exceeds the approved amount |
+| **Already-paid work is reused.** C1 themes reuse curated readings. C4 themes and the six-topic re-read share calls with the new topics. Item names and outcomes come from the paid meeting analysis where it exists | No extra calls for them |
+
+**Expected total for all curated topics: about $20–30**, with the full-read ceiling at about $52. The exact figure
+comes from the dry run. The pilot is capped at an amount the owner approves.
+
 ---
 
 # 2. What we changed, adapted, or could not do
