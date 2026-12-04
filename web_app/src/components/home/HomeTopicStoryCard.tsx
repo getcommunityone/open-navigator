@@ -115,6 +115,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const statesMap = (
     <StoryStatesMap
       revealFullGrid
+      phoneStateRow
       strongVerbNote={strongVerbNote(def.slug)}
       insightExtras={{ years: natYears, ...natHeatConcern }}
       byState={states.data?.states}

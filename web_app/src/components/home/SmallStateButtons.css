@@ -1,0 +1,19 @@
+/* The small-state row (#1690): phones only. Under 768px it sits under the map; wider screens never show it. */
+.small-state-row { display: none; }
+@media (max-width: 767px) {
+  .small-state-row { display: block; margin-top: 8px; }
+  .small-state-toggle {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; min-height: 44px; padding: 8px 14px; box-sizing: border-box;
+    border: 1.5px solid #0f766e; border-radius: 10px; background: #fff; color: #0f766e; font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+  }
+  .small-state-toggle:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
+  .small-state-row-body { margin-top: 8px; }
+  .small-state-row-body[hidden] { display: none; }
+  .small-state-row-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+  .small-state-button {
+    min-height: 44px; min-width: 44px; padding: 8px 14px; box-sizing: border-box;
+    border: 1.5px solid #0f766e; border-radius: 999px; background: #fff; color: #0f766e;
+    font: inherit; font-size: 14px; font-weight: 600; line-height: 1.2; cursor: pointer;
+  }
+  .small-state-button:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
+}
