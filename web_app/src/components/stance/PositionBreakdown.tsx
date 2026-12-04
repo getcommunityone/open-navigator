@@ -17,7 +17,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 /**
  * The positions the public took in meetings (#1274): one bar per position, the count of meetings where the AI reading
  * (Jev) put the public who spoke closest to it, out of the meetings where the public spoke on the topic. Support on the
- * violet side, opposition on the vermilion side, no opinion in grey. Counts of meetings, never of speakers. Meetings
+ * violet side, opposition on the red side, no opinion in grey. Counts of meetings, never of speakers. Meetings
  * where the public didn't speak are said in the note, not drawn.
  */
 export default function PositionBreakdown({ topic, stateCode, scopeLabel, subject, fiveOnly = false }: Props) {

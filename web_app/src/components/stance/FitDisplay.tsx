@@ -1,7 +1,7 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import type { ReactNode } from 'react'
 import type { DotsSpec } from '../../utils/stanceGame'
-import { GROUP_COLORS } from '../../utils/houseTheme'
+import { groupColors } from '../../utils/groupColor'
 import { countsSentence, specDisplay, topCategories, type CategoryCount } from '../../utils/displayFit'
 import BoxWaffleChart from './BoxWaffleChart'
 import { excerptAroundMark, hasQuoteText, highlightSnippet } from '../../lib/highlight'
@@ -139,6 +139,7 @@ export default function FitDisplay({ spec, scopeLabel, units, barsExtra }: Props
     case 'top-bars': {
       const waffleRows = topCategories(live)
       const rowsTotal = waffleRows.reduce((s, r) => s + r.count, 0)
+      const waffleColors = groupColors(waffleRows)
       const waffleDrawn = rowsTotal >= 20 && waffleRows.length >= 2
       return (
         <div className="stance-fit" data-display={display.kind}>
@@ -149,7 +150,7 @@ export default function FitDisplay({ spec, scopeLabel, units, barsExtra }: Props
                 key: r.label,
                 label: r.label,
                 count: r.count,
-                color: GROUP_COLORS[i % GROUP_COLORS.length]!,
+                color: waffleColors[i]!,
               }))}
               title={spec.title}
               unitLabel={plural(spec.unit, rowsTotal)}

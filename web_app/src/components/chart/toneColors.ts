@@ -5,11 +5,11 @@
 export const TONE_COLOR: Record<string, string> = {
   approved: 'var(--violet)',
   for: 'var(--violet)',
-  denied: 'var(--vermilion)',
-  against: 'var(--vermilion)',
+  denied: 'var(--magenta)', // the map's red, as "Spoke against" (#1674)
+  against: 'var(--magenta)',
   tabled: 'var(--ink-3)',
-  moratorium: 'var(--magenta)',
-  mixed: 'var(--magenta)',
+  moratorium: 'var(--vermilion)', // amber: a pause
+  mixed: 'var(--no-side, #8E6C9E)', // plum, as "Spoke, no side" on the map
   no_action: 'var(--neutral-data)',
   no_side: 'var(--neutral-data)',
 }

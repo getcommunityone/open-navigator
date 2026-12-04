@@ -61,6 +61,9 @@ export function pickDisplay(input: DisplayInput): Display {
 export interface CategoryCount {
   label: string
   count: number
+  /** The chart group's key and its own colour, when the spec gives them (#1674: a chart keeps a group's colour). */
+  key?: string
+  color?: string
   /** The folded "Other" row. */
   other?: boolean
 }
@@ -85,12 +88,12 @@ export function countsSentence(rows: CategoryCount[]): string {
 }
 
 /** The categories and record count a story chart's spec holds, with the display the rule picks for them. */
-export function specDisplay(spec: { groups: Array<{ label: string; total: number | null; shown: number }>; grandTotal: number | null }): {
+export function specDisplay(spec: { groups: Array<{ key?: string; color?: string; label: string; total: number | null; shown: number }>; grandTotal: number | null }): {
   display: Display
   rows: CategoryCount[]
   items: number
 } {
-  const rows = spec.groups.map((g) => ({ label: g.label, count: g.total ?? g.shown }))
+  const rows: CategoryCount[] = spec.groups.map((g) => ({ label: g.label, count: g.total ?? g.shown, ...(g.key ? { key: g.key } : {}), ...(g.color ? { color: g.color } : {}) }))
   const items = spec.grandTotal ?? rows.reduce((a, r) => a + r.count, 0)
   return { display: pickDisplay({ items, categories: rows.map((r) => r.count) }), rows, items }
 }

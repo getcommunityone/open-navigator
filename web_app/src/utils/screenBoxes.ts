@@ -6,8 +6,8 @@ import type { TopicOrganizationsResponse, OrgMatchMethod } from '../api/topicOrg
 import type { TopicLegislationResponse, TopicLocalActionsResponse, BillStatus } from '../api/topicPolicy'
 import type { TopicSaidCounts } from '../api/topics'
 import type { ChoiceGroup, StanceQuestion } from '../api/stance'
-import { BOX_COLORS } from '../components/home/storyColors'
-import { GROUP_COLORS } from './houseTheme'
+import { BOX_COLORS, QUESTION_COLOR } from '../components/home/storyColors'
+import { GROUP_COLORS, HOUSE_THEME } from './houseTheme'
 import { choiceBars } from './storyQuestion'
 
 export interface BoxGroup {
@@ -70,8 +70,8 @@ export function positionsBoxes(
   const gs = [
     group('for', 'Spoke for', totals.speakers_for, BOX_COLORS.for),
     group('against', 'Spoke against', totals.speakers_against, BOX_COLORS.against),
-    group('question', 'Asked a question', totals.speakers_question, BOX_COLORS.question),
-    group('neutral', 'Spoke, no side', totals.speakers_neutral, BOX_COLORS.meetings),
+    group('question', 'Asked a question', totals.speakers_question, QUESTION_COLOR),
+    group('neutral', 'Spoke, no side', totals.speakers_neutral, BOX_COLORS.neutral),
   ]
   const total = sum(gs)
   if (total === 0) return { title: `No public speaker is counted in ${place} yet`, unit: 'speakers', groups: gs }
@@ -79,16 +79,22 @@ export function positionsBoxes(
   return { title: `${place}: ${fmt(t.count)} of ${plural(total, 'counted speaker')} ${t.label.toLowerCase()}`, unit: 'speakers', groups: gs }
 }
 
-const PROJECT_STATUS_COLOR: Record<string, string> = {
-  Operating: BOX_COLORS.for,
+/**
+ * One colour per site status, used by the status strip and the Over time map's key alike (#1674). Keyed by the status word
+ * (the data's own label). None is a stance colour: teal, red and plum belong to what speakers said.
+ */
+export const SITE_STATUS_COLORS: Record<string, string> = {
+  Operating: GROUP_COLORS[0]!,
   'Under construction': GROUP_COLORS[1]!,
   Planned: GROUP_COLORS[2]!,
-  Cancelled: BOX_COLORS.against,
+  Cancelled: HOUSE_THEME.neutral,
+  'No longer listed': HOUSE_THEME.neutral,
+  'Status not published': HOUSE_THEME.neutral,
 }
 
 /** Data center projects or sites by their status (real rows tallied by their own status label). */
 export function statusBoxes(rows: Array<{ key: string; count: number }>, noun: string, place: string): BoxesSpec {
-  const gs = rows.map((r, i) => group(r.key, r.key, r.count, PROJECT_STATUS_COLOR[r.key] ?? GROUP_COLORS[(i + 3) % GROUP_COLORS.length]!))
+  const gs = rows.map((r, i) => group(r.key, r.key, r.count, SITE_STATUS_COLORS[r.key] ?? GROUP_COLORS[(i + 3) % GROUP_COLORS.length]!))
   const total = sum(gs)
   if (total === 0) return { title: `No ${noun} on record in ${place}`, unit: noun, groups: gs }
   const t = top(gs)
@@ -236,7 +242,7 @@ export function verdictBoxes(
   return { title: 'No reader answers are shown yet; answer to add the first box', unit: 'answers', groups: [] }
 }
 
-const KIND_COLOR: Record<UpcomingKind, string> = {
+export const UPCOMING_KIND_COLOR: Record<UpcomingKind, string> = {
   meeting: GROUP_COLORS[0]!,
   hearing: GROUP_COLORS[3]!,
   bill_action: GROUP_COLORS[2]!,
@@ -250,7 +256,7 @@ export const UPCOMING_KIND_LABEL: Record<UpcomingKind, string> = {
   event: 'Nonprofit event',
   deadline: 'Comment deadline',
 }
-export const upcomingKindColor = (k: UpcomingKind): string => KIND_COLOR[k] ?? BOX_COLORS.meetings
+export const upcomingKindColor = (k: UpcomingKind): string => UPCOMING_KIND_COLOR[k] ?? BOX_COLORS.meetings
 
 const DAY = 86_400_000
 const at = (iso: string) => new Date(`${iso.slice(0, 10)}T12:00:00`).getTime()
