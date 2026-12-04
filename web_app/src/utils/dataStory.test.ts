@@ -175,7 +175,7 @@ describe('screenText on a full fixture', () => {
     expect(by.concerns!.headline).toContain('30 of 40 mentions (75%)')
     expect(by.meetings!.headline).toBe('A data center came up in 3 meetings in Alabama, in 5 quoted passages.')
     expect(by.meetings!.context).toContain('1 passage in 2022, 2 passages in 2024')
-    expect(by.agendas!.headline).toContain('Of 11 meeting agendas that name a data center in Alabama, 2 are for upcoming meetings and 9 for past ones.')
+    expect(by.agendas!.headline).toContain('In Alabama, 11 meeting agendas name a data center: 2 for upcoming meetings, 9 for past ones.')
     expect(by.decisions!.headline).toBe('Of 7 decisions on a data center item in Alabama, 4 were debated and 3 were taken up without debate.')
     expect(by.decisions!.headline).not.toContain('passed')
     expect(by.gatherings!.headline).toContain('Company-hosted data center meetings listed in Alabama number 3: 2 town halls and 1 open house.')
@@ -271,7 +271,7 @@ describe('who spoke up', () => {
     const none = positions({ speakers_for: 0, speakers_against: 0, speakers_question: 0, speakers_neutral: 0 })
     const f = positionFigures(none, al)!
     for (const k of ['for', 'against', 'question'])
-      expect(f.find((x) => x.key === k)).toMatchObject({ value: 0, reason: 'None of the 9 meetings reviewed in Alabama had a public speaker on a data center item.' })
+      expect(f.find((x) => x.key === k)).toMatchObject({ value: 0, reason: 'The 9 meetings reviewed in Alabama had no public speaker on a data center item.' })
     expect(value(none, 'votes_for').value).toBe(9)
     const unreviewed = positions({ meetings_reviewed: 0, speakers_for: 0, speakers_against: 0, speakers_question: 0, speakers_neutral: 0 })
     for (const k of ['for', 'against', 'question']) expect(value(unreviewed, k)).toMatchObject({ value: null, reason: SPEAKERS_NOT_RECORDED })

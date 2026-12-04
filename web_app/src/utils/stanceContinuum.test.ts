@@ -34,7 +34,7 @@ describe('readersRow (#981)', () => {
 
   it('says so plainly when no reader in the group gave your answer', () => {
     const r = readersRow(results({ national: group(40, 0, 10) }), 20, 'disagree', { stateName: null, city: null })
-    expect((r as { row: { sentence: string } }).row.sentence).toBe('None of the 50 readers across the country answered disagree so far.')
+    expect((r as { row: { sentence: string } }).row.sentence).toBe('No reader across the country has answered disagree so far (50 answers).')
   })
 
   it('says how many have answered when no group has reached the minimum sample', () => {
