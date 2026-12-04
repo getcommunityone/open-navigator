@@ -270,7 +270,7 @@ As of December 4, 2026.
 | A site's square opens its record in the page, and a link out says where it goes | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) (all but the owner's decision) | [#1729](https://github.com/getcommunityone/open-navigator/pull/1729) |
 | One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
 | A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | [#1736](https://github.com/getcommunityone/open-navigator/pull/1736) |
-| The map's hover card shows the state's counts beside the quote | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | PRNUM |
+| The map's hover card shows the state's counts beside the quote | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | [#1739](https://github.com/getcommunityone/open-navigator/pull/1739) |
 
 ### Left, in order
 
@@ -283,7 +283,7 @@ As of December 4, 2026.
 4. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
    up; a county or a town opens its meetings. Both need the API.
 5. **Officials in their own words** ([#1734](https://github.com/getcommunityone/open-navigator/issues/1734)): the story quotes the public and only counts officials. Needs the API.
-6. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737).
+6. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737), [#1738](https://github.com/getcommunityone/open-navigator/issues/1738).
 
 The order puts faults that mislead or break a link before layout work, and leaves the story's arc late because it
 changes the most and reads best once the rest is in.
