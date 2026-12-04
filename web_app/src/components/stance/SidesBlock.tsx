@@ -3,6 +3,7 @@ import { hasQuoteText } from '../../lib/highlight'
 import type { Stance } from '../../utils/boxSplit'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
 import { passageLink, passageVideo, watchLabel } from './passages'
+import QuoteCard from './QuoteCard'
 
 /** One verbatim passage from a recorded public meeting. */
 export interface Passage {
@@ -47,34 +48,38 @@ export function SideColumn({ title, items, side = null }: { title: string; items
         {shown.map((p, i) => {
           const href = passageLink(p)
           const video = passageVideo(p, side)
-          const who = [p.speakerName, p.speakerRole, p.jurisdictionName, p.meetingDate].filter(Boolean).join(' · ')
           return (
             <li key={`${p.jurisdictionName}-${p.meetingDate ?? ''}-${i}`}>
-              {hasQuoteText(p.quote) && <blockquote>“{p.quote}”</blockquote>}
-              <p className="stance-side-who">
-                {p.about && <span className="stance-side-about">On: {p.about} · </span>}
-                {who}
-                {!video && href && (
-                  <>
-                    {' · '}
-                    <a href={href} target="_blank" rel="noopener noreferrer">
-                      {watchLabel(p)}
-                    </a>
-                  </>
-                )}
-              </p>
-              {video && (
-                <button
-                  type="button"
-                  className="stance-watch-btn"
-                  onClick={(e) => {
-                    opener.current = e.currentTarget
-                    setPlaying(video)
-                  }}
-                >
-                  <span aria-hidden="true">▶</span> {watchLabel(p)}
-                </button>
-              )}
+              {/* One speaker card on every surface (#1675): quote, role and position chips, name · place · date, then the
+                  watch button (#1676). */}
+              <QuoteCard
+                variant="header"
+                className="qcard--list"
+                place={p.jurisdictionName}
+                date={p.meetingDate}
+                quote={hasQuoteText(p.quote) ? p.quote : ''}
+                side={side}
+                speakerName={p.speakerName}
+                role={p.speakerRole}
+                item={p.about}
+              >
+                {video ? (
+                  <button
+                    type="button"
+                    className="stance-watch-btn"
+                    onClick={(e) => {
+                      opener.current = e.currentTarget
+                      setPlaying(video)
+                    }}
+                  >
+                    <span aria-hidden="true">▶</span> {watchLabel(p)}
+                  </button>
+                ) : href ? (
+                  <a className="stance-watch-btn" href={href} target="_blank" rel="noopener noreferrer">
+                    <span aria-hidden="true">▶</span> {watchLabel(p)}
+                  </a>
+                ) : null}
+              </QuoteCard>
             </li>
           )
         })}

@@ -117,7 +117,7 @@ and a mixed reading in plum.
 
 ### 2. One speaker card
 
-**Not built.** Open under [#1675](https://github.com/getcommunityone/open-navigator/issues/1675), item 4 under [Left, in order](#left-in-order).
+**Built on December 4, 2026** ([#1675](https://github.com/getcommunityone/open-navigator/issues/1675)), except one line that waits on the owner (the last bullet but one).
 
 Every quoted speaker is drawn by one component (`QuoteCard`) on the story screens, the home map's hover card and the
 video player. From top to bottom it shows:
@@ -127,13 +127,18 @@ video player. From top to bottom it shows:
 3. the name, place and date;
 4. the watch button (rule 3).
 
-- The role chip says Resident, Official (with the office when the record has it), Staff, Applicant or company, or
-  Advocacy group. Residents and officials differ by label and by icon, not by colour alone. An unknown role reads
-  "Role not on record". A role is never guessed.
-- The position chip uses the stance colour and the stance's words.
-- "Who spoke up" lists the public and officials as two labelled groups. Where the record has no officials' statements
-  for the place, the group says so.
-- A quote is listed under a position only when its words support it.
+- The role chip says Resident, Official (with the office when the record has it), Staff, Applicant or developer, or
+  Advocacy group. A served role that is none of these (Expert, Business owner, Other) shows the served words. Residents
+  and officials differ by label and by icon, not by colour alone, and a role chip never uses a stance colour. An unknown
+  role reads "Role not on record". A role is read only from the served role text and never guessed. The mapping is
+  `speakerRole` in `web_app/src/utils/speakerRole.ts`.
+- The position chip uses the stance colour and the stance's words: Spoke for, Spoke against, Asked a question, Took no side.
+- "Who spoke up" lists the public's quotes and officials as two labelled groups. The API serves no official's own words
+  for the story, only counts of meetings, so the officials group keeps those counts and says that officials' statements
+  are not on record. A count of zero is left out, never printed.
+- **Waits on the owner:** a quote is listed under a position only when its words support it. The record has the
+  analysis's stance and the kept quote, and nothing that says the quote alone states the stance. Checking that needs a
+  classifier pass (a paid run) or a rule the owner chooses. Until then every served quote shows under its served stance.
 - A resident's name stays "First L." and nothing else about them is shown
   ([People in meetings](./people-claim-and-privacy.md)).
 

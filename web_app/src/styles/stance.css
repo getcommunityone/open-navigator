@@ -3885,3 +3885,18 @@ html.stance-snap .stance-intro {
   margin: 96px auto 0;
   padding: 0 24px;
 }
+
+/* #1675: "Who spoke up" lists the public and officials as two labelled groups. */
+.stance-voices-group {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.stance-voices-group-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-micro, 12px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}

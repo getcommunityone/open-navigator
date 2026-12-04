@@ -1,3 +1,6 @@
+import type { Stance } from '../../utils/boxSplit'
+import { labelOn } from '../../utils/folioRamp'
+import { stanceGroupColor } from '../home/storyColors'
 import { clockTime, youtubeVideoId } from '../../lib/youtubeEmbed'
 
 /** The recording's YouTube id: the one given, else the first YouTube URL's (#1108). Null when there is no YouTube recording. */
@@ -71,4 +74,18 @@ export function scopedMeetingHref(url: string | null | undefined, scope: { state
   if (scope.city) params.set('city', scope.city)
   const qs = params.toString()
   return qs ? `${path}?${qs}` : path!
+}
+
+/** The position chip's words: the same ones the story screens and the map key use. */
+export const POSITION_CHIP_LABEL: Record<Stance, string> = {
+  for: 'Spoke for',
+  against: 'Spoke against',
+  question: 'Asked a question',
+  neutral: 'Took no side',
+}
+
+/** The position chip's fill (the reserved stance colour, from `stanceGroupColor`) and the text colour that reads on it. */
+export function positionChipColors(side: Stance): { background: string; color: string } {
+  const background = stanceGroupColor(POSITION_CHIP_LABEL[side])!
+  return { background, color: labelOn(background) }
 }
