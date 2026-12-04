@@ -248,9 +248,26 @@ government by its name alone.
 ## News leads for the crawls
 
 `news_place_lead` (#1784) lists the places that news headlines name and that our crawls may not cover. It is built
-in `gold` only: a work list for a person, not served from `public`, and nothing starts a crawl from it yet. Handing
-it to channel discovery or the YouTube crawl is a later change that waits for the owner, because analysis is a paid
-call.
+in `gold` only, not served from `public`. A nightly step hands the top of it to the crawl steps that already exist
+(#1803, `python -m ingestion.news.crawl_leads`, step 3b of `nightly-crawl.md`):
+
+- It takes at most `--max-places` places (default 10) with `meeting_stories > 0` and `lead_kind` `crawl` or
+  `find_channel`: most meeting headlines first, `crawl` before `find_channel`, then most stories. A place handed off in
+  the last 7 days is left out.
+- For a `find_channel` place it first searches the place's own website for a YouTube channel
+  (`rescan_homepage_channels --jurisdiction-id`, no YouTube request). A channel the site links becomes the place's
+  primary; a guess from the name never does. Townships have no table to search and skip this.
+- Then, as subprocesses, the catalog of the newest `--max-videos` videos (default 10), Jev's title screen, captions
+  for the newest videos, and Jev's transcript screen. It adds no attachment rule of its own: the website search, the
+  catalog's channel gate and Jev's title screen decide what belongs to a place. A `find_channel` place where no
+  channel turns up ends `no_channel_found`.
+- **It makes no Gemini call.** Only the two Jev screens spend money (about $0.042 per million input tokens), and the
+  step stops when the night's Jev cost in `bronze.bronze_llm_call` reaches `--max-usd` (default 1.00).
+- YouTube is reached only through the VPN, with the runner's 10 second caption delay. If `vpn_guard` fails, a child
+  exits 5 or a block is reported, the YouTube steps stop for the night and nothing is retried.
+- Each place gets one row in `bronze.bronze_news_crawl_lead_run` (`done`, `no_channel_found`, `stopped_vpn`,
+  `stopped_blocked`, `stopped_cap` or `failed`). `done`, `no_channel_found` and `failed` keep a place out for 7 days; a
+  `stopped_*` place is tried again the next night.
 
 It is made from `news_item_jurisdiction` (rule `gdelt_place`, above) and counts only stories whose headline names
 the place (`named_in_title`) from the last 30 days.

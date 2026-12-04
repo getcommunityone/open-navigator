@@ -8,7 +8,7 @@ session started in WSL from the repo root, often driven from the owner's phone t
 (`claude remote-control --name "open-navigator WSL"`; see `web_docs/docs/development/nightly-crawl.md`). Argument:
 `$ARGUMENTS`.
 
-- `skip-youtube`: run everything except step 3.
+- `skip-youtube`: run everything except steps 3 and 3b.
 - `publish-only`: run step 0, then steps 5 and 6.
 
 Follow `AGENTS.md` and `CLAUDE.md`. Rules for the whole run:
@@ -110,6 +110,33 @@ number screened and the cost.
   or loop. Note the last jurisdiction and the block count, and go on to step 4 with what was saved. Blocked videos
   aren't marked done, so the next run retries them.
 - Report the videos captioned and analyzed, and the Gemini cost if `packages/llm` usage reporting shows it.
+
+## 3b. News leads to the crawl (#1803)
+
+```bash
+.venv/bin/python -m ingestion.news.crawl_leads --max-places 10 --max-videos 10 --max-usd 1.00
+```
+
+It takes the top places of `gold.news_place_lead` from the last rebuild (step 4 refreshes the list, so tonight's
+places come from last night's build), skips any handed off in the last 7 days, searches the website of each place
+with no known channel, and for each runs the catalog, Jev's
+title screen, captions and Jev's transcript screen as the existing CLIs. No Gemini call is made, and only the Jev
+screens cost anything (the cap is `--max-usd`, $1.00 a night, stopping itself). Same VPN rules as step 3: run it after
+step 3, skip it if step 3 stopped on exit 5 or `vpn_guard` fails (the step checks `vpn_guard` itself and skips its
+YouTube steps), never set `YOUTUBE_REQUIRE_VPN=0`, never retry a block. Skip it with `skip-youtube`. Run it in the
+background with a log like the other long steps.
+
+This step never stops the crawl. Read each outcome in `bronze.bronze_news_crawl_lead_run` (today's `run_date`):
+
+- `done`: the steps ran. `no_channel_found`: a `find_channel` place still has no channel or video; nothing to do.
+- `stopped_vpn` / `stopped_blocked`: YouTube stopped for the night; say "Surfshark is off" or give the block line.
+  The place is tried again tomorrow.
+- `stopped_cap`: Jev spend reached `--max-usd`. Report it; don't raise the cap.
+- `failed`: a child exited non-zero. Report the place and the line the log shows; open a `bug` issue unless it is
+  plainly tonight's network.
+
+Report the places handed off, the videos kept by Jev's title screen, the transcripts fetched, and the Jev calls and
+cost the step prints at the end (from `bronze.bronze_llm_call`).
 
 ## 4. Rebuild
 
