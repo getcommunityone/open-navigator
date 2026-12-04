@@ -273,6 +273,7 @@ As of December 4, 2026.
 | The map's hover card shows the state's counts beside the quote | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | [#1739](https://github.com/getcommunityone/open-navigator/pull/1739) |
 | On a phone a chart is painted once, in its final place; the screen a link names is in view from the first frame; no ResizeObserver notice in Safari's engine | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | [#1740](https://github.com/getcommunityone/open-navigator/pull/1740), [#1758](https://github.com/getcommunityone/open-navigator/pull/1758) |
 | On a phone the home map comes first, and a state too small to tap has a button | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | [#1762](https://github.com/getcommunityone/open-navigator/pull/1762) |
+| On a phone the Over time map is as tall as the room allows, and a site's mark is at least 6px wide | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | [#1765](https://github.com/getcommunityone/open-navigator/pull/1765) |
 
 ### Left, in order
 
