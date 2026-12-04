@@ -50,7 +50,7 @@ RAW_KEYS = ("gkg_record_id", "source_name", "gdelt_seen_at", "places", "organiza
 C_RECORD, C_DATE, C_SOURCE, C_URL, C_LOCATIONS, C_ORGS, C_EMBEDS, C_EXTRAS = 0, 1, 3, 4, 10, 14, 21, 26
 
 # Two-letter domains that US outlets use as ordinary names; any other two-letter ending is a foreign country's.
-_GENERIC_TWO_LETTER = frozenset({"us", "tv", "co", "io", "fm", "me", "ai"})
+_GENERIC_TWO_LETTER = frozenset({"us", "tv", "co", "io", "fm", "me", "ai", "ly", "to", "cc", "ws", "gg", "la", "am"})
 
 _TITLE_RE = re.compile(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>", re.DOTALL)
 _PUBLISHED_RE = re.compile(r"<PAGE_PRECISEPUBTIMESTAMP>(\d{14})</PAGE_PRECISEPUBTIMESTAMP>")
@@ -225,10 +225,17 @@ def raw_for(item: KeptItem, file_name: str) -> dict[str, Any]:
 
 
 def parse_text(text: str, patterns: dict[str, re.Pattern[str]]) -> tuple[int, list[KeptItem]]:
-    """``(rows_seen, kept)`` for the text of one GKG file."""
+    """``(rows_seen, kept)`` for the text of one GKG file.
+
+    Rows end in ``\\n`` only. ``str.splitlines`` would also cut at U+2028, U+0085 and other separators that
+    can sit inside a page title, and the row would be lost as two short ones.
+    """
     seen = 0
     kept: list[KeptItem] = []
-    for line in text.splitlines():
+    for line in text.split("\n"):
+        line = line.rstrip("\r")
+        if not line:
+            continue
         seen += 1
         row = parse_row(line.split("\t"))
         if row is None:
@@ -273,9 +280,14 @@ def since_file_names(since: datetime, newest: datetime) -> list[str]:
 
 
 def read_zip_text(data: bytes) -> str:
-    """Text of the one member of a GKG zip, decoded in memory (nothing is extracted to disk)."""
+    """Text of the one member of a GKG zip, decoded in memory (nothing is extracted to disk).
+
+    Raises ``zipfile.BadZipFile`` for a corrupt zip and ``ValueError`` for an empty or oversized one.
+    """
     with zipfile.ZipFile(io.BytesIO(data)) as zf:
-        member = next(i for i in zf.infolist() if not i.is_dir())
+        member = next((i for i in zf.infolist() if not i.is_dir()), None)
+        if member is None:
+            raise ValueError("empty zip")
         if member.file_size > 200 * 1024 * 1024:
             raise ValueError(f"{member.filename}: unexpectedly large")
         return zf.read(member).decode("utf-8", errors="replace")
@@ -308,16 +320,28 @@ def item_rows(kept: list[KeptItem], file_name: str) -> tuple[list[tuple[Any, ...
     return list(items.values()), list(link_rows.values())
 
 
+def stop_if_blocked(resp: Any, what: str) -> None:
+    """A 403 or 429 means stop: raise, never retry around it."""
+    if resp.status_code in (403, 429):
+        raise RuntimeError(f"GDELT answered HTTP {resp.status_code} for {what}; stopping, not retrying")
+
+
 def fetch_file(fetcher: Any, name: str) -> bytes | None:
     """The zip bytes, or None when GDELT has no such file (404). 403 and 429 stop the run."""
     resp = fetcher.get(BASE_URL + name)
     if resp.status_code == 404:
         logger.warning("{} not published; skipping", name)
         return None
-    if resp.status_code in (403, 429):
-        raise RuntimeError(f"GDELT answered HTTP {resp.status_code} for {name}; stopping, not retrying")
+    stop_if_blocked(resp, name)
     resp.raise_for_status()
     return resp.content
+
+
+def limit_files(names: list[str], max_files: int, *, from_start: bool) -> list[str]:
+    """At most ``max_files`` names (0 = all): the oldest for a ``--since`` run, the newest for ``--last``."""
+    if max_files <= 0:
+        return names
+    return names[:max_files] if from_start else names[-max_files:]
 
 
 def run(
@@ -333,7 +357,7 @@ def run(
     if not dry_run:
         store.create_tables(conn)
         done = store.processed_files(conn)
-    totals = {"files": 0, "rows_seen": 0, "rows_kept": 0, "skipped": 0}
+    totals = {"files": 0, "rows_seen": 0, "rows_kept": 0, "skipped": 0, "unreadable": 0}
     for name in names:
         if name in done:
             logger.info("{} already landed; skipping", name)
@@ -342,7 +366,14 @@ def run(
         data = fetch_file(fetcher, name)
         if data is None:
             continue
-        seen, kept = parse_text(read_zip_text(data), patterns)
+        try:
+            text = read_zip_text(data)
+        except (zipfile.BadZipFile, ValueError) as exc:
+            # not recorded in the file log, so a later run reads it again
+            logger.warning("{} unreadable ({}); skipping", name, exc)
+            totals["unreadable"] += 1
+            continue
+        seen, kept = parse_text(text, patterns)
         if not dry_run:
             items, link_rows = item_rows(kept, name)
             store.upsert_items(conn, items)
@@ -353,8 +384,8 @@ def run(
         totals["rows_seen"] += seen
         totals["rows_kept"] += len(kept)
         logger.info("{}: {:,} rows seen, {:,} kept", name, seen, len(kept))
-    logger.success("{:,} files read ({} skipped): {:,} rows seen, {:,} kept{}", totals["files"],
-                   totals["skipped"], totals["rows_seen"], totals["rows_kept"],
+    logger.success("{:,} files read ({} skipped, {} unreadable): {:,} rows seen, {:,} kept{}", totals["files"],
+                   totals["skipped"], totals["unreadable"], totals["rows_seen"], totals["rows_kept"],
                    " (dry run, nothing written)" if dry_run else "")
     return totals
 
@@ -386,10 +417,12 @@ def main(argv: list[str] | None = None) -> int:
     patterns = keyword_regex(load_topics(Path(args.topics_seed) if args.topics_seed else None))
     client = httpx.Client(timeout=60.0, follow_redirects=True, headers={"User-Agent": USER_AGENT})
     fetcher = PoliteFetcher(min_interval=args.min_interval, client=client)
-    newest = newest_from_lastupdate(fetcher.get(LASTUPDATE_URL).text)
+    listing = fetcher.get(LASTUPDATE_URL)
+    stop_if_blocked(listing, "lastupdate.txt")
+    listing.raise_for_status()
+    newest = newest_from_lastupdate(listing.text)
     names = last_file_names(newest, args.last) if args.last else since_file_names(since, newest)  # type: ignore[arg-type]
-    if args.max_files:
-        names = names[: args.max_files] if since else names[-args.max_files:]
+    names = limit_files(names, args.max_files, from_start=since is not None)
     logger.info("{} file(s) from {} to {}", len(names), names[0] if names else "-", names[-1] if names else "-")
 
     conn = None if args.dry_run else store.connect(args.dsn or None)

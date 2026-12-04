@@ -72,7 +72,7 @@ UPSERT_ITEM_SQL = f"""
     VALUES %s
     ON CONFLICT (news_item_id) DO UPDATE SET
         last_seen_at = now(),
-        title        = EXCLUDED.title,
+        title        = COALESCE(EXCLUDED.title, {ITEM_TABLE}.title),
         snippet      = COALESCE(EXCLUDED.snippet, {ITEM_TABLE}.snippet),
         published_at = COALESCE({ITEM_TABLE}.published_at, EXCLUDED.published_at),
         raw          = EXCLUDED.raw

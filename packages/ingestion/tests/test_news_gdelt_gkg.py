@@ -189,3 +189,124 @@ def test_item_rows_and_links(patterns):
     assert len(items) == len({i[0] for i in items})
     assert all(i[1] == "gdelt_gkg" and i[2] == "article" and i[8] is None for i in items)
     assert {r[4] for r in link_rows} <= set(__import__("ingestion.news.links", fromlist=["x"]).LINK_KINDS)
+
+
+# --- found in review of #1680 ----------------------------------------------------------------------------------------
+
+def _zip(text: str | None) -> bytes:
+    """A zip holding ``text`` as its one member, or no member at all for None."""
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        if text is not None:
+            zf.writestr("x.gkg.csv", text)
+    return buf.getvalue()
+
+
+class _StatusResp:
+    def __init__(self, status_code, content=b""):
+        self.status_code, self.content = status_code, content
+
+    def raise_for_status(self):
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+class _MapFetcher:
+    """Answers each file name from a dict and records what was asked."""
+
+    def __init__(self, by_name):
+        self.by_name, self.asked = by_name, []
+
+    def get(self, url):
+        name = url.rsplit("/", 1)[-1]
+        self.asked.append(name)
+        return self.by_name[name]
+
+
+def test_title_with_a_unicode_line_separator_stays_one_row(patterns):
+    title = "Council debates a new data center second line\x85third"
+    line = "\t".join(_cells(C26=f"<PAGE_TITLE>{title}</PAGE_TITLE>"))
+    seen, kept = g.parse_text(line + "\r\n\n", patterns)  # CRLF row end and a blank last line
+    assert seen == 1 and len(kept) == 1
+    assert kept[0].row.title == "Council debates a new data center second line third"
+
+
+def test_fetch_file_statuses():
+    f = _MapFetcher({"a": _StatusResp(404), "b": _StatusResp(403), "c": _StatusResp(429), "d": _StatusResp(200, b"z")})
+    assert g.fetch_file(f, "a") is None
+    for name in ("b", "c"):
+        with pytest.raises(RuntimeError, match="stopping, not retrying"):
+            g.fetch_file(f, name)
+    assert g.fetch_file(f, "d") == b"z"
+    with pytest.raises(RuntimeError, match="lastupdate.txt"):
+        g.stop_if_blocked(_StatusResp(429), "lastupdate.txt")
+    g.stop_if_blocked(_StatusResp(200), "lastupdate.txt")
+
+
+def test_run_continues_past_an_unreadable_zip(patterns):
+    f = _MapFetcher({
+        "bad.zip": _StatusResp(200, b"not a zip"),
+        "empty.zip": _StatusResp(200, _zip(None)),
+        "good.zip": _StatusResp(200, _zip(FIXTURE.read_text(encoding="utf-8"))),
+    })
+    totals = g.run(["bad.zip", "empty.zip", "good.zip"], fetcher=f, patterns=patterns, dry_run=True)
+    assert totals["unreadable"] == 2 and totals["files"] == 1 and totals["rows_seen"] == 8
+
+
+def test_run_skips_landed_files_and_commits_after_the_file_log(monkeypatch, patterns):
+    calls = []
+
+    class Conn:
+        def commit(self):
+            calls.append(("commit",))
+
+    monkeypatch.setattr(g.store, "create_tables", lambda conn: calls.append(("create",)))
+    monkeypatch.setattr(g.store, "processed_files", lambda conn: {"old.zip"})
+    monkeypatch.setattr(g.store, "upsert_items", lambda conn, rows: calls.append(("items", len(rows))))
+    monkeypatch.setattr(g.store, "upsert_links", lambda conn, rows: calls.append(("links", len(list(rows)))))
+    monkeypatch.setattr(g.store, "record_file", lambda conn, name, seen, kept: calls.append(("file", name, seen)))
+    f = _MapFetcher({"new.zip": _StatusResp(200, _zip(FIXTURE.read_text(encoding="utf-8")))})
+    totals = g.run(["old.zip", "new.zip"], fetcher=f, patterns=patterns, conn=Conn())
+    assert f.asked == ["new.zip"]  # the landed file is not fetched again
+    assert totals["skipped"] == 1 and totals["files"] == 1
+    assert [c[0] for c in calls] == ["create", "items", "links", "file", "commit"]
+    assert calls[3] == ("file", "new.zip", 8)
+
+
+def test_an_unreadable_file_is_not_logged_as_landed(monkeypatch, patterns):
+    logged = []
+
+    class Conn:
+        def commit(self):
+            pass
+
+    monkeypatch.setattr(g.store, "create_tables", lambda conn: None)
+    monkeypatch.setattr(g.store, "processed_files", lambda conn: set())
+    monkeypatch.setattr(g.store, "record_file", lambda conn, name, seen, kept: logged.append(name))
+    g.run(["bad.zip"], fetcher=_MapFetcher({"bad.zip": _StatusResp(200, b"not a zip")}), patterns=patterns, conn=Conn())
+    assert logged == []  # so a later run reads it again
+
+
+def test_limit_files():
+    names = ["a", "b", "c", "d"]
+    assert g.limit_files(names, 0, from_start=True) == names
+    assert g.limit_files(names, 2, from_start=True) == ["a", "b"]  # --since resumes from the oldest
+    assert g.limit_files(names, 2, from_start=False) == ["c", "d"]  # --last keeps the newest
+
+
+def test_since_with_seconds_rounds_up_to_the_next_file():
+    newest = datetime(2026, 12, 4, 2, 45, tzinfo=UTC)
+    since = datetime(2026, 12, 4, 2, 30, 30, tzinfo=UTC)
+    assert g.since_file_names(since, newest) == ["20261204024500.gkg.csv.zip"]
+
+
+def test_vanity_two_letter_hosts_are_not_foreign():
+    assert not g.foreign_host("https://news.la/story") and not g.foreign_host("https://kxyz.fm/story")
+    assert g.foreign_host("https://example.de/story")
+
+
+def test_upsert_keeps_a_stored_title_when_the_new_row_has_none():
+    assert "COALESCE(EXCLUDED.title, bronze.bronze_news_item.title)" in g.store.UPSERT_ITEM_SQL
