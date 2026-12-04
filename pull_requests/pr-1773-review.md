@@ -22,8 +22,8 @@ a moment while the facts loaded. All three are fixed on the branch.
 
 - Files changed: 9 (+82 / -5) when reviewed, 10 (+101 / -5) with the review fixes, plus this review file
 - Areas touched: web_app, web_docs
-- Commits (apart from merges and the bot's review file): b32c8f03 (the change), 32bd2d28 (the design page), then the
-  review's fixes
+- Commits (apart from merges and the bot's review file): b32c8f03 (the change), 32bd2d28 (a design page row, taken out
+  again when `main` was merged in), then the review's fixes
 - Range reviewed by the subagent: `origin/main`..32bd2d28. The last commit was checked by the coordinator.
 
 ## CI Status
@@ -97,7 +97,7 @@ None.
 | Conventional Commits | Yes | `fix(home): ...` with the co-author trailer |
 | No fabricated data | Yes | One served figure, stated once |
 | Scope label matches filter | Yes | The figure is fetched for the scope the title names |
-| Docs | Yes | `guides/data-stories.md` names the source for the nation and a state; the design page; corrected in review |
+| Docs | Yes | `guides/data-stories.md` names the source for the nation and a state, corrected in review; the design page's row goes in with the other December 4 fixes, in one docs change, so the open pull requests don't each edit the same line |
 | Tests | Yes | Written first; rewritten first for the review's change and watched failing (4 of 6) |
 | Python, dbt, naming, keys, years, match evidence, telemetry | n/a | Front end and docs only |
 
