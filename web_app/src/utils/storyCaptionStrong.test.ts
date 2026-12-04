@@ -121,3 +121,21 @@ describe('strongVerbNote (#1711)', () => {
     for (const [k, c] of Object.entries(CAPTION_COPY)) expect(Boolean(c.loves), k).toBe(Boolean(c.hates))
   })
 })
+
+// Review of #1713: the lower tier (5 to 49 meetings nationally) dropped "hates" but kept "loves", so the country could
+// read "loves" on 20 meetings, under the national floor of 50.
+describe('the national floor of 50 holds for both strong verbs (#1711)', () => {
+  it('never says "loves" nationally under 50 meetings where the public spoke, however lopsided', () => {
+    const t = title('data-centers', facts({ against: 3, for: 14, split: 3, silent: 100 }), nat)
+    expect(t).not.toMatch(/loves/)
+    expect(t).not.toMatch(/hates/)
+  })
+  it('never says "hates" nationally under 50 meetings where the public spoke', () => {
+    const t = title('data-centers', facts({ against: 40, for: 2, split: 3, silent: 100 }), nat)
+    expect(t).not.toMatch(/hates/)
+    expect(t).toMatch(/mostly opposes/)
+  })
+  it('says "loves" nationally from 50 meetings with 70% for', () => {
+    expect(title('data-centers', facts({ against: 5, for: 40, split: 5, silent: 100 }), nat)).toMatch(/loves/)
+  })
+})

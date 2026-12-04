@@ -405,7 +405,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
     const lower = Math.min(LEAN_MIN_MEETINGS, HATES_MIN_MEETINGS[level])
     const v2 = v.kind === 'too_few' ? positionVerdict(own, lower) : null
     if (v2 && v2.kind !== 'too_few') {
-      const plain: CaptionCopy = { ...copy, hates: undefined }
+      const plain: CaptionCopy = { ...copy, hates: undefined, loves: undefined }
       lowerTier = {
         kind: 'position',
         template: positionTemplate(plain, words, v2, null),
