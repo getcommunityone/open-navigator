@@ -72,7 +72,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
 | In Safari's engine the square charts collapse into solid blocks on a phone | Found while checking #1700 | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | Built |
 | The Over time map is about 120px tall on a phone, and a site is a 2 to 4px dot | Found while checking #1699 | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | Open |
-| A chart keeps re-fitting for some seconds after its screen opens on a phone | Found while checking #1700 | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | Open |
+| A chart keeps re-fitting for some seconds after its screen opens on a phone | Found while checking #1700 | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | Built |
 | No keyboard path to a site's record on the national Over time map | Found in the review of #1699 | [#1726](https://github.com/getcommunityone/open-navigator/issues/1726) | Open |
 | Competing Back and Next controls; a screen's name printed twice; the pinned left column clips | 3, 5 | [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) | Open |
 
@@ -271,6 +271,7 @@ As of December 4, 2026.
 | One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
 | A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | [#1736](https://github.com/getcommunityone/open-navigator/pull/1736) |
 | The map's hover card shows the state's counts beside the quote | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | [#1739](https://github.com/getcommunityone/open-navigator/pull/1739) |
+| On a phone a chart is painted once, in its final place; the screen a link names is in view from the first frame; no ResizeObserver notice in Safari's engine | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | [#1740](https://github.com/getcommunityone/open-navigator/pull/1740), [#1758](https://github.com/getcommunityone/open-navigator/pull/1758) |
 
 ### Left, in order
 
