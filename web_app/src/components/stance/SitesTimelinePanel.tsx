@@ -1,10 +1,11 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
-import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useScreenActive } from './ActiveScreen'
 import { useQuery } from '@tanstack/react-query'
 import type { SitesTimelineResponse, TimelineSite } from '../../api/sitesTimeline'
 import { STATES_ALBERS_TOPO, NATIONAL_BBOX, albersPoint, bboxOf, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { featPath } from '../home/StoryStatesMap'
+import { pickCardCorner } from './countyCardCorner'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { SITE_STATUS_COLORS } from '../../utils/screenBoxes'
@@ -19,6 +20,9 @@ import {
   restYear as restYearOf,
   operatingText,
   sitesInYear,
+  sitesNear,
+  sourceHost,
+  sourceLinkText,
   stripColumns,
   timelineDisplay,
   timelineYears,
@@ -44,7 +48,12 @@ interface Props {
   /** The screen's index: the panel plays when that screen is the one in view. */
   screenIndex?: number
   reduced: boolean
+  /** Opens with this site's record showing (a test seam; the app never passes it). */
+  initialPicked?: TimelineSite | null
 }
+
+/** A tap counts every site whose centre is within this many screen pixels (a 24px target, #1699). */
+const HIT_RADIUS_PX = 12
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
@@ -55,9 +64,9 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * latest real year; Play runs from there, or from the first year at the end, to the last projected one; step-through only
  * under reduced motion), a legend that sums to the mapped sites
  * in the frame plus a "not mapped" line, a stacked strip of the API's per-year totals (undated sites as an outlined block,
- * never as growth), and a card for the site tapped. 1–5 sites are listed instead (utils/displayFit, the shared rule).
+ * never as growth), and a record for the site tapped (a tap on several sites asks which). 1–5 sites are listed instead (utils/displayFit, the shared rule).
  */
-export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active: activeProp, screenIndex, reduced }: Props) {
+export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active: activeProp, screenIndex, reduced, initialPicked }: Props) {
   const active = useScreenActive(screenIndex ?? -1, activeProp ?? false)
   const years = useMemo(() => timelineYears(res), [res])
   const current = Number.parseInt(res?.current_year ?? '', 10)
@@ -69,14 +78,31 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   const [playing, setPlaying] = useState(false)
   /** True once the reader has moved the year (Play, a step, the slider, a strip column): dots animate only after that. */
   const [moved, setMoved] = useState(false)
-  const [picked, setPicked] = useState<TimelineSite | null>(null)
+  const [picked, setPicked] = useState<TimelineSite | null>(initialPicked ?? null)
+  /** A tap that landed on several sites: the list to choose from (#1699). */
+  const [choices, setChoices] = useState<TimelineSite[] | null>(null)
+  /** Where the record's point is, in SVG units, so the overlay sits in the corner farthest from it. */
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
+  const openerId = useRef<string | null>(null)
+  const mapRef = useRef<HTMLDivElement>(null)
+  const overlayHead = useRef<HTMLElement>(null)
   // New data (another place, a refetch) puts the timeline back at rest: the resting year, stopped, nothing animating.
   useEffect(() => {
     setYear(restYear)
     setPlaying(false)
     setMoved(false)
     setPicked(null)
+    setChoices(null)
   }, [restYear, res])
+  // A new year, or playing, closes the record and the chooser: the picked site may not be drawn in that year.
+  useEffect(() => {
+    setPicked(null)
+    setChoices(null)
+  }, [year, playing])
+  // The record or chooser takes focus when it opens.
+  useEffect(() => {
+    if (picked || choices) overlayHead.current?.focus()
+  }, [picked, choices])
 
   // Never starts by itself (#1698): the reader presses Play. Leaving the screen stops it and puts it back at rest, so
   // coming back opens on the resting year again.
@@ -138,6 +164,51 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     return frameLegend(inYear, (s) => ids.has(s.data_center_site_id))
   }, [inYear, placed])
   const columns = useMemo(() => stripColumns(res), [res])
+
+  const openSite = (site: TimelineSite, from: string | null) => {
+    const at = placed.find((p) => p.site.data_center_site_id === site.data_center_site_id)
+    setAnchor(at ? { x: at.x, y: at.y } : null)
+    openerId.current = from ?? site.data_center_site_id
+    setChoices(null)
+    setPicked(site)
+  }
+  /** Close the record or chooser; focus goes back to the dot that opened it when that dot is still drawn. */
+  const closeOverlay = () => {
+    setPicked(null)
+    setChoices(null)
+    const id = openerId.current
+    if (id) {
+      const dot = [...(mapRef.current?.querySelectorAll<SVGElement>('[data-site-id]') ?? [])].find((el) => el.getAttribute('data-site-id') === id && el.getAttribute('role') === 'button')
+      dot?.focus()
+    }
+  }
+  /**
+   * A tap or click anywhere on the map: every site within 12 screen px of the pointer; one opens, several ask which
+   * (#1699). It listens on the whole map, not on the dots: a dot is about 3px on a phone and some are outlines only, so a
+   * finger rarely lands on one. A tap with no site in reach closes an open record.
+   */
+  const onMapClick = (e: MouseEvent<SVGSVGElement>) => {
+    const svg = e.currentTarget
+    const m = svg.getScreenCTM()
+    const targetId = (e.target as Element).closest?.('[data-site-id]')?.getAttribute('data-site-id') ?? null
+    let near: typeof atYear = []
+    let at: { x: number; y: number } | null = null
+    if (m) {
+      const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse())
+      at = { x: pt.x, y: pt.y }
+      near = sitesNear(atYear, pt.x, pt.y, HIT_RADIUS_PX, Math.hypot(m.a, m.b))
+    }
+    if (!near.length && targetId) near = atYear.filter((d) => d.site.data_center_site_id === targetId)
+    if (!near.length) {
+      if (picked || choices) closeOverlay()
+      return
+    }
+    if (near.length === 1) return openSite(near[0]!.site, near[0]!.site.data_center_site_id)
+    openerId.current = near[0]!.site.data_center_site_id
+    setAnchor(at)
+    setPicked(null)
+    setChoices(near.map((d) => d.site))
+  }
 
   const display = timelineDisplay(res)
   const note = undatedCaption(res, year)
@@ -214,9 +285,9 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
           controls stay in view with the map (#1698). */}
       <figure className="dc-tl-stage" aria-label={`Data center sites by year, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`}>
       <ChartFrame title={mapTitle} caption={`Mapped data center sites on record by ${year}, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`} legend={keyItems}>
-      <div className="dc-tl-map">
+      <div className="dc-tl-map" ref={mapRef}>
         {geo ? (
-          <svg viewBox={geo.vb.join(' ')} role="img" aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
+          <svg viewBox={geo.vb.join(' ')} role="img" onClick={onMapClick} aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
             {/* The year on the map itself, so the map and its year are one block. */}
             <text className="dc-tl-year" x={geo.vb[0] + geo.vb[2] * 0.98} y={geo.vb[1] + geo.vb[2] * 0.1} textAnchor="end" fontSize={geo.vb[2] * 0.1} aria-hidden="true">
               {year}
@@ -235,7 +306,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
               {atYear.map((d) => {
                 const proposed = d.phase === 'planned'
                 const isPicked = picked?.data_center_site_id === d.site.data_center_site_id
-                const pick = () => setPicked(d.site)
+                const pick = () => openSite(d.site, d.site.data_center_site_id)
                 const onKey = (e: KeyboardEvent) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
@@ -257,7 +328,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                       stroke={PHASE_COLOR[d.phase]}
                       strokeWidth={r * 0.32}
                       strokeDasharray={proposed ? `${r * 0.5} ${r * 0.35}` : undefined}
-                      onClick={pick}
+                      data-site-id={d.site.data_center_site_id}
                       tabIndex={stateCode ? 0 : -1}
                       role="button"
                       aria-label={`${d.site.site_name}: ${PHASE_LABEL[d.phase]}, start date not on record`}
@@ -276,7 +347,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                     stroke={PHASE_COLOR[d.phase]}
                     strokeWidth={proposed ? r * 0.55 : r * 0.25}
                     strokeDasharray={proposed ? `${r * 0.7} ${r * 0.45}` : undefined}
-                    onClick={pick}
+                    data-site-id={d.site.data_center_site_id}
                     tabIndex={stateCode ? 0 : -1}
                     role="button"
                     aria-label={`${d.site.site_name}: ${PHASE_LABEL[d.phase]}`}
@@ -291,6 +362,72 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         ) : (
           <div className="dc-tl-map-skeleton" aria-label="Loading the map" />
         )}
+        {(picked || choices) && (() => {
+          const fx = geo && anchor ? (anchor.x - geo.vb[0]) / geo.vb[2] : 0.5
+          const fy = geo && anchor ? (anchor.y - geo.vb[1]) / geo.vb[3] : 0.5
+          const corner = pickCardCorner(fx, fy)
+          const href = picked?.source_url ?? null
+          const linkText = sourceLinkText(href)
+          return (
+            <div
+              className="dc-tl-card-wrap"
+              data-keeps-escape=""
+              data-h={corner.h}
+              data-v={corner.v}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape') {
+                  e.stopPropagation()
+                  closeOverlay()
+                }
+              }}
+            >
+              {picked ? (
+                <div className="dc-tl-card" role="dialog" aria-label={picked.site_name}>
+                  <button type="button" className="dc-tl-card-close" onClick={closeOverlay} aria-label="Close">
+                    ×
+                  </button>
+                  <p className="dc-tl-card-name" tabIndex={-1} ref={overlayHead as React.RefObject<HTMLParagraphElement>}>
+                    {picked.site_name}
+                  </p>
+                  <p className="dc-tl-card-meta">
+                    {[picked.operator ?? picked.owner, `Status today: ${PHASE_LABEL[(picked.status as Phase) ?? 'status_not_published']}`].filter(Boolean).join(' · ')}
+                  </p>
+                  <p className="dc-tl-card-meta">{[appearText(picked), operatingText(picked), capacityText(picked)].filter(Boolean).join(' · ')}</p>
+                  <p className="dc-tl-card-meta">
+                    Source: {picked.source_name}
+                    {href && linkText && sourceHost(href) && (
+                      <>
+                        {' · '}
+                        <a href={href} target="_blank" rel="noopener noreferrer">
+                          {linkText}
+                        </a>
+                      </>
+                    )}
+                  </p>
+                </div>
+              ) : (
+                <div className="dc-tl-card" role="dialog" aria-label={`${choices!.length} sites here`}>
+                  <button type="button" className="dc-tl-card-close" onClick={closeOverlay} aria-label="Close">
+                    ×
+                  </button>
+                  <p className="dc-tl-card-name" tabIndex={-1} ref={overlayHead as React.RefObject<HTMLParagraphElement>}>
+                    {choices!.length} sites here
+                  </p>
+                  <ul className="dc-tl-choices">
+                    {choices!.map((c) => (
+                      <li key={c.data_center_site_id}>
+                        <button type="button" className="dc-tl-choice" onClick={() => openSite(c, openerId.current)}>
+                          <span className="dc-tl-choice-name">{c.site_name}</span>
+                          <span className="dc-tl-card-meta"> · {PHASE_LABEL[(c.status as Phase) ?? 'status_not_published']}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </div>
       </ChartFrame>
       <p className="dc-tl-yearlabel" aria-hidden="true">
@@ -402,29 +539,6 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         {Number.isFinite(current) && lastYear! > current && <span className="dc-tl-axis-future">after {current}: projected</span>}
         <span>{lastYear}</span>
       </p>
-
-      {picked && (
-        <div className="dc-tl-card" role="dialog" aria-label={picked.site_name}>
-          <button type="button" className="dc-tl-card-close" onClick={() => setPicked(null)} aria-label="Close">
-            ×
-          </button>
-          <p className="dc-tl-card-name">{picked.site_name}</p>
-          <p className="dc-tl-card-meta">
-            {[picked.operator ?? picked.owner, `Status today: ${PHASE_LABEL[(picked.status as Phase) ?? 'status_not_published']}`].filter(Boolean).join(' · ')}
-          </p>
-          <p className="dc-tl-card-meta">{[appearText(picked), operatingText(picked), capacityText(picked)].filter(Boolean).join(' · ')}</p>
-          <p className="dc-tl-card-meta">
-            Source:{' '}
-            {picked.source_url ? (
-              <a href={picked.source_url} target="_blank" rel="noopener noreferrer">
-                {picked.source_name}
-              </a>
-            ) : (
-              picked.source_name
-            )}
-          </p>
-        </div>
-      )}
 
       <p className="dc-tl-note" data-undated={row?.undated ?? 0}>
         {[note, legend.notMapped > 0 ? `${fmt(legend.notMapped)} ${legend.notMapped === 1 ? 'site is' : 'sites are'} counted but not drawn (no location, or a territory off this map).` : null]

@@ -281,3 +281,33 @@ export function operatingText(site: TimelineSite): string | null {
   if (!site.operating_year) return null
   return site.operating_is_expected ? `Expected operating ${site.operating_year} (Epoch AI projection)` : `Operating since ${site.operating_year}`
 }
+
+/**
+ * The points within `radiusPx` screen pixels of (x, y), nearest first (#1699). `scale` is screen px per SVG unit, so the
+ * radius in SVG units is radiusPx / scale; (x, y) and the points are in SVG units.
+ */
+export function sitesNear<T extends { x: number; y: number }>(points: T[], x: number, y: number, radiusPx: number, scale: number): T[] {
+  if (!(scale > 0)) return []
+  const reach = radiusPx / scale
+  return points
+    .map((p) => ({ p, d: Math.hypot(p.x - x, p.y - y) }))
+    .filter((e) => e.d <= reach)
+    .sort((a, b) => a.d - b.d)
+    .map((e) => e.p)
+}
+
+/** The host of a source link without `www.`, or null when it can't be parsed. */
+export function sourceHost(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    return new URL(url).hostname.replace(/^www\./, '') || null
+  } catch {
+    return null
+  }
+}
+
+/** "Open on suedatacenters.org ↗": the link says where it leaves to; null when the URL has no usable host. */
+export function sourceLinkText(url: string | null | undefined): string | null {
+  const host = sourceHost(url)
+  return host ? `Open on ${host} ↗` : null
+}

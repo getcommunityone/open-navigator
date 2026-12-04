@@ -61,6 +61,9 @@
 .dc-tl-counts li[data-key='not-mapped'] {
   color: var(--ink-soft, #6b6f73);
 }
+.dc-tl-map {
+  position: relative;
+}
 .dc-tl-map svg {
   display: block;
   width: 100%;
@@ -276,5 +279,84 @@
     border-radius: 50%;
     border: 0;
     background: var(--ink, #121116);
+  }
+}
+
+/* #1699: the record and the chooser sit in the map's own box, in the corner farthest from the tapped point. */
+.dc-tl-card-wrap {
+  position: absolute;
+  z-index: 20;
+  width: min(calc(100% - 16px), 320px);
+  max-height: calc(100% - 16px);
+  overflow: auto;
+}
+.dc-tl-card-wrap[data-h='left'] { left: 8px; }
+.dc-tl-card-wrap[data-h='right'] { right: 8px; }
+.dc-tl-card-wrap[data-v='top'] { top: 8px; }
+.dc-tl-card-wrap[data-v='bottom'] { bottom: 8px; }
+.dc-tl-card {
+  color: var(--ink, #222);
+  box-shadow: 0 8px 24px rgba(28, 25, 23, 0.18);
+}
+/* Focus moves to the heading so a screen reader starts there. It isn't a control, so it shows no ring (the page's rule
+   for [tabindex] would draw one). */
+.dc-tl-card-wrap .dc-tl-card .dc-tl-card-name:focus,
+.dc-tl-card-wrap .dc-tl-card .dc-tl-card-name:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+.dc-tl-card a {
+  color: var(--ink, #222);
+  text-decoration: underline;
+}
+.dc-tl-choices {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+.dc-tl-choice {
+  display: block;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ink, #222);
+  cursor: pointer;
+}
+/* Only the name is the link; the status beside it is a note. */
+.dc-tl-choice-name {
+  text-decoration: underline;
+}
+@media (pointer: coarse) {
+  .dc-tl-choice,
+  .dc-tl-card-close {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+/* On a phone the fit shrinks the map (Oregon's is about 120px tall), too small to hold a record or a list of sites. The
+   record covers the whole figure there, map and controls, at reading size. Moving the year closes it. Same width as the
+   phone fit (useScreenFit). */
+@media (max-width: 767px) {
+  .dc-tl-map {
+    position: static;
+  }
+  .dc-tl-stage {
+    position: relative;
+  }
+  .dc-tl-card-wrap[data-h][data-v] {
+    top: 0;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    width: auto;
+    max-height: 100%;
+  }
+  .dc-tl-stage[data-fit-zoom] .dc-tl-card-wrap {
+    zoom: calc(1 / var(--fit-zoom, 1));
   }
 }

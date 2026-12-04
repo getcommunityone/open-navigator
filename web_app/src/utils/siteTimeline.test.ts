@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { SitesTimelineResponse, TimelineSite } from '../api/sitesTimeline'
 import {
   appearText,
+  sitesNear,
+  sourceHost,
+  sourceLinkText,
   capacityText,
   frameLegend,
   operatingText,
@@ -276,5 +279,46 @@ describe('a site never jumps backwards across the years (#1705)', () => {
     expect(at(none, REST)).toBe('under_construction')
     const counts = restingCounts(res({ sites: [odd, none], years: [{ year: '2026', total: 2 }] as never }))
     expect(counts).toEqual({ operating: 1, under_construction: 1 })
+  })
+})
+
+describe('sitesNear (#1699)', () => {
+  const pts = [
+    { id: 'a', x: 100, y: 100 },
+    { id: 'b', x: 104, y: 100 },
+    { id: 'c', x: 300, y: 300 },
+  ]
+  it('one hit when only one site is within the radius', () => {
+    expect(sitesNear(pts, 300, 301, 12, 1).map((p) => p.id)).toEqual(['c'])
+  })
+  it('several hits, nearest first', () => {
+    expect(sitesNear(pts, 103, 100, 12, 1).map((p) => p.id)).toEqual(['b', 'a'])
+  })
+  it('none when nothing is close', () => {
+    expect(sitesNear(pts, 200, 200, 12, 1)).toEqual([])
+  })
+  it('converts screen pixels to SVG units with the scale (screen px per SVG unit)', () => {
+    // At 0.5 px per unit, 12px reaches 24 units: both a and b; at 4 px per unit it reaches 3 units: only a.
+    expect(sitesNear(pts, 100, 110, 12, 0.5).map((p) => p.id)).toEqual(['a', 'b'])
+    expect(sitesNear(pts, 100, 110, 12, 4)).toEqual([])
+    expect(sitesNear(pts, 100, 102, 12, 4).map((p) => p.id)).toEqual(['a'])
+  })
+  it('finds nothing for a scale that is not positive', () => {
+    expect(sitesNear(pts, 100, 100, 12, 0)).toEqual([])
+  })
+})
+
+describe('sourceHost / sourceLinkText (#1699)', () => {
+  it('names the host of a normal URL', () => {
+    expect(sourceHost('https://epoch.ai/data/data-centers')).toBe('epoch.ai')
+    expect(sourceLinkText('https://epoch.ai/data/data-centers')).toBe('Open on epoch.ai ↗')
+  })
+  it('strips www.', () => {
+    expect(sourceHost('https://www.suedatacenters.org/x')).toBe('suedatacenters.org')
+  })
+  it('is null for a URL that cannot be parsed', () => {
+    expect(sourceHost('not a url')).toBeNull()
+    expect(sourceLinkText('not a url')).toBeNull()
+    expect(sourceLinkText(null)).toBeNull()
   })
 })
