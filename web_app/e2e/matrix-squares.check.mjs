@@ -98,6 +98,7 @@ for (const [name, profile] of PROFILES) {
 
   const m = await measure(page)
   console.log(`      ${name}: ${m.n} squares, each ${m.width}px wide, ${m.step ?? '?'}px apart`)
+  check(`${name}: the chart has squares to compare`, m.n >= 2, `${m.n} drawn: pass --link for a screen with more`)
   check(`${name}: no two squares overlap`, m.overlaps === 0, m.worst && `${m.overlaps} pairs overlap; the worst share ${m.worst.w}px of a ${m.worst.of}px square`)
   check(`${name}: every square is inside the chart`, m.outside === 0, `${m.outside} of ${m.n} are outside its box`)
 

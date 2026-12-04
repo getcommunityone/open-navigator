@@ -239,7 +239,8 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
                 // not a length, so no engine zooms it, and `transform` still transitions, so a regrouping slides the squares.
                 style={{
                   transformBox: 'fill-box',
-                  transform: `translate(${(s.x / s.size) * 100}%, ${(s.y / s.size) * 100}%)`,
+                  // A square the layout has no room for has no size: it stays at the origin, drawn as nothing.
+                  transform: s.size > 0 ? `translate(${(s.x / s.size) * 100}%, ${(s.y / s.size) * 100}%)` : undefined,
                   transitionDelay: `${fly}ms, ${fly}ms, ${wave}ms`,
                   fill: dimmed ? 'var(--neutral-data)' : g?.key === 'none' && active !== 'all' ? undefined : g?.tone ? TONE_COLOR[g.tone] : colour(gi, g?.tone, g?.key, g?.label),
                   opacity: dimmed ? 0.3 : undefined,

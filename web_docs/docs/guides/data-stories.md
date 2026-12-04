@@ -887,8 +887,9 @@ Below them, the passages are a **unit matrix**: one square per passage, regroupe
 
 **Where a square is drawn ([#1727](https://github.com/getcommunityone/open-navigator/issues/1727)).** Each square is placed
 by a percentage of its own box (`transform-box: fill-box`), never by a CSS pixel length. The phone layout shrinks a figure
-with CSS zoom, and Safari's engine applied that zoom to pixel offsets as well as to the chart's box, so on an iPhone the
-squares landed on each other: Oregon's 37 operating sites were one solid block. A percentage is not a length, so every
+with CSS zoom, and Safari's engine applied that zoom to pixel offsets as well as to the chart's box, so in that engine the
+squares landed on each other on a phone: Oregon's 37 operating sites were one solid block (measured with phone profiles
+in Playwright's WebKit build, not on an iPhone). A percentage is not a length, so every
 engine draws the same grid, and the squares still slide when the grouping changes. `web_app/e2e/matrix-squares.check.mjs`
 checks that no two squares overlap, on two phone profiles and a desktop, in Chromium, Firefox or WebKit (`--browser`). It
 is run by hand, like the other e2e checks.
