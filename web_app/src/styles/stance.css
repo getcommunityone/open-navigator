@@ -2620,6 +2620,17 @@ svg[data-hero-zoom] {
   font-size: 14px;
   color: var(--ink-2);
 }
+/* #1691: while a state's card shows, the card opens with this sentence in this place. The line stays in the document and
+   is taken out of sight, so the sentence is not printed twice. */
+.stance-map-readout.is-carded {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .stance-map-legend {
   display: flex;
   flex-wrap: wrap;

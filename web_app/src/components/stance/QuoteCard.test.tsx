@@ -208,3 +208,29 @@ describe('QuoteCard chips (#1675)', () => {
     expect(html).not.toContain('qcard-side')
   })
 })
+
+// Test-only wording: nothing here is served by the app.
+describe('QuoteCard counts line (#1691)', () => {
+  const counts = 'Testville: 7 meetings where a topic came up; 3 spoke against · 2 spoke for.'
+  it('puts the counts above the quote', () => {
+    const html = renderToStaticMarkup(<QuoteCard compact place="Testville, MO" quote="a passage" side="against" speakerName="Test P." role="Resident" counts={counts} />)
+    expect(html).toContain(counts)
+    expect(html.indexOf('qcard-counts')).toBeGreaterThan(-1)
+    expect(html.indexOf('qcard-counts')).toBeLessThan(html.indexOf('<blockquote'))
+  })
+  it('with counts and no quote draws no blockquote, chips, speaker or empty element, and keeps the children', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard compact place="" quote="" counts={counts}>
+        <a className="map-hover-open">Open</a>
+      </QuoteCard>,
+    )
+    expect(html).toContain(counts)
+    expect(html).toContain('map-hover-open')
+    for (const gone of ['<blockquote', 'qcard-chips', 'qcard-role', 'qcard-side', 'qcard-speaker', 'qcard-where', 'qcard-meeting', '<img']) expect(html).not.toContain(gone)
+    expect(html).not.toMatch(/<(p|span|div|figcaption)[^>]*><\/(p|span|div|figcaption)>/)
+  })
+  it('draws no counts element without a line or with a blank one', () => {
+    expect(renderToStaticMarkup(<QuoteCard compact place="T" quote="q" />)).not.toContain('qcard-counts')
+    expect(renderToStaticMarkup(<QuoteCard compact place="T" quote="q" counts="  " />)).not.toContain('qcard-counts')
+  })
+})

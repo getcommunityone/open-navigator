@@ -41,6 +41,7 @@ import { layoutHoverBadge } from '../../utils/mapHoverBadge'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 
 export interface StateMarker {
   state_code: string
@@ -409,11 +410,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     setActive: (code) => setHover(code ? firstBox.get(code) ?? null : null),
     initial: highlight,
     noun: 'state',
-    describe: (code) => {
-      const n = byState?.find((s) => s.state_code === code)
-      const st = lineOf(stanceBy.get(code))
-      return `${n?.state ?? STATE_CODE_TO_NAME[code] ?? code}: ${plural(n?.meetings ?? 0, 'meeting', 'meetings')}${st ? `; ${st}` : ''}.`
-    },
+    describe: (code) => countsFor(code),
     onActivate: (code) => {
       if (!isCurrentPage(href(code), location.pathname, location.search)) navigate(href(code), { state: DRILL_FROM_NATIONAL })
     },
@@ -465,13 +462,24 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const shownFeat = shownCode ? grid.feats.find((f) => STATE_FIPS_TO_CODE[f.id] === shownCode) : undefined
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
-  const shownStance = shownCode ? lineOf(stanceBy.get(shownCode)) : null
   // The card's state is the page the reader is on: no button to it, and the caption says so.
   const shownIsHere = shownCode ? isCurrentPage(href(shownCode), location.pathname, location.search) : false
   // The words for a state with meetings and no reading: the topic's "No AI reading yet" (#1200; guns: "No reading yet", #1237).
   const noReading = words ? words.unread.charAt(0).toLowerCase() + words.unread.slice(1) : 'not read yet'
+  // One wording for the line under the map, the keyboard's announcement and the hover card (#1691).
+  const countsOf = (code: string) => ({
+    name: stateName(code),
+    meetings: meetings.get(code) ?? 0,
+    subject,
+    sides: lineOf(stanceBy.get(code)),
+    missing: hasStance ? (byMeetings ? noReading : 'no stance on record') : null,
+    lean: hasStance ? leanLine(stanceBy.get(code)) : null,
+  })
+  const countsFor = (code: string) => stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
-  const shownLean = shownCode && hasStance ? leanLine(stanceBy.get(shownCode)) : null
+  const shownCounts = shownCode ? countsFor(shownCode) : null
+  // The card's own line: nothing when the state has no counted meeting, even if it has a quote.
+  const cardCounts = shownCode ? cardCountsLine(countsOf(shownCode)) : null
   const size = grid.step * 0.8
   const pad = grid.zoomed ? grid.step * 2 : 4
   const [fx0, fy0, fx1, fy1] = grid.zoomed ? grid.frame : [0, 0, W, H]
@@ -502,39 +510,47 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
 
   // The desktop hover card (#1277): never over the map. On the home page it fills the slot in the text column under Start
   // (`cardSlot`); elsewhere it sits under the legend. One recording at a time; none on a phone.
+  // A state with meetings and no quote still gets a card: its counts and the way in, no empty quote or chips (#1691).
+  const showCard = !touch && shown && shownCode && (quote || shownMeetings > 0)
+  const opener = shownCode ? (
+    shownIsHere ? (
+      <p className="map-hover-here">You’re reading the {stateName(shownCode)} story</p>
+    ) : (
+      // A real link, the same target as a click on the state (#1277).
+      <Link to={href(shownCode)} state={DRILL_FROM_NATIONAL} className="map-hover-open">
+        {keyNav.keyed ? `Press Enter to open the ${stateName(shownCode)} story` : `Click ${stateName(shownCode)} to open its story`} <span aria-hidden="true">→</span>
+      </Link>
+    )
+  ) : null
   const card =
-    shown && shownCode && quote ? (
-      <QuoteCard
-        className="map-hover-card"
-        compact
-        inlineVideo={inlineVideo}
-        place={quote.place}
-        date={quote.date}
-        quote={excerptAroundMark(quote.text)}
-        side={quote.side}
-        speakerName={quote.speakerName}
-        role={quote.role}
-        item={quote.item}
-        meeting={quote.meeting}
-        stanceNote={quote.stanceNote ?? null}
-        relatedBills={quote.relatedBills ?? null}
-        videoId={resolveVideoId(quote.videoId, quote.url)}
-        startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
-        url={quote.url}
-      >
-        {shownIsHere ? (
-          <p className="map-hover-here">You’re reading the {stateName(shownCode)} story</p>
-        ) : (
-          // A real link, the same target as a click on the state (#1277).
-          <Link
-            to={href(shownCode)}
-            state={DRILL_FROM_NATIONAL}
-            className="map-hover-open"
-          >
-            {keyNav.keyed ? `Press Enter to open the ${stateName(shownCode)} story` : `Click ${stateName(shownCode)} to open its story`} <span aria-hidden="true">→</span>
-          </Link>
-        )}
-      </QuoteCard>
+    showCard && shownCode ? (
+      quote ? (
+        <QuoteCard
+          className="map-hover-card"
+          compact
+          counts={cardCounts}
+          inlineVideo={inlineVideo}
+          place={quote.place}
+          date={quote.date}
+          quote={excerptAroundMark(quote.text)}
+          side={quote.side}
+          speakerName={quote.speakerName}
+          role={quote.role}
+          item={quote.item}
+          meeting={quote.meeting}
+          stanceNote={quote.stanceNote ?? null}
+          relatedBills={quote.relatedBills ?? null}
+          videoId={resolveVideoId(quote.videoId, quote.url)}
+          startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
+          url={quote.url}
+        >
+          {opener}
+        </QuoteCard>
+      ) : (
+        <QuoteCard className="map-hover-card" compact counts={cardCounts} place="" quote="">
+          {opener}
+        </QuoteCard>
+      )
     ) : null
   const cardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
@@ -733,7 +749,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
       <p className="mt-1 min-h-[2.1rem] text-xs leading-snug text-stone-600" aria-live="off">
         {shown && shownCode ? (
           <>
-            {`${stateName(shownCode)}: ${plural(shownMeetings, 'meeting', 'meetings')} where ${subject} came up${shownStance ? `; ${shownStance}` : hasStance ? (byMeetings ? `; ${noReading}` : '; no stance on record') : ''}.${shownLean ? ` ${shownLean}` : ''} `}
+            {`${shownCounts} `}
             {shownIsHere ? (
               'You’re reading its story.'
             ) : touch ? (
