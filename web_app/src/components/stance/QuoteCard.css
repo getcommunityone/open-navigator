@@ -358,6 +358,18 @@ div.qcard-media {
 .qcard--compact .qcard-quote {
   -webkit-line-clamp: 2;
 }
+/* The place's numbers above the quote (#1691): plain text, clamped so a long line cannot grow the card. */
+.qcard-counts {
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.35;
+  font-weight: 600;
+  color: #292524;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
 .map-hover-open {
   display: inline-flex;
   align-items: center;

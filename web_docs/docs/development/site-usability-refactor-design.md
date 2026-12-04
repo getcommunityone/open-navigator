@@ -50,7 +50,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | Finding | Reviews | Issue | State |
 |---|---|---|---|
 | On a phone the home map is under the fold and its boxes are about 3px | 1, 2, 5 | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | Open |
-| A state's counts aren't in the hover card; no counts on the map | 1, 2 | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | Open |
+| A state's counts aren't in the hover card; no counts on the map | 1, 2 | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | Built (the hover card; "counts on the map itself" is not drawn) |
 | No next step when nothing is scheduled; low-data states dead-end | 1, 2 | [#1692](https://github.com/getcommunityone/open-navigator/issues/1692) | Open |
 | Missing coverage looks like no activity | 2, 5 | [#1693](https://github.com/getcommunityone/open-navigator/issues/1693) | Open |
 | Every screen loads at once; each part shows its own failure; the headline changes while loading | 3, 5 | [#1694](https://github.com/getcommunityone/open-navigator/issues/1694) | Open |
@@ -269,11 +269,11 @@ As of December 4, 2026.
 | The square charts draw one square per place in Safari's engine on a phone | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | [#1728](https://github.com/getcommunityone/open-navigator/pull/1728) |
 | A site's square opens its record in the page, and a link out says where it goes | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) (all but the owner's decision) | [#1729](https://github.com/getcommunityone/open-navigator/pull/1729) |
 | One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
+| The map's hover card shows the state's counts above the quote, in the line's own words, and a state with meetings and no quote still gets a card | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | this pull request |
 
 ### Left, in order
 
-1. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
-   state's counts in the hover card.
+1. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708)): a loading state, the key in view, and national numbers set apart.
 2. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1731](https://github.com/getcommunityone/open-navigator/issues/1731), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; a chart at rest
    within two seconds of its screen opening; an Over time map large enough to read.
 3. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
