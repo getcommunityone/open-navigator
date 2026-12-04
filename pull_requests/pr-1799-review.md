@@ -5,7 +5,7 @@ title: "docs(llm): adopt Jev topic-positions design v4"
 author: jcbowyer
 reviewed_at: 2026-12-04
 reviewer: github-actions
-head_sha: b97e6a7a67e8ca5a7af18b0e1bad90e5dee80b1d
+head_sha: c09a70e9aed86d235fdc5201f431f395cb92655d
 verdict: approve
 ---
 
@@ -18,12 +18,13 @@ Automated review (#648) for PR #1799 on `docs/1789-jev-topic-positions-design`. 
 
 ## Scope of Change
 
+- `pull_requests/pr-1799-review.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 - `web_docs/docs/development/topic-meeting-lean.md`
 
 ## CI Status
 
-See the PR checks on `b97e6a7a67e8`.
+See the PR checks on `c09a70e9aed8`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
