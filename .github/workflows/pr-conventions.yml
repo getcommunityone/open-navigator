@@ -59,7 +59,10 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
-          token: ${{ secrets.GITHUB_TOKEN }}
+          # REVIEW_BOT_TOKEN (fine-grained PAT, contents:write, this repo only) makes the review-file
+          # push start the required checks on the new head. A push made with GITHUB_TOKEN starts no
+          # workflows, so the checks sat waiting until someone re-ran them (#1652).
+          token: ${{ secrets.REVIEW_BOT_TOKEN || secrets.GITHUB_TOKEN }}
 
       - uses: actions/setup-python@v5
         if: steps.guard.outputs.skip != 'true'

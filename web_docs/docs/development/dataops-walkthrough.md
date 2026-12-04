@@ -185,6 +185,10 @@ positions (a person at an org), not people, and is now labelled that way.
 - **One review rubric:** every PR gets a written review against [`.claude/review-rubric.md`](https://github.com/getcommunityone/open-navigator/blob/main/.claude/review-rubric.md),
   saved as `pull_requests/pr-<n>-review.md`. It covers secrets, fabricated data, personal data and destructive
   data changes, and each finding is verified against the code before it's kept.
+  The `PR conventions` workflow writes the file and commits it to the PR branch using the `REVIEW_BOT_TOKEN` secret,
+  a fine-grained token limited to this repo's contents. Pushing with that token, not the built-in workflow token,
+  means the required checks start on the review commit without anyone re-running them
+  ([#1652](https://github.com/getcommunityone/open-navigator/issues/1652)).
 - **Specialists:** scoped work goes to data/dbt, API, frontend or Python-package specialist agents
   ([`.claude/agents/`](https://github.com/getcommunityone/open-navigator/tree/main/.claude/agents)), each with the repo's rules built in.
 - **Decisions written down:** choices and their reasons live under `web_docs/docs/development/`, for example
