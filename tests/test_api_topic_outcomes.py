@@ -242,3 +242,16 @@ def test_live_counts_match_marts(monkeypatch, topic: str, state: str | None) -> 
     assert s["linked_bills"]["count"] == links
     assert s["actions"]["count"] == acted
     assert all("<mark>" in (e["detail"] or "") for e in s["linked_bills"]["examples"])
+
+
+def test_public_examples_read_the_shared_reading_with_three_placeholders() -> None:
+    """Review of #1718: the public step's examples query had no test of its own. It must read the same reading the
+    counts do, label an example by its stance, and bind exactly the three arguments the route passes."""
+    import re
+
+    for dc in (True, False):
+        sql = to._examples_sql(dc, "stance", tuple(to.STANCE), public=True)
+        assert to.PUBLIC_STANCE_SQL in sql
+        assert "top.stance AS label" in sql
+        assert ("data_center_meeting_lean" in sql) is dc
+        assert set(re.findall(r"\$(\d+)", sql)) == {"1", "2", "3"}
