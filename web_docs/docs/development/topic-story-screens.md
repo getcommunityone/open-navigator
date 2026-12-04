@@ -51,3 +51,10 @@ pieces for the Data Center Story; when both are in, the two should share one Clo
 `hooks/useSwipeNav.ts` turns a quick sideways flick (at least 50px, 1.5 times its vertical travel, under 800ms) into
 Next/Back with passive listeners (the same file the #1234 branch adds), so the browser's own vertical scroll and snap keep working. It is used by the topic
 stories; the Data Center Story can take the same hook.
+
+## A link to a screen ([#1702](https://github.com/getcommunityone/open-navigator/issues/1702))
+
+Landing on `?screen=` is an instant jump, and nothing is written to the address between one landing being torn down
+and the next being set up (`useStoryScreens.ts`). The reasons and the check are in
+[Data stories](../guides/data-stories.md), under "A link to a screen opens that screen".
+

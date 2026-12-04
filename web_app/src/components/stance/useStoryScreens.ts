@@ -231,7 +231,11 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
       const target = pinned ?? (at > 0 || mode === 'pinned' ? h?.pos : (h?.pos ?? 0))
       if (target != null && Math.abs(target - window.scrollY) > 2) window.scrollTo({ top: target, behavior })
     }
-    land('auto')
+    // Instant, never the page's default smooth scroll (#1702). 'auto' follows `scroll-behavior: smooth` (index.css), so the
+    // landing was an animation toward a position measured while screens that later drop out were still mounted. The
+    // re-landings below don't reliably cancel it, so the page could come to rest on the stale position (another screen)
+    // or, for the last screen, at the end of the document. A reader who opened a link should arrive, not be scrolled.
+    land('instant' as ScrollBehavior)
     activeRef.current = at
     setActive(at)
     lastWritten.current = screens[at]?.id ?? null
@@ -278,6 +282,12 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
       window.clearTimeout(timer)
       moves.forEach((e) => window.removeEventListener(e, stop))
       stop()
+      // #1702: from this teardown until the next landing has run, no report from the scroller may be written. `stop()`
+      // has just cleared `settling`, and when the screens change (empty ones drop out as the data arrives) the scroller's
+      // own effect is set up before this one runs again, and its first `check()` reports whichever screen is passing the
+      // window mid-landing. With `ready` still true that report rewrote `?screen=`: the page ended on the screen asked
+      // for while the address named another. The next run sets `ready` again two frames after it lands.
+      ready.current = false
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [n, mode, scopeKey, screens])
