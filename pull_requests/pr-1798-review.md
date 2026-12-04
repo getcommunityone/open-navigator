@@ -4,53 +4,57 @@ branch: fix/1775-stance-choice-app-owned
 title: "fix(hosting): the story's answers table is on the list of tables the live app owns"
 author: jcbowyer
 reviewed_at: 2026-12-04
-reviewer: github-actions
-head_sha: affb5f9e4ec53b31ba90496f4a6eedd54e908f33
-verdict: approve
+reviewer: read-only subagent (Sonnet) and coordinator (Claude Opus 5.5)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(hosting): the story's answers table is on the list of tables the live app owns
 
 ## Summary
 
-Automated review (#648) for PR #1798 on `fix/1775-stance-choice-app-owned`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Refs #1775. `stance_choice_response` (readers' Yes, No and Pause answers) was on neither `RUNTIME_OWNED` nor `PII_EXCLUDE_TABLES`. It is now on both, and a test fails if the answers route creates a table that is not on the list.
 
-## Scope of Change
+The reviewer checked what changes:
 
-- `Makefile`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/hosting/tests/test_neon_sync_data_center_tables.py`
-- `web_docs/docs/development/where-you-stand-game-design.md`
-- `web_docs/docs/quickstart.md`
+- Nothing new is copied or skipped by a publish, because copies follow the allow-list.
+- The table leaves the "unclassified" warning.
+- `--only` now refuses it.
+- `make backup-public` now leaves it out.
+
+The strongest finding was a docs contradiction about personal data. It is fixed on the branch.
 
 ## CI Status
 
-See the PR checks on `affb5f9e4ec5`.
+The four required checks re-run on the head commit. Local: `pytest packages/hosting/tests` 51 passed, with no test database.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Scans
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- Secrets, fabricated data and destructive changes: clean.
+- Personal data: no new personal data is added. Finding 1 below corrects a false claim about an existing dump.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix: fixed on the branch
 
-None from automated heuristics.
+1. **`quickstart.md` called `make backup-neon` "PII-free" and "civic-only by construction".** It runs a plain `pg_dump` of the live database, where the running app writes `user` and `contact_submission`. The quickstart now says only `backup-public` is PII-free, and that a `backup-neon` dump holds the live app's user tables. Changing the target itself stays in #1775.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+1. The test's regex finds `CREATE TABLE IF NOT EXISTS public.x` in `stance.py` only. Left.
+
+## Repo-Rule Compliance
+
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | Yes | Refs #1775 |
+| Tests | Yes | Written first and watched failing; the package's tests pass |
+| Docs | Yes | `where-you-stand-game-design.md`, `quickstart.md` (corrected in review) |
+| Privacy | Yes | Makes a copy safer and a claim true |
 
 ## Verdict
 
-**approve**
+approve-with-nits.
