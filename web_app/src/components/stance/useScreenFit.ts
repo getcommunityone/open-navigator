@@ -39,6 +39,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       section.querySelectorAll<HTMLElement | SVGElement>('.fit-hidden').forEach((e) => e.classList.remove('fit-hidden'))
       section.querySelectorAll<HTMLElement | SVGElement>('[data-fit-zoom]').forEach((e) => {
         e.style.removeProperty('zoom')
+        e.style.removeProperty('--fit-zoom')
         e.style.removeProperty('max-height')
         e.removeAttribute('data-fit-zoom')
       })
@@ -109,7 +110,12 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
           // A chart's <svg> is as wide as its column, so zoom leaves its height alone: cap its height instead (its viewBox
           // keeps the drawing whole). Anything else is zoomed.
           if (primary instanceof SVGSVGElement) primary.style.setProperty('max-height', `${Math.floor(h * z)}px`)
-          else primary.style.setProperty('zoom', String(Math.floor(z * 100) / 100))
+          else {
+            const zoom = Math.floor(z * 100) / 100
+            primary.style.setProperty('zoom', String(zoom))
+            // Published so a block's touch controls can undo the zoom and keep their 44px size (#1698).
+            primary.style.setProperty('--fit-zoom', String(zoom))
+          }
           primary.setAttribute('data-fit-zoom', '')
           hidden = true
         }

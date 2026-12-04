@@ -1,5 +1,5 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { useScreenActive } from './ActiveScreen'
 import { useQuery } from '@tanstack/react-query'
 import type { SitesTimelineResponse, TimelineSite } from '../../api/sitesTimeline'
@@ -14,6 +14,9 @@ import {
   appearText,
   capacityText,
   frameLegend,
+  dotEnters,
+  playStart,
+  restYear as restYearOf,
   operatingText,
   sitesInYear,
   stripColumns,
@@ -36,8 +39,7 @@ interface Props {
   /** The scope the sites really show (a city's state), for labels. */
   scopeLabel: string
   stateCode?: string
-  /** The screen is on view: autoplay starts once per visit (never under reduced motion). */
-  /** Only for a story without ActiveScreenContext. */
+  /** Only for a story without ActiveScreenContext. Leaving the screen stops playback; arriving never starts it (#1698). */
   active?: boolean
   /** The screen's index: the panel plays when that screen is the one in view. */
   screenIndex?: number
@@ -49,8 +51,9 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 /**
  * The "Over time" screen's figure (#1348, #1428): a map of every data center site with coordinates. A site with a start
  * date appears in that year as a dot; a site with no start date appears in the year a source first listed it as a small
- * outlined square ("start date not on record"); a site with no date at all fades in at today. A year slider (autoplay from
- * the first year to the last projected one; step-through only under reduced motion), a legend that sums to the mapped sites
+ * outlined square ("start date not on record"); a site with no date at all fades in at today. A year slider (opens paused on the
+ * latest real year; Play runs from there, or from the first year at the end, to the last projected one; step-through only
+ * under reduced motion), a legend that sums to the mapped sites
  * in the frame plus a "not mapped" line, a stacked strip of the API's per-year totals (undated sites as an outlined block,
  * never as growth), and a card for the site tapped. 1–5 sites are listed instead (utils/displayFit, the shared rule).
  */
@@ -60,29 +63,30 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   const current = Number.parseInt(res?.current_year ?? '', 10)
   const lastYear = years[years.length - 1]
   const firstYear = years[0]
-  // At rest the map shows this year (or the last year on record before it).
-  const restYear = years.length ? Math.min(lastYear!, Number.isFinite(current) ? Math.max(current, firstYear!) : lastYear!) : 0
+  // At rest the map shows this year (or the last year on record before it), never a projected one.
+  const restYear = restYearOf(res)
   const [year, setYear] = useState(restYear)
   const [playing, setPlaying] = useState(false)
+  /** True once the reader has moved the year (Play, a step, the slider, a strip column): dots animate only after that. */
+  const [moved, setMoved] = useState(false)
   const [picked, setPicked] = useState<TimelineSite | null>(null)
+  // New data (another place, a refetch) puts the timeline back at rest: the resting year, stopped, nothing animating.
   useEffect(() => {
     setYear(restYear)
+    setPlaying(false)
+    setMoved(false)
     setPicked(null)
   }, [restYear, res])
 
-  // Autoplay once each time the screen comes on view, from the first year to the last.
-  const played = useRef(false)
+  // Never starts by itself (#1698): the reader presses Play. Leaving the screen stops it and puts it back at rest, so
+  // coming back opens on the resting year again.
   useEffect(() => {
     if (!active) {
-      played.current = false
       setPlaying(false)
-      return
+      setMoved(false)
+      setYear(restYear)
     }
-    if (reduced || played.current || years.length < 2) return
-    played.current = true
-    setYear(firstYear!)
-    setPlaying(true)
-  }, [active, reduced, years.length, firstYear])
+  }, [active, restYear])
   useEffect(() => {
     if (!playing) return
     const tick = Math.max(160, Math.min(650, 7000 / Math.max(1, years.length)))
@@ -206,6 +210,9 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
 
   return (
     <div className="dc-tl" data-display="animated" data-future={isFuture ? '' : undefined}>
+      {/* The map and its year controls are one figure: on a phone the fit keeps a figure whole (useScreenFit, #1349), so the
+          controls stay in view with the map (#1698). */}
+      <figure className="dc-tl-stage" aria-label={`Data center sites by year, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`}>
       <ChartFrame title={mapTitle} caption={`Mapped data center sites on record by ${year}, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`} legend={keyItems}>
       <div className="dc-tl-map">
         {geo ? (
@@ -241,7 +248,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                   return (
                     <rect
                       key={d.site.data_center_site_id}
-                      className={`dc-tl-dot dc-tl-sq${d.isNew && !reduced ? ' is-fade' : ''}${isPicked ? ' is-picked' : ''}`}
+                      className={`dc-tl-dot dc-tl-sq${dotEnters({ isNew: d.isNew, reduced, moved }) ? ' is-fade' : ''}${isPicked ? ' is-picked' : ''}`}
                       x={d.x - side / 2}
                       y={d.y - side / 2}
                       width={side}
@@ -261,7 +268,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                 return (
                   <circle
                     key={d.site.data_center_site_id}
-                    className={`dc-tl-dot${d.isNew && !reduced ? ' is-new' : ''}${isPicked ? ' is-picked' : ''}`}
+                    className={`dc-tl-dot${dotEnters({ isNew: d.isNew, reduced, moved }) ? ' is-new' : ''}${isPicked ? ' is-picked' : ''}`}
                     cx={d.x}
                     cy={d.y}
                     r={isPicked ? r * 1.6 : r}
@@ -286,8 +293,53 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         )}
       </div>
       </ChartFrame>
+      <p className="dc-tl-yearlabel" aria-hidden="true">
+        Year <strong>{year}</strong>
+        {isFuture ? ' (projected)' : ''}
+      </p>
+      <div className="dc-tl-controls">
+        {!reduced && (
+          <button
+            type="button"
+            className="dc-tl-btn"
+            onClick={() => {
+              if (playing) setPlaying(false)
+              else {
+                setMoved(true)
+                setYear(playStart(year, firstYear!, restYear))
+                setPlaying(true)
+              }
+            }}
+            aria-label={playing ? 'Pause' : 'Play the years'}
+          >
+            {playing ? '❚❚' : '▶'}
+          </button>
+        )}
+        <button type="button" className="dc-tl-btn" onClick={() => (setMoved(true), setPlaying(false), setYear((y) => Math.max(firstYear!, y - 1)))} disabled={year <= firstYear!} aria-label="Earlier year" title="Earlier year">
+          ‹
+        </button>
+        <input
+          type="range"
+          className="dc-tl-range"
+          min={firstYear}
+          max={lastYear}
+          step={1}
+          value={year}
+          onChange={(e) => {
+            setMoved(true)
+            setPlaying(false)
+            setYear(Number(e.target.value))
+          }}
+          aria-label="Year"
+          aria-valuetext={`${year}${isFuture ? ', projected' : ''}`}
+        />
+        <button type="button" className="dc-tl-btn" onClick={() => (setMoved(true), setPlaying(false), setYear((y) => Math.min(lastYear!, y + 1)))} disabled={year >= lastYear!} aria-label="Later year" title="Later year">
+          ›
+        </button>
+      </div>
+      </figure>
 
-      {/* The counts sit under the map: on a phone the map is the panel's first block, so it stays in view (useScreenFit). */}
+      {/* The counts sit under the map and its controls. */}
       <div className="dc-tl-head">
         <span className="folio-sr-only" aria-live={playing ? 'off' : 'polite'}>
           {year}
@@ -314,45 +366,6 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         </ul>
       </div>
 
-      <div className="dc-tl-controls">
-        {!reduced && (
-          <button
-            type="button"
-            className="dc-tl-btn"
-            onClick={() => {
-              if (playing) setPlaying(false)
-              else {
-                if (year >= lastYear!) setYear(firstYear!)
-                setPlaying(true)
-              }
-            }}
-            aria-label={playing ? 'Pause' : 'Play the years'}
-          >
-            {playing ? '❚❚' : '▶'}
-          </button>
-        )}
-        <button type="button" className="dc-tl-btn" onClick={() => (setPlaying(false), setYear((y) => Math.max(firstYear!, y - 1)))} disabled={year <= firstYear!} aria-label="Previous year">
-          ‹
-        </button>
-        <input
-          type="range"
-          className="dc-tl-range"
-          min={firstYear}
-          max={lastYear}
-          step={1}
-          value={year}
-          onChange={(e) => {
-            setPlaying(false)
-            setYear(Number(e.target.value))
-          }}
-          aria-label="Year"
-          aria-valuetext={`${year}${isFuture ? ', projected' : ''}`}
-        />
-        <button type="button" className="dc-tl-btn" onClick={() => (setPlaying(false), setYear((y) => Math.min(lastYear!, y + 1)))} disabled={year >= lastYear!} aria-label="Next year">
-          ›
-        </button>
-      </div>
-
       <ChartFrame title={stripTitle} legend={keyItems}>
       <svg className="dc-tl-strip" viewBox={`0 0 ${years.length * 10} 36`} preserveAspectRatio="none" role="img" aria-label={`Running total of sites on record per year, ${firstYear} to ${lastYear}; sites with no start date drawn as an outlined block`}>
         <defs>
@@ -366,7 +379,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
           const yv = c.year
           const uh = (34 * c.undated) / maxTotal
           return (
-            <g key={yv} onClick={() => (setPlaying(false), setYear(yv))} opacity={c.isFuture ? 0.6 : 1} className={yv === year ? 'is-year' : undefined}>
+            <g key={yv} onClick={() => (setMoved(true), setPlaying(false), setYear(yv))} opacity={c.isFuture ? 0.6 : 1} className={yv === year ? 'is-year' : undefined}>
               <rect x={i * 10} y={0} width={10} height={36} fill="transparent" />
               {PHASES.map((p) => {
                 const n = c.dated[p]

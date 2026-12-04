@@ -125,6 +125,10 @@
     animation: none;
   }
 }
+/* The map with its year controls: one figure, kept whole by the phone fit (#1698). */
+.dc-tl-stage {
+  margin: 0;
+}
 .dc-tl-controls {
   display: flex;
   align-items: center;
@@ -144,6 +148,11 @@
 .dc-tl-btn:disabled {
   opacity: 0.4;
   cursor: default;
+}
+.dc-tl-yearlabel {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2, #57534e);
 }
 .dc-tl-range {
   flex: 1;
@@ -220,5 +229,52 @@
   }
   .dc-tl-strip {
     height: 28px;
+  }
+}
+
+/* Touch (#1698): 44px buttons, and a 44px-tall slider with a 28px thumb that can be grabbed. */
+@media (pointer: coarse) {
+  /* When the phone fit zooms the map down, the controls keep their touch size (useScreenFit publishes --fit-zoom). */
+  .dc-tl-stage[data-fit-zoom] .dc-tl-controls,
+  .dc-tl-stage[data-fit-zoom] .dc-tl-yearlabel {
+    zoom: calc(1 / var(--fit-zoom, 1));
+  }
+  .dc-tl-btn {
+    min-width: 44px;
+    height: 44px;
+    font-size: 18px;
+  }
+  .dc-tl-range {
+    height: 44px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+  }
+  .dc-tl-range::-webkit-slider-runnable-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ink-3, #b9b7c2);
+  }
+  .dc-tl-range::-moz-range-track {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--ink-3, #b9b7c2);
+  }
+  .dc-tl-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 28px;
+    height: 28px;
+    margin-top: -11px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--ink, #121116);
+  }
+  .dc-tl-range::-moz-range-thumb {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 0;
+    background: var(--ink, #121116);
   }
 }
