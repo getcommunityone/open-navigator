@@ -316,7 +316,7 @@ never by a CSS pixel length; tell a tap from a click by its `pointerdown`.
 The checks that do it are scripts run by hand against a running app, each taking `--browser chromium|firefox|webkit`:
 `web_app/e2e/site-taps.check.mjs`, `site-squares.check.mjs` and `matrix-squares.check.mjs`. They wait until the page
 and its shapes have been still for a second, because the phone layout re-fits a figure several times after landing
-([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)). No job runs them automatically yet ([#1722](https://github.com/getcommunityone/open-navigator/issues/1722)). WebKit here is Playwright's build on Linux with
+([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)). No job runs them automatically yet ([#1722](https://github.com/getcommunityone/open-navigator/issues/1722) asks whether one should). WebKit here is Playwright's build on Linux with
 phone profiles, the nearest thing to an iPhone short of one.
 
 ## Docs with each change
