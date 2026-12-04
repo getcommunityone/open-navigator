@@ -170,7 +170,7 @@ export function speakersOwnWordsLine(e: RecordedEvidence, words?: { for: string;
 }
 
 /**
- * "Officials: 7 against · 8 for · 13 divided (28 meetings); recorded votes: 1 decision for, 0 against" (#1330): officials' positions read and
+ * "Officials: 7 against · 8 for · 13 divided (28 meetings); decisions: 1 went for, 0 against" (#1330): officials' positions read and
  * the recorded votes by which way they went; null with neither.
  */
 export function officialPositionsLine(e: RecordedEvidence): string | null {
@@ -185,10 +185,18 @@ export function officialPositionsLine(e: RecordedEvidence): string | null {
   const read = e.officialDivided != null ? (total > 0 ? `${parts.map(([n, w]) => `${fmtN(n)} ${w}`).join(' · ')} (${meetings(total)})` : 'took no side in the meetings read') : null
   let votes: string | null = null
   if (e.decisions) {
-    votes =
-      e.decisionsFor != null && e.decisionsAgainst != null
-        ? `recorded votes: ${fmtN(e.decisionsFor)} ${e.decisionsFor === 1 ? 'decision' : 'decisions'} for, ${fmtN(e.decisionsAgainst)} against`
-        : `recorded votes: ${fmtN(e.votesFor)} yes, ${fmtN(e.votesAgainst)} no`
+    // No zero is stated (owner rule): a side with nothing is left out, and with neither side there is no clause.
+    const sides = (pairs: [number, string][]) => pairs.filter(([n]) => n > 0).map(([n, w]) => `${fmtN(n)} ${w}`)
+    if (e.decisionsFor != null && e.decisionsAgainst != null) {
+      const went = e.decisionsFor > 0 ? [`${fmtN(e.decisionsFor)} went for`, ...sides([[e.decisionsAgainst, 'against']])] : sides([[e.decisionsAgainst, 'went against']])
+      votes = went.length ? `decisions: ${went.join(', ')}` : null
+    } else {
+      const cast = sides([
+        [e.votesFor, 'yes'],
+        [e.votesAgainst, 'no'],
+      ])
+      votes = cast.length ? `votes cast: ${cast.join(', ')}` : null
+    }
   }
   if (!read && !votes) return null
   return `Officials: ${[read, votes].filter(Boolean).join('; ')}`
@@ -279,10 +287,10 @@ export function voteSideClause(e: RecordedEvidence, topic: string): string {
 }
 
 
-/** "Recorded votes: 79 for and 10 against, in 12 decisions." */
+/** "Votes cast: 79 for and 10 against, in 12 decisions." Ballots, a different unit from the decisions that went one way (#1705). */
 export function voteClause(e: RecordedEvidence): string {
   const d = e.decisions ?? 0
-  return `Recorded votes: ${fmt(e.votesFor)} for and ${fmt(e.votesAgainst)} against, in ${fmt(d)} ${d === 1 ? 'decision' : 'decisions'}.`
+  return `Votes cast: ${fmt(e.votesFor)} for and ${fmt(e.votesAgainst)} against, in ${fmt(d)} ${d === 1 ? 'decision' : 'decisions'}.`
 }
 
 /**

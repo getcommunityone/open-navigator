@@ -22,7 +22,7 @@ import type { ScreenStatement } from './useStoryStatements'
 import { speakerCounts, statusLabel, tally } from '../../utils/stanceGame'
 import ScreenBoxes from './ScreenBoxes'
 import { useChartData } from './ChartPanel'
-import { chartSpec } from '../../utils/stanceGame'
+import { cappedLead, chartSpec } from '../../utils/stanceGame'
 import { specDisplay } from '../../utils/displayFit'
 import { groupColors } from '../../utils/groupColor'
 import { jobClaimsBoxes, positionsBoxes, statusBoxes, type BoxesSpec } from '../../utils/screenBoxes'
@@ -68,9 +68,11 @@ function ChartScreenBoxes({ chartKey, scope }: { chartKey: string; scope: StoryS
   const colors = groupColors(spec.groups)
   const groups = spec.groups.map((g, i) => ({ key: g.key, label: g.label, count: g.total ?? g.shown, color: colors[i]! }))
   const total = groups.reduce((n, g) => n + g.count, 0)
+  // A capped list is not the count on record: "showing the newest 500 of 6,323" (#1705). The boxes draw the loaded rows only.
+  const capped = cappedLead(total, spec.onRecord, `${spec.unit}s`)
   return (
     <ScreenBoxes
-      spec={{ title: total > 0 ? `${place}: ${total.toLocaleString('en-US')} ${total === 1 ? spec.unit : `${spec.unit}s`} on record` : `No ${spec.unit}s on record in ${place}`, unit: `${spec.unit}s`, groups }}
+      spec={{ title: total > 0 ? `${place}: ${capped ?? `${total.toLocaleString('en-US')} ${total === 1 ? spec.unit : `${spec.unit}s`} on record`}` : `No ${spec.unit}s on record in ${place}`, unit: `${spec.unit}s`, groups }}
     />
   )
 }
@@ -101,7 +103,7 @@ export default function StoryScreenView(p: Props) {
     </div>
   )
 
-  const stats = screen.kind === 'overview' ? storyStats(p.data, scope) : []
+  const stats = screen.kind === 'overview' ? storyStats(p.data, scope, p.status) : []
   // The Overview map (#970) needs the per-state counts; an older API without them keeps the dot chart.
   const mentions = p.data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const byState = mentions?.counts?.by_state
@@ -223,6 +225,7 @@ export default function StoryScreenView(p: Props) {
                     ) : stats.some((s) => s.key === 'meetings') && byState ? (
                       <StoryDotMap
                         byState={byState}
+                        totalMeetings={scope.stateCode ? null : (mentions?.counts?.meetings ?? null)}
                         stance={nationalStance.data?.available ? (nationalStance.data.by_state ?? []) : undefined}
                         scopeStateCode={scope.stateCode ?? null}
                         scopeCity={scope.city ?? null}

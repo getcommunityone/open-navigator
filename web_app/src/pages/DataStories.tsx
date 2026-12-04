@@ -203,7 +203,7 @@ function DataCenterRecord({ scope, label }: { scope: StoryScope; label: string }
   const states = COUNT_CHARTS.map((k) => status[k] ?? 'loading')
   const loading = states.some((s) => s === 'loading')
   const allFailed = states.every((s) => s === 'error')
-  const stats = storyStats(data, scope)
+  const stats = storyStats(data, scope, status)
   const positions = data.positions as DataCenterPositionsResponse | null | undefined
   // Only when real figures are in, never the empty "not loaded yet" filler (#962).
   const showVoices =

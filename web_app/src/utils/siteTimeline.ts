@@ -40,9 +40,12 @@ export function enterYear(site: TimelineSite, today?: number | null): number | n
 }
 
 /** The site's phase in `year`, or null before it appears. `today` places the sites with no date at all. */
-export function phaseInYear(site: TimelineSite, year: number, today?: number | null): Phase | null {
+export function phaseInYear(site: TimelineSite, year: number, today?: number | null, resting?: number | null): Phase | null {
   const appear = enterYear(site, today)
   if (appear == null || year < appear) return null
+  // At the resting year (where the screen opens) the served status wins, so the strip's counts and the map's dots equal the
+  // Sites screen (#1705). Earlier and projected years keep the phase Epoch's dates give.
+  if (resting != null && year === resting && site.status) return site.status as Phase
   const first = num(site.first_report_year)
   const oper = num(site.operating_year)
   if (site.source === 'epoch' && first != null) {
@@ -62,10 +65,10 @@ export interface SiteInYear {
 }
 
 /** The sites on record by `year`, with their phase then. */
-export function sitesInYear(sites: TimelineSite[], year: number, today?: number | null): SiteInYear[] {
+export function sitesInYear(sites: TimelineSite[], year: number, today?: number | null, resting?: number | null): SiteInYear[] {
   const out: SiteInYear[] = []
   for (const site of sites) {
-    const phase = phaseInYear(site, year, today)
+    const phase = phaseInYear(site, year, today, resting)
     if (phase) out.push({ site, phase, isNew: enterYear(site, today) === year, undated: isUndated(site) })
   }
   return out
@@ -118,11 +121,12 @@ export interface StripColumn {
 export function stripColumns(res: SitesTimelineResponse | null | undefined): StripColumn[] {
   const today = num(res?.current_year)
   const dated = (res?.sites ?? []).filter((s) => !isUndated(s))
+  const resting = restYear(res) || null
   return (res?.years ?? []).flatMap((y) => {
     const year = num(y.year)
     if (year == null) return []
     const byPhase = Object.fromEntries(PHASES.map((p) => [p, 0])) as Record<Phase, number>
-    for (const s of sitesInYear(dated, year, today)) byPhase[s.phase] += 1
+    for (const s of sitesInYear(dated, year, today, resting)) byPhase[s.phase] += 1
     return [{ year, dated: byPhase, undated: y.undated ?? 0, total: y.total ?? 0, isFuture: Boolean(y.is_future) }]
   })
 }

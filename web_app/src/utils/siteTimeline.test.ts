@@ -115,6 +115,22 @@ describe('the legend and strip count every site (#1428)', () => {
 })
 
 describe('the box summary counts today’s frame, not a sum across years (#1428)', () => {
+  // #1705: the served per-year row derives a phase from Epoch's dates, which moved 8 sites from under construction to
+  // operating on the live site (1,170 against the Sites screen's 1,162). With the sites in hand the strip counts each by
+  // its served status, as the Sites screen does.
+  it('counts each site by its served status when the sites are given', () => {
+    const todayRow = [{ year: '2026', operating: 2, under_construction: 0, planned: 0, cancelled: 0, no_longer_listed: 0, status_not_published: 0, total: 2 }]
+    const sites = [
+      site({ data_center_site_id: 'a', source: 'epoch', status: 'under_construction', first_report_year: '2020', operating_year: '2025' }),
+      site({ data_center_site_id: 'b', status: 'operating' }),
+    ]
+    const byRow = sitesTimelineBoxes(todayRow as never, 'Testland')!
+    expect(byRow.groups.find((g) => g.key === 'Operating')!.count).toBe(2)
+    const byStatus = sitesTimelineBoxes(todayRow as never, 'Testland', sites)!
+    expect(byStatus.groups.find((g) => g.key === 'Operating')!.count).toBe(1)
+    expect(byStatus.groups.find((g) => g.key === 'Under construction')!.count).toBe(1)
+    expect(byStatus.groups.reduce((n, g) => n + g.count, 0)).toBe(2)
+  })
   it('boxes every site once', () => {
     const spec = sitesTimelineBoxes(ALL_YEARS as never, 'Virginia')!
     const n = spec.groups.reduce((t, g) => t + g.count, 0)
@@ -187,5 +203,31 @@ describe('timeline rest year and Play start (#1698)', () => {
     expect(dotEnters({ isNew: true, reduced: false, moved: true })).toBe(true)
     expect(dotEnters({ isNew: true, reduced: true, moved: true })).toBe(false)
     expect(dotEnters({ isNew: false, reduced: false, moved: true })).toBe(false)
+  })
+})
+
+describe('at the resting year the served status wins (#1705)', () => {
+  // Epoch dates this site operating since 2026, but the served status still says under construction.
+  const epoch = site({ data_center_site_id: 'e9', source: 'epoch', status: 'under_construction', appear_year: '2024', first_report_year: '2024', operating_year: '2026' })
+  const sites = [epoch, site({ data_center_site_id: 'r9', status: 'operating', appear_year: '2021' })]
+  const tallyOf = (year: number, resting: number | null) => {
+    const t: Record<string, number> = {}
+    for (const s of sitesInYear(sites, year, 2026, resting)) t[s.phase] = (t[s.phase] ?? 0) + 1
+    return t
+  }
+  it('counts equal the served status at the resting year, and keep the dated phase elsewhere', () => {
+    expect(tallyOf(2026, 2026)).toEqual({ under_construction: 1, operating: 1 })
+    expect(phaseInYear(epoch, 2026, 2026)).toBe('operating') // dates alone would flip it
+    expect(tallyOf(2025, 2026)).toEqual({ under_construction: 1, operating: 1 })
+    expect(tallyOf(2027, 2026)).toEqual({ operating: 2 }) // a projected year keeps the date-derived phase
+  })
+  it('stripColumns uses the same phase at the resting year', () => {
+    const res = {
+      available: true, current_year: '2026', sites,
+      years: [2025, 2026, 2027].map((y) => ({ year: String(y), total: 2, undated: 0, is_future: y > 2026 })),
+    } as unknown as SitesTimelineResponse
+    const col = stripColumns(res).find((c) => c.year === 2026)!
+    expect(col.dated.under_construction).toBe(1)
+    expect(col.dated.operating).toBe(1)
   })
 })

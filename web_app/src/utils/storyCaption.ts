@@ -629,7 +629,9 @@ function positionBasis(c: PositionCounts, words: TopicPositions, where: string, 
     ],
     { leadLarger: true },
   )
-  const parts = [`Of ${meetingsWord(c.read)} read ${where}, the public spoke${topic ? ` on ${topic}` : ''} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`]
+  // "Read" is a different count from "where it came up" (#1705): when the two differ, say both, in the scope's own numbers.
+  const readOf = c.meetings != null && c.meetings > c.read ? `Of ${meetingsWord(c.read)} read so far (of ${fmt(c.meetings)} where it came up) ${where}` : `Of ${meetingsWord(c.read)} read ${where}`
+  const parts = [`${readOf}, the public spoke${topic ? ` on ${topic}` : ''} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`]
   if (c.silent > 0) parts.push(`In ${fmt(c.silent)} it didn't speak on it.`)
   // Readings in labels outside the question's choices (#1204) were read, but count in none of the four.
   const lean = Math.max(c.read, leanMeetings ?? c.read)

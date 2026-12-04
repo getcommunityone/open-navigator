@@ -16,7 +16,7 @@ describe('summaryFacts', () => {
     expect(summaryFacts(stats, positions, scope)).toEqual([
       '71 meetings in Alabama mentioned data centers',
       '8 people spoke on it: 6 against, 2 for',
-      'Recorded votes by officials: 8 for, 1 against',
+      'Votes cast by officials: 8 for, 1 against',
     ])
   })
   it('says nothing for a place with no meetings', () => {

@@ -25,7 +25,7 @@ export function summaryFacts(stats: StoryStat[], positions: DataCenterPositionsR
     }
     const vf = v('votes_for')
     const va = v('votes_against')
-    if (vf != null && va != null) out.push(`Recorded votes by officials: ${n(vf)} for, ${n(va)} against`)
+    if (vf != null && va != null) out.push(`Votes cast by officials: ${n(vf)} for, ${n(va)} against`)
   }
   return out.slice(0, 3)
 }
@@ -50,7 +50,7 @@ export function summaryStats(stats: StoryStat[], positions: DataCenterPositionsR
     const v = (k: string) => fig.find((f) => f.key === k)?.value ?? null
     const vf = v('votes_for')
     const va = v('votes_against')
-    if (vf != null && va != null) out.push({ value: `${n(vf)}–${n(va)}`, label: 'recorded votes by officials, for–against' })
+    if (vf != null && va != null) out.push({ value: `${n(vf)}–${n(va)}`, label: 'votes cast by officials, for–against' })
     else {
       const f = v('for')
       const a = v('against')

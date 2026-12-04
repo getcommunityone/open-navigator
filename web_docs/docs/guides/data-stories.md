@@ -354,7 +354,7 @@ The story is headed by the longer "What did local meetings in [place] say about 
 ### Who spoke up
 
 **Public and officials, and where they disagree (#1330).** The screen opens with who took which side: "Public: 6 against · 2
-both sides spoke (8 meetings)" and "Officials: … (N meetings); recorded votes …; named supporters N · opposers M". Where officials sided
+both sides spoke (8 meetings)" and "Officials: … (N meetings); decisions: N went for, M against …; named supporters N · opposers M". Where officials sided
 against the public it headlines that ("In Georgia, officials sided against the public in 11 of 27 meetings where both took a
 side."), and the count opens those meetings with their recordings. The hand-counted figures below are labelled "Speakers
 counted by hand". Details: [Story captions](../development/story-captions.md) (#1330).
@@ -690,7 +690,7 @@ A title or point never states a zero ("0 asked a question", "and none about oper
 and the rest are joined plainly, larger side first where that reads better: "Of 6 people who spoke on a data center item
 at local meetings in Texas, 2 spoke for it and 1 against." Questions and speakers who took no side go in the line under
 the title, only when there are any ("3 took no side."). With no one for or against, the title says only how many spoke.
-Recorded votes and jobs claims follow the same rule ("Recorded votes: 5 for, in 1 decision."). The helper is
+Recorded votes and jobs claims follow the same rule ("Votes cast: 5 for, in 1 decision."). The helper is
 `countClauses` in `web_app/src/utils/clauses.ts`.
 
 ### Statements along the way (#981)
@@ -1036,3 +1036,13 @@ Topic stories also wait for the effective state or national scope before fetchin
 ## Story tile flight boundaries
 
 Story tile flights run when both screens have at least five visible tiles below the black header divider. The straight-line flight starts once the destination tiles are ready. The canvas stays below the divider and clips around the active screen’s heading and lead text so they remain readable.
+
+## One number per count (#1705)
+
+Each count has one unit and one number wherever it is printed.
+
+- **Lead count.** The row of large counts shows nothing until the meetings response has loaded, so the next count (agendas) never leads for a moment. A count that loaded as zero is left out.
+- **Passages.** `counts.passages` is the total on record; the list holds at most 500 rows. When fewer rows are loaded than the total, the Meetings screen says "showing the newest 500 of 6,323 meeting passages", never the cap as the count on record.
+- **Meetings.** The national map's title uses the full `counts.meetings`; when the by-state sum is lower, the caption says how many meetings are not placed in a state (the difference, only above 0). The position basis says "Of 1,828 meetings read so far (of 1,859 where it came up) nationwide, …" when the meetings the classifier read differ from the meetings where the topic came up, and keeps "Of N meetings read" when they are equal.
+- **Votes.** Ballots read "Votes cast: 79 for and 10 against, in 12 decisions"; decisions read "decisions: 7 went for, 5 against". The bare words "recorded votes" are not used for both.
+- **Sites.** At the Over time strip's resting year (the latest real year, where the screen opens) each site's served `status` sets its phase, so the strip and map equal the Sites screen counts. Earlier and projected years keep the phase Epoch's dates give.
