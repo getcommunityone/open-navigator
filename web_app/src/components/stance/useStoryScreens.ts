@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
-import { storyScreenIndex } from '../../utils/dataStory'
+import { keptScreenIndex, storyScreenIndex } from '../../utils/dataStory'
 import { actsMode, settledPinScroll, useActs, visiblePinnedRound, type ActsApi, type ActsMode, type Hold } from './useActs'
 import { useRecentWrites } from './useRecentWrites'
 import { useScreenKeys } from './useScreenKeys'
@@ -52,7 +52,18 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
   const wide = useMediaQuery('(min-width: 768px)')
   const mode = reduced ? 'snap' : actsMode(false, wide)
   const rootRef = useRef<HTMLDivElement>(null)
-  const [active, setActive] = useState(0)
+  // The screen in view starts as the one the address names, so a link to a screen has it in view from the first frame
+  // (#1731); the landing effect below confirms it and moves the page there.
+  const [active, setActive] = useState(() => Math.max(0, storyScreenIndex(screens, screenParam)))
+  // When the list of screens changes (empty ones drop out as their requests answer), the screen in view keeps its place by
+  // its id, in the same render (#1731). Left to the landing effect alone, the old position pointed at a neighbour for a
+  // commit or more: the bar named that screen and the phone layout fitted it, while the one being read waited.
+  const [listed, setListed] = useState(screens)
+  if (listed !== screens) {
+    setListed(screens)
+    const kept = keptScreenIndex(listed, screens, active)
+    if (kept !== active) setActive(kept)
+  }
   const shownIds = useRef<string[]>([])
 
   useLayoutEffect(() => {
@@ -66,10 +77,20 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     }
     measure()
     const top = root.querySelector('.stance-top')
-    const ro = typeof ResizeObserver !== 'undefined' && top ? new ResizeObserver(measure) : null
+    // The observer only asks for a measure on the next frame (#1731). Measuring inside its callback set `--top-h` there
+    // and then, which resizes every screen and the story's root while the browser is still handing out size changes. The
+    // root is observed too (the landing effect), and its change could not be handed out in the same pass: WebKit said so
+    // with "ResizeObserver loop completed with undelivered notifications" on every load.
+    let frame = 0
+    const later = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(measure)
+    }
+    const ro = typeof ResizeObserver !== 'undefined' && top ? new ResizeObserver(later) : null
     if (top) ro?.observe(top)
     window.addEventListener('resize', measure)
     return () => {
+      cancelAnimationFrame(frame)
       ro?.disconnect()
       window.removeEventListener('resize', measure)
     }

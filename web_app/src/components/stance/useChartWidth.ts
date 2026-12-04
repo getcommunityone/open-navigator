@@ -1,4 +1,5 @@
 import { useCallback, useLayoutEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { chartWidthOf } from './chartSettle'
 
 /**
@@ -7,13 +8,28 @@ import { chartWidthOf } from './chartSettle'
  *
  * The first reading is taken in a layout effect, so the first painted layout already uses the real width (#1731). A reading
  * of 0 (the host is hidden or not laid out) keeps the last real width; `fallback` is only for a render with no host at all.
+ *
+ * `sync` reads the width now and draws for it before returning. The observer above notices a new width one frame late;
+ * code that has just changed the host's width itself (the phone fit's zoom, #1731) calls `sync` so the chart is drawn for
+ * it in the same frame. It must not be called while React is rendering or committing.
  */
 export function useChartWidth<T extends HTMLElement>(fallback = 540) {
   const [el, setEl] = useState<T | null>(null)
   const [width, setWidth] = useState(fallback)
-  const ref = useCallback((node: T | null) => setEl(node), [])
+  const node = useRef<T | null>(null)
+  const ref = useCallback((n: T | null) => {
+    node.current = n
+    setEl(n)
+  }, [])
   const frame = useRef(0)
   const lastReal = useRef<number | null>(null)
+  const sync = useCallback(() => {
+    const host = node.current
+    if (!host || !(host.clientWidth > 0)) return
+    const w = chartWidthOf(host.clientWidth, lastReal.current, fallback)
+    lastReal.current = w
+    flushSync(() => setWidth(w))
+  }, [fallback])
   useLayoutEffect(() => {
     if (!el) return
     const read = () => {
@@ -33,5 +49,5 @@ export function useChartWidth<T extends HTMLElement>(fallback = 540) {
       cancelAnimationFrame(frame.current)
     }
   }, [el, fallback])
-  return { ref, width }
+  return { ref, width, sync }
 }

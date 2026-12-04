@@ -10,7 +10,7 @@ interface Props {
   id: string
   /** 0-based position (`data-panel`, what the scroller counts). */
   index: number
-  /** Only for a story that has no ActiveScreenContext; otherwise the screen reads the active index itself. */
+  /** Only for a story that has no ActiveScreenContext; otherwise the screen asks the store whether it is the one in view. */
   active?: boolean
   /** The screen's short word ("Overview", "Who spoke"). */
   eyebrow: string
@@ -43,7 +43,7 @@ interface Props {
  */
 export default function StoryScreenFrame(props: Props) {
   const phone = useMediaQuery('(max-width: 767px)')
-  const active = useScreenActive(props.index, props.active ?? false)
+  const active = useScreenActive(props.id, props.active ?? false)
   const p = { ...props, active }
   const leftRef = useRef<HTMLDivElement>(null)
   const rightRef = useRef<HTMLDivElement>(null)

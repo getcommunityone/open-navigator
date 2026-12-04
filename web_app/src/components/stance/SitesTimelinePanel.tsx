@@ -45,8 +45,8 @@ interface Props {
   stateCode?: string
   /** Only for a story without ActiveScreenContext. Leaving the screen stops playback; arriving never starts it (#1698). */
   active?: boolean
-  /** The screen's index: the panel plays when that screen is the one in view. */
-  screenIndex?: number
+  /** The screen's id: the panel plays when that screen is the one in view. */
+  screenId?: string
   reduced: boolean
   /** A static render shows this site's record (a test seam; the app never passes it, and on mount the effects clear it). */
   initialPicked?: TimelineSite | null
@@ -66,8 +66,8 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * in the frame plus a "not mapped" line, a stacked strip of the API's per-year totals (undated sites as an outlined block,
  * never as growth), and a record for the site tapped (a tap on several sites asks which). 1–5 sites are listed instead (utils/displayFit, the shared rule).
  */
-export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active: activeProp, screenIndex, reduced, initialPicked }: Props) {
-  const active = useScreenActive(screenIndex ?? -1, activeProp ?? false)
+export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active: activeProp, screenId, reduced, initialPicked }: Props) {
+  const active = useScreenActive(screenId, activeProp ?? false)
   const years = useMemo(() => timelineYears(res), [res])
   const current = Number.parseInt(res?.current_year ?? '', 10)
   const lastYear = years[years.length - 1]

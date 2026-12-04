@@ -4,6 +4,7 @@ import {
   groupLabel,
   groupRecords,
   layoutMatrix,
+  matrixHeightAt,
   MAX_PLACE_GROUPS,
   outcomeFromDc,
   outcomeFromText,
@@ -148,5 +149,24 @@ describe('overlayContentFor: what an open record says (#1700)', () => {
   })
   it('says nothing when nothing is open', () => {
     expect(overlayContentFor(null, records, 'test site')).toBeNull()
+  })
+})
+
+describe('matrixHeightAt: how tall the chart is drawn in a box of a given width (#1731)', () => {
+  const rs: MatrixRecord[] = Array.from({ length: 37 }, (_, i) => ({ d: { title: `site ${i}` }, nativeKey: i % 3 === 0 ? 'operating' : 'planned' }) as unknown as MatrixRecord)
+  const groups = groupRecords(rs, 'all')
+
+  it('is the height of the layout for that width, since the chart fills its box', () => {
+    expect(matrixHeightAt(37, groups, 'all', 340)).toBeCloseTo(layoutMatrix(37, groups, 340, 'all').height, 6)
+    expect(matrixHeightAt(37, groups, 'all', 567)).toBeCloseTo(layoutMatrix(37, groups, 567, 'all').height, 6)
+  })
+
+  it('scales the narrowest layout down for a box narrower than it', () => {
+    // The layout is never drawn for less than 260 wide; in a 130px box that drawing is shown at half size.
+    expect(matrixHeightAt(37, groups, 'all', 130)).toBeCloseTo(layoutMatrix(37, groups, 260, 'all').height / 2, 6)
+  })
+
+  it('has no height in a box with no width', () => {
+    expect(matrixHeightAt(37, groups, 'all', 0)).toBe(0)
   })
 })

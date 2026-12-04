@@ -35,6 +35,16 @@ export function actsMode(reducedMotion: boolean, wide: boolean): ActsMode {
   return wide ? 'pinned' : 'snap'
 }
 
+/**
+ * The React key of a story's list of screens (#1731). The pinned layout moves each screen into a wrapper of its own, so
+ * when the set of screens changes React can't take one out: the list is rebuilt whole, keyed by the screens in it. The
+ * other layouts leave the screens where React put them, so the list keeps one key and a dropped screen is just removed;
+ * the screens that stay are not built again.
+ */
+export function actsKey(mode: ActsMode, screensKey: string): string {
+  return mode === 'pinned' ? screensKey : mode
+}
+
 /** The class on `<html>` that turns scroll snap on for the page (see stance.css). Removed when the page unmounts. */
 const SNAP_CLASS = 'stance-snap'
 
@@ -630,7 +640,15 @@ export function useActs(opts: Options): ActsApi {
     paintStates(game, loose)
     const onResize = () => ScrollTrigger.refresh()
     const tb = game.querySelector('.stance-top')
-    const ro = typeof ResizeObserver !== 'undefined' && tb ? new ResizeObserver(() => ScrollTrigger.refresh()) : null
+    // Refreshed on the next frame, not inside the observer's callback (#1731): a refresh re-sets every pin, which changes
+    // the document's height while the browser is still handing out size changes, and WebKit then reports
+    // "ResizeObserver loop completed with undelivered notifications".
+    let refreshFrame = 0
+    const refreshLater = () => {
+      cancelAnimationFrame(refreshFrame)
+      refreshFrame = requestAnimationFrame(() => ScrollTrigger.refresh())
+    }
+    const ro = typeof ResizeObserver !== 'undefined' && tb ? new ResizeObserver(refreshLater) : null
     if (tb) ro?.observe(tb)
     window.addEventListener('orientationchange', onResize)
 
@@ -643,6 +661,7 @@ export function useActs(opts: Options): ActsApi {
       window.removeEventListener('touchstart', mark)
       window.removeEventListener('keydown', mark)
       window.removeEventListener('orientationchange', onResize)
+      cancelAnimationFrame(refreshFrame)
       ro?.disconnect()
       ctx.revert()
       triggers.forEach((t) => t?.kill())

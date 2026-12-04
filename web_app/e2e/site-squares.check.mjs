@@ -81,11 +81,9 @@ for (const [name, profile, touch] of PROFILES) {
   context.on('page', () => opened++)
   const scriptErrors = []
   const page = await context.newPage()
-  // WebKit raises "ResizeObserver loop completed with undelivered notifications" on every story screen at load, with
-  // no interaction: the chart's width and the phone fit chase each other (#1731). It is a notice, not an error here.
-  page.on('pageerror', (err) => {
-    if (!/ResizeObserver loop/.test(String(err))) scriptErrors.push(String(err).slice(0, 200))
-  })
+  // Every script error counts, WebKit's "ResizeObserver loop completed with undelivered notifications" among them: the
+  // two observers that raised it on every story load were fixed in #1731, so it is no longer set aside here.
+  page.on('pageerror', (err) => scriptErrors.push(String(err).slice(0, 200)))
   opened = 0 // the test's own page does not count
   const tap = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
   await page.goto(base + link, { waitUntil: 'domcontentloaded' })

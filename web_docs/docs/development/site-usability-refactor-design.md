@@ -72,7 +72,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
 | In Safari's engine the square charts collapse into solid blocks on a phone | Found while checking #1700 | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | Built |
 | The Over time map is about 120px tall on a phone, and a site is a 2 to 4px dot | Found while checking #1699 | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | Open |
-| A chart keeps re-fitting for some seconds after its screen opens on a phone | Found while checking #1700 | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | Open |
+| A chart keeps re-fitting for some seconds after its screen opens on a phone | Found while checking #1700 | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | Built |
 | No keyboard path to a site's record on the national Over time map | Found in the review of #1699 | [#1726](https://github.com/getcommunityone/open-navigator/issues/1726) | Open |
 | Competing Back and Next controls; a screen's name printed twice; the pinned left column clips | 3, 5 | [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) | Open |
 
@@ -271,19 +271,21 @@ As of December 4, 2026.
 | One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
 | A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | [#1736](https://github.com/getcommunityone/open-navigator/pull/1736) |
 | The map's hover card shows the state's counts beside the quote | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | [#1739](https://github.com/getcommunityone/open-navigator/pull/1739) |
+| On a phone a chart is painted once, in its final place; the screen a link names is in view from the first frame; no ResizeObserver notice in Safari's engine | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | [#1740](https://github.com/getcommunityone/open-navigator/pull/1740), [#1758](https://github.com/getcommunityone/open-navigator/pull/1758) |
 
 ### Left, in order
 
-1. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1731](https://github.com/getcommunityone/open-navigator/issues/1731), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; a chart at rest
-   within two seconds of its screen opening; an Over time map large enough to read.
+1. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; an Over time map large
+   enough to read.
 2. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
-   printed once; fetch the screen in view and the next, with one notice for a failed load.
+   printed once; fetch the screen in view and the next, with one notice for a failed load; on a wide screen, build each
+   screen once while the story loads ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)).
 3. **The story's arc and the home page** ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677), [#1692](https://github.com/getcommunityone/open-navigator/issues/1692), [#1696](https://github.com/getcommunityone/open-navigator/issues/1696)): the hero's one measure, chapters, a "What
    you can do" screen for every place, one name per record type.
 4. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
    up; a county or a town opens its meetings. Both need the API.
 5. **Officials in their own words** ([#1734](https://github.com/getcommunityone/open-navigator/issues/1734)): the story quotes the public and only counts officials. Needs the API.
-6. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737), [#1738](https://github.com/getcommunityone/open-navigator/issues/1738).
+6. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737), [#1738](https://github.com/getcommunityone/open-navigator/issues/1738), [#1756](https://github.com/getcommunityone/open-navigator/issues/1756).
 
 The order puts faults that mislead or break a link before layout work, and leaves the story's arc late because it
 changes the most and reads best once the rest is in.
@@ -319,9 +321,12 @@ What follows from them, for code: place a pointer from an element's box on the p
 never by a CSS pixel length; tell a tap from a click by its `pointerdown`.
 
 The checks that do it are scripts run by hand against a running app, each taking `--browser chromium|firefox|webkit`:
-`web_app/e2e/site-taps.check.mjs`, `site-squares.check.mjs` and `matrix-squares.check.mjs`. They wait until the page
-and its shapes have been still for a second, because the phone layout re-fits a figure several times after landing
-([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)). No job runs them automatically yet ([#1722](https://github.com/getcommunityone/open-navigator/issues/1722) asks whether one should). WebKit here is Playwright's build on Linux with
+`web_app/e2e/site-taps.check.mjs`, `site-squares.check.mjs`, `matrix-squares.check.mjs` and
+`story-load-steady.check.mjs`. The last two record the page frame by frame while it loads
+([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)). `matrix-squares` reads the chart at the last
+step before each frame is painted, so what it checks is what the reader saw; `story-load-steady` reads on each animation
+frame and counts changes of the mark and of the screen's element as they happen. Timings are the reader's only against a production build
+(`npx vite build`, then `npx vite preview`); a dev server is several times slower in WebKit. No job runs them automatically yet ([#1722](https://github.com/getcommunityone/open-navigator/issues/1722) asks whether one should). WebKit here is Playwright's build on Linux with
 phone profiles, the nearest thing to an iPhone short of one.
 
 ## Docs with each change
