@@ -34,7 +34,8 @@ only "talked about data centers in 7 meetings". The page never said what earned 
   meetings but no share to test, so they always read "mostly opposes". Rule (a) now needs the meeting reading itself;
   counted speakers can still be appended to its basis, and the recorded-evidence minimum of #1289 still applies.
 - **The page says so.** The method note behind "How to read this map · data table" says when the title uses "hates" or
-  "loves" (`strongVerbNote`), built from the two constants.
+  "loves" (`strongVerbNote`), built from the two constants. It is shown under the home maps and the topic story's
+  map, and as a line under the Overview map of the data center story (`StoryScreenView`), for the topics that have the verbs.
 
 This supersedes, for "hates": the rule (p) wording of [#1200](https://github.com/getcommunityone/open-navigator/issues/1200)
 and [#1234](https://github.com/getcommunityone/open-navigator/issues/1234) ("hates" on any majority from the floor), the
