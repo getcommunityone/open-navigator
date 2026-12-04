@@ -469,8 +469,14 @@ FK `data_center_site_id`).
     as growth.
   - The caption says "Plus 1,651 sites with no start date on record (squares): listed by 2026, they may be older". Before
     that frame it says when they join the map.
-- **Motion.** The years play once when the screen comes on view. Under `prefers-reduced-motion` there is no autoplay and no
-  pop-in: the slider and the ‹ › buttons step through the years.
+- **Motion.** The timeline opens paused on its latest real year, and nothing moves until the reader acts: no dot fades or
+  pops in on landing. Play runs the whole history from the first year. After a pause, or after the reader moves to an
+  earlier year, Play carries on from that year. Leaving the screen stops it. Under `prefers-reduced-motion` there is no
+  Play button and no pop-in: the slider and the "Earlier year" / "Later year" buttons step through the years.
+- **On a phone.** The map, its key and the year controls are one figure and come first on the screen, ahead of the summary
+  squares and the chart, so they are in view on landing; the rest waits behind "More on this screen". On a touch screen
+  Play and the year buttons are 44 x 44 px and the slider is 44 px tall with a 28 px thumb. When the phone layout has to
+  shrink the map to fit, the controls keep that size.
 - **Small counts.** The shared display rule (`utils/displayFit.ts`) decides: 1–5 dated sites (or under 20 with one status)
   are a plain list with their year, status and source link, not an animation. A place with no site on record drops the screen.
 - **Scope.** Sites narrow by state only, so a city's story shows its state and the screen says so.

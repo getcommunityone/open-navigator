@@ -7,6 +7,9 @@ import {
   operatingText,
   PHASES,
   phaseInYear,
+  dotEnters,
+  playStart,
+  restYear,
   sitesInYear,
   stripColumns,
   timelineDisplay,
@@ -160,5 +163,29 @@ describe('the screen copy (#1348, #1428)', () => {
     expect(capacityText(site({}))).toBeNull()
     expect(operatingText(site({ operating_year: '2028', operating_is_expected: true }))).toBe('Expected operating 2028 (Epoch AI projection)')
     expect(operatingText(site({}))).toBeNull()
+  })
+})
+
+// #1698: the timeline waits for a press; Play at the end starts over.
+describe('timeline rest year and Play start (#1698)', () => {
+  const yrs = res({ years: [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028].map((y) => ({ year: String(y) })) as SitesTimelineResponse['years'] })
+  it('rests on the latest real year, never a projected one', () => {
+    expect(restYear(yrs)).toBe(2026)
+    expect(restYear(res({ current_year: '2030', years: yrs.years }))).toBe(2028)
+    expect(restYear(res({ current_year: '2010', years: yrs.years }))).toBe(2020)
+    expect(restYear(res({ years: [] }))).toBe(0)
+  })
+  it('Play runs the whole history from the resting year, and continues from an earlier year the reader stopped on', () => {
+    // first year 2020, resting (latest real) year 2026; projected years follow it
+    expect(playStart(2026, 2020, 2026)).toBe(2020) // at rest: the first press plays everything, not just the projected years
+    expect(playStart(2028, 2020, 2026)).toBe(2020) // at the end of the range: start over
+    expect(playStart(2023, 2020, 2026)).toBe(2023) // paused or scrubbed to an earlier year: carry on from there
+    expect(playStart(2020, 2020, 2026)).toBe(2020)
+  })
+  it('dots only make an entrance after the reader has moved the year', () => {
+    expect(dotEnters({ isNew: true, reduced: false, moved: false })).toBe(false) // landing: nothing moves
+    expect(dotEnters({ isNew: true, reduced: false, moved: true })).toBe(true)
+    expect(dotEnters({ isNew: true, reduced: true, moved: true })).toBe(false)
+    expect(dotEnters({ isNew: false, reduced: false, moved: true })).toBe(false)
   })
 })

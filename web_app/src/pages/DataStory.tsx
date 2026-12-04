@@ -612,6 +612,7 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
                   nextLabel={common.nextLabel}
                   onNext={common.onNext}
                   onPrev={common.onPrev}
+                  figureFirst
                   boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel)} />}
                   right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenIndex={i} reduced={reduced} />}
                 />

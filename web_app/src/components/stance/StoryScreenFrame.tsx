@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScreenActive } from './ActiveScreen'
 import { useScreenFit } from './useScreenFit'
 import KineticText from './KineticText'
@@ -28,6 +29,8 @@ interface Props {
   boxes?: ReactNode
   /** The figure column. */
   right: ReactNode
+  /** On a phone, show `right` before `boxes` (#1698): the figure is what the screen is for, and the fit keeps the first block. */
+  figureFirst?: boolean
   /** Phones (#1380): the Overview drops its boxed word and fills the screen with the map; the headline stays for screen readers. */
   glance?: boolean
 }
@@ -39,6 +42,7 @@ interface Props {
  * by the Data Center Story (StoryScreenView) and the topic stories.
  */
 export default function StoryScreenFrame(props: Props) {
+  const phone = useMediaQuery('(max-width: 767px)')
   const active = useScreenActive(props.index, props.active ?? false)
   const p = { ...props, active }
   const leftRef = useRef<HTMLDivElement>(null)
@@ -95,8 +99,17 @@ export default function StoryScreenFrame(props: Props) {
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>
         <div className="stance-right" ref={rightRef}>
-          {p.boxes}
-          {p.right}
+          {p.figureFirst && phone ? (
+            <>
+              {p.right}
+              {p.boxes}
+            </>
+          ) : (
+            <>
+              {p.boxes}
+              {p.right}
+            </>
+          )}
           {(hasMore || more) && (
             <button type="button" className="folio-link-btn stance-screen-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
               {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}

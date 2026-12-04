@@ -133,6 +133,13 @@ header and footer. A row with nothing analysed to show is not rendered.
 - Scrolling never passes a screen the reader hasn't seen.
 - The progress bar shows names, and the Next button never covers content.
 
+Status: the timeline part was built on December 3, 2026 under
+[#1698](https://github.com/getcommunityone/open-navigator/issues/1698): it opens paused on its latest real year, the map
+is shown first on a phone with its controls, nothing moves on landing, Play runs the whole history, the controls are 44 px
+on touch, and the year controls are renamed "Earlier year" and "Later
+year". The rest of rule 5 (hidden scrollbars, scrolling, names on the progress bar) stays with
+[#1678](https://github.com/getcommunityone/open-navigator/issues/1678).
+
 ## What stays
 
 These were decided earlier and this work keeps them:
