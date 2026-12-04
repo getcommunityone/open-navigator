@@ -6,10 +6,10 @@ description: What the owner's December 2026 usability review found on the home p
 
 # Home page and data story usability refactor
 
-**Status:** approved by the owner on December 3, 2026
-([#1673](https://github.com/getcommunityone/open-navigator/issues/1673), design page
-[#1679](https://github.com/getcommunityone/open-navigator/issues/1679)). Each rule lands with its own issue and pull
-request, and its section says so when it does. Rule 1 is built.
+**Status:** approved by the owner on December 3, 2026 ([#1673](https://github.com/getcommunityone/open-navigator/issues/1673), design page [#1679](https://github.com/getcommunityone/open-navigator/issues/1679)). Each rule lands with its
+own issue and pull request, and its section says so when it does. The same day the owner passed on five outside
+reviews ([#1689](https://github.com/getcommunityone/open-navigator/issues/1689)); what they added is in [What the outside reviews added](#what-the-outside-reviews-added). Where
+things stand, what is left and what waits on the owner are in [Where it stands](#where-it-stands).
 
 The owner reviewed the live site and reported five problems: the main map's colours don't tie to the charts below it,
 a reader can't tell residents from officials among the speakers, a speaker's position and the jump to the video are
@@ -29,6 +29,27 @@ browser. Each issue holds the full evidence.
 | Hard to jump to the video | "Watch this moment" opens the recording at 0:00 in a new tab. Links that do carry a start time sit behind a collapsed list with no quote. | [#1676](https://github.com/getcommunityone/open-navigator/issues/1676) |
 | The story is muddled | The home hero states four measures at once, the same total appears as three numbers, and the story's 15 screens put industry context between who spoke and what was decided. | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) |
 | Animated dots conflict with navigation | The Over time screen autoplays 2,298 site dots with its own next, previous and slider beside the story's Next and progress bar. Most of a screen's content is in an inner column with a hidden scrollbar. | [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) |
+
+## What the outside reviews added
+
+Five reviews written by others, passed on by the owner on December 3, 2026 ([#1689](https://github.com/getcommunityone/open-navigator/issues/1689)). They rate the data center story
+between 4 and 8.2 out of 10. Two say they could not use the live map, so every point was checked on the live site at
+1440 x 900 and 390 x 844 before anything was filed. About a third of the points were already true.
+
+| Review | What it adds |
+|---|---|
+| 1. Map drill-down, 8.2 | The map should come earlier on a phone; a preview before drilling; what to do next; places with little data |
+| 2. Story and map, 7.4 | Counts on the map; missing coverage against no activity; chapters by the reader's question |
+| 3. Reliability, 6.2 | Every screen loads at once and each shows its own failure; the story and the record page use different names |
+| 4. Phone pass, 4 on a phone | The Over time map is hidden behind "More on this screen" while the timeline plays by itself; taps on sites |
+| 5. Hands-on walk, 6.2 | Links without www fail; the same count shows different numbers; "hates" on thin evidence; the county card below the fold |
+
+**Already there, nothing filed:** a way back to the country and a state switcher on a state's story; "Find your town";
+construction against permanent jobs where claims are on record; shareable addresses; keyboard support.
+
+**Proposals left to the owner, not filed:** the map as a fixed centrepiece beside every chapter with a metric switch; a
+bottom sheet over the map on phones; neighbouring-state comparisons; moving "Apply for jobs" off the record page. Each
+would replace a layout chosen recently. The second review's mock-ups use illustrative numbers; none is used.
 
 ## The rules
 
@@ -96,6 +117,17 @@ the beginning. That is the data half of #1676.
 - A list of passages shows each passage's words with the matched term marked, so a reader knows what they will hear.
 
 ### 4. One measure, one arc
+
+**Two parts built on December 3, 2026; the rest is open ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677)).**
+
+- **"hates" and "loves" only for a strong lean** ([#1711](https://github.com/getcommunityone/open-navigator/issues/1711)). The owner's decision after the fifth review: keep the
+  strong verb, but only where the public spoke in at least 20 meetings at that scope and at least 70% of them leaned
+  one way; a smaller majority reads "mostly opposes" or "mostly supports". The country still reads "America hates data
+  centers" (283 of 341 meetings); Texas reads "Texas mostly opposes data centers" (17 of 18). The numbers and the
+  reason are in [Story captions](./story-captions.md).
+- **One number per count** ([#1705](https://github.com/getcommunityone/open-navigator/issues/1705)). The map's meeting total, "meetings read", the passage list's cap, ballots
+  against decisions, the site counts on Sites and Over time, the public's lean on "What happened" and "51 states" each
+  showed two numbers or two meanings. Each now has one, or says in words why two differ.
 
 **The hero leads with the public's position by meeting.** The headline, the map's title, the map's fill and the first
 tile all state that measure with the same number. Whether officials sided with the public is the next screen's point,
@@ -179,17 +211,53 @@ These were decided earlier and this work keeps them:
   it stays. What the review found awkward is that it moves on arrival and brings a second set of next and previous
   controls next to the story's own. A Play button the reader presses keeps the first and removes the second.
 
-## Order of work
+## Where it stands
 
-One pull request per issue, in this order:
+As of December 3, 2026.
 
-1. [#1674](https://github.com/getcommunityone/open-navigator/issues/1674) colours. Small, and it removes a wrong signal.
-2. [#1676](https://github.com/getcommunityone/open-navigator/issues/1676) the watch control. The label is wrong today.
-3. [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) the speaker card, which carries the watch
-   button from step 2.
-4. [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) motion, scrolling and controls.
-5. [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) the hero's measure, the story's chapters and
-   the home page. Last, because it changes the most and reads best once the other four are in.
+### Built
+
+| What | Issue | Pull request |
+|---|---|---|
+| A stance colour means only a stance | [#1674](https://github.com/getcommunityone/open-navigator/issues/1674) | [#1688](https://github.com/getcommunityone/open-navigator/pull/1688) |
+| The watch control plays in the page and only promises a moment it has | [#1676](https://github.com/getcommunityone/open-navigator/issues/1676) (half) | [#1686](https://github.com/getcommunityone/open-navigator/pull/1686) |
+| The Over time timeline waits for Play; its map and controls show on a phone | [#1698](https://github.com/getcommunityone/open-navigator/issues/1698) | [#1703](https://github.com/getcommunityone/open-navigator/pull/1703) |
+| "hates" and "loves" only for a strong lean | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | [#1713](https://github.com/getcommunityone/open-navigator/pull/1713) |
+| The county card is drawn in view and a click keeps it open | [#1706](https://github.com/getcommunityone/open-navigator/issues/1706) | [#1712](https://github.com/getcommunityone/open-navigator/pull/1712) |
+| One number per count | [#1705](https://github.com/getcommunityone/open-navigator/issues/1705) | [#1716](https://github.com/getcommunityone/open-navigator/pull/1716), [#1718](https://github.com/getcommunityone/open-navigator/pull/1718) |
+
+### Left, in order
+
+1. **A link to a screen can open another screen on a phone** ([#1702](https://github.com/getcommunityone/open-navigator/issues/1702)). It breaks every shared link on a phone.
+2. **Taps on the Over time map** ([#1700](https://github.com/getcommunityone/open-navigator/issues/1700), [#1699](https://github.com/getcommunityone/open-navigator/issues/1699)): a site's square leaves the site without saying so, a tap in a
+   cluster opens the wrong site, and the record lands out of view. The phone review's second and third asks.
+3. **Start times for quotes** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676), the data half). Until each quote is placed in its meeting's timed
+   transcript, every watch button reads "Watch the meeting".
+4. **The speaker card** ([#1675](https://github.com/getcommunityone/open-navigator/issues/1675)): resident or official, and the position, on every quote.
+5. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
+   state's counts in the hover card.
+6. **The home page on a phone** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690)): the map first, and every state reachable by touch.
+7. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
+   printed once; fetch the screen in view and the next, with one notice for a failed load.
+8. **The story's arc and the home page** ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677), [#1692](https://github.com/getcommunityone/open-navigator/issues/1692), [#1696](https://github.com/getcommunityone/open-navigator/issues/1696)): the hero's one measure, chapters, a "What
+   you can do" screen for every place, one name per record type.
+9. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
+   up; a county or a town opens its meetings. Both need the API.
+10. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719).
+
+The order puts faults that mislead or break a link before layout work, and leaves the story's arc late because it
+changes the most and reads best once the rest is in.
+
+### Waiting on the owner
+
+| Decision | Issue |
+|---|---|
+| Links without "www" return Not Found for every page but the home page. The redirect is set where the domain is managed, not in this repository. | [#1704](https://github.com/getcommunityone/open-navigator/issues/1704) |
+| May a site's source link point at a facility page that carries an attorney lead form, or should it cite the registry by name with no link? | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) |
+| 52 of the 283 "public against" meetings have no data center item on the agenda (the public spoke against in open comment). Should they count? | [#1717](https://github.com/getcommunityone/open-navigator/issues/1717) |
+| Charts with one series still draw in the "Spoke for" teal. Move them to navy, or allow teal for a single series? | [#1687](https://github.com/getcommunityone/open-navigator/issues/1687) |
+| Serve the national story's first screen from a dated snapshot, and where it lives. | [#1695](https://github.com/getcommunityone/open-navigator/issues/1695) |
+| On a phone, a preview on the first tap and the drill on the second? Today a tap opens the state at once. | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) |
 
 ## Docs with each change
 
@@ -207,11 +275,13 @@ motion line, the screen order and the home page.
 
 ## Not yet verified
 
-- Only the data center story and the home page were walked, on a desktop. Phone layouts and the other topic stories
-  were not.
+- The data center story and the home page were walked on a desktop, and the home page, the Over time screen and one
+  state's story at a phone size in a desktop browser. No real phone was used, and the other topic stories were not walked.
 - Whether officials' statements are served for a story's place. If they aren't, rule 2 needs an API field.
-- How many quotes have a start time on record. Rule 3 can't play a moment that isn't recorded.
+- Start times: measured on December 3, 2026, none of the 14 quotes the API serves for "Who spoke up" has one
+  ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676)). Rule 3 can't play a moment that isn't recorded.
 - The map can only fill by meeting where the counts are served by state. Today the API serves the public-against and
   officials-against counts by state, and not the public-for or both-sides counts.
-- "Animated dots" was read as the Over time timeline. The owner hasn't confirmed that reading. If the home map's hover
-  video was meant as well, that is a separate change to a behaviour the owner asked for.
+- "Animated dots" was read as the Over time timeline. The phone review the owner passed on names the same timeline as
+  its worst problem; the owner hasn't said so directly. If the home map's hover video was meant as well, that is a
+  separate change to a behaviour the owner asked for.
