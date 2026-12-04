@@ -329,6 +329,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             ) : (
               <StoryStatesMap
                 revealFullGrid
+                phoneStateRow
                 insightExtras={{ years: dcYears, ...dcHeatConcern }}
                 byState={national.data?.counts?.by_state}
                 quotes={quotes}
