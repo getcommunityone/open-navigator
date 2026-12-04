@@ -3886,6 +3886,21 @@ html.stance-snap .stance-intro {
   padding: 0 24px;
 }
 
+/* #1675: "Who spoke up" lists the public and officials as two labelled groups. */
+.stance-voices-group {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+}
+.stance-voices-group-title {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--t-micro, 12px);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
 /* #1708: the national figures a state's list falls back to sit apart, under their own heading. */
 .stance-title-across {
   margin-top: 10px;
