@@ -107,8 +107,10 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
   )
   const layout = useMemo(() => layoutMatrix(records.length, groups, width, active), [records.length, groups, width, active])
   // The squares glide only for a change of grouping (#1731). The grouping and width of the last committed draw are kept in
-  // refs written after commit (so a strict-mode double render reads the same values); a glide that has started is held for
-  // its length, so a re-render in the middle of it (a hover) does not cut it short. A change of width places at once.
+  // refs written after commit (so a strict-mode double render reads the same values). A glide that has started is kept by
+  // any re-render inside its length (a hover), so it is not cut short. There is no timer: the `is-gliding` class stays on
+  // until the next render after that, which is harmless, because a render for a change of width computes no glide and
+  // takes the class off in the same pass. A change of width places at once.
   const drawn = useRef<{ grouping: string | null; width: number | null; glideUntil: number }>({ grouping: null, width: null, glideUntil: 0 })
   const regroup = shouldSlide({ prevGrouping: drawn.current.grouping, grouping: active, prevWidth: drawn.current.width, width: layout.width })
   const glide = regroup || (drawn.current.grouping === active && drawn.current.width === layout.width && Date.now() < drawn.current.glideUntil)

@@ -107,11 +107,17 @@ time. Three things caused it, and each is now handled where it happens.
   measuring again) places the squares at once. The chart turns the slide on with the `is-gliding` class for a render whose
   grouping changed at the same width (`shouldSlide` in `chartSettle.ts`) and holds it for the length of the slide. The
   entrance fade and reduced motion are unchanged.
-- **One width-driven layout is left.** The fit zooms the figure with CSS `zoom`, which makes the inside of the figure wider
-  than its box (318 becomes 318 / 0.55 = 578), so the chart is drawn once at the width it had and once at the zoomed width.
-  The fit keeps its loop guards (#1415) and its zoom rule. Drawing the chart once would need the fit to choose its zoom
-  before the chart's first paint, which is a change to `useScreenFit` and is not part of this work.
+- **Still open: the fit can lay the chart out more than once.** The fit zooms the figure with CSS `zoom`, which makes the
+  inside of the figure wider than its box (318 becomes 318 / 0.55 = 578), so the chart is drawn at the width it had and
+  again at the zoomed width. Where the zoom is not at its floor the fit chooses more than once: it picks a zoom from the
+  chart's height before the zoom, the chart is then wider and shorter, and late content (the headline, the caption)
+  changes the room. Measured on December 4, 2026 on a Pixel 7 profile: 340, 567, 466, then 523 wide in Chromium. Each
+  layout now places the squares at once, but it is still more than one visible change, and in WebKit the last comes
+  about 2.5 seconds after the first draw. The fit keeps its loop guards (#1415) and its zoom rule. Settling in one step
+  needs the fit to know the chart's height at the zoomed width before it chooses, which is a change to `useScreenFit`
+  and stays open under [#1731](https://github.com/getcommunityone/open-navigator/issues/1731).
 
-`e2e/matrix-squares.check.mjs` records the chart on every frame on the two phone profiles and fails when it is drawn at a
-width the page does not have, has more than two widths, slides without a regrouping, or is still moving two seconds after
-its first draw.
+`e2e/matrix-squares.check.mjs` records the chart on every frame on the two phone profiles. It fails when the chart is
+drawn at a width the page does not have, or a square slides without a regrouping. It prints how many widths the chart
+was laid out at and when it was last placed; only with `--strict` does it fail on more than two widths or a last
+placement later than two seconds after the first draw, which is the part still open.
