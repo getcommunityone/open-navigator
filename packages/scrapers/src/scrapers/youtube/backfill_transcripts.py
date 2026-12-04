@@ -22,7 +22,8 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import List, Dict, Optional, Any
+from collections.abc import Sequence
+from typing import Any, Dict, List, Optional
 import argparse
 from urllib.parse import parse_qs, urlparse
 
@@ -281,6 +282,28 @@ PARENT_STAMP_SQL = """
 """
 
 
+def read_video_ids_file(path: str | Path) -> List[str]:
+    """Read YouTube ids, one per line, for ``--video-ids-file`` (#1809).
+
+    Blank lines and ``#`` comments are ignored; each id is cleaned with
+    ``_clean_video_id`` (so a pasted watch URL's id also works) and de-duplicated
+    in file order. Raises ``ValueError`` when no valid id remains.
+    """
+    ids: List[str] = []
+    seen: set[str] = set()
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        line = raw.split("#", 1)[0].strip()
+        if not line:
+            continue
+        vid = _clean_video_id(line) or extract_video_id_from_url(line)
+        if vid and vid not in seen:
+            seen.add(vid)
+            ids.append(vid)
+    if not ids:
+        raise ValueError(f"no YouTube video ids in {path}")
+    return ids
+
+
 def get_events_missing_transcripts(
     conn,
     states: Optional[List[str]] = None,
@@ -289,6 +312,7 @@ def get_events_missing_transcripts(
     retry_after_days: int = 30,
     retry_failed: bool = False,
     data_center_jids: Optional[frozenset[str]] = None,
+    video_ids: Optional[Sequence[str]] = None,
 ) -> List[Dict]:
     """Get YouTube events without transcripts yet, never-tried videos first.
 
@@ -345,6 +369,10 @@ def get_events_missing_transcripts(
             query += " AND u.jurisdiction_id = ANY(%s)"
             params.append(list(data_center_jids))
 
+        if video_ids is not None:
+            query += " AND u.video_id = ANY(%s)"
+            params.append(list(video_ids))
+
         # Ordering, in priority order:
         #  1. Never-attempted videos first (FALSE < TRUE) — retries from the
         #     negative cache go dead last regardless of source.
@@ -382,8 +410,13 @@ def backfill_transcripts(
     retry_failed: bool = False,
     *,
     cohort: Optional[str] = None,
+    video_ids: Optional[Sequence[str]] = None,
 ):
-    """Backfill missing transcripts for YouTube events."""
+    """Backfill missing transcripts for YouTube events.
+
+    ``video_ids`` restricts the run to those YouTube ids (#1809); ordering, the
+    negative cache and ``limit`` still apply.
+    """
 
     # Connect to database
     conn = psycopg2.connect(database_url)
@@ -412,6 +445,7 @@ def backfill_transcripts(
             retry_after_days=retry_after_days,
             retry_failed=retry_failed,
             data_center_jids=data_center_jids,
+            video_ids=video_ids,
         )
         # Release the read transaction's AccessShareLock on int_events_union
         # immediately — otherwise the whole (potentially hours-long) fetch loop
@@ -690,7 +724,22 @@ def main():
         help='Launch cohort (e.g. data_centers restricts to data-center jurisdictions)',
     )
 
+    parser.add_argument(
+        '--video-ids-file',
+        type=str,
+        default='',
+        help='File of YouTube video ids, one per line: fetch only these (#1809)',
+    )
+
     args = parser.parse_args()
+
+    video_ids = None
+    if args.video_ids_file:
+        try:
+            video_ids = read_video_ids_file(args.video_ids_file)
+        except (OSError, ValueError) as err:
+            parser.error(f"--video-ids-file: {err}")
+        logger.info(f"Restricting to {len(video_ids):,} video ids from {args.video_ids_file}")
 
     # Parse states
     states = None
@@ -708,6 +757,7 @@ def main():
         retry_after_days=args.retry_after_days,
         retry_failed=args.retry_failed,
         cohort=cohort,
+        video_ids=video_ids,
     )
 
 
