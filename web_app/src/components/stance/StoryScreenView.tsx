@@ -24,7 +24,7 @@ import ScreenBoxes from './ScreenBoxes'
 import { useChartData } from './ChartPanel'
 import { chartSpec } from '../../utils/stanceGame'
 import { specDisplay } from '../../utils/displayFit'
-import { GROUP_COLORS } from '../../utils/houseTheme'
+import { groupColors } from '../../utils/groupColor'
 import { jobClaimsBoxes, positionsBoxes, statusBoxes, type BoxesSpec } from '../../utils/screenBoxes'
 
 interface Props {
@@ -63,7 +63,8 @@ function ChartScreenBoxes({ chartKey, scope }: { chartKey: string; scope: StoryS
   const small = specDisplay(spec).rows.reduce((n, r) => n + r.count, 0) < 20
   if (kind !== 'list' && kind !== 'sentence' && kind !== 'line' && !((kind === 'bars' || kind === 'top-bars') && small)) return null
   const place = storyScopeLabel(scope)
-  const groups = spec.groups.map((g, i) => ({ key: g.key, label: g.label, count: g.total ?? g.shown, color: GROUP_COLORS[i % GROUP_COLORS.length]! }))
+  const colors = groupColors(spec.groups)
+  const groups = spec.groups.map((g, i) => ({ key: g.key, label: g.label, count: g.total ?? g.shown, color: colors[i]! }))
   const total = groups.reduce((n, g) => n + g.count, 0)
   return (
     <ScreenBoxes

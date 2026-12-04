@@ -6,7 +6,8 @@ import type { SitesTimelineResponse, TimelineSite } from '../../api/sitesTimelin
 import { STATES_ALBERS_TOPO, NATIONAL_BBOX, albersPoint, bboxOf, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { featPath } from '../home/StoryStatesMap'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
-import { GROUP_COLORS, HOUSE_THEME } from '../../utils/houseTheme'
+import { HOUSE_THEME } from '../../utils/houseTheme'
+import { SITE_STATUS_COLORS } from '../../utils/screenBoxes'
 import {
   PHASES,
   PHASE_LABEL,
@@ -27,15 +28,8 @@ import './SitesTimelinePanel.css'
 const FIPS_OF_CODE: Record<string, string> = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
 const NEUTRAL = HOUSE_THEME.neutral ?? '#8a8f93'
 
-/** One colour per phase; "proposed" (planned) is drawn outlined in its colour, never filled. */
-const PHASE_COLOR: Record<Phase, string> = {
-  operating: GROUP_COLORS[0]!,
-  under_construction: GROUP_COLORS[1]!,
-  planned: GROUP_COLORS[2]!,
-  cancelled: NEUTRAL,
-  no_longer_listed: NEUTRAL,
-  status_not_published: NEUTRAL,
-}
+/** One colour per phase, from the palette the status strip uses; "planned" is drawn outlined in its colour, never filled. */
+const PHASE_COLOR: Record<Phase, string> = Object.fromEntries(PHASES.map((p) => [p, SITE_STATUS_COLORS[PHASE_LABEL[p]]!])) as Record<Phase, string>
 
 interface Props {
   res: SitesTimelineResponse | undefined
@@ -207,7 +201,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   ]
   const plannedNow = (row?.planned as number | undefined) ?? 0
   const where = scopeLabel === 'National' ? 'nationwide' : `in ${scopeLabel}`
-  const mapTitle = `${fmt(legend.mapped)} mapped ${legend.mapped === 1 ? 'site' : 'sites'} ${where} by ${year}${plannedNow > 0 ? `, ${fmt(plannedNow)} proposed` : ''}`
+  const mapTitle = `${fmt(legend.mapped)} mapped ${legend.mapped === 1 ? 'site' : 'sites'} ${where} by ${year}${plannedNow > 0 ? `, ${fmt(plannedNow)} planned` : ''}`
   const stripTitle = `${fmt(row?.total ?? 0)} dated sites by ${year}, ${firstYear} to ${lastYear}`
 
   return (
@@ -423,7 +417,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         {[note, legend.notMapped > 0 ? `${fmt(legend.notMapped)} ${legend.notMapped === 1 ? 'site is' : 'sites are'} counted but not drawn (no location, or a territory off this map).` : null]
           .filter(Boolean)
           .join(' ')}{' '}
-        Dashed outlines are proposed. Tap a site for its record.
+        Dashed outlines are planned. Tap a site for its record.
       </p>
       {source}
     </div>

@@ -129,7 +129,7 @@ export function positionStyle(key: string): PositionStyle {
 
 export function positionFill(p: PositionStyle): string {
   if (p.side === 'neutral') return 'var(--neutral-data)'
-  const base = p.side === 'support' ? 'var(--violet)' : 'var(--vermilion)'
+  const base = p.side === 'support' ? 'var(--violet)' : 'var(--magenta)'
   return p.strong ? base : `color-mix(in srgb, ${base} 55%, var(--paper))`
 }
 

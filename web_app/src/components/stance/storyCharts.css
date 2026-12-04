@@ -22,9 +22,10 @@
 .sc-sq:focus-visible { outline: 2px solid var(--violet-ink); outline-offset: 1px; }
 .sc-matrix:not(.is-revealed) .sc-sq { opacity: 0; }
 .sc-tone-approved { fill: var(--violet); }
-.sc-tone-denied, .sc-tone-against { fill: var(--vermilion); }
+.sc-tone-denied, .sc-tone-against { fill: var(--magenta); }
 .sc-tone-tabled { fill: var(--ink-3); }
-.sc-tone-moratorium, .sc-tone-mixed { fill: var(--magenta); }
+.sc-tone-moratorium { fill: var(--vermilion); }
+.sc-tone-mixed { fill: var(--no-side, #8E6C9E); }
 .sc-tone-no_action, .sc-tone-no_side { fill: var(--neutral-data); }
 .sc-tone-for { fill: var(--violet); }
 /* Records without the field ("Date not given", "Not screened"): an outlined square, never mistaken for a real group. */

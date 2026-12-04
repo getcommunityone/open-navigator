@@ -162,6 +162,25 @@ export const LEGEND_LABEL: Record<(typeof LEGEND_STANCES)[number], string> = {
   for: 'Spoke for',
   neutral: 'Spoke, no side',
 }
+/** The ramp entry's words where it means "meetings with no stance on record", the same on every map (#1674). */
+export const MEETINGS_NO_STANCE_LABEL = 'Meetings, no stance on record (darker = more meetings)'
+export const NO_MEETINGS_LABEL = 'No meetings on record'
+
+/**
+ * The key entries every stance map shares (#1674), so the same data gets the same entries and words on the home map, the
+ * story's Overview map and the county map. Each map adds only what is its own (a focus county, captions, a ring).
+ */
+export const stanceMapKey = {
+  /** Spoke against, Spoke for, Spoke/no side (or the topic's own words in `labels`). */
+  stances: (labels: Record<(typeof LEGEND_STANCES)[number], string> = LEGEND_LABEL): LegendItem[] =>
+    LEGEND_STANCES.map((k) => ({ key: k, label: labels[k], color: BOX_COLORS[k] })),
+  /** The pink tint: public mostly opposed, where no speakers were counted. */
+  publicAgainst: (): LegendItem => ({ key: 'lean', label: PUBLIC_AGAINST_LABEL, color: PUBLIC_AGAINST_COLOR }),
+  /** The grey ramp of meetings, darker = more. */
+  meetingsRamp: (label: string = MEETINGS_NO_STANCE_LABEL): LegendItem => ({ key: 'meetings', label, color: MEETING_GREYS[2], shape: 'ramp', ramp: MEETING_GREYS }),
+  empty: (): LegendItem => ({ key: 'empty', label: NO_MEETINGS_LABEL, color: HOUSE_THEME.neutral }),
+}
+
 /** The same four entries when the split counts meetings by the AI reading (#1127). */
 export const AI_LEGEND_LABEL: Record<(typeof LEGEND_STANCES)[number], string> = {
   against: 'Public mostly opposed',
@@ -563,20 +582,12 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   const legend: LegendItem[] = [
-    ...(hasStance && split.length > 0
-      ? LEGEND_STANCES.map((k) => ({ key: k, color: BOX_COLORS[k], label: words ? (k === 'neutral' ? words.split : words[k]) : (byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL)[k] }))
-      : []),
-    ...(hasLean && leanStates.length > 0 ? [{ key: 'lean', color: PUBLIC_AGAINST_COLOR, label: PUBLIC_AGAINST_LABEL }] : []),
+    ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
+    ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
-      ? {
-          key: 'meetings',
-          color: MEETING_GREYS[2],
-          shape: 'ramp' as const,
-          ramp: MEETING_GREYS,
-          label: words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : 'Meetings, no stance on record (darker = more meetings)',
-        }
+      ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
       : { key: 'meetings', color: MEETINGS_ONLY, label: `Meetings where ${subject} came up` },
-    { key: 'empty', color: HOUSE_THEME.neutral, label: 'No meetings on record' },
+    stanceMapKey.empty(),
   ]
 
   return (

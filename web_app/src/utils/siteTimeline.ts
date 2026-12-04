@@ -17,7 +17,7 @@ export const PHASES: Phase[] = ['operating', 'under_construction', 'planned', 'c
 export const PHASE_LABEL: Record<Phase, string> = {
   operating: 'Operating',
   under_construction: 'Under construction',
-  planned: 'Proposed',
+  planned: 'Planned',
   cancelled: 'Cancelled',
   no_longer_listed: 'No longer listed',
   status_not_published: 'Status not published',
