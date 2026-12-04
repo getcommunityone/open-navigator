@@ -491,7 +491,7 @@ def backfill_transcripts(
                 time.sleep(base_delay)  # Normal delay between requests
             event_id = event['event_id']
             video_url = event['video_url']
-            title = event['event_title']
+            title = event['event_title'] or ''
             jurisdiction = event['jurisdiction_name']
             state = event['state_code']
             # Geo carried from the event mart (via int_events_union). LocalView
