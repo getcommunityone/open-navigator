@@ -24,7 +24,8 @@ choice.
 
 - Files changed: 11 (+241 / -57) when reviewed, 11 (+249 / -65) with the review fixes, plus this review file
 - Areas touched: web_app, web_docs
-- Commits (apart from merges and the bot's review file): the change, the design page row, the review's fixes
+- Commits (apart from merges and the bot's review file): the change, a design page row (taken out again when `main` was
+  merged in), the review's fixes
 - Range reviewed by the subagent: `origin/main`..df11200c. The last commit was checked by the coordinator.
 
 ## CI Status
@@ -106,7 +107,7 @@ None.
 | Conventional Commits | Yes | `fix(stories): ...` with the co-author trailer |
 | No fabricated data | Yes | No 0 stated in the hover line; finding 2 fixed |
 | Scope label matches filter | Yes | Unchanged: the map's title and the line under it name the place as before |
-| Docs | Yes | `guides/data-stories.md` (the key's table and the older lines), `development/chart-title-and-legend-rule.md`, the design page |
+| Docs | Yes | `guides/data-stories.md` (the key's table and the older lines), `development/chart-title-and-legend-rule.md`; the design page's row goes in with the other December 4 fixes, in one docs change, so the open pull requests don't each edit the same line |
 | Tests | Partly | `countyMapWords.test.ts` holds every string and the no-0 rule; it was written with the module and not watched failing first |
 | Python, dbt, naming, keys, years, match evidence, telemetry | n/a | Front end and docs only |
 
