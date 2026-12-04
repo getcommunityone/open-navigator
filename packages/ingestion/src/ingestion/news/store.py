@@ -119,7 +119,11 @@ def create_tables(conn: Any) -> None:
 
 
 def processed_files(conn: Any) -> set[str]:
+    """The file names already landed. Empty when the file log does not exist yet; nothing is created."""
     with conn.cursor() as cur:
+        cur.execute("SELECT to_regclass(%s)", (FILE_TABLE,))
+        if cur.fetchone()[0] is None:
+            return set()
         cur.execute(f"SELECT file_name FROM {FILE_TABLE}")
         return {r[0] for r in cur.fetchall()}
 
