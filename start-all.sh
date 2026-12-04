@@ -31,7 +31,10 @@ done
 API_PORT="${START_ALL_API_PORT:-8001}"
 WEB_PORT="${START_ALL_WEB_PORT:-5173}"
 DOCS_PORT="${START_ALL_DOCS_PORT:-3000}"
-SESSION="open-navigator"
+# The tmux session name is overridable for the same reason: this script ends an old session of that name
+# before it starts (even with START_ALL_NO_TMUX=1), so a test that kept the real name ended the developer's
+# running session (#1753).
+SESSION="${START_ALL_SESSION:-open-navigator}"
 WAIT_SECONDS="${START_ALL_WAIT_SECONDS:-90}"
 
 echo "🚀 Starting Open Navigator"

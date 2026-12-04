@@ -24,7 +24,8 @@ That is the whole procedure. It does the following, in order, and never asks a q
 3. Frees ports **3000** (docs), **5173** (web app) and **8001** (API). It asks old processes to stop, forces them
    if they ignore that, and waits until each port is really free. If a port stays busy it stops with the PID.
 4. Starts the API, the web app and the docs site, in a `tmux` session named `open-navigator` (or as background
-   processes when `tmux` is missing or `START_ALL_NO_TMUX=1` is set).
+   processes when `tmux` is missing or `START_ALL_NO_TMUX=1` is set). Before step 2 it ends an old `tmux` session of
+   that name, in both modes, because that session's windows would hold the ports.
 5. Waits up to 90 seconds for `http://localhost:8001/docs` and `http://localhost:5173/` to answer, and prints
    `OK` or `FAILED` for each one, with the last lines of its log when it fails.
 
@@ -36,6 +37,11 @@ It exits `0` only when the API and the web app both answer. The docs site is rep
 |---|---|
 | `--attach` | Attach to the `tmux` session at the end (the old behavior). |
 | `--no-docs` | Do not start the documentation site (port 3000). |
+
+`START_ALL_SESSION` sets the session name (default `open-navigator`). It exists for the script's own tests
+(`tests/test_start_all_787.py`), which run a copy of the script in a temporary folder with their own ports, their
+own session name and a stand-in `tmux`. Before that, running the root tests ended the developer's real session and
+with it the API, the web app and the docs (#1753).
 
 ## Stop it
 
