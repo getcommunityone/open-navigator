@@ -43,10 +43,12 @@ the live API, on Pixel 7, iPhone 13 and a 1440 x 900 desktop:
 
 | | WebKit | Chromium | Firefox |
 |---|---|---|---|
-| main (`530030cd`), first version of the check | 8 checked, 2 failed (132 pairs of squares overlap on each phone profile) | 8 checked, 1 failed (4 pairs on Pixel 7) | 8 checked, 0 failed |
-| this branch, final check | 11 checked, 0 failed | 11 checked, 0 failed | 11 checked, 0 failed |
+| main (`530030cd`) | 11 checked, 2 failed (132 pairs of squares overlap on each phone profile) | 11 checked, 2 failed (2 pairs on Pixel 7, 9 pairs on iPhone 13) | 11 checked, 0 failed |
+| this branch | 11 checked, 0 failed | 11 checked, 0 failed | 11 checked, 0 failed |
 
-On this branch the squares were seen moving after a regrouping in all three engines.
+Both rows use the final check, which waits until the squares have stopped moving. On this branch the squares were seen
+moving after a regrouping in all three engines. Chromium's failures on main are a second fault the same line cures: a
+few squares came to rest on top of others after the phone layout re-fitted the figure.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
@@ -90,6 +92,10 @@ None.
 4. **Whether the squares slide is printed, not checked.** Left as is: sampling a move in flight would make the check
    flaky. It was seen in all three engines, and the rule that stops it under reduced motion is untouched.
 5. **The unit test's loops** would pass on an empty list; the test before them requires three squares. No change.
+6. **The check measured after a fixed two seconds. Fixed on the branch (found by the coordinator).** The phone layout
+   re-fits the figure a few times after landing, and the squares slide each time, for up to about nine seconds in
+   WebKit here. The check now waits until the squares have been still for a second. The numbers above were re-run
+   with it.
 
 ## Repo-Rule Compliance
 
