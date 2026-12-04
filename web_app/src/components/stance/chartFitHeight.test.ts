@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fitHeightOf, registerFitHeight } from './chartFitHeight'
+import { filledSvgHeight, fitHeightOf, registerFitHeight } from './chartFitHeight'
 
 const el = () => ({}) as unknown as Element
 
@@ -44,5 +44,21 @@ describe('a chart tells the phone fit how tall it would be at another width (#17
     registerFitHeight(svg, host, () => 200)
     older()
     expect(fitHeightOf(svg)?.heightAt(340)).toBe(200)
+  })
+})
+
+describe('filledSvgHeight: how tall a drawing of a fixed height stands in a box it fills (#1359)', () => {
+  it('is the drawing\'s own height when the box is at least as wide as the narrowest drawing', () => {
+    // The trend chart is always 240 tall in a drawing as wide as its box.
+    expect(filledSvgHeight(340, 240, 280)).toBe(240)
+    expect(filledSvgHeight(618, 240, 280)).toBe(240)
+  })
+
+  it('shrinks with the box when the box is narrower than the narrowest drawing', () => {
+    expect(filledSvgHeight(140, 240, 280)).toBe(120)
+  })
+
+  it('has no height in a box with no width', () => {
+    expect(filledSvgHeight(0, 240, 280)).toBe(0)
   })
 })
