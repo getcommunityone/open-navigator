@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useMapCardSlot } from './MapCardSlot'
+import { tabBetweenMapAndCard } from './mapCardKeys'
 import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, meetingColor, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -173,6 +174,13 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     keepCard()
     if (!slot) setHover(pinned.current)
     else hideTimer.current = setTimeout(() => setHover(pinned.current), 400)
+  }
+  // Close a card kept open (its Close button, or Escape with focus inside it, #1768): not kept, not shown, and focus back on the
+  // map. The map takes focus first, while a county is still shown, so its focus handler does not start on another county.
+  const closeCard = () => {
+    pin(null)
+    svgRef.current?.focus({ preventScroll: true })
+    setHover(null)
   }
   const setShown = (id: string | null) => setHover(id ?? pinned.current)
   useEffect(() => keepCard, [])
@@ -437,6 +445,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       onMouseLeave={leaveMap}
     >
       {card}
+      {keepOpen && pinnedId != null && pinnedId === hover && (
+        <button type="button" className="map-hover-close" aria-label="Close this card" onClick={closeCard}>
+          <span aria-hidden="true">×</span>
+        </button>
+      )}
     </div>
   )
 
@@ -554,9 +567,15 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       onMouseLeave={leaveMap}
       onMouseEnter={keepCard}
       onKeyDownCapture={(e) => {
+        if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
         // Escape unpins here; the map's own key handler (useMapKeyboard) then hides the card, clears what it announced and
         // stops the key. The story's Escape (StoryClose) has already stood aside: it runs first and sees the map is active.
-        if (e.key === 'Escape' && pinned.current) pin(null)
+        if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
+          // Focus is inside the card itself (#1768): Escape closes it like its Close button, and the story stays open.
+          e.preventDefault()
+          e.stopPropagation()
+          closeCard()
+        } else if (e.key === 'Escape' && pinned.current) pin(null)
       }}
       {...keyNav.stageProps}
     >

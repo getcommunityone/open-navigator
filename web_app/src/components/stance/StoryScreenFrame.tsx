@@ -104,7 +104,6 @@ export default function StoryScreenFrame(props: Props) {
           {/* Outside the head, the phone fit treats it as an extra: hidden until "More on this screen" (#1724). */}
           {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.context}</p>}
           {p.children}
-          <div className="stance-card-slot" ref={setCardSlot} />
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>
         <MapCardSlotProvider value={phone ? null : cardSlot}>
@@ -121,6 +120,9 @@ export default function StoryScreenFrame(props: Props) {
           )}
         </div>
         </MapCardSlotProvider>
+        {/* Last in the grid, so Tab reaches the card right after the map and Shift+Tab from it lands on the map (#1768). CSS
+            places it at the lower left of the text column; it takes no grid cell. */}
+        <div className="stance-card-slot" ref={setCardSlot} />
       </div>
     </section>
   )

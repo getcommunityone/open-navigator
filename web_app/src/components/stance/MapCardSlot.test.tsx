@@ -26,17 +26,19 @@ describe('useMapCardSlot (#1768)', () => {
 })
 
 describe('StoryScreenFrame card slot (#1768)', () => {
-  it('draws one empty place for the card in the text column, after its children', () => {
+  it('draws one empty place for the card as the last child of the grid, after the figure column (keyboard order)', () => {
     const html = renderToStaticMarkup(
       <MemoryRouter>
-        <StoryScreenFrame id="x" index={0} active eyebrow="Overview" headline="H" context="C" nextLabel={null} onNext={() => {}} right={<i />}>
+        <StoryScreenFrame id="x" index={0} active eyebrow="Overview" headline="H" context="C" nextLabel={null} onNext={() => {}} right={<i data-fig="" />}>
           <b data-child="" />
         </StoryScreenFrame>
       </MemoryRouter>,
     )
-    const left = html.slice(html.indexOf('stance-left'), html.indexOf('stance-right'))
-    expect(left).toContain('<div class="stance-card-slot"></div>')
     expect(html.split('stance-card-slot').length - 1).toBe(1)
-    expect(left.indexOf('data-child')).toBeLessThan(left.indexOf('stance-card-slot'))
+    const left = html.slice(html.indexOf('stance-left'), html.indexOf('stance-right'))
+    expect(left).not.toContain('stance-card-slot')
+    expect(html.indexOf('data-fig')).toBeLessThan(html.indexOf('stance-card-slot'))
+    // Nothing follows the slot inside the grid but the grid's, and the section's, closing tags.
+    expect(html).toMatch(/<div class="stance-card-slot"><\/div><\/div><\/section>/)
   })
 })

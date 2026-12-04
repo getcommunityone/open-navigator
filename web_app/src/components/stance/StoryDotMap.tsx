@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMapCardSlot } from './MapCardSlot'
+import { tabBetweenMapAndCard } from './mapCardKeys'
 import MapBox from './MapBox'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -95,6 +96,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 export default function StoryDotMap({ byState, totalMeetings, stance, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
   // The card goes in the screen's place for it, at the lower left beside the map (#1768); with none it is drawn in the flow.
   const slot = useMapCardSlot()
+  const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<string | null>(null)
   // With the card outside the figure, leaving the map hides it after a moment, so the mouse can reach its link.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -269,7 +271,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
 
   const cardEl =
     carded && hover && hoverCode ? (
-      <div className="map-hover-wrap" onMouseEnter={keepCard}>
+      <div className="map-hover-wrap" data-map-keys="" data-map-active="" onMouseEnter={keepCard}>
         {/* Desktop only (#1277): beside the map in the text column, never over it (#1768); one recording at a time. A state
             with meetings and no quote still gets its counts and the way in (#1691). */}
         <QuoteCard
@@ -316,6 +318,18 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
         keepCard()
         void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
       }}
+      onKeyDownCapture={(e) => {
+        if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
+        // Escape with focus inside the card hides it, puts focus back on the map and leaves the story open (#1768). The map
+        // takes focus first, while a state is still shown, so its focus handler does not start on another one.
+        if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
+          e.preventDefault()
+          e.stopPropagation()
+          svgRef.current?.focus({ preventScroll: true })
+          setHover(null)
+          setHoverDot(null)
+        }
+      }}
       {...keyNav.stageProps}
     >
       <ChartFrame
@@ -350,6 +364,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       <div className="stance-map-stage">
       {keyNav.sr}
       <svg
+        ref={svgRef}
         viewBox={vb}
         className="stance-map-svg"
         data-map="national"
@@ -414,8 +429,9 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </div>
       </ChartFrame>
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
-          While the state's card shows (#1691) the card opens with this same sentence right here, so the line is kept in
-          the document and taken out of sight: it is never printed twice, one above the other. */}
+          While the state's card shows (#1691) the card opens with this same sentence, and the card is drawn beside the map in
+          the screen's text column (#1768), so this line is kept in the document and taken out of sight: it is never printed
+          twice. */}
       <p className={`stance-map-readout${carded && cardLine ? ' is-carded' : ''}`}>
         {touch
           ? 'Tap a state to open its story, or choose one.'
