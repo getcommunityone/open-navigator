@@ -506,17 +506,17 @@ FK `data_center_site_id`).
   - The map is as tall as the room allows. It used to be capped at 17% of the window's height and then zoomed with the
     whole figure: 123px tall at 390 x 844. Now the phone layout shortens only the map until the figure fits, and zooms
     the figure only when the map is down to 140px. At 390 x 844 a state's map is 207 to 226px tall, and at that size
-    nothing is zoomed.
+    nothing is zoomed. With the header's row of topic chips gone from a story's page (#1764) it is 260 to 272px.
   - A site's mark is at least 6px wide on screen, dot or square (`dotRadius` and `squareSide` in
     `web_app/src/utils/siteTimeline.ts`). It was 1 to 3px. The size is worked out from the map's size on screen, so it
     holds when the figure is zoomed.
-  - A phone with the browser's own bars showing has about 664px, and there the screen has about 170px for the whole
-    figure. The controls and "More on this screen" stay above the bottom bar, the marks stay 6px, and the map gets what
-    is left: 60 to 77px for a state, 36 to 56px for the country (measured December 4, 2026). At that size the country's
-    map is too small to read. It was a choice between that and a taller map with its controls under the bar, where only
-    a scroll inside the screen reached them: here everything can be reached, and "More on this screen" shows the map at
-    its full size. What stands above the panel is the limit: the site's header and the story's bar (158px,
-    [#1764](https://github.com/getcommunityone/open-navigator/issues/1764)), the card (69px) and the headline.
+  - A phone with the browser's own bars showing has about 664px. The controls and "More on this screen" stay above the
+    bottom bar, the marks stay 6px, and the map gets what is left: 93 to 108px for a state and 87 to 90px for the
+    country, with the figure zoomed to between 0.74 and 0.84 (measured December 4, 2026, in three engines). Before the
+    header's row of topic chips was taken off a story's page on a phone
+    ([#1764](https://github.com/getcommunityone/open-navigator/issues/1764), below) it was 60 to 77px and 36 to 56px.
+    When the figure is too tall even at its smallest zoom, the fit shortens the map further before it lets the controls
+    go under the bar: a reader can reach everything, and "More on this screen" shows the map at its full size.
   - Check: `node e2e/over-time-phone.check.mjs`, in three engines (run by hand, with the app running).
 - **Tapping a site ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)).** A dot is small on a
   phone (6 px since #1724) and some are outlines only, so the map doesn't wait for a tap to land on one. A tap or click anywhere on the
@@ -846,6 +846,26 @@ It is drawn on a canvas over the map (`MapDrill.tsx`); the map stays in the page
 A strip of segments along the lower edge of the top bar has one segment per screen. The one in view fills, the ones behind it stay filled, and the words beside it say what is left ("Seven to go", "One to go", "Last one").
 
 *(Data Center Story since #1234, 27 Nov 2026: the fixed bottom-right Next and the top-right Close replace this bar; see above.)* Every screen has one primary action: the three answers on the question and the last screen (then **See every data center record** once you have answered), and **Next →** everywhere else. On a wide screen, when that control is not in view, because it is below the fold or inside a block that scrolls, a bar pinned to the bottom of the window shows the same action, with a quieter **Back** beside it from the second screen on. It presses the real control, so there is one behaviour and one name. The bar is left out of the tab order and hidden from screen readers, because the real control is still in the page for them. The bar is `FloatingNext.tsx`; a screen marks its primary action with `data-primary`. On the hub the same bar carries **Start** whenever the card's own button has scrolled out of view, for example when you are reading the counts.
+
+### What a story shows of the site's header on a phone (#1764)
+
+Under 768px, while a story is on screen, the header shows its first row only: the logo, the place control and the
+account button. The row of topic chips under it is not drawn. The story's own bar, right below, chooses the place and
+the topic ("Oregon ▾ talked about data centers ▾"), and with the chips above it the two bars took 158px before a screen
+of the story started. Without the row every screen of every story has 53px more: the header is 49px where it was 102px
+(measured December 4, 2026 at 390 wide, in three engines).
+
+- The rule follows the story's bar, not the address. The bar marks itself (`data-story-bar` in `ScopeBar.tsx`) when it
+  carries the place and topic controls, and one CSS rule in `SiteHeader.tsx` leaves the row out while a bar so marked is
+  in the page. A story's address with no story behind it (still loading, failed, or mistyped) has no bar and keeps the
+  chips.
+- The row is still drawn on the home page, on the list of stories and on every other page, and on a story from 768px up.
+- The story reads the header's height (`--hdr`, set in `useStoryScreens.ts`), so its screens start right under its own
+  bar, also when a reader comes into the story from the home page without a reload.
+- What a reader gives up inside a story on a phone: the chips are not only the stories. The story's bar lists the topics
+  that have a story; the chips also carry trending topics with no story yet (drawn with a +, they open a search). To
+  reach one of those, close the story: the home page has the chips.
+- Check: `node e2e/story-header-phone.check.mjs`, in three engines (run by hand, with the app running).
 
 ### Story navigation: one exit, one progress indicator, the next story (#1102, #1192)
 

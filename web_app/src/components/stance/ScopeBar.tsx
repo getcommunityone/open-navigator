@@ -37,7 +37,9 @@ interface Props {
 /** The sticky bar above the screens: where you are, the scope label with its broaden controls, and "Your place". */
 export default function ScopeBar(p: Props) {
   return (
-    <header className="stance-top">
+    // `data-story-bar` (#1764): this bar carries the place and topic controls (its heading is the sentence whose blanks they
+    // are). On a phone the site header leaves out its row of topic chips while a bar so marked is in the page.
+    <header className="stance-top" data-story-bar={p.heading ? '' : undefined}>
       <div className="stance-top-text">
         {p.heading ? (
           <div className="stance-heading-row">{p.heading}</div>

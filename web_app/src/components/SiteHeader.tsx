@@ -120,6 +120,13 @@ const HEADER_CSS = `
   .site-header .sh-nav { gap: 14px; }
   .site-header .sh-place-slot { order: 10; flex: 1 0 100%; max-width: none; padding-bottom: 2px; }
 }
+/* A story on a phone (#1764): while the story's own bar is in the page (ScopeBar marks itself data-story-bar when it
+   carries the place and topic controls), the row of topic chips is not drawn. The two bars took 158px before a screen of
+   the story started. The rule follows the bar, not the address: a story's address with no story (still loading, failed,
+   or mistyped) has no bar, and keeps the chips. 767px is where the story's phone layout starts. */
+@media (max-width: 767px) {
+  body:has([data-story-bar]) .site-header .sh-trend { display: none; }
+}
 @media (max-width: 760px) {
   .site-header .sh-brand-sub { display: none; }
   .site-header .sh-account-login { padding: 0 10px; font-size: 13px; }
