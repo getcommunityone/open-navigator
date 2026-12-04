@@ -85,7 +85,7 @@ for (const [name, profile] of PROFILES) {
     await context.close()
     continue
   }
-  // Settled: the page has stopped moving for a second, and the squares' entrance has finished.
+  // Settled: the page has stopped moving for a second.
   let last = -1
   let still = 0
   for (let i = 0; i < 60 && still < 4; i++) {
@@ -94,10 +94,24 @@ for (const [name, profile] of PROFILES) {
     still = y === last ? still + 1 : 0
     last = y
   }
-  await page.waitForTimeout(2000)
+  // And the squares have stopped moving: the phone layout re-fits the figure a few times after landing (the chart's
+  // width changes, the squares slide to their new places), which can take several seconds. Still for a second, 25s at most.
+  let shape = ''
+  let calm = 0
+  for (let i = 0; i < 80 && calm < 4; i++) {
+    await page.waitForTimeout(300)
+    const now = await page.evaluate((SCREEN) => {
+      const els = [...document.querySelectorAll(`${SCREEN} rect.sc-sq`)]
+      const box = (e) => (e ? Object.values(e.getBoundingClientRect().toJSON()).map((v) => Math.round(v * 10)).join(',') : '')
+      return [els.length, els[0]?.ownerSVGElement.getAttribute('viewBox'), box(els[0]), box(els[Math.floor(els.length / 2)]), box(els[els.length - 1])].join('|')
+    }, SCREEN)
+    calm = now === shape ? calm + 1 : 0
+    shape = now
+  }
 
   const m = await measure(page)
   console.log(`      ${name}: ${m.n} squares, each ${m.width}px wide, ${m.step ?? '?'}px apart`)
+  check(`${name}: the chart has squares to compare`, m.n >= 2, `${m.n} drawn: pass --link for a screen with more`)
   check(`${name}: no two squares overlap`, m.overlaps === 0, m.worst && `${m.overlaps} pairs overlap; the worst share ${m.worst.w}px of a ${m.worst.of}px square`)
   check(`${name}: every square is inside the chart`, m.outside === 0, `${m.outside} of ${m.n} are outside its box`)
 
