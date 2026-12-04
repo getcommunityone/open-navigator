@@ -310,3 +310,69 @@ def test_vanity_two_letter_hosts_are_not_foreign():
 
 def test_upsert_keeps_a_stored_title_when_the_new_row_has_none():
     assert "COALESCE(EXCLUDED.title, bronze.bronze_news_item.title)" in g.store.UPSERT_ITEM_SQL
+
+
+# --- dropped connections (#1684) -------------------------------------------------------------------------------------
+
+class _FlakyFetcher:
+    """Raises a dropped-connection error for the first ``drops`` calls, then answers."""
+
+    def __init__(self, drops, resp):
+        self.drops, self.resp, self.calls = drops, resp, 0
+
+    def get(self, url):
+        import httpx
+
+        self.calls += 1
+        if self.calls <= self.drops:
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+        return self.resp
+
+
+def test_a_dropped_connection_is_tried_once_more():
+    pauses = []
+    f = _FlakyFetcher(1, _StatusResp(200, b"z"))
+    assert g.fetch_file(f, "a.zip", pause=10.0, sleep=pauses.append) == b"z"
+    assert f.calls == 2 and pauses == [10.0]
+
+
+def test_two_drops_stop_the_run_without_a_third_try():
+    pauses = []
+    f = _FlakyFetcher(5, _StatusResp(200, b"z"))
+    with pytest.raises(g.GdeltUnavailable, match="unreachable for a.zip after 2 tries"):
+        g.fetch_file(f, "a.zip", sleep=pauses.append)
+    assert f.calls == 2 and len(pauses) == 1
+
+
+def test_a_refusal_is_never_retried():
+    for status in (403, 429):
+        f = _FlakyFetcher(0, _StatusResp(status))
+        with pytest.raises(g.GdeltUnavailable, match="not retrying"):
+            g.fetch_file(f, "a.zip", sleep=lambda s: pytest.fail("slept before a refusal"))
+        assert f.calls == 1
+
+
+def test_a_stopped_file_is_not_logged_and_earlier_files_stay(monkeypatch, patterns):
+    logged, commits = [], []
+
+    class Conn:
+        def commit(self):
+            commits.append(1)
+
+    class Fetcher:
+        def get(self, url):
+            import httpx
+
+            if url.endswith("first.zip"):
+                return _StatusResp(200, _zip(FIXTURE.read_text(encoding="utf-8")))
+            raise httpx.ReadTimeout("timed out")
+
+    monkeypatch.setattr(g.store, "create_tables", lambda conn: None)
+    monkeypatch.setattr(g.store, "processed_files", lambda conn: set())
+    monkeypatch.setattr(g.store, "upsert_items", lambda conn, rows: None)
+    monkeypatch.setattr(g.store, "upsert_links", lambda conn, rows: None)
+    monkeypatch.setattr(g.store, "record_file", lambda conn, name, seen, kept: logged.append(name))
+    monkeypatch.setattr(g.time, "sleep", lambda s: None)
+    with pytest.raises(g.GdeltUnavailable):
+        g.run(["first.zip", "second.zip"], fetcher=Fetcher(), patterns=patterns, conn=Conn())
+    assert logged == ["first.zip"] and len(commits) == 1

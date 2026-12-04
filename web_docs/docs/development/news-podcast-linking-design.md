@@ -84,6 +84,9 @@ GDELT's bulk files are about 340 MB a day zipped, 1 GB unzipped ([Probe results]
 Everything else is discarded, and nothing unmatched is written to disk. From a kept row we store the URL, title,
 outlet, US places and organization names. We do not read its person names, quotations or tone scores.
 
+A dropped connection is tried once more after a pause (#1684). A 403 or 429 stops the run at once. Either way the
+files already read stay landed, and the next run reads the rest.
+
 When a loader reads a feed summary, show notes or a matched article page, it also keeps the links to YouTube,
 government sites and court records that the item contains ([Links as leads](#links-as-leads)).
 
@@ -366,6 +369,16 @@ Read once on December 3, 2026, identified as `open-navigator` (#1672).
   a channel link from an outlet is not a government channel candidate by itself.
 - A county's place id matched `jurisdictions.ansicode` (Cleveland County, Oklahoma: 1101801). A city's did not
   (Dallas: 1380944 from GDELT, 2410288 in the table).
+
+**First day landed** (95 files, December 3, 03:30 UTC to December 4, 03:00 UTC):
+
+- 113,807 rows seen and 1,529 kept, from 830 outlets. 868 of the kept rows named a US place.
+- 220 said a data center keyword. Domestic violence (237), license plate readers (202), drugs and overdoses (178)
+  and guns (177) were the other large topics.
+- 135 YouTube video links with 59 different videos, 660 channel links and 210 other embeds. None of the 59
+  videos is a meeting we already hold.
+- The two tables took 1.9 MB.
+- GDELT's server dropped the connection twice in three runs, which is why the loader now tries once more.
 
 **News sitemaps** (the 39 enabled hosts of `local_news_feeds.csv`):
 
