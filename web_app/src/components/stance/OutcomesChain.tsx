@@ -100,7 +100,7 @@ export default function OutcomesChain({ topic, stateCode, city, scopeLabel, subj
               )}
               <p className="oc-line">{s.available ? s.line : 'Not available yet.'}</p>
               {ex.length > 0 && (
-                <ul className="oc-examples">
+                <ul className="oc-examples" data-fit-extra="">
                   {ex.slice(0, 3).map((e) => (
                     <li key={e.id}>
                       <span className="oc-ex-meta">
