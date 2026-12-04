@@ -93,3 +93,31 @@ The owner's screenshot (Alabama Meetings screen, Pixel): a 4-line headline, a li
   screen scrolls inside.
 
 The phone header and the county map's phone layout are owned by #1304 and are not changed here.
+
+### How the fit and the chart's width stay out of each other's way (#1731)
+
+On a phone the chart used to re-lay itself out for two to three seconds after a screen opened, and its squares slid each
+time. Three things caused it, and each is now handled where it happens.
+
+- **The width is measured before the first paint.** `useChartWidth` reads its host in a layout effect, so the first drawing
+  already has the real width. A reading of 0 (the fit hides a block with `display: none` for a moment) keeps the last real
+  width; the 540 fallback is only for a render with no host at all, as in static markup. The decision is `chartWidthOf` in
+  `chartSettle.ts`.
+- **The squares slide only for a change of grouping.** A change of width (the zoom arriving, a window resize, the fit
+  measuring again) places the squares at once. The chart turns the slide on with the `is-gliding` class for a render whose
+  grouping changed at the same width (`shouldSlide` in `chartSettle.ts`) and holds it for the length of the slide. The
+  entrance fade and reduced motion are unchanged.
+- **Still open: the fit can lay the chart out more than once.** The fit zooms the figure with CSS `zoom`, which makes the
+  inside of the figure wider than its box (318 becomes 318 / 0.55 = 578), so the chart is drawn at the width it had and
+  again at the zoomed width. Where the zoom is not at its floor the fit chooses more than once: it picks a zoom from the
+  chart's height before the zoom, the chart is then wider and shorter, and late content (the headline, the caption)
+  changes the room. Measured on December 4, 2026 on a Pixel 7 profile: 340, 567, 466, then 523 wide in Chromium. Each
+  layout now places the squares at once, but it is still more than one visible change, and in WebKit the last comes
+  about 2.5 seconds after the first draw. The fit keeps its loop guards (#1415) and its zoom rule. Settling in one step
+  needs the fit to know the chart's height at the zoomed width before it chooses, which is a change to `useScreenFit`
+  and stays open under [#1731](https://github.com/getcommunityone/open-navigator/issues/1731).
+
+`e2e/matrix-squares.check.mjs` records the chart on every frame on the two phone profiles. It fails when the chart is
+drawn at a width the page does not have, or a square slides without a regrouping. It prints how many widths the chart
+was laid out at and when it was last placed; only with `--strict` does it fail on more than two widths or a last
+placement later than two seconds after the first draw, which is the part still open.

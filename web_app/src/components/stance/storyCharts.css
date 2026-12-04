@@ -16,9 +16,12 @@
 
 /* Unit matrix */
 .sc-sq {
-  transition: transform var(--d-3, 600ms) var(--ease-in-out), fill var(--d-2, 240ms) var(--ease-std), opacity var(--d-2, 240ms) var(--ease-out);
+  /* transform is listed first with no duration: squares are placed at once (a change of width must not slide them, #1731);
+     .is-gliding below gives it its duration for a change of grouping. The order matches the delays set on each square. */
+  transition: transform 0s, fill var(--d-2, 240ms) var(--ease-std), opacity var(--d-2, 240ms) var(--ease-out);
   cursor: pointer;
 }
+.sc-matrix.is-gliding .sc-sq { transition-duration: var(--d-3, 600ms), var(--d-2, 240ms), var(--d-2, 240ms); }
 .sc-sq:focus-visible { outline: 2px solid var(--violet-ink); outline-offset: 1px; }
 .sc-matrix:not(.is-revealed) .sc-sq { opacity: 0; }
 .sc-tone-approved { fill: var(--violet); }
