@@ -10,7 +10,8 @@ description: Design for scanning local news and podcasts legally and for free, a
 and approved by the owner the same day, with two additions
 ([#1670](https://github.com/getcommunityone/open-navigator/issues/1670)): we transcribe high-value podcast episodes
 ourselves ([Podcast transcripts](#podcast-transcripts)), and we keep the YouTube and government links found inside
-items ([Links as leads](#links-as-leads)). Nothing on this page is served yet.
+items ([Links as leads](#links-as-leads)). Built so far: the GDELT bulk loader of step 1
+([#1672](https://github.com/getcommunityone/open-navigator/issues/1672)). Nothing on this page is served yet.
 
 Local news and podcasts say which civic questions matter in a place, and they name the meetings, companies, bills
 and officials involved. Today only the data center pages read news, through a loader and tables built for that one
@@ -73,8 +74,15 @@ These restate [Privacy and data ethics](./privacy-and-data-ethics.md) for this s
 | YouTube Data API | Video title, channel, description | Free quota | Exists |
 | Our own transcripts | Timed text of high-value podcast episodes | CPU time | New |
 
-GDELT's bulk files are about 1 GB a day. The loader streams each file, keeps the rows whose title, URL or
-organizations match a tracked term, and discards the rest. Nothing unmatched is written to disk.
+GDELT's bulk files are about 340 MB a day zipped, 1 GB unzipped ([Probe results](#probe-results)).
+`python -m ingestion.news.gdelt_gkg` streams each file and keeps a row only when both hold:
+
+- its page title or URL says a keyword of a curated topic, as a whole word;
+- it is likely a US story: it names a US place, or it names no place at all and its host is not under another
+  country's domain. A row that names only foreign places is dropped.
+
+Everything else is discarded, and nothing unmatched is written to disk. From a kept row we store the URL, title,
+outlet, US places and organization names. We do not read its person names, quotations or tone scores.
 
 When a loader reads a feed summary, show notes or a matched article page, it also keeps the links to YouTube,
 government sites and court records that the item contains ([Links as leads](#links-as-leads)).
@@ -159,7 +167,9 @@ the outlet has none.
   links the municipality. The whole name must match, never part of it.
 - `government_link`: the item links a page on a jurisdiction's own site (the host of `jurisdictions.website_url`).
   Shared vendor hosts on the domain denylist seed never tie an item to a place.
-- `gdelt_place`: GDELT's geocoded place id equals `jurisdictions.ansicode`.
+- `gdelt_place`: for a county, GDELT's place id equals `jurisdictions.ansicode`. For a city it does not, because
+  GDELT gives the id of the populated place and the table holds the government's. A city is matched by its name
+  within the county GDELT gives (`ADM2`, the state and county FIPS code).
 - `outlet_home`: the outlet's home area, when nothing else matched. Pages word it "from an outlet covering this
   area", never as being about the place.
 
@@ -341,18 +351,36 @@ Each step is its own issue and pull request.
 Steps 2 and 3 come early because permission replies and CPU hours take calendar time; the marts are built while
 they run. Before step 6 serves these marts from the Neon mirror, step 4 measures their size against the Neon budget.
 
+## Probe results
+
+Read once on December 3, 2026, identified as `open-navigator` (#1672).
+
+**GDELT bulk files** (one file, `20261204024500.gkg.csv.zip`):
+
+- Three files are listed every 15 minutes. The GKG file was 3.6 MB zipped and 10.9 MB unzipped, with 812 rows of
+  27 columns.
+- Every row carried the page title. 436 named a US place. 409 listed a YouTube embed.
+- 18 rows matched a curated topic. 8 named a US place, 6 named no place and came from US local outlets (a city
+  council vote among them), and 4 named only foreign places. This is why the keep rule accepts a row with no place.
+- The 14 kept rows carried 16 YouTube links: 2 videos and 14 channels. The channels are mostly the outlet's own, so
+  a channel link from an outlet is not a government channel candidate by itself.
+- A county's place id matched `jurisdictions.ansicode` (Cleveland County, Oklahoma: 1101801). A city's did not
+  (Dallas: 1380944 from GDELT, 2410288 in the table).
+
+**News sitemaps** (the 39 enabled hosts of `local_news_feeds.csv`):
+
+- All 39 served robots.txt. 37 list a sitemap, and 21 list one with "news" in its URL.
+- Of 12 of those read, 6 held headline entries directly and 6 were indexes that point to further sitemaps. The
+  sitemap loader has to follow an index one level down.
+
 ## Not yet verified
 
 These come from memory, not from a check made for this page. Each is settled by a recorded probe at the start of the
 step that depends on it.
 
-- That the GDELT bulk files are still published every 15 minutes, their size, and that each row carries the page
-  title and a place id that maps to `jurisdictions.ansicode`.
-- What share of the outlets in `local_news_feeds.csv` publish a news sitemap that robots.txt lets us read.
 - Media Cloud's and Podcast Index's current quotas and terms.
 - The exact Creative Commons licence each named outlet uses today.
-- That GDELT rows list the videos embedded in an article, which would give `youtube_video` links without reading
-  the page.
+- Whether GDELT's page timestamp is in UTC. The loader reads it as UTC.
 - The legal reading in "The `unstated` tier". The two cases were checked against published summaries on December
   3, 2026; a lawyer has not reviewed it.
 - How long CPU transcription takes per hour of audio on this machine.

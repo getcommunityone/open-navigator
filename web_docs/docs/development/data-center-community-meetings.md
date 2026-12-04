@@ -35,7 +35,10 @@ so no meeting crawl finds them; local news and the companies' own press releases
      (`GUARDIAN_API_KEY`) and the Brave Search API (`BRAVE_SEARCH_API_KEY`, for announcement pages on city,
      county and company sites). Each is skipped quietly when its key is unset; keys are never printed and are
      scrubbed from any logged error. No search engine's result pages are scraped.
-   GDELT is opt-in (`--source gdelt`): it answered only HTTP 429 for hours (#542).
+   GDELT is opt-in (`--source gdelt`): it answered only HTTP 429 for hours (#542). Its replacement is GDELT's bulk
+   files, read by `python -m ingestion.news.gdelt_gkg` into `bronze.bronze_news_item` for every curated topic
+   (#1672). Those rows reach the data center marts when `stg_news_item` is built
+   ([News and podcasts](./news-podcast-linking-design.md), step 4).
 2. `python -m ingestion.data_centers.video_search` (#549) searches the **YouTube Data API** (`search.list`, the
    `YOUTUBE_API_KEY` channel discovery uses) for every tracked project and company: `"<project>" town hall`,
    `"<company>" community meeting <city or county> <state>`, `"<company>" data center <city>`, since the project
