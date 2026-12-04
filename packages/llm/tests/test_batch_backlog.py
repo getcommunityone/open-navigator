@@ -408,12 +408,19 @@ def test_prepare_requests_keeps_only_listed_videos(monkeypatch, tmp_path):
 
     monkeypatch.setattr(bb, "_pipeline_namespace", fake_ns)
     videos = [argparse.Namespace(video_id=v) for v in ("v1", "v2", "v3")]
+    synced: list[str] = []
+
+    def fake_iter(vids, ns, jid, sc):
+        for v in vids:
+            synced.append(
+                v.video_id
+            )  # the real one syncs each transcript to the local cache
+            yield v
+
     monkeypatch.setattr(mtp, "_policy_state_code", lambda ns: "AL")
     monkeypatch.setattr(mtp, "select_bronze_videos", lambda ns, jid: videos)
     monkeypatch.setattr(mtp, "load_speaker_context", lambda ns, jid: ({}, set()))
-    monkeypatch.setattr(
-        mtp, "iter_videos_to_analyze", lambda vids, ns, jid, sc: iter(vids)
-    )
+    monkeypatch.setattr(mtp, "iter_videos_to_analyze", fake_iter)
     monkeypatch.setattr(
         mtp, "prepare_part1_request", lambda v, ns, **k: argparse.Namespace(video=v)
     )
@@ -428,3 +435,4 @@ def test_prepare_requests_keeps_only_listed_videos(monkeypatch, tmp_path):
     assert seen_limits == [
         None
     ]  # the per-jurisdiction limit doesn't cut a listed run short
+    assert synced == ["v1", "v3"]  # unlisted videos are never synced or read
