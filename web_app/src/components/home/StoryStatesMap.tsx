@@ -104,8 +104,10 @@ interface Props {
   quotes?: Map<string, StateQuote[]>
   /** Real speaker counts per state, national (#1087). Absent (the rentals story): boxes show meetings only. */
   stance?: StateStance[] | null
-  /** The nation's count of meetings where officials sided against the public, from the caption facts the card's own
-   *  paragraph prints (#1760). The nation's title states this one, so the card says one number; without it, the states' sum. */
+  /** The count of meetings where officials sided against the public for the page's scope (the nation, or the state the map
+   *  is drawn for), from the caption facts the page's own paragraph prints (#1760). The title states this one, so the page
+   *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
+   *  uses the map's own rows. */
   officialsTotal?: number | null
   /** The state the page is scoped to: its boxes at full strength, the rest muted. */
   highlight?: string | null
@@ -323,7 +325,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal = null }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -637,7 +639,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const topStates = [...byState].sort((a, b) => b.meetings - a.meetings).filter((r) => r.meetings > 0).slice(0, 2).map((r) => r.state ?? stateName(r.state_code))
   const subjectBare = subject.replace(/^an? /, '')
   const subjectPlural = subject.startsWith('a ') ? `${subjectBare}s` : subjectBare
-  const officialsMeetings = officialsMeetingsFor({ stance, zoomedState: grid.zoomed && zoom ? zoom.stateCode : null, nationalTotal: officialsTotal })
+  const officialsMeetings = officialsMeetingsFor({ stance, zoomedState: grid.zoomed && zoom ? zoom.stateCode : null, scopeTotal: officialsTotal })
   const leanSum = sumStances(split)
   const insight = pickInsight({
     subject: subjectPlural,

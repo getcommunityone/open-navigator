@@ -9,20 +9,30 @@ const states = [
 ]
 
 describe('officialsMeetingsFor: the map states one count of meetings where officials sided against the public (#1760)', () => {
-  it('states the nation\'s own count when the card has it, not the sum of the states drawn', () => {
+  it('states the count the page gives for its scope, not the sum of the states drawn', () => {
     // 22 across the states on the map, 23 in the nation: one meeting has no state. The card's paragraph says 23.
-    expect(officialsMeetingsFor({ stance: states, zoomedState: null, nationalTotal: 23 })).toBe(23)
+    expect(officialsMeetingsFor({ stance: states, zoomedState: null, scopeTotal: 23 })).toBe(23)
   })
 
-  it('falls back to the sum of the states when the nation\'s count is not given', () => {
-    expect(officialsMeetingsFor({ stance: states, zoomedState: null, nationalTotal: null })).toBe(22)
+  it('on a state, states the count the page gives for that state: the one its paragraph prints', () => {
+    // The page's facts for Texas say 10 where the map's own row says 9: the title follows the paragraph.
+    expect(officialsMeetingsFor({ stance: states, zoomedState: 'TX', scopeTotal: 10 })).toBe(10)
+  })
+
+  it('states nothing while the page\'s count is not loaded, never the rows\' figure for a moment', () => {
+    expect(officialsMeetingsFor({ stance: states, zoomedState: null, scopeTotal: null })).toBe(0)
+    expect(officialsMeetingsFor({ stance: states, zoomedState: 'TX', scopeTotal: null })).toBe(0)
+  })
+
+  it('a page that gives no count uses the rows: the sum for the nation, the state\'s own row for a state', () => {
     expect(officialsMeetingsFor({ stance: states, zoomedState: null })).toBe(22)
+    expect(officialsMeetingsFor({ stance: states, zoomedState: 'TX' })).toBe(9)
+    expect(officialsMeetingsFor({ stance: states, zoomedState: 'AL' })).toBe(0)
+    expect(officialsMeetingsFor({ stance: states, zoomedState: 'WY' })).toBe(0)
   })
 
-  it('states the state\'s own count when the map is on one state, never the nation\'s', () => {
-    expect(officialsMeetingsFor({ stance: states, zoomedState: 'TX', nationalTotal: 23 })).toBe(9)
-    expect(officialsMeetingsFor({ stance: states, zoomedState: 'AL', nationalTotal: 23 })).toBe(0)
-    expect(officialsMeetingsFor({ stance: states, zoomedState: 'WY', nationalTotal: 23 })).toBe(0)
+  it('never states a negative count', () => {
+    expect(officialsMeetingsFor({ stance: states, zoomedState: null, scopeTotal: -3 })).toBe(0)
   })
 
   it('has nothing to state with no rows and no count', () => {
