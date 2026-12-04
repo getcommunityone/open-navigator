@@ -22,7 +22,8 @@ was narrow. The first is recorded; the second is fixed.
 
 - Files changed: 4 (+112 / -1) when reviewed; the test is widened in review; plus this review file
 - Areas touched: web_app, web_docs
-- Commits (apart from merges and the bot's review file): the change, the design page row, the review's fix to the test
+- Commits (apart from merges and the bot's review file): the change, a design page row (taken out again when `main` was
+  merged in), the review's fix to the test
 - Range reviewed by the subagent: `origin/main`..b72372f1. The last commit was checked by the coordinator.
 
 ## CI Status
@@ -88,7 +89,7 @@ None.
 | Conventional Commits | Yes | `fix(stories): ...` with the co-author trailer |
 | No fabricated data | Yes | Scan clean |
 | Scope label matches filter | n/a | No label or filter changes |
-| Docs | Yes | The design page's row. No guide describes the outline, which was never intended |
+| Docs | Yes | No guide describes the outline, which was never intended; the design page's row goes in with the other December 4 fixes, in one docs change, so the open pull requests don't each edit the same line |
 | Tests | Yes | The stylesheet test was written first and watched failing; a browser check that fails on main, run by hand |
 | Python, dbt, naming, keys, years, match evidence, telemetry | n/a | A style rule |
 
