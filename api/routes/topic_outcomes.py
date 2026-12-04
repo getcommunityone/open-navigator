@@ -29,15 +29,17 @@ from __future__ import annotations
 from typing import Any
 
 import asyncpg
+from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from api.privacy_redaction import TEXT_FIELDS, redact_response
 from api.routes.search_postgres import get_db_pool
+from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
 from api.routes.topic_upcoming import _PENDING_SQL
-from api.privacy_redaction import TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -52,7 +54,8 @@ LEAN = {
     "mostly_supportive": "supportive",
     "mostly_supported": "supportive",
 }
-SILENT = {"did_not_speak", "no_public_comment_on_data_center"}
+#: The public's stance (``PUBLIC_STANCE_SQL``, shared with caption-facts) -> the three words the page uses (#1705).
+STANCE = {"against": "opposed", "split": "mixed", "for": "supportive"}
 #: Outcome -> the four groups of "what officials did".
 ACTION = {
     "advanced": "advanced",
@@ -82,9 +85,19 @@ class Step(BaseModel):
 
 
 class PublicStep(Step):
-    read: int = 0
-    silent: int = 0
-    by_lean: dict[str, int] = {}
+    count: int = Field(
+        0,
+        description="Meetings where the public spoke: opposed + mixed + supportive. Same definition as caption-facts "
+        "(public_against, public_for and split meetings; #1705).",
+    )
+    read: int = Field(0, description="Meetings in scope with an AI reading, keyword false hits included (as caption-facts' lean_meetings).")
+    silent: int = Field(0, description="Read meetings where the public did not speak on the topic.")
+    by_lean: dict[str, int] = Field(
+        {},
+        description="opposed = caption-facts public_against_meetings (mostly opposed, P >= 0.7); supportive = "
+        "public_for_meetings (mostly supportive, P >= 0.7); mixed = split meetings (mixed, or a lean under P 0.7). "
+        "Before #1705 this applied no P threshold and left out keyword false hits, so it differed from caption-facts.",
+    )
 
 
 class ActionStep(Step):
@@ -170,15 +183,30 @@ _READING_DC = """
 """
 
 
+# The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read (keyword
+# false hits included, as its lean_meetings), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
+# caption-facts too (the whole normalized name), so $3 here is normalize_place_name(city).
+_PUBLIC_PLACE = "($2::text IS NULL OR l.state_code = $2::text) AND ($3::text IS NULL OR " + place_name_sql("l.jurisdiction_name", "$3::text") + ")"
+_PUBLIC_READING_GENERIC = f"""
+    SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
+    FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
+    WHERE (t.query_id = $1::text OR t.topic_id::text = $1::text) AND {_PUBLIC_PLACE}
+"""
+_PUBLIC_READING_DC = f"""
+    SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
+    FROM data_center_meeting_lean l
+    WHERE $1::text IS NOT NULL AND {_PUBLIC_PLACE}
+"""
+
+
 def _reading_sql(dc: bool) -> str:
     return _READING_DC if dc else _READING_GENERIC
 
 
-def _lean_counts_sql(dc: bool) -> str:
-    return f"""
-        WITH r AS ({_reading_sql(dc)})
-        SELECT r.lean, count(*)::int AS n FROM r WHERE {_PLACE.format(a='r')} GROUP BY r.lean
-    """
+def public_counts_sql(dc: bool) -> str:
+    """Meetings per public stance in scope (against / for / split / silent / NULL)."""
+    reading = _PUBLIC_READING_DC if dc else _PUBLIC_READING_GENERIC
+    return f"WITH r AS ({reading}) SELECT r.stance, count(*)::int AS n FROM r GROUP BY r.stance"
 
 
 def _action_counts_sql(dc: bool) -> str:
@@ -188,15 +216,17 @@ def _action_counts_sql(dc: bool) -> str:
     """
 
 
-def _examples_sql(dc: bool, column: str, values: tuple[str, ...]) -> str:
+def _examples_sql(dc: bool, column: str, values: tuple[str, ...], public: bool = False) -> str:
     vals = ", ".join(f"'{v}'" for v in values)
+    reading = (_PUBLIC_READING_DC if dc else _PUBLIC_READING_GENERIC) if public else _reading_sql(dc)
+    place = "TRUE" if public else _PLACE.format(a="r")
     # The newest few first, then their titles and links: the lookup runs for three rows, not the whole reading.
     return f"""
-        WITH r AS ({_reading_sql(dc)}),
+        WITH r AS ({reading}),
         tp AS (SELECT topic_id FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1),
         top AS (
             SELECT r.* FROM r
-            WHERE {_PLACE.format(a='r')} AND r.{column} IN ({vals})
+            WHERE {place} AND r.{column} IN ({vals})
             ORDER BY r.meeting_date DESC NULLS LAST, r.video_id
             LIMIT {EXAMPLES}
         )
@@ -283,10 +313,10 @@ def shape_public(rows: list[Any] | None, examples: list[Any] | None) -> PublicSt
     for r in rows:
         n = int(r["n"])
         read += n
-        if r["lean"] in SILENT:
+        if r["stance"] == "silent":
             silent += n
-        elif r["lean"] in LEAN:
-            by[LEAN[r["lean"]]] = by.get(LEAN[r["lean"]], 0) + n
+        elif r["stance"] in STANCE:
+            by[STANCE[r["stance"]]] = by.get(STANCE[r["stance"]], 0) + n
     return PublicStep(
         available=True,
         count=sum(by.values()),
@@ -321,7 +351,7 @@ def _reading_example(e: Any, label: str | None = None) -> Example:
         state_code=e["state_code"],
         jurisdiction_name=e["jurisdiction_name"],
         url=e["video_url"] or (f"https://www.youtube.com/watch?v={e['video_id']}" if e["video_id"] else None),
-        detail=label or LEAN.get(e["label"] or "", e["label"]),
+        detail=label or STANCE.get(e["label"] or "", LEAN.get(e["label"] or "", e["label"])),
     )
 
 
@@ -346,8 +376,10 @@ async def topic_outcomes(
             async with pool.acquire() as conn:
                 m_rows = await _try(conn, _MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
                 m_ex = await _try(conn, _MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) or []
-                lean_rows = await _try(conn, _lean_counts_sql(dc), *args)
-                lean_ex = await _try(conn, _examples_sql(dc, "lean", tuple(LEAN)), *args)
+                # The public's lean reads caption-facts' definition and place match (#1705).
+                pub_args = (key, state_code, normalize_place_name(city_name) or None if city_name else None)
+                lean_rows = await _try(conn, public_counts_sql(dc), *pub_args)
+                lean_ex = await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *pub_args)
                 act_rows = await _try(conn, _action_counts_sql(dc), *args)
                 act_ex = await _try(conn, _examples_sql(dc, "outcome", tuple(ACTION)), *args)
                 bill_rows = await _try(conn, _BILLS_SQL, key, state_code)

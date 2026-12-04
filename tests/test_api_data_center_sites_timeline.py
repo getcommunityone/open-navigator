@@ -145,21 +145,24 @@ def test_timeline_national_and_missing_table(monkeypatch):
 
 
 def test_coverage_counts_and_scope(monkeypatch):
-    conn = _Conn(row={"governments": 29, "meetings": 1035, "states": 1})
+    conn = _Conn(row={"governments": 29, "meetings": 1035, "states": 1, "includes_dc": False})
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "FL"})
     assert r.json() == {
         "scope": {"level": "state", "state_code": "FL", "state": "Florida", "city": None, "jurisdiction_id": None,
                         "jurisdiction_type": None},
-        "available": True, "governments": 29, "meetings": 1035, "states": 1,
+        "available": True, "governments": 29, "meetings": 1035, "states": 1, "includes_dc": False,
     }
-    conn = _Conn(row={"governments": 2, "meetings": 300, "states": 1})
+    conn = _Conn(row={"governments": 2, "meetings": 300, "states": 1, "includes_dc": False})
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "AL", "city": "Tuscaloosa"})
     assert r.json()["scope"]["level"] == "city"
     assert conn.calls[0][1] == ("AL", "%Tuscaloosa%")
     # a city without a state is national
-    conn = _Conn(row={"governments": 2061, "meetings": 137661, "states": 40})
+    conn = _Conn(row={"governments": 2061, "meetings": 137661, "states": 51, "includes_dc": True})
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"city": "Tuscaloosa"})
     assert r.json()["scope"]["level"] == "national" and conn.calls[0][1] == ()
+    # 51 is 50 states and DC: the page needs to know DC is in the count (#1705)
+    assert r.json()["states"] == 51 and r.json()["includes_dc"] is True
+    assert "bool_or(state_code = 'DC')" in conn.calls[0][0]
 
 
 def test_coverage_missing_table_is_null_not_zero(monkeypatch):

@@ -31,11 +31,11 @@ class _Conn:
             return self.answers.get("meetings", [{"n": 0}])
         if sql is to._MEETINGS_EX_SQL:
             return self.answers.get("meetings_ex", [])
-        if "GROUP BY r.lean" in sql:
+        if "GROUP BY r.stance" in sql:
             return self.answers.get("lean", [])
         if "GROUP BY r.outcome" in sql:
             return self.answers.get("actions", [])
-        if "top.lean AS label" in sql:
+        if "top.stance AS label" in sql:
             return self.answers.get("lean_ex", [])
         if "top.outcome AS label" in sql:
             return self.answers.get("actions_ex", [])
@@ -91,8 +91,8 @@ def test_chain_counts_and_examples(monkeypatch) -> None:
         "meetings": [{"n": 9}],
         "meetings_ex": [{"video_id": "v1", "event_title": "Council", "event_date": date(2026, 5, 1), "state_code": "GA",
                          "jurisdiction_name": "Macon", "video_url": "https://y/v1", "evidence_passage": "the <mark>fluoride</mark>"}],
-        "lean": [{"lean": "mostly_opposed", "n": 3}, {"lean": "mixed", "n": 1}, {"lean": "did_not_speak", "n": 4},
-                 {"lean": "mostly_supported", "n": 2}],
+        "lean": [{"stance": "against", "n": 3}, {"stance": "split", "n": 1}, {"stance": "silent", "n": 4},
+                 {"stance": "for", "n": 2}],
         "actions": [{"outcome": "advanced", "n": 2}, {"outcome": "tabled_or_deferred", "n": 1},
                     {"outcome": "discussed_no_action", "n": 5}],
         "actions_ex": [{"video_id": "v2", "state_code": "GA", "jurisdiction_name": "Macon", "meeting_date": date(2026, 4, 1),
@@ -119,6 +119,33 @@ def test_chain_counts_and_examples(monkeypatch) -> None:
     assert s["next"] == {"available": True, "count": 5, "examples": [], "upcoming": 1, "pending_bills": 4}
     # Every query got the same scope.
     assert all(a[:2] == ("water-fluoridation", "GA") for _, a in conn.calls)
+
+
+def test_public_lean_is_counted_by_the_caption_facts_definition(monkeypatch) -> None:
+    """#1705: the "public was against" figure was 283 in caption-facts and 249 here. Both now read the same SQL
+    fragments, so for one scope /outcomes' opposed / supportive / mixed are caption-facts' against / for / split."""
+    from api.routes import topic_caption_facts as tcf
+
+    for dc in (False, True):
+        sql = to.public_counts_sql(dc)
+        assert tcf.PUBLIC_STANCE_SQL in sql
+        # caption-facts counts every meeting read, keyword false hits included; no private filter or P threshold here.
+        assert "excluded_no_item" not in sql and "dc_outcome" not in sql
+        assert "public_lean_p" in tcf.PUBLIC_STANCE_SQL
+    # The same fixture rows, as the shared SQL labels them, give both endpoints' counts.
+    rows = [{"stance": "against", "n": 283}, {"stance": "for", "n": 14}, {"stance": "split", "n": 44},
+            {"stance": "silent", "n": 20}, {"stance": None, "n": 2}]
+    conn = _Conn({"lean": rows})
+    s = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes").json()["steps"]["public"]
+    assert s["by_lean"] == {"opposed": 283, "supportive": 14, "mixed": 44}
+    assert s["count"] == 341 and s["silent"] == 20 and s["read"] == 363
+
+
+def test_public_city_is_matched_by_the_normalized_whole_name(monkeypatch) -> None:
+    conn = _Conn({"lean": []})
+    _get(monkeypatch, conn, "/api/topics/data-centers/outcomes", {"state": "VA", "city": "City of Ashburn"})
+    pub = [a for sql, a in conn.calls if "GROUP BY r.stance" in sql]
+    assert pub and pub[0][1] == "VA" and pub[0][2] == "ashburn"
 
 
 def test_data_centers_reads_its_own_reading(monkeypatch) -> None:
