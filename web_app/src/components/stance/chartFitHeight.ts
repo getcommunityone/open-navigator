@@ -45,3 +45,13 @@ export function registerFitHeight(svg: Element | null, host: Element | null, hei
 export function fitHeightOf(svg: Element): FitHeight | undefined {
   return registry.get(svg)
 }
+
+/**
+ * The height of an `<svg>` that fills its box's width and whose drawing is `boxHeight` tall in a drawing as wide as the
+ * box, never narrower than `minWidth` (#1359). For a chart with a fixed drawing height (the trend chart's 240) this is
+ * that height whatever the width, and less only in a box narrower than the narrowest drawing.
+ */
+export function filledSvgHeight(hostWidth: number, boxHeight: number, minWidth: number): number {
+  if (!(hostWidth > 0)) return 0
+  return (hostWidth * boxHeight) / Math.max(minWidth, hostWidth)
+}
