@@ -720,7 +720,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 ? COMMENT_NOTE
                 : stances.size > 0
                 ? `The colors count ${fmt(speakersTotal)} ${speakersTotal === 1 ? 'speaker' : 'speakers'} in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were.`
-                : `No one’s side is known in ${stateName} yet.`}
+                : `No speaker’s side is known in ${stateName} yet.`}
             {leans.size > 0
               ? ` ${READING_NOTE}`
               : ''}
@@ -748,8 +748,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 <th scope="col">Governments</th>
                 {leans.size > 0 && (
                   <>
-                    <th scope="col">Public mostly opposed (meetings)</th>
-                    <th scope="col">Officials sided against the public (meetings)</th>
+                    <th scope="col">Meetings where the public was mostly against</th>
+                    <th scope="col">Meetings where officials sided against the public</th>
                   </>
                 )}
               </tr>

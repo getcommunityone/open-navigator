@@ -888,8 +888,8 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
                   {hasStance && words && <th scope="col" className="py-1 pr-2">{words.silent}</th>}
                   {hasLean && (
                     <>
-                      {!byMeetings && <th scope="col" className="py-1 pr-2">Public mostly opposed (meetings)</th>}
-                      <th scope="col" className="py-1 pr-2">Officials sided against the public (meetings)</th>
+                      {!byMeetings && <th scope="col" className="py-1 pr-2">Meetings where the public was mostly against</th>}
+                      <th scope="col" className="py-1 pr-2">Meetings where officials sided against the public</th>
                       {hasOfficial && (
                         <>
                           <th scope="col" className="py-1 pr-2">No public comment: officials approved (meetings)</th>
