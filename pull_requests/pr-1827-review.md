@@ -4,51 +4,49 @@ branch: fix/1826-title-topic-wraps
 title: "fix(home): a long topic in the home title wraps instead of running under the map"
 author: jcbowyer
 reviewed_at: 2026-12-04
-reviewer: github-actions
-head_sha: 0b266ec8f835a4335e42f7ab6084e86488d983c2
-verdict: approve
+reviewer: coordinator (Claude Opus 5.5)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(home): a long topic in the home title wraps instead of running under the map
 
 ## Summary
 
-Automated review (#648) for PR #1827 on `fix/1826-title-topic-wraps`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #1826. A native select cannot wrap, so "Flock and license plate readers" in the home title ran under the map.
 
-## Scope of Change
+The word is now text that wraps. The real select lies over it at opacity 0, so a click opens the list and the keyboard and screen readers use the same control. The word shows a focus ring while the select has keyboard focus.
 
-- `web_app/src/components/home/HomeStoryTitle.tsx`
-- `web_app/src/components/home/TopicSelect.test.tsx`
-- `web_app/src/styles/home-place.css`
+Measured in Chromium at 1100px wide, the title's column ends at 476px:
 
-## CI Status
+- `main`: the title reached 535px, past the map's left edge at 504px.
+- This branch: the title reaches 476px. At 1440px wide it ends inside its column (639px).
 
-See the PR checks on `0b266ec8f835`.
+## Checks
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+- `npx tsc --noEmit`: clean.
+- `npx vitest run src/components/home`: passes. The markup test was written first.
+- The four required checks re-run on the head.
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+## Scans
 
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All four clean. This change touches layout and markup only.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### 🔴 Blocking
 
 None.
 
-### 🟡 Should fix (Important)
+### 🟡 Should fix
 
-None from automated heuristics.
+None.
 
-### 🔵 Nit (Minor)
+### 🔵 Nits
 
-None from automated heuristics.
+1. **The browser's own list opens from the select's box.** That box now covers the whole wrapped word, so the list may open under its last line. Left.
+2. **Not checked in Firefox or WebKit.** Left.
+3. **Reviewed by the coordinator alone.** No subagent was run, to keep this machine's load down. A small change.
 
 ## Verdict
 
-**approve**
+approve-with-nits.
