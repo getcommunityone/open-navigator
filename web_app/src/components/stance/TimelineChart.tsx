@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { pickDisplay } from '../../utils/displayFit'
@@ -31,6 +31,7 @@ import { pickInsight } from '../../utils/chartInsight'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import { useChartReveal } from './useChartReveal'
 import { useChartWidth } from './useChartWidth'
+import { filledSvgHeight, registerFitHeight } from './chartFitHeight'
 import { pickYearTicks } from '../../utils/axisTicks'
 import './storyCharts.css'
 
@@ -39,6 +40,11 @@ const COVERAGE_NOTE =
   'Meetings in our record by year; recording coverage grew sharply in 2025–26, so the rise partly reflects coverage.'
 /** Below this width the milestone track becomes a tap list (the reference's compact breakpoint). */
 const COMPACT_W = 560
+/** The narrowest the chart is drawn for, the trend's height in its own units, and the track's: a pad and one lane a row. */
+const MIN_W = 280
+const TREND_H = 240
+const TRACK_PAD = 16
+const LANE_H = 26
 const TAP_LIST_FIRST = 12
 /** The line's draw-in, matching `--d-4` in storyCharts.css: points and milestones are timed against it. */
 const DRAW_MS = 900
@@ -71,11 +77,13 @@ function prettyDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-function MilestoneCard({ m }: { m: TimelineMilestone }) {
+function MilestoneCard({ m, asked }: { m: TimelineMilestone; asked: boolean }) {
   const what = MILESTONE_LABELS[m.kind]
   const place = [m.place, m.state_code && m.place !== m.state_code ? m.state_code : null].filter(Boolean).join(', ')
   return (
-    <div className="sc-detail" aria-live="polite">
+    // `data-fit-keep` (#1359): a card the reader opened never waits behind "More on this screen". The one shown by default on
+    // arrival can, with the list it came from.
+    <div className="sc-detail" aria-live="polite" data-fit-keep={asked ? '' : undefined}>
       <div className="sc-detail-date">{prettyDate(m.date)}</div>
       <h3 className="sc-detail-title">
         {what}
@@ -105,14 +113,14 @@ function MilestoneCard({ m }: { m: TimelineMilestone }) {
 export default function TimelineChart({ topic, stateCode, city, scopeLabel, subject, idBase }: Props) {
   const q = useTopicTimeline(topic, stateCode, city)
   const heatConcern = useInsightHeatConcern(topic, stateCode, city)
-  const { ref, width } = useChartWidth<HTMLDivElement>()
+  const { ref, width, screenWidth, sync } = useChartWidth<HTMLDivElement>()
   const { bind, tip } = useTooltip()
   // null until the reader picks: the chart opens on the share when a year's count isn't comparable (#1207).
   const [mode, setMode] = useState<SeriesMode | null>(null)
   const [sel, setSel] = useState(-1)
   const [tableOpen, setTableOpen] = useState(false)
   const [showAll, setShowAll] = useState(false)
-  const trackRef = useRef<SVGSVGElement>(null)
+  const trackRef = useRef<SVGSVGElement | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
   const data = q.data
@@ -126,10 +134,36 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
   const gaps = useMemo(() => gapYears(years, activeMode), [years, activeMode])
   const lanes = useMemo(() => milestoneLanes(ms), [ms])
 
-  useEffect(() => setSel(defaultMarker(ms)), [ms])
+  // Whether the milestone on show was picked by the reader, or is the one shown by default on arrival.
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    setSel(defaultMarker(ms))
+    setAsked(false)
+  }, [ms])
   // The reference's §4.5 entrance (#1228): when the chart scrolls into view the line draws left to right, the year points
   // pop in as it passes them and the milestone squares follow along the track. A new series (scope or mode) replays it.
   const { ref: revealRef, revealed, reduced } = useChartReveal<SVGSVGElement>(runs)
+  // The phone fit asks how tall the trend and the track will be at a width they have not been drawn at yet (#1359, as the
+  // squares chart does, #1731): both are a frame behind their box, and measured as they stood the fit chose a zoom, saw
+  // the chart shrink, took the zoom off and saw it grow again.
+  const [trendSvg, setTrendSvg] = useState<SVGSVGElement | null>(null)
+  const [trackSvg, setTrackSvg] = useState<SVGSVGElement | null>(null)
+  const trendRefs = useCallback(
+    (node: SVGSVGElement | null) => {
+      revealRef(node)
+      setTrendSvg(node)
+    },
+    [revealRef],
+  )
+  const trackRefs = useCallback((node: SVGSVGElement | null) => {
+    trackRef.current = node
+    setTrackSvg(node)
+  }, [])
+  useLayoutEffect(() => registerFitHeight(trendSvg, trendSvg?.parentElement ?? null, (hw) => filledSvgHeight(hw, TREND_H, MIN_W), sync), [trendSvg, sync])
+  useLayoutEffect(
+    () => registerFitHeight(trackSvg, trackSvg?.parentElement ?? null, (hw) => filledSvgHeight(hw, TRACK_PAD + lanes.length * LANE_H, MIN_W), sync),
+    [trackSvg, lanes.length, sync],
+  )
 
   if (q.isLoading) return <p className="folio-muted" role="status">Loading the timeline…</p>
   if (q.isError) return <p className="stance-nodata" role="status">The timeline could not be loaded right now.</p>
@@ -155,8 +189,8 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
     )
   }
 
-  const w = Math.max(280, width)
-  const h = 240
+  const w = Math.max(MIN_W, width)
+  const h = TREND_H
   const { padL, padR } = timelinePads(w, ms.length > 0)
   const padT = 20
   const padB = 28
@@ -183,7 +217,10 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
   const yearTicks = pickYearTicks(Array.from({ length: span }, (_, i) => x0 + i), w - padL - padR)
   const valueText = (v: number) => (activeMode === 'share' ? `${v < 10 ? v.toFixed(1) : Math.round(v)}%` : fmt(v))
   const last = pts[pts.length - 1]!
-  const compact = w < COMPACT_W
+  // The phone form (a tap list in place of the track) goes by the width on screen, not the width the chart is drawn for:
+  // under the phone fit's zoom the two differ, and going by the drawn width turned the tap list into the track at 55% and
+  // back, so the fit never settled (#1359).
+  const compact = Math.max(MIN_W, screenWidth) < COMPACT_W
   const drawnYears = new Set(allYears)
   const thinDrawn = new Set([...thin].filter((y) => drawnYears.has(y)))
   const thinText = thinNote(years, thinDrawn)
@@ -191,6 +228,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
 
   const pick = (i: number, focus = false) => {
     setSel(i)
+    setAsked(true)
     if (focus) {
       const host = compact ? listRef.current : trackRef.current
       requestAnimationFrame(() => host?.querySelector<HTMLElement | SVGElement>(`[data-ms="${i}"]`)?.focus())
@@ -204,8 +242,8 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
     if (compact && !showAll && to >= TAP_LIST_FIRST) setShowAll(true)
     pick(to, true)
   }
-  const laneH = 26
-  const trackH = 16 + lanes.length * laneH
+  const laneH = LANE_H
+  const trackH = TRACK_PAD + lanes.length * laneH
   // Newest first in the tap list.
   const tapOrder = ms.map((_, i) => i).reverse()
   const tapShown = showAll ? tapOrder : tapOrder.slice(0, TAP_LIST_FIRST)
@@ -243,7 +281,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
       {peak && <p className="sc-peak">{peak}</p>}
       <ChartFrame title={frameTitle} titleSupport={insight.support} caption={frameTitle === captionText ? undefined : captionText} legend={legend}>
       <div ref={ref}>
-        <svg ref={revealRef} className={`sc-svg sc-trend${revealed ? ' is-revealed' : ''}`} viewBox={`0 0 ${w} ${h}`} role="group" aria-label={`Box columns by year, ${scopeLabel}`}>
+        <svg ref={trendRefs} className={`sc-svg sc-trend${revealed ? ' is-revealed' : ''}`} viewBox={`0 0 ${w} ${h}`} role="group" aria-label={`Box columns by year, ${scopeLabel}`}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={padL} x2={w - padR} y1={ys(t)} y2={ys(t)} stroke={t === 0 ? 'var(--ink)' : 'var(--rule)'} strokeWidth={t === 0 ? 1.5 : 1} />
@@ -313,7 +351,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
 
         {ms.length > 0 && !compact && (
           <svg
-            ref={trackRef}
+            ref={trackRefs}
             className={`sc-svg sc-track${revealed ? ' is-revealed' : ''}`}
             viewBox={`0 0 ${w} ${trackH}`}
             role="group"
@@ -382,7 +420,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
             )}
           </div>
         )}
-        {sel >= 0 && ms[sel] && <MilestoneCard m={ms[sel]!} />}
+        {sel >= 0 && ms[sel] && <MilestoneCard m={ms[sel]!} asked={asked} />}
       </div>
       </ChartFrame>
 
