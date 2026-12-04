@@ -127,5 +127,7 @@ SELECT
     created_at
 
 FROM transcripts_joined
+-- Junk-channel gate (#1771): a transcript of a channel flagged as junk or not a government's is not searchable.
 WHERE video_id IS NOT NULL
+  AND video_id NOT IN (SELECT video_id FROM {{ ref('int_youtube_gated_video') }})
 ORDER BY created_at DESC

@@ -104,8 +104,12 @@ class Target:
 def is_local_url(url: str) -> bool:
     """True when the URL's host is the local machine."""
     try:
-        host = urlparse(url).hostname
+        parsed = urlparse(url)
+        host = parsed.hostname
     except ValueError:
+        return False
+    # libpq lets ?host= or ?hostaddr= override the host part, so a URL that carries either is not trusted as local.
+    if "host=" in (parsed.query or "") or "hostaddr=" in (parsed.query or ""):
         return False
     return (host or "").lower() in LOCAL_HOSTS
 
@@ -243,7 +247,9 @@ def run(url: str, *, apply: bool, skip: frozenset[str]) -> dict[str, int]:
 
     conn = psycopg2.connect(url)
     try:
-        conn.set_session(readonly=not apply, autocommit=False)
+        # One snapshot for the whole run (#1771 review): every statement sees the same verdicts, so a verdict written by a
+        # crawl mid-run cannot make one stage remove children of a meeting another stage keeps.
+        conn.set_session(isolation_level='REPEATABLE READ', readonly=not apply, autocommit=False)
         with conn.cursor() as cur:
             cur.execute("SET LOCAL statement_timeout = '600s'")
             targets = discover(cur, skip)

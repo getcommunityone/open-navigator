@@ -87,3 +87,10 @@ def test_default_is_local_and_explicit_env_name_may_point_elsewhere():
 
 def test_unset_default_falls_back_to_local_warehouse():
     assert pg.is_local_url(pg.resolve_target_url({}, None))
+
+
+def test_a_url_with_a_host_parameter_is_not_local():
+    from ingestion.youtube.purge_gated_meetings import is_local_url
+
+    assert not is_local_url("postgresql://u@localhost/db?host=remote.example.com")
+    assert not is_local_url("postgresql://u@localhost/db?hostaddr=10.0.0.5")

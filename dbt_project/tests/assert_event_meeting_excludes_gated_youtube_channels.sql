@@ -1,3 +1,5 @@
+{{ config(severity='warn') }}
+-- warn, not error, until the owner has run the one-time cleanup (#1771); then raise it to error.
 -- #1771: no served meeting may come from a YouTube channel the classifier positively flags
 -- (is_junk is true or is_government is false). Returns the offending meetings; the test passes at 0 rows.
 --

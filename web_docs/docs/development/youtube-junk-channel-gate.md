@@ -91,3 +91,11 @@ protected list of the bronze rebuild plan, so no `--full-refresh` is proposed. T
 `intermediate.int_event_youtube__jurisdiction_resolved` is a table built before the verdicts and still
 holds rows of gated videos. `event_youtube_with_jurisdiction` filters them out, so nothing served
 reads them; rebuilding the table clears them.
+
+## Changes from the review (December 4, 2026)
+
+- `events_text_search` (the transcript search table) is gated too. It is rebuilt in full from the transcripts on every run, so without the gate the cleanup's removals there came back on the next build.
+- The cleanup runs on one snapshot (`REPEATABLE READ`), so every statement sees the same verdicts even if a crawl writes one mid-run.
+- A URL carrying `?host=` or `?hostaddr=` is not trusted as local.
+- The data test is a warning, not an error, until the cleanup has run, so a nightly build does not fail on it. Raise it to error afterwards.
+- `event_organization` has no rows today. If it has rows by the time the cleanup runs, the command would remove an organization whose first or last meeting is gated rather than clear the pointer; pass `--skip-table event_organization` and say so on #1771.
