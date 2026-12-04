@@ -50,6 +50,11 @@ describe('the watch control', () => {
     expect(watchLabel(p('q', { videoUrl: yt }))).toBe('Watch the meeting')
     expect(watchLabel(p('q', { videoUrl: yt, startSeconds: null }))).toBe('Watch the meeting')
   })
+  it('treats a start time below zero as not on record', () => {
+    expect(watchLabel(p('q', { videoUrl: yt, startSeconds: -5 }))).toBe('Watch the meeting')
+    expect(passageVideo(p('q', { videoUrl: yt, startSeconds: -5 }), 'for')).toMatchObject({ start: null })
+    expect(passageLink(p('q', { videoUrl: yt, startSeconds: -5 }))).toBe(yt)
+  })
   it('never labels an untimed recording as a moment', () => {
     const html = renderToStaticMarkup(<SideColumn title="Spoke for" items={[p('quote-untimed', { videoUrl: yt })]} />)
     expect(html).toContain('Watch the meeting')

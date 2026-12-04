@@ -4,20 +4,22 @@ import type { Stance } from '../../utils/boxSplit'
 import type { MeetingVideo } from './MeetingVideoModal'
 import type { Passage } from './SidesBlock'
 
+/** A start time is on record when it is a real second at or after the start of the recording. */
+const timed = (p: Passage): boolean => p.startSeconds != null && Number.isFinite(p.startSeconds) && p.startSeconds >= 0
+
 /** The recording at the moment of the quote: a `t=` parameter, or none when the start time is not known. */
 export function passageLink(p: Passage): string | null {
   if (!p.videoUrl) return null
-  if (p.startSeconds == null || !Number.isFinite(p.startSeconds)) return p.videoUrl
+  if (!timed(p)) return p.videoUrl
   try {
     const u = new URL(p.videoUrl)
-    u.searchParams.set('t', `${Math.max(0, Math.floor(p.startSeconds))}s`)
+    u.searchParams.set('t', `${Math.max(0, Math.floor(p.startSeconds!))}s`)
     return u.toString()
   } catch {
     return p.videoUrl
   }
 }
 
-const timed = (p: Passage): boolean => p.startSeconds != null && Number.isFinite(p.startSeconds)
 
 /** #1676: the control promises a moment only when the quote's start time is on record. */
 export function watchLabel(p: Passage): string {

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { hasQuoteText } from '../../lib/highlight'
 import type { Stance } from '../../utils/boxSplit'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
@@ -34,10 +34,11 @@ export function SideColumn({ title, items, side = null }: { title: string; items
   const [all, setAll] = useState(false)
   const [playing, setPlaying] = useState<MeetingVideo | null>(null)
   const opener = useRef<HTMLButtonElement | null>(null)
-  const closeVideo = () => {
+  // Stable, so the player's effect (focus, key handlers) doesn't re-run when the column re-renders while it is open.
+  const closeVideo = useCallback(() => {
     setPlaying(null)
     opener.current?.focus()
-  }
+  }, [])
   const shown = all ? items : items.slice(0, SHOWN)
   return (
     <div className="stance-side">
