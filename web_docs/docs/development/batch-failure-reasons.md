@@ -137,3 +137,15 @@ the page never alters the table.
 Discover itself searches counties only (see [Batch jobs: Discover](./batch-jobs-discover.md)), so most
 municipalities here stay `searched_no_match` or `candidates_unaccepted` from older runs until municipal
 search exists.
+
+## Backfill a chosen list of videos first (#1809)
+
+`backfill_transcripts.py --video-ids-file PATH` fetches only the YouTube ids in `PATH`: one per line, with blank
+lines and `#` comments ignored, and a pasted watch URL also accepted. Use it to put a priority set first, such as
+the newest five meetings of every city and town. Order inside the list, the 30-day "no captions" cooldown and
+`--limit` behave as in a normal run, and `--retry-failed` lifts the cooldown for the list too. A file with no valid
+id stops before anything is fetched. Run only one Backfill at a time, so the YouTube request rate stays the same.
+
+```bash
+python packages/scrapers/src/scrapers/youtube/backfill_transcripts.py --video-ids-file ids.txt
+```
