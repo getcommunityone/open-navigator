@@ -1,4 +1,7 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useMapCardSlot } from './MapCardSlot'
+import { tabBetweenMapAndCard } from './mapCardKeys'
 import MapBox from './MapBox'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -91,7 +94,17 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * no card, and a tap narrows the story at once.
  */
 export default function StoryDotMap({ byState, totalMeetings, stance, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
+  // The card goes in the screen's place for it, at the lower left beside the map (#1768); with none it is drawn in the flow.
+  const slot = useMapCardSlot()
+  const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<string | null>(null)
+  // With the card outside the figure, leaving the map hides it after a moment, so the mouse can reach its link.
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const keepCard = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current)
+    hideTimer.current = null
+  }
+  useEffect(() => keepCard, [])
   const [hoverDot, setHoverDot] = useState<number | null>(null)
   const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
   const boxEnter = useCallback((id: string, i: number) => boxActs.current.enter(id, i), [])
@@ -257,17 +270,67 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     stanceMapKey.empty(),
   ]
 
+  const cardEl =
+    carded && hover && hoverCode ? (
+      <div className="map-hover-wrap" data-map-keys="" data-map-active="" onMouseEnter={keepCard}>
+        {/* Desktop only (#1277): beside the map in the text column, never over it (#1768); one recording at a time. A state
+            with meetings and no quote still gets its counts and the way in (#1691). */}
+        <QuoteCard
+          className="map-hover-card"
+          compact
+          counts={cardLine}
+          inlineVideo={inlineVideo}
+          place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
+          date={passage?.meeting_date}
+          quote={passage ? excerptAroundMark(passage.evidence ?? '') : ''}
+          meeting={passage?.meeting_title}
+          stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
+          relatedBills={passage?.related_bills ?? null}
+          videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
+          startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
+          url={passage ? passage.jump_url ?? passage.video_url : null}
+          speakerName={passage?.speaker_display_name ?? null}
+          role={passage?.speaker_display_name ? passage.speaker_role ?? null : null}
+        >
+          {/* The same action as a click on the state (#1277). */}
+          <button type="button" className="map-hover-open" onClick={() => pick(hover)}>
+            {keyNav.keyed ? 'Press Enter to show it' : pickLabel(hoverCode)} <span aria-hidden="true">→</span>
+          </button>
+        </QuoteCard>
+      </div>
+    ) : null
+
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
     <figure
       className="stance-map map-fade-in"
       aria-labelledby={labelledBy}
       onMouseLeave={() => {
-        setHover(null)
-        setHoverDot(null)
+        keepCard()
+        const clear = () => {
+          setHover(null)
+          setHoverDot(null)
+        }
+        if (slot) hideTimer.current = setTimeout(clear, 400)
+        else clear()
       }}
       // The state's county shapes, fetched on the first hover so the drill-down is ready when a state is picked (#1328).
-      onMouseEnter={() => void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })}
+      onMouseEnter={() => {
+        keepCard()
+        void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
+      }}
+      onKeyDownCapture={(e) => {
+        if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
+        // Escape with focus inside the card hides it, puts focus back on the map and leaves the story open (#1768). The map
+        // takes focus first, while a state is still shown, so its focus handler does not start on another one.
+        if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
+          e.preventDefault()
+          e.stopPropagation()
+          svgRef.current?.focus({ preventScroll: true })
+          setHover(null)
+          setHoverDot(null)
+        }
+      }}
       {...keyNav.stageProps}
     >
       <ChartFrame
@@ -302,6 +365,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       <div className="stance-map-stage">
       {keyNav.sr}
       <svg
+        ref={svgRef}
         viewBox={vb}
         className="stance-map-svg"
         data-map="national"
@@ -366,8 +430,9 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </div>
       </ChartFrame>
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
-          While the state's card shows (#1691) the card opens with this same sentence right here, so the line is kept in
-          the document and taken out of sight: it is never printed twice, one above the other. */}
+          While the state's card shows (#1691) the card opens with this same sentence, and the card is drawn beside the map in
+          the screen's text column (#1768), so this line is kept in the document and taken out of sight: it is never printed
+          twice. */}
       <p className={`stance-map-readout${carded && cardLine ? ' is-carded' : ''}`}>
         {touch
           ? 'Tap a state to open its story, or choose one.'
@@ -375,32 +440,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
             ? `${readout(hover)} ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
             : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
       </p>
-      {carded && hover && hoverCode && (
-        // Desktop only (#1277): under the legend, never over the map; one recording at a time. A state with meetings and no
-        // quote still gets its counts and the way in (#1691).
-        <QuoteCard
-          className="map-hover-card"
-          compact
-          counts={cardLine}
-          inlineVideo={inlineVideo}
-          place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
-          date={passage?.meeting_date}
-          quote={passage ? excerptAroundMark(passage.evidence ?? '') : ''}
-          meeting={passage?.meeting_title}
-          stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
-          relatedBills={passage?.related_bills ?? null}
-          videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
-          startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
-          url={passage ? passage.jump_url ?? passage.video_url : null}
-          speakerName={passage?.speaker_display_name ?? null}
-          role={passage?.speaker_display_name ? passage.speaker_role ?? null : null}
-        >
-          {/* The same action as a click on the state (#1277). */}
-          <button type="button" className="map-hover-open" onClick={() => pick(hover)}>
-            {keyNav.keyed ? 'Press Enter to show it' : pickLabel(hoverCode)} <span aria-hidden="true">→</span>
-          </button>
-        </QuoteCard>
-      )}
+      {cardEl && (slot ? createPortal(cardEl, slot) : cardEl)}
       <details className="stance-map-table">
         <summary>Show data table</summary>
         {listed.length === 0 ? (

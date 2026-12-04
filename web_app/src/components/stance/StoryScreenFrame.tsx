@@ -2,6 +2,7 @@ import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScreenActive } from './ActiveScreen'
 import { useScreenFit } from './useScreenFit'
+import { MapCardSlotProvider } from './MapCardSlot'
 import KineticText from './KineticText'
 import ScreenNav from './ScreenNav'
 
@@ -50,6 +51,8 @@ export default function StoryScreenFrame(props: Props) {
   const p = { ...props, active }
   const leftRef = useRef<HTMLDivElement>(null)
   const rightRef = useRef<HTMLDivElement>(null)
+  // The place for the map's hover card, in the text column (#1768); a phone has no card and one column.
+  const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
   const sectionRef = useRef<HTMLElement>(null)
   // On a phone the screen fits above the bottom bar (#1290): what doesn't fit waits behind "More".
@@ -103,6 +106,7 @@ export default function StoryScreenFrame(props: Props) {
           {p.children}
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>
+        <MapCardSlotProvider value={phone ? null : cardSlot}>
         <div className="stance-right" ref={rightRef}>
           {/* Keyed, so crossing the phone width reorders the two blocks and never remounts them (a remount would reset the
               timeline's year and playback, review of #1703). */}
@@ -115,6 +119,10 @@ export default function StoryScreenFrame(props: Props) {
             </button>
           )}
         </div>
+        </MapCardSlotProvider>
+        {/* Last in the grid, so Tab reaches the card right after the map and Shift+Tab from it lands on the map (#1768). CSS
+            places it at the lower left of the text column; it takes no grid cell. */}
+        <div className="stance-card-slot" ref={setCardSlot} />
       </div>
     </section>
   )
