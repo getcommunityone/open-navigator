@@ -98,7 +98,10 @@
 .sc-ride { transition: opacity var(--d-2, 240ms) var(--ease-out), transform var(--d-3, 600ms) var(--ease-out); }
 .sc-fade { transition: opacity var(--d-2, 240ms) var(--ease-out); }
 
-.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
+/* The dumbbell rows' thin line. On the line only: TimelineChart also puts `sc-track` on its milestone track's whole <svg>
+   (for the entrance rule above), and a stroke set there is inherited by the track's row labels, which then drew with a pale
+   2px outline over 11px letters (#1777). */
+line.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
 /* #1264 compact (phone) dumbbell: each value printed over its dot, muted for the earlier one and accent for the later. */
 .sc-dumbbell-compact .sc-bar { stroke-width: 2.5; stroke-linecap: round; }
 .sc-val-b { fill: var(--violet-ink); font-weight: 600; }
