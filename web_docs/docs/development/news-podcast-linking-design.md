@@ -6,8 +6,11 @@ description: Design for scanning local news and podcasts legally and for free, a
 
 # News and podcasts linked to topics, decisions, bills and officials
 
-**Status:** proposed on December 3, 2026 ([#1667](https://github.com/getcommunityone/open-navigator/issues/1667)).
-Nothing on this page is built yet.
+**Status:** proposed on December 3, 2026 ([#1667](https://github.com/getcommunityone/open-navigator/issues/1667))
+and approved by the owner the same day, with two additions
+([#1670](https://github.com/getcommunityone/open-navigator/issues/1670)): we transcribe high-value podcast episodes
+ourselves ([Podcast transcripts](#podcast-transcripts)), and we keep the YouTube and government links found inside
+items ([Links as leads](#links-as-leads)). Nothing on this page is served yet.
 
 Local news and podcasts say which civic questions matter in a place, and they name the meetings, companies, bills
 and officials involved. Today only the data center pages read news, through a loader and tables built for that one
@@ -26,16 +29,17 @@ An "In the news" block on topic, place, decision, bill and official pages. Each 
 - the outlet, the date and the headline, which links to the publisher's page (we never host the article or episode);
 - one passage quoted from the item, with the matched words marked;
 - why the item is linked (for example "names HB 288" or "names this meeting's date");
-- for a podcast, the time in the episode when the publisher gives one.
+- for a podcast, the time in the episode.
 
 ## Rules every loader obeys
 
 These restate [Privacy and data ethics](./privacy-and-data-ethics.md) for this source.
 
 - **Facts, a quote and a link.** We store the URL, headline, outlet, date, the publisher's own summary, and only
-  the whole sentences that matched a tracked term. We never store or serve a full article or a full transcript.
-  `raw` keeps named metadata fields only: a feed's full-text fields (`content`, `content:encoded`, a long
-  `description`) are dropped before landing.
+  the whole sentences that matched a tracked term. We never store a full article or a publisher's transcript, and
+  we never serve a full transcript of any kind. `raw` keeps named metadata fields only: a feed's full-text fields
+  (`content`, `content:encoded`, a long `description`) are dropped before landing. The one full text we keep is our
+  own transcript of a podcast episode, which stays in bronze ([Podcast transcripts](#podcast-transcripts)).
 - **Publisher channels only.** RSS and Atom feeds, news sitemaps, podcast feeds and documented APIs. No search
   engine result pages.
 - **robots.txt and terms, per host.** No login, no paywall, no CAPTCHA. A 403 or 429 means stop. Where terms
@@ -67,9 +71,13 @@ These restate [Privacy and data ethics](./privacy-and-data-ethics.md) for this s
 | Podcast Index | Finds shows by keyword and place | Free key | New |
 | Podcast RSS | Episode title, show notes, audio URL, and the publisher's transcript where the feed links one | Free | New |
 | YouTube Data API | Video title, channel, description | Free quota | Exists |
+| Our own transcripts | Timed text of high-value podcast episodes | CPU time | New |
 
 GDELT's bulk files are about 1 GB a day. The loader streams each file, keeps the rows whose title, URL or
 organizations match a tracked term, and discards the rest. Nothing unmatched is written to disk.
+
+When a loader reads a feed summary, show notes or a matched article page, it also keeps the links to YouTube,
+government sites and court records that the item contains ([Links as leads](#links-as-leads)).
 
 Outlets that publish under a Creative Commons licence (States Newsroom's state sites, ProPublica, The Conversation)
 get a `license` value on their outlet row. The first build treats them like every other outlet.
@@ -77,7 +85,7 @@ get a `license` value on their outlet row. The first build treats them like ever
 ## Tables
 
 All loaders live in `packages/ingestion/src/ingestion/news/` and run as `python -m ingestion.news.<module>`
-(`sitemaps`, `gdelt_gkg`, `podcasts`, `mediacloud`). Matching is dbt only.
+(`sitemaps`, `gdelt_gkg`, `podcasts`, `podcast_transcribe`, `mediacloud`). Matching is dbt only.
 
 ### Landed by the loaders
 
@@ -85,11 +93,13 @@ All loaders live in `packages/ingestion/src/ingestion/news/` and run as `python 
 |---|---|---|---|
 | `bronze.bronze_news_item` | source and URL | `news_item_id` (md5 of `source` and `url`, as today) | `source`, `media_type`, `outlet_key`, `url`, `title`, `publisher`, `published_at`, `snippet`, `language`, `audio_url`, `transcript_url`, `raw`, `first_seen_at`, `last_seen_at` |
 | `bronze.bronze_news_item_passage` | kept passage | `news_item_passage_id` | `news_item_id`, `passage_index`, `passage`, `start_seconds`, `passage_source` |
-| seed `news_outlet.csv` | outlet | `outlet_key` | `outlet_name`, `website_url`, `outlet_type`, `state_code`, `home_jurisdiction_id`, `license`, robots check columns |
+| `bronze.bronze_news_item_link` | item and linked URL | `news_item_link_id` | `news_item_id`, `url`, `host`, `link_kind`, `anchor_text`, `video_id` |
+| `bronze.bronze_podcast_transcript` | transcribed episode | `news_item_id` | `segments` (start, end, text), `model`, `audio_seconds`, `transcribed_at` |
+| seed `news_outlet.csv` | outlet | `outlet_key` | `outlet_name`, `website_url`, `outlet_type`, `state_code`, `home_jurisdiction_id`, `license`, robots check columns, `transcribe`, `transcript_rights`, `rights_checked_on`, `rights_source_url` |
 
 `media_type` is `article`, `press_release`, `podcast_episode` or `video`. `passage_source` is `article_page`,
-`show_notes` or `publisher_transcript`. `local_news_feeds.csv` gains `outlet_key` and `feed_kind` (`rss`,
-`news_sitemap`, `podcast_rss`).
+`show_notes`, `publisher_transcript` or `own_transcript`. `local_news_feeds.csv` gains `outlet_key` and `feed_kind`
+(`rss`, `news_sitemap`, `podcast_rss`).
 
 `stg_news_item` unions the new table with `bronze.bronze_data_center_news_item`, so nothing already landed is
 fetched again. The data center marts keep reading their own table until they are repointed.
@@ -117,6 +127,10 @@ quote; null when the match is in the headline). `news_item_decision` carries `ev
 key, because `event_decision` is partitioned with a two-column key. It gets a `relationships` test at `warn`
 severity instead, as `decision_company_mention` does.
 
+`news_item_link` (one row per item and linked URL, key `news_item_link_id`, foreign keys to `news_item`,
+`jurisdictions` and `event_meeting`) is built in gold only. Its rows are leads for our crawls, not something pages
+show.
+
 ### Passage gate
 
 Matching reads the landed text in the staging and intermediate layers, which are never served. The marts hold the
@@ -143,6 +157,8 @@ the outlet has none.
 - `body_named`: the text names a governing body with its place ("Bessemer City Council").
 - `place_named`: the text names a city or county in a considered state. "X County" links the county and a bare name
   links the municipality. The whole name must match, never part of it.
+- `government_link`: the item links a page on a jurisdiction's own site (the host of `jurisdictions.website_url`).
+  Shared vendor hosts on the domain denylist seed never tie an item to a place.
 - `gdelt_place`: GDELT's geocoded place id equals `jurisdictions.ansicode`.
 - `outlet_home`: the outlet's home area, when nothing else matched. Pages word it "from an outlet covering this
   area", never as being about the place.
@@ -183,6 +199,80 @@ candidates give no link.
 **Decision** (`news_item_decision`). The decisions of a linked meeting that share a topic with the item, through
 `int_decision_topic`. The link takes the meeting's `match_basis`.
 
+## Links as leads
+
+A story about a council vote often links the meeting video, the agenda or the city's own page. A link is a fact we
+may keep, and it can point to a record we lack.
+
+| `link_kind` | How it is recognised | What it feeds |
+|---|---|---|
+| `youtube_video` | A YouTube watch, share or embed URL; `video_id` is read from it | A known `video_id` makes the `recording_link` meeting match. An unknown one is a candidate recording for the meeting crawl |
+| `youtube_channel` | A YouTube channel or handle URL | A candidate government channel for channel discovery |
+| `government_page` | The host is a jurisdiction's `website_url` host, or ends in `.gov` | The `government_link` place match; a candidate agenda or meeting page |
+| `government_document` | The same hosts, and the path ends in `.pdf`, `.doc` or `.docx` | A candidate agenda, minutes or application document |
+| `court_record` | The host is CourtListener or a court's own site | A lead for the lawsuit step |
+
+Candidates are leads only. They are listed for review and handed to the crawls that already exist (channel
+discovery, meeting documents, [application links](./data-center-application-links.md)). Nothing is attached to a
+meeting until that crawl confirms it, as with recording candidates today, and a channel is never tied to a
+government by its name alone.
+
+## Podcast transcripts
+
+**Decision (owner, December 3, 2026):** we transcribe high-value podcast episodes ourselves, where that is legal.
+
+### Which shows, by rights
+
+Each show on the outlet seed carries `transcript_rights`, with the date and URL of the check that set it.
+
+| `transcript_rights` | When | Audio and transcript | What is served |
+|---|---|---|---|
+| `permitted` | Written permission from the publisher, an open licence, or a US federal government work | Downloaded and transcribed | Passages as the permission or licence allows, through the passage gate |
+| `unstated` | Nothing found either way | Downloaded and transcribed for high-value episodes. The transcript stays in bronze and never reaches `public` or the Neon mirror | Facts and pointers now; quotes after a legal review (below) |
+| `forbidden` | The terms, robots.txt or a licence tag forbid automated use, transcription or text mining | Never downloaded | Headline and link only |
+
+### The `unstated` tier
+
+This is our reading, not legal advice. Copying a work to build a search index, and showing only short excerpts
+that point to the source, was held fair use for books (Authors Guild v. Google, 2015). For a broadcast monitoring
+service, the trial court held the transcript search fair use and that ruling was not appealed; the appeals court
+held in 2018 that letting clients watch ten-minute clips was not (Fox News v. TVEyes). We found no ruling about
+podcast transcripts. The line we draw: finding and pointing is defensible, and delivering enough to replace
+listening is not.
+
+So for an `unstated` show:
+
+- **Facts and pointers are used at once:** the links to topics, bills, officials, places and meetings, the time in
+  the episode, and the link to the publisher's page.
+- **Quotes wait.** No passage from an `unstated` transcript is served until a lawyer has confirmed this reading
+  and the owner records it on this page. After that, a passage is at most two sentences, with at most three per
+  episode.
+- **A site built on transcripts uses `permitted` shows only.** A site or feature whose main content is other
+  publishers' transcripts would deliver the work itself.
+- **A publisher who asks is moved to `forbidden`,** and its transcripts and passages are deleted.
+
+### Which episodes are high value
+
+An episode is transcribed when all of these hold:
+
+- its show has `transcribe` set on the outlet seed by an editor, and is not `forbidden`;
+- its title or show notes already match a curated topic and a place or company we track, or the show is marked as
+  covering one of our places;
+- the run's budget allows it: newest first, up to `--max-hours` of audio per run.
+
+`permitted` shows go first, then `unstated`.
+
+### How
+
+`python -m ingestion.news.podcast_transcribe` downloads the audio from the feed's enclosure URL to a temporary
+file, transcribes it on CPU, lands timed segments in `bronze.bronze_podcast_transcript` and deletes the audio. Each
+run is logged with `llm.usage.gpu.gpu_run` and device `cpu`. A GPU run needs the owner's yes for that run
+([GPU compute decisions](./gpu-compute-decisions.md)). Speakers are not identified. dbt keeps as passages only the
+sentences that match a tracked term, with `passage_source = 'own_transcript'` and `start_seconds`.
+
+The owner asks the publishers of the top shows for written permission; nothing is sent automatically. A yes moves
+the show to `permitted`.
+
 ## API and pages
 
 `GET /api/news` takes `topic_id`, `state`, `city`, `jurisdiction_id`, `bill_uid`, `person_id`, `event_decision_id`,
@@ -206,6 +296,9 @@ and place pages as "news from that week", never on a decision page as coverage o
 - A dbt test that every served passage is the redacted form of one kept passage.
 - Known answers for the passage gate and for `NameRedactor` on news phrasing: "resident Jane Smith said" is
   withheld, a linked mayor's name is kept, and a school district item names no one but officials.
+- pytest for the link classifier: each `link_kind`, and a YouTube URL in each of its forms gives the same
+  `video_id`.
+- A dbt test that no passage with `passage_source = 'own_transcript'` from an `unstated` show is servable.
 
 ## Choices and reasons
 
@@ -219,8 +312,11 @@ and place pages as "news from that week", never on a decision page as coverage o
   `person_government` rows keeps them out of the person pages.
 - **Weak links are labelled and kept off decision pages.** A story from the same week on the same topic is useful
   on a topic page. Calling it coverage of one decision would be a guess.
-- **Podcasts start from what the publisher gives.** Show notes and published transcripts need no audio download and
-  no compute. Transcribing matched episodes ourselves (CPU only) is a later decision for the owner.
+- **Podcasts: the publisher's text first, our own transcripts for high-value shows.** Show notes and published
+  transcripts need no audio download and no compute. The owner decided on December 3, 2026 to also transcribe
+  high-value episodes, because what is said in an episode is rarely in its notes. Rights decide what is served.
+- **Links are kept as leads, never as matches by themselves.** A linked video or agenda can show a meeting we lack,
+  but only the crawl that fetches it can confirm what it is.
 - **Bulk files, not the GDELT search API.** The search API answered 429 for hours from two networks (#542). The
   bulk files are plain downloads with no query limit.
 
@@ -228,19 +324,22 @@ and place pages as "news from that week", never on a decision page as coverage o
 
 Each step is its own issue and pull request.
 
-1. Land: `bronze_news_item`, the `news_outlet` seed, the sitemap loader, and a recorded probe of the GDELT bulk
-   files that settles #542.
-2. `news_item`, `news_item_passage` with the passage gate and its known answers, and the place, topic and company
-   links.
-3. The bill, official, meeting and decision links, with the bill rule moved from `meeting_bill_link` into a shared
+1. Land: `bronze_news_item` with its passage and link tables, the `news_outlet` seed, the sitemap loader, and a
+   recorded probe of the GDELT bulk files that settles #542.
+2. Podcasts: Podcast Index discovery, feed reading, publisher transcripts, and the reviewed show list with its
+   rights check. The owner sends permission requests for the top shows.
+3. Our own transcription on CPU for listed shows, landing in bronze. It runs in the background from here on.
+4. `news_item`, `news_item_passage` with the passage gate and its known answers, `news_item_link`, and the place,
+   topic and company links.
+5. The bill, official, meeting and decision links, with the bill rule moved from `meeting_bill_link` into a shared
    macro.
-4. `GET /api/news` and the "In the news" block on topic and decision pages, then bill and official pages.
-5. Podcasts: Podcast Index discovery, feed reading, publisher transcripts.
-6. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
+6. `GET /api/news` and the "In the news" block on topic and decision pages, then bill and official pages.
+7. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
    (its User-Agent needs a contact email, read from `OPEN_NAVIGATOR_CONTACT_EMAIL` in the environment and never
    committed or logged).
 
-Before step 4 adds these marts to the Neon mirror, step 2 measures their size against the Neon budget.
+Steps 2 and 3 come early because permission replies and CPU hours take calendar time; the marts are built while
+they run. Before step 6 serves these marts from the Neon mirror, step 4 measures their size against the Neon budget.
 
 ## Not yet verified
 
@@ -252,3 +351,8 @@ step that depends on it.
 - What share of the outlets in `local_news_feeds.csv` publish a news sitemap that robots.txt lets us read.
 - Media Cloud's and Podcast Index's current quotas and terms.
 - The exact Creative Commons licence each named outlet uses today.
+- That GDELT rows list the videos embedded in an article, which would give `youtube_video` links without reading
+  the page.
+- The legal reading in "The `unstated` tier". The two cases were checked against published summaries on December
+  3, 2026; a lawyer has not reviewed it.
+- How long CPU transcription takes per hour of audio on this machine.
