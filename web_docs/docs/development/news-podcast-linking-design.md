@@ -376,7 +376,7 @@ Read once on December 3, 2026, identified as `open-navigator` (#1672).
 - 220 said a data center keyword. Domestic violence (237), license plate readers (202), drugs and overdoses (178)
   and guns (177) were the other large topics.
 - 135 YouTube video links with 59 different videos, 660 channel links and 210 other embeds. None of the 59
-  videos is a meeting we already hold.
+  videos matched an analyzed meeting (`event_meeting.video_id`).
 - The two tables took 1.9 MB.
 - GDELT's server dropped the connection twice in three runs, which is why the loader now tries once more.
 

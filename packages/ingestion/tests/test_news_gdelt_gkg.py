@@ -376,3 +376,84 @@ def test_a_stopped_file_is_not_logged_and_earlier_files_stay(monkeypatch, patter
     with pytest.raises(g.GdeltUnavailable):
         g.run(["first.zip", "second.zip"], fetcher=Fetcher(), patterns=patterns, conn=Conn())
     assert logged == ["first.zip"] and len(commits) == 1
+
+
+def test_a_server_error_stops_cleanly_and_is_not_retried():
+    f = _FlakyFetcher(0, _StatusResp(500))
+    with pytest.raises(g.GdeltUnavailable, match="HTTP 500 for a.zip"):
+        g.fetch_file(f, "a.zip", sleep=lambda s: pytest.fail("slept before a server error"))
+    assert f.calls == 1
+
+
+def test_robots_disallow_or_unreadable_stops_cleanly():
+    class Refused:
+        calls = 0
+
+        def get(self, url):
+            self.calls += 1
+            raise PermissionError(f"robots.txt disallows {url}")
+
+    f = Refused()
+    with pytest.raises(g.GdeltUnavailable, match="robots.txt disallows"):
+        g.fetch_file(f, "a.zip", sleep=lambda s: pytest.fail("slept after robots.txt said no"))
+    assert f.calls == 1
+
+
+def _main_with(monkeypatch, fetcher_get):
+    """Run ``main --last 1 --dry-run`` with ``PoliteFetcher`` replaced by a fake whose ``get`` is ``fetcher_get``."""
+    from ingestion.data_centers import community_events
+
+    calls = []
+
+    class Fake:
+        def __init__(self, **kwargs):
+            pass
+
+        def get(self, url):
+            calls.append(url)
+            return fetcher_get(url)
+
+    monkeypatch.setattr(community_events, "PoliteFetcher", Fake)
+    monkeypatch.setattr(g.time, "sleep", lambda s: None)
+    return g.main(["--last", "1", "--dry-run"]), calls
+
+
+def test_main_exit_code_2_when_gdelt_drops_twice(monkeypatch):
+    import httpx
+
+    def drop(url):
+        raise httpx.ReadTimeout("timed out")
+
+    code, calls = _main_with(monkeypatch, drop)
+    assert code == 2 and len(calls) == 2  # lastupdate.txt: one try and one retry, then stop
+
+
+def test_main_exit_code_2_on_a_refusal_a_server_error_and_robots(monkeypatch):
+    for status in (403, 429, 500, 404):
+        code, calls = _main_with(monkeypatch, lambda url, s=status: _StatusResp(s))
+        assert code == 2 and len(calls) == 1, status
+
+    def refused(url):
+        raise PermissionError("robots.txt disallows it")
+
+    code, calls = _main_with(monkeypatch, refused)
+    assert code == 2 and len(calls) == 1
+
+
+def test_main_exit_code_0_and_retry_on_lastupdate(monkeypatch):
+    import httpx
+
+    listing = _StatusResp(200)
+    listing.text = "1 a http://data.gdeltproject.org/gdeltv2/20261204024500.gkg.csv.zip\n"
+    state = {"n": 0}
+
+    def get(url):
+        state["n"] += 1
+        if state["n"] == 1:
+            raise httpx.RemoteProtocolError("Server disconnected without sending a response.")
+        if url.endswith("lastupdate.txt"):
+            return listing
+        return _StatusResp(200, _zip(FIXTURE.read_text(encoding="utf-8")))
+
+    code, calls = _main_with(monkeypatch, get)
+    assert code == 0 and len(calls) == 3  # lastupdate.txt twice (drop, then ok) and one file
