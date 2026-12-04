@@ -48,6 +48,16 @@ def test_contact_submission_is_runtime_owned_not_copied() -> None:
     assert "contact_submission" not in CIVIC_SERVING
 
 
+def test_tables_the_stance_api_creates_are_runtime_owned_not_copied() -> None:
+    # Readers' answers are written by the running app (#851, #915). A publish must never copy the local tables over the
+    # live ones, and a table the API creates must not be left unclassified (#1775).
+    stance = (Path(__file__).resolve().parents[3] / "api" / "routes" / "stance.py").read_text()
+    created = set(re.findall(r"CREATE TABLE IF NOT EXISTS public\.(\w+)", stance))
+    assert {"stance_response", "stance_choice_response"} <= created
+    assert created <= RUNTIME_OWNED
+    assert not (created & CIVIC_SERVING)
+
+
 def test_makefile_pii_mirror_matches_runtime_owned() -> None:
     makefile = Path(__file__).resolve().parents[3] / "Makefile"
     line = re.search(r"^PII_EXCLUDE_TABLES \?= (.+)$", makefile.read_text(), re.M)

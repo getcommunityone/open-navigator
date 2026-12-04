@@ -92,6 +92,8 @@ RUNTIME_OWNED = frozenset(
         "contact_submission",
         # "Where Do You Stand?" answers, written by the running prod app; a deploy must never overwrite them (#851)
         "stance_response",
+        # the story's before and after question (#915), written the same way; it was left unclassified until #1775
+        "stance_choice_response",
     }
 )
 
