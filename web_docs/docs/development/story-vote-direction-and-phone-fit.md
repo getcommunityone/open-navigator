@@ -142,11 +142,13 @@ final zoom and width, and nothing moves after it. The one exception is a headlin
   (`flexCut` in `fitZoom.ts`) and zooms only for what is still over. If the block is too tall even at the smallest zoom,
   the part gives up what is left, down to 64px, so the block's controls end above the bar. Nothing waits behind "More"
   on that account: the part is drawn whole, only shorter.
-- **The loop guard counts measures, and allows twelve in two seconds.** It allowed six observer calls. A story that is
-  loading measures about seven times in a second as its parts arrive, and one change is often reported by both
-  observers, so the fit switched itself off during an ordinary load and missed what came after: on the Over time screen
-  a block was let through before the map had its height, and "More on this screen" ended under the bar. A real loop
-  measures on every frame, 120 times in two seconds, and is still stopped.
+- **The loop guard counts measures, and has two limits (`fitLoopGuard.ts`).** It allowed six observer calls in two
+  seconds. Measured on December 4, 2026, the Over time screen measured seven times in 1.1 seconds as its parts arrived,
+  and one change is often reported by both observers, so the fit switched itself off during an ordinary load and missed
+  what came after: a block was let through before the map had its height, and "More on this screen" ended under the
+  bar. The guard now stops the fit after more than twelve measures in two seconds (a layout that measures on every
+  frame gets there in a quarter of a second), or after more than forty with no quiet two seconds between any two (a
+  slow loop, paced by a timer, that never reaches the rate).
 
 Only the squares chart registers today. Another chart that draws from its width joins by calling `registerFitHeight`
 with its own layout function; until it does, it is measured as it stands, as before.

@@ -1,5 +1,6 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { FIT_HEIGHT_ATTR, fitHeightOf } from './chartFitHeight'
+import { createLoopGuard } from './fitLoopGuard'
 import { flexCut, largestZoomThatFits } from './fitZoom'
 
 /** Phones only: the width stance.css stacks a screen at. */
@@ -13,14 +14,15 @@ const ZOOM_BURST_MS = 1500
 /** A re-measure within this of the zoom already shown keeps it. */
 const ZOOM_KEEP = 0.04
 /**
- * More than this many observer-driven measures inside the window is a layout loop: the observers stop. A loop measures on
- * every frame, 120 times in the window. A story that is loading measures about seven times in a second as its parts
- * arrive, and at a limit of six the fit switched itself off during an ordinary load and missed whatever came after
- * (#1724: a block let through before the map had its height, with "More" pushed under the bar). Measures are counted,
- * not observer calls: one change is often reported by both observers.
+ * The loop guard's limits (`fitLoopGuard.ts`): more than LOOP_MAX_RUNS observer-driven measures inside the window, or more
+ * than LOOP_MAX_BURST with no quiet window between any two, is a layout that never settles, and the observers stop.
+ * Measures are counted, not observer calls: one change is often reported by both observers. At the earlier limit, six
+ * calls in the window, the fit switched itself off during an ordinary load and missed whatever came after (#1724: a
+ * block let through before the map had its height, with "More" pushed under the bar).
  */
 const LOOP_MAX_RUNS = 12
 const LOOP_WINDOW_MS = 2000
+const LOOP_MAX_BURST = 40
 /** The least a block's flexible part is cut to when the block is still too tall at the smallest zoom (#1724). */
 const FLEX_FLOOR_PX = 64
 
@@ -232,7 +234,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       setHasMore(hidden)
     }
     // A re-measure after our own change lands on the same result and the same size, so the observers settle.
-    let runs: number[] = []
+    const guard = createLoopGuard({ maxInWindow: LOOP_MAX_RUNS, windowMs: LOOP_WINDOW_MS, maxInBurst: LOOP_MAX_BURST })
     let frozen = false
     const schedule = () => {
       if (frame || frozen) return
@@ -241,10 +243,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
     /** A measure asked for by an observer: counted, so a layout that never settles is found. Returns false once it is. */
     const count = (): boolean => {
       if (frame) return true // already on its way: the same change, reported twice
-      const now = performance.now()
-      runs = runs.filter((t) => now - t < LOOP_WINDOW_MS)
-      runs.push(now)
-      return runs.length <= LOOP_MAX_RUNS
+      return guard.allow(performance.now())
     }
     // What the size and content observers ask for: a screen that keeps asking (a layout that never settles) is left as it is.
     const observed = () => {
@@ -259,7 +258,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
     // A real change of the window starts over.
     const rescheduleAll = () => {
       frozen = false
-      runs = []
+      guard.reset()
       if (ro && !frozen) {
         ro.disconnect()
         ro.observe(right)

@@ -498,9 +498,11 @@ FK `data_center_site_id`).
   shrink the map to fit, the controls keep that size.
 - **What a phone keeps and what waits ([#1724](https://github.com/getcommunityone/open-navigator/issues/1724)).** On
   landing a phone shows the screen's card, the headline, and the figure: the map's title, the map, its key, the year and
-  the controls. Three things wait behind "More on this screen": the line under the headline (how a site gets its year and
-  what a square means; the key on the map already names the square), the counts by phase, and the strip of running
-  totals with its notes. The line under the map's title, which says the title again, is not drawn on a phone.
+  the controls. Three things wait behind "More on this screen": the line under the headline (how a site gets its year,
+  and that a site with no start date may be older than the year it is listed in), the counts by phase, and the strip of
+  running totals with its notes. What a reader needs on landing is still on screen: the headline counts the sites "listed
+  by 2026 with no earlier date on record", and the map's key shows their mark, an outlined square, beside "Start date
+  not on record" (the key used to show a ring there, which matched nothing on the map). The line under the map's title, which says the title again, is not drawn on a phone.
   - The map is as tall as the room allows. It used to be capped at 17% of the window's height and then zoomed with the
     whole figure: 123px tall at 390 x 844. Now the phone layout shortens only the map until the figure fits, and zooms
     the figure only when the map is down to 140px. At 390 x 844 a state's map is 207 to 226px tall, and at that size

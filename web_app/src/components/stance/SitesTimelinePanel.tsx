@@ -301,7 +301,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
       color: PHASE_COLOR[p],
       shape: p === 'planned' ? ('hatch' as const) : ('dot' as const),
     })),
-    ...(legend.undatedMapped > 0 || columns.some((c) => c.undated > 0) ? [{ key: 'undated', label: 'Start date not on record', color: NEUTRAL, shape: 'ring' as const }] : []),
+    ...(legend.undatedMapped > 0 || columns.some((c) => c.undated > 0) ? [{ key: 'undated', label: 'Start date not on record', color: NEUTRAL, shape: 'box' as const }] : []),
   ]
   const plannedNow = (row?.planned as number | undefined) ?? 0
   const where = scopeLabel === 'National' ? 'nationwide' : `in ${scopeLabel}`
