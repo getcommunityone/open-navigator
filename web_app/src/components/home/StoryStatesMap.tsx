@@ -169,6 +169,8 @@ const ZOOM_COLS = 44
 export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, DISAGREEMENT_LABEL, DISAGREEMENT_STROKE }
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
 export const MEETING_GREYS = ['#D2D8DA', '#B3BCC0', '#8F9A9F', '#6B777D'] as const
+/** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
+export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
 /** An SVG path for a state's outline (albers coordinates, as drawn by us-atlas). */
 export function featPath(f: Feat): string {
@@ -178,7 +180,6 @@ export function featPath(f: Feat): string {
 }
 
 /** Without stance data (the rentals story) a state with meetings is one teal. */
-const MEETINGS_ONLY = HOUSE_THEME.seg[0]!
 
 /** The legend's four entries (#1110): three stance colours plus grey. A question is drawn as No side. */
 export const LEGEND_STANCES = ['against', 'for', 'neutral'] as const
@@ -491,7 +492,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     if (b.side) return BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
-    if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : MEETINGS_ONLY
+    if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }
 
@@ -665,7 +666,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
       ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
-      : { key: 'meetings', color: MEETINGS_ONLY, label: `Meetings where ${subject} came up` },
+      : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
     stanceMapKey.empty(),
   ]
 

@@ -101,6 +101,10 @@ Owner, 27 Nov 2026, on `/?state=AL&city=Tuscaloosa` after #1285: "The Alabama ma
 - **Topic cards.** **Changed 27 Nov 2026 ([#1349](https://github.com/getcommunityone/open-navigator/issues/1349)):** a state-scoped topic card now draws the same county map as data centers (see [The topic county map](#the-topic-county-map-1349)), also with the map picker hidden on home ([#1374](https://github.com/getcommunityone/open-navigator/issues/1374)). Clicking a county, or a town ring, opens the topic story at that town (`/stories/water-fluoridation?state=AL&city=Fairhope`). The state's outline, with "These meetings aren't mapped by county or town yet, so the state is drawn as its outline.", is kept only when none of the state's meetings can be placed or the place counts can't be loaded.
 - `StoryCountyMap` gains two optional props for this, `cardSlot` and `onDrill`. Without them it behaves as before on the story pages.
 
+### A map with no sides is grey ([#1818](https://github.com/getcommunityone/open-navigator/issues/1818))
+
+Where no reading of which side the public took exists for a topic (Animal shelters, for example), the maps draw each state, and the national story map each dot, in the grey ramp by its real meeting count, darker for more meetings, with the key "Meetings where [topic] came up (darker = more meetings)". Before, the home map painted every state with meetings one solid teal, the colour that means "spoke for" on every other map (the owner, December 4, 2026: "should default to gray not green this is confusing"). Teal appears only where a side is known.
+
 ### How the maps load (#1328)
 
 Owner, 27 Nov 2026, on the Data Center Overview for Georgia: "it might be flashing stats in map before the map shows because of loading time; need this to be more elegant." Before this change the Overview showed the year-over-year chart and the counts in the map's place while the state's county shapes loaded, then pushed them down when the map arrived.
