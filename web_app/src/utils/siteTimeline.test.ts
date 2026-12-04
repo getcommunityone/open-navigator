@@ -323,6 +323,11 @@ describe('sourceHost / sourceLinkText (#1699)', () => {
     expect(sourceLinkText('not a url')).toBeNull()
     expect(sourceLinkText(null)).toBeNull()
   })
+  it('gives no link text for a host in the no-link set (#1700), with or without www.', () => {
+    const noLink = new Set(['registry.example.org'])
+    expect(sourceLinkText('https://www.registry.example.org/facility/9', noLink)).toBeNull()
+    expect(sourceLinkText('https://epoch.ai/data', noLink)).toBe('Open on epoch.ai ↗')
+  })
 })
 
 describe('tapOutcome: what a tap on the map opens (#1699)', () => {

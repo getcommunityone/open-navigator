@@ -6,6 +6,7 @@ import type { SitesTimelineResponse, TimelineSite } from '../../api/sitesTimelin
 import { STATES_ALBERS_TOPO, NATIONAL_BBOX, albersPoint, bboxOf, fetchTopo, toFeats } from '../../lib/dotMatrix'
 import { featPath } from '../home/StoryStatesMap'
 import { pickCardCorner } from './countyCardCorner'
+import RecordOverlay, { type OverlayContent } from './RecordOverlay'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { SITE_STATUS_COLORS } from '../../utils/screenBoxes'
@@ -20,9 +21,7 @@ import {
   restYear as restYearOf,
   operatingText,
   sitesInYear,
-  sourceHost,
   pointerInViewBox,
-  sourceLinkText,
   tapOutcome,
   stripColumns,
   timelineDisplay,
@@ -362,67 +361,33 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         {(picked || choices) && (() => {
           const fx = geo && anchor ? (anchor.x - geo.vb[0]) / geo.vb[2] : 0.5
           const fy = geo && anchor ? (anchor.y - geo.vb[1]) / geo.vb[3] : 0.5
-          const corner = pickCardCorner(fx, fy)
-          const href = picked?.source_url ?? null
-          const linkText = sourceLinkText(href)
+          const status = (st: string | null | undefined) => PHASE_LABEL[(st as Phase) ?? 'status_not_published']
+          const content: OverlayContent = picked
+            ? {
+                kind: 'record',
+                name: picked.site_name,
+                lines: [
+                  [picked.operator ?? picked.owner, `Status today: ${status(picked.status)}`].filter(Boolean).join(' · '),
+                  [appearText(picked), operatingText(picked), capacityText(picked)].filter(Boolean).join(' · '),
+                ],
+                source: { name: picked.source_name ?? null, url: picked.source_url ?? null },
+              }
+            : {
+                kind: 'choices',
+                heading: `${choices!.length} sites here`,
+                rows: choices!.map((c) => ({ id: c.data_center_site_id, name: c.site_name, note: status(c.status) })),
+              }
           return (
-            <div
-              className="dc-tl-card-wrap"
-              data-keeps-escape=""
-              data-h={corner.h}
-              data-v={corner.v}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape') {
-                  e.stopPropagation()
-                  closeOverlay()
-                }
+            <RecordOverlay
+              content={content}
+              corner={pickCardCorner(fx, fy)}
+              headRef={overlayHead}
+              onClose={() => closeOverlay()}
+              onChoose={(id) => {
+                const c = choices?.find((x) => x.data_center_site_id === id)
+                if (c) openSite(c, openerId.current)
               }}
-            >
-              {picked ? (
-                <div className="dc-tl-card" role="dialog" aria-label={picked.site_name}>
-                  <button type="button" className="dc-tl-card-close" onClick={() => closeOverlay()} aria-label="Close">
-                    ×
-                  </button>
-                  <p className="dc-tl-card-name" tabIndex={-1} ref={overlayHead as React.RefObject<HTMLParagraphElement>}>
-                    {picked.site_name}
-                  </p>
-                  <p className="dc-tl-card-meta">
-                    {[picked.operator ?? picked.owner, `Status today: ${PHASE_LABEL[(picked.status as Phase) ?? 'status_not_published']}`].filter(Boolean).join(' · ')}
-                  </p>
-                  <p className="dc-tl-card-meta">{[appearText(picked), operatingText(picked), capacityText(picked)].filter(Boolean).join(' · ')}</p>
-                  <p className="dc-tl-card-meta">
-                    Source: {picked.source_name}
-                    {href && linkText && sourceHost(href) && (
-                      <>
-                        {' · '}
-                        <a href={href} target="_blank" rel="noopener noreferrer">
-                          {linkText}
-                        </a>
-                      </>
-                    )}
-                  </p>
-                </div>
-              ) : (
-                <div className="dc-tl-card" role="dialog" aria-label={`${choices!.length} sites here`}>
-                  <button type="button" className="dc-tl-card-close" onClick={() => closeOverlay()} aria-label="Close">
-                    ×
-                  </button>
-                  <p className="dc-tl-card-name" tabIndex={-1} ref={overlayHead as React.RefObject<HTMLParagraphElement>}>
-                    {choices!.length} sites here
-                  </p>
-                  <ul className="dc-tl-choices">
-                    {choices!.map((c) => (
-                      <li key={c.data_center_site_id}>
-                        <button type="button" className="dc-tl-choice" onClick={() => openSite(c, openerId.current)}>
-                          <span className="dc-tl-choice-name">{c.site_name}</span>
-                          <span className="dc-tl-card-meta"> · {PHASE_LABEL[(c.status as Phase) ?? 'status_not_published']}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </div>
+            />
           )
         })()}
       </div>

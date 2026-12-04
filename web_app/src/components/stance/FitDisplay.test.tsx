@@ -37,4 +37,18 @@ describe('RecordList', () => {
     expect(html).not.toContain('<blockquote')
     expect(html).toContain('Test Board meeting')
   })
+  // #1700: a site's title never leaves the page; its source is a named line with its own link.
+  it('draws a record dot title as plain text, with the source line after the meta', () => {
+    const html = renderToStaticMarkup(
+      <RecordList spec={spec([dot({ url: 'https://epoch.ai/x', source: { name: 'Epoch AI', url: 'https://epoch.ai/x' } })])} showStatus={false} />,
+    )
+    expect(html).toContain('<span>Test Board meeting</span>')
+    expect(html).not.toMatch(/<a [^>]*>Test Board meeting/)
+    expect(html.indexOf('Testville')).toBeLessThan(html.indexOf('Source: Epoch AI'))
+    expect(html).toContain('Open on epoch.ai ↗')
+  })
+  it('still links the title of a dot that is not a record dot', () => {
+    const html = renderToStaticMarkup(<RecordList spec={spec([dot()])} showStatus={false} />)
+    expect(html).toMatch(/<a href="https:\/\/example.test[^>]*>Test Board meeting<\/a>/)
+  })
 })
