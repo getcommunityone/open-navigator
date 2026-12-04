@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useQuery } from '@tanstack/react-query'
+import { pickCardCorner } from './countyCardCorner'
 import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, meetingColor, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -154,11 +155,24 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (hideTimer.current) clearTimeout(hideTimer.current)
     hideTimer.current = null
   }
+  // A click or Enter on a county pins its card (#1706) where the page has no drill of its own: leaving the map or Escape then
+  // returns to the pinned county, and only another pick or Escape changes it.
+  // The card is an overlay inside the map only on a story screen that doesn't drill: no text-column slot and no click to
+  // drill (#1706). A page that drills, or that gives the card a slot, keeps the card where it was.
+  const overlay = chrome && !cardSlot && !onDrill
+  const pinned = useRef<string | null>(null)
+  // The pinned county again as state, so the card's wrapper can say it is pinned (a ref alone doesn't re-render).
+  const [pinnedId, setPinnedId] = useState<string | null>(null)
+  const pin = (id: string | null) => {
+    pinned.current = id
+    setPinnedId(id)
+  }
   const leaveMap = () => {
     keepCard()
-    if (!cardSlot) setHover(null)
-    else hideTimer.current = setTimeout(() => setHover(null), 400)
+    if (!cardSlot) setHover(pinned.current)
+    else hideTimer.current = setTimeout(() => setHover(pinned.current), 400)
   }
+  const setShown = (id: string | null) => setHover(id ?? pinned.current)
   useEffect(() => keepCard, [])
   const stateFips = FIPS_OF_CODE[stateCode] ?? null
   const stateName = STATE_CODE_TO_NAME[stateCode] ?? stateCode
@@ -245,19 +259,36 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const withMeetings = westToEast(grid.dots, (i) => ((placed.counts.get(grid.dots[i]!.id) ?? 0) > 0 ? grid.dots[i]!.id : null))
     return withMeetings.length ? withMeetings : westToEast(grid.dots, (i) => grid.dots[i]!.id)
   }, [grid, placed])
+  // A pin belongs to the state and the data it was made in (review of #1712): another state, or data without the pinned
+  // county, clears it, so no card and no dimmed map is left behind.
+  useEffect(() => {
+    pinned.current = null
+    setPinnedId(null)
+    setHover(null)
+  }, [stateCode])
+  useEffect(() => {
+    if (pinned.current && placed && !placed.byCounty.has(pinned.current)) {
+      pinned.current = null
+      setPinnedId(null)
+      setHover(null)
+    }
+  }, [placed])
   const touch = isTouchOnly()
   const keyNav = useMapKeyboard<string>({
     keys: order,
     active: hover,
-    setActive: setHover,
+    setActive: setShown,
     noun: 'county',
     // Enter drills like a click (#1307), when the page drills.
-    onActivate: onDrill
+    onActivate: !onDrill
       ? (id) => {
+          if (!touch && overlay) pin(id)
+          setHover(id)
+        }
+      : (id) => {
           const t = [...(placed?.byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
           drillTo(id, t ? (t.jurisdiction_name ?? '').trim().replace(/\s+(city|town|village|borough|CDP)$/, '') : null)
-        }
-      : undefined,
+        },
     describe: (id) => {
       const name = grid?.feats.find((f) => f.id === id)?.name ?? id
       const n = placed?.counts.get(id) ?? 0
@@ -343,7 +374,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const countyTown = (id: string) =>
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
   const clickCounty = (id: string) => {
-    if (!onDrill) return setHover(id)
+    if (!onDrill) {
+      if (!touch && overlay) pin(id)
+      return setHover(id)
+    }
     const t = countyTown(id)
     drillTo(id, t ? townName(t) : null)
   }
@@ -389,8 +423,26 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           )}
         </QuoteCard>
   ) : null
+  // On a story screen (no text-column slot) the card is drawn inside the map's own box, in the corner away from the county, so
+  // it is in view whenever the map is (#1706). It is out of the flow, so nothing shifts.
+  const hoverDots = hover ? grid.dots.filter((d) => d.id === hover) : []
+  const hoverDot = hoverDots.length
+    ? { x: hoverDots.reduce((t, d) => t + d.x, 0) / hoverDots.length, y: hoverDots.reduce((t, d) => t + d.y, 0) / hoverDots.length }
+    : undefined
+  const corner = pickCardCorner(hoverDot ? (hoverDot.x - bx0) / (bx1 - bx0 || 1) : 0.5, hoverDot ? (hoverDot.y - by0) / (by1 - by0 || 1) : 0.5)
   const cardShown = card && (
-    <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={leaveMap}>
+    <div
+      className={overlay ? 'map-hover-wrap map-hover-wrap--overlay' : 'map-hover-wrap'}
+      data-h={overlay ? corner.h : undefined}
+      data-v={overlay ? corner.v : undefined}
+      // A hovered county's card is a preview that lets the pointer through; a pinned one takes clicks (QuoteCard.css).
+      data-pinned={overlay && pinnedId != null && pinnedId === hover ? '' : undefined}
+      // StoryClose leaves Escape alone while focus is inside an active map; the overlay card is part of it.
+      data-map-keys={overlay ? '' : undefined}
+      data-map-active={overlay ? '' : undefined}
+      onMouseEnter={keepCard}
+      onMouseLeave={leaveMap}
+    >
       {card}
     </div>
   )
@@ -508,6 +560,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       aria-labelledby={labelledBy}
       onMouseLeave={leaveMap}
       onMouseEnter={keepCard}
+      onKeyDownCapture={(e) => {
+        // Escape unpins here; the map's own key handler (useMapKeyboard) then hides the card, clears what it announced and
+        // stops the key. The story's Escape (StoryClose) has already stood aside: it runs first and sees the map is active.
+        if (e.key === 'Escape' && pinned.current) pin(null)
+      }}
       {...keyNav.stageProps}
     >
       {/* The figure is the size container; this inner grid is what the container query lays out (a container can't
@@ -590,7 +647,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               opacity={hover && hover !== g.county ? 0.3 : 1}
               style={onDrill ? { cursor: 'pointer' } : undefined}
               onMouseEnter={hoverIn(g.county)}
-              onClick={() => (onDrill ? drillTo(g.county, townName(g.place)) : setHover(g.county))}
+              onClick={() => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county))}
             >
               <title>{`${g.place.jurisdiction_name ?? g.place.jurisdiction_id}: ${plural(g.place.meetings)}`}</title>
             </circle>
@@ -653,6 +710,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           </g>
         </svg>
         </div>
+        {overlay && cardShown}
       </div>
       {chrome ? (
       <div className="stance-map-side">
@@ -688,7 +746,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             : `${plural(unplacedAll)} couldn't be placed on the map${unplacedHere > 0 ? ` (including ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')})` : ''} and ${unplacedAll === 1 ? 'is' : 'are'} not shaded.`}
         </p>
       )}
-      {cardSlot ? (cardShown ? createPortal(cardShown, cardSlot) : null) : cardShown}
+      {cardSlot ? (cardShown ? createPortal(cardShown, cardSlot) : null) : overlay ? null : cardShown}
       <details className="stance-map-table">
         <summary>Show data table</summary>
         {listed.length === 0 ? (
