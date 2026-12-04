@@ -4,51 +4,43 @@ branch: feat/1809-backfill-video-ids
 title: "feat(scrapers): backfill_transcripts takes a list of video ids to fetch first"
 author: jcbowyer
 reviewed_at: 2026-12-04
-reviewer: github-actions
-head_sha: 1726fa4572a522fa42843f16ff835c9e82cd5bb2
-verdict: approve
+reviewer: claude (coordinator review); supersedes the automated #648 pass
+head_sha: 1726fa45
+verdict: approve-with-nits
 ---
 
 # PR Review: feat(scrapers): backfill_transcripts takes a list of video ids to fetch first
 
 ## Summary
+Adds `--video-ids-file` to the transcript Backfill. It is an optional filter, `AND u.video_id = ANY(%s)`, applied
+on top of the existing query. When the flag isn't given the query is unchanged (tested). Parameterised SQL, no
+string interpolation of ids. CI is green.
 
-Automated review (#648) for PR #1810 on `feat/1809-backfill-video-ids`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Verification
+- 4 new unit tests plus `test_backfill_vpn_stop.py` pass locally. Ruff is clean on the new test file; the source
+  file's remaining UP0xx warnings were already there, and the additions follow the file's existing `Optional`/`List`
+  style.
+- Ran the same filter against the local warehouse with the 1,100-id list from session c9: it returns in ~8 s on
+  the `int_events_union` view.
 
-## Scope of Change
-
-- `packages/scrapers/src/scrapers/youtube/backfill_transcripts.py`
-- `packages/scrapers/tests/test_backfill_video_ids_1809.py`
-- `web_docs/docs/development/batch-failure-reasons.md`
-
-## CI Status
-
-See the PR checks on `1726fa4572a5`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+Secrets: clean. Fabricated data: none. Personal data: none. Destructive changes: none (read-only filter).
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
+### 🟡 Should fix
+None.
+### 🔵 Nits
+- The file's typing style (`Optional`, `List`) predates the UP rules. A repo-wide `ruff --fix` pass would clear it.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | ✅ | #1809, four parts; `Closes #1809` |
+| New Python in `packages/` | ✅ | |
+| Docs | ✅ | batch-failure-reasons.md section |
+| Tests | ✅ | no DB/network |
 
 ## Verdict
-
-**approve**
+**approve-with-nits.**
