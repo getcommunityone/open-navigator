@@ -398,9 +398,8 @@ export const SPEAKERS_NOT_RECORDED = 'No public comment on a data center item is
 /** Meetings were reviewed and none had a speaker on a data center item (#1059): the count is a real 0, said plainly. */
 export function speakersNoneFound(reviewed: number, scope?: StoryScope | null): string {
   const place = scope?.stateName ? ` in ${storyScopeLabel(scope)}` : ''
-  return reviewed === 1
-    ? `The 1 meeting reviewed${place} had no public speaker on a data center item.`
-    : `None of the ${fmt(reviewed)} meetings reviewed${place} had a public speaker on a data center item.`
+  // What was reviewed first, then what was missing (#1774): never "None of the 1 ...".
+  return `The ${fmt(reviewed)} ${reviewed === 1 ? 'meeting' : 'meetings'} reviewed${place} had no public speaker on a data center item.`
 }
 /** The one quiet line the hub and the story show while the table behind these figures is not in the database. */
 export const POSITIONS_NOT_LOADED = 'Who spoke for and against is not loaded yet.'
@@ -543,6 +542,24 @@ function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): Scr
   return { headline, context: `${rest}${shapeNote}${votes ? `${votes} ` : ''}How often does it come up?`, empty: false, failed: false }
 }
 
+/**
+ * The Sites headline when no site is listed as operating (#1774): what there is first, then what is missing, right for one
+ * site and for many, with no count of 0 ("0 are planned") and never "None of the 1 ...". `pipeline` is planned plus under
+ * construction; `place` null is the nation.
+ */
+export function sitesNoneOperatingHeadline(total: number, pipeline: number, place: string | null): string {
+  if (total === 1) {
+    return pipeline > 0
+      ? `The 1 data center site ${where(place)} is planned or under construction, not operating yet.`
+      : `The 1 data center site ${where(place)} is not listed as operating, planned or under construction.`
+  }
+  // A headline never starts with a figure: the place comes first.
+  const sites = `${place ? `In ${place}` : 'Nationally'}, ${plural(total, 'data center site')} are listed`
+  return pipeline > 0
+    ? `${sites}: none as operating yet, ${fmt(pipeline)} as planned or under construction.`
+    : `${sites}: none as operating, planned or under construction.`
+}
+
 function sitesText(res: DataCenterSitesResponse, scope: StoryScope): ScreenText | null {
   const k = res.counts
   if (!k) return null
@@ -552,7 +569,7 @@ function sitesText(res: DataCenterSitesResponse, scope: StoryScope): ScreenText 
   const pipeline = k.planned + k.under_construction
   const headline =
     k.operating === 0
-      ? `None of the ${plural(total, 'data center site')} ${where(place)} ${total === 1 ? 'is' : 'are'} listed as operating; ${fmt(pipeline)} ${pipeline === 1 ? 'is' : 'are'} planned or under construction.`
+      ? sitesNoneOperatingHeadline(total, pipeline, place)
       : `Of ${plural(total, 'data center site')} ${where(place)}, ${fmt(k.operating)} ${k.operating === 1 ? 'is' : 'are'} operating, and ${fmt(pipeline)} more ${pipeline === 1 ? 'is' : 'are'} planned or under construction.`
   const rest: string[] = []
   if ((k.cancelled ?? 0) > 0) rest.push(`${fmt(k.cancelled ?? 0)} cancelled, per the source`)
@@ -715,17 +732,28 @@ function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope)
   return { headline, context: `${lead}What is on the agenda?`, empty: false, failed: false }
 }
 
+/**
+ * The Agendas headline (#1774): how many agendas name a data center, then which meetings they are for. It reads right for
+ * one and for many, states no count of 0 and never starts "None of the 1 ...". `upcoming` + `past` must be more than 0;
+ * `place` null is the nation.
+ */
+export function agendasHeadline(upcoming: number, past: number, place: string | null): string {
+  const n = upcoming + past
+  const names = n === 1 ? 'names' : 'name'
+  // A headline never starts with a figure: the place comes first.
+  const lead = `${place ? `In ${place}` : 'Nationally'}, ${plural(n, 'meeting agenda')} ${names} a data center`
+  if (upcoming === 0) return n === 1 ? `${lead}. Its meeting has already been held.` : `${lead}. All are for meetings already held.`
+  if (past === 0) return n === 1 ? `${lead}, for an upcoming meeting.` : `${lead}, all for upcoming meetings.`
+  return `${lead}: ${fmt(upcoming)} for ${upcoming === 1 ? 'an upcoming meeting' : 'upcoming meetings'}, ${fmt(past)} for ${past === 1 ? 'a past one' : 'past ones'}.`
+}
+
 function agendasText(res: DataCenterAgendaItemsResponse, scope: StoryScope): ScreenText | null {
   const u = res.counts?.upcoming ?? 0
   const p = res.counts?.past ?? 0
   if (u + p <= 0) return null
   const place = placeFor('agenda-items', scope)
-  const headline =
-    u > 0
-      ? `Of ${plural(u + p, 'meeting agenda')} that ${u + p === 1 ? 'names' : 'name'} a data center ${where(place)}, ${fmt(u)} ${u === 1 ? 'is' : 'are'} for upcoming meetings and ${fmt(p)} for past ones.`
-      : `None of the ${plural(p, 'meeting agenda')} that ${p === 1 ? 'names' : 'name'} a data center ${where(place)} is for an upcoming meeting.`
   return {
-    headline,
+    headline: agendasHeadline(u, p, place),
     context: 'Upcoming means the meeting date has not passed. What did the meetings decide?',
     empty: false,
     failed: false,

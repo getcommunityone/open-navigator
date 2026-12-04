@@ -11,6 +11,29 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (4 Dec 2026, #1774): a screen's headline says what there is first
+
+[#1774](https://github.com/getcommunityone/open-navigator/issues/1774). The owner, on the Alabama story's Agendas screen:
+"This is very hard to read and understand". The headline read "None of the 1 meeting agenda that names a data center in
+Alabama is for an upcoming meeting." It opened with a negative, counted one thing as "the 1" and kept its point for the
+last words. Four sentences had that form. Each now says what there is, then what is missing, and reads right for one and
+for many. A headline still never starts with a figure, so the place comes first, and no sentence states a count of 0.
+
+| Screen | Before | Now |
+|---|---|---|
+| Agendas, none upcoming, one agenda | None of the 1 meeting agenda that names a data center in Alabama is for an upcoming meeting. | In Alabama, 1 meeting agenda names a data center. Its meeting has already been held. |
+| Agendas, none upcoming, many | None of the 12 meeting agendas that name a data center in Alabama is for an upcoming meeting. | In Alabama, 12 meeting agendas name a data center. All are for meetings already held. |
+| Agendas, some upcoming | Of 12 meeting agendas that name a data center in Alabama, 3 are for upcoming meetings and 9 for past ones. | In Alabama, 12 meeting agendas name a data center: 3 for upcoming meetings, 9 for past ones. |
+| Sites, none operating | None of the 3 data center sites in Alabama are listed as operating; 2 are planned or under construction. | In Alabama, 3 data center sites are listed: none as operating yet, 2 as planned or under construction. |
+| Who spoke, no speaker | None of the 9 meetings reviewed in Alabama had a public speaker on a data center item. | The 9 meetings reviewed in Alabama had no public speaker on a data center item. |
+| How readers answered, nobody chose it | None of the 50 readers across the country answered disagree so far. | No reader across the country has answered disagree so far (50 answers). |
+
+The old Agendas and Sites sentences could also state a 0 ("and 0 for past ones", "0 are planned or under construction")
+when one side was empty. The new forms leave the empty side out: "In Alabama, 4 meeting agendas name a data center, all
+for upcoming meetings." The forms are `agendasHeadline`, `sitesNoneOperatingHeadline` and `speakersNoneFound` in
+`web_app/src/utils/dataStory.ts` and `noneChoseSentence` in `stanceContinuum.ts`, with tests in
+`headlineForms.test.ts`.
+
 ## Decision (3 Dec 2026, #1711): "hates" and "loves" only for a strong lean
 
 The owner, answering the outside review in [#1689](https://github.com/getcommunityone/open-navigator/issues/1689):
