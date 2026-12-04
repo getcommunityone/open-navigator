@@ -98,6 +98,13 @@ None.
 4. **Docs.** The page now names angle-bracket notes, says an ambiguous whole quote doesn't fall back, and says the
    time is served only with its own recording. Fixed.
 
+Found by CI after the review:
+
+- **The served table's data contract was stale.** Backend Tests failed on "data_center_public_comment.odcs.yaml is
+  stale": the mart gained a column, and its ODCS contract is generated from its schema file. Regenerated with
+  `python -m models.odcs --write` (one file changes: the new `start_basis` column and the `start_seconds`
+  description). `python -m models.odcs --check` and the datamodels tests (38) pass locally.
+
 Added by the coordinator before the review:
 
 - A quote of fewer than 4 words is never placed (status `too_short`). The shortest placed quote today has 7 words.
