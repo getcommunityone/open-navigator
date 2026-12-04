@@ -275,6 +275,7 @@ As of December 4, 2026.
 | On a phone the home map comes first, and a state too small to tap has a button | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | [#1762](https://github.com/getcommunityone/open-navigator/pull/1762) |
 | On a phone the Over time map is as tall as the room allows, and a site's mark is at least 6px wide | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | [#1765](https://github.com/getcommunityone/open-navigator/pull/1765) |
 | On a phone a story's page does not draw the header's row of topic chips: 53px more for every screen | [#1764](https://github.com/getcommunityone/open-navigator/issues/1764) | [#1766](https://github.com/getcommunityone/open-navigator/pull/1766) |
+| The state map's key, the line under it and its note are in a reader's words ("Public comments with words of support", not "Public captions: for wording"), and the line states no 0 | [#1769](https://github.com/getcommunityone/open-navigator/issues/1769) | [#1780](https://github.com/getcommunityone/open-navigator/pull/1780) |
 
 ### Left, in order
 
