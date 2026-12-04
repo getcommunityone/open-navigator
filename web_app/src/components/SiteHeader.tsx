@@ -10,8 +10,9 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { headerPlace, headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
+import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
+import { pinFirst, rankByMeetings } from '../utils/hotTopics'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
@@ -186,24 +187,17 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const placeLabel = headerPlaceLabel(
     placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null,
   )
-  const trendScope =
-    placeState.kind === 'scoped'
-      ? placeState.place
-      : placeState.kind === 'town'
-        ? placeState.place
-        : placeState.kind === 'national-saved'
-          ? placeState.saved
-          : headerPlace(searchParams, savedLocation)
-  const { pills: trendPills } = useHotTopics(
-    homeTopics?.live ?? LIVE_STORIES,
-    homeTopics ? homeTopics.stateCode : trendScope?.stateCode,
-    homeTopics ? homeTopics.city : trendScope?.city,
-  )
+  // The row's topics and order are national and fixed (#1800, owner 2026-12-04): they do not change when the reader picks
+  // a place, so the row does not reshuffle on a drill-down.
+  const { pills: trendPills } = useHotTopics(homeTopics?.live ?? LIVE_STORIES, null, null)
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
   const rowPills = useMemo(() => {
-    const ranked = trendPills.slice(0, 14)
-    const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
+    // The lead story is the first chip on every page, whatever the place's ranking says (#1800, owner 2026-12-04).
+    // Data centers first, then every topic by its meetings nationally, most first.
+    const ordered = pinFirst(rankByMeetings(trendPills), DEFAULT_STORY)
+    const ranked = ordered.slice(0, 14)
+    const selectedBeyondLimit = ordered.slice(14).find((pill) => pill.id === currentTopic)
     return selectedBeyondLimit ? [...ranked.slice(0, 13), selectedBeyondLimit] : ranked
   }, [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)

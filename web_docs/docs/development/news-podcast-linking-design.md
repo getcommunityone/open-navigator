@@ -248,17 +248,50 @@ government by its name alone.
 ## News leads for the crawls
 
 `news_place_lead` (#1784) lists the places that news headlines name and that our crawls may not cover. It is built
-in `gold` only: a work list for a person, not served from `public`, and nothing starts a crawl from it yet. Handing
-it to channel discovery or the YouTube crawl is a later change that waits for the owner, because analysis is a paid
-call.
+in `gold` only, not served from `public`. A nightly step hands the top of it to the crawl steps that already exist
+(#1803, `python -m ingestion.news.crawl_leads`, step 3b of `nightly-crawl.md`):
+
+- It takes at most `--max-places` places (default 10) with `meeting_stories > 0` and `lead_kind` `crawl` or
+  `find_channel`: most meeting headlines first, `crawl` before `find_channel`, then most stories. A place handed off in
+  the last 7 days is left out.
+- For a `find_channel` place it first searches the place's own website for a YouTube channel
+  (`rescan_homepage_channels --jurisdiction-id`, no YouTube request). A channel the site links becomes the place's
+  primary; a guess from the name never does. Townships have no table to search and skip this.
+- Then, as subprocesses, the catalog of the newest `--max-videos` videos (default 10), Jev's title screen, captions
+  for the newest videos, and Jev's transcript screen. It adds no attachment rule of its own: the website search, the
+  catalog's channel gate and Jev's title screen decide what belongs to a place. A `find_channel` place where no
+  channel turns up ends `no_channel_found`.
+- **It makes no Gemini call.** Only the two Jev screens spend money (about $0.042 per million input tokens), and the
+  step stops when the night's Jev cost in `bronze.bronze_llm_call` reaches `--max-usd` (default 1.00).
+- YouTube is reached only through the VPN, with the runner's 10 second caption delay. If `vpn_guard` fails, a child
+  exits 5 or a block is reported, the YouTube steps stop for the night and nothing is retried.
+- Each place gets one row in `bronze.bronze_news_crawl_lead_run` (`done`, `no_channel_found`, `stopped_vpn`,
+  `stopped_blocked`, `stopped_cap` or `failed`). `done`, `no_channel_found` and `failed` keep a place out for 7 days; a
+  `stopped_*` place is tried again the next night.
 
 It is made from `news_item_jurisdiction` (rule `gdelt_place`, above) and counts only stories whose headline names
-the place (`named_in_title`) from the last 30 days. The meeting words are the seed `news_meeting_term`, not SQL.
+the place (`named_in_title`) from the last 30 days.
+
+**Which headlines are about a meeting.** Jev reads each headline once and answers one question: does it report a
+local government body considering, voting on or holding a meeting about something (#1803)? A crime report, a
+lawsuit between private parties, state or federal action and a company announcement are a no.
+
+- Jev is sent the headline and the outlet's name. Never the link, never the article.
+- Before the first run the question was checked against 70 headlines labelled by hand (31 yes, 39 no; 10 more that
+  a careful reader could take either way were left out). Jev agreed on all 70. The labels are in
+  `packages/llm/src/llm/typesafe/gold/news_headline_gold.json`, with title hashes and no headline text; a test
+  recomputes the result.
+- A headline costs about 390 input tokens, so 1,000 headlines cost under 2 cents at $0.042 per million tokens.
+- A story is read once. Rewording the question does not resend anything: applying a new wording to stories
+  already read is `python -m llm.typesafe.screen_news_headlines --apply-new-wording`, which prints the count and
+  the cost and sends nothing without `--yes`.
+- For a story Jev has not read yet, the list falls back to a word list (seed `news_meeting_term`).
+  `screened_stories` says how many of a place's stories Jev has read.
 
 **Grain:** one row per `jurisdiction_id` (primary key, foreign key to `jurisdictions`).
 
 **Columns:** `jurisdiction_name`, `state_code`, `state`, `stories` (headlines naming the place), `meeting_stories`
-(of those, a meeting word in the headline), `topic_query_ids`, `latest_story_title`, `latest_story_url`,
+(of those, about a local government body acting), `screened_stories` (of those, read by Jev), `topic_query_ids`, `latest_story_title`, `latest_story_url`,
 `latest_story_at`, `youtube_channels` (channels we know for the place), `videos_held`, `newest_video_date`
 (never a future date) and `lead_kind`.
 

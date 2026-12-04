@@ -33,4 +33,14 @@ describe('layoutHoverBadge (#1360)', () => {
     expect(b.y).toBeGreaterThanOrEqual(US_VB[1] + 4)
     expect(b.y + b.height).toBeLessThanOrEqual(US_VB[1] + US_VB[3] - 4)
   })
+
+  // #1811: on one state's outline the box is a few hundred units wide; the pill's floor of 12 units became 40px letters.
+  it('is never larger than a small share of a small map', () => {
+    const al: [number, number, number, number] = [0, 0, 120, 200]
+    const b = layoutHoverBadge([10, 10, 110, 190], al, 'Alabama · Click to drill down →', 4)
+    expect(b.fontSize).toBeLessThanOrEqual(120 * 0.02)
+  })
+  it('keeps the national size', () => {
+    expect(layoutHoverBadge([340, 350, 520, 560], US_VB, 'Texas · Click to drill down →', 12).fontSize).toBeCloseTo(14.16)
+  })
 })

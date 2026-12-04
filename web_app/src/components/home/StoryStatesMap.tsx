@@ -109,6 +109,9 @@ interface Props {
    *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
    *  uses the map's own rows. */
   officialsTotal?: number | null
+  /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
+   *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
+  stanceLoading?: boolean
   /** The state the page is scoped to: its boxes at full strength, the rest muted. */
   highlight?: string | null
   /** Where a state's boxes go: the story for that state. */
@@ -166,6 +169,8 @@ const ZOOM_COLS = 44
 export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, DISAGREEMENT_LABEL, DISAGREEMENT_STROKE }
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
 export const MEETING_GREYS = ['#D2D8DA', '#B3BCC0', '#8F9A9F', '#6B777D'] as const
+/** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
+export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
 /** An SVG path for a state's outline (albers coordinates, as drawn by us-atlas). */
 export function featPath(f: Feat): string {
@@ -175,7 +180,6 @@ export function featPath(f: Feat): string {
 }
 
 /** Without stance data (the rentals story) a state with meetings is one teal. */
-const MEETINGS_ONLY = HOUSE_THEME.seg[0]!
 
 /** The legend's four entries (#1110): three stance colours plus grey. A question is drawn as No side. */
 export const LEGEND_STANCES = ['against', 'for', 'neutral'] as const
@@ -325,7 +329,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -472,7 +476,9 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
   if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
-  if (!grid || !boxes || byState == null) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
+  // While the counts that color the map are on their way the loading box stays (#1801): drawn now, the map would be all
+  // in the "meetings only" color and then redrawn in the speakers' colors.
+  if (!grid || !boxes || byState == null || stanceLoading) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
 
   const meetings = new Map(byState.map((s) => [s.state_code, s.meetings]))
   const maxMeetings = Math.max(0, ...byState.map((s) => s.meetings))
@@ -486,7 +492,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     if (b.side) return BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
-    if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : MEETINGS_ONLY
+    if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }
 
@@ -542,7 +548,8 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   // #1690: the states whose drawn box is under 24px at a phone's width get a button under the map; the rest are tapped on the map.
   const pinPt = grid.zoomed && zoom?.pin ? albersPoint(zoom.pin.lon, zoom.pin.lat) : null
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
-  const drillCueLabel = !touch && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
+  // Not on one state's outline (#1811): the map is that state, and the card and the line under it offer the same click.
+  const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
   const drillCue = drillCueLabel && shownFeat ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
@@ -659,7 +666,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
       ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
-      : { key: 'meetings', color: MEETINGS_ONLY, label: `Meetings where ${subject} came up` },
+      : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
     stanceMapKey.empty(),
   ]
 

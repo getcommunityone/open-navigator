@@ -161,7 +161,13 @@ models:
         data_type: integer
         tests: [not_null]
       - name: meeting_stories
-        description: "Of those, the headline has a meeting word (seed news_meeting_term)."
+        description: >
+          Of those, the headline reports a local government body acting: Jev's answer where Jev has read the
+          headline (stg_jev__news_headline_screen), else a meeting word in it (seed news_meeting_term).
+        data_type: integer
+        tests: [not_null]
+      - name: screened_stories
+        description: "Of those, how many Jev has read. meeting_stories is firm when this equals stories."
         data_type: integer
         tests: [not_null]
       - name: topic_query_ids

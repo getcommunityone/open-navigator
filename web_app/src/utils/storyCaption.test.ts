@@ -220,8 +220,10 @@ describe('captionSubhead', () => {
   const al = { stateCode: 'AL', stateName: 'Alabama', city: null }
   const tus = { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' }
   const cap = (kind: Caption['kind']): Caption => ({ kind, template: [], place: 'x', basis: null, ai: false })
-  it("uses the story's national subhead only for the national sentiment", () => {
-    expect(captionSubhead(cap('sentiment'), 'data-centers', { stateName: null, city: null })).toMatch(/^Public comments don't always match/)
+  // #1781: the story's own national line ("... a fever pitch of data center opposition") was written for "hates". The
+  // sentiment title reads "mostly opposes" (#1711), so it gets the plain line, for the nation as for a state.
+  it('gives the sentiment title the plain line, for the nation as for a state', () => {
+    expect(captionSubhead(cap('sentiment'), 'data-centers', { stateName: null, city: null })).toBe('At local meetings across the country, the public has mostly spoken against data centers.')
     expect(captionSubhead(cap('sentiment'), 'data-centers', al)).toBe('At local meetings in Alabama, the public has mostly spoken against data centers.')
   })
   it('names the place for every other kind, and nothing for the question', () => {
