@@ -12,9 +12,10 @@
 // On the two phone profiles it also records the chart after every painted frame, from the first one that shows squares
 // (#1731), and fails unless:
 //   - it is never drawn at a width the page does not have (never the 540 fallback on a phone);
-//   - it is painted at one width: the phone layout's zoom is on it in the first frame that shows it. One more width is
-//     allowed for each time the headline above it changed height after that frame (the headline arriving a frame after
-//     the chart leaves less room, and the layout has to follow);
+//   - it is painted at one width: the phone layout's zoom is on it in the first frame that shows it. A second width is
+//     accepted only when the headline above the chart changed height in the same frame or one of the three before it
+//     (a headline that arrives after the chart changes the room, and the layout has to follow), one width for one
+//     change. Any other new width fails;
 //   - no square is seen sliding without a regrouping;
 //   - the squares are at rest within two seconds of the first frame that shows them.
 // A frame is read at the last step before it is painted: the recorder resizes a hidden probe in each animation callback
@@ -193,23 +194,34 @@ for (const [name, profile] of PROFILES) {
       const stray = widths.filter((w) => !real.has(w))
       const lastMove = fr.reduce((t, f) => (f.moved ? f.t : t), 0)
       const slides = fr.filter((f) => f.slide)
-      // How many times the headline over the panel changed height after the chart was first drawn.
-      const headChanges = fr.filter((f, i) => i > 0 && f.head !== fr[i - 1].head).length
+      // The frames in which the headline over the panel changed height, after the chart was first drawn.
+      const headAt = fr.map((f, i) => (i > 0 && f.head !== fr[i - 1].head ? i : -1)).filter((i) => i >= 0)
+      const headChanges = headAt.length
+      // Every later width has to be explained: the headline changed height in that frame or one of the three before it,
+      // and a change of the headline explains one width, not two.
+      const spent = new Set()
+      const unexplained = []
+      fr.forEach((f, i) => {
+        if (i === 0 || f.vb === fr[i - 1].vb) return
+        const by = headAt.find((h) => !spent.has(h) && h <= i && i - h <= 3)
+        if (by == null) unexplained.push(f)
+        else spent.add(by)
+      })
       console.log(
         `      ${name}: ${fr.length} frames; chart widths ${widths.join(' then ')}; page widths ${[...real].join(', ')}; headline height changed ${headChanges} time${headChanges === 1 ? '' : 's'} after the first draw; last movement at ${Math.round(lastMove)}ms; ${slides.length} frames sliding`,
       )
       check(`${name}: the chart is only drawn at a width the page has`, stray.length === 0, `drawn at ${stray.join(', ')}, the page was ${[...real].join(', ')} wide`)
       // The phone layout's zoom is on the chart in the first frame that shows it, so it is painted at one width. When the
       // headline above arrives a frame later and takes another line, the panel has less room and the layout follows:
-      // one more width for each such change, and no others.
+      // that width is accepted, and no other.
       check(
-        `${name}: the chart is painted at one width, plus one for each change of the headline above it`,
-        widths.length <= 1 + headChanges,
-        `${widths.length} widths (${widths.join(' then ')}) with ${headChanges} headline change${headChanges === 1 ? '' : 's'}`,
+        `${name}: the chart is painted at one width; a new width only follows a change of the headline above it`,
+        unexplained.length === 0,
+        `${unexplained.length} new width${unexplained.length === 1 ? '' : 's'} with no change of the headline just before (widths ${widths.join(' then ')}; ${headChanges} headline change${headChanges === 1 ? '' : 's'})`,
       )
       // What was painted, frame by frame, when that fails: time since the first draw, the chart's own width, its box's
       // width, the zoom and the headline's height.
-      if (widths.length > 1 + headChanges) {
+      if (unexplained.length) {
         const steps = fr.filter((f, i) => i === 0 || f.vb !== fr[i - 1].vb || f.zoom !== fr[i - 1].zoom || f.head !== fr[i - 1].head || f.host !== fr[i - 1].host)
         for (const f of steps.slice(0, 8)) console.log(`        ${String(Math.round(f.t)).padStart(5)}ms drawn for ${f.vb}, box ${f.host}, zoom ${f.zoom || 'none'}, headline ${f.head}px`)
       }

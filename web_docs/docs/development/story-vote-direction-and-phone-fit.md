@@ -99,7 +99,8 @@ The phone header and the county map's phone layout are owned by #1304 and are no
 On a phone the chart used to re-lay itself out for two to three seconds after a screen opened, and its squares slid each
 time. The causes were in three places, and each is handled where it happens. The result, measured on December 4, 2026
 on Pixel 7 and iPhone 13 profiles in Chromium, Firefox and WebKit: the first frame that shows the chart shows it at its
-final zoom and width, and nothing moves after it.
+final zoom and width, and nothing moves after it. The one exception is a headline that arrives after the chart
+("What is left", below).
 
 **In the chart**
 
@@ -123,7 +124,7 @@ final zoom and width, and nothing moves after it.
   `<svg>` at the height it will have, and lets go before the measure ends.
 - **The zoom is found by trying it.** A figure with such a chart changes shape under the zoom (more squares to a row), so
   its height is not in proportion to the zoom. The fit lays the figure out at a few candidate zooms and keeps the largest
-  that fits (`largestZoomThatFits` in `fitZoom.ts`, about six layouts). The same screen gets the same zoom every time it
+  that fits (`largestZoomThatFits` in `fitZoom.ts`, about eight layouts of the one figure). The same screen gets the same zoom every time it
   is measured, so a later measure changes nothing. Blocks with no such chart keep the old rule, the zoom in proportion.
   The loop guards (#1415) are unchanged.
 - **The chart takes its new width in the frame the zoom is set.** After a measure the fit asks each registered chart to
@@ -152,10 +153,11 @@ with its own layout function; until it does, it is measured as it stands, as bef
   `useActs.ts`): the screens that stay, and their charts, are built once. A wide screen still rebuilds
   ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)).
 
-**What is left.** When the headline over the panel arrives a frame after the chart and takes another line, the panel
-has less room and the fit follows, so the chart is drawn once more, a frame or two later. Seen in Firefox. The headline
-and the chart read the same request through two subscriptions (`useStoryData` and `useChartData`), which can land in
-separate frames ([#1756](https://github.com/getcommunityone/open-navigator/issues/1756)).
+**What is left.** When the headline over the panel arrives after the chart and takes another line, the panel has less
+room and the fit follows, so the chart is drawn once more: from a frame to most of a second later (0.2 seconds in one
+Firefox run, 0.8 in one Chromium run). The headline and the chart read the same request through two subscriptions
+(`useStoryData` and `useChartData`), which can land in separate frames
+([#1756](https://github.com/getcommunityone/open-navigator/issues/1756)).
 
 **The ResizeObserver notice.** Safari's engine raised "ResizeObserver loop completed with undelivered notifications"
 once on every desktop load of a story. Two observers on the title bar did their work inside the callback: one set
@@ -166,10 +168,11 @@ next animation frame, as the other observers on the page already did. The rule f
 for work, it does not do work that changes a size.
 
 **The checks.** `e2e/matrix-squares.check.mjs` reads the chart just before every painted frame on two phone profiles. It fails
-when the chart is drawn at a width the page does not have, when it is painted at more than one width (one more is
-allowed for each time the headline above it changed height), when a square slides without a regrouping, or when the
-squares are not at rest within two seconds of the first frame that shows them. `e2e/story-load-steady.check.mjs` opens a
+when the chart is drawn at a width the page does not have, when it is painted at a second width that does not follow a
+change of the headline above it (within three frames, one width for one change), when a square slides without a
+regrouping, or when the squares are not at rest within two seconds of the first frame that shows them. `e2e/story-load-steady.check.mjs` opens a
 link to one screen and fails when any other screen is marked as the one in view, when the mark is ever taken off the
 linked screen, when a script error is raised (the notice above is one), or, on a phone, when that screen's element is
-built more than once. Both are run by hand, in three
+built more than once. It also fails when no screen dropped out while it watched, because then it has proved nothing:
+use a place whose story loses screens (Oregon goes from 15 to 9). Both are run by hand, in three
 engines; against a production build the numbers are the reader's (`npx vite build`, then `npx vite preview`).

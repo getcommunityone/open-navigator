@@ -2,7 +2,7 @@
  * The largest zoom, in whole hundredths between `min` and 1, at which `fits` holds (#1731). `min` when it holds at none.
  *
  * `fits` lays the block out at that zoom in the browser and says whether it ends above the bar, so each call costs a
- * layout: the search halves the range, about six calls for the fit's 0.55 to 1. It assumes what holds for a zoomed
+ * layout: the search halves the range, about eight calls for the fit's 0.55 to 1 (1 itself, the smallest, then six halvings). It assumes what holds for a zoomed
  * block: if it fits at one zoom it fits at every smaller one. The same question always gets the same answer, which is
  * what lets the phone fit choose once instead of correcting itself as its chart catches up.
  */

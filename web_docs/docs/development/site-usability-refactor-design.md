@@ -323,8 +323,9 @@ never by a CSS pixel length; tell a tap from a click by its `pointerdown`.
 The checks that do it are scripts run by hand against a running app, each taking `--browser chromium|firefox|webkit`:
 `web_app/e2e/site-taps.check.mjs`, `site-squares.check.mjs`, `matrix-squares.check.mjs` and
 `story-load-steady.check.mjs`. The last two record the page frame by frame while it loads
-([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)): a chart is read at the last step before each
-frame is painted, so what is checked is what the reader saw. Timings are the reader's only against a production build
+([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)). `matrix-squares` reads the chart at the last
+step before each frame is painted, so what it checks is what the reader saw; `story-load-steady` reads on each animation
+frame and counts changes of the mark and of the screen's element as they happen. Timings are the reader's only against a production build
 (`npx vite build`, then `npx vite preview`); a dev server is several times slower in WebKit. No job runs them automatically yet ([#1722](https://github.com/getcommunityone/open-navigator/issues/1722) asks whether one should). WebKit here is Playwright's build on Linux with
 phone profiles, the nearest thing to an iPhone short of one.
 

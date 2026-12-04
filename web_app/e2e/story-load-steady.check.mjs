@@ -14,7 +14,10 @@
 //   - the linked screen is marked from the first frame it exists, and the mark is never taken off it (a MutationObserver
 //     counts that, because a mark taken off and put back inside one frame still resets the screen's phone fit);
 //   - on the phone profiles, the linked screen's element is the same element at the end as at the start (on a desktop the
-//     pinned layout has to rebuild the list when a screen drops, so there the count is printed, not checked);
+//     pinned layout has to rebuild the list when a screen drops, so there the count is printed, not checked). Elements are
+//     counted as they are added, so two rebuilds inside one frame are two;
+//   - a screen dropped out while the page was watched. With no drop none of the above was put to the test, so the check
+//     fails and asks for a place whose story loses screens;
 //   - no script error is raised while it loads. That includes "ResizeObserver loop completed with undelivered
 //     notifications", which WebKit raised once on every desktop load: two observers on the title bar did their work inside
 //     the callback (one set every screen's height, the other re-set every pin), which changes sizes while the browser is
@@ -84,21 +87,37 @@ for (const [name, profile, phone] of PROFILES) {
       for (const r of records) if (r.oldValue != null && r.target.getAttribute('data-screen') === target) rec.unmarks++
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-live'], attributeOldValue: true })
     const seen = new WeakSet()
+    const note = (el) => {
+      if (seen.has(el)) return
+      seen.add(el)
+      rec.builds++
+    }
+    // The linked screen's element, counted when it is added: a list rebuilt twice inside one frame is two builds.
+    const sel = `[data-screen="${target}"]`
+    new MutationObserver((records) => {
+      for (const r of records)
+        for (const n of r.addedNodes) {
+          if (n.nodeType !== 1) continue
+          if (n.matches(sel)) note(n)
+          else for (const el of n.querySelectorAll(sel)) note(el)
+        }
+    }).observe(document, { subtree: true, childList: true })
+    rec.screens = []
     const tick = () => {
       rec.frames++
       const now = Math.round(performance.now())
       const el = document.querySelector(`[data-screen="${target}"]`)
       if (el) {
         if (rec.firstSeen == null) rec.firstSeen = now
-        if (!seen.has(el)) {
-          seen.add(el)
-          rec.builds++
-        }
+        note(el)
         if (rec.firstLive == null && el.hasAttribute('data-live')) rec.firstLive = now
       }
       const live = [...document.querySelectorAll('[data-screen][data-live]')].map((e) => e.getAttribute('data-screen')).join('+')
       const last = rec.live[rec.live.length - 1]
       if (live && (!last || last[1] !== live)) rec.live.push([now, live])
+      // How many screens the story has, each time that changes.
+      const n = document.querySelectorAll('[data-screen]').length
+      if (n && rec.screens[rec.screens.length - 1] !== n) rec.screens.push(n)
       requestAnimationFrame(tick)
     }
     requestAnimationFrame(tick)
@@ -119,6 +138,10 @@ for (const [name, profile, phone] of PROFILES) {
     rec.firstLive == null ? 'never marked' : `marked ${rec.firstLive - rec.firstSeen}ms after it first existed`,
   )
   check(`${name}: once marked, "${target}" keeps its mark`, rec.unmarks === 0, `taken off ${rec.unmarks} time${rec.unmarks === 1 ? '' : 's'}`)
+  // Without a drop, the position of the linked screen never changed and nothing above was put to the test.
+  const most = Math.max(0, ...rec.screens)
+  const end = rec.screens[rec.screens.length - 1] ?? 0
+  check(`${name}: a screen dropped out while the page was watched`, end > 0 && end < most, `the story had ${rec.screens.join(', then ') || 'no'} screens: use a place whose story loses screens`)
   check(`${name}: no script error while the story loads`, errors.length === 0, [...new Set(errors)].join(' | '))
   if (phone) check(`${name}: the "${target}" screen is built once`, rec.builds === 1, `built ${rec.builds} times`)
   else console.log(`note ${name}: the "${target}" screen was built ${rec.builds} time${rec.builds === 1 ? '' : 's'} (the pinned layout rebuilds the list when a screen drops out)`)
