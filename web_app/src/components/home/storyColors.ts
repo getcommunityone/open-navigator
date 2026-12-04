@@ -65,8 +65,9 @@ export const PUBLIC_AGAINST_COLOR = tint(BOX_COLORS.against, 0.45)
 export const DISAGREEMENT_STROKE = '#1c1917'
 // Only the data center maps draw this tint (the speaker maps).
 // No "(AI reading)" in visible labels (owner, #1277); the method note under the map names the classifier.
-// The key says how this tint differs from red "Spoke against": no speakers were counted there (#1674).
-export const PUBLIC_AGAINST_LABEL = 'Public mostly opposed, no speakers counted'
+// The key says how this tint differs from red "Spoke against": it is about a meeting as a whole, not counted speakers
+// (#1674), in a reader's words (#1769).
+export const PUBLIC_AGAINST_LABEL = 'The public was mostly against at a meeting'
 export const DISAGREEMENT_LABEL = 'Officials sided against the public'
 
 /** Jev's two served meeting counts for an area (#1117); missing means 0. */
