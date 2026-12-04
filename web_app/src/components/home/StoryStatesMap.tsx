@@ -132,6 +132,15 @@ interface Props {
   zoom?: { stateCode: string; pin?: { name: string; lat: number; lon: number } | null; note?: string | null } | null
 }
 
+/** The phone breakpoint's media query (under 768px), or null where there is no window (static render) or no matchMedia. */
+const phoneQuery = (): MediaQueryList | null => {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 767px)') : null
+  } catch {
+    return null
+  }
+}
+
 export const stateMapTopologyQuery = {
   queryKey: ['us-atlas-states-albers'],
   queryFn: () => fetchTopo(STATES_ALBERS_TOPO),
@@ -436,6 +445,25 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     return () => ro.disconnect()
   }, [mapMounted, phoneStateRow])
 
+  // #1690: the small-state buttons exist only under 768px, so nothing is worked out at a desktop width (a hover re-renders this).
+  const [phone, setPhone] = useState(() => phoneQuery()?.matches ?? false)
+  useEffect(() => {
+    const mq = phoneStateRow ? phoneQuery() : null
+    if (!mq) return
+    const sync = () => setPhone(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [phoneStateRow])
+  // The box a reader taps is the union of the squares drawn for the state (not its outline), at the drawn size of each square.
+  const smallBoxes = useMemo(() => {
+    if (!phoneStateRow || !phone || !grid || !boxes || grid.zoomed) return []
+    const full = grid.step * 0.8
+    return stateBoxesFromSquares(
+      boxes.map((b) => ({ code: b.code, x: b.x, y: b.y, size: (meetingsBy.get(b.code ?? '') ?? 0) > 0 || !!b.side ? full : full * 0.6 })),
+    ).filter((b) => b.code && firstBox.has(b.code))
+  }, [phoneStateRow, phone, grid, boxes, meetingsBy, firstBox])
+
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
   if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
   if (!grid || !boxes || byState == null) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
@@ -506,12 +534,6 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const vbTuple: [number, number, number, number] = [fx0 - pad, fy0 - pad, fx1 - fx0 + pad * 2, fy1 - fy0 + pad * 2]
   const vb = vbTuple.join(' ')
   // #1690: the states whose drawn box is under 24px at a phone's width get a button under the map; the rest are tapped on the map.
-  // The box a reader taps is the union of the squares drawn for the state (not its outline), at the drawn size of each square.
-  const smallBoxes = phoneStateRow && !grid.zoomed
-    ? stateBoxesFromSquares(
-        boxes.map((b) => ({ code: b.code, x: b.x, y: b.y, size: (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side ? size : size * 0.6 })),
-      ).filter((b) => b.code && firstBox.has(b.code))
-    : []
   const pinPt = grid.zoomed && zoom?.pin ? albersPoint(zoom.pin.lon, zoom.pin.lat) : null
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
   const drillCueLabel = !touch && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null

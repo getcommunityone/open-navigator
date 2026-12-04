@@ -9,7 +9,6 @@
   .small-state-toggle:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
   .small-state-row-body { margin-top: 8px; }
   .small-state-row-body[hidden] { display: none; }
-  .small-state-row-label { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #44403c; }
   .small-state-row-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
   .small-state-button {
     min-height: 44px; min-width: 44px; padding: 8px 14px; box-sizing: border-box;

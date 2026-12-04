@@ -407,11 +407,9 @@ async function home1690() {
   ok1690(m.scrollY === 0, 'measured at the top of the page')
   ok1690(m.headline && m.map && m.headline.bottom <= m.map.top + 1, `the headline is above the map (headline bottom ${Math.round(m.headline?.bottom)}, map top ${Math.round(m.map?.top)})`)
   ok1690(m.map && m.map.top < VH, `the map's top edge is inside the first screen (top ${Math.round(m.map?.top)} of ${VH})`)
-  const seen = m.map ? Math.min(m.map.bottom, VH) - Math.max(m.map.top, 0) : 0
-  ok1690(m.map && seen / m.map.height >= 0.5, `at least half the map is visible without scrolling (${Math.round((seen / (m.map?.height || 1)) * 100)}% of ${Math.round(m.map?.height)}px)`)
-  if (m.basis) ok1690(m.basis.top >= m.map.bottom - 1, `the paragraph of counts is under the map (basis top ${Math.round(m.basis.top)}, map bottom ${Math.round(m.map.bottom)})`)
-  else console.log('  --   [#1690] no basis paragraph on this scope (not counted)')
-  if (m.coverage) ok1690(m.coverage.top >= m.map.bottom - 1, `the coverage line is under the map (top ${Math.round(m.coverage.top)})`)
+  // The data center card has both lines; a missing one is a failure, not a skip.
+  ok1690(!!m.basis && m.basis.top >= m.map.bottom - 1, `the paragraph of counts is under the map (basis top ${Math.round(m.basis?.top)}, map bottom ${Math.round(m.map.bottom)})`)
+  ok1690(!!m.coverage && m.coverage.top >= m.map.bottom - 1, `the coverage line is under the map (top ${Math.round(m.coverage?.top)}, map bottom ${Math.round(m.map.bottom)})`)
   await shot(page, 'phone-1690-first-screen')
 
   // The sticky Start control has a solid backdrop the card's width: no card text shows beside or behind it.
@@ -431,9 +429,12 @@ async function home1690() {
       return { inside: !!hit && (hit === el || el.contains(hit)), tag: hit?.tagName, cls: String(hit?.className ?? '').slice(0, 40) }
     })
     const sticks = cs.position === 'sticky'
-    return { left: b.left, right: b.right, cardLeft: c.left, cardRight: c.right, bg: cs.backgroundColor, sticks, tops, startRight: start?.right ?? 0 }
+    const startLink = el.querySelector('a.home-story-start')?.getAttribute('href') ?? null
+    return { top: b.top, startLink, left: b.left, right: b.right, cardLeft: c.left, cardRight: c.right, bg: cs.backgroundColor, sticks, tops, startRight: start?.right ?? 0 }
   })
   if (sticky) {
+    ok1690(sticky.sticks, 'the Start block is position: sticky')
+    ok1690(m.map.bottom <= sticky.top + 1, `the whole map is in the first screen, clear of the pinned Start block (map bottom ${Math.round(m.map.bottom)}, Start top ${Math.round(sticky.top)})`)
     ok1690(Math.abs(sticky.left - sticky.cardLeft) <= 1 && Math.abs(sticky.right - sticky.cardRight) <= 1, `the Start backdrop spans the card's width (${Math.round(sticky.left)}-${Math.round(sticky.right)} of ${Math.round(sticky.cardLeft)}-${Math.round(sticky.cardRight)})`)
     ok1690(sticky.bg !== 'rgba(0, 0, 0, 0)' && !/, 0\)$/.test(sticky.bg), `the Start backdrop is solid (${sticky.bg})`)
     ok1690(sticky.tops.every((t) => t.inside), `nothing but the Start backdrop is on top beside the Start control (${sticky.tops.filter((t) => !t.inside).map((t) => `${t.tag}.${t.cls}`).join(', ') || 'ok'})`)
@@ -467,6 +468,7 @@ async function home1690() {
     return Object.entries(per).filter(([, c]) => c.r - c.l < 24 || c.b - c.t < 24).map(([k]) => k)
   }, sel)
   const codes = await row.evaluateAll((els) => els.map((e) => e.getAttribute('data-small-state')))
+  ok1690(tiny.length > 0, `at 390 wide at least one state is drawn under 24px (${tiny.length}: ${tiny.join(' ')})`)
   ok1690(tiny.every((c) => codes.includes(c)), `every state drawn under 24px has a button (under 24px: ${tiny.join(' ') || 'none'}; buttons: ${codes.join(' ')})`)
   for (const code of codes) {
     const b = await row.nth(codes.indexOf(code)).boundingBox()
@@ -476,17 +478,21 @@ async function home1690() {
   const isButton = await row.evaluateAll((els) => els.every((e) => e.tagName === 'BUTTON'))
   ok1690(isButton, 'the small-state controls are real <button>s')
 
-  // A tap on a small state's button opens its story, as a tap on a large state does (/stories/data-centers?state=XX).
+  // A tap on a small state's button opens its story, as a tap on a large state does. The story's path is the one the card's
+  // own Start link goes to, so this still tests the tap if the home page's first story changes.
+  const startPath = sticky?.startLink ? new URL(sticky.startLink, base).pathname : null
+  ok1690(!!startPath, `the card's Start link has a path (${startPath})`)
   const code = codes.includes('RI') ? 'RI' : codes[0]
-  if (code) {
+  if (code && startPath) {
     const btn = page.locator(`[data-testid="small-state-row"] button[data-small-state="${code}"]`)
     await btn.scrollIntoViewIfNeeded()
     await page.waitForTimeout(400)
     const b = await btn.boundingBox()
     await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
-    const want = `/stories/data-centers?state=${code}`
-    await page.waitForURL((u) => u.toString().replace(base, '').startsWith(want), { timeout: 8000 }).catch(() => {})
-    ok1690(here(page).startsWith(want), `tap the ${code} button opens its story (${here(page)})`)
+    const at = (u) => new URL(u.toString())
+    await page.waitForURL((u) => at(u).pathname === startPath && at(u).searchParams.get('state') === code, { timeout: 8000 }).catch(() => {})
+    const u = new URL(page.url())
+    ok1690(u.pathname === startPath && u.searchParams.get('state') === code, `tap the ${code} button opens its story (${here(page)}, expected ${startPath}?state=${code})`)
   }
   await ctx.close()
 }

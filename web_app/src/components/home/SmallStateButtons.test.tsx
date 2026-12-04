@@ -32,12 +32,18 @@ describe('SmallStateButtons (#1690): a disclosure listing the states too small t
     expect(render()).toMatch(/<span aria-hidden="true"[^>]*>▾<\/span>/)
     expect(render({ defaultOpen: true })).toMatch(/<span aria-hidden="true"[^>]*>▴<\/span>/)
   })
-  it('open: aria-expanded true, a group labelled "Small on this map" with one real button per small state', () => {
+  it('open: aria-expanded true, a group named by the toggle (no second label) with one real button per small state', () => {
     const html = render({ defaultOpen: true })
     expect(html).toContain('aria-expanded="true"')
     expect(html).not.toMatch(/data-testid="small-state-row"[^>]*hidden/)
     expect(html).toContain('role="group"')
-    expect(html).toContain('Small on this map')
+    // The toggle's words are the group's name; they are not printed again inside the list.
+    expect(html).not.toContain('Small on this map')
+    expect(html.match(/States that are small on this map/g)).toHaveLength(1)
+    const toggleId = /<button[^>]*id="([^"]+)"[^>]*data-testid="small-state-toggle"|<button[^>]*data-testid="small-state-toggle"[^>]*id="([^"]+)"/.exec(html)
+    const id = toggleId?.[1] ?? toggleId?.[2]
+    expect(id).toBeTruthy()
+    expect(html).toContain(`aria-labelledby="${id}"`)
     expect(html.match(/data-small-state="/g)).toHaveLength(2 + 1)
     expect(html).toContain('aria-label="Open the Rhode Island story"')
     expect(html).toContain('>District of Columbia<')

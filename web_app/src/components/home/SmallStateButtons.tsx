@@ -23,20 +23,17 @@ interface Props {
 export default function SmallStateButtons({ boxes, viewBoxWidth, drawnWidthPx = PHONE_MAP_PX, nameOf, onPick, defaultOpen = false }: Props) {
   const [open, setOpen] = useState(defaultOpen)
   const listId = useId()
-  const labelId = useId()
+  const toggleId = useId()
   const states = smallStateCodes(boxes, viewBoxWidth, drawnWidthPx)
     .map((code) => ({ code, name: nameOf(code) }))
     .sort((a, b) => a.name.localeCompare(b.name))
   if (states.length === 0) return null
   return (
     <div className="small-state-row">
-      <button type="button" className="small-state-toggle" data-testid="small-state-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((v) => !v)}>
+      <button type="button" id={toggleId} className="small-state-toggle" data-testid="small-state-toggle" aria-expanded={open} aria-controls={listId} onClick={() => setOpen((v) => !v)}>
         States that are small on this map <span aria-hidden="true">{open ? '▴' : '▾'}</span>
       </button>
-      <div id={listId} className="small-state-row-body" data-testid="small-state-row" role="group" aria-labelledby={labelId} hidden={!open}>
-        <p id={labelId} className="small-state-row-label">
-          Small on this map
-        </p>
+      <div id={listId} className="small-state-row-body" data-testid="small-state-row" role="group" aria-labelledby={toggleId} hidden={!open}>
         <ul className="small-state-row-list">
           {states.map((s) => (
             <li key={s.code}>

@@ -154,16 +154,22 @@ html { scroll-behavior: smooth; }
    coverage), Start and the drill hint come after it. The text column's children join the card's own column (display:
    contents) and are ordered; Start stays sticky at the foot of the screen (the card is a flex column, not a grid). */
 @media (max-width: 767px) {
-  .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { display: flex; flex-direction: column; gap: 10px; }
+  .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .v9 .home-story-card .home-story-text, .v9 .home-story-card[data-scope-level] .home-story-text { display: contents; }
   .v9 .home-story-card .home-story-eyebrow, .v9 .home-story-card .home-story-headline { order: 0; }
   .v9 .home-story-card .home-story-map { order: 1; }
   .v9 .home-story-card .home-story-subhead, .v9 .home-story-card .home-story-basis, .v9 .home-story-card .home-story-coverage,
   .v9 .home-story-card .home-story-actions, .v9 .home-story-card .map-card-slot { order: 2; }
   .v9 .home-story-card .home-story-headline { margin-bottom: 0; }
+  /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
+     take the same animation, and none with reduced motion (the card crossfades instead), as there. */
+  .v9 .home-story-card .home-story-text > * { animation: home-card-in 180ms ease-out; }
   /* The sticky Start sits over the paragraph as it scrolls: a solid backdrop the card's full width (the page's white), no
      fade, so no text shows beside or through it. The control inside keeps its own size. */
-  .v9 .home-story-card .home-story-actions { align-self: stretch; width: 100%; box-sizing: border-box; margin-top: 0; padding-top: 12px; background: #fff; }
+  .v9 .home-story-card .home-story-actions { width: 100%; box-sizing: border-box; margin-top: 0; padding-top: 12px; background: #fff; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .v9 .home-story-card .home-story-text > * { animation: none; }
 }
 @media (max-width: 760px) {
   .v9 .v9-main { padding-left: 16px !important; padding-right: 16px !important; }
