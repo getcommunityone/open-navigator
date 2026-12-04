@@ -1011,3 +1011,16 @@ seeds:
     columns:
       - name: term
         tests: [unique, not_null]
+
+  - name: news_meeting_term
+    description: >
+      Words and phrases that mark a news headline as being about a public meeting (#1784): council, hearing,
+      zoning, moratorium and so on. news_place_lead counts a story as a meeting story when its headline
+      has one of them as a whole word, any case. One word or phrase per row; the list is kept small on
+      purpose. No regex characters.
+    config:
+      column_types:
+        term: text
+    columns:
+      - name: term
+        tests: [unique, not_null]

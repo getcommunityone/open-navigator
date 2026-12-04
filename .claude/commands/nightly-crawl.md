@@ -111,6 +111,16 @@ If a model or an error-severity test fails, **stop before publishing**. Report t
 and open a `bug` issue (AGENTS.md) unless tonight's data obviously caused it. Warn-severity tests are fine; give
 their count.
 
+Then rebuild the list of places the news names (#1784). It selects its five models by name, so it rebuilds nothing
+else, and nothing published reads them: if it fails, report the failing node and go on to publish.
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt build --select stg_news_item int_news_item__place news_item \
+  news_item_jurisdiction news_place_lead
+```
+
+Report how many places are `find_channel` and `crawl` in `gold.news_place_lead`. Don't start a crawl from the list.
+
 Then check freshness (see `web_docs/docs/development/data-freshness.md`):
 
 ```bash

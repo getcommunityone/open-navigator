@@ -1,0 +1,66 @@
+version: 2
+
+models:
+  - name: int_news_item__place
+    description: >
+      The jurisdictions each news story is about, by the gdelt_place rule (#1784): a county by GDELT's
+      feature_id = jurisdictions.ansicode; a city or town by name inside the state and the county GDELT
+      gives. One row per news_item_id and jurisdiction_id. A place that fits two jurisdictions in its
+      county gets no link.
+    columns:
+      - name: news_item_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('stg_news_item'), field: news_item_id}
+      - name: jurisdiction_id
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: match_basis
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['gdelt_place']}
+      - name: named_in_title
+        description: "The headline names the place as whole words."
+        tests: [not_null]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [news_item_id, jurisdiction_id]
+
+unit_tests:
+  # #1784: the place rule on known answers.
+  - name: news_place_rule_known_answers
+    model: int_news_item__place
+    given:
+      - input: ref('stg_news_item')
+        format: sql
+        rows: |
+          select 'county' as news_item_id, 'Cleveland County board votes on data center' as title, '[{"adm1": "USOK", "adm2": "OK027", "name": "Cleveland County, Oklahoma, United States", "type": "3", "feature_id": "1101801"}]'::jsonb as places
+          union all
+          select 'city' as news_item_id, 'Springfield council extends moratorium' as title, '[{"adm1": "USMO", "adm2": "MO077", "name": "Springfield, Missouri, United States", "type": "3", "feature_id": "9999"}]'::jsonb as places
+          union all
+          select 'citynotitle' as news_item_id, 'County weighs a rezoning' as title, '[{"adm1": "USMO", "adm2": "MO077", "name": "Springfield, Missouri, United States", "type": "3", "feature_id": "9999"}]'::jsonb as places
+          union all
+          select 'wrongcounty' as news_item_id, 'Springfield council votes' as title, '[{"adm1": "USMO", "adm2": "MO999", "name": "Springfield, Missouri, United States", "type": "3", "feature_id": "9999"}]'::jsonb as places
+          union all
+          select 'noplace' as news_item_id, 'A story with no place' as title, '[]'::jsonb as places
+          union all
+          select 'countryonly' as news_item_id, 'Texas weighs a bill' as title, '[{"adm1": "USTX", "adm2": "", "name": "Texas, United States", "type": "2", "feature_id": "TX"}]'::jsonb as places
+      - input: ref('jurisdictions')
+        rows:
+          - {jurisdiction_id: cleveland_40027, geoid: '40027', ansicode: '1101801', name: Cleveland County, state_code: OK, jurisdiction_type: county}
+          - {jurisdiction_id: springfield_mo, geoid: '2970000', name: Springfield, state_code: MO, jurisdiction_type: city}
+          - {jurisdiction_id: springfield_il, geoid: '1772000', name: Springfield, state_code: IL, jurisdiction_type: city}
+      - input: ref('jurisdiction_county_crosswalk')
+        rows:
+          - {geoid: '2970000', state_code: MO, county_fips: '29077'}
+          - {geoid: '1772000', state_code: IL, county_fips: '17167'}
+    expect:
+      rows:
+        - {news_item_id: county, jurisdiction_id: cleveland_40027, match_basis: gdelt_place, named_in_title: true}
+        - {news_item_id: city, jurisdiction_id: springfield_mo, match_basis: gdelt_place, named_in_title: true}
+        - {news_item_id: citynotitle, jurisdiction_id: springfield_mo, match_basis: gdelt_place, named_in_title: false}
