@@ -503,6 +503,10 @@ governments. A denominator can be added once a Census of Governments count is lo
   link (a shared URL, the topic picker, **Next story**) opens Overview unless it names a screen. The home map's drill-down
   carries `screen=overview` and its navigation state (#1213, #1367). `?screen=<id>` deep links open that screen, and a progress segment pressed while the place's
   data is still arriving re-aims at the screen it names once the page settles (#1208).
+- **"Hates" and "loves" need a strong lean** (#1711, owner 3 Dec 2026): the public spoke in at least 20 meetings at that
+  scope and at least 70% of them leaned one way. A smaller majority reads "mostly opposes" or "mostly supports" (or the
+  topic's own words). The method note behind "How to read this map" says so. See
+  [Story captions](../development/story-captions.md#decision-3-dec-2026-1711-hates-and-loves-only-for-a-strong-lean).
 - **Titles are the short conclusion only** ("America hates data centers."), with no counts and no "AI reading" text;
   at a place whose own reading is too thin, the title is the broader conclusion and the line under it starts with the
   place, which is the place control. The Overview never repeats the title. Details, wording and before/after:
@@ -562,13 +566,15 @@ and tries, in order:
    title states the majority position with the count: **"In Ohio, most meetings that took up gun control favored gun
    limits: 41 of 63 where the public spoke (AI reading)."**, **"America hates data centers: the public was
    against them in 283 of 341 meetings where it spoke (AI reading)."** ("hates" only for data centers, Flock and license
-   plate readers, and pickleball), or **"Ohio is divided on …"** when no side has more than half. A place too thin of its
+   plate readers, and pickleball, and only when the public spoke in at least 20 meetings and at least 70% leaned against;
+   "loves" is the same on the for side, and a smaller majority reads "mostly opposes" or "mostly supports", #1711), or **"Ohio is divided on …"** when no side has more than half. A place too thin of its
    own names the broader scope that has a conclusion. With too few readings the rules below apply, and the line under
    the title says how many meetings have a reading so far ("20 of 7,623 meetings have an AI reading so far; …"). The
    words come from `utils/topicPositions.ts`; see [Story captions](../development/story-captions.md).
-1. **"[America] hates [data centers]."** when the public was read as confidently against in enough meetings (an AI
-   reading: at least 50 nationally, 10 in a state, 3 in one place) or the counted speakers pass the headline's gate
-   (against at least twice for, at least 10 speakers). "Hates" is only for data centers, Flock and license plate readers,
+1. **"[America] mostly opposes [data centers]."** when the public was read as confidently against in enough meetings (an AI
+   reading: at least 50 nationally, 10 in a state, 3 in one place). Since #1711 (3 Dec 2026) counted speakers alone no
+   longer give a stance title, and "hates" needs the strong lean described above (this legacy rule has no share to test,
+   so it never says it). "Hates" is only for data centers, Flock and license plate readers,
    and pickleball; every other topic says plainly what the AI reading found, on the same counts: **"In 81 meetings, the
    public mostly opposed water fluoridation."**, or in a place **"In 12 meetings in Arizona, the public mostly opposed
    short-term rentals."** (gun control: "the public mostly opposed local gun-control measures"), and leads with "is divided" instead when that passes too

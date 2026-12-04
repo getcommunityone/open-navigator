@@ -11,6 +11,39 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (3 Dec 2026, #1711): "hates" and "loves" only for a strong lean
+
+The owner, answering the outside review in [#1689](https://github.com/getcommunityone/open-navigator/issues/1689):
+keep "hates", but only for the more extreme cases, above a stated threshold, and treat "loves" the same way. The review's
+example was "Texas hates data centers." on 17 of 18 meetings, shown beside "3 people spoke on it", while Mississippi read
+only "talked about data centers in 7 meetings". The page never said what earned the verb.
+
+- **The rule.** "hates" (or "loves") leads only when the public spoke in at least `STRONG_MIN_MEETINGS` = **20** meetings at
+  that scope and at least `STRONG_MIN_SHARE` = **70%** of those meetings leaned that way (against for "hates", for for
+  "loves"). 14 of 20 passes; 13 of 20, and 19 of 19, do not. `isStrongLean` in `storyCaption.ts` tests it.
+- **Below it** a majority reads "mostly opposes" / "mostly supports" (or the topic's own words), as the lower tier of
+  #1224 already did. Texas (17 of 18) reads "Texas mostly opposes data centers."; the national data-center title (283 of
+  341, 83%) is unchanged.
+- **The national floor of 50 stays** (`HATES_MIN_MEETINGS`, 10 state, 3 city): a place still needs that many meetings
+  where the public spoke for any conclusion; the strong test is on top of it.
+- **"loves" mirrors "hates"**: `CaptionCopy.loves` is set on the same four topics as `hates` (data centers, Flock,
+  license plate readers, pickleball).
+- **One place decides.** `positionTemplate` uses the verbs only for a strong verdict, so the place's own conclusion (p) and
+  a broader scope's headline shown for a thin place (p2) both follow the rule, on the broader scope's own counts.
+- **Counted speakers alone no longer earn the strong verb.** The legacy rules (a) and (a2) have a count of public-against
+  meetings but no share to test, so they always read "mostly opposes". Rule (a) now needs the meeting reading itself;
+  counted speakers can still be appended to its basis, and the recorded-evidence minimum of #1289 still applies.
+- **The page says so.** The method note behind "How to read this map · data table" says when the title uses "hates" or
+  "loves" (`strongVerbNote`), built from the two constants. It is shown under the home maps and the topic story's
+  map, and as a line under the Overview map of the data center story (`StoryScreenView`), for the topics that have the verbs.
+
+This supersedes, for "hates": the rule (p) wording of [#1200](https://github.com/getcommunityone/open-navigator/issues/1200)
+and [#1234](https://github.com/getcommunityone/open-navigator/issues/1234) ("hates" on any majority from the floor), the
+"never hates" lower tier of #1224 (only for what sits under the new threshold), the (a) counted-speaker path of
+[#989](https://github.com/getcommunityone/open-navigator/issues/989) / [#1190](https://github.com/getcommunityone/open-navigator/issues/1190),
+and the p2 wording of #1316 ("Alabama hates data centers." now needs 20 meetings and 70% in Alabama). The earlier sections
+stay as the history; the thresholds table below lists the new constants.
+
 ## Decision (27 Nov 2026, #1316): a place never borrows America's title
 
 The owner, on `/stories/license-plate-readers?state=FL`: *"If florida is selected why is it showing america map and
@@ -378,6 +411,7 @@ available — for positions on each of our topics, and state the conclusion summ
 | Constant | Value | Why |
 |----------|-------|-----|
 | `LEAN_MIN_MEETINGS` | 5 | Meetings where the public spoke before a place gets its own "mostly …" or "is split" title below the hates floor (owner, 27 Nov 2026). Five is a handful of separate meetings, not one night; it never says "hates". A city's floor is already 3, so it is unchanged. |
+| `STRONG_MIN_MEETINGS` / `STRONG_MIN_SHARE` | 20 / 0.7 | "hates" and "loves" only when the public spoke in 20 or more meetings at the scope and 70% or more leaned one way (owner, 3 Dec 2026, #1711). Texas, 17 of 18 meetings, is under the 20; the national 283 of 341 passes. |
 | `HATES_MIN_MEETINGS` | 50 national, 10 state, 3 city | Confident public-against meetings before "hates" leads. Fifty across the country, ten in a state and three in one place are each a pattern, not one heated night. Nationally 283 data-center meetings pass; Georgia 37; Arizona 14. |
 | conclusion gate | ratio 2, 10 speakers | Unchanged from #989 (`STORIES['data-centers'].conclusion`): counted speakers against at least twice for, at least 10 speakers. Either it or the AI count is enough for (a). |
 | `DISAGREEMENT_MIN_MEETINGS` | 10 | Ten separate meetings where officials sided against the public. Nationally 23 data-center meetings pass (10 states), but (a) leads there. |

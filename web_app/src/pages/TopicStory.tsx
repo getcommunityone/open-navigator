@@ -13,6 +13,7 @@ import {
   HATES_MIN_MEETINGS,
   captionSubhead,
   pickCaption,
+  strongVerbNote,
   positionCounts,
   withTopicBlank,
   type Caption,
@@ -409,6 +410,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       stance={stance}
       stanceUnit="meetings"
       positions={words}
+      strongVerbNote={strongVerbNote(def.slug)}
     />
   )
 
