@@ -11,7 +11,8 @@ and approved by the owner the same day, with two additions
 ([#1670](https://github.com/getcommunityone/open-navigator/issues/1670)): we transcribe high-value podcast episodes
 ourselves ([Podcast transcripts](#podcast-transcripts)), and we keep the YouTube and government links found inside
 items ([Links as leads](#links-as-leads)). Built so far: the GDELT bulk loader of step 1
-([#1672](https://github.com/getcommunityone/open-navigator/issues/1672)). Nothing on this page is served yet.
+([#1672](https://github.com/getcommunityone/open-navigator/issues/1672)), which now runs every night
+([#1682](https://github.com/getcommunityone/open-navigator/issues/1682)). Nothing on this page is served yet.
 
 Local news and podcasts say which civic questions matter in a place, and they name the meetings, companies, bills
 and officials involved. Today only the data center pages read news, through a loader and tables built for that one
@@ -86,6 +87,20 @@ outlet, US places and organization names. We do not read its person names, quota
 
 A dropped connection is tried once more after a pause (#1684). A 403 or 429 stops the run at once. Either way the
 files already read stay landed, and the next run reads the rest.
+
+The loader runs every night as step 2b of the [nightly crawl](./nightly-crawl.md), with `--resume` (#1682):
+
+- It reads every file that is not in its file log yet, oldest first. It starts one day before the newest file
+  landed, not just after it, so a file that an earlier run could not read is asked for again. Files already
+  landed are skipped without a request. With an empty log it reads the last day. A file that cannot be read
+  (a broken zip, broken compressed data) is skipped and never stops the run: a run reads oldest first, so a file
+  that stopped it would stop every later run at the same place.
+- It stops one hour (four files) behind the newest file GDELT lists. GDELT lists a file before the file can be
+  fetched, and an early request gets a "not found" that Google's servers then repeat for up to an hour. `--last`
+  and `--since` stop there too; `--lag-files 0` turns it off.
+- One run reads at most four days of files (`--max-files`, 384) and says how many it left, so a long gap is caught
+  up over a few nights and never in one long run.
+- A failure of this step is reported and does not stop the meeting crawl.
 
 When a loader reads a feed summary, show notes or a matched article page, it also keeps the links to YouTube,
 government sites and court records that the item contains ([Links as leads](#links-as-leads)).
