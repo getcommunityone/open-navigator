@@ -10,8 +10,8 @@
 //   - no page or popup was opened and the address did not change;
 //   - Escape closes the record and the story stays open;
 //   - (touch) a tap midway between two horizontally adjacent squares opens one of the two, or a list of two or more
-//     (mobile Chromium moves such a tap onto the nearer square itself; Firefox and WebKit leave it, so the list shows
-//     there); from the list, choosing the second row opens that site;
+//     (mobile Chromium and WebKit move such a tap onto the nearer square themselves, measured on December 4, 2026;
+//     Firefox leaves it, so the list shows there); from the list, choosing the second row opens that site;
 //   - (desktop) a click on a square opens exactly that square's record; Enter and Space on the focused square do too,
 //     and Escape returns focus to it; a click with no pointer behind it (a screen reader's) opens the square it was
 //     sent to; changing the grouping closes an open record;
@@ -195,7 +195,7 @@ for (const [name, profile, touch] of PROFILES) {
       await page.waitForTimeout(600)
       const list = await readCard(page)
       const n = list?.rows.length ?? 0
-      // Mobile Chromium moves a tap that lands between two targets onto the nearer one before the page sees it (touch
+      // Mobile Chromium and WebKit move a tap that lands between two targets onto the nearer one before the page sees it (touch
       // adjustment), so there the tap opens one of the two squares. Either answer is right; nothing, or a third site, is not.
       const snapped = n === 0 && (isOf(list, pair.a) || isOf(list, pair.b))
       const asked = n >= 2 && /\d+ .+ here$/.test(list.label)

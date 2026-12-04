@@ -45,7 +45,7 @@ anything was filed. Several points were already true.
 | 4. Phone pass, 4 on a phone | The Over time map is hidden behind "More on this screen" while the timeline plays by itself; taps on sites |
 | 5. Hands-on walk, 6.2 | Links without www fail; the same count shows different numbers; "hates" on thin evidence; the county card below the fold |
 
-Each real finding, the reviews that raised it, its issue and its state on December 3, 2026:
+Each real finding, the reviews that raised it, its issue and its state on December 4, 2026:
 
 | Finding | Reviews | Issue | State |
 |---|---|---|---|
@@ -58,10 +58,10 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | The story and the record page use different names; the link between them loses the place | 3 | [#1696](https://github.com/getcommunityone/open-navigator/issues/1696) | Open |
 | No Share control | 2 | [#1697](https://github.com/getcommunityone/open-navigator/issues/1697) | Open |
 | On a phone the Over time map is hidden while the timeline plays by itself; small controls | 4 | [#1698](https://github.com/getcommunityone/open-navigator/issues/1698) | Built |
-| A tap in a cluster opens the wrong site; the record lands out of view | 4 | [#1699](https://github.com/getcommunityone/open-navigator/issues/1699) | Open |
-| A site's square leaves the site without saying so | 4 | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) | Open; the link policy is the owner's call |
+| A tap in a cluster opens the wrong site; the record lands out of view | 4 | [#1699](https://github.com/getcommunityone/open-navigator/issues/1699) | Built |
+| A site's square leaves the site without saying so | 4 | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) | Built; the link policy is the owner's call, so the issue stays open |
 | The year label is clipped on Iowa | 4 | [#1701](https://github.com/getcommunityone/open-navigator/issues/1701) | Open |
-| A link to a screen can open another screen on a phone; a stuck blank state | 5, and found while checking | [#1702](https://github.com/getcommunityone/open-navigator/issues/1702) | Open |
+| A link to a screen can open another screen on a phone; a stuck blank state | 5, and found while checking | [#1702](https://github.com/getcommunityone/open-navigator/issues/1702) | Built (the blank state was not reproduced) |
 | Links without www return Not Found | 5 | [#1704](https://github.com/getcommunityone/open-navigator/issues/1704) | Owner's call |
 | The same count shows different numbers | 5 | [#1705](https://github.com/getcommunityone/open-navigator/issues/1705) | Built |
 | The county hover card is drawn below the fold | 5 | [#1706](https://github.com/getcommunityone/open-navigator/issues/1706) | Built |
@@ -70,6 +70,10 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | Small copy and layout faults | 5 | [#1709](https://github.com/getcommunityone/open-navigator/issues/1709) | Open |
 | "hates" on thin evidence | 5 | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | Built |
 | 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
+| In Safari's engine the square charts collapse into solid blocks on a phone | Found while checking #1700 | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | Built |
+| The Over time map is about 120px tall on a phone, and a site is a 2 to 4px dot | Found while checking #1699 | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | Open |
+| A chart keeps re-fitting for some seconds after its screen opens on a phone | Found while checking #1700 | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | Open |
+| No keyboard path to a site's record on the national Over time map | Found in the review of #1699 | [#1726](https://github.com/getcommunityone/open-navigator/issues/1726) | Open |
 | Competing Back and Next controls; a screen's name printed twice; the pinned left column clips | 3, 5 | [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) | Open |
 
 **Already there, nothing filed:** a way back to the country and a state switcher on a state's story; "Find your town";
@@ -243,7 +247,7 @@ These were decided earlier and this work keeps them:
 
 ## Where it stands
 
-As of December 3, 2026.
+As of December 4, 2026.
 
 ### Built
 
@@ -255,25 +259,27 @@ As of December 3, 2026.
 | "hates" and "loves" only for a strong lean | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | [#1713](https://github.com/getcommunityone/open-navigator/pull/1713) |
 | The county card is drawn in view and a click keeps it open | [#1706](https://github.com/getcommunityone/open-navigator/issues/1706) | [#1712](https://github.com/getcommunityone/open-navigator/pull/1712) |
 | One number per count | [#1705](https://github.com/getcommunityone/open-navigator/issues/1705) | [#1716](https://github.com/getcommunityone/open-navigator/pull/1716), [#1718](https://github.com/getcommunityone/open-navigator/pull/1718) |
+| A link to a story screen opens that screen and keeps its address on a phone | [#1702](https://github.com/getcommunityone/open-navigator/issues/1702) | [#1723](https://github.com/getcommunityone/open-navigator/pull/1723) |
+| A tap on the Over time map opens the site aimed at, or a list when several overlap, with the record in view | [#1699](https://github.com/getcommunityone/open-navigator/issues/1699) | [#1725](https://github.com/getcommunityone/open-navigator/pull/1725) |
+| The square charts draw one square per place in Safari's engine on a phone | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | [#1728](https://github.com/getcommunityone/open-navigator/pull/1728) |
+| A site's square opens its record in the page, and a link out says where it goes | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) (all but the owner's decision) | [#1729](https://github.com/getcommunityone/open-navigator/pull/1729) |
 
 ### Left, in order
 
-1. **A link to a screen can open another screen on a phone** ([#1702](https://github.com/getcommunityone/open-navigator/issues/1702)). It breaks every shared link on a phone.
-2. **Taps on the Over time map** ([#1700](https://github.com/getcommunityone/open-navigator/issues/1700), [#1699](https://github.com/getcommunityone/open-navigator/issues/1699)): a site's square leaves the site without saying so, a tap in a
-   cluster opens the wrong site, and the record lands out of view. The phone review's second and third asks.
-3. **Start times for quotes** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676), the data half). Until each quote is placed in its meeting's timed
+1. **Start times for quotes** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676), the data half). Until each quote is placed in its meeting's timed
    transcript, every watch button reads "Watch the meeting".
-4. **The speaker card** ([#1675](https://github.com/getcommunityone/open-navigator/issues/1675)): resident or official, and the position, on every quote.
-5. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
+2. **The speaker card** ([#1675](https://github.com/getcommunityone/open-navigator/issues/1675)): resident or official, and the position, on every quote.
+3. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
    state's counts in the hover card.
-6. **The home page on a phone** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690)): the map first, and every state reachable by touch.
-7. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
+4. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1731](https://github.com/getcommunityone/open-navigator/issues/1731), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; a chart at rest
+   within two seconds of its screen opening; an Over time map large enough to read.
+5. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
    printed once; fetch the screen in view and the next, with one notice for a failed load.
-8. **The story's arc and the home page** ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677), [#1692](https://github.com/getcommunityone/open-navigator/issues/1692), [#1696](https://github.com/getcommunityone/open-navigator/issues/1696)): the hero's one measure, chapters, a "What
+6. **The story's arc and the home page** ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677), [#1692](https://github.com/getcommunityone/open-navigator/issues/1692), [#1696](https://github.com/getcommunityone/open-navigator/issues/1696)): the hero's one measure, chapters, a "What
    you can do" screen for every place, one name per record type.
-9. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
+7. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
    up; a county or a town opens its meetings. Both need the API.
-10. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719).
+8. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726).
 
 The order puts faults that mislead or break a link before layout work, and leaves the story's arc late because it
 changes the most and reads best once the rest is in.
@@ -283,11 +289,35 @@ changes the most and reads best once the rest is in.
 | Decision | Issue |
 |---|---|
 | Links without "www" return Not Found for every page but the home page. The redirect is set where the domain is managed, not in this repository. | [#1704](https://github.com/getcommunityone/open-navigator/issues/1704) |
-| May a site's source link point at a facility page that carries an attorney lead form, or should it cite the registry by name with no link? | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) |
+| May a site's source link point at a facility page that carries an attorney lead form, or should it cite the registry by name with no link? Today the link stays and says where it goes ("Open on suedatacenters.org ↗"). The answer is one line: `NO_LINK_HOSTS` in `web_app/src/utils/siteTimeline.ts`. | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) |
 | 52 of the 283 "public against" meetings have no data center item on the agenda (the public spoke against in open comment). Should they count? | [#1717](https://github.com/getcommunityone/open-navigator/issues/1717) |
 | Charts with one series still draw in the "Spoke for" teal. Move them to navy, or allow teal for a single series? | [#1687](https://github.com/getcommunityone/open-navigator/issues/1687) |
 | Serve the national story's first screen from a dated snapshot, and where it lives. | [#1695](https://github.com/getcommunityone/open-navigator/issues/1695) |
 | On a phone, a preview on the first tap and the drill on the second? Today a tap opens the state at once, by an earlier choice. The rest of [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) doesn't wait on this. | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) |
+
+## Check in three engines
+
+The phone work of December 4, 2026 produced one rule: **a change to what a pointer does, or to where something is
+drawn, in a story is checked in a touch window in Chromium, Firefox and WebKit before it is called done.** Unit tests
+here render static markup, and they passed while each of these was broken in a browser:
+
+| What went wrong | Where | Found in |
+|---|---|---|
+| A tap did nothing unless it landed on a dot 2 to 4px wide | The Over time map | A touch window, any engine ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)) |
+| A tap was placed a fifth of the map away | Firefox, under the phone layout's CSS zoom: it reports an svg's screen matrix in zoomed units | Firefox ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)) |
+| Squares were drawn on top of each other | WebKit, under the same zoom: it shrinks a CSS pixel offset inside an svg twice | WebKit ([#1727](https://github.com/getcommunityone/open-navigator/issues/1727)) |
+| A finger's tap was treated as a mouse click | WebKit reports the click's pointer as a mouse; the press before it says touch | WebKit ([#1700](https://github.com/getcommunityone/open-navigator/issues/1700)) |
+| A tap between two squares opened one of them, not a list | Mobile Chromium and WebKit move such a tap onto the nearer target themselves; this one is right, and a check must accept it | Chromium, WebKit ([#1700](https://github.com/getcommunityone/open-navigator/issues/1700)) |
+
+What follows from them, for code: place a pointer from an element's box on the page and its viewBox
+(`pointerInViewBox`), never from the svg's matrix; place a shape by a percentage of its own box or by svg attributes,
+never by a CSS pixel length; tell a tap from a click by its `pointerdown`.
+
+The checks that do it are scripts run by hand against a running app, each taking `--browser chromium|firefox|webkit`:
+`web_app/e2e/site-taps.check.mjs`, `site-squares.check.mjs` and `matrix-squares.check.mjs`. They wait until the page
+and its shapes have been still for a second, because the phone layout re-fits a figure several times after landing
+([#1731](https://github.com/getcommunityone/open-navigator/issues/1731)). No job runs them automatically yet ([#1722](https://github.com/getcommunityone/open-navigator/issues/1722) asks whether one should). WebKit here is Playwright's build on Linux with
+phone profiles, the nearest thing to an iPhone short of one.
 
 ## Docs with each change
 
@@ -301,12 +331,15 @@ motion line, the screen order and the home page.
 - `e2e/story-nav.check.mjs` and `e2e/map-taps.check.mjs` keep passing: landing on `?screen=`, paging, focus, the
   hover card.
 - A check that the Over time screen shows no moving dots until Play is pressed.
+- For a pointer or layout change, the by-hand browser checks in three engines (see "Check in three engines").
 - Each pull request re-walks the page it changed and attaches before and after screenshots.
 
 ## Not yet verified
 
 - The data center story and the home page were walked on a desktop, and the home page, the Over time screen and one
   state's story at a phone size in a desktop browser. No real phone was used, and the other topic stories were not walked.
+- The Safari faults were measured in Playwright's WebKit build with phone profiles, and the fixes pass there. Nobody
+  has yet looked at the Sites screen or the Over time map on an iPhone.
 - Whether officials' statements are served for a story's place. If they aren't, rule 2 needs an API field.
 - Start times: measured on December 3, 2026, none of the 14 quotes the API serves for "Who spoke up" has one
   ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676)). Rule 3 can't play a moment that isn't recorded.
