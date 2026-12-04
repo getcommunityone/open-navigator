@@ -12,7 +12,10 @@
 //   - (touch) a tap midway between two horizontally adjacent squares opens one of the two, or a list of two or more
 //     (mobile Chromium moves such a tap onto the nearer square itself; Firefox and WebKit leave it, so the list shows
 //     there); from the list, choosing the second row opens that site;
-//   - (desktop) a click on a square opens exactly that square's record.
+//   - (desktop) a click on a square opens exactly that square's record; Enter and Space on the focused square do too,
+//     and Escape returns focus to it; a click with no pointer behind it (a screen reader's) opens the square it was
+//     sent to; changing the grouping closes an open record;
+//   - no script error was raised on the page.
 //
 //   node e2e/site-squares.check.mjs [--base http://localhost:5173] [--link "/stories/data-centers?state=OR&screen=sites"]
 //                                   [--browser chromium|firefox|webkit]
@@ -76,7 +79,13 @@ for (const [name, profile, touch] of PROFILES) {
   const context = await browser.newContext(profile)
   let opened = 0
   context.on('page', () => opened++)
+  const scriptErrors = []
   const page = await context.newPage()
+  // WebKit raises "ResizeObserver loop completed with undelivered notifications" on every story screen at load, with
+  // no interaction: the chart's width and the phone fit chase each other (#1731). It is a notice, not an error here.
+  page.on('pageerror', (err) => {
+    if (!/ResizeObserver loop/.test(String(err))) scriptErrors.push(String(err).slice(0, 200))
+  })
   opened = 0 // the test's own page does not count
   const tap = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y))
   await page.goto(base + link, { waitUntil: 'domcontentloaded' })
@@ -220,8 +229,40 @@ for (const [name, profile, touch] of PROFILES) {
     else {
       await exactNamesOpen('a click on the square', pick)
       check(`${name}: still no page or popup opened`, opened === 0, `${opened} opened`)
+      await page.keyboard.press('Escape')
+      await page.waitForTimeout(300)
+
+      // The keyboard: Enter, then Space, on the focused square open that square's record, and Escape gives focus back.
+      for (const key of ['Enter', 'Space']) {
+        await page.evaluate(([SCREEN, i]) => document.querySelector(`${SCREEN} rect.sc-sq[data-sq="${i}"]`)?.focus(), [SCREEN, pick.i])
+        await page.keyboard.press(key)
+        await page.waitForTimeout(500)
+        const byKey = await readCard(page)
+        check(`${name}: ${key} on the focused square opens "${pick.name}"`, isOf(byKey, pick) && byKey.focusInside, byKey ? `opened "${byKey.label}", focus inside ${byKey.focusInside}` : 'nothing opened')
+        await page.keyboard.press('Escape')
+        await page.waitForTimeout(300)
+        const back = await page.evaluate(([SCREEN, i]) => document.activeElement === document.querySelector(`${SCREEN} rect.sc-sq[data-sq="${i}"]`), [SCREEN, pick.i])
+        check(`${name}: Escape after ${key} closes the record and returns focus to the square`, !(await readCard(page)) && back, `focus back ${back}`)
+      }
+
+      // A click with no pointer behind it (a screen reader's "activate"): it opens the square it was sent to, once.
+      const other = view[Math.min(2, view.length - 1)]
+      await page.evaluate(([SCREEN, i]) => document.querySelector(`${SCREEN} rect.sc-sq[data-sq="${i}"]`)?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, detail: 0 })), [SCREEN, other.i])
+      await page.waitForTimeout(500)
+      const bySr = await readCard(page)
+      check(`${name}: a click with no pointer opens "${other.name}"`, isOf(bySr, other), bySr ? `opened "${bySr.label}"` : 'nothing opened')
+
+      // With a record open, another grouping closes it: the squares move, and the record would point at the wrong one.
+      const toggle = page.locator(`${SCREEN} button[aria-pressed="false"]`).first()
+      if (bySr && (await toggle.count()) && (await toggle.isVisible())) {
+        await toggle.click()
+        await page.waitForTimeout(800)
+        check(`${name}: changing the grouping closes the open record`, !(await readCard(page)))
+      }
+      check(`${name}: still no page or popup opened`, opened === 0, `${opened} opened`)
     }
   }
+  check(`${name}: no script error on the page`, scriptErrors.length === 0, scriptErrors[0])
   await context.close()
 }
 await browser.close()

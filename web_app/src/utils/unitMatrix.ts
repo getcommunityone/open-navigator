@@ -282,3 +282,44 @@ export function layoutMatrix(n: number, groups: MatrixGroup[], width: number, gr
   for (let i = 0; i < n; i++) if (!squares[i]) squares[i] = { x: 0, y: 0, size: 0 }
   return { width: w, height: Math.max(40, rowY - 14), squares, labels }
 }
+
+/** The squares an open record overlay points at: one record, or several to choose from (their places in the list). */
+export type OverlayPick = { kind: 'one'; i: number } | { kind: 'many'; ids: number[] }
+
+/** One drawn record, as the overlay reads it. */
+interface OverlayRecord {
+  group: string
+  d: { title: string; place?: string | null; date?: string | null; detail?: string[]; source?: { name: string | null; url: string | null } | null }
+}
+
+/**
+ * What an open record overlay says (#1700): the square's own words and nothing else. The status is its group, the next
+ * line is place and date. Null when nothing is open, and null when a square it points at is no longer drawn: a change
+ * of place or data can leave the pick pointing past the end of the list for one render, before the overlay is closed.
+ */
+export function overlayContentFor(
+  pick: OverlayPick | null,
+  records: readonly OverlayRecord[],
+  unit: string,
+):
+  | { kind: 'record'; name: string; lines: string[]; source: { name: string | null; url: string | null } | null }
+  | { kind: 'choices'; heading: string; rows: { id: string; name: string; note: string | null }[] }
+  | null {
+  if (!pick) return null
+  if (pick.kind === 'many') {
+    const rows = pick.ids.flatMap((i) => {
+      const r = records[i]
+      return r ? [{ id: String(i), name: r.d.title, note: r.group }] : []
+    })
+    if (rows.length !== pick.ids.length) return null
+    return { kind: 'choices', heading: `${rows.length} ${unit}s here`, rows }
+  }
+  const r = records[pick.i]
+  if (!r) return null
+  return {
+    kind: 'record',
+    name: r.d.title,
+    lines: [r.group, [r.d.place, r.d.date].filter(Boolean).join(' · '), ...(r.d.detail ?? [])],
+    source: r.d.source ?? null,
+  }
+}

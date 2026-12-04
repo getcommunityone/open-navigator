@@ -6,7 +6,7 @@ import { isRecordDot, type DotsSpec } from '../../utils/stanceGame'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { groupColor } from '../../utils/groupColor'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import { availableGroupings, groupRecords, layoutMatrix, sideLabelsFor, type GroupingKey, type MatrixRecord } from '../../utils/unitMatrix'
+import { availableGroupings, groupRecords, layoutMatrix, overlayContentFor, sideLabelsFor, type GroupingKey, type MatrixRecord, type OverlayPick } from '../../utils/unitMatrix'
 import { DataTable } from '../matrix/SectionShell'
 import { Tooltip, useTooltip } from '../matrix/Tooltip'
 import { youtubeThumbnail } from '../../lib/youtubeThumbnail'
@@ -69,7 +69,7 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
   const [pinnedGroup, setPinnedGroup] = useState<string | null>(null)
   const playingFrom = useRef<number | null>(null)
   /** The record or the chooser open over the chart (#1700): one square's index, or the indexes a tap landed on. */
-  const [shown, setShown] = useState<{ kind: 'one'; i: number } | { kind: 'many'; ids: number[] } | null>(null)
+  const [shown, setShown] = useState<OverlayPick | null>(null)
   /** Where the tapped square is, in SVG units, so the overlay sits in the corner farthest from it. */
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
   const openerIdx = useRef<number | null>(null)
@@ -120,7 +120,7 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
   useEffect(() => setShown(null), [spec, active])
   // The record or chooser takes focus when it opens.
   useEffect(() => {
-    if (shown) overlayHead.current?.focus()
+    if (shown) overlayHead.current?.focus({ preventScroll: true })
   }, [shown])
   const centre = useCallback((i: number) => {
     const sq = layout.squares[i]!
@@ -223,24 +223,8 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
           color: g.tone ? TONE_COLOR[g.tone] : g.key === 'none' ? 'var(--paper-raised)' : colour(gi, g.tone, g.key, g.label),
         }))
 
-  // What the open overlay says: the square's own words, nothing else (the status is its group, the sub line is place and date).
-  const overlay: OverlayContent | null = (() => {
-    if (!shown) return null
-    if (shown.kind === 'many')
-      return {
-        kind: 'choices',
-        heading: `${shown.ids.length} ${spec.unit}s here`,
-        rows: shown.ids.map((i) => ({ id: String(i), name: records[i]!.d.title, note: records[i]!.group })),
-      }
-    const r = records[shown.i]
-    if (!r) return null
-    return {
-      kind: 'record',
-      name: r.d.title,
-      lines: [r.group, [r.d.place, r.d.date].filter(Boolean).join(' · '), ...(r.d.detail ?? [])],
-      source: r.d.source ?? null,
-    }
-  })()
+  // What the open overlay says (null while it points at a square that is no longer drawn).
+  const overlay: OverlayContent | null = overlayContentFor(shown, records, spec.unit)
 
   return (
     <div className="sc-block">

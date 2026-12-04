@@ -101,7 +101,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   }, [year, playing])
   // The record or chooser takes focus when it opens.
   useEffect(() => {
-    if (picked || choices) overlayHead.current?.focus()
+    if (picked || choices) overlayHead.current?.focus({ preventScroll: true })
   }, [picked, choices])
 
   // Never starts by itself (#1698): the reader presses Play. Leaving the screen stops it and puts it back at rest, so

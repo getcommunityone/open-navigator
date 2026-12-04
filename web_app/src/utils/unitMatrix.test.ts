@@ -7,6 +7,7 @@ import {
   MAX_PLACE_GROUPS,
   outcomeFromDc,
   outcomeFromText,
+  overlayContentFor,
   sideFromLean,
   type MatrixRecord,
 } from './unitMatrix'
@@ -114,5 +115,38 @@ describe('side labels in topic words (#1200)', () => {
     const recs = [{ facets: { side: 'against' as const } }, { facets: { side: 'no_side' as const } }]
     const g = groupRecords(recs, 'side', { sideLabels: sideLabelsFor(topicPositions('data-centers')) })
     expect(g.map((x) => x.label)).toEqual(['Against data centers', "Public didn't speak on it"])
+  })
+})
+
+describe('overlayContentFor: what an open record says (#1700)', () => {
+  // Test-only wording: nothing here is served by the app.
+  const row = (title: string, group = 'Operating') => ({ group, d: { title, place: 'Testland', date: '2024-01-02', source: { name: 'Test Source', url: null } } })
+  const records = [row('A'), row('B', 'Planned'), row('C')]
+
+  it('says a record in the square’s own words', () => {
+    expect(overlayContentFor({ kind: 'one', i: 1 }, records, 'test site')).toEqual({
+      kind: 'record',
+      name: 'B',
+      lines: ['Planned', 'Testland · 2024-01-02'],
+      source: { name: 'Test Source', url: null },
+    })
+  })
+  it('lists the squares to choose from, in the order given', () => {
+    expect(overlayContentFor({ kind: 'many', ids: [2, 0] }, records, 'test site')).toEqual({
+      kind: 'choices',
+      heading: '2 test sites here',
+      rows: [
+        { id: '2', name: 'C', note: 'Operating' },
+        { id: '0', name: 'A', note: 'Operating' },
+      ],
+    })
+  })
+  it('says nothing when a square it points at is no longer drawn (a smaller place, for one render)', () => {
+    expect(overlayContentFor({ kind: 'one', i: 7 }, records, 'test site')).toBeNull()
+    expect(overlayContentFor({ kind: 'many', ids: [0, 7] }, records, 'test site')).toBeNull()
+    expect(overlayContentFor({ kind: 'many', ids: [0, 1] }, [], 'test site')).toBeNull()
+  })
+  it('says nothing when nothing is open', () => {
+    expect(overlayContentFor(null, records, 'test site')).toBeNull()
   })
 })
