@@ -269,7 +269,7 @@ As of December 4, 2026.
 | The square charts draw one square per place in Safari's engine on a phone | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | [#1728](https://github.com/getcommunityone/open-navigator/pull/1728) |
 | A site's square opens its record in the page, and a link out says where it goes | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) (all but the owner's decision) | [#1729](https://github.com/getcommunityone/open-navigator/pull/1729) |
 | One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
-| A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | PRNUM |
+| A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | [#1736](https://github.com/getcommunityone/open-navigator/pull/1736) |
 
 ### Left, in order
 
