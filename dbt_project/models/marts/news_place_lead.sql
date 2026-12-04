@@ -6,7 +6,10 @@
     A work list for a person, in gold only. Nothing starts a crawl from it.
 
     stories          stories whose headline names the place, last 30 days
-    meeting_stories  of those, the headline has a meeting word (seed news_meeting_term) as a whole word
+    meeting_stories  of those, the headline reports a local government body acting. Jev's answer where Jev has
+                     read the headline (stg_jev__news_headline_screen, #1803); for a story Jev has not read yet,
+                     a meeting word in the headline (seed news_meeting_term) as a whole word
+    screened_stories of those, how many Jev has read: meeting_stories is firm when this equals stories
     youtube_channels channels we know for the place: events_channels_search (not flagged junk, not
                      marked non-government) and the channels of its videos
     videos_held      videos we hold for the place (bronze_event_youtube, junk channels left out)
@@ -17,7 +20,15 @@
     Relative dates are as of the build.
 */
 
-with named as (
+with jev as (
+    -- A story is one URL; Jev's answer is stored per landed row, so read it through the URL.
+    select s.url, bool_or(h.is_local_government_action) as is_local_government_action
+    from {{ ref('stg_jev__news_headline_screen') }} as h
+    join {{ ref('stg_news_item') }} as s on s.news_item_id = h.news_item_id
+    group by s.url
+),
+
+named as (
     select
         nij.jurisdiction_id,
         n.news_item_id,
@@ -25,12 +36,17 @@ with named as (
         n.url,
         n.story_at,
         n.topic_query_ids,
-        exists (
-            select 1 from {{ ref('news_meeting_term') }} as t
-            where n.title ~* ('\m' || t.term || '\M')
-        )                                                       as has_meeting_word
+        (jev.url is not null)                                   as screened,
+        coalesce(
+            jev.is_local_government_action,
+            exists (
+                select 1 from {{ ref('news_meeting_term') }} as t
+                where n.title ~* ('\m' || t.term || '\M')
+            )
+        )                                                       as is_meeting_story
     from {{ ref('news_item_jurisdiction') }} as nij
     join {{ ref('news_item') }} as n on n.news_item_id = nij.news_item_id
+    left join jev on jev.url = n.url
     where nij.named_in_title
       and n.story_at >= now() - interval '30 days'
 ),
@@ -39,7 +55,8 @@ stories as (
     select
         jurisdiction_id,
         count(*)::int                                                   as stories,
-        count(*) filter (where has_meeting_word)::int                   as meeting_stories,
+        count(*) filter (where is_meeting_story)::int                   as meeting_stories,
+        count(*) filter (where screened)::int                           as screened_stories,
         (array_agg(title order by story_at desc, news_item_id))[1]      as latest_story_title,
         (array_agg(url order by story_at desc, news_item_id))[1]        as latest_story_url,
         max(story_at)                                                   as latest_story_at
@@ -107,6 +124,7 @@ select
     j.state_name::text                                              as state,
     s.stories::int                                                  as stories,
     s.meeting_stories::int                                          as meeting_stories,
+    s.screened_stories::int                                         as screened_stories,
     coalesce(t.topic_query_ids, array[]::text[])::text[]            as topic_query_ids,
     s.latest_story_title::text                                      as latest_story_title,
     s.latest_story_url::text                                        as latest_story_url,

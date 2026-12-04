@@ -1,0 +1,352 @@
+[
+ {
+  "news_item_id": "0771b9a1febb60cb93d1c8b7521287ae",
+  "title_sha256": "c8db9845e4b621f424d4d5071dc80d813180075e949b0b3f7e003c8cc94b906c",
+  "label": false
+ },
+ {
+  "news_item_id": "0790be07110b1449ef33f25cd1e6d77d",
+  "title_sha256": "54a11504ce00e3d7132a9f24f0686b7e6871780524fc8e07d1f07a0867e8c07c",
+  "label": false
+ },
+ {
+  "news_item_id": "0aeb03d3617079e2077eef5cbd71e2d8",
+  "title_sha256": "2b51dcb2b5ad4313adcfaa7e1c148fd412c34ac836f186c34c89c4da8cc4174b",
+  "label": false
+ },
+ {
+  "news_item_id": "0b812b46bbf36e6cc4ce9b7b12960faa",
+  "title_sha256": "759ceeb620118e43700f710fc9f869782ff688421d4e48ffbc43c5659d0ca257",
+  "label": false
+ },
+ {
+  "news_item_id": "0e05d8d7ecd4921d49171e928534865c",
+  "title_sha256": "eea47f546d6168e6f6b968e868446f0df543878daf44d4d1af39596223acfa22",
+  "label": true
+ },
+ {
+  "news_item_id": "11ce048ee107b302b7b4daa50329d312",
+  "title_sha256": "216418e0ca3dd315e7c1dc14cd389419af3859af6304545081bca84758164884",
+  "label": false
+ },
+ {
+  "news_item_id": "14af5a1245d8fcd7d1918ee6a79725ce",
+  "title_sha256": "6982930d98f22a973f0deef807c47a9d3c283f50a798b88e290305bbc3e830e3",
+  "label": false
+ },
+ {
+  "news_item_id": "1846d47c9fcbea7ee033a7d8ae1791e5",
+  "title_sha256": "0b4feef989e7c21e54bb24a0d6c8b1041c4d38b44d9ed74e7ec1a3cf1e15624d",
+  "label": true
+ },
+ {
+  "news_item_id": "1dc0f0df78c0b66ac0f08af208401598",
+  "title_sha256": "1afe16be584c5d803b27f6f9681688a4da19af4ad4f9c9cbb7dd271017ea4eb0",
+  "label": false
+ },
+ {
+  "news_item_id": "26632bf8d0de7a1cedbd7d6002e21cad",
+  "title_sha256": "9a18e16c1bd0c37d42523aa3e13e3988ee7da016052a73b333bb14ba8835114d",
+  "label": true
+ },
+ {
+  "news_item_id": "266df4e7c8e9c534a4f4e3eeb2a559b6",
+  "title_sha256": "5bd5fde65eb5750c8ddd1025e073ea0b51838f057b6fdcd42878947ca6bcdb9f",
+  "label": false
+ },
+ {
+  "news_item_id": "2d67dcf58134becb3c4dbc03c034a793",
+  "title_sha256": "6bcf32bde11b4f9f717024426f327e2f7f2f62ebb733c8aa5867aa0272c723e1",
+  "label": false
+ },
+ {
+  "news_item_id": "31f325f0a5f03f7fe7ea55fdedbed4de",
+  "title_sha256": "a42ba63307707717220fbfda21ed460a2a6c6860a3185b26722e743d8b8519ad",
+  "label": true
+ },
+ {
+  "news_item_id": "326fd6cf91ec0d0b06f57b98bab0c7fe",
+  "title_sha256": "6905abfcf80bc25f5fe0e07105b1a33f329ff6e37c81eb8b03193151ddb1dae0",
+  "label": false
+ },
+ {
+  "news_item_id": "32e438f98c1e361e6691efbde7279309",
+  "title_sha256": "bce67e435762ede945b8c0a37ded977d6994c84ba902944d1febba04c38d0f61",
+  "label": true
+ },
+ {
+  "news_item_id": "37a54613372cab089a9d10df78ea5e80",
+  "title_sha256": "f228bcbca5e3a0c6a571437ab56e2ef580122f401d5b628560387c9851dd9785",
+  "label": false
+ },
+ {
+  "news_item_id": "3cb19ad9c61ab14508dde98b9dbc5856",
+  "title_sha256": "f07295ab6ff93c770d037b1b2e9a406d306d5e67f2c318efe1a4f4359536e3c8",
+  "label": false
+ },
+ {
+  "news_item_id": "46dea0dc0defa0765ef8baab11e8c60c",
+  "title_sha256": "09f535035d0bc8b306ad7d1a014d77a5dceecbc1b68dcfdb918a8cf2697d48f3",
+  "label": true
+ },
+ {
+  "news_item_id": "534b727b9ce82293cc40ebd08bd47a14",
+  "title_sha256": "f21bf03a0ad4404f6f5bb69ba1e0258e28105d3acde7b63726dc3f6ad0f004ac",
+  "label": true
+ },
+ {
+  "news_item_id": "53f8c8a7af7b156c1076e77ee3dcedf8",
+  "title_sha256": "6ecc45a65af53d0d010f73ef1c238b240fdcf5c4310bcca7c8d170300b2d6386",
+  "label": false
+ },
+ {
+  "news_item_id": "542069ce13ba88a6f549f0920ffdc423",
+  "title_sha256": "f7fb1dda7e553713649d72178ba11d6ffe2578c76667f50b8811cb436118e1fa",
+  "label": false
+ },
+ {
+  "news_item_id": "56b21722f9b0f5aae9dc4555fb59e991",
+  "title_sha256": "1c31f4dcb59922a2e30e9f08fdf9874b7e564163e44a5a79160111282ea63689",
+  "label": true
+ },
+ {
+  "news_item_id": "599f84fb3289791a272702344b4bb5e7",
+  "title_sha256": "88d40a208a0a95133c4490a2b1ae98af3c1f75a0d8d3abd82626d6f29a34f1a0",
+  "label": true
+ },
+ {
+  "news_item_id": "5b03d27b55b94d1e08a41fb3bde4e326",
+  "title_sha256": "8691fc05610c7fc00c81be562d0915442c900993e9de1c395ca8b76319288d7b",
+  "label": true
+ },
+ {
+  "news_item_id": "60d2ae1794651affbdfaf323cd7a1daf",
+  "title_sha256": "2635a90da70afa5fe008a824cec15a66e6a453da3ebfe4da9679e97669cf4524",
+  "label": true
+ },
+ {
+  "news_item_id": "642972000079d666fc03d65b64080786",
+  "title_sha256": "e7029f6b7ae8a0adc609936ea5af60870f804d0074abd9e176b9bebc04e63a37",
+  "label": true
+ },
+ {
+  "news_item_id": "659298a41798194d24c361d8f2f43de8",
+  "title_sha256": "ffa8a56d9f44253d43efc325434c4069a9bfe2c8bd367818a1e16066e7218a7a",
+  "label": true
+ },
+ {
+  "news_item_id": "6847c4d0d2d2f7e826b58068c88ca26e",
+  "title_sha256": "a9e668f3df1e92155b43c227d08ac2301e0f56888fae720f2273d2ccb7b4e96f",
+  "label": false
+ },
+ {
+  "news_item_id": "6978428308bca96cc1e2f48bbb56a114",
+  "title_sha256": "22efbf75e23d674d2e25d27d4bb6c1401843bb79c9dc59f74b34ec89ff699223",
+  "label": false
+ },
+ {
+  "news_item_id": "6f471cc52d01d9092acde675cb7d028d",
+  "title_sha256": "cd1426b82cf4dbcece306241d06028f3447b3f5d04fffabb5f3aeb3ed1b24727",
+  "label": false
+ },
+ {
+  "news_item_id": "70d494b907b36dddc44c89f888e7e6d1",
+  "title_sha256": "bcab6e7958aac98440659eda2e1ad6e6fc09b70fb2e97c1dd87e2bd2c43e93c0",
+  "label": true
+ },
+ {
+  "news_item_id": "745e8520301fcfcfcf3cd4d26bccf881",
+  "title_sha256": "5cf33e76686357c53d00a8de924a8f50eb4d4313c66562c8877679b3115a706c",
+  "label": false
+ },
+ {
+  "news_item_id": "7ac9e83df2d6d2f4ede0f63cf13d4e3c",
+  "title_sha256": "932a7c56a7c2b5a5c01c05c686d37464e67507e04fff616c8f3829befec4f0f6",
+  "label": true
+ },
+ {
+  "news_item_id": "7c9c6dfc8d97305f73571f63a36033fe",
+  "title_sha256": "e8b2eaeb2c72ab7d77942f433708673c08302b66bd4713e9318f97409df65567",
+  "label": false
+ },
+ {
+  "news_item_id": "7d31d94ce8fec055696eb117aa2cf34d",
+  "title_sha256": "7956009ff70b6fb252c8187eb1826512f073f3a9a87d420de57c631ba6119235",
+  "label": true
+ },
+ {
+  "news_item_id": "80abc691455c460f6679771dc1921c11",
+  "title_sha256": "7ad51e924ca672e1abb4f8d698e40ff7cf3dc043c549fe5f70ada0e5852993e0",
+  "label": true
+ },
+ {
+  "news_item_id": "847a199f1d62fa36c537b3db516e15a0",
+  "title_sha256": "7575ec789b170e2adf34ce59399d3ed06e14e12f2064b22018a4b700995d6ea5",
+  "label": false
+ },
+ {
+  "news_item_id": "87a7fa953afd7d2a511f656d915fe5ad",
+  "title_sha256": "4aa1f8d7b67d6133417531588c2c7fb9ced99b7ded56412073324875e2242fb3",
+  "label": false
+ },
+ {
+  "news_item_id": "8e881b1c685ce7bbd715bb4e43f5660f",
+  "title_sha256": "dbc778931ec83f9918b1f9178326732e6289a2eadcf94897913f33e1693f1e08",
+  "label": false
+ },
+ {
+  "news_item_id": "945954ecbeee03e0b3ace980b6b4cae6",
+  "title_sha256": "617af13ad89be111a084f3a2b71c7d5cf078f9f4e0710af149bcb9b4132d5b01",
+  "label": false
+ },
+ {
+  "news_item_id": "94ba8b81919c0515b0c5c0bd4d82e4ce",
+  "title_sha256": "82958c2a881cf27c7350f8f1e9b3f18665ec4f5dc90cc425fbcf7a7fc37ee3c1",
+  "label": true
+ },
+ {
+  "news_item_id": "980f5ec4b9cbd0b8ceb0abdfa795486c",
+  "title_sha256": "213fd24035d72f7e29e0f3239959605dbec993257177c1cc35997d56fe53350c",
+  "label": false
+ },
+ {
+  "news_item_id": "9889930b2cfb0f43ad37df411fd2a9db",
+  "title_sha256": "81b714a338d14cfada4ce1f4a1a53673ed58a60784914696e4ad9516c8992a8b",
+  "label": false
+ },
+ {
+  "news_item_id": "9b5db0232e06bd2d06dba520d8258c75",
+  "title_sha256": "ef20f040e6ba5ac8a71559fdde62203825b03f68ddb5848b21320e5329843c06",
+  "label": false
+ },
+ {
+  "news_item_id": "a081c51ba79e0988ae869df804d35240",
+  "title_sha256": "4939ecdd56100506350503563994fb7bd66a003bc67591de62b7e1a9ca1d105f",
+  "label": false
+ },
+ {
+  "news_item_id": "a5ba82f74d6ad29947fbb5c9cf24aba5",
+  "title_sha256": "c95bc76924ef5e8004297cb2dac1c80268117632bde5078202350de16c395d39",
+  "label": true
+ },
+ {
+  "news_item_id": "b20134891d01630082757688d7f1dfe8",
+  "title_sha256": "ce06830c1db5680bb0cdb2d46014c97eaf21156a671dc2510c198435ad815cde",
+  "label": true
+ },
+ {
+  "news_item_id": "b6543c91b7d2ef2765865e60cf4676ce",
+  "title_sha256": "fabbc22db298407c144754b9a54b53b176ca22193dd82db41844e8a86c7a6a8d",
+  "label": true
+ },
+ {
+  "news_item_id": "b7c4292804150a3a1709eaded4b1611f",
+  "title_sha256": "db426462c14bce564f6df17f98982fbc56ed578bff3e691b9c3ef61c5328b90b",
+  "label": true
+ },
+ {
+  "news_item_id": "bb683918a8afebb6d47fd4e7dd04040b",
+  "title_sha256": "66592f4b840bfe1867c8d30d84742522c013302ccb52ffb6d20ae2ae77c45c0d",
+  "label": true
+ },
+ {
+  "news_item_id": "c8c864e6f52f1e10369149cc6abfc0aa",
+  "title_sha256": "4629104546816f87872bd1e52f1b0febe5f18b5a3aca82cfbd73bf6d77736e2c",
+  "label": false
+ },
+ {
+  "news_item_id": "cc9b5265042ccbdc3040efca27e8e213",
+  "title_sha256": "1d131e193a65f95e35ecaa68f02129a996df01a139e383ebd4150ecba361342e",
+  "label": false
+ },
+ {
+  "news_item_id": "ce7820da80cb851d17d3fef04c586362",
+  "title_sha256": "1de3a8a85604a6bb076ae6bc37aff0b7f6ae028c2f708d353a037a5fb64fa291",
+  "label": false
+ },
+ {
+  "news_item_id": "cecea09c40de8615c82af6a3d5a604ca",
+  "title_sha256": "b7b224ea980c0d6f1bc6685689a6a309679d842f9f2b5314d3b38a4f5e9d951b",
+  "label": true
+ },
+ {
+  "news_item_id": "cfc4bedf24716ff6b31e782679997406",
+  "title_sha256": "272e78c9c811d2a62234a6a0927b026a1973fd04be23333d6a92a53168dcec7d",
+  "label": true
+ },
+ {
+  "news_item_id": "d2903385ab4cc4a6bd89f77a1bfc7834",
+  "title_sha256": "b2993bcc695c04641d1dbd4d7b3f64c2b30ffce1867ace55ec1d0168f6159d64",
+  "label": false
+ },
+ {
+  "news_item_id": "d33166fd5db854be7c5d94d768e367b8",
+  "title_sha256": "1f6934a44c71e7c3d3c389d48d1f0c4e1ad82f0ff8c9f53f3c5068c1d4e479c6",
+  "label": false
+ },
+ {
+  "news_item_id": "d88b27d147e84bfc3c136e8fa8b9d692",
+  "title_sha256": "72cb54bcba7a147984e386106a0615cb555d280d15b9c93e08b1c3215a525ca1",
+  "label": false
+ },
+ {
+  "news_item_id": "da319a5d8add54098f8b1a334a2a30de",
+  "title_sha256": "3f8fef8a2de6558d2c50c49b2a4dec04b7388c9b3eb401b50362ea7215a348d0",
+  "label": false
+ },
+ {
+  "news_item_id": "dadc5450f46b364d4f3e0b24feb5e778",
+  "title_sha256": "0cc996ed3684b26a5e275b39fe9f6e5450bba425205b72228cb16a4b277ef124",
+  "label": true
+ },
+ {
+  "news_item_id": "dfc8a4ef888ef60d733ef0bcab00f918",
+  "title_sha256": "c8476dd2ab470a49b858e85b30b1b41bceb54fe5628e330c1da267170e5750f3",
+  "label": false
+ },
+ {
+  "news_item_id": "e05b076000038b0c27b79368fb3f414d",
+  "title_sha256": "d8fd07210a7cb4c511be322cc4b9949d276a4f65be608a68f7deff91a25bc5e9",
+  "label": false
+ },
+ {
+  "news_item_id": "e1c47d31f457f6d7a353edd5a05934fd",
+  "title_sha256": "18d1fae96e1f9c90ff913711c9410fd72416861fceed0c76cc8810f87fd2732d",
+  "label": true
+ },
+ {
+  "news_item_id": "e47a88b3ecd2a61a6736ad0a56041e9b",
+  "title_sha256": "31724489fe16e26f0e293916b5c34a4cc3174f26264a8c411c8598bd36e4b484",
+  "label": true
+ },
+ {
+  "news_item_id": "e49806bc83e6d02742b0661c30b70c3e",
+  "title_sha256": "f2c341d6107b0fba1d5842f3d6e04f16c42325ba84738460b193d37fd7860398",
+  "label": false
+ },
+ {
+  "news_item_id": "e512ae8bc0781539e7a59f13f8c70c37",
+  "title_sha256": "931ce8e2a4e589170640055da3cdb1b3bcacadf40ebe4ce175e60d77520e52fc",
+  "label": true
+ },
+ {
+  "news_item_id": "f2cebb452be021dbde0cd9967464e0be",
+  "title_sha256": "2761527047e06392623ff545966c0c28c2677c10559ef59c9857462869239827",
+  "label": false
+ },
+ {
+  "news_item_id": "f3d814478aaf13b7af307c18904b29cf",
+  "title_sha256": "4dd0c877e95af09c7aba93173fcf405333544336e9ff28f490f7b791aa81b539",
+  "label": true
+ },
+ {
+  "news_item_id": "fadf991f1d28ae1addea5ae2e98443a1",
+  "title_sha256": "b8e3d485409ca96c77926108fde43b8b927ab831f953e96077ab66a2d2495f05",
+  "label": false
+ },
+ {
+  "news_item_id": "fdf4d6b644c593de1f01d5bd87e08ba8",
+  "title_sha256": "f2165d7fe092906757cf434cd7277e88b84ec7dbdbee6716b0f99175ba02b335",
+  "label": true
+ }
+]

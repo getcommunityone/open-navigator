@@ -85,6 +85,17 @@ This step never stops the crawl. Whatever it does, go on to step 3.
 
 Report the files read and the stories kept.
 
+Then let Jev read the new headlines (#1803). This is a paid call, about 2 cents for a day's stories; the owner
+approved a ceiling of $1.00 a night for the news steps on December 4, 2026, and this command stops itself at 25 cents:
+
+```bash
+.venv/bin/python -m llm.typesafe.screen_news_headlines --max-usd 0.25
+```
+
+Each story is read once. Never add `--apply-new-wording` or `--yes` here: applying a reworded question to old
+stories is the owner's decision. If it fails or stops at the cap, report the line it printed and go on. Report the
+number screened and the cost.
+
 ## 3. YouTube crawl and analysis
 
 ```bash

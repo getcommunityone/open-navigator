@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: stg_jev__news_headline_screen
+    description: >
+      Jev's answer to one question about a news headline (#1803), one row per news_item_id: does the headline
+      report a local government body considering, voting on or holding a meeting about something? A probability
+      and the yes/no at 0.5. Jev read the headline and the outlet's name only. Empty when the screen has not run.
+    columns:
+      - name: news_item_id
+        description: "bronze_news_item.news_item_id. Primary key."
+        tests: [unique, not_null]
+      - name: question_version
+        description: "Hash of the question's wording when the answer was given."
+        tests: [not_null]
+      - name: model
+        description: "The Jev model that answered."
+      - name: is_local_government_action_p
+        description: "Jev's probability, 0 to 1."
+        tests: [not_null]
+      - name: is_local_government_action
+        description: "is_local_government_action_p >= 0.5."
+        tests: [not_null]
+      - name: screened_at
+        description: "When Jev answered."
