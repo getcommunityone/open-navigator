@@ -274,11 +274,12 @@ As of December 4, 2026.
 | On a phone a chart is painted once, in its final place; the screen a link names is in view from the first frame; no ResizeObserver notice in Safari's engine | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | [#1740](https://github.com/getcommunityone/open-navigator/pull/1740), [#1758](https://github.com/getcommunityone/open-navigator/pull/1758) |
 | On a phone the home map comes first, and a state too small to tap has a button | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | [#1762](https://github.com/getcommunityone/open-navigator/pull/1762) |
 | On a phone the Over time map is as tall as the room allows, and a site's mark is at least 6px wide | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | [#1765](https://github.com/getcommunityone/open-navigator/pull/1765) |
+| On a phone a story's page does not draw the header's row of topic chips: 53px more for every screen | [#1764](https://github.com/getcommunityone/open-navigator/issues/1764) | [#1766](https://github.com/getcommunityone/open-navigator/pull/1766) |
 
 ### Left, in order
 
-1. **Phones** ([#1359](https://github.com/getcommunityone/open-navigator/issues/1359), [#1763](https://github.com/getcommunityone/open-navigator/issues/1763)): the 13 screens that still run under the bar at 360 x 740 or 412 x 915 (there were 20; most of
-   what is left is a block sized to fill the screen with "More on this screen" under it); the home card's reading order on a phone.
+1. **Phones** ([#1359](https://github.com/getcommunityone/open-navigator/issues/1359), [#1763](https://github.com/getcommunityone/open-navigator/issues/1763)): the 13 screens that still run under the bar at 360 x 740 or 412 x 915 (there were 20); the home
+   card's reading order on a phone.
    The home map first, the Over time map and the header's row of topic chips are built (see "Built").
 2. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
    printed once; fetch the screen in view and the next, with one notice for a failed load; on a wide screen, build each
