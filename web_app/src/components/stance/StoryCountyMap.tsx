@@ -157,6 +157,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   // A click or Enter on a county pins its card (#1706) where the page has no drill of its own: leaving the map or Escape then
   // returns to the pinned county, and only another pick or Escape changes it.
+  // The card is an overlay inside the map only on a story screen that doesn't drill: no text-column slot and no click to
+  // drill (#1706). A page that drills, or that gives the card a slot, keeps the card where it was.
+  const overlay = chrome && !cardSlot && !onDrill
   const pinned = useRef<string | null>(null)
   // The pinned county again as state, so the card's wrapper can say it is pinned (a ref alone doesn't re-render).
   const [pinnedId, setPinnedId] = useState<string | null>(null)
@@ -256,6 +259,20 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const withMeetings = westToEast(grid.dots, (i) => ((placed.counts.get(grid.dots[i]!.id) ?? 0) > 0 ? grid.dots[i]!.id : null))
     return withMeetings.length ? withMeetings : westToEast(grid.dots, (i) => grid.dots[i]!.id)
   }, [grid, placed])
+  // A pin belongs to the state and the data it was made in (review of #1712): another state, or data without the pinned
+  // county, clears it, so no card and no dimmed map is left behind.
+  useEffect(() => {
+    pinned.current = null
+    setPinnedId(null)
+    setHover(null)
+  }, [stateCode])
+  useEffect(() => {
+    if (pinned.current && placed && !placed.byCounty.has(pinned.current)) {
+      pinned.current = null
+      setPinnedId(null)
+      setHover(null)
+    }
+  }, [placed])
   const touch = isTouchOnly()
   const keyNav = useMapKeyboard<string>({
     keys: order,
@@ -265,7 +282,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // Enter drills like a click (#1307), when the page drills.
     onActivate: !onDrill
       ? (id) => {
-          if (!touch) pin(id)
+          if (!touch && overlay) pin(id)
           setHover(id)
         }
       : (id) => {
@@ -358,7 +375,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
   const clickCounty = (id: string) => {
     if (!onDrill) {
-      if (!touch) pin(id)
+      if (!touch && overlay) pin(id)
       return setHover(id)
     }
     const t = countyTown(id)
@@ -408,7 +425,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   ) : null
   // On a story screen (no text-column slot) the card is drawn inside the map's own box, in the corner away from the county, so
   // it is in view whenever the map is (#1706). It is out of the flow, so nothing shifts.
-  const overlay = chrome && !cardSlot
   const hoverDots = hover ? grid.dots.filter((d) => d.id === hover) : []
   const hoverDot = hoverDots.length
     ? { x: hoverDots.reduce((t, d) => t + d.x, 0) / hoverDots.length, y: hoverDots.reduce((t, d) => t + d.y, 0) / hoverDots.length }
@@ -421,6 +437,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       data-v={overlay ? corner.v : undefined}
       // A hovered county's card is a preview that lets the pointer through; a pinned one takes clicks (QuoteCard.css).
       data-pinned={overlay && pinnedId != null && pinnedId === hover ? '' : undefined}
+      // StoryClose leaves Escape alone while focus is inside an active map; the overlay card is part of it.
+      data-map-keys={overlay ? '' : undefined}
+      data-map-active={overlay ? '' : undefined}
       onMouseEnter={keepCard}
       onMouseLeave={leaveMap}
     >
@@ -542,14 +561,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       onMouseLeave={leaveMap}
       onMouseEnter={keepCard}
       onKeyDownCapture={(e) => {
-        // Escape unpins and hides the card, and stops there: the state change lands before the map's own key handler and the
-        // story's Escape (close the story, #1234) would run, so without this the same key press would also close the story.
-        if (e.key === 'Escape' && pinned.current) {
-          e.preventDefault()
-          e.stopPropagation()
-          pin(null)
-          setHover(null)
-        }
+        // Escape unpins here; the map's own key handler (useMapKeyboard) then hides the card, clears what it announced and
+        // stops the key. The story's Escape (StoryClose) has already stood aside: it runs first and sees the map is active.
+        if (e.key === 'Escape' && pinned.current) pin(null)
       }}
       {...keyNav.stageProps}
     >
