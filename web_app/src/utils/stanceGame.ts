@@ -185,7 +185,8 @@ export function findingMeetingMentions(
   const top = years[0]!
   const dated = years.reduce((a, y) => a + y.count, 0)
   const total = res?.counts?.passages ?? 0
-  const tail = total > items.length ? ` (${fmt(total)} passages on record ${where(place)})` : ''
+  // The loaded rows are the newest only: say so, with the served total beside them (#1705).
+  const tail = total > items.length ? ` (the newest ${fmt(items.length)} of ${fmt(total)} passages on record ${where(place)})` : ''
   return `The year ${top.key} has the most meeting passages about data centers ${where(place)}: ${fmt(top.count)} of the ${fmt(dated)} most recent${tail}.`
 }
 
@@ -321,6 +322,8 @@ export interface DotsSpec extends ChartBase {
   drawn: number
   /** Real whole-scope total across all groups, or null when the endpoint returns no count for this grouping. */
   grandTotal: number | null
+  /** The served total on record, when the endpoint gives one: larger than `drawn` when the list is capped (#1705). */
+  onRecord?: number | null
   /** How many records one dot stands for: 1 unless the chart is drawn from a count too large to draw one for one. */
   perDot: number
   /** What a dot is, in words, from `dotMeaning`. */
@@ -510,6 +513,15 @@ export function speakerCounts(res: DataCenterPositionsResponse | null | undefine
 
 const joinPlace = (name?: string | null, state?: string | null) => [name, state].filter(Boolean).join(', ') || null
 
+/**
+ * What a list of `loaded` records is, said honestly (#1705): "showing the newest 500 of 6,323 meeting passages" when the served
+ * total is larger, never the cap as the count on record. Null when the loaded rows are the whole record or the total is unknown.
+ */
+export function cappedLead(loaded: number, onRecord: number | null | undefined, noun: string): string | null {
+  if (onRecord == null || onRecord <= loaded) return null
+  return `showing the newest ${fmt(loaded)} of ${fmt(onRecord)} ${noun}`
+}
+
 function capNote(drawn: number, onRecord: number | null): string | null {
   if (onRecord != null && onRecord > drawn) return `Showing the most recent ${fmt(drawn)} of ${fmt(onRecord)}.`
   if (onRecord == null && drawn >= DOT_CAP) return `Showing the first ${fmt(DOT_CAP)} returned; there may be more.`
@@ -529,7 +541,7 @@ export function chartSpec(
     const { groups: g, grandTotal } = dotGroups(groups)
     const drawn = g.reduce((a, x) => a + x.shown, 0)
     if (drawn <= 0) return null
-    return { kind: 'dots', title, source, note: capNote(drawn, onRecord), unit, groups: g, drawn, grandTotal, perDot: 1, dotMeans: dotMeaning(1, [unit, `${unit}s`]) }
+    return { kind: 'dots', title, source, note: capNote(drawn, onRecord), onRecord, unit, groups: g, drawn, grandTotal, perDot: 1, dotMeans: dotMeaning(1, [unit, `${unit}s`]) }
   }
   if (view === 'meetings') {
     return countChart(MEETINGS_TITLE, 'Open Navigator, local meeting recordings and transcripts', ['meeting', 'meetings'], [

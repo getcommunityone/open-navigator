@@ -1,6 +1,6 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import type { ReactNode } from 'react'
-import type { DotsSpec } from '../../utils/stanceGame'
+import { cappedLead, type DotsSpec } from '../../utils/stanceGame'
 import { groupColors } from '../../utils/groupColor'
 import { countsSentence, specDisplay, topCategories, type CategoryCount } from '../../utils/displayFit'
 import BoxWaffleChart from './BoxWaffleChart'
@@ -96,7 +96,11 @@ export default function FitDisplay({ spec, scopeLabel, units, barsExtra }: Props
   const { display, rows, items } = specDisplay(spec)
   const where = whereIn(scopeLabel)
   // Without a whole-scope total the list may be capped (the source note says so): never state it as the total.
-  const lead = `${spec.grandTotal == null ? 'At least ' : ''}${fmt(items)} ${plural(spec.unit, items)} on record ${where}`
+  // A capped list names itself: "Showing the newest 500 of 6,323 meeting passages", never the cap as the count (#1705).
+  const capped = cappedLead(items, spec.onRecord, `${spec.unit}s`)
+  const lead = capped
+    ? `${capped.charAt(0).toUpperCase()}${capped.slice(1)} ${where}`
+    : `${spec.grandTotal == null ? 'At least ' : ''}${fmt(items)} ${plural(spec.unit, items)} on record ${where}`
   const live = rows.filter((r) => r.count > 0)
   const records = !spec.countsOnly && spec.groups.some((g) => g.dots.length > 0)
   switch (display.kind) {

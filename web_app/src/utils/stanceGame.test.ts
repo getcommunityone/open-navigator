@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GroupResult } from '../api/stance'
 import {
+  cappedLead,
   COUNT_DOT_CAP,
   chartSpec,
   countDots,
@@ -139,7 +140,7 @@ describe('findings', () => {
       items: [{ meeting_date: '2025-03-01' }, { meeting_date: '2025-04-01' }, { meeting_date: '2024-01-01' }, { meeting_date: null }],
     } as never
     expect(findingMeetingMentions(res)).toBe(
-      'The year 2025 has the most meeting passages about data centers nationally: 2 of the 3 most recent (40 passages on record nationally).',
+      'The year 2025 has the most meeting passages about data centers nationally: 2 of the 3 most recent (the newest 4 of 40 passages on record nationally).',
     )
     expect(findingMeetingMentions({ counts: { passages: 0 }, items: [] } as never)).toBeNull()
   })
@@ -401,5 +402,13 @@ describe('decisions chart (#933)', () => {
     // no headline: a neutral title, never an invented one
     expect(by.uncontested![1]!.title).toBe('Decision on a data center item')
     expect(by.uncontested![1]!.url).toBeNull()
+  })
+})
+
+describe('a capped list is not the count on record (#1705)', () => {
+  it('reads "showing the newest N of M" when the loaded rows are fewer than the total, else nothing', () => {
+    expect(cappedLead(500, 6323, 'meeting passages')).toBe('showing the newest 500 of 6,323 meeting passages')
+    expect(cappedLead(500, 500, 'meeting passages')).toBeNull()
+    expect(cappedLead(500, null, 'meeting passages')).toBeNull()
   })
 })

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
 import { captionSubhead, captionText, pickCaption, type Caption } from './storyCaption'
-import { STANCE_MIN_DECISIONS, STANCE_MIN_POSITION_MEETINGS, STANCE_MIN_SPEAKERS, disagreementLine, disagreementParts, evidenceFacts, namedSides, namedSidesClause, officialPositionsLine, publicPositionsLine, recordedEvidence, stanceSide, voteSide } from './stanceEvidence'
+import { STANCE_MIN_DECISIONS, STANCE_MIN_POSITION_MEETINGS, STANCE_MIN_SPEAKERS, disagreementLine, disagreementParts, evidenceFacts, namedSides, namedSidesClause, officialPositionsLine, publicPositionsLine, recordedEvidence, stanceSide, voteClause, voteSide } from './stanceEvidence'
 
 // Test stand-ins shaped like the caption-facts response (#1289). The Alabama fixture mirrors what the live API returned
 // for /stories/data-centers?state=AL on 2026-11-27, the page the owner reported.
@@ -126,7 +126,7 @@ describe('stance headline agrees with the recorded votes (#1289)', () => {
     const f = national()
     const c = pickCaption('data-centers', f, nat)
     expect(title(c)).toBe('America is divided on data centers.')
-    expect(c.basis).toMatch(/Recorded votes: 79 for and 10 against, in 12 decisions\./)
+    expect(c.basis).toMatch(/Votes cast: 79 for and 10 against, in 12 decisions\./)
     expectAgreesWithVotes(c, f)
   })
 
@@ -242,7 +242,10 @@ describe('#1330: every recorded position counts, public and official, and disagr
   it('the positions lines name who: the public and officials, no zero side', () => {
     const e = recordedEvidence(alAll())
     expect(publicPositionsLine(e)).toBe('Public: 6 against · 2 both sides spoke (8 meetings)')
-    expect(officialPositionsLine(e)).toBe('Officials: 7 against · 8 for · 13 divided (28 meetings); recorded votes: 1 decision for, 0 against')
+    // No zero is stated (owner rule): a side with no decisions is left out.
+    expect(officialPositionsLine(e)).toBe('Officials: 7 against · 8 for · 13 divided (28 meetings); decisions: 1 went for')
+    expect(officialPositionsLine({ ...e, decisionsFor: 7, decisionsAgainst: 5 })).toMatch(/; decisions: 7 went for, 5 against$/)
+    expect(officialPositionsLine({ ...e, decisionsFor: 0, decisionsAgainst: 2 })).toMatch(/; decisions: 2 went against$/)
   })
   it('below the minimum, the facts count the meetings with a position too', () => {
     const c = pickCaption('data-centers', alAll({ position_meetings: 3 }), al)
@@ -271,5 +274,16 @@ describe('#1330: the disagreement count is its own part, and singular reads righ
       count: '1',
       after: ' of 1 meeting where both took a side.',
     })
+  })
+})
+
+describe('one unit per vote phrase (#1705)', () => {
+  it('ballots say votes cast, decisions say went for, and neither says "recorded votes" alone', () => {
+    const e = { decisions: 12, votesFor: 79, votesAgainst: 10, decisionsFor: 7, decisionsAgainst: 5, officialDivided: null } as never
+    expect(voteClause(e)).toBe('Votes cast: 79 for and 10 against, in 12 decisions.')
+    const line = officialPositionsLine(e)!
+    expect(line).toContain('decisions: 7 went for, 5 against')
+    expect(line).not.toMatch(/recorded votes:/i)
+    expect(voteClause(e)).not.toMatch(/recorded votes:/i)
   })
 })

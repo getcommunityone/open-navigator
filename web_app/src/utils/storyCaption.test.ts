@@ -334,3 +334,16 @@ describe('no "AI reading" in caption copy (#1222, owner 2026-11-26)', () => {
     }
   })
 })
+
+describe('the basis tells "read" from "where it came up" (#1705)', () => {
+  const read = { public_against_meetings: 283, public_for_meetings: 20, public_split_meetings: 30, public_silent_meetings: 1495, lean_meetings: 1828 }
+  it('says both counts when they differ', () => {
+    const c = pickCaption('data-centers', facts({ ...read, meetings: 1859 }), nat)
+    expect(c.basis).toContain('Of 1,828 meetings read so far (of 1,859 where it came up) nationwide, the public spoke')
+  })
+  it('keeps the sentence as it is when the two are equal', () => {
+    const c = pickCaption('data-centers', facts({ ...read, meetings: 1828 }), nat)
+    expect(c.basis).toContain('Of 1,828 meetings read nationwide, the public spoke')
+    expect(c.basis).not.toContain('where it came up')
+  })
+})

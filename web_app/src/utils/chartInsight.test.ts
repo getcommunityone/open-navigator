@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pickInsight, type InsightInput } from './chartInsight'
+import { mapMeetingTotals, pickInsight, type InsightInput } from './chartInsight'
 
 // Test-only fixtures: nothing here is served by the app.
 const base: InsightInput = { subject: 'short-term rentals', place: 'Florida', totalMeetings: 47, topPlaces: ['Orange', 'Hillsborough'] }
@@ -60,5 +60,16 @@ describe('pickInsight', () => {
   it('keeps titles near 90 characters', () => {
     const r = pickInsight({ ...base, subject: 'water fluoridation programs', place: 'the United States', lean: { unit: 'speakers', against: 30, for: 2, other: 0 }, concern: { label: 'health effects of the additive', count: 20, of: 30, basis: 'opposing' } })
     expect(r.title.length).toBeLessThanOrEqual(90)
+  })
+})
+
+describe('mapMeetingTotals (#1705)', () => {
+  it('states the full count and the unplaced difference only when above 0', () => {
+    expect(mapMeetingTotals(1831, 1859)).toEqual({ total: 1859, unplaced: 28 })
+    // Review of #1716: with no state rows at all, nothing can be called unplaced.
+    expect(mapMeetingTotals(0, 1859)).toEqual({ total: 1859, unplaced: 0 })
+    expect(mapMeetingTotals(1859, 1859)).toEqual({ total: 1859, unplaced: 0 })
+    expect(mapMeetingTotals(1831, null)).toEqual({ total: 1831, unplaced: 0 })
+    expect(mapMeetingTotals(1831, 1000)).toEqual({ total: 1831, unplaced: 0 })
   })
 })

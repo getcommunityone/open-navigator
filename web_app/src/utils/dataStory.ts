@@ -305,11 +305,21 @@ export interface StoryStat {
 }
 
 /**
- * Real whole-scope counts from the endpoints' own totals. A count that is missing, zero or not loaded is left out. Under a city
+ * Real whole-scope counts from the endpoints' own totals. A count that is zero or missing is left out. Until the meetings
+ * response (the lead) has loaded there is no row at all, so a later count never stands in as the lead. Under a city
  * scope a count the source cannot narrow to a city (sites) keeps its own, wider scope in its label ("data center sites in
  * Alabama") instead of passing for a city figure; `statsScopeNote` says so under the row.
  */
-export function storyStats(data: StoryData, scope: StoryScope = { stateName: null, city: null }): StoryStat[] {
+export function storyStats(data: StoryData, scope: StoryScope = { stateName: null, city: null }, status?: StoryStatus): StoryStat[] {
+  // The lead count's own data has not loaded: no row yet. Without this the next count (agendas) briefly leads (#1705);
+  // a count that loaded as zero still drops out. When the lead's request has failed there is nothing to wait for, so the
+  // counts that did load are shown.
+  if (data['meeting-mentions'] == null && status?.['meeting-mentions'] !== 'error') return []
+  return countedStats(data, scope)
+}
+
+/** The counts that are above zero, with no wait for the lead: the opener's text reads from what is there. */
+function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
   const mentions = data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const agendas = data['agenda-items'] as DataCenterAgendaItemsResponse | null | undefined
   const sites = data.sites as DataCenterSitesResponse | null | undefined
@@ -487,7 +497,7 @@ function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): Scr
   const t = res.totals
   const place = placeFor('positions', scope)
   const tallies = t.decisions_with_tally ?? 0
-  // No zero clause in a title (#1134): "Recorded votes: 5 for, in 1 decision.", never "and 0 against".
+  // No zero clause in a title (#1134): "Votes cast: 5 for, in 1 decision.", never "and 0 against".
   const voteSides =
     tallies > 0 && t.votes_for != null && t.votes_against != null
       ? countClauses([
@@ -495,7 +505,7 @@ function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): Scr
           { n: t.votes_against, text: (n) => `${fmt(n)} against` },
         ])
       : ''
-  const votes = voteSides ? `Recorded votes: ${voteSides}, in ${plural(tallies, 'decision')}.` : null
+  const votes = voteSides ? `Votes cast: ${voteSides}, in ${plural(tallies, 'decision')}.` : null
   if (!c) {
     if (!votes) {
       return noData(scope)
@@ -774,7 +784,9 @@ export function overviewLean(res: DataCenterPositionsResponse | null | undefined
   const votes = tallies > 0 && vf !== va ? (vf > va ? 'for' : 'against') : null
   const lean = c.against / c.total >= OVERVIEW_LEAN_SHARE ? 'against' : c.for / c.total >= OVERVIEW_LEAN_SHARE ? 'for' : null
   if (lean && votes && lean !== votes) {
-    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while recorded votes went ${fmt(vf)} for and ${fmt(va)} against.`
+    // Ballots, so "votes cast" (#1705); a side with none is left out (no zero is stated).
+    const cast = [vf > 0 ? `${fmt(vf)} for` : '', va > 0 ? `${fmt(va)} against` : ''].filter(Boolean).join(' and ')
+    return `${place} was divided: ${fmt(c[lean])} of ${plural(c.total, 'speaker')} spoke ${lean} data centers, while the votes cast were ${cast}.`
   }
   if (c.against / c.total >= OVERVIEW_LEAN_SHARE) {
     return `${place} pushed back: ${fmt(c.against)} of ${plural(c.total, 'speaker')} spoke against data centers.`
@@ -800,7 +812,7 @@ export function distinctHeadline(title: string | null | undefined, ...candidates
 }
 
 function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaption | null): ScreenText {
-  const stats = storyStats(data)
+  const stats = countedStats(data, { stateName: null, city: null })
   const place = scope.stateName ? storyScopeLabel(scope) : null
   const byKey = new Map(stats.map((s) => [s.key, s.value]))
   const context = 'First, where are they?'

@@ -160,3 +160,13 @@ export function pickInsight(input: InsightInput): Insight {
   }
   return { kind: 'none', title: `${cap(input.subject)} meetings · ${input.place}`, support: null }
 }
+
+/**
+ * The meetings a by-state map states (#1705): the full count the headline gives when it is known, else the sum of the states
+ * drawn; and how many of them no state holds (the difference of the two served numbers, only when above 0).
+ */
+export function mapMeetingTotals(placed: number, full?: number | null): { total: number; unplaced: number } {
+  const total = full != null && full > placed ? full : placed
+  // With no state rows at all (not loaded, or none served) nothing can be called unplaced.
+  return { total, unplaced: placed > 0 ? total - placed : 0 }
+}

@@ -9,7 +9,7 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { excerptAroundMark } from '../../lib/highlight'
-import { pickInsight } from '../../utils/chartInsight'
+import { mapMeetingTotals, pickInsight } from '../../utils/chartInsight'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import QuoteCard, { type RelatedBillView } from './QuoteCard'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
@@ -58,6 +58,8 @@ export interface StateCount {
 interface Props {
   /** Real meetings per state across the whole country (meeting-mentions `counts.by_state`, never narrowed by scope). */
   byState: StateCount[] | null | undefined
+  /** The scope's full meeting count (meeting-mentions `counts.meetings`), which includes meetings no state holds. */
+  totalMeetings?: number | null
   /**
    * Speakers' recorded sides by state (positions `by_state`, #1554), the same split the home map draws: a state with speakers
    * on record is banded by its real counts, the others are grey by meetings. Omitted → the teal meeting ramp only.
@@ -87,7 +89,7 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * passage in a card at the map's bottom-left, the recording playing muted at the quoted moment (#1277); on a phone there is
  * no card, and a tap narrows the story at once.
  */
-export default function StoryDotMap({ byState, stance, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
+export default function StoryDotMap({ byState, totalMeetings, stance, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
   const [hover, setHover] = useState<string | null>(null)
   const [hoverDot, setHoverDot] = useState<number | null>(null)
   const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
@@ -226,7 +228,8 @@ export default function StoryDotMap({ byState, stance, scopeStateCode, scopeCity
     .sort((a, b) => a.name.localeCompare(b.name))
 
   // Title and key (#1409): the most impactful finding the real counts support, the description as caption.
-  const total = listed.reduce((a, r) => a + Math.max(0, r.meetings), 0)
+  const placedTotal = listed.reduce((a, r) => a + Math.max(0, r.meetings), 0)
+  const { total, unplaced } = mapMeetingTotals(placedTotal, totalMeetings)
   const withMtgs = listed.filter((r) => r.meetings > 0)
   const insight = pickInsight({
     subject: 'data centers',
@@ -235,7 +238,7 @@ export default function StoryDotMap({ byState, stance, scopeStateCode, scopeCity
     topPlaces: withMtgs.slice(0, 2).map((r) => stateNameOf(r.state_code)),
   })
   const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
-  const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}`
+  const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
   const legend: LegendItem[] = [
     ...(banded ? stanceMapKey.stances() : []),
     max > 0

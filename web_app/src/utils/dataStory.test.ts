@@ -254,7 +254,7 @@ describe('who spoke up', () => {
     expect(f.every((x) => x.reason == null)).toBe(true)
     const t = screenText(voices, full, ready, al)
     expect(t.headline).toBe('Of 26 people who spoke on a data center item at local meetings in Alabama, 14 spoke against it and 6 for.')
-    expect(t.context).toBe('4 asked a question and 2 took no side. Recorded votes: 9 for and 3 against, in 2 decisions.')
+    expect(t.context).toBe('4 asked a question and 2 took no side. Votes cast: 9 for and 3 against, in 2 decisions.')
   })
   it('a vote with no recorded tally is not recorded, never zero', () => {
     const res = positions({ decisions_with_tally: 0, votes_for: null, votes_against: null })
@@ -354,6 +354,13 @@ describe('stats and links', () => {
     expect(onlySites.headline).toBe('No meeting records are available for this place.')
     expect(onlySites.headline).not.toMatch(/\d/)
     expect(storyStats({})).toEqual([])
+    // #1705: the lead's request failed, so there is nothing to wait for: the counts that did load are shown.
+    const noLead = { ...full, 'meeting-mentions': undefined }
+    expect(storyStats(noLead)).toEqual([])
+    expect(storyStats(noLead, undefined, { 'meeting-mentions': 'loading' })).toEqual([])
+    const afterFailure = storyStats(noLead, undefined, { 'meeting-mentions': 'error' })
+    expect(afterFailure.length).toBeGreaterThan(0)
+    expect(afterFailure.map((x) => x.key)).not.toContain('meetings')
   })
   it('keeps a state-level count honest under a city scope', () => {
     const state = storyStats(full, al)
@@ -409,7 +416,7 @@ describe('overview headline at a place (#1115)', () => {
   })
   it('a lean opposite the recorded votes is stated as divided, with both (#1289)', () => {
     expect(screenText(overview, withSpeakers(1, 11), ready, al).headline).toBe(
-      'Alabama was divided: 11 of 12 speakers spoke against data centers, while recorded votes went 9 for and 3 against.',
+      'Alabama was divided: 11 of 12 speakers spoke against data centers, while the votes cast were 9 for and 3 against.',
     )
   })
   it('says the place welcomed them when two thirds or more spoke for', () => {
@@ -480,7 +487,7 @@ describe('no zero clause in the Who spoke up title', () => {
   })
   it('votes with a zero side drop it', () => {
     const t = screenText(voices, { positions: positions({ decisions_with_tally: 1, votes_for: 5, votes_against: 0 }) } as StoryData, ready, tx)
-    expect(t.context).toContain('Recorded votes: 5 for, in 1 decision.')
+    expect(t.context).toContain('Votes cast: 5 for, in 1 decision.')
   })
 })
 
@@ -503,5 +510,21 @@ describe('#1290: speaker figures with caption comments', () => {
   })
   it('0 when meetings were reviewed and nobody spoke (no comments either)', () => {
     expect(positionFigures(res({}), al, 0)!.find((x) => x.key === 'for')!.value).toBe(0)
+  })
+})
+
+describe('the lead count waits for its own data (#1705)', () => {
+  it('shows no row while the meetings count has not loaded, so agendas never lead', () => {
+    const rest: StoryData = { ...full }
+    delete rest['meeting-mentions']
+    const k = storyStats(rest)
+    expect(k).toEqual([])
+    expect(k.some((s) => s.key === 'agendas')).toBe(false)
+  })
+  it('drops the lead when it loaded as zero', () => {
+    const zero = { ...full, 'meeting-mentions': { scope, counts: { passages: 0, meetings: 0, site_specific: 0 }, items: [] } as never }
+    const k = storyStats(zero)
+    expect(k.some((s) => s.key === 'meetings')).toBe(false)
+    expect(k[0]!.key).toBe('agendas')
   })
 })

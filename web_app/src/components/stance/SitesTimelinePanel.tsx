@@ -124,7 +124,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     return out
   }, [res])
   const today = Number.isFinite(current) ? current : null
-  const inYear = useMemo(() => sitesInYear(res?.sites ?? [], year, today), [res, year, today])
+  const inYear = useMemo(() => sitesInYear(res?.sites ?? [], year, today, restYear || null), [res, year, today, restYear])
   const atYear = useMemo(() => {
     const byId = new Map(inYear.map((s) => [s.site.data_center_site_id, s]))
     return placed.flatMap((p) => {

@@ -120,10 +120,15 @@ export function sitesTimelineBoxes(
     | null
     | undefined,
   place: string,
+  /** The sites by phase at the resting year (`restingCounts`), when loaded: the strip then follows the same rule as the
+   *  map and the year columns, and equals the Sites screen (#1705). Absent or empty: the served year row. */
+  counts?: Partial<Record<'operating' | 'under_construction' | 'planned' | 'cancelled' | 'no_longer_listed' | 'status_not_published', number>> | null,
 ): BoxesSpec | null {
   if (!years) return null
   const today = [...years].reverse().find((y) => !y.is_future) ?? years[years.length - 1]
-  const s = (k: 'operating' | 'under_construction' | 'planned' | 'cancelled' | 'no_longer_listed' | 'status_not_published') => (today ? (today[k] ?? 0) : 0)
+  type Key = 'operating' | 'under_construction' | 'planned' | 'cancelled' | 'no_longer_listed' | 'status_not_published'
+  const given = counts && Object.keys(counts).length > 0 ? counts : null
+  const s = (k: Key) => (given ? (given[k] ?? 0) : today ? (today[k] ?? 0) : 0)
   const rows = [
     { key: 'Operating', count: s('operating') },
     { key: 'Under construction', count: s('under_construction') },

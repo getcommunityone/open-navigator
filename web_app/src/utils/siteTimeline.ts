@@ -39,17 +39,58 @@ export function enterYear(site: TimelineSite, today?: number | null): number | n
   return site.appear_basis === 'none' && today != null && Number.isFinite(today) ? today : null
 }
 
-/** The site's phase in `year`, or null before it appears. `today` places the sites with no date at all. */
-export function phaseInYear(site: TimelineSite, year: number, today?: number | null): Phase | null {
+/** How far along a site is, for the three statuses that are steps on one path. */
+const PROGRESS: Partial<Record<Phase, number>> = { planned: 0, under_construction: 1, operating: 2 }
+const STEPS: Phase[] = ['planned', 'under_construction', 'operating']
+/** The served status when it is one this chart knows, else null (an unknown word is never used as a phase). */
+const knownStatus = (v: unknown): Phase | null => (typeof v === 'string' && (PHASES as string[]).includes(v) ? (v as Phase) : null)
+
+/**
+ * The site's phase in `year`, or null before it appears. `today` places the sites with no date at all.
+ *
+ * A registry site keeps its status today in every year. An Epoch site with dates moves by them (planned, under
+ * construction from its first report, operating from its operating year). With `resting` (the year the screen opens on,
+ * #1705) the served status sets the frame, so the counts equal the Sites screen and a site never steps backwards:
+ * - before the resting year it is never shown further along than its status today;
+ * - at the resting year it has its status today;
+ * - after it, it starts from its status today and moves on only at a dated step that is still ahead. A cancelled or
+ *   no-longer-listed site stays so.
+ * A site with no status, or one this chart doesn't know, follows its dates throughout.
+ */
+export function phaseInYear(site: TimelineSite, year: number, today?: number | null, resting?: number | null): Phase | null {
   const appear = enterYear(site, today)
   if (appear == null || year < appear) return null
+  const status = knownStatus(site.status)
   const first = num(site.first_report_year)
   const oper = num(site.operating_year)
-  if (site.source === 'epoch' && first != null) {
-    if (oper != null && year >= oper) return 'operating'
-    return year >= first ? 'under_construction' : 'planned'
+  if (!(site.source === 'epoch' && first != null)) return status ?? 'status_not_published'
+  const dated: Phase = oper != null && year >= oper ? 'operating' : year >= first ? 'under_construction' : 'planned'
+  if (resting == null || status == null) return dated
+  if (year === resting) return status
+  const now = PROGRESS[status]
+  if (year < resting) return now != null && PROGRESS[dated]! > now ? status : dated
+  if (now == null) return status === 'status_not_published' ? dated : status
+  let step = now
+  if (first > resting && year >= first) step = Math.max(step, 1)
+  if (oper != null && oper > resting && year >= oper) step = Math.max(step, 2)
+  return STEPS[step]!
+}
+
+/**
+ * Every site in the response by its phase at the resting year, zero counts left out (#1705): what the strip above the
+ * map boxes, by the same rule as the map and the year columns. A site not yet placed in a year counts by its status.
+ */
+export function restingCounts(res: SitesTimelineResponse | null | undefined): Partial<Record<Phase, number>> {
+  const out: Partial<Record<Phase, number>> = {}
+  if (!res?.sites?.length) return out
+  const rest = restYear(res)
+  const current = Number.parseInt(res.current_year ?? '', 10)
+  const today = Number.isFinite(current) ? current : null
+  for (const site of res.sites) {
+    const phase = phaseInYear(site, rest, today, rest) ?? knownStatus(site.status) ?? 'status_not_published'
+    out[phase] = (out[phase] ?? 0) + 1
   }
-  return (site.status as Phase | null | undefined) ?? 'status_not_published'
+  return out
 }
 
 export interface SiteInYear {
@@ -62,10 +103,10 @@ export interface SiteInYear {
 }
 
 /** The sites on record by `year`, with their phase then. */
-export function sitesInYear(sites: TimelineSite[], year: number, today?: number | null): SiteInYear[] {
+export function sitesInYear(sites: TimelineSite[], year: number, today?: number | null, resting?: number | null): SiteInYear[] {
   const out: SiteInYear[] = []
   for (const site of sites) {
-    const phase = phaseInYear(site, year, today)
+    const phase = phaseInYear(site, year, today, resting)
     if (phase) out.push({ site, phase, isNew: enterYear(site, today) === year, undated: isUndated(site) })
   }
   return out
@@ -118,11 +159,12 @@ export interface StripColumn {
 export function stripColumns(res: SitesTimelineResponse | null | undefined): StripColumn[] {
   const today = num(res?.current_year)
   const dated = (res?.sites ?? []).filter((s) => !isUndated(s))
+  const resting = restYear(res) || null
   return (res?.years ?? []).flatMap((y) => {
     const year = num(y.year)
     if (year == null) return []
     const byPhase = Object.fromEntries(PHASES.map((p) => [p, 0])) as Record<Phase, number>
-    for (const s of sitesInYear(dated, year, today)) byPhase[s.phase] += 1
+    for (const s of sitesInYear(dated, year, today, resting)) byPhase[s.phase] += 1
     return [{ year, dated: byPhase, undated: y.undated ?? 0, total: y.total ?? 0, isFuture: Boolean(y.is_future) }]
   })
 }
