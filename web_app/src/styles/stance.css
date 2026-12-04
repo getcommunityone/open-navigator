@@ -3885,3 +3885,50 @@ html.stance-snap .stance-intro {
   margin: 96px auto 0;
   padding: 0 24px;
 }
+
+/* #1708: the national figures a state's list falls back to sit apart, under their own heading. */
+.stance-title-across {
+  margin-top: 10px;
+}
+.stance-title-across-h {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+/* #1708 (desktop only): the map's colour key is read with the map. On a window about as tall as a laptop's, the key under
+   the map was below the fold, so a reader saw red, teal, plum and grey with no words. Beside this layout the key moves above
+   the map (flex order, no transforms), and the map is capped by the window's height so the key and the map both fit. The phone
+   layout (max-width 767px) and its fit are untouched. */
+@media (min-width: 768px) {
+  .stance-story .stance-map:not(.stance-map--county) > .chart-frame {
+    display: flex;
+    flex-direction: column;
+  }
+  /* The title row, its note and the caption stay first (-2); the key follows (-1); then the map. */
+  .stance-story .stance-map:not(.stance-map--county) > .chart-frame > .chart-frame-head,
+  .stance-story .stance-map:not(.stance-map--county) > .chart-frame > [data-chart-why],
+  .stance-story .stance-map:not(.stance-map--county) > .chart-frame > [data-chart-caption] {
+    order: -2;
+  }
+  .stance-story .stance-map:not(.stance-map--county) > .chart-frame > [data-chart-legend] {
+    order: -1;
+    margin: 0 0 6px;
+  }
+  /* A wide state: the key joins the title row's group (order 0, after the caption, before the map at 1). */
+  .stance-story .stance-map-layout[data-shape='wide'] > .stance-map-key {
+    order: 0;
+    margin: 0 0 6px;
+  }
+  /* The national map: capped by the window height, centred, same shape. 1.6 is the us-atlas frame's width over height. */
+  .stance-story .stance-map:not(.stance-map--county) .stance-map-stage {
+    width: 100%;
+    max-width: calc(max(280px, 100svh - 380px) * 1.6);
+    margin-inline: auto;
+  }
+  /* A wide state keeps the key above and the map below it: leave room for the key's line. */
+  .stance-story .stance-map-layout[data-shape='wide'] .stance-map-fit {
+    --map-chrome: 340px;
+  }
+}

@@ -29,6 +29,8 @@ export interface HeroPoint {
   icon: HeroPointIcon
   title: string
   line: string
+  /** True when the figure is the country's, used because the place has none of its own (#1708). */
+  national?: boolean
 }
 
 const num = (v: number | null | undefined): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0)
@@ -95,11 +97,17 @@ export function heroPoints(
   const pHand = place ? handCountLine(place.speakers, inPlace) : null
   const nHand = handCountLine(speakers, num(opts.speakerStates) > 0 ? ` in ${plural(num(opts.speakerStates), 'state')}` : '')
   let line1: string | null = null
+  let line1Nat = false
   if (pAgainst > 0) line1 = `${plural(pAgainst, 'meeting')}${inPlace} where the public mostly opposed data centers.`
   else if (pHand) line1 = pHand
-  else if (against > 0) line1 = nat(`${plural(against, 'meeting')}${states > 0 ? ` across ${plural(states, 'state')}` : ''} where the public mostly opposed data centers.`)
-  else if (nHand) line1 = nat(nHand)
-  if (line1) out.push({ icon: 'quote', title: 'Communities are saying no.', line: line1 })
+  else if (against > 0) {
+    line1 = nat(`${plural(against, 'meeting')}${states > 0 ? ` across ${plural(states, 'state')}` : ''} where the public mostly opposed data centers.`)
+    line1Nat = Boolean(place)
+  } else if (nHand) {
+    line1 = nat(nHand)
+    line1Nat = Boolean(place)
+  }
+  if (line1) out.push({ icon: 'quote', title: 'Communities are saying no.', line: line1, national: line1Nat || undefined })
 
   const pStopped = num(place?.lean?.stopped_meetings)
   const stopped = num(lean?.stopped_meetings)
@@ -111,6 +119,7 @@ export function heroPoints(
         pStopped > 0
           ? `${plural(pStopped, 'meeting')}${inPlace} tabled, denied or paused a data center.`
           : nat(`${plural(stopped, 'meeting')} tabled, denied or paused a data center.`),
+      national: (pStopped > 0 ? false : Boolean(place)) || undefined,
     })
   }
 
@@ -124,10 +133,24 @@ export function heroPoints(
         pDisagree > 0
           ? `Officials sided against the public in ${plural(pDisagree, 'meeting')}${inPlace}.`
           : nat(`Officials sided against the public ${meetingsAcross(disagree, num(lean?.disagreement_states))}.`),
+      national: (pDisagree > 0 ? false : Boolean(place)) || undefined,
     })
   }
 
   return out.map((p, i) => ({ ...p, n: i + 1 }))
+}
+
+/**
+ * A state's list holds only the state's numbers (#1708): a point that fell back to the country is set apart, under "Across the
+ * U.S.", with its "Nationally:" lead dropped (the heading says it). Each group is numbered from 1. At national scope no point
+ * is marked, so everything stays in `own`.
+ */
+export function splitHeroPoints(points: HeroPoint[]): { own: HeroPoint[]; across: HeroPoint[] } {
+  const renumber = (list: HeroPoint[]) => list.map((p, i) => ({ ...p, n: i + 1 }))
+  return {
+    own: renumber(points.filter((p) => !p.national)),
+    across: renumber(points.filter((p) => p.national).map((p) => ({ ...p, line: p.line.replace(/^Nationally: /, '') }))),
+  }
 }
 
 /**

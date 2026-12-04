@@ -94,6 +94,14 @@ Owner, 27 Nov 2026, on the Data Center Overview for Georgia: "it might be flashi
 - **Prefetch.** The county shapes are fetched on the first hover of the national maps, so a state's map is ready when it is picked.
 - **Measured.** Playwright with 1.5 s delays on the API and the map shapes, at 1440 and Pixel 7, on `/stories/data-centers?state=GA` and `/?state=GA`. Before, the Overview showed the comparison chart and counts for about 2 s before the map. After, it shows only the skeleton, then the map with its counts.
 
+### A state's view while it loads, and the key in view (#1708)
+
+- **Three states, one decision.** A place is *pending*, *has records* or *has none* (`placePhase` in `web_app/src/utils/placePhase.ts`). "No meeting records are available for this place." is said only for the third, once the meeting counts have loaded. While a place loads the Overview headline reads **Loading Texas…**, the map area is the skeleton for the state's shape, and the list of points is left out.
+- **The address and the page move together.** When `?state=` changes, the story keeps its last settled place until the new level is known (#1564). Until then the Overview shows the loading state for the asked place, never the previous place's headline, points or map under the new address. The story's title bar still names the previous place until the new one is known.
+- **A state's list holds only the state's numbers.** A point the state has no figure for falls back to the country's; it is set apart under the heading **Across the U.S.** (`splitHeroPoints`), without its "Nationally:" lead, and never inline in the state's own numbered list.
+- **The key is read with the map (desktop, 768px and wider).** The colour key moves above the national map and above a wide state's map, and the national map is capped by the window's height (`calc(100svh - 380px)`, 280px at least), so at 1694 x 766 and 1440 x 900 the key and the map are both on screen. A tall state keeps its key beside the map. Phones are unchanged.
+- **Checked by** `web_app/e2e/state-view.check.mjs` (run by hand against a running app).
+
 ### Which meeting a map card quotes (#1230)
 
 **Changed 26 Nov 2026 ([#1230](https://github.com/getcommunityone/open-navigator/issues/1230)).** The owner did not believe

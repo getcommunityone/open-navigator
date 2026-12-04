@@ -350,8 +350,12 @@ describe('stats and links', () => {
     expect(k.find((s) => s.key === 'sites')!.label).toContain('Epoch AI')
     expect(k.find((s) => s.key === 'projects')!.label).toContain('Epoch AI')
     // sites alone never lead the opener
-    const onlySites = screenText(DATA_CENTER_STORY.find((s) => s.id === 'overview')!, { sites: full.sites }, { sites: 'ready' }, al)
+    const onlySites = screenText(DATA_CENTER_STORY.find((s) => s.id === 'overview')!, { sites: full.sites }, { sites: 'ready', 'meeting-mentions': 'ready' }, al)
     expect(onlySites.headline).toBe('No meeting records are available for this place.')
+    // #1708: the same data while the meeting counts are still loading is a loading line, never the empty sentence.
+    const loadingPlace = screenText(DATA_CENTER_STORY.find((s) => s.id === 'overview')!, { sites: full.sites }, { sites: 'ready', 'meeting-mentions': 'loading' }, al)
+    expect(loadingPlace.headline).toBe('Loading Alabama…')
+    expect(loadingPlace.empty).toBe(false)
     expect(onlySites.headline).not.toMatch(/\d/)
     expect(storyStats({})).toEqual([])
     // #1705: the lead's request failed, so there is nothing to wait for: the counts that did load are shown.
