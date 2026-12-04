@@ -35,25 +35,11 @@ export function playLabel(startSeconds: number | null | undefined): string {
   return startSeconds != null && Number.isFinite(startSeconds) && startSeconds > 0 ? `Hear it at ${clockTime(startSeconds)}` : 'Play recording'
 }
 
-/** Up to two initials from the name as the record gives it ("Rob D." → "RD"); null with no letters. Never a photo (#1108). */
-export function initialsOf(name: string | null | undefined): string | null {
-  const words = (name ?? '').split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, '')).filter(Boolean)
-  if (!words.length) return null
-  const letters = words.length === 1 ? words[0]!.slice(0, 1) : words[0]!.slice(0, 1) + words[words.length - 1]!.slice(0, 1)
-  return letters.toUpperCase()
-}
-
 /** "May 7, 2026" from an ISO date (or datetime); null when missing or unreadable. */
 export function quoteDate(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`)
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-/** The role as recorded, or null when the record's value only says it is missing ("Not stated", "Unknown"). */
-export function recordedRole(role: string | null | undefined): string | null {
-  const r = (role ?? '').trim()
-  return r && !/^(not stated|unknown|n\/?a|none|unspecified)$/i.test(r) ? r : null
 }
 
 /** The meeting's AI summary as served, trimmed; null when there is none (#1124). Never a stand-in line. */

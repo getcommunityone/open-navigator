@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aiSummary, initialsOf, playLabel, quoteDate, recordedRole, resolveVideoId, scopedMeetingHref, startFromUrl } from './quoteCardUtils'
+import { aiSummary, playLabel, quoteDate, resolveVideoId, scopedMeetingHref, startFromUrl } from './quoteCardUtils'
 
 describe('resolveVideoId (#1108)', () => {
   it('keeps a given id', () => {
@@ -39,20 +39,6 @@ describe('playLabel', () => {
   })
 })
 
-describe('initialsOf', () => {
-  it('takes first and last initials', () => {
-    expect(initialsOf('Rob D.')).toBe('RD')
-    expect(initialsOf('audra t.')).toBe('AT')
-    expect(initialsOf('Mary Ann Smith')).toBe('MS')
-  })
-  it('handles one name and none', () => {
-    expect(initialsOf('Rob')).toBe('R')
-    expect(initialsOf('')).toBeNull()
-    expect(initialsOf(null)).toBeNull()
-    expect(initialsOf(' . ')).toBeNull()
-  })
-})
-
 describe('quoteDate', () => {
   it('formats an ISO date', () => {
     expect(quoteDate('2026-05-07')).toBe('May 7, 2026')
@@ -61,16 +47,6 @@ describe('quoteDate', () => {
   it('is null when missing', () => {
     expect(quoteDate(null)).toBeNull()
     expect(quoteDate('garbage')).toBeNull()
-  })
-})
-
-describe('recordedRole', () => {
-  it('keeps a real role and drops placeholders', () => {
-    expect(recordedRole('Resident')).toBe('Resident')
-    expect(recordedRole('Not stated')).toBeNull()
-    expect(recordedRole('unknown')).toBeNull()
-    expect(recordedRole('  ')).toBeNull()
-    expect(recordedRole(null)).toBeNull()
   })
 })
 
