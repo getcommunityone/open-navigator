@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScreenActive } from './ActiveScreen'
 import { useScreenFit } from './useScreenFit'
@@ -99,17 +99,11 @@ export default function StoryScreenFrame(props: Props) {
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>
         <div className="stance-right" ref={rightRef}>
-          {p.figureFirst && phone ? (
-            <>
-              {p.right}
-              {p.boxes}
-            </>
-          ) : (
-            <>
-              {p.boxes}
-              {p.right}
-            </>
-          )}
+          {/* Keyed, so crossing the phone width reorders the two blocks and never remounts them (a remount would reset the
+              timeline's year and playback, review of #1703). */}
+          {p.figureFirst && phone
+            ? [<Fragment key="right">{p.right}</Fragment>, <Fragment key="boxes">{p.boxes}</Fragment>]
+            : [<Fragment key="boxes">{p.boxes}</Fragment>, <Fragment key="right">{p.right}</Fragment>]}
           {(hasMore || more) && (
             <button type="button" className="folio-link-btn stance-screen-more" aria-expanded={more} onClick={() => setMore((m) => !m)}>
               {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}

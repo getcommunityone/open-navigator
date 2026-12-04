@@ -70,18 +70,23 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   /** True once the reader has moved the year (Play, a step, the slider, a strip column): dots animate only after that. */
   const [moved, setMoved] = useState(false)
   const [picked, setPicked] = useState<TimelineSite | null>(null)
+  // New data (another place, a refetch) puts the timeline back at rest: the resting year, stopped, nothing animating.
   useEffect(() => {
     setYear(restYear)
+    setPlaying(false)
+    setMoved(false)
     setPicked(null)
   }, [restYear, res])
 
-  // Never starts by itself (#1698): the reader presses Play. Leaving the screen stops it.
+  // Never starts by itself (#1698): the reader presses Play. Leaving the screen stops it and puts it back at rest, so
+  // coming back opens on the resting year again.
   useEffect(() => {
     if (!active) {
       setPlaying(false)
       setMoved(false)
+      setYear(restYear)
     }
-  }, [active])
+  }, [active, restYear])
   useEffect(() => {
     if (!playing) return
     const tick = Math.max(160, Math.min(650, 7000 / Math.max(1, years.length)))
@@ -207,7 +212,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     <div className="dc-tl" data-display="animated" data-future={isFuture ? '' : undefined}>
       {/* The map and its year controls are one figure: on a phone the fit keeps a figure whole (useScreenFit, #1349), so the
           controls stay in view with the map (#1698). */}
-      <figure className="dc-tl-stage">
+      <figure className="dc-tl-stage" aria-label={`Data center sites by year, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`}>
       <ChartFrame title={mapTitle} caption={`Mapped data center sites on record by ${year}, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`} legend={keyItems}>
       <div className="dc-tl-map">
         {geo ? (
