@@ -33,16 +33,44 @@ browser. Each issue holds the full evidence.
 ## What the outside reviews added
 
 Five reviews written by others, passed on by the owner on December 3, 2026 ([#1689](https://github.com/getcommunityone/open-navigator/issues/1689)). They rate the data center story
-between 4 and 8.2 out of 10. Two say they could not use the live map, so every point was checked on the live site at
-1440 x 900 and 390 x 844 before anything was filed. About a third of the points were already true.
+between 4 and 8.2 out of 10. The second says it could not interact with the live map or test a phone, and the third
+looked at a cold, headless session, so every point was checked on the live site at 1440 x 900 and 390 x 844 before
+anything was filed. Several points were already true.
 
 | Review | What it adds |
 |---|---|
-| 1. Map drill-down, 8.2 | The map should come earlier on a phone; a preview before drilling; what to do next; places with little data |
+| 1. Map drill-down, 8.2 | The map should come earlier on a phone; a preview before drilling; what to do next; low-data states shouldn't dead-end |
 | 2. Story and map, 7.4 | Counts on the map; missing coverage against no activity; chapters by the reader's question |
 | 3. Reliability, 6.2 | Every screen loads at once and each shows its own failure; the story and the record page use different names |
 | 4. Phone pass, 4 on a phone | The Over time map is hidden behind "More on this screen" while the timeline plays by itself; taps on sites |
 | 5. Hands-on walk, 6.2 | Links without www fail; the same count shows different numbers; "hates" on thin evidence; the county card below the fold |
+
+Each real finding, the reviews that raised it, its issue and its state on December 3, 2026:
+
+| Finding | Reviews | Issue | State |
+|---|---|---|---|
+| On a phone the home map is under the fold and its boxes are about 3px | 1, 2, 5 | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | Open |
+| A state's counts aren't in the hover card; no counts on the map | 1, 2 | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | Open |
+| No next step when nothing is scheduled; low-data states dead-end | 1, 2 | [#1692](https://github.com/getcommunityone/open-navigator/issues/1692) | Open |
+| Missing coverage looks like no activity | 2, 5 | [#1693](https://github.com/getcommunityone/open-navigator/issues/1693) | Open |
+| Every screen loads at once; each part shows its own failure; the headline changes while loading | 3, 5 | [#1694](https://github.com/getcommunityone/open-navigator/issues/1694) | Open |
+| Serve summary numbers from a snapshot | 3 | [#1695](https://github.com/getcommunityone/open-navigator/issues/1695) | Owner's call |
+| The story and the record page use different names; the link between them loses the place | 3 | [#1696](https://github.com/getcommunityone/open-navigator/issues/1696) | Open |
+| No Share control | 2 | [#1697](https://github.com/getcommunityone/open-navigator/issues/1697) | Open |
+| On a phone the Over time map is hidden while the timeline plays by itself; small controls | 4 | [#1698](https://github.com/getcommunityone/open-navigator/issues/1698) | Built |
+| A tap in a cluster opens the wrong site; the record lands out of view | 4 | [#1699](https://github.com/getcommunityone/open-navigator/issues/1699) | Open |
+| A site's square leaves the site without saying so | 4 | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) | Open; the link policy is the owner's call |
+| The year label is clipped on Iowa | 4 | [#1701](https://github.com/getcommunityone/open-navigator/issues/1701) | Open |
+| A link to a screen can open another screen on a phone; a stuck blank state | 5, and found while checking | [#1702](https://github.com/getcommunityone/open-navigator/issues/1702) | Open |
+| Links without www return Not Found | 5 | [#1704](https://github.com/getcommunityone/open-navigator/issues/1704) | Owner's call |
+| The same count shows different numbers | 5 | [#1705](https://github.com/getcommunityone/open-navigator/issues/1705) | Built |
+| The county hover card is drawn below the fold | 5 | [#1706](https://github.com/getcommunityone/open-navigator/issues/1706) | Built |
+| A county click does nothing; town rings can't be clicked | 5 | [#1707](https://github.com/getcommunityone/open-navigator/issues/1707) | Open |
+| A state's view: no loading state, the key under the fold, national numbers in the state's list | 5 | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | Open |
+| Small copy and layout faults | 5 | [#1709](https://github.com/getcommunityone/open-navigator/issues/1709) | Open |
+| "hates" on thin evidence | 5 | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | Built |
+| 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
+| Competing Back and Next controls; a screen's name printed twice; the pinned left column clips | 3, 5 | [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) | Open |
 
 **Already there, nothing filed:** a way back to the country and a state switcher on a state's story; "Find your town";
 construction against permanent jobs where claims are on record; shareable addresses; keyboard support.
@@ -84,6 +112,8 @@ and a mixed reading in plum.
 - A unit test fails when a chart that isn't about stances is given a stance colour.
 
 ### 2. One speaker card
+
+**Not built.** Open under [#1675](https://github.com/getcommunityone/open-navigator/issues/1675), item 4 under [Left, in order](#left-in-order).
 
 Every quoted speaker is drawn by one component (`QuoteCard`) on the story screens, the home map's hover card and the
 video player. From top to bottom it shows:
@@ -257,7 +287,7 @@ changes the most and reads best once the rest is in.
 | 52 of the 283 "public against" meetings have no data center item on the agenda (the public spoke against in open comment). Should they count? | [#1717](https://github.com/getcommunityone/open-navigator/issues/1717) |
 | Charts with one series still draw in the "Spoke for" teal. Move them to navy, or allow teal for a single series? | [#1687](https://github.com/getcommunityone/open-navigator/issues/1687) |
 | Serve the national story's first screen from a dated snapshot, and where it lives. | [#1695](https://github.com/getcommunityone/open-navigator/issues/1695) |
-| On a phone, a preview on the first tap and the drill on the second? Today a tap opens the state at once. | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) |
+| On a phone, a preview on the first tap and the drill on the second? Today a tap opens the state at once, by an earlier choice. The rest of [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) doesn't wait on this. | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) |
 
 ## Docs with each change
 
