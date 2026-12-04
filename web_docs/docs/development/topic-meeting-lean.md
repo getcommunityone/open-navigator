@@ -6,6 +6,13 @@ description: How Jev reads how the public and elected officials leaned on guns, 
 
 # Topic meeting lean (AI reading)
 
+:::note Being replaced
+This page describes the v1 per-topic reading. It is being replaced by the proposition-based
+[Jev topic positions design v4](./jev-topic-positions-design.md) (adopted 2026-12-04, epic
+[#1788](https://github.com/getcommunityone/open-navigator/issues/1788)). The readings below stay live until v4 passes
+validation.
+:::
+
 The data center story can show where the public leaned against data centers and where officials sided against the
 public ([Data center meeting lean](data-center-meeting-lean.md)). Issue
 [#1126](https://github.com/getcommunityone/open-navigator/issues/1126) asks Jev the same questions for five more topics,
