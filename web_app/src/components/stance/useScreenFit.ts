@@ -1,6 +1,7 @@
 import { useEffect, useState, type RefObject } from 'react'
 import { FIT_HEIGHT_ATTR, fitHeightOf } from './chartFitHeight'
-import { largestZoomThatFits } from './fitZoom'
+import { createLoopGuard } from './fitLoopGuard'
+import { flexCut, largestZoomThatFits } from './fitZoom'
 
 /** Phones only: the width stance.css stacks a screen at. */
 const PHONE = '(max-width: 767px)'
@@ -12,9 +13,18 @@ const MIN_ZOOM = 0.55
 const ZOOM_BURST_MS = 1500
 /** A re-measure within this of the zoom already shown keeps it. */
 const ZOOM_KEEP = 0.04
-/** More than this many observer-driven measures inside the window is a layout loop: the observers stop. */
-const LOOP_MAX_RUNS = 6
+/**
+ * The loop guard's limits (`fitLoopGuard.ts`): more than LOOP_MAX_RUNS observer-driven measures inside the window, or more
+ * than LOOP_MAX_BURST with no quiet window between any two, is a layout that never settles, and the observers stop.
+ * Measures are counted, not observer calls: one change is often reported by both observers. At the earlier limit, six
+ * calls in the window, the fit switched itself off during an ordinary load and missed whatever came after (#1724: a
+ * block let through before the map had its height, with "More" pushed under the bar).
+ */
+const LOOP_MAX_RUNS = 12
 const LOOP_WINDOW_MS = 2000
+const LOOP_MAX_BURST = 40
+/** The least a block's flexible part is cut to when the block is still too tall at the smallest zoom (#1724). */
+const FLEX_FLOOR_PX = 64
 
 /**
  * Fit one story screen above the fixed bottom bar on a phone (#1290, owner screenshot 27 Nov 2026: "Not fitting on phone by
@@ -65,6 +75,10 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         e.style.removeProperty('--fit-zoom')
         e.style.removeProperty('max-height')
         e.removeAttribute('data-fit-zoom')
+      })
+      section.querySelectorAll<HTMLElement | SVGElement>('[data-fit-cap]').forEach((e) => {
+        e.style.removeProperty('max-height')
+        e.removeAttribute('data-fit-cap')
       })
       unpin()
     }
@@ -126,7 +140,20 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         if (keep < 0) keep = list.length - 1
         const primary = list[keep]
         if (primary) {
-          const over = primary.getBoundingClientRect().bottom - top - room
+          let over = primary.getBoundingClientRect().bottom - top - room
+          // A block can name the part of itself that gives way first: `data-fit-flex`, with the least height that part may
+          // have (#1724, the Over time map). It is drawn shorter before anything is zoomed, because a zoom shrinks the
+          // block's words and controls along with the map. Nothing waits behind "More" on that account: the part is whole.
+          const flex = primary.querySelector<HTMLElement | SVGElement>('[data-fit-flex]')
+          if (flex && over > 0 && room > 0) {
+            const tall = flex.getBoundingClientRect().height
+            const cut = flexCut(over, tall, Number(flex.getAttribute('data-fit-flex')) || 0)
+            if (cut > 0) {
+              flex.style.setProperty('max-height', `${Math.floor(tall - cut)}px`)
+              flex.setAttribute('data-fit-cap', '')
+              over = primary.getBoundingClientRect().bottom - top - room
+            }
+          }
           if (over > 0 && room > 0) {
             const h = primary.getBoundingClientRect().height
             // A block that holds such a chart changes shape under the zoom (a wider box, more squares to a row), so its
@@ -163,6 +190,19 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
               }
               primary.setAttribute('data-fit-zoom', '')
               hidden = true
+              // Still too tall at this zoom (it is at its floor): the flexible part gives up what is left, down to a
+              // floor of its own, so the block's controls end above the bar. Measured inside the zoom, where a pixel
+              // on screen is 1 / zoom of the part's own.
+              if (flex) {
+                const still = primary.getBoundingClientRect().bottom - top - room
+                const scale = primary instanceof SVGSVGElement ? 1 : Math.floor(z * 100 + 1e-6) / 100
+                const tallNow = parseFloat(flex.style.maxHeight || '') || flex.getBoundingClientRect().height / scale
+                const cut = flexCut(still / scale, tallNow, FLEX_FLOOR_PX)
+                if (cut > 0) {
+                  flex.style.setProperty('max-height', `${Math.floor(tallNow - cut)}px`)
+                  flex.setAttribute('data-fit-cap', '')
+                }
+              }
             }
           }
         }
@@ -194,18 +234,20 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       setHasMore(hidden)
     }
     // A re-measure after our own change lands on the same result and the same size, so the observers settle.
-    let runs: number[] = []
+    const guard = createLoopGuard({ maxInWindow: LOOP_MAX_RUNS, windowMs: LOOP_WINDOW_MS, maxInBurst: LOOP_MAX_BURST })
     let frozen = false
     const schedule = () => {
       if (frame || frozen) return
       frame = requestAnimationFrame(measure)
     }
+    /** A measure asked for by an observer: counted, so a layout that never settles is found. Returns false once it is. */
+    const count = (): boolean => {
+      if (frame) return true // already on its way: the same change, reported twice
+      return guard.allow(performance.now())
+    }
     // What the size and content observers ask for: a screen that keeps asking (a layout that never settles) is left as it is.
     const observed = () => {
-      const now = performance.now()
-      runs = runs.filter((t) => now - t < LOOP_WINDOW_MS)
-      runs.push(now)
-      if (runs.length > LOOP_MAX_RUNS) {
+      if (!count()) {
         frozen = true
         ro?.disconnect()
         mo?.disconnect()
@@ -216,7 +258,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
     // A real change of the window starts over.
     const rescheduleAll = () => {
       frozen = false
-      runs = []
+      guard.reset()
       if (ro && !frozen) {
         ro.disconnect()
         ro.observe(right)

@@ -49,7 +49,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 
 | Finding | Reviews | Issue | State |
 |---|---|---|---|
-| On a phone the home map is under the fold and its boxes are about 3px | 1, 2, 5 | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | Open |
+| On a phone the home map is under the fold and its boxes are about 3px | 1, 2, 5 | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | Built |
 | A state's counts aren't in the hover card; no counts on the map | 1, 2 | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737) | The hover card is built. Counts printed on the map itself are open under #1737 |
 | No next step when nothing is scheduled; low-data states dead-end | 1, 2 | [#1692](https://github.com/getcommunityone/open-navigator/issues/1692) | Open |
 | Missing coverage looks like no activity | 2, 5 | [#1693](https://github.com/getcommunityone/open-navigator/issues/1693) | Open |
@@ -71,7 +71,7 @@ Each real finding, the reviews that raised it, its issue and its state on Decemb
 | "hates" on thin evidence | 5 | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | Built |
 | 15 screens are too many; group them into chapters | 2, 3 | [#1677](https://github.com/getcommunityone/open-navigator/issues/1677) | Open |
 | In Safari's engine the square charts collapse into solid blocks on a phone | Found while checking #1700 | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | Built |
-| The Over time map is about 120px tall on a phone, and a site is a 2 to 4px dot | Found while checking #1699 | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | Open |
+| The Over time map is about 120px tall on a phone, and a site is a 2 to 4px dot | Found while checking #1699 | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | Built |
 | A chart keeps re-fitting for some seconds after its screen opens on a phone | Found while checking #1700 | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | Built |
 | No keyboard path to a site's record on the national Over time map | Found in the review of #1699 | [#1726](https://github.com/getcommunityone/open-navigator/issues/1726) | Open |
 | Competing Back and Next controls; a screen's name printed twice; the pinned left column clips | 3, 5 | [#1678](https://github.com/getcommunityone/open-navigator/issues/1678) | Open |
@@ -272,11 +272,14 @@ As of December 4, 2026.
 | A state's view says it is loading, keeps its key in view and sets national numbers apart | [#1708](https://github.com/getcommunityone/open-navigator/issues/1708) | [#1736](https://github.com/getcommunityone/open-navigator/pull/1736) |
 | The map's hover card shows the state's counts beside the quote | [#1691](https://github.com/getcommunityone/open-navigator/issues/1691) | [#1739](https://github.com/getcommunityone/open-navigator/pull/1739) |
 | On a phone a chart is painted once, in its final place; the screen a link names is in view from the first frame; no ResizeObserver notice in Safari's engine | [#1731](https://github.com/getcommunityone/open-navigator/issues/1731) | [#1740](https://github.com/getcommunityone/open-navigator/pull/1740), [#1758](https://github.com/getcommunityone/open-navigator/pull/1758) |
+| On a phone the home map comes first, and a state too small to tap has a button | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) | [#1762](https://github.com/getcommunityone/open-navigator/pull/1762) |
+| On a phone the Over time map is as tall as the room allows, and a site's mark is at least 6px wide | [#1724](https://github.com/getcommunityone/open-navigator/issues/1724) | [#1765](https://github.com/getcommunityone/open-navigator/pull/1765) |
 
 ### Left, in order
 
-1. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; an Over time map large
-   enough to read.
+1. **Phones** ([#1764](https://github.com/getcommunityone/open-navigator/issues/1764), [#1359](https://github.com/getcommunityone/open-navigator/issues/1359), [#1763](https://github.com/getcommunityone/open-navigator/issues/1763)): on a story page the site's row of topic chips repeats the story's own bar and takes 52px
+   from every screen; the screens that still run under the bar at 360 x 740; the home card's reading order on a phone.
+   The home map first and the Over time map are built (see "Built").
 2. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
    printed once; fetch the screen in view and the next, with one notice for a failed load; on a wide screen, build each
    screen once while the story loads ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)).
@@ -285,7 +288,7 @@ As of December 4, 2026.
 4. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
    up; a county or a town opens its meetings. Both need the API.
 5. **Officials in their own words** ([#1734](https://github.com/getcommunityone/open-navigator/issues/1734)): the story quotes the public and only counts officials. Needs the API.
-6. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737), [#1738](https://github.com/getcommunityone/open-navigator/issues/1738), [#1756](https://github.com/getcommunityone/open-navigator/issues/1756).
+6. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726), [#1737](https://github.com/getcommunityone/open-navigator/issues/1737), [#1738](https://github.com/getcommunityone/open-navigator/issues/1738), [#1756](https://github.com/getcommunityone/open-navigator/issues/1756), [#1759](https://github.com/getcommunityone/open-navigator/issues/1759), [#1760](https://github.com/getcommunityone/open-navigator/issues/1760), [#1761](https://github.com/getcommunityone/open-navigator/issues/1761).
 
 The order puts faults that mislead or break a link before layout work, and leaves the story's arc late because it
 changes the most and reads best once the rest is in.

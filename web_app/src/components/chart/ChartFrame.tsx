@@ -9,8 +9,9 @@ export interface LegendItem {
   /** Plain words for what this colour or shape means, in the topic's own position words where there are any. */
   label: ReactNode
   color?: string
-  /** `square` (default), `dot`, `ring` (a town on record), `hatch` (proposed), `ramp` (darker = more), `line`. */
-  shape?: 'square' | 'dot' | 'ring' | 'hatch' | 'ramp' | 'line'
+  /** `square` (default), `dot`, `ring` (a town on record), `box` (an outlined square, for a mark drawn as one),
+   *  `hatch` (proposed), `ramp` (darker = more), `line`. */
+  shape?: 'square' | 'dot' | 'ring' | 'box' | 'hatch' | 'ramp' | 'line'
   /** A class that colours the swatch (for marks coloured by a stylesheet class, e.g. `stance-swatch stance-dot--against`). */
   className?: string
   /** The ramp's colours, light to dark (shape `ramp`). */
@@ -56,6 +57,8 @@ function Swatch({ item }: { item: LegendItem }) {
       return <span aria-hidden="true" style={{ ...base, borderRadius: '50%', background: color }} />
     case 'ring':
       return <span aria-hidden="true" style={{ ...base, borderRadius: '50%', border: `2px solid ${color}`, boxSizing: 'border-box' }} />
+    case 'box':
+      return <span aria-hidden="true" style={{ ...base, border: `2px solid ${color}`, boxSizing: 'border-box' }} />
     case 'hatch':
       return (
         <span

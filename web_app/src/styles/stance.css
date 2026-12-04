@@ -670,7 +670,10 @@
     order: 4;
   }
   .stance-game .stance-overview-lead,
-  .stance-game .stance-qblock {
+  .stance-game .stance-qblock,
+  /* The line under the headline, on a screen that puts its figure first (#1724): after the panel with the screen's other
+     extras, where "More on this screen" shows it. With no order of its own it would sort above the card. */
+  .stance-game .stance-lede--more {
     order: 5;
   }
   .stance-game .stance-reveal {

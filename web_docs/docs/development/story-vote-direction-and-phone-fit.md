@@ -136,6 +136,20 @@ final zoom and width, and nothing moves after it. The one exception is a headlin
   While the list of screens was rebuilt several times a load, the fit started over each time and caught a late headline
   by accident; now that the list is kept, it observes the headline's block and measures again when its height changes.
 
+- **A block can name the part of it that gives way first ([#1724](https://github.com/getcommunityone/open-navigator/issues/1724)).**
+  A zoom shrinks everything in a block, its words and controls with its picture. A block marks one part with
+  `data-fit-flex` and the least height that part may have (the Over time map: 140). The fit shortens that part first
+  (`flexCut` in `fitZoom.ts`) and zooms only for what is still over. If the block is too tall even at the smallest zoom,
+  the part gives up what is left, down to 64px, so the block's controls end above the bar. Nothing waits behind "More"
+  on that account: the part is drawn whole, only shorter.
+- **The loop guard counts measures, and has two limits (`fitLoopGuard.ts`).** It allowed six observer calls in two
+  seconds. Measured on December 4, 2026, the Over time screen measured seven times in 1.1 seconds as its parts arrived,
+  and one change is often reported by both observers, so the fit switched itself off during an ordinary load and missed
+  what came after: a block was let through before the map had its height, and "More on this screen" ended under the
+  bar. The guard now stops the fit after more than twelve measures in two seconds (a layout that measures on every
+  frame gets there in a quarter of a second), or after more than forty with no quiet two seconds between any two (a
+  slow loop, paced by a timer, that never reaches the rate).
+
 Only the squares chart registers today. Another chart that draws from its width joins by calling `registerFitHeight`
 with its own layout function; until it does, it is measured as it stands, as before.
 

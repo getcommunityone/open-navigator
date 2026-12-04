@@ -282,6 +282,56 @@ export function operatingText(site: TimelineSite): string | null {
   return site.operating_is_expected ? `Expected operating ${site.operating_year} (Epoch AI projection)` : `Operating since ${site.operating_year}`
 }
 
+
+/**
+ * A site's dot radius, in the map's own units (#1724). The radius is a share of the map's width, which is right on a wide
+ * screen. On a phone the map is drawn small, and a share of a small map was a dot 1 to 3px across. With `minPx` set, the
+ * dot is never narrower than that on screen: the radius grows until it is. The map is fitted whole into its box, so the
+ * side that limits the drawing gives the scale. With no drawn size yet (the first render), the share stands.
+ */
+export function dotRadius({
+  vbWidth,
+  vbHeight,
+  drawnWidth,
+  drawnHeight,
+  state,
+  minPx,
+}: {
+  vbWidth: number
+  vbHeight: number
+  drawnWidth: number | null
+  drawnHeight: number | null
+  state: boolean
+  minPx: number
+}): number {
+  const share = vbWidth / (state ? 70 : 150)
+  const scale = mapScale({ vbWidth, vbHeight, drawnWidth, drawnHeight })
+  if (!(minPx > 0) || scale == null) return share
+  return Math.max(share, minPx / 2 / scale)
+}
+
+/** Screen pixels to one unit of the map, or null when the map's drawn size is not known. The map is fitted whole into its box. */
+function mapScale({ vbWidth, vbHeight, drawnWidth, drawnHeight }: { vbWidth: number; vbHeight: number; drawnWidth: number | null; drawnHeight: number | null }): number | null {
+  if (!drawnWidth || !drawnHeight || !(vbWidth > 0) || !(vbHeight > 0)) return null
+  const scale = Math.min(drawnWidth / vbWidth, drawnHeight / vbHeight)
+  return scale > 0 ? scale : null
+}
+
+/**
+ * The side of the outlined square drawn for a site with no start date (#1724): 1.3 of the dot's radius, so a little
+ * smaller than a dot. With `minPx` set it is never narrower than that on screen, as for the dot, so on a phone it is still
+ * read as a square and not a speck.
+ */
+export function squareSide(
+  r: number,
+  { vbWidth, vbHeight, drawnWidth, drawnHeight, minPx }: { vbWidth: number; vbHeight: number; drawnWidth: number | null; drawnHeight: number | null; minPx: number },
+): number {
+  const side = r * 1.3
+  const scale = mapScale({ vbWidth, vbHeight, drawnWidth, drawnHeight })
+  if (!(minPx > 0) || scale == null) return side
+  return Math.max(side, minPx / scale)
+}
+
 /**
  * The points within `radiusPx` screen pixels of (x, y), nearest first (#1699). `scale` is screen px per SVG unit, so the
  * radius in SVG units is radiusPx / scale; (x, y) and the points are in SVG units.
