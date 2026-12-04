@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import SitesTimelinePanel from './SitesTimelinePanel'
-import type { SitesTimelineResponse } from '../../api/sitesTimeline'
+import type { SitesTimelineResponse, TimelineSite } from '../../api/sitesTimeline'
 
 // Test-only shape: nothing here is served by the app.
 const years = [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027, 2028].map((y) => ({ year: String(y), total: 30, operating: 20, planned: 10, undated: 0, is_future: y > 2026 }))
@@ -31,5 +31,26 @@ describe('SitesTimelinePanel (#1698)', () => {
   })
   it('has no Play control under reduced motion', () => {
     expect(render(true)).not.toContain('Play the years')
+  })
+})
+
+describe('SitesTimelinePanel record placement (#1699)', () => {
+  const site = { data_center_site_id: 's1', site_name: 'Test Site', status: 'operating', source_name: 'Epoch AI', source_url: 'https://www.epoch.ai/data', appear_basis: 'announced', appear_year: '2024' } as unknown as TimelineSite
+  const html = renderToStaticMarkup(
+    <QueryClientProvider client={new QueryClient()}>
+      <SitesTimelinePanel res={res} scopeLabel="National" active reduced={false} initialPicked={site} />
+    </QueryClientProvider>,
+  )
+  it('puts the record inside the stage figure, in a corner of the map box', () => {
+    const fig = html.slice(html.indexOf('<figure'), html.indexOf('</figure>'))
+    expect(fig).toContain('dc-tl-card-wrap')
+    expect(fig).toMatch(/data-h="(left|right)"/)
+    expect(fig).toMatch(/data-v="(top|bottom)"/)
+    expect(html.indexOf('dc-tl-card-wrap')).toBeLessThan(html.indexOf('</figure>'))
+  })
+  it('names the source and says the link leaves the site', () => {
+    expect(html).toContain('Source: Epoch AI')
+    expect(html).toContain('Open on epoch.ai ↗')
+    expect(html).toContain('rel="noopener noreferrer"')
   })
 })

@@ -281,3 +281,82 @@ export function operatingText(site: TimelineSite): string | null {
   if (!site.operating_year) return null
   return site.operating_is_expected ? `Expected operating ${site.operating_year} (Epoch AI projection)` : `Operating since ${site.operating_year}`
 }
+
+/**
+ * The points within `radiusPx` screen pixels of (x, y), nearest first (#1699). `scale` is screen px per SVG unit, so the
+ * radius in SVG units is radiusPx / scale; (x, y) and the points are in SVG units.
+ */
+export function sitesNear<T extends { x: number; y: number }>(points: T[], x: number, y: number, radiusPx: number, scale: number): T[] {
+  if (!(scale > 0)) return []
+  const reach = radiusPx / scale
+  return points
+    .map((p) => ({ p, d: Math.hypot(p.x - x, p.y - y) }))
+    .filter((e) => e.d <= reach)
+    .sort((a, b) => a.d - b.d)
+    .map((e) => e.p)
+}
+
+/**
+ * A pointer position (client px) in the map's own units, with how many screen px one unit is (#1699). Worked out from the
+ * svg's box on the page and its viewBox, drawn "meet" and centred (the default). Not from `getScreenCTM()`: under a CSS
+ * zoom, which the phone fit applies, Firefox reports that matrix in zoomed units, and a tap landed a fifth of the map away.
+ * Null when the box or the viewBox has no size.
+ */
+export function pointerInViewBox(
+  clientX: number,
+  clientY: number,
+  box: { left: number; top: number; width: number; height: number },
+  viewBox: readonly [number, number, number, number],
+): { x: number; y: number; scale: number } | null {
+  const [vx, vy, vw, vh] = viewBox
+  if (!(box.width > 0 && box.height > 0 && vw > 0 && vh > 0)) return null
+  const scale = Math.min(box.width / vw, box.height / vh)
+  const left = box.left + (box.width - vw * scale) / 2
+  const top = box.top + (box.height - vh * scale) / 2
+  return { x: vx + (clientX - left) / scale, y: vy + (clientY - top) / scale, scale }
+}
+
+/** What a tap on the map opens: nothing, one site's record, or a list of the sites there to choose from. */
+export type TapOutcome<T> = { kind: 'none' } | { kind: 'one'; site: T } | { kind: 'many'; sites: T[] }
+
+/**
+ * What a tap or click on the map opens (#1699). `points` are the sites drawn and `at` is the pointer, both in SVG units
+ * (`at` is null when the pointer can't be placed); `scale` is screen px per SVG unit. `targetId` is the dot the event
+ * landed on, if any. `synthetic` is a click with no pointer behind it (a screen reader's "activate"): its position means
+ * nothing, so it opens the dot it was sent to.
+ *
+ * Otherwise every site within `radiusPx` screen px counts. One opens. Several ask which, nearest first: the map never
+ * picks the top dot for the reader. With none in reach, the dot the event landed on opens, else nothing does.
+ */
+export function tapOutcome<T extends { x: number; y: number }>(
+  points: T[],
+  at: { x: number; y: number } | null,
+  radiusPx: number,
+  scale: number,
+  idOf: (p: T) => string,
+  targetId: string | null,
+  synthetic: boolean,
+): TapOutcome<T> {
+  const target = targetId ? (points.find((p) => idOf(p) === targetId) ?? null) : null
+  if (synthetic) return target ? { kind: 'one', site: target } : { kind: 'none' }
+  const near = at ? sitesNear(points, at.x, at.y, radiusPx, scale) : []
+  if (near.length > 1) return { kind: 'many', sites: near }
+  const one = near[0] ?? target
+  return one ? { kind: 'one', site: one } : { kind: 'none' }
+}
+
+/** The host of a source link without `www.`, or null when it can't be parsed. */
+export function sourceHost(url: string | null | undefined): string | null {
+  if (!url) return null
+  try {
+    return new URL(url).hostname.replace(/^www\./, '') || null
+  } catch {
+    return null
+  }
+}
+
+/** "Open on suedatacenters.org ↗": the link says where it leaves to; null when the URL has no usable host. */
+export function sourceLinkText(url: string | null | undefined): string | null {
+  const host = sourceHost(url)
+  return host ? `Open on ${host} ↗` : null
+}
