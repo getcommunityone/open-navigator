@@ -42,6 +42,7 @@ import SmallStateButtons from './SmallStateButtons'
 import { stateBoxesFromSquares } from './smallStates'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
+import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 
@@ -103,6 +104,9 @@ interface Props {
   quotes?: Map<string, StateQuote[]>
   /** Real speaker counts per state, national (#1087). Absent (the rentals story): boxes show meetings only. */
   stance?: StateStance[] | null
+  /** The nation's count of meetings where officials sided against the public, from the caption facts the card's own
+   *  paragraph prints (#1760). The nation's title states this one, so the card says one number; without it, the states' sum. */
+  officialsTotal?: number | null
   /** The state the page is scoped to: its boxes at full strength, the rest muted. */
   highlight?: string | null
   /** Where a state's boxes go: the story for that state. */
@@ -319,7 +323,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal = null }: Props) {
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -633,7 +637,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const topStates = [...byState].sort((a, b) => b.meetings - a.meetings).filter((r) => r.meetings > 0).slice(0, 2).map((r) => r.state ?? stateName(r.state_code))
   const subjectBare = subject.replace(/^an? /, '')
   const subjectPlural = subject.startsWith('a ') ? `${subjectBare}s` : subjectBare
-  const officialsMeetings = (stance ?? []).reduce((a, st) => a + Math.max(0, st.disagreement_meetings ?? 0), 0)
+  const officialsMeetings = officialsMeetingsFor({ stance, zoomedState: grid.zoomed && zoom ? zoom.stateCode : null, nationalTotal: officialsTotal })
   const leanSum = sumStances(split)
   const insight = pickInsight({
     subject: subjectPlural,

@@ -334,6 +334,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 byState={national.data?.counts?.by_state}
                 quotes={quotes}
                 stance={speakers.data?.available ? (speakers.data.by_state ?? []) : undefined}
+                // The nation's own count, the one the paragraph above prints (#1760): the map's title states it too.
+                officialsTotal={scope.stateCode ? null : (dcFacts.data?.disagreement_meetings ?? null)}
                 highlight={scope.stateCode ?? null}
                 zoom={zoom}
                 href={(code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`}

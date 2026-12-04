@@ -29,6 +29,14 @@ describe('pickInsight', () => {
     expect(r.kind).toBe('officials')
     expect(r.title).toBe('Florida officials sided against the public in 6 of 9 short-term rentals meetings')
   })
+  it('names the nation\'s officials in a sentence that reads as one (#1760)', () => {
+    // The place is "the United States" for the nation: dropped in as it stands, the title began "the United States officials".
+    const r = pickInsight({ subject: 'data centers', place: 'the United States', officials: { meetings: 23 } })
+    expect(r.kind).toBe('officials')
+    expect(r.title).toBe('U.S. officials sided against the public in 23 meetings on data centers')
+    const read = pickInsight({ subject: 'data centers', place: 'the United States', officials: { meetings: 23, read: 60 } })
+    expect(read.title).toBe('U.S. officials sided against the public in 23 of 60 data centers meetings')
+  })
   it('ignores officials below the minimum', () => {
     expect(pickInsight({ ...base, officials: { meetings: 2, read: 3 } }).kind).toBe('volume')
   })
