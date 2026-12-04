@@ -191,9 +191,12 @@
   .dc-tl {
     gap: 4px;
   }
-  .dc-tl-map svg,
-  .dc-tl-map-skeleton {
-    max-height: 17vh;
+  /* The map is no longer capped at 17vh here (#1724): it was 62 to 118px tall on a phone. It keeps the 42vh cap above, and
+     the phone fit draws it as tall as the room allows (`data-fit-flex`), before it zooms anything. */
+  /* The line under the map's title says the title again ("Mapped data center sites on record by 2026, Oregon" under
+     "55 mapped sites in Oregon by 2026, 13 planned"). On a phone its line goes to the map (#1724). */
+  .dc-tl-stage .chart-frame-caption {
+    display: none;
   }
   .dc-tl-counts {
     font-size: 11px;

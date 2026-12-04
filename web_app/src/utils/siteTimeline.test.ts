@@ -21,6 +21,8 @@ import {
   timelineDisplay,
   timelineHeadline,
   undatedCaption,
+  dotRadius,
+  squareSide,
 } from './siteTimeline'
 import { sitesTimelineBoxes } from './screenBoxes'
 
@@ -388,5 +390,59 @@ describe('pointerInViewBox: a pointer in the map’s own units (#1699)', () => {
   it('gives nothing for a box or viewBox with no size', () => {
     expect(pointerInViewBox(5, 5, { left: 0, top: 0, width: 0, height: 10 }, [0, 0, 10, 10])).toBeNull()
     expect(pointerInViewBox(5, 5, { left: 0, top: 0, width: 10, height: 10 }, [0, 0, 0, 10])).toBeNull()
+  })
+})
+
+describe('dotRadius: a site is never drawn under a set size on screen (#1724)', () => {
+  // Oregon's box, roughly: 500 units wide and 370 tall.
+  const vb = { vbWidth: 500, vbHeight: 370 }
+
+  it('is a share of the map on a wide screen, where that is already large enough', () => {
+    // 900px wide: 1.8px a unit, so width / 70 = 7.1 units is 12.9px across. No floor is asked for.
+    expect(dotRadius({ ...vb, drawnWidth: 900, drawnHeight: 666, state: true, minPx: 0 })).toBeCloseTo(500 / 70, 6)
+    expect(dotRadius({ ...vb, drawnWidth: 900, drawnHeight: 666, state: false, minPx: 0 })).toBeCloseTo(500 / 150, 6)
+  })
+
+  it('grows on a phone until the dot is the floor wide on screen', () => {
+    // 150px wide: 0.3px a unit. A 6px dot is 20 units across, so the radius is 10, not 500 / 70 = 7.1.
+    const r = dotRadius({ ...vb, drawnWidth: 150, drawnHeight: 111, state: true, minPx: 6 })
+    expect(r).toBeCloseTo(10, 6)
+    expect(2 * r * (150 / 500)).toBeCloseTo(6, 6)
+  })
+
+  it('measures by the side that limits the drawing, since the map is fitted whole into its box', () => {
+    // A short box: 318 wide but only 62 tall. The drawing is fitted to the height (62 / 370 px a unit), not the width.
+    const r = dotRadius({ ...vb, drawnWidth: 318, drawnHeight: 62, state: true, minPx: 6 })
+    expect(2 * r * (62 / 370)).toBeCloseTo(6, 6)
+  })
+
+  it('keeps the larger of the two, so a floor never shrinks a dot', () => {
+    expect(dotRadius({ ...vb, drawnWidth: 900, drawnHeight: 666, state: true, minPx: 6 })).toBeCloseTo(500 / 70, 6)
+  })
+
+  it('falls back to the share of the map when the drawn size is not known yet', () => {
+    expect(dotRadius({ ...vb, drawnWidth: 0, drawnHeight: 0, state: true, minPx: 6 })).toBeCloseTo(500 / 70, 6)
+    expect(dotRadius({ ...vb, drawnWidth: null, drawnHeight: null, state: true, minPx: 6 })).toBeCloseTo(500 / 70, 6)
+  })
+})
+
+describe('squareSide: the square for a site with no start date keeps the same floor (#1724)', () => {
+  const vb = { vbWidth: 500, vbHeight: 370 }
+
+  it('is 1.3 of the radius where that is wide enough: a square a little smaller than a dot', () => {
+    expect(squareSide(7, { ...vb, drawnWidth: 900, drawnHeight: 666, minPx: 0 })).toBeCloseTo(9.1, 6)
+    // 1.8px a unit: 9.1 units is 16px, over the floor.
+    expect(squareSide(7, { ...vb, drawnWidth: 900, drawnHeight: 666, minPx: 6 })).toBeCloseTo(9.1, 6)
+  })
+
+  it('is never under the floor on screen, so on a phone a square is as wide as a dot', () => {
+    // 0.3px a unit: 1.3 x 10 = 13 units is 3.9px; the floor asks for 6px, which is 20 units.
+    const side = squareSide(10, { ...vb, drawnWidth: 150, drawnHeight: 111, minPx: 6 })
+    expect(side).toBeCloseTo(20, 6)
+    expect(side * (150 / 500)).toBeCloseTo(6, 6)
+  })
+
+  it('is 1.3 of the radius when the drawn size is not known', () => {
+    expect(squareSide(10, { ...vb, drawnWidth: null, drawnHeight: null, minPx: 6 })).toBeCloseTo(13, 6)
   })
 })

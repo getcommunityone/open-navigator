@@ -495,8 +495,25 @@ FK `data_center_site_id`).
   squares and the chart, so they are in view on landing; the rest waits behind "More on this screen". On a touch screen
   Play and the year buttons are 44 x 44 px and the slider is 44 px tall with a 28 px thumb. When the phone layout has to
   shrink the map to fit, the controls keep that size.
-- **Tapping a site ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)).** A dot is 2 to 4 px wide
-  on a phone and some are outlines only, so the map doesn't wait for a tap to land on one. A tap or click anywhere on the
+- **What a phone keeps and what waits ([#1724](https://github.com/getcommunityone/open-navigator/issues/1724)).** On
+  landing a phone shows the screen's card, the headline, and the figure: the map's title, the map, its key, the year and
+  the controls. Three things wait behind "More on this screen": the line under the headline (how a site gets its year and
+  what a square means; the key on the map already names the square), the counts by phase, and the strip of running
+  totals with its notes. The line under the map's title, which says the title again, is not drawn on a phone.
+  - The map is as tall as the room allows. It used to be capped at 17% of the window's height and then zoomed with the
+    whole figure: 123px tall at 390 x 844. Now the phone layout shortens only the map until the figure fits, and zooms
+    the figure only when the map is down to 140px. At 390 x 844 a state's map is 207 to 226px tall, and at that size
+    nothing is zoomed.
+  - A site's mark is at least 6px wide on screen, dot or square (`dotRadius` and `squareSide` in
+    `web_app/src/utils/siteTimeline.ts`). It was 1 to 3px. The size is worked out from the map's size on screen, so it
+    holds when the figure is zoomed.
+  - A phone with the browser's own bars showing has about 664px, and there the screen has about 170px for the whole
+    figure. The controls and "More on this screen" stay above the bottom bar, the marks stay 6px, and the map gets what
+    is left: 60 to 77px for a state, 36 to 56px for the country (measured December 4, 2026). What stands above the panel
+    there is the limit: the site's header and the story's bar (158px), the card (69px) and the headline.
+  - Check: `node e2e/over-time-phone.check.mjs`, in three engines (run by hand, with the app running).
+- **Tapping a site ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)).** A dot is small on a
+  phone (6 px since #1724) and some are outlines only, so the map doesn't wait for a tap to land on one. A tap or click anywhere on the
   map counts every site drawn in that year whose centre is within 12 screen px of the pointer, which gives each site a
   24 x 24 px target. The pointer is placed from the map's box on the page and its viewBox (`pointerInViewBox`), not from
   the SVG's screen matrix: under the phone layout's zoom Firefox reports that matrix in zoomed units, and a tap landed a

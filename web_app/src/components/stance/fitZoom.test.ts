@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { largestZoomThatFits } from './fitZoom'
+import { flexCut, largestZoomThatFits } from './fitZoom'
 
 describe('largestZoomThatFits: the phone fit chooses its zoom in one step (#1731)', () => {
   it('leaves a block that fits as it is', () => {
@@ -31,5 +31,23 @@ describe('largestZoomThatFits: the phone fit chooses its zoom in one step (#1731
   it('gives the same answer every time it is asked the same question', () => {
     const fits = (z: number) => z * (120 + 9000 / (340 / z)) <= 334
     expect(largestZoomThatFits(fits, 0.55)).toBe(largestZoomThatFits(fits, 0.55))
+  })
+})
+
+describe('flexCut: the part of a block that gives way before the block is zoomed (#1724)', () => {
+  it('takes the whole overflow off the part when the part can spare it', () => {
+    // A 240px map in a figure 60px too tall: the map goes to 180 and nothing is zoomed.
+    expect(flexCut(60, 240, 120)).toBe(60)
+  })
+
+  it('stops at the part\'s smallest size and leaves the rest to the zoom', () => {
+    expect(flexCut(200, 240, 120)).toBe(120)
+  })
+
+  it('takes nothing when the block fits, or the part is already at its smallest', () => {
+    expect(flexCut(0, 240, 120)).toBe(0)
+    expect(flexCut(-20, 240, 120)).toBe(0)
+    expect(flexCut(60, 120, 120)).toBe(0)
+    expect(flexCut(60, 90, 120)).toBe(0)
   })
 })
