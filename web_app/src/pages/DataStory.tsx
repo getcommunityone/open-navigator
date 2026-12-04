@@ -522,7 +522,13 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           <>
           <SentenceHeading
             // A place blank that isn't the scope (nationally, the leading state) is plain text, not the place control (#1234).
-            template={withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)}
+            // #1708: while a new place is pending the title says so. The last place's verdict ("America hates …") must not
+            // stand over a screen that reads "Loading Texas…".
+            template={
+              placePending
+                ? [placeLoadingText(placePending.label).headline]
+                : withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)
+            }
             blanks={[
               {
                 id: 'place',
