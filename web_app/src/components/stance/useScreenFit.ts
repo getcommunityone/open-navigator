@@ -17,6 +17,12 @@ const LIST_MIN_ZOOM = 0.75
 const WHOLE = 'svg, canvas, ul, ol, dl, table, figure, figcaption, li, p, button, a, [data-chart-frame]'
 /** The part of a figure that is its point: what is drawn. Parts after it may wait behind "More"; it never does. */
 const DRAWING = 'svg, canvas, table'
+/** What never waits though it stands after the drawing: the chart's key, the line that says where its numbers come from
+ *  and what was left out (it can carry a caveat), and anything a block marks as asked for by the reader. */
+const KEPT = '[data-chart-legend], .chart-frame-source, [data-fit-keep]'
+/** A block that fits at this zoom or more is zoomed and loses nothing: a tenth smaller keeps a note or a caption on screen
+ *  that would otherwise wait behind "More" for the sake of a few pixels. */
+const GENTLE_ZOOM = 0.9
 /** A zoom chosen within this long of the last one may only go down (see `lastZoom`). */
 const ZOOM_BURST_MS = 1500
 /** A re-measure within this of the zoom already shown keeps it. */
@@ -117,7 +123,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       const out: Block[] = []
       for (let n: Element | null = frameEl.querySelector(DRAWING); n && n !== frameEl; n = n.parentElement) {
         for (let sib = n.nextElementSibling; sib; sib = sib.nextElementSibling) {
-          if (isBlock(sib) && !sib.matches('[data-chart-legend]') && sib.getBoundingClientRect().height > 0 && inFlow(sib)) out.push(sib)
+          if (isBlock(sib) && !sib.matches(KEPT) && sib.getBoundingClientRect().height > 0 && inFlow(sib)) out.push(sib)
         }
       }
       return out
@@ -129,7 +135,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       const parts = blocks(block, 0).filter((b) => b !== block && b.getBoundingClientRect().height > 0)
       const isDrawing = (b: Block) => b.matches(DRAWING) || b.querySelector(DRAWING) != null
       const drawing = parts.find(isDrawing)
-      return [...(drawing && drawing.matches('[data-chart-frame]') ? afterDrawingInFrame(drawing) : []), ...partsAfterDrawing(parts, isDrawing).filter(inFlow)]
+      return [...(drawing && drawing.matches('[data-chart-frame]') ? afterDrawingInFrame(drawing) : []), ...partsAfterDrawing(parts, isDrawing).filter((b) => inFlow(b) && !b.matches(KEPT))]
     }
     /** A wrapper that was taken apart and whose parts all wait is not left behind as an empty box with its padding,
      *  pushing "More" down (#1359). Innermost first, so a wrapper of emptied wrappers goes too. True when one was hidden. */
@@ -137,6 +143,8 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
       let any = false
       for (const w of [...split].reverse()) {
         if (w.classList.contains('fit-hidden')) continue
+        // Words of its own, outside any child, are something it shows.
+        if ([...w.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? '').trim() !== '')) continue
         const parts = [...w.children]
           .filter((c): c is Block => isBlock(c) && !c.classList.contains('stance-screen-more'))
           .map((c) => ({ hidden: c.classList.contains('fit-hidden'), height: c.getBoundingClientRect().height }))
@@ -193,9 +201,26 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         if (primary) {
           let over = primary.getBoundingClientRect().bottom - top - room
           const flex = primary.querySelector<HTMLElement | SVGElement>('[data-fit-flex]')
+          // Whether the block draws from its box's width and has told the fit its height at another width (#1731).
+          const registered = !(primary instanceof SVGSVGElement) && primary.querySelector(`svg[${FIT_HEIGHT_ATTR}]`) != null
+          // A zoom of up to a tenth is tried before anything waits: for a few pixels of overflow, the whole block a little
+          // smaller is better than its note or its caption behind "More".
+          const gentle = (() => {
+            if (!(over > 0 && room > 0)) return true
+            if (!registered) {
+              const tall = primary.getBoundingClientRect().height
+              return tall > 0 && (tall - over) / tall >= GENTLE_ZOOM
+            }
+            primary.style.setProperty('zoom', String(GENTLE_ZOOM))
+            pin()
+            const fits = primary.getBoundingClientRect().bottom - top <= room + 0.5
+            primary.style.removeProperty('zoom')
+            pin()
+            return fits
+          })()
           // A block can mark detail that goes first when room is short (`data-fit-extra`: the example meetings under each
           // step of the outcomes chain, #1359). Last one first, and only as many as it takes; they wait behind "More".
-          if (over > 0 && room > 0) {
+          if (over > 0 && room > 0 && !gentle) {
             const extras = [...primary.querySelectorAll<HTMLElement>('[data-fit-extra]')].filter((e) => e.getBoundingClientRect().height > 0)
             for (const extra of extras.reverse()) {
               if (over <= 0) break
@@ -209,7 +234,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
           // (#1359). Last part first, and only as many as it takes. Kept whole, such a figure was zoomed to its floor and
           // still ran under the bar. The drawing, its key and what stands before it never wait (#1349). A block that names
           // a flexible part gives way by that part instead.
-          if (over > 0 && room > 0 && primary.matches('figure, [data-chart-frame]') && !flex) {
+          if (over > 0 && room > 0 && !gentle && primary.matches('figure, [data-chart-frame]') && !flex) {
             for (const part of sheddable(primary).reverse()) {
               if (over <= 0) break
               part.classList.add('fit-hidden')
@@ -236,7 +261,10 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
             // A block that holds such a chart changes shape under the zoom (a wider box, more squares to a row), so its
             // height is not in proportion: the zoom is found by laying the block out at a few candidates (#1731). Anything
             // else keeps its shape, and the zoom is the proportion.
-            const reflows = !(primary instanceof SVGSVGElement) && primary.querySelector(`svg[${FIT_HEIGHT_ATTR}]`) != null
+            const reflows = registered
+            // Every chart in the block has to have registered for the search's answer to be the same each time: one that
+            // has not is measured as it stands, a frame late, and keeps the burst rule.
+            const settled = reflows && primary.querySelector(`svg.sc-svg:not([${FIT_HEIGHT_ATTR}])`) == null
             const fitsAt = (zoom: number) => {
               primary.style.setProperty('zoom', String(zoom))
               pin()
@@ -253,7 +281,7 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
               // The burst rule and the keep rule are for a block measured as it stands, whose chart may still be drawn for
               // another width (#1415). A zoom found by the search is the same every time it is asked for, so it is taken as
               // it is: held to an earlier, smaller one it would stay too small after the screen's parts had arrived (#1359).
-              if (!reflows) {
+              if (!settled) {
                 if (now - lastZoomAt < ZOOM_BURST_MS) z = Math.min(z, lastZoom)
                 // A late re-measure that lands within a few percent of the zoom already shown keeps it: no visible nudge.
                 else if (lastZoom < 1 && Math.abs(z - lastZoom) < ZOOM_KEEP) z = lastZoom
@@ -311,7 +339,8 @@ export function useScreenFit(sectionRef: RefObject<HTMLElement | null>, rightRef
         // Still too tall at the smallest zoom: inside it, keep its first real block and send the rest behind "More" too.
         // A figure has already left what stands after its drawing (above); past that it stays and the screen scrolls.
         // For a list down to one row, the same inside that row.
-        const tooTall = primary && !primary.matches('figure') && primary.getBoundingClientRect().bottom - top > room ? (firstRow ?? primary) : null
+        // Nor a chart's frame: taken apart here, its key or its drawing could wait while its title stayed.
+        const tooTall = primary && !primary.matches('figure, [data-chart-frame]') && primary.getBoundingClientRect().bottom - top > room ? (firstRow ?? primary) : null
         if (tooTall && !(tooTall === primary && primary.matches('ol, ul'))) {
           const inner = blocks(tooTall, 0).filter((b) => b !== tooTall && b.getBoundingClientRect().height > 0)
           const firstReal = inner.findIndex((b) => !heading(b))

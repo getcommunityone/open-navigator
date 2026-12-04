@@ -103,10 +103,19 @@ chips). The fit's last stage accounted for the rest, and each fault has its rule
 screen of the data center story (the country, Alabama, Florida, Texas) and of the gun story for Alabama fits at both
 sizes.
 
+- **A zoom of up to a tenth is tried before anything waits.** For a few pixels too many, the whole block a little
+  smaller is better than its note or its caption behind "More". If the block fits at 90% or more, it is zoomed and
+  nothing is hidden. The rules below apply only when it does not.
 - **A chart is never separated from its title and its key.** The fit takes a tall wrapper apart to find its blocks. It
   went into the chart's own frame, kept the title as "the first block" and hid the drawing: the gun story's timeline
   showed a title, a key, a note and a table button with no chart. A chart's frame is one block now, as a figure, a list
-  and a table already were. So are a line of text and a control: a paragraph was being split into its links.
+  and a table already were. So are a line of text and a control: a paragraph was being split into its links. The last
+  stage, which takes a block apart when it is still too tall at the smallest zoom, leaves a chart's frame alone for the
+  same reason.
+- **The key, the source line and what the reader opened never wait.** The line under a chart that says where its
+  numbers come from and what was left out can carry a caveat, so it stays with the chart. A block can also mark a part
+  the reader asked for (`data-fit-keep`): the card of a milestone the reader picked on the trend chart. The card shown
+  by default on arrival is not marked and can wait with the list it came from.
 - **A figure too tall for the room leaves what stands after its drawing behind "More".** The note, the keyboard hint, the
   caption, the table buttons, a second chart: last part first, and only as many as it takes (`partsAfterDrawing` in
   `fitParts.ts`). Before, a figure stayed whole, was zoomed to its floor of 55% and still ran under the bar; the agendas
@@ -128,7 +137,8 @@ sizes.
   state. Both now register their heights (`filledSvgHeight` in `chartFitHeight.ts`). A zoom the search finds is the
   same every time it is asked for, so the rule that a zoom only goes down for a second and a half is no longer applied
   to it: held to a smaller zoom chosen while the screen was still loading, the chart stayed too small afterwards. That
-  rule still guards a block measured as it stands.
+  rule still guards a block measured as it stands, and a block in which any chart has not registered its height: such a
+  chart is measured a frame late, so the search's answer is not yet the same every time.
 - **A block can mark detail that goes first.** `data-fit-extra` marks what a block can do without when room is short:
   the example meetings under each step of the outcomes chain. They wait before anything is zoomed.
 - **A list is not zoomed under 75%, and its last rows wait.** At 55% a list's rows could not be read, and a long list
@@ -137,7 +147,8 @@ sizes.
   at 360 x 740, at a size that can be read, where it showed six at 55% with "More" under the bar.
 - **A wrapper whose parts all wait is not left as an empty box.** Its own padding stayed on screen and pushed "More"
   down: the upcoming screen's list of bills (`wrapperShowsNothing` in `fitParts.ts`). Inside a figure the wrapper goes
-  as its parts are shed, before the zoom is chosen, so the zoom is for what is left.
+  as its parts are shed, before the zoom is chosen, so the zoom is for what is left. A wrapper with words of its own,
+  outside any of its parts, shows something and stays.
 - **What is laid over a chart never waits.** A site's record opens inside the figure, after the chart, laid over it. It
   takes no room, so hiding it frees none, and it is what the reader just asked for. Only parts in the page's flow are
   shed. (`e2e/site-squares.check.mjs` caught the first build hiding the record on the shorter phone profile.)

@@ -77,11 +77,13 @@ function prettyDate(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-function MilestoneCard({ m }: { m: TimelineMilestone }) {
+function MilestoneCard({ m, asked }: { m: TimelineMilestone; asked: boolean }) {
   const what = MILESTONE_LABELS[m.kind]
   const place = [m.place, m.state_code && m.place !== m.state_code ? m.state_code : null].filter(Boolean).join(', ')
   return (
-    <div className="sc-detail" aria-live="polite">
+    // `data-fit-keep` (#1359): a card the reader opened never waits behind "More on this screen". The one shown by default on
+    // arrival can, with the list it came from.
+    <div className="sc-detail" aria-live="polite" data-fit-keep={asked ? '' : undefined}>
       <div className="sc-detail-date">{prettyDate(m.date)}</div>
       <h3 className="sc-detail-title">
         {what}
@@ -132,7 +134,12 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
   const gaps = useMemo(() => gapYears(years, activeMode), [years, activeMode])
   const lanes = useMemo(() => milestoneLanes(ms), [ms])
 
-  useEffect(() => setSel(defaultMarker(ms)), [ms])
+  // Whether the milestone on show was picked by the reader, or is the one shown by default on arrival.
+  const [asked, setAsked] = useState(false)
+  useEffect(() => {
+    setSel(defaultMarker(ms))
+    setAsked(false)
+  }, [ms])
   // The reference's §4.5 entrance (#1228): when the chart scrolls into view the line draws left to right, the year points
   // pop in as it passes them and the milestone squares follow along the track. A new series (scope or mode) replays it.
   const { ref: revealRef, revealed, reduced } = useChartReveal<SVGSVGElement>(runs)
@@ -221,6 +228,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
 
   const pick = (i: number, focus = false) => {
     setSel(i)
+    setAsked(true)
     if (focus) {
       const host = compact ? listRef.current : trackRef.current
       requestAnimationFrame(() => host?.querySelector<HTMLElement | SVGElement>(`[data-ms="${i}"]`)?.focus())
@@ -412,7 +420,7 @@ export default function TimelineChart({ topic, stateCode, city, scopeLabel, subj
             )}
           </div>
         )}
-        {sel >= 0 && ms[sel] && <MilestoneCard m={ms[sel]!} />}
+        {sel >= 0 && ms[sel] && <MilestoneCard m={ms[sel]!} asked={asked} />}
       </div>
       </ChartFrame>
 
