@@ -165,3 +165,8 @@ export function pinFirst<T extends { id: string }>(pills: readonly T[], id: stri
   if (i <= 0) return [...pills]
   return [pills[i]!, ...pills.slice(0, i), ...pills.slice(i + 1)]
 }
+
+/** The same list ordered by meetings, most first, then by title (#1800): a fixed order that does not follow the place. */
+export function rankByMeetings<T extends { title: string; meetings: number }>(pills: readonly T[]): T[] {
+  return [...pills].sort((a, b) => b.meetings - a.meetings || a.title.localeCompare(b.title))
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
-import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, sortHotPills, topicHeated, topicRise } from './hotTopics'
+import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, sortHotPills, topicHeated, topicRise } from './hotTopics'
 
 const topic = (o: Partial<YoyTopic> & { slug: string }): YoyTopic => ({
   topic_id: 1, name: o.slug, source: 'civicsearch', has_story: false, year_a: '2025', year_b: '2026',
@@ -107,5 +107,14 @@ describe('pinFirst', () => {
     const before = row.map((p) => p.id)
     pinFirst(row, 'data-centers')
     expect(row.map((p) => p.id)).toEqual(before)
+  })
+})
+
+// The header's row (#1800, owner 2026-12-04): national meetings, most first, the same on every page.
+describe('rankByMeetings', () => {
+  it('orders by meetings, most first, then by title, without changing its input', () => {
+    const row = [{ id: 'a', title: 'Parks', meetings: 5 }, { id: 'b', title: 'Budget', meetings: 90 }, { id: 'c', title: 'Animals', meetings: 5 }]
+    expect(rankByMeetings(row).map((p) => p.id)).toEqual(['b', 'c', 'a'])
+    expect(row.map((p) => p.id)).toEqual(['a', 'b', 'c'])
   })
 })
