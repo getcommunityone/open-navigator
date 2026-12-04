@@ -220,13 +220,6 @@ _STOP = frozenset(
         "authorizing",
     ]
 )
-_CONNECTIVE_END = re.compile(
-    r"(?:,|\b(?:and|but|or|the|a|an|of|to|in|on|for|with|that|which|because)\s*)$",
-    re.IGNORECASE,
-)
-_CONNECTIVE_START = re.compile(
-    r"^(?:and|but|so|or|because|which|that|then)\b", re.IGNORECASE
-)
 
 
 @dataclass(frozen=True)
@@ -412,8 +405,6 @@ def _coverage(
         first = timed[0].start or 0.0
         last = max((s.end if s.end is not None else s.start or 0.0) for s in timed)
         low = (last - first) < MIN_COVERAGE * video_seconds
-    # Auto captions are often all lowercase; a lowercase start only means "mid-sentence" when the transcript is cased.
-    cased = sum(s.text[:1].isupper() for s in all_segs) >= 0.3 * len(all_segs)
     gaps: list[bool] = []
     mids: list[bool] = []
     index = {id(s): i for i, s in enumerate(all_segs)}
