@@ -21,7 +21,7 @@ run on Postgres, and one sibling path (the junk re-check) keeps re-asking and is
 
 ## Scope of Change
 
-- Files changed: 4 (+135 / -5), plus this review file
+- Files changed: 4 (+130 / -5), plus this review file
 - Areas touched: packages (scrapers), dbt_project (source descriptions only), web_docs
 - Commits: 4fd963e fix(scrapers): a Jev answer in the middle band is stored, so --llm runs don't pay for it again
 - Range reviewed: merge base with `main` (9ce0f3f)..4fd963e
@@ -77,7 +77,7 @@ None.
    whose answer falls between the non-government threshold (0.15) and the clear threshold (0.5) stores nothing
    (`recheck_junk_verdict` returns `None`) and is asked again each run. Storing NULL/NULL there would lift the junk
    flag, so it needs a decision (for example a `jev` row that keeps `is_junk = TRUE`). Out of #1641's scope; said in
-   the PR body, and it should become its own issue.
+   the PR body; logged as #1748.
 
 ### 🔵 Nits / suggestions (Minor)
 
