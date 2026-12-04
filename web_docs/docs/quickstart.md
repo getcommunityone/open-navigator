@@ -379,7 +379,9 @@ To share or version the public civic data **without** shipping personal user inf
 (accounts, OAuth state, social graph, feed prefs, saved locations), use one of the
 PII-free targets. Both exclude the same app/runtime tables that the Neon serving DB never
 mirrors (`user`, `contact_oauth_state`, `social_follows`, `user_lens_prefs`,
-`user_locations`, `user_signal_prefs`, `meeting_document_gap_cache`).
+`user_locations`, `user_signal_prefs`, `meeting_document_gap_cache`, `job_application_link`,
+`contact_submission`, `stance_response`, `stance_choice_response`; the list is `PII_EXCLUDE_TABLES` in the `Makefile`,
+kept equal to `RUNTIME_OWNED` by a test).
 
 **`make backup-neon` (recommended).** Dumps the production Neon serving DB
 (`NEON_DATABASE_URL` from `.env`). That DB is **civic-only by construction** — the
