@@ -21,44 +21,8 @@ with candidates as (
     select * from {{ ref('stg_event_youtube_transcript__data_center') }}
 ),
 
-segment_cues as (
-    select
-        c.video_id,
-        'segments'::text                    as timing_source,
-        (s.cue ->> 'start')::numeric        as start_s,
-        s.cue ->> 'text'                    as cue_text,
-        s.ord
-    from candidates as c
-    cross join lateral jsonb_array_elements(c.segments) with ordinality as s(cue, ord)
-    where c.segments is not null
-      and (s.cue ->> 'start') ~ '^[0-9]+(\.[0-9]+)?$'
-),
-
-timed_candidates as (
-    select c.video_id, c.caption_text_timed
-    from candidates as c
-    where c.segments is null
-      and c.caption_text_timed is not null
-      and (select count(*) from regexp_matches(c.caption_text_timed, '\{\d+:\d\d:\d\d\}', 'g')) >= 20
-),
-
-timed_cues as (
-    select
-        c.video_id,
-        'caption_text_timed'::text          as timing_source,
-        (m.parts[1]::int * 3600 + m.parts[2]::int * 60 + m.parts[3]::int)::numeric as start_s,
-        regexp_replace(m.parts[4], '\[\d+ SECONDS? PAUSE\]|<\d+ MINUTES? PASSED>', ' ', 'g') as cue_text,
-        m.ord
-    from timed_candidates as c
-    cross join lateral regexp_matches(
-        c.caption_text_timed, '\{(\d+):(\d\d):(\d\d)\}([^{]*)', 'g'
-    ) with ordinality as m(parts, ord)
-),
-
 cues as (
-    select * from segment_cues
-    union all
-    select * from timed_cues
+    {{ timed_transcript_cues('candidates') | indent(4) }}
 ),
 
 timed_passages as (

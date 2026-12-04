@@ -142,7 +142,22 @@ schema:
     name: start_seconds
     logicalType: number
     physicalType: numeric(12, 3)
-    description: Seconds into the recording where the comment starts; null when the transcript is untimed.
+    description: 'Seconds into the recording where the comment is spoken: the analysis''s own time when it gave one, else the second where the quote is found, exactly once, in the meeting''s timed captions (#1676); null when neither. start_basis says which.'
+  - id: start_basis
+    name: start_basis
+    logicalType: string
+    physicalType: text
+    description: 'Where start_seconds came from: analysis (the AI analysis''s own time), transcript_match (the quote found exactly once in the timed captions) or null (no time).'
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - analysis
+        - transcript_match
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: video_id
     name: video_id
     logicalType: string
