@@ -52,7 +52,8 @@ import {
 } from '../utils/dataStory'
 import { dataCenterStoryPlan, type LoadState } from '../utils/storyScreenOmit'
 import { fetchDataCenterPositions, type DataCenterPositionsResponse } from '../api/dataCenters'
-import { storyHeroPoints } from '../utils/heroPoints'
+import { splitHeroPoints, storyHeroPoints } from '../utils/heroPoints'
+import { placeLoadingText } from '../utils/placePhase'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
@@ -107,11 +108,17 @@ export default function DataStory() {
       </div>
     )
   }
-  return <DataStoryForScope placeScope={placeScope ?? asked} />
+  // #1708: the address already names a new place while the story still holds the last settled one. Until the new place is
+  // known the Overview says it is loading it; it never shows the old place's headline, points or map under the new address.
+  const placePending =
+    !asked.settled && askedState
+      ? { label: askedCity ? `${askedCity}, ${STATE_CODE_TO_NAME[askedState] ?? askedState}` : (STATE_CODE_TO_NAME[askedState] ?? askedState), stateCode: askedState }
+      : null
+  return <DataStoryForScope placeScope={placeScope ?? asked} placePending={placePending} />
 }
 
 /** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
-function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
+function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScopeState; placePending: { label: string; stateCode: string } | null }) {
   const { storyId = 'data-centers' } = useParams()
   const story = STORIES[storyId]
   const [sp, setSp] = useSearchParams()
@@ -185,13 +192,13 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
   const allTexts = useMemo(
     () =>
       allScreens.map((s) => {
-        const t = screenText(s, data, status, scope, question, overviewCaption)
+        const t = s.kind === 'overview' && placePending ? placeLoadingText(placePending.label) : screenText(s, data, status, scope, question, overviewCaption)
         // #1330: where officials sided against the public, the Who spoke up screen headlines it (the count is in its panel).
         if (s.id !== 'voices' || t.empty || t.failed) return t
         const dis = disagreementLine(recordedEvidence(captionQ.data), scope.stateName ? `In ${storyScopeLabel(scope)}` : 'Across America')
         return dis ? { ...t, headline: dis } : t
       }),
-    [allScreens, data, status, scope, question, overviewCaption, captionQ.data],
+    [allScreens, data, status, scope, question, overviewCaption, captionQ.data, placePending],
   )
   // A screen with nothing on record, or all one clear outcome, drops out (#1002, #1509). Loading and failed
   // requests stay. The same decision is what the story quality report lists.
@@ -400,9 +407,10 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
   // #1289: with too little on record to say which way the place leans, the editorial points ("Communities are saying no.")
   // would claim the lean the title just declined to; the basis states the facts instead.
   const points =
-    title.kind === 'insufficient'
+    title.kind === 'insufficient' || placePending || (scope.stateName && (status.positions ?? 'loading') === 'loading')
       ? []
       : storyHeroPoints(scope.stateName ? nationalPositionsQ.data : scopedPositions, scope.stateName ? scopedPositions : null, scope.stateName ? label : null)
+  const pointGroups = splitHeroPoints(points)
   const links = {
     dataCenters: `/data-centers${scopeQuery(scope)}`,
     decisions: `/browse-topics${scopeQuery(scope)}`,
@@ -456,9 +464,10 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
       <CoverageLine scope={scope} />
       {/* #1330: where officials sided against the public, with a tap through to those meetings. */}
       {storyId === 'data-centers' && <PositionsSummary scope={scope} only="disagreement" />}
-      {points.length > 0 && (
+      {/* #1708: a state's list holds only the state's numbers; a point that fell back to the country is set apart. */}
+      {pointGroups.own.length > 0 && (
         <ol className="stance-title-points" aria-label={scope.stateName ? `What the record shows for ${label}` : 'What the record shows, nationally'}>
-          {points.map((pt) => (
+          {pointGroups.own.map((pt) => (
             <li key={pt.icon}>
               <span className="stance-title-point-n">{pt.n}</span>
               <span>
@@ -467,6 +476,21 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
             </li>
           ))}
         </ol>
+      )}
+      {pointGroups.across.length > 0 && (
+        <div className="stance-title-across" data-testid="points-across-us">
+          <h3 className="stance-title-across-h">Across the U.S.</h3>
+          <ol className="stance-title-points" aria-label="What the record shows across the U.S.">
+            {pointGroups.across.map((pt) => (
+              <li key={pt.icon}>
+                <span className="stance-title-point-n">{pt.n}</span>
+                <span>
+                  <strong>{pt.title}</strong> {pt.line}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </div>
       )}
     </div>
   )
@@ -486,7 +510,8 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
         // The one exit (#1234, owner 2026-11-27): Close (×) top right, back to the home page with the place kept. The bar
         // drops "← Data stories" and the "Showing:" row; the title's place control is the place switcher.
         note={
-          placeScope.resolved.reason ? (
+          // #1708: the note explains the last settled place; it is left out while a new place is pending.
+          placeScope.resolved.reason && !placePending ? (
             // Why the story shows a wider place than the one asked (#1285); the URL keeps the reader's choice.
             <ScopeNote short={placeScope.resolved.short ?? placeScope.resolved.reason} full={placeScope.resolved.reason} level={placeScope.resolved.level} />
           ) : undefined
@@ -498,16 +523,23 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
           <>
           <SentenceHeading
             // A place blank that isn't the scope (nationally, the leading state) is plain text, not the place control (#1234).
-            template={withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)}
+            // #1708: while a new place is pending the title says so, with the place control still in it so the reader can
+            // change place or back out. The last place's verdict ("America hates …") must not stand over a screen that
+            // reads "Loading Texas…".
+            template={
+              placePending
+                ? ['Loading ', { blank: 'place' }, '…']
+                : withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)
+            }
             blanks={[
               {
                 id: 'place',
                 label: 'Place',
                 value: stateCode ?? '',
-                display: title.place,
+                display: placePending ? placePending.label : title.place,
                 options: [],
                 onChange: () => {},
-                control: placeBlank(placeOpen, setPlaceOpen, title.place),
+                control: placeBlank(placeOpen, setPlaceOpen, placePending ? placePending.label : title.place),
               },
               {
                 id: 'topic',
@@ -689,8 +721,11 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
             const questionLine = overview && question ? questionText(question, scope) : null
             const saidLine = overview ? optionLabel(question, before) : null
             // The overview's lead is built each render; it is drawn again only when what it says changes.
-            const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city]) : ''
-            return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey], () => (
+            const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
+            // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
+            // memo and are not drawn again when the address changes.
+            const pendingHere = overview ? placePending : null
+            return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey, pendingHere?.label], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId)}
@@ -698,10 +733,13 @@ function DataStoryForScope({ placeScope }: { placeScope: StoryScopeState }) {
                 status={status}
                 onBroaden={applyPlaceStable}
                 onRetry={() => s.chart && refetchStable(s.chart)}
-                stance={statements.get(s.id)}
-                question={questionLine}
-                said={saidLine}
-                lead={overview ? overviewLead : null}
+                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not its
+                // question ("Should Alabama allow…"), not what was said there, not its statement.
+                stance={pendingHere ? undefined : statements.get(s.id)}
+                question={pendingHere ? null : questionLine}
+                said={pendingHere ? null : saidLine}
+                lead={overview && !placePending ? overviewLead : null}
+                pending={pendingHere}
               />
             ))
           })}

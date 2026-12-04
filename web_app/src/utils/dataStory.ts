@@ -2,6 +2,7 @@
 // only when the endpoint returned it for the whole scope (never from a capped list), missing data gives a neutral
 // description, and nothing here invents a number. Voice: contrasts, counts, rankings, shares and change over time. No causes,
 // forecasts, judgments or claims about what people in general think: the records are meeting records, not a survey.
+import { placeLoadingText, placePhase } from './placePhase'
 import type {
   AreaConcernsResponse,
   CommunityEventsResponse,
@@ -925,11 +926,15 @@ function screenTextRaw(
     return { headline: "What's coming up on data centers", context: '', empty: false, failed: false }
   }
   if (screen.kind === 'overview') {
-    const keys = STORY_CHARTS
-    if (keys.every((k) => (status[k] ?? 'loading') === 'loading')) {
-      return { headline: 'Data centers in the public record', context: 'Loading the records…', empty: false, failed: false }
+    // The meeting counts are what the headline is built from (#1708). Until they are in the place is loading, and a state's
+    // view says which place; if they could not be loaded that is a failure. Only a loaded place can have "no records".
+    const phase = placePhase({ settling: false, meetings: status['meeting-mentions'] })
+    if (phase === 'pending') {
+      return scope.stateName
+        ? placeLoadingText(storyScopeLabel(scope))
+        : { headline: 'Data centers in the public record', context: 'Loading the records…', empty: false, failed: false }
     }
-    if (keys.every((k) => status[k] === 'error')) {
+    if (phase === 'failed') {
       return { headline: 'Data centers in the public record', context: 'The records could not be loaded right now.', empty: false, failed: true }
     }
     return overviewText(data, scope, caption)

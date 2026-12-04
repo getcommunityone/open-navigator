@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handCountLine, heroPoints, plural } from './heroPoints'
+import { handCountLine, heroPoints, plural, splitHeroPoints } from './heroPoints'
 
 // Test-only counts: nothing here is served by the app.
 const lean = {
@@ -92,5 +92,29 @@ describe('plural', () => {
     expect(plural(0, 'meeting')).toBe('0 meetings')
     expect(plural(1, 'state')).toBe('1 state')
     expect(plural(12345, 'speaker')).toBe('12,345 speakers')
+  })
+})
+
+describe('splitHeroPoints: a state list holds only the state numbers (#1708)', () => {
+  const place = { label: 'Texas', lean: { public_against_meetings: 14, stopped_meetings: 0, disagreement_meetings: 0 }, speakers: null }
+  it('puts national fallbacks in a separate group, without the Nationally lead, and numbers each group', () => {
+    const { own, across } = splitHeroPoints(heroPoints(lean, speakers, { place }))
+    expect(own.map((x) => [x.n, x.line])).toEqual([[1, '14 meetings in Texas where the public mostly opposed data centers.']])
+    expect(across.map((x) => [x.n, x.line])).toEqual([
+      [1, '42 meetings tabled, denied or paused a data center.'],
+      [2, 'Officials sided against the public in 9 meetings across 4 states.'],
+    ])
+    expect(own.some((x) => /nationally|across \d+ states/i.test(x.line))).toBe(false)
+  })
+  it('returns only the across group when the state has no figure of its own', () => {
+    const { own, across } = splitHeroPoints(heroPoints(lean, speakers, { place: { label: 'Texas', lean: null, speakers: null } }))
+    expect(own).toEqual([])
+    expect(across).toHaveLength(3)
+  })
+  it('leaves national scope unchanged: everything is its own', () => {
+    const flat = heroPoints(lean, speakers)
+    const { own, across } = splitHeroPoints(flat)
+    expect(across).toEqual([])
+    expect(own).toEqual(flat)
   })
 })

@@ -51,6 +51,11 @@ interface Props {
   said?: string | null
   /** Overview only (#1282): the opening's subhead, basis and points, under the headline in the left column. */
   lead?: ReactNode
+  /**
+   * Overview only (#1708): the place the address asks for while the story is still settling on it. The map area is a skeleton
+   * for it and no figure of the place the story last showed stays under the new place's address.
+   */
+  pending?: { label: string; stateCode: string | null } | null
 }
 
 /**
@@ -103,7 +108,8 @@ export default function StoryScreenView(p: Props) {
     </div>
   )
 
-  const stats = screen.kind === 'overview' ? storyStats(p.data, scope, p.status) : []
+  const pending = screen.kind === 'overview' ? (p.pending ?? null) : null
+  const stats = screen.kind === 'overview' && !pending ? storyStats(p.data, scope, p.status) : []
   // The Overview map (#970) needs the per-state counts; an older API without them keeps the dot chart.
   const mentions = p.data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const byState = mentions?.counts?.by_state
@@ -130,7 +136,7 @@ export default function StoryScreenView(p: Props) {
   })
   // The Overview's map and the counts beside it wait for this scope's place counts (#1328): until then one quiet box of
   // the map's size, so no other scope's map, no stray stats, and nothing jumps when the map arrives.
-  const stateAspect = useStateAspect(screen.kind === 'overview' ? scope.stateCode : null)
+  const stateAspect = useStateAspect(screen.kind === 'overview' ? (pending ? pending.stateCode : scope.stateCode) : null)
   const mentionsState = p.status['meeting-mentions'] ?? 'loading'
   // The map's shapes too (the same cached queries the maps use), so the counts below never show before the map does.
   const isOverview = screen.kind === 'overview'
@@ -141,6 +147,7 @@ export default function StoryScreenView(p: Props) {
     staleTime: 1000 * 60 * 60,
   })
   const overviewMapLoading =
+    Boolean(pending) ||
     mentionsState === 'loading' ||
     (mentionsState === 'ready' && (scope.stateCode ? byPlace == null : byState == null)) ||
     (isOverview && shapes.isPending)
@@ -207,7 +214,10 @@ export default function StoryScreenView(p: Props) {
             <MapDrill stateCode={scope.stateCode ?? null}>
               {(drill) =>
                 overviewMapLoading ? (
-                  <MapSkeleton aspect={scope.stateCode ? stateAspect : NATIONAL_MAP_ASPECT} label={`Loading the map of ${storyScopeLabel(scope)}`} />
+                  <MapSkeleton
+                    aspect={(pending ? pending.stateCode : scope.stateCode) ? stateAspect : NATIONAL_MAP_ASPECT}
+                    label={`Loading the map of ${pending ? pending.label : storyScopeLabel(scope)}`}
+                  />
                 ) : stats.length > 0 ? (
                   // The map, its caption and the counts arrive together, in one short fade (#1328).
                   <div className="map-fade-in">
