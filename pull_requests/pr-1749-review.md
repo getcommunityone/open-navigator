@@ -21,7 +21,7 @@ command line, but no Space was created, because a deploy is the owner's call.
 
 ## Scope of Change
 
-- Files changed: 3 (+65 / -5), plus this review file
+- Files changed: 3 (+66 / -6), plus this review file
 - Areas touched: packages (hosting script and its tests), web_docs
 - Commits: 75fa8a0 fix(deploy): the HF deploy script creates the Space with `hf repos create`
 - Range reviewed: merge base with `main` (9ce0f3f)..75fa8a0
