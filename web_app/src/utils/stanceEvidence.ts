@@ -211,6 +211,18 @@ export const VOTE_LEAN_SHARE = 2 / 3
  * mixed votes lean neither way. A "yes" is not "for": summed yes votes counted a 23–0 moratorium as support. Only an older
  * server without the sides falls back to the summed yes and no votes. Null with no votes, a tie or mixed votes.
  */
+/**
+ * Which way most of the scope's decisions with a recorded vote went (#1781): more than half, where `voteSide` needs two
+ * thirds. It is asked only of a title with a strong verb ("hates", "loves"), which is for a record with nothing pointing
+ * the other way. Null for a tie, for no decisions, and where the server sends no count by side.
+ */
+export function voteMajoritySide(e: RecordedEvidence): 'for' | 'against' | null {
+  if (!e.decisions || e.decisionsFor == null || e.decisionsAgainst == null) return null
+  if (e.decisionsFor > e.decisionsAgainst) return 'for'
+  if (e.decisionsAgainst > e.decisionsFor) return 'against'
+  return null
+}
+
 export function voteSide(e: RecordedEvidence): 'for' | 'against' | null {
   if (!e.decisions) return null
   if (e.decisionsFor != null && e.decisionsAgainst != null) {
@@ -278,8 +290,8 @@ export function evidenceFacts(e: RecordedEvidence): string {
 }
 
 /** "Recorded votes went the other way: 3 of 3 decisions went for data centers." (#1290), or the summed votes without sides. */
-export function voteSideClause(e: RecordedEvidence, topic: string): string {
-  const side = voteSide(e)
+export function voteSideClause(e: RecordedEvidence, topic: string, sideOf: (e: RecordedEvidence) => 'for' | 'against' | null = voteSide): string {
+  const side = sideOf(e)
   if (!side || e.decisionsFor == null || e.decisionsAgainst == null) return voteClause(e)
   const d = e.decisionsFor + e.decisionsAgainst
   const k = side === 'for' ? e.decisionsFor : e.decisionsAgainst

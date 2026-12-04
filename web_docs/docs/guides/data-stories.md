@@ -583,6 +583,13 @@ governments. A denominator can be added once a Census of Governments count is lo
   scope and at least 70% of them leaned one way. A smaller majority reads "mostly opposes" or "mostly supports" (or the
   topic's own words). The method note behind "How to read this map" says so. See
   [Story captions](../development/story-captions.md#decision-3-dec-2026-1711-hates-and-loves-only-for-a-strong-lean).
+- **The same rule at every level ([#1781](https://github.com/getcommunityone/open-navigator/issues/1781)).** A strong
+  verb also needs recorded votes that did not mostly go the other way. Where more than half of a place's decisions with a
+  recorded vote went the other way, the title reads "is divided on", for the nation as for a state. On December 4, 2026
+  the nation's public was against in 283 of 341 meetings where it spoke and 7 of its 12 recorded decisions went for data
+  centers, so the home page reads "America is divided on data centers." where it read "America hates data centers.";
+  the examples below that quote the older title are history. See
+  [Story captions](../development/story-captions.md#decision-4-dec-2026-1781-one-rule-for-the-strong-verb-at-every-level).
 - **Titles are the short conclusion only** ("America hates data centers."), with no counts and no "AI reading" text;
   at a place whose own reading is too thin, the title is the broader conclusion and the line under it starts with the
   place, which is the place control. The Overview never repeats the title. Details, wording and before/after:

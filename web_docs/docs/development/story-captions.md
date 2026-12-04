@@ -68,6 +68,48 @@ and [#1234](https://github.com/getcommunityone/open-navigator/issues/1234) ("hat
 and the p2 wording of #1316 ("Alabama hates data centers." now needs 20 meetings and 70% in Alabama). The earlier sections
 stay as the history; the thresholds table below lists the new constants.
 
+## Decision (4 Dec 2026, #1781): one rule for the strong verb at every level
+
+This extends the decision of December 3 above. The owner, on the home page: "we should be consistent in our wording rules
+we should not use hate at the national level if it is not true use the nuance of the state level"
+([#1781](https://github.com/getcommunityone/open-navigator/issues/1781)).
+
+The home page read "America hates data centers." beside a map on which a third of the states leaned the other way, while
+Alabama, with the same kind of record, read "Alabama is divided on data centers." The figures on December 4, 2026:
+
+| | The nation | Alabama |
+|---|---|---|
+| Meetings read where the public spoke | 341 of 1,828 | 8 of 71 |
+| Of those, the public mostly against | 283 (83%) | 6 |
+| Decisions with a recorded vote, by which way they went | 7 for data centers, 5 against | 1 for |
+| Title before | America hates data centers. | Alabama is divided on data centers. |
+
+Both titles came from one check (#1289, #1290): a title that takes a side gives way to "is divided on" when the recorded
+votes went the other way, and votes lean a way only with two thirds of the decisions. One decision is all of Alabama's,
+so Alabama was divided. Seven of twelve is 58%, so the nation kept the strongest verb we have.
+
+- **The rule.** A strong verb ("hates", "loves") is for a record with nothing pointing the other way. It needs the
+  December 3 thresholds (the public spoke in at least 20 meetings, at least 70% leaned that way) **and** recorded votes
+  that did not mostly go the other way. When more than half of the scope's decisions with a recorded vote went the other
+  way, the title is "[Place] is divided on [topic]." and its basis ends with the votes ("Recorded votes went the other
+  way: 7 of 12 decisions with a recorded vote went for data centers."). The same test runs for the nation, a state and a
+  city (`voteMajoritySide` in `stanceEvidence.ts`, used by `checkAgainstRecord` in `storyCaption.ts`).
+- **A title without a strong verb is unchanged.** "Mostly opposes" and "mostly supports" still give way only when two
+  thirds of the decisions went the other way (#1290). An even split of decisions changes nothing.
+- **Today** the nation reads "America is divided on data centers." Alabama's title is unchanged.
+- **The story's own line** under the national title ("our nation is clearly at a fever pitch of data center opposition")
+  is shown only under a title that says "hates". Under "is divided on" the line is the one every divided place has, and
+  under "mostly opposes" it is the plain line on the method.
+- **The page says so.** The note behind "How to read this map" (`strongVerbNote`) now states the whole rule: "The title
+  says "hates" or "loves" only when the public spoke in at least 20 meetings, at least 70% of them leaned that way, and
+  most recorded votes did not go the other way. A smaller majority reads "mostly opposes" or "mostly supports". Where
+  most recorded votes went the other way, it reads "is divided on"."
+
+This supersedes the last sentence of the #1290 section below ("nationally the votes are mixed (7 for, 5 against), so the
+title is "America hates data centers." again") and the "unchanged" national title in the December 3 section. Not settled
+here: the map beside the title colors each state by its own speakers, a different measure from the meetings the title
+counts ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677)).
+
 ## Decision (27 Nov 2026, #1316): a place never borrows America's title
 
 The owner, on `/stories/license-plate-readers?state=FL`: *"If florida is selected why is it showing america map and
