@@ -902,6 +902,14 @@ Every other topic story (`/stories/<topic>`, for example `/stories/water-fluorid
 
 Below them, the passages are a **unit matrix**: one square per passage, regrouped by a toggle (All, By year, By state or By town, By outcome, By who spoke). The outcome and public-lean groupings are an AI reading and say so. The decisions, agenda and jobs-claim charts use the same matrix with their own grouping first. The design and thresholds: [Story charts: timeline, dumbbell and unit matrix](../development/story-charts-timeline-dumbbell.md).
 
+**Where a square is drawn ([#1727](https://github.com/getcommunityone/open-navigator/issues/1727)).** Each square is placed
+by a percentage of its own box (`transform-box: fill-box`), never by a CSS pixel length. The phone layout shrinks a figure
+with CSS zoom, and Safari's engine applied that zoom to pixel offsets as well as to the chart's box, so on an iPhone the
+squares landed on each other: Oregon's 37 operating sites were one solid block. A percentage is not a length, so every
+engine draws the same grid, and the squares still slide when the grouping changes. `web_app/e2e/matrix-squares.check.mjs`
+checks that no two squares overlap, on two phone profiles and a desktop, in Chromium, Firefox or WebKit (`--browser`). It
+is run by hand, like the other e2e checks.
+
 The headline names the year with the most meetings when the passage list is complete ("Data centers came up in 71 meetings in Texas, most of them in 2026 (278 quoted passages)."); when years tie or the list is capped it keeps the plain count.
 
 ### State bills, votes and the five positions (#1274)
