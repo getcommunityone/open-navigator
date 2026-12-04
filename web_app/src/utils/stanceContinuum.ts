@@ -48,6 +48,16 @@ function rowOf(parts: Array<{ key: string; label: string; count: number }>): { s
   return { segments: parts.map((p, i) => ({ ...p, percent: pct[i] ?? 0 })), total }
 }
 
+/**
+ * No reader in the group gave this answer (#1774): what there is first, right for one reader and for many, never "None of
+ * the 1 reader". `where` is the group's own words ("in Alabama", "across the country").
+ */
+export function noneChoseSentence(total: number, where: string, label: string): string {
+  return total === 1
+    ? `The 1 reader ${where} so far gave a different answer.`
+    : `No reader ${where} has answered ${label.toLowerCase()} so far (${total.toLocaleString('en-US')} answers).`
+}
+
 /** The middle of segment `key`, 0–100 along the bar. */
 export function markerAt(segments: ContinuumSegment[], key: string): number {
   let start = 0
@@ -99,7 +109,7 @@ export function readersRow(
         sentence: !mine
           ? `${plural(built.total, 'reader', 'readers')} ${ready.where} have answered.`
           : mine.count === 0
-            ? `None of the ${plural(built.total, 'reader', 'readers')} ${ready.where} answered ${mine.label.toLowerCase()} so far.`
+            ? noneChoseSentence(built.total, ready.where, mine.label)
             : `${mine.percent}% of the ${plural(built.total, 'reader', 'readers')} ${ready.where} answered ${mine.label.toLowerCase()}, as you did.`,
       },
     }
