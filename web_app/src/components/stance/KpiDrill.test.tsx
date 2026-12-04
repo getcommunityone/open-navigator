@@ -49,6 +49,13 @@ describe('KPI drill-down (#1288)', () => {
     expect(figureDrill('votes_against')).toEqual({ kind: 'votes', side: 'against' })
   })
 
+  // #1676: the disagreement list has no moment on record, so it says its links open the whole meeting.
+  it('says the disagreement list opens whole meetings, because the moment is not on record', () => {
+    const page: DrillPage = { kind: 'disagreement', total: 3, items: [], available: true }
+    expect(drillSummary({ kind: 'disagreement' }, page, 'Testland')).toBe(
+      '3 meetings · Testland · each link opens the whole meeting; the moment is not on record',
+    )
+  })
   it('a vote tile counts votes; its list counts decisions', () => {
     const page: DrillPage = { kind: 'votes', total: 8, totalDecisions: 1, items: [], available: true }
     expect(rowTotal(page)).toBe(1)

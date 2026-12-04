@@ -75,9 +75,9 @@ export default function PositionsBlock({ data, status, scope, labelledBy, quotes
   }
   const reasons = [...new Set(figures.map((f) => f.reason).filter((r): r is string => r != null))]
   const sides = [
-    { title: 'Spoke for', items: data.quotes.for.map(toPassage) },
-    { title: 'Spoke against', items: data.quotes.against.map(toPassage) },
-    { title: 'Asked a question', items: data.quotes.question.map(toPassage) },
+    { title: 'Spoke for', side: 'for' as const, items: data.quotes.for.map(toPassage) },
+    { title: 'Spoke against', side: 'against' as const, items: data.quotes.against.map(toPassage) },
+    { title: 'Asked a question', side: 'question' as const, items: data.quotes.question.map(toPassage) },
   ].filter((s) => s.items.length > 0)
   return (
     <div className="stance-voices" data-testid="positions" aria-labelledby={labelledBy} role={labelledBy ? 'group' : undefined}>
@@ -146,7 +146,7 @@ export default function PositionsBlock({ data, status, scope, labelledBy, quotes
       {quotes && sides.length > 0 && (
         <div className="stance-sides stance-voices-quotes" data-testid="positions-quotes" data-lenis-prevent>
           {sides.map((s) => (
-            <SideColumn key={s.title} title={s.title} items={s.items} />
+            <SideColumn key={s.title} title={s.title} items={s.items} side={s.side} />
           ))}
         </div>
       )}
