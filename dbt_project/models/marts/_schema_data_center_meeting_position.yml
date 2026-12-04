@@ -131,6 +131,10 @@ models:
       indexes:
         - columns: ["state_code, stance_bucket"]
           type: btree
+    tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(start_seconds is null) = (start_basis is null)"
     constraints:
       - type: foreign_key
         columns: [public_comment_id]
@@ -212,8 +216,18 @@ models:
         constraints:
           - type: not_null
       - name: start_seconds
-        description: "Seconds into the recording where the comment starts; null when the transcript is untimed."
+        description: >
+          Seconds into the recording where the comment is spoken: the analysis's own time when it gave one,
+          else the second where the quote is found, exactly once, in the meeting's timed captions (#1676);
+          null when neither. start_basis says which.
         data_type: numeric(12, 3)
+      - name: start_basis
+        description: "Where start_seconds came from: analysis (the AI analysis's own time), transcript_match (the quote found exactly once in the timed captions) or null (no time)."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['analysis', 'transcript_match']
       - name: video_id
         description: "YouTube video id of the recording; null when the meeting has none."
         data_type: text

@@ -27,7 +27,11 @@ select
     c.stance_bucket::text                                       as stance_bucket,
     c.stance_evidence::text                                     as quote,
     c.is_counted::boolean                                       as is_counted,
-    c.timestamp_start_seconds::numeric(12, 3)                   as start_seconds,
+    coalesce(c.timestamp_start_seconds, mo.transcript_start_seconds)::numeric(12, 3) as start_seconds,
+    case
+        when c.timestamp_start_seconds is not null then 'analysis'
+        when mo.transcript_start_seconds is not null then 'transcript_match'
+    end::text                                                   as start_basis,
     p.video_id::text                                            as video_id,
     ('https://www.youtube.com/watch?v=' || p.video_id)::text    as video_url,
     p.meeting_date::date                                        as meeting_date,
@@ -36,3 +40,4 @@ select
     p.state::text                                               as state
 from {{ ref('int_data_center__public_comment') }} as c
 inner join {{ ref('data_center_meeting_position') }} as p on p.event_meeting_id = c.event_meeting_id
+left join {{ ref('int_data_center__public_comment_moment') }} as mo on mo.public_comment_id = c.public_comment_id

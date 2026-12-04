@@ -110,9 +110,41 @@ it has a data center decision, or it has a counted comment. Its columns are `eve
 `decisions_with_tally`, and `votes_for` and `votes_against` (null when no tally is recorded).
 
 `data_center_public_comment` carries what a quote on the page needs: the speaker's own words (`quote`, verbatim from the
-transcript), `speaker_role`, `stance_bucket`, `start_seconds`, `video_url`, the meeting's place and date, and
+transcript), `speaker_role`, `stance_bucket`, `start_seconds`, `start_basis`, `video_url`, the meeting's place and date, and
 `decision_headline`, the item the comment is on (a contested decision or an uncontested item). The headline is shown with the quote ("On: ..."), so a quote that
 does not itself say "data center" still shows why it is there.
+
+### When in the recording a quote is said
+
+`start_seconds` is where the player opens, and `start_basis` says where that second came from (#1676). The analysis's own
+time for the comment (`public_comment.timestamp_start_seconds`) comes first (`start_basis` is `analysis`). When the
+analysis gave none, `int_data_center__public_comment_moment` looks for the quote in the meeting's timed captions, with no
+fuzzy matching:
+
+1. The quote and the captions are cleaned the same way: lower case, notes in brackets and apostrophes removed, every other
+   run of punctuation or spaces made one space.
+2. The cues are joined in order, so a sentence that a caption splits across two cues is still one run of words. The quote's
+   words must occur there as consecutive whole words.
+3. The quote must occur exactly once in that meeting. The time is the start of the cue that holds the quote's first word
+   (`start_basis` is `transcript_match`).
+4. Only if the whole quote is not found and has more than 8 words, its first 8 words are tried, under the same exactly
+   once rule.
+5. A quote of fewer than 4 words is never placed, however often it is said: "Thank you." said once is as likely someone
+   else's.
+6. Found more than once, or not found, or too short, or the meeting has no timed captions: `start_seconds` and
+   `start_basis` stay null, and the story's button reads "Watch the meeting". A wrong moment is worse than none.
+
+The captions come from the transcript table for every meeting that has public comments, not only the meetings that say
+"data center" (`stg_event_youtube_transcript__data_center`). The cue reading is the `timed_transcript_cues` macro, shared
+with `int_data_center_transcript__passage`.
+
+Measured on December 4, 2026, in the local warehouse: `data_center_public_comment` has 29 rows, all with a quote and none
+with an analysis time, across 5 meetings that all have timed captions. The quote was placed by the whole quote in 25
+rows and by its first 8 words in 2 rows; none was found more than once, 2 were not found, and none was too short (the
+shortest placed quote has 7 words). After the build, 27 rows have a `start_seconds` (`start_basis` `transcript_match`)
+and 2 have none. In a check of the placed rows, each quote sat in the caption text at the matched second.
+
+The served site shows a new time only after the warehouse is next published to the serving database.
 
 `speaker_display_name` (#1036) is the speaker's name as heard in the meeting, shortened to "First L." (for example
 "Audra T."), built by the `speaker_display_name` macro from the analysis's `speaker_id`. It is the first name alone when

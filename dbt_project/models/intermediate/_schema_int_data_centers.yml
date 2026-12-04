@@ -132,6 +132,55 @@ models:
       - name: is_counted
         tests: [not_null]
 
+  - name: int_data_center__public_comment_moment
+    description: >
+      The second in the meeting's recording where each data center public comment's quote is
+      spoken (#1676). Grain: one row per public_comment_id of int_data_center__public_comment.
+      The quote (stance_evidence) and the meeting's timed captions are normalised alike (lower
+      case, [] and <> notes and apostrophes dropped, other non-alphanumerics collapsed to one
+      space); the cues are joined in order and the quote's words are looked up as a run of
+      whole words. Found exactly once: transcript_start_seconds is the start of the cue holding
+      the quote's first word. If the whole quote is not found and has more than 8 words, its
+      first 8 words are tried and accepted only when they occur exactly once. More than once,
+      not at all, or a quote of fewer than 4 words: null. No fuzzy matching. Read by data_center_public_comment, which uses the
+      analysis's own time first.
+    columns:
+      - name: public_comment_id
+        description: "Primary key; FK -> int_data_center__public_comment.public_comment_id."
+        data_type: text
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('int_data_center__public_comment')
+                field: public_comment_id
+      - name: video_id
+        description: "YouTube video id of the comment's meeting; null when the meeting has none."
+        data_type: text
+      - name: match_status
+        description: "placed, ambiguous (found more than once), not_found, too_short (fewer than 4 words), no_timed_transcript or no_quote."
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['placed', 'ambiguous', 'not_found', 'too_short', 'no_timed_transcript', 'no_quote']
+      - name: match_kind
+        description: "whole_quote or first_words (the first 8 words) for a placed row; null otherwise."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['whole_quote', 'first_words']
+      - name: transcript_start_seconds
+        description: "Start, in seconds, of the cue holding the quote's first word; null unless match_status is placed."
+        data_type: numeric(12, 3)
+    tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "(transcript_start_seconds is not null) = (match_status = 'placed')"
+
 unit_tests:
   # #932: a comment counts when its item is about a data center, by the decision headline, the
   # uncontested item's headline, the speaker's own words, or another speaker on the SAME item.
@@ -176,3 +225,43 @@ unit_tests:
         - {public_comment_id: c9, match_basis: own_words, decision_headline: 'PAD amendment for parcel 12'}
         - {public_comment_id: c10, match_basis: same_item, decision_headline: 'PAD amendment for parcel 12'}
         - {public_comment_id: c11, match_basis: own_words, decision_headline: 'Road paving contract'}
+
+  # #1676: a quote is placed at the start of the cue holding its first word, only when its words
+  # occur exactly once in the meeting's joined captions; split across two cues is still one run.
+  - name: dc_comment_moment_placement
+    model: int_data_center__public_comment_moment
+    given:
+      - input: ref('int_data_center__public_comment')
+        rows:
+          - {public_comment_id: c1, event_meeting_id: 1, stance_evidence: 'Please deny this PAD.'}
+          - {public_comment_id: c2, event_meeting_id: 1, stance_evidence: 'Thank you.'}
+          - {public_comment_id: c3, event_meeting_id: 1, stance_evidence: 'We need more parks.'}
+          - {public_comment_id: c4, event_meeting_id: 1, stance_evidence: 'It will use far too much water and then some more words nobody said.'}
+          - {public_comment_id: c5, event_meeting_id: 2, stance_evidence: 'Please deny this PAD.'}
+          - {public_comment_id: c6, event_meeting_id: 1, stance_evidence: null}
+          - {public_comment_id: c7, event_meeting_id: 1, stance_evidence: 'We are almost done here.'}
+      - input: ref('event_meeting')
+        rows:
+          - {event_meeting_id: 1, video_id: v1, extracted_at: '2026-11-01 00:00:00'}
+          - {event_meeting_id: 2, video_id: v2, extracted_at: '2026-11-01 00:00:00'}
+      - input: source('bronze', 'bronze_event_youtube_transcript')
+        rows:
+          - id: 1
+            video_id: v1
+            transcript_source: youtube_transcript_api
+            segments: '[{"start": 10, "text": "Good evening [Music]"}, {"start": 20, "text": "I say, please deny"}, {"start": 25, "text": "this PAD. Thank you."}, {"start": 40, "text": "Next speaker. Thank you."}, {"start": 50, "text": "It will use far too much water and power, and the neighbors never"}, {"start": 55, "text": "agreed to it, and that is all."}, {"start": 60, "text": "We are almost done here."}, {"start": 70, "text": "We are almost done here, folks."}]'
+    expect:
+      rows:
+        # split across the 20s and 25s cues: starts at the cue holding "please"
+        - {public_comment_id: c1, video_id: v1, match_status: placed, match_kind: whole_quote, transcript_start_seconds: 20}
+        # two words: too few to place, however often they are said
+        - {public_comment_id: c2, video_id: v1, match_status: too_short, match_kind: null, transcript_start_seconds: null}
+        # not in the captions: no time
+        - {public_comment_id: c3, video_id: v1, match_status: not_found, match_kind: null, transcript_start_seconds: null}
+        # whole quote not found, its first 8 words occur once: starts at the 50s cue
+        - {public_comment_id: c4, video_id: v1, match_status: placed, match_kind: first_words, transcript_start_seconds: 50}
+        # meeting 2 has no timed transcript
+        - {public_comment_id: c5, video_id: v2, match_status: no_timed_transcript, match_kind: null, transcript_start_seconds: null}
+        - {public_comment_id: c6, video_id: v1, match_status: no_quote, match_kind: null, transcript_start_seconds: null}
+        # said twice, at 60s and 70s: no time
+        - {public_comment_id: c7, video_id: v1, match_status: ambiguous, match_kind: null, transcript_start_seconds: null}
