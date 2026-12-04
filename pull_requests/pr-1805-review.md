@@ -5,7 +5,7 @@ title: "feat(llm): proposition registry and v4 question builder for Jev topic re
 author: jcbowyer
 reviewed_at: 2026-12-04
 reviewer: github-actions
-head_sha: bb3997ef9dbfc802c5ab0e3ac3b6b221ecd4387b
+head_sha: 11b72fbea324dc1a24653ef0bf897a93f8563435
 verdict: approve
 ---
 
@@ -20,10 +20,11 @@ Automated review (#648) for PR #1805 on `feat/1790-proposition-registry`. Heuris
 
 - `packages/llm/src/llm/typesafe/propositions.py`
 - `packages/llm/tests/test_propositions.py`
+- `pull_requests/pr-1805-review.md`
 
 ## CI Status
 
-See the PR checks on `bb3997ef9dbf`.
+See the PR checks on `11b72fbea324`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
