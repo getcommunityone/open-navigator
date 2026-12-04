@@ -109,7 +109,7 @@ Added by the coordinator before the review:
 
 | Rule | Pass? | Notes |
 |---|---|---|
-| Issue first | Yes | Branch `fix/1676-quote-start-seconds`; `Refs #1676`; a dated comment on the issue lists the new names |
+| Issue first | Yes | Branch `fix/1676-quote-start-seconds`; `Closes #1676` (the issue's other lines were met by #1686); a dated comment on the issue lists the new names |
 | Conventional Commits | Yes | `fix(data): ...` with the co-author trailer |
 | dbt for transformations | Yes | The matching is SQL in dbt; no Python |
 | Naming and keys | Yes | Named by what it is, no dim_/fact_; the new model has a primary key and a foreign key; the mart's keys are untouched and its new column is tested |
