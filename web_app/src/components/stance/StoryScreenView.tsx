@@ -150,7 +150,11 @@ export default function StoryScreenView(p: Props) {
     Boolean(pending) ||
     mentionsState === 'loading' ||
     (mentionsState === 'ready' && (scope.stateCode ? byPlace == null : byState == null)) ||
-    (isOverview && shapes.isPending)
+    (isOverview && shapes.isPending) ||
+    // The national map's colors come from the speakers' counts (#1554). Until that request has answered or failed, the
+    // map is not drawn: with no counts yet it would be drawn in the teal of "meetings only" and then recolored (#1801).
+    // A request that fails ends the wait, and the map is then drawn with meetings only.
+    (overviewNational && nationalStance.isLoading)
   const jobsData = p.data['job-claims'] as JobClaimsResponse | null | undefined
   // Phones (#1337): the Overview opens as a one-glance summary (real facts, a map thumbnail); the full map is one tap on.
   const summary = phone && screen.kind === 'overview' && !text.empty && !text.failed && stats.length > 0 && !mapOpen

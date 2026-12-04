@@ -406,9 +406,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       highlight={stateCode}
       // A chosen state is drawn as that state, never the national map (#1316, owner 27 Nov 2026).
       zoom={stateCode ? { stateCode } : null}
+      // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
+      officialsTotal={facts?.disagreement_meetings ?? null}
       href={(code) => `/stories/${def.slug}?state=${encodeURIComponent(code)}&screen=overview`}
       subject={subject}
       stance={stance}
+      stanceLoading={stanceQ.isLoading}
       stanceUnit="meetings"
       positions={words}
       strongVerbNote={strongVerbNote(def.slug)}

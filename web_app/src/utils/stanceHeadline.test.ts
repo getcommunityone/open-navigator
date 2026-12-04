@@ -189,7 +189,10 @@ describe('#1290: votes read by which way they went, and the speaker sources reco
     // 11 of 12 motions passed (79–10), but 5 of them paused or denied data centers: mixed, so no lean.
     const mixed = national({ votes: { decisions: 12, for: 79, against: 10, decisions_for: 7, decisions_against: 5 } })
     expect(voteSide(recordedEvidence(mixed))).toBeNull()
-    expect(title(pickCaption('data-centers', mixed, nat))).toBe('America hates data centers.')
+    // #1781: no two-thirds lean, but most decisions went the other way, and that is enough against a strong verb.
+    const c = pickCaption('data-centers', mixed, nat)
+    expect(title(c)).toBe('America is divided on data centers.')
+    expect(c.basis).toMatch(/ Recorded votes went the other way: 7 of 12 decisions with a recorded vote went for data centers\.$/)
     const allFor = national({ votes: { decisions: 3, for: 20, against: 2, decisions_for: 3, decisions_against: 0 } })
     expect(voteSide(recordedEvidence(allFor))).toBe('for')
     const allAgainst = national({ votes: { decisions: 3, for: 27, against: 0, decisions_for: 0, decisions_against: 3 } })

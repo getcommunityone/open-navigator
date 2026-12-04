@@ -7,7 +7,7 @@ import { useFlightProgressiveCount } from './useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from './MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, fetchTopo, meetingColor } from '../../lib/dotMatrix'
-import { NATIONAL_PAD, RAMP, nationalGrid } from './nationalDots'
+import { NATIONAL_PAD, nationalGrid } from './nationalDots'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -66,7 +66,7 @@ interface Props {
   totalMeetings?: number | null
   /**
    * Speakers' recorded sides by state (positions `by_state`, #1554), the same split the home map draws: a state with speakers
-   * on record is banded by its real counts, the others are grey by meetings. Omitted → the teal meeting ramp only.
+   * on record is banded by its real counts, the others are grey by meetings. Omitted → the grey meeting ramp only (#1818).
    */
   stance?: StateStance[]
   /** The state the story is scoped to, if any (its dots stand out; the rest are muted, still with their own counts). */
@@ -143,7 +143,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   // With sides on record (#1554), as on the home map: banded states in the stance colours, the rest grey by meetings.
   const stanceBy = useMemo(() => new Map((stance ?? []).filter((s) => speakersOf(s) > 0).map((s) => [s.state_code, s])), [stance])
   const banded = stanceBy.size > 0
-  const ramp = banded ? MEETING_GREYS : RAMP
+  // Grey with or without sides (#1818): teal is a stance colour on every map.
+  const ramp = MEETING_GREYS
   const colorFor = (n: number | undefined): string => meetingColor(n, max, ramp, HOUSE_THEME.neutral)
   // Each dot's side: a state's dots in west-to-east order, banded by its real counts (utils/boxSplit, like the county map).
   const sides = useMemo(() => {
@@ -443,7 +444,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       <details className="stance-map-table">
         <summary>Show data table</summary>
         {listed.length === 0 ? (
-          <p className="stance-note">No meetings on record.</p>
+          <p className="stance-note">No meetings found.</p>
         ) : (
           <table>
             <thead>

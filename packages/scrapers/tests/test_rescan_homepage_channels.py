@@ -293,3 +293,15 @@ def test_unverified_guess_is_never_crawled():
         src = inspect.getsource(fn)
         assert "youtube_channel_selection_method, '') <> %s" in src
         assert "[PATTERN_MATCH_UNVERIFIED_METHOD]" in src
+
+
+def test_select_sql_can_be_limited_to_one_jurisdiction():
+    """#1803: the news-lead hand-off rescans one place's website, not a whole state."""
+    from scrapers.youtube import rescan_homepage_channels as r
+
+    sql, params = r.select_sql([], include_rescanned=True, jtype="municipality", source="websites",
+                               jurisdiction_id="wheeling_5486452")
+    assert "j.jurisdiction_id = %s" in sql
+    assert params[-1] == "wheeling_5486452"
+    sql_all, params_all = r.select_sql([], include_rescanned=True, jtype="municipality", source="websites")
+    assert "j.jurisdiction_id = %s" not in sql_all and "wheeling_5486452" not in params_all

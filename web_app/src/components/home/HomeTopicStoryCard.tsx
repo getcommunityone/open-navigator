@@ -133,6 +133,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       href={(code) => `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(code)}&screen=overview`}
       subject={topicNoun.toLowerCase()}
       stance={stance && stance.length > 0 ? stance : undefined}
+      stanceLoading={stanceQ.isLoading}
+      // The count for the scope in effect, the one the card's paragraph prints (#1760).
+      officialsTotal={facts.data?.disagreement_meetings ?? null}
       stanceUnit="meetings"
       positions={positions}
       cardSlot={cardSlot}

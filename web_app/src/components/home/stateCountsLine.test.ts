@@ -23,15 +23,15 @@ describe('stateCountsLine (#1691): one wording for the line under the map and th
     expect(line).not.toContain('no side')
   })
   it('says there are no meetings rather than 0, and says why there are no sides', () => {
-    expect(stateCountsLine({ name: 'Emptyland', meetings: 0, subject: 'a data center' })).toBe('Emptyland: no meetings on record.')
-    expect(stateCountsLine({ name: 'Testland', meetings: 1, subject: 'a data center', missing: 'no stance on record' })).toBe('Testland: 1 meeting where a data center came up; no stance on record.')
+    expect(stateCountsLine({ name: 'Emptyland', meetings: 0, subject: 'a data center' })).toBe('Emptyland: no meetings found.')
+    expect(stateCountsLine({ name: 'Testland', meetings: 1, subject: 'a data center', missing: 'no side known' })).toBe('Testland: 1 meeting where a data center came up; no side known.')
   })
-  // Two different measures: speakers counted by hand, and a reading of the meeting. "no stance on record. The public
+  // Two different measures: speakers counted by hand, and a reading of the meeting. "no side known. The public
   // mostly opposed in 1 meeting." reads as a contradiction, and the card now opens with it.
-  it('does not say there is no stance on record when the meeting reading gives one', () => {
+  it('does not say there is no side known when the meeting reading gives one', () => {
     const lean = leanLine({ public_against_meetings: 1 } as Parameters<typeof leanLine>[0])
-    const line = stateCountsLine({ name: 'Testland', meetings: 3, subject: 'a data center', missing: 'no stance on record', lean })
-    expect(line).not.toContain('no stance on record')
+    const line = stateCountsLine({ name: 'Testland', meetings: 3, subject: 'a data center', missing: 'no side known', lean })
+    expect(line).not.toContain('no side known')
     expect(line).toBe(`Testland: 3 meetings where a data center came up. ${lean}`)
   })
   it('joins a sides line that starts a sentence without a capital after the semicolon', () => {
@@ -45,7 +45,7 @@ describe('cardCountsLine (#1691): the line a hover card opens with', () => {
     const o = { name: 'Testland', meetings: 7, subject: 'a data center', sides: '3 spoke against' }
     expect(cardCountsLine(o)).toBe(stateCountsLine(o))
   })
-  it('is nothing when no meeting is counted: a card with a quote never opens with "no meetings on record"', () => {
+  it('is nothing when no meeting is counted: a card with a quote never opens with "no meetings found"', () => {
     expect(cardCountsLine({ name: 'Testland', meetings: 0, subject: 'a data center' })).toBeNull()
   })
 })

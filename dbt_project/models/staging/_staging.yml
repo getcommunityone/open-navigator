@@ -2006,6 +2006,31 @@ sources:
           - name: video_id
             description: "YouTube video id of the meeting recording."
             tests: [not_null]
+      - name: bronze_news_item
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 3, period: day}
+        description: >
+          News and podcast items (#1672, #1784), one per (source, url), landed by `python -m ingestion.news.*`
+          (today GDELT's GKG feed, source gdelt_gkg). raw holds the feed's own fields: places (name, type,
+          adm1, adm2, feature_id), organizations, topic_query_ids.
+        columns:
+          - name: news_item_id
+            description: "md5(source | url)."
+            tests: [unique, not_null]
+      - name: bronze_news_item_screen_jev
+        description: >
+          Jev (TypeSafe) screen of a news headline, one row per story (PK news_item_id), landed by
+          ``llm.typesafe.screen_news_headlines`` (#1803): the probability that the headline reports a local
+          government body acting. A classifier's probability only; Jev writes no text. A story is screened once:
+          a reworded question does not resend it.
+        columns:
+          - name: news_item_id
+          - name: question_version
+          - name: model
+          - name: is_local_government_action_p
+          - name: screened_at
       - name: bronze_data_center_news_item
         config:
           loaded_at_field: last_seen_at

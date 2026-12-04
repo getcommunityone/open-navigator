@@ -1,0 +1,192 @@
+version: 2
+
+models:
+  - name: news_item
+    description: >
+      News and podcast items we hold (#1784), one row per canonical URL (bronze rows sharing a URL collapse;
+      sources lists every source). No passage columns yet. Gold only; not published to public until the API step.
+      Carries no state_code or state: a story is tied to places through news_item_jurisdiction.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news']
+    columns:
+      - name: news_item_id
+        description: "Primary key: the news_item_id of the first-seen bronze row for the URL."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: source
+        data_type: text
+      - name: sources
+        description: "Every source that found this URL."
+        data_type: text[]
+      - name: media_type
+        data_type: text
+      - name: outlet_key
+        description: "The outlet's key. No foreign key yet: news_outlet is not built."
+        data_type: text
+      - name: url
+        data_type: text
+        tests: [unique, not_null]
+      - name: title
+        data_type: text
+      - name: publisher
+        data_type: text
+      - name: published_at
+        data_type: timestamptz
+      - name: story_at
+        description: "published_at, else first_seen_at."
+        data_type: timestamptz
+      - name: snippet
+        data_type: text
+      - name: language
+        data_type: text
+      - name: audio_url
+        data_type: text
+      - name: transcript_url
+        data_type: text
+      - name: topic_query_ids
+        description: "curated_topics.query_id values the story was fetched for."
+        data_type: text[]
+      - name: first_seen_at
+        data_type: timestamptz
+      - name: last_seen_at
+        data_type: timestamptz
+
+  - name: news_item_jurisdiction
+    description: >
+      The jurisdictions each news story is about (#1784), by rule gdelt_place. One row per news_item_id and
+      jurisdiction_id. named_in_title says whether the headline names the place. Gold only.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news']
+    constraints:
+      - type: foreign_key
+        columns: [news_item_id]
+        to: ref('news_item')
+        to_columns: [news_item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [news_item_id, jurisdiction_id]
+    columns:
+      - name: news_item_jurisdiction_id
+        description: "Primary key: md5(news_item_id | jurisdiction_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: news_item_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('news_item'), field: news_item_id}
+      - name: jurisdiction_id
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: match_basis
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['gdelt_place']}
+      - name: named_in_title
+        data_type: boolean
+        tests: [not_null]
+      - name: state_code
+        description: "Two-letter state code of the jurisdiction."
+        data_type: text
+      - name: state
+        description: "Full state name of the jurisdiction."
+        data_type: text
+
+  - name: news_place_lead
+    description: >
+      Places a headline named in the last 30 days, with whether we know a YouTube channel for them and hold
+      recent video (#1784). One row per jurisdiction. A work list for a person, gold only; nothing starts a
+      crawl from it. lead_kind: covered (a video dated in the last 60 days), crawl (a channel is known or
+      older videos are held, but none in the last 60 days), find_channel (no channel known and no video held).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news', 'leads']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: jurisdiction_id
+        description: "Primary key, and foreign key to jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments: {to: ref('jurisdictions'), field: jurisdiction_id}
+      - name: jurisdiction_name
+        data_type: text
+      - name: state_code
+        data_type: text
+      - name: state
+        data_type: text
+      - name: stories
+        description: "Stories whose headline names the place, last 30 days."
+        data_type: integer
+        tests: [not_null]
+      - name: meeting_stories
+        description: >
+          Of those, the headline reports a local government body acting: Jev's answer where Jev has read the
+          headline (stg_jev__news_headline_screen), else a meeting word in it (seed news_meeting_term).
+        data_type: integer
+        tests: [not_null]
+      - name: screened_stories
+        description: "Of those, how many Jev has read. meeting_stories is firm when this equals stories."
+        data_type: integer
+        tests: [not_null]
+      - name: topic_query_ids
+        data_type: text[]
+      - name: latest_story_title
+        data_type: text
+      - name: latest_story_url
+        data_type: text
+      - name: latest_story_at
+        data_type: timestamptz
+      - name: youtube_channels
+        data_type: integer
+      - name: videos_held
+        data_type: integer
+      - name: newest_video_date
+        data_type: date
+      - name: lead_kind
+        data_type: text
+        tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: ['find_channel', 'crawl', 'covered']}
