@@ -109,6 +109,9 @@ interface Props {
    *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
    *  uses the map's own rows. */
   officialsTotal?: number | null
+  /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
+   *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
+  stanceLoading?: boolean
   /** The state the page is scoped to: its boxes at full strength, the rest muted. */
   highlight?: string | null
   /** Where a state's boxes go: the story for that state. */
@@ -325,7 +328,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -472,7 +475,9 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
 
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
   if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
-  if (!grid || !boxes || byState == null) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
+  // While the counts that color the map are on their way the loading box stays (#1801): drawn now, the map would be all
+  // in the "meetings only" color and then redrawn in the speakers' colors.
+  if (!grid || !boxes || byState == null || stanceLoading) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
 
   const meetings = new Map(byState.map((s) => [s.state_code, s.meetings]))
   const maxMeetings = Math.max(0, ...byState.map((s) => s.meetings))
