@@ -411,6 +411,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       href={(code) => `/stories/${def.slug}?state=${encodeURIComponent(code)}&screen=overview`}
       subject={subject}
       stance={stance}
+      stanceLoading={stanceQ.isLoading}
       stanceUnit="meetings"
       positions={words}
       strongVerbNote={strongVerbNote(def.slug)}
