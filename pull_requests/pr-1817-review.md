@@ -4,51 +4,48 @@ branch: fix/1815-backfill-transcript-flag
 title: "fix(scrapers): backfill_transcripts marks landed transcripts and stamps the video row"
 author: jcbowyer
 reviewed_at: 2026-12-04
-reviewer: github-actions
-head_sha: 503165694c0905059a9fa28743f0caeacde4e3ca
-verdict: approve
+reviewer: claude (coordinator review); supersedes the automated #648 pass
+head_sha: 50316569
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(scrapers): backfill_transcripts marks landed transcripts and stamps the video row
 
 ## Summary
+The Backfill insert now writes `has_transcript`, using the existing #470 helper, on both insert and conflict. In the
+same transaction it stamps `bronze_event_youtube` (`transcript_download_at`, error cleared, `transcript_source`
+coalesced, attempts + 1). A second commit stops a NULL video title from crashing the run. A merge from main brings
+in #1810 (`--video-ids-file`); both sets of changes coexist in the file.
 
-Automated review (#648) for PR #1817 on `fix/1815-backfill-transcript-flag`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Verification
+- 12 tests pass: the new #1815 tests, #1809 and the VPN-stop test.
+- Both statements were executed against the local warehouse inside a rolled-back transaction.
+- Ran live for the owner's top-5 list (about 300 videos). New rows land with `has_transcript = true` and a stamped
+  parent (spot-checked `M5VeUdIEU3A`). The NULL-title crash was seen live at [163/207] and the run resumed cleanly
+  after the fix.
+- The one-time data repair is done and its counts are on #1815: 4,099 flags, 4,099 stamps, 0 left.
 
-## Scope of Change
-
-- `packages/scrapers/src/scrapers/youtube/backfill_transcripts.py`
-- `packages/scrapers/tests/test_backfill_transcript_flag_1815.py`
-- `pull_requests/pr-1817-review.md`
-
-## CI Status
-
-See the PR checks on `503165694c09`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+Secrets: clean. Fabricated data: none. Personal data: none. Destructive changes: none. The UPDATE only sets
+NULL-or-coalesced tracking columns on the row for the video just fetched.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
+### 🟡 Should fix
+None.
+### 🔵 Nits
+- The stamp increments `transcript_download_attempts` once per landed transcript, not per try. That matches
+  `record_transcript_download_success`.
+- Branch history has a merge commit from main, because force-pushing is blocked. It disappears on squash merge.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | ✅ | #1815, four parts; `Closes #1815` |
+| New Python in `packages/` | ✅ | |
+| Tests | ✅ | stub cursor, no DB/network |
+| Docs | ✅ | no contract change |
 
 ## Verdict
-
-**approve**
+**approve-with-nits.**
