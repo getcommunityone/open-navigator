@@ -158,14 +158,37 @@ def test_prefilter_returns_reduced_set() -> None:
 
 
 def test_item_name_is_in_the_verb_phrase() -> None:
+    first, second = _two()
     qs, _ = pr.questions_for(
-        _two()[:1], balance=False, item_name="the Oak Street warming center"
+        (first, second),
+        balance=False,
+        item_names={first.slug: "the Oak Street warming center"},
     )
     assert "the Oak Street warming center" in qs["1.outcome"]["instructions"]
-    assert (
-        "the Oak Street warming center"
-        in qs["1.public_presence"]["criteria"]["for_only"]
-    )
+    assert "the Oak Street warming center" in qs["1.public_presence"]["instructions"]
+    # Only the matching proposition names the item.
+    assert "the Oak Street warming center" not in qs["2.outcome"]["instructions"]
+
+
+def test_state_carries_each_propositions_exclusions_once() -> None:
+    props = pr.PROPOSITIONS["guns"]
+    state = pr.build_state("PASSAGE TEXT", props)
+    assert state.startswith(pr.PREAMBLE)
+    assert state.rstrip().endswith("PASSAGE TEXT")
+    for n, prop in enumerate(props, start=1):
+        assert f"Proposition {n}: {prop.verb_phrase}." in state
+        if prop.excludes:
+            assert state.count(prop.excludes) == 1
+    # Exclusions travel in the state, not repeated in every question.
+    qs, _ = pr.questions_for(props, balance=True)
+    for prop in props:
+        if prop.excludes:
+            assert all(prop.excludes not in str(q) for q in qs.values())
+
+
+def test_every_proposition_with_keyword_false_hits_has_exclusions() -> None:
+    for topic, props in pr.PROPOSITIONS.items():
+        assert any(p.excludes for p in props), topic
 
 
 def test_question_version_is_stable_and_tracks_wording() -> None:
@@ -222,8 +245,12 @@ def test_label_text_never_names_a_sensitive_trait() -> None:
 def test_headlines_keep_polarity() -> None:
     p = pr.PROPOSITIONS["bike-lanes"][1]
     qs, _ = pr.questions_for([p], balance=True)
-    assert p.verb_phrase in qs["1.public_presence"]["criteria"]["for_only"]
-    assert p.verb_phrase in qs["1.public_presence"]["criteria"]["against_only"]
+    # The question line carries the fixed-direction verb phrase; labels say "for it" / "against it".
+    for axis in ("public_presence", "public_balance", "officials", "outcome"):
+        assert p.verb_phrase in qs[f"1.{axis}"]["instructions"]
+    assert qs["1.public_presence"]["criteria"]["for_only"].startswith(
+        "Public comment that took a side was for it"
+    )
     assert qs["1.public_balance"]["criteria"]["mostly_for"].startswith(
-        "Most public comment that took a side was for"
+        "Most public comment that took a side was for it"
     )

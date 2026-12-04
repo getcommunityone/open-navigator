@@ -23,7 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
@@ -1705,36 +1705,38 @@ _OUTCOME_TEXT = {
 }
 
 
-def _phrase(prop: Proposition, item_name: str | None) -> str:
+def _phrase(prop: Proposition, item_names: Mapping[str, str] | None) -> str:
+    item_name = (item_names or {}).get(prop.slug)
     return f"{prop.verb_phrase} ({item_name})" if item_name else prop.verb_phrase
 
 
-def _public_presence(phrase: str) -> dict[str, str]:
+def _public_presence(phrase: str, item: str) -> dict[str, str]:
+    # Labels are generic: the question line names the proposition, so the verb phrase isn't repeated per label (1.9).
     return {
-        "for_only": f"Public comment that took a side was for: {phrase}. None against was heard",
-        "against_only": f"Public comment that took a side was against: {phrase}. None for was heard",
-        "both_heard": f"Public comment both for and against was heard on: {phrase}",
-        "no_stance": f"The public spoke on the topic but took no side on: {phrase}",
-        "did_not_speak": "No member of the public spoke on the topic in this passage",
-        "unclear": "The passage is cut off or garbled, or it cannot be told who is speaking or what they ask for",
+        "for_only": "Public comment that took a side was for it; none against was heard",
+        "against_only": "Public comment that took a side was against it; none for was heard",
+        "both_heard": "Public comment both for and against it was heard",
+        "no_stance": f"The public spoke about the {item} but took no side on it",
+        "did_not_speak": f"No member of the public spoke about the {item}",
+        "unclear": "Cut off or garbled, or it cannot be told who is speaking or what they ask for",
     }
 
 
 def _public_balance(phrase: str) -> dict[str, str]:
     return {
-        "mostly_for": f"Most public comment that took a side was for: {phrase}",
-        "mostly_against": f"Most public comment that took a side was against: {phrase}",
-        "about_even": f"Public comment that took a side was about evenly split on: {phrase}",
+        "mostly_for": "Most public comment that took a side was for it",
+        "mostly_against": "Most public comment that took a side was against it",
+        "about_even": "Public comment that took a side was about evenly split",
     }
 
 
 def _officials(phrase: str) -> dict[str, str]:
     return {
-        "for_only": f"Elected officials who took a side were for: {phrase}. None against",
-        "against_only": f"Elected officials who took a side were against: {phrase}. None for",
-        "both_heard": f"Elected officials both for and against spoke or voted on: {phrase}",
-        "no_stance": "Elected officials discussed it but took no side (a question is not a stance)",
-        "consent_vote": "It passed on a consent agenda or by unanimous vote with no discussion of it",
+        "for_only": "Elected officials who took a side were for it; none against",
+        "against_only": "Elected officials who took a side were against it; none for",
+        "both_heard": "Elected officials both for and against it spoke or voted",
+        "no_stance": "Officials discussed it but took no side (a question is not a stance)",
+        "consent_vote": "Passed on consent or unanimously with no discussion of it",
         "procedural_only": "The only action was a vote to continue, table or refer it",
         "unclear": "The passage does not show what the elected officials did",
     }
@@ -1745,7 +1747,7 @@ def questions_for(
     *,
     balance: bool,
     full: bool = True,
-    item_name: str | None = None,
+    item_names: Mapping[str, str] | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, str]]:
     """The Jev questions for one passage covering many propositions at once (design 1.9).
 
@@ -1755,26 +1757,27 @@ def questions_for(
     ``"{n}.outcome"``, and ``"{n}.public_balance"`` only when ``balance`` (turns separable, 1.2). One shared
     ``"items"`` question is always added. ``full=False`` is the cheap pre-filter for an episode with no
     public-comment cue, vote language or listed decision: only ``items`` plus a reduced ``"{n}.outcome"`` of
-    ``no_item`` / ``unclear`` / ``item_present``. ``item_name`` (from the paid meeting analysis, 1.8) is named in
-    the verb phrase. The shared rules in :data:`PREAMBLE` travel in the passage state, not here.
+    ``no_item`` / ``unclear`` / ``item_present``. ``item_names`` maps a proposition slug to the item named by the paid
+    meeting analysis (1.8), so only the matching proposition names it. The shared rules in :data:`PREAMBLE` and each
+    proposition's exclusions and worked examples travel once in the passage state (:func:`build_state`), not here.
     """
     questions: dict[str, dict[str, Any]] = {}
     key_to_slug: dict[str, str] = {}
     for n, prop in enumerate(props, start=1):
         key_to_slug[str(n)] = prop.slug
-        phrase = _phrase(prop, item_name)
+        phrase = _phrase(prop, item_names)
         if full:
             questions[f"{n}.public_presence"] = choice(
-                f"Public comment on this proposition: {phrase}.",
-                _public_presence(phrase),
+                f"Public comment on proposition {n}: {phrase}.",
+                _public_presence(phrase, prop.item),
             )
             if balance:
                 questions[f"{n}.public_balance"] = choice(
-                    f"Balance of public comment that took a side on: {phrase}.",
+                    f"Balance of public comment that took a side on proposition {n}: {phrase}.",
                     _public_balance(phrase),
                 )
             questions[f"{n}.officials"] = choice(
-                f"The elected officials on this proposition: {phrase}.",
+                f"The elected officials on proposition {n}: {phrase}.",
                 _officials(phrase),
             )
             outcome = {label: _OUTCOME_TEXT[label] for label in prop.outcome_labels}
@@ -1784,7 +1787,9 @@ def questions_for(
                 "unclear": "The passage is cut off or garbled, so it cannot be told",
                 "item_present": f"An item on {prop.item} came up",
             }
-        questions[f"{n}.outcome"] = choice(f"What happened to: {phrase}.", outcome)
+        questions[f"{n}.outcome"] = choice(
+            f"What happened to proposition {n}: {phrase}.", outcome
+        )
     questions["items"] = choice(
         "How many different proposals does this passage cover?",
         {
@@ -1799,10 +1804,39 @@ def questions_for(
 def question_version(prop: Proposition) -> str:
     """12-hex sha256 of the proposition's full question wording plus :data:`PREAMBLE`, so rewording re-reads."""
     questions, _ = questions_for([prop], balance=True, full=True)
-    payload = json.dumps({"preamble": PREAMBLE, "questions": questions}, sort_keys=True)
+    payload = json.dumps(
+        {
+            "preamble": PREAMBLE,
+            "notes": proposition_notes([prop]),
+            "questions": questions,
+        },
+        sort_keys=True,
+    )
     return hashlib.sha256(payload.encode()).hexdigest()[:12]
 
 
-def build_state(passage: str) -> str:
-    """The call ``state``: the shared rules once, then the passage."""
-    return f"{PREAMBLE}\nPassage:\n{passage}"
+def proposition_notes(props: Sequence[Proposition]) -> str:
+    """Each proposition's exclusions and worked examples, numbered as in :func:`questions_for` (sent once per call)."""
+    lines = []
+    seen: dict[str, int] = {}
+    for n, prop in enumerate(props, start=1):
+        parts = [f"Proposition {n}: {prop.verb_phrase}."]
+        if prop.excludes and prop.excludes in seen:
+            parts.append(
+                f"Does not count: the same as proposition {seen[prop.excludes]}."
+            )
+        elif prop.excludes:
+            seen[prop.excludes] = n
+            parts.append(f"Does not count: {prop.excludes}")
+        if prop.notes:
+            parts.append(f"Examples: {prop.notes}")
+        lines.append(" ".join(parts))
+    return "\n".join(lines)
+
+
+def build_state(passage: str, props: Sequence[Proposition] = ()) -> str:
+    """The call ``state``: the shared rules, then the propositions' exclusions and examples, once each, then the
+    passage. Pass the same ``props`` (same order) as :func:`questions_for`."""
+    notes = proposition_notes(props)
+    head = f"{PREAMBLE}\nPropositions:\n{notes}\n" if notes else f"{PREAMBLE}\n"
+    return f"{head}Passage:\n{passage}"
