@@ -277,9 +277,9 @@ As of December 4, 2026.
 
 ### Left, in order
 
-1. **Phones** ([#1764](https://github.com/getcommunityone/open-navigator/issues/1764), [#1359](https://github.com/getcommunityone/open-navigator/issues/1359), [#1763](https://github.com/getcommunityone/open-navigator/issues/1763)): on a story page the site's row of topic chips repeats the story's own bar and takes 52px
-   from every screen; the screens that still run under the bar at 360 x 740; the home card's reading order on a phone.
-   The home map first and the Over time map are built (see "Built").
+1. **Phones** ([#1359](https://github.com/getcommunityone/open-navigator/issues/1359), [#1763](https://github.com/getcommunityone/open-navigator/issues/1763)): the 13 screens that still run under the bar at 360 x 740 or 412 x 915 (there were 20; most of
+   what is left is a block sized to fill the screen with "More on this screen" under it); the home card's reading order on a phone.
+   The home map first, the Over time map and the header's row of topic chips are built (see "Built").
 2. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
    printed once; fetch the screen in view and the next, with one notice for a failed load; on a wide screen, build each
    screen once while the story loads ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)).
