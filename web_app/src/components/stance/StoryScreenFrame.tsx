@@ -29,7 +29,10 @@ interface Props {
   boxes?: ReactNode
   /** The figure column. */
   right: ReactNode
-  /** On a phone, show `right` before `boxes` (#1698): the figure is what the screen is for, and the fit keeps the first block. */
+  /** On a phone, show `right` before `boxes` (#1698): the figure is what the screen is for, and the fit keeps the first block.
+   *  The line under the headline then waits behind "More on this screen" with the screen's other extras (#1724): on a phone
+   *  it took the room the figure needs. What a reader needs on landing has to be in the headline and the figure's key
+   *  (on the Over time screen: the headline counts the sites listed with no earlier date, and the key shows their mark). */
   figureFirst?: boolean
   /** Phones (#1380): the Overview drops its boxed word and fills the screen with the map; the headline stays for screen readers. */
   glance?: boolean
@@ -93,8 +96,10 @@ export default function StoryScreenFrame(props: Props) {
             <h2 className="stance-headline" id={`story-h-${p.id}`}>
               <KineticText text={p.headline} />
             </h2>
-            <p className="stance-lede">{p.context}</p>
+            {!(p.figureFirst && phone) && <p className="stance-lede">{p.context}</p>}
           </div>
+          {/* Outside the head, the phone fit treats it as an extra: hidden until "More on this screen" (#1724). */}
+          {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.context}</p>}
           {p.children}
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>

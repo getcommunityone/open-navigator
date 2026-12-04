@@ -123,3 +123,18 @@ describe('every map and chart has a title and a legend (#1409)', () => {
     expectFramed(lm)
   })
 })
+
+describe('the key can show an outlined square (#1724)', () => {
+  it('draws the square outlined and with no rounding, so it matches a mark that is an outlined square on the chart', () => {
+    const html = renderToStaticMarkup(
+      <ChartFrame title="Sites" legend={[{ key: 'undated', label: 'Start date not on record', color: '#8a8f93', shape: 'box' }]}>
+        <svg />
+      </ChartFrame>,
+    )
+    // The swatch of that key item: bordered in its colour, not filled, and not a circle.
+    const swatch = html.match(/<span aria-hidden="true" style="([^"]*)"><\/span>\s*(?:<[^>]*>)*Start date not on record/)?.[1] ?? ''
+    expect(swatch).toContain('border:2px solid #8a8f93')
+    expect(swatch).not.toContain('border-radius:50%')
+    expect(swatch).not.toContain('background')
+  })
+})

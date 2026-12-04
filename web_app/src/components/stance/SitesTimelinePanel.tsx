@@ -1,6 +1,7 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useScreenActive } from './ActiveScreen'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useQuery } from '@tanstack/react-query'
 import type { SitesTimelineResponse, TimelineSite } from '../../api/sitesTimeline'
 import { STATES_ALBERS_TOPO, NATIONAL_BBOX, albersPoint, bboxOf, fetchTopo, toFeats } from '../../lib/dotMatrix'
@@ -29,6 +30,8 @@ import {
   undatedCaption,
   yearRow,
   type Phase,
+  dotRadius,
+  squareSide,
 } from '../../utils/siteTimeline'
 import './SitesTimelinePanel.css'
 
@@ -54,6 +57,10 @@ interface Props {
 
 /** A tap counts every site whose centre is within this many screen pixels (a 24px target, #1699). */
 const HIT_RADIUS_PX = 12
+/** On a phone a site's dot is at least this wide on screen (#1724); it was 1 to 3px. */
+const MIN_DOT_PX = 6
+/** The least height the phone fit may give the map before it zooms the whole figure instead (#1724). */
+const MAP_MIN_PX = 140
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 
@@ -85,6 +92,13 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null)
   const openerId = useRef<string | null>(null)
   const mapRef = useRef<HTMLDivElement>(null)
+  // The map's size on screen (#1724), so a site's dot can be kept wide enough to see on a phone. Read from the <svg>'s own
+  // box, which already has the phone fit's zoom in it. The observer only stores the size: it changes none.
+  const phone = useMediaQuery('(max-width: 767px)')
+  const [drawn, setDrawn] = useState<{ w: number; h: number } | null>(null)
+  // The map's <svg> itself, held in state: it mounts after the outlines and the sites have both arrived, and the observer
+  // has to start then, whichever came last.
+  const [mapSvg, setMapSvg] = useState<SVGSVGElement | null>(null)
   const overlayHead = useRef<HTMLElement>(null)
   // New data (another place, a refetch) puts the timeline back at rest: the resting year, stopped, nothing animating.
   useEffect(() => {
@@ -139,6 +153,23 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     const pad = (bbox[2] - bbox[0]) * 0.04
     return { feats, vb: [bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad] as const }
   }, [topo.data, stateCode])
+  useEffect(() => {
+    if (!mapSvg || !phone || typeof ResizeObserver === 'undefined') {
+      setDrawn(null)
+      return
+    }
+    const read = () => {
+      const b = mapSvg.getBoundingClientRect()
+      // To the half pixel, so a sub-pixel wobble is not a new size (and not a new render of every dot).
+      const w = Math.round(b.width * 2) / 2
+      const h = Math.round(b.height * 2) / 2
+      setDrawn((d) => (d && d.w === w && d.h === h ? d : { w, h }))
+    }
+    read()
+    const ro = new ResizeObserver(read)
+    ro.observe(mapSvg)
+    return () => ro.disconnect()
+  }, [mapSvg, phone])
 
   const placed = useMemo(() => {
     const out: { site: TimelineSite; x: number; y: number }[] = []
@@ -256,7 +287,9 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
 
   const row = yearRow(res, year)
   const isFuture = Boolean(row?.is_future)
-  const r = geo ? geo.vb[2] / (stateCode ? 70 : 150) : 3
+  // What a mark's size is measured against: the map's own units and its size on screen, with the phone's floor.
+  const sized = { vbWidth: geo?.vb[2] ?? 0, vbHeight: geo?.vb[3] ?? 0, drawnWidth: drawn?.w ?? null, drawnHeight: drawn?.h ?? null, minPx: phone ? MIN_DOT_PX : 0 }
+  const r = geo ? dotRadius({ ...sized, state: Boolean(stateCode) }) : 3
   const maxTotal = Math.max(1, ...columns.map((c) => c.total))
 
   // Title and key (#1409): the real counts at the chosen year, and the phase colours the dots and bars are drawn with.
@@ -268,7 +301,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
       color: PHASE_COLOR[p],
       shape: p === 'planned' ? ('hatch' as const) : ('dot' as const),
     })),
-    ...(legend.undatedMapped > 0 || columns.some((c) => c.undated > 0) ? [{ key: 'undated', label: 'Start date not on record', color: NEUTRAL, shape: 'ring' as const }] : []),
+    ...(legend.undatedMapped > 0 || columns.some((c) => c.undated > 0) ? [{ key: 'undated', label: 'Start date not on record', color: NEUTRAL, shape: 'box' as const }] : []),
   ]
   const plannedNow = (row?.planned as number | undefined) ?? 0
   const where = scopeLabel === 'National' ? 'nationwide' : `in ${scopeLabel}`
@@ -283,7 +316,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
       <ChartFrame title={mapTitle} caption={`Mapped data center sites on record by ${year}, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`} legend={keyItems}>
       <div className="dc-tl-map" ref={mapRef}>
         {geo ? (
-          <svg viewBox={geo.vb.join(' ')} role="img" onClick={onMapClick} aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
+          <svg ref={setMapSvg} viewBox={geo.vb.join(' ')} data-fit-flex={MAP_MIN_PX} role="img" onClick={onMapClick} aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
             {/* The year on the map itself, so the map and its year are one block. */}
             <text className="dc-tl-year" x={geo.vb[0] + geo.vb[2] * 0.98} y={geo.vb[1] + geo.vb[2] * 0.1} textAnchor="end" fontSize={geo.vb[2] * 0.1} aria-hidden="true">
               {year}
@@ -311,7 +344,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                 }
                 if (d.undated) {
                   // Start date not on record: a small outlined square, so the site is on the map but not placed as an opening.
-                  const side = (isPicked ? r * 1.6 : r) * 1.3
+                  const side = squareSide(isPicked ? r * 1.6 : r, sized)
                   return (
                     <rect
                       key={d.site.data_center_site_id}
@@ -356,7 +389,7 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
         ) : topo.isError ? (
           <p className="dc-tl-status">The map could not be loaded right now.</p>
         ) : (
-          <div className="dc-tl-map-skeleton" aria-label="Loading the map" />
+          <div className="dc-tl-map-skeleton" data-fit-flex={MAP_MIN_PX} aria-label="Loading the map" />
         )}
         {(picked || choices) && (() => {
           const fx = geo && anchor ? (anchor.x - geo.vb[0]) / geo.vb[2] : 0.5
