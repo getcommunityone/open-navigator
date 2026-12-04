@@ -40,6 +40,8 @@ interface Props {
   onNext: () => void
   /** Broaden the place: to the state (null when none is chosen) or to the whole country. */
   onBroaden: (stateCode: string | null, city: string | null) => void
+  /** When the story's title may say "hates" / "loves" (#1711, `strongVerbNote(storyId)`): shown under the Overview map. */
+  strongVerbNote?: string | null
   onRetry: () => void
   /** The statement this screen asks (#981): Agree / Disagree / Not sure, then where the reader sits. */
   stance?: ScreenStatement
@@ -240,6 +242,12 @@ export default function StoryScreenView(p: Props) {
                         city={scope.city}
                         scopeLabel={storyScopeLabel(scope)}
                       />
+                    )}
+                    {/* The rule behind the title's verb, stated where the map is read (#1711). */}
+                    {!summary && p.strongVerbNote && (
+                      <p className="stance-note" data-testid="strong-verb-note">
+                        {p.strongVerbNote}
+                      </p>
                     )}
                     {!summary && (<>
                     {/* The period dumbbell (#1192, owner: "earlier in every story"): last year against this year, by state, or

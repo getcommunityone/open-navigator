@@ -43,6 +43,26 @@ export const HATES_MIN_MEETINGS = { national: 50, state: 10, city: 3 } as const
  * keeps the floor above. A scope whose floor is already lower (a city) is unchanged.
  */
 export const LEAN_MIN_MEETINGS = 5
+/**
+ * "hates" and "loves" are the strong verbs (owner decision 2026-12-03, #1711): only where the public spoke in at least
+ * STRONG_MIN_MEETINGS meetings at that scope and at least STRONG_MIN_SHARE of them leaned one way. A smaller majority reads
+ * "mostly opposes" / "mostly supports" (or the topic's own words). Counted speakers alone never earn them. The national
+ * floor of HATES_MIN_MEETINGS (50) still applies first.
+ */
+export const STRONG_MIN_MEETINGS = 20
+export const STRONG_MIN_SHARE = 0.7
+
+/** True only for a majority verdict that clears both STRONG_MIN_MEETINGS and STRONG_MIN_SHARE (#1711). */
+export function isStrongLean(v: { kind: string; count?: number; of?: number }): boolean {
+  return v.kind === 'majority' && v.of != null && v.count != null && v.of >= STRONG_MIN_MEETINGS && v.count / v.of >= STRONG_MIN_SHARE
+}
+
+/** The sentence that says when a title uses "hates" / "loves", for the method note under a map; null for a topic without them (#1711). */
+export function strongVerbNote(topicKey: string | null | undefined): string | null {
+  const c = topicKey ? CAPTION_COPY[topicKey] : undefined
+  if (!c?.hates) return null
+  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings and at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way. A smaller majority reads "mostly opposes" or "mostly supports".`
+}
 /** (b) Meetings where officials sided against the public (AI reading) before "[Place] is divided on [topic]." leads. */
 export const DISAGREEMENT_MIN_MEETINGS = 10
 /** (b) Counted speakers on each side before a for/against split reads as divided. */
@@ -76,6 +96,8 @@ export interface CaptionCopy {
    * is against the thing. Every other topic says `against` instead (#1182).
    */
   hates?: string
+  /** The mirror of `hates` for a strong lean the other way (#1711); set on the same topics, same thresholds. */
+  loves?: string
   /**
    * For a topic without "hates" (#1190): what "the public mostly opposed" takes in its (a) title and basis lines, usually
    * the topic ([T]); for gun control, where opposing could mean opposing guns or opposing gun limits (#1126, #1237),
@@ -101,6 +123,7 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     facts: 'data-centers',
     verb: 'talked about',
     hates: 'hates',
+    loves: 'loves',
     officials: { before: 'backed ', after: ' while the public pushed back' },
     question: askMeetings,
   },
@@ -121,6 +144,7 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     facts: 'flock',
     verb: 'weighed',
     hates: 'hates',
+    loves: 'loves',
     officials: sidedAgainst,
     question: ['Who is watching the roads in ', P, '? What meetings said about ', T, '.'],
   },
@@ -131,6 +155,7 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     facts: 'license-plate-readers',
     verb: 'weighed',
     hates: 'hates',
+    loves: 'loves',
     officials: sidedAgainst,
     question: askMeetings,
   },
@@ -152,6 +177,7 @@ export const CAPTION_COPY: Record<string, CaptionCopy> = {
     facts: 'pickleball',
     verb: 'brought up',
     hates: 'hates',
+    loves: 'loves',
     officials: sidedAgainst,
     question: ['Where do the courts go in ', P, '? What meetings said about ', T, '.'],
   },
@@ -452,8 +478,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
       gate && sp && gate.side === 'against' && total >= gate.minSpeakers && sp.against > 0 && sp.against >= gate.minRatio * sp.for,
     )
     const leanPasses = against >= HATES_MIN_MEETINGS[level]
-    // The plain title states the AI count, so it needs the meeting reading itself; "hates" may also rest on counted speakers.
-    if (copy.hates ? leanPasses || speakersPass : leanPasses) {
+    // #1711: counted speakers alone no longer earn a stance title; the meeting reading must pass.
+    if (leanPasses) {
       // Nationally the basis names how many states the meetings span (#1134): "In 283 meetings across 32 states, …".
       const leanStates = facts.public_against_states ?? 0
       const leanWhere = national && leanStates > 1 ? `across ${fmt(leanStates)} states` : where
@@ -462,7 +488,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
       return {
         kind: 'sentiment',
         // The count is in the basis (#1222): the title is the conclusion only.
-        template: copy.hates ? [P, ` ${copy.hates} `, T, '.'] : [P, ' mostly opposes ', ...object, '.'],
+        // No share to test here, so never "hates" (#1711).
+        template: [P, ' mostly opposes ', ...object, '.'],
         place,
         basis: [lean, counted].filter(Boolean).join(' '),
         ai: leanPasses,
@@ -546,7 +573,9 @@ type Verdict = Exclude<ReturnType<typeof positionVerdict>, { kind: 'too_few' }>
 function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, who: string | null): StoryTitlePart[] {
   const name: StoryTitlePart = who ?? P
   if (v.kind === 'split') return [name, ' is divided on ', T, '.']
-  if (v.side === 'against' && copy.hates) return [name, ` ${copy.hates} `, T, '.']
+  // #1711: the strong verbs only for a strong lean (this one place governs rules p and p2).
+  if (isStrongLean(v) && v.side === 'against' && copy.hates) return [name, ` ${copy.hates} `, T, '.']
+  if (isStrongLean(v) && v.side === 'for' && copy.loves) return [name, ` ${copy.loves} `, T, '.']
   const own = v.side === 'against' ? words.againstTitle : words.forTitle
   if (own) {
     // `{T}` is the topic control's place in the sentence (#1290): "[America] mostly wants [water fluoridation] ended."
@@ -704,7 +733,7 @@ function widerSentiment(
     // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis.
     return {
       kind: 'wider_sentiment',
-      template: copy.hates ? [`${name} ${copy.hates} `, T, '.'] : [`${name} mostly opposes `, ...object, '.'],
+      template: [`${name} mostly opposes `, ...object, '.'],
       place: label,
       widerPlace: name,
       basis: [placeCount(copy, label, m), own, opposedBasis(against, leanWhere, fillTopic(object, copy.topic))].filter(Boolean).join(' '),
