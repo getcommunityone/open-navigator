@@ -1,6 +1,11 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { readFileSync } from 'node:fs'
+import type { Stance } from '../../utils/boxSplit'
+import { contrastRatio } from '../../utils/folioRamp'
+import { BOX_COLORS, QUESTION_COLOR } from '../home/storyColors'
 import QuoteCard from './QuoteCard'
+import { positionChipColors } from './quoteCardUtils'
 
 // Test-only wording: nothing here is served by the app.
 describe('QuoteCard (#1108)', () => {
@@ -22,12 +27,11 @@ describe('QuoteCard (#1108)', () => {
     expect(html).toContain('https://i.ytimg.com/vi/7VghnjHd_1w/hqdefault.jpg')
     expect(html).toContain('alt="Recording of the Testville, MO meeting"')
     expect(html).toContain('Hear it at 4:07')
-    expect(html).toContain('Testville, MO · May 7, 2026')
+    expect(html).toContain('Test P.</span> · Testville, MO · May 7, 2026')
     expect(html).toMatch(/<mark[^>]*>data center<\/mark>/)
-    expect(html).toContain('>TP<')
     expect(html).toContain('Test P.')
     expect(html).toContain('Spoke against')
-    expect(html).toContain('Resident · On: Rezoning for a site')
+    expect(html).toContain('On: Rezoning for a site')
     expect(html).not.toContain('In the meeting')
   })
   it('has no image without a video, and no speaker row for a meeting passage', () => {
@@ -41,9 +45,10 @@ describe('QuoteCard (#1108)', () => {
     expect(html).not.toContain('<img')
     expect(html).toContain('from 1:05')
   })
-  it('never invents an avatar without a name', () => {
+  it('draws no initials avatar and leaves a missing name out', () => {
     const html = renderToStaticMarkup(<QuoteCard place="Testville" quote="q" side="for" />)
     expect(html).not.toContain('qcard-avatar')
+    expect(html).not.toContain('qcard-name')
     expect(html).toContain('Spoke for')
   })
   it('shows the AI summary, labelled, and the meeting analysis link when on record (#1124)', () => {
@@ -109,6 +114,8 @@ describe('QuoteCard inline video (#1277, the story maps hover card)', () => {
     const q = html.indexOf('the quoted words')
     const who = html.indexOf('Test P.')
     const at = html.indexOf('City Council · Testville, AZ · May 7, 2026')
+    expect(html.indexOf('qcard-role')).toBeGreaterThan(q)
+    expect(html.indexOf('qcard-role')).toBeLessThan(who)
     expect(q).toBeGreaterThan(-1)
     expect(who).toBeGreaterThan(q)
     expect(at).toBeGreaterThan(who)
@@ -135,5 +142,69 @@ describe('QuoteCard inline video (#1277, the story maps hover card)', () => {
     expect(compact).toContain('HB 1: A test moratorium')
     expect(compact).toContain('1 more')
     expect(compact).not.toContain('href="https://example.test/hb1"')
+  })
+})
+
+describe('QuoteCard chips (#1675)', () => {
+  const card = (props: Record<string, unknown> = {}) => renderToStaticMarkup(<QuoteCard place="Testville, MO" date="2026-05-07" quote="q" speakerName="Test P." {...props} />)
+  it('shows the role chip before the name, place and date, and the quote before the chips', () => {
+    const html = card({ role: 'Resident', side: 'for', item: 'An item' })
+    expect(html.indexOf('qcard-quote')).toBeLessThan(html.indexOf('qcard-role'))
+    expect(html.indexOf('qcard-role')).toBeLessThan(html.indexOf('qcard-side'))
+    expect(html.indexOf('qcard-side')).toBeLessThan(html.indexOf('Test P.'))
+    expect(html.indexOf('Test P.')).toBeLessThan(html.indexOf('Testville, MO'))
+    expect(html.indexOf('Testville, MO')).toBeLessThan(html.indexOf('May 7, 2026'))
+    expect(html).toContain('data-role="resident"')
+  })
+  it('says "Role not on record" for a missing or not-stated role', () => {
+    for (const role of [null, undefined, '', 'Not stated']) expect(card({ role, side: 'for' })).toContain('Role not on record')
+  })
+  it('keeps the served words for a role it has no kind for', () => {
+    const html = card({ role: 'Expert', side: 'against' })
+    expect(html).toContain('data-role="other"')
+    expect(html).toContain('Expert')
+  })
+  it('prints the name exactly as served, and leaves a missing name out', () => {
+    expect(card({ speakerName: 'Audra T.', role: 'Resident' })).toContain('>Audra T.<')
+    const none = card({ speakerName: null, role: 'Resident', side: 'for' })
+    expect(none).not.toContain('qcard-name')
+    expect(none).toContain('Testville, MO')
+  })
+  it('gives a resident and an official different words and different icons', () => {
+    const res = card({ role: 'Resident' })
+    const off = card({ role: 'Mayor' })
+    expect(res).toContain('qcard-role--resident')
+    expect(off).toContain('qcard-role--official')
+    expect(res.match(/<path d="([^"]+)"/)![1]).not.toBe(off.match(/<path d="([^"]+)"/)![1])
+    expect(off).toContain('Official · Mayor')
+  })
+  it('never gives a role chip a stance colour', () => {
+    const html = card({ role: 'Resident', side: 'for' })
+    const roleChip = html.match(/<span class="qcard-role[^>]*>/)![0]
+    expect(roleChip).not.toContain('style=')
+    const css = readFileSync(new URL('./QuoteCard.css', import.meta.url), 'utf8')
+    const roleRules = css.match(/\.qcard-role[^{]*\{[^}]*\}/g)!.join('\n').toLowerCase()
+    for (const c of [BOX_COLORS.for, BOX_COLORS.against, BOX_COLORS.neutral, QUESTION_COLOR]) expect(roleRules).not.toContain(c.toLowerCase())
+  })
+  it('draws the position chip in the stance colour, with the stance words', () => {
+    const cases: [Stance, string, string][] = [
+      ['for', 'Spoke for', BOX_COLORS.for],
+      ['against', 'Spoke against', BOX_COLORS.against],
+      ['question', 'Asked a question', QUESTION_COLOR],
+      ['neutral', 'Took no side', BOX_COLORS.neutral],
+    ]
+    for (const [side, words, colour] of cases) {
+      const html = card({ side })
+      expect(html).toContain(`data-side="${side}"`)
+      expect(html).toContain(`>${words}<`)
+      expect(html.toLowerCase()).toContain(`background:${colour.toLowerCase()}`)
+      const { color, background } = positionChipColors(side)
+      expect(contrastRatio(background, color)).toBeGreaterThanOrEqual(4.5)
+    }
+  })
+  it('shows no chips when the record has no speaker', () => {
+    const html = renderToStaticMarkup(<QuoteCard place="Testville, MO" quote="q" meeting="Council" />)
+    expect(html).not.toContain('qcard-role')
+    expect(html).not.toContain('qcard-side')
   })
 })

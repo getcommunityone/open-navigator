@@ -117,7 +117,7 @@ and a mixed reading in plum.
 
 ### 2. One speaker card
 
-**Not built.** Open under [#1675](https://github.com/getcommunityone/open-navigator/issues/1675), item 4 under [Left, in order](#left-in-order).
+**Built on December 4, 2026** ([#1675](https://github.com/getcommunityone/open-navigator/issues/1675)), except one line that waits on the owner (the last bullet but one).
 
 Every quoted speaker is drawn by one component (`QuoteCard`) on the story screens, the home map's hover card and the
 video player. From top to bottom it shows:
@@ -127,23 +127,28 @@ video player. From top to bottom it shows:
 3. the name, place and date;
 4. the watch button (rule 3).
 
-- The role chip says Resident, Official (with the office when the record has it), Staff, Applicant or company, or
-  Advocacy group. Residents and officials differ by label and by icon, not by colour alone. An unknown role reads
-  "Role not on record". A role is never guessed.
-- The position chip uses the stance colour and the stance's words.
-- "Who spoke up" lists the public and officials as two labelled groups. Where the record has no officials' statements
-  for the place, the group says so.
-- A quote is listed under a position only when its words support it.
+- The role chip says Resident, Official (with the office when the record has it), Staff, Applicant or developer, or
+  Advocacy group. A served role that is none of these (Expert, Business owner, Other) shows the served words. Residents
+  and officials differ by label and by icon, not by colour alone, and a role chip never uses a stance colour. An unknown
+  role reads "Role not on record". A role is read only from the served role text and never guessed. The mapping is
+  `speakerRole` in `web_app/src/utils/speakerRole.ts`.
+- The position chip uses the stance colour and the stance's words: Spoke for, Spoke against, Asked a question, Took no side.
+- "Who spoke up" lists the public's quotes and officials as two labelled groups. The API serves no official's own words
+  for the story, only counts of meetings, so the officials group keeps those counts and says that officials' statements
+  are not on record. A count of zero is left out, never printed.
+- **Waits on the owner:** a quote is listed under a position only when its words support it. The record has the
+  analysis's stance and the kept quote, and nothing that says the quote alone states the stance. Checking that needs a
+  classifier pass (a paid run) or a rule the owner chooses. Until then every served quote shows under its served stance.
 - A resident's name stays "First L." and nothing else about them is shown
   ([People in meetings](./people-claim-and-privacy.md)).
 
 ### 3. The watch control plays the quoted moment
 
-**Half built on December 3, 2026** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676)). The
-button, the in-page player, the label rule and the quoted words in passage lists are in. The start times are not: none
-of the quotes the API serves for "Who spoke up" has one, because the analysis gave no time for those comments. Until
-each quote is placed in its meeting's timed transcript, every button reads "Watch the meeting" and the player opens at
-the beginning. That is the data half of #1676.
+**Built** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676)): the button, the in-page player, the label rule and the quoted
+words in passage lists on December 3, 2026, and the start times on December 4 ([#1733](https://github.com/getcommunityone/open-navigator/pull/1733)). The analysis gave the
+comments no time, so each quote is now placed in its meeting's timed captions: its words must occur exactly once in
+that meeting, or it gets no time and its button keeps reading "Watch the meeting". On the local warehouse 27 of 29
+quotes have a start time. The served site shows them after the warehouse is next published.
 
 - The control is a button with a play icon, in the same place on every card, at least 44px tall on touch.
 - It plays the recording in the page at the quote's second, with the card beside it and a link out to the source.
@@ -254,7 +259,7 @@ As of December 4, 2026.
 | What | Issue | Pull request |
 |---|---|---|
 | A stance colour means only a stance | [#1674](https://github.com/getcommunityone/open-navigator/issues/1674) | [#1688](https://github.com/getcommunityone/open-navigator/pull/1688) |
-| The watch control plays in the page and only promises a moment it has | [#1676](https://github.com/getcommunityone/open-navigator/issues/1676) (half) | [#1686](https://github.com/getcommunityone/open-navigator/pull/1686) |
+| The watch control plays in the page and only promises a moment it has; a quote's start time is found in the meeting's captions | [#1676](https://github.com/getcommunityone/open-navigator/issues/1676) | [#1686](https://github.com/getcommunityone/open-navigator/pull/1686), [#1733](https://github.com/getcommunityone/open-navigator/pull/1733) |
 | The Over time timeline waits for Play; its map and controls show on a phone | [#1698](https://github.com/getcommunityone/open-navigator/issues/1698) | [#1703](https://github.com/getcommunityone/open-navigator/pull/1703) |
 | "hates" and "loves" only for a strong lean | [#1711](https://github.com/getcommunityone/open-navigator/issues/1711) | [#1713](https://github.com/getcommunityone/open-navigator/pull/1713) |
 | The county card is drawn in view and a click keeps it open | [#1706](https://github.com/getcommunityone/open-navigator/issues/1706) | [#1712](https://github.com/getcommunityone/open-navigator/pull/1712) |
@@ -263,23 +268,22 @@ As of December 4, 2026.
 | A tap on the Over time map opens the site aimed at, or a list when several overlap, with the record in view | [#1699](https://github.com/getcommunityone/open-navigator/issues/1699) | [#1725](https://github.com/getcommunityone/open-navigator/pull/1725) |
 | The square charts draw one square per place in Safari's engine on a phone | [#1727](https://github.com/getcommunityone/open-navigator/issues/1727) | [#1728](https://github.com/getcommunityone/open-navigator/pull/1728) |
 | A site's square opens its record in the page, and a link out says where it goes | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) (all but the owner's decision) | [#1729](https://github.com/getcommunityone/open-navigator/pull/1729) |
+| One speaker card: a role chip and a position chip on every quote, and two groups on "Who spoke up" | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) (all but the owner's decision) | [#1735](https://github.com/getcommunityone/open-navigator/pull/1735) |
 
 ### Left, in order
 
-1. **Start times for quotes** ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676), the data half). Until each quote is placed in its meeting's timed
-   transcript, every watch button reads "Watch the meeting".
-2. **The speaker card** ([#1675](https://github.com/getcommunityone/open-navigator/issues/1675)): resident or official, and the position, on every quote.
-3. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
+1. **A state's view** ([#1708](https://github.com/getcommunityone/open-navigator/issues/1708), [#1691](https://github.com/getcommunityone/open-navigator/issues/1691)): a loading state, the key in view, national numbers set apart, and the
    state's counts in the hover card.
-4. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1731](https://github.com/getcommunityone/open-navigator/issues/1731), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; a chart at rest
+2. **Phones** ([#1690](https://github.com/getcommunityone/open-navigator/issues/1690), [#1731](https://github.com/getcommunityone/open-navigator/issues/1731), [#1724](https://github.com/getcommunityone/open-navigator/issues/1724)): the home map first with every state reachable by touch; a chart at rest
    within two seconds of its screen opening; an Over time map large enough to read.
-5. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
+3. **Scrolling and loading** ([#1678](https://github.com/getcommunityone/open-navigator/issues/1678), [#1694](https://github.com/getcommunityone/open-navigator/issues/1694)): no hidden scrollbars, names on the progress bar, a screen's name
    printed once; fetch the screen in view and the next, with one notice for a failed load.
-6. **The story's arc and the home page** ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677), [#1692](https://github.com/getcommunityone/open-navigator/issues/1692), [#1696](https://github.com/getcommunityone/open-navigator/issues/1696)): the hero's one measure, chapters, a "What
+4. **The story's arc and the home page** ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677), [#1692](https://github.com/getcommunityone/open-navigator/issues/1692), [#1696](https://github.com/getcommunityone/open-navigator/issues/1696)): the hero's one measure, chapters, a "What
    you can do" screen for every place, one name per record type.
-7. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
+5. **Coverage and drill-down** ([#1693](https://github.com/getcommunityone/open-navigator/issues/1693), [#1707](https://github.com/getcommunityone/open-navigator/issues/1707)): tell places we don't record from places where it never came
    up; a county or a town opens its meetings. Both need the API.
-8. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726).
+6. **Officials in their own words** ([#1734](https://github.com/getcommunityone/open-navigator/issues/1734)): the story quotes the public and only counts officials. Needs the API.
+7. **Small faults and follow-ups:** [#1709](https://github.com/getcommunityone/open-navigator/issues/1709), [#1697](https://github.com/getcommunityone/open-navigator/issues/1697), [#1701](https://github.com/getcommunityone/open-navigator/issues/1701), [#1710](https://github.com/getcommunityone/open-navigator/issues/1710), [#1714](https://github.com/getcommunityone/open-navigator/issues/1714), [#1715](https://github.com/getcommunityone/open-navigator/issues/1715), [#1719](https://github.com/getcommunityone/open-navigator/issues/1719), [#1722](https://github.com/getcommunityone/open-navigator/issues/1722), [#1726](https://github.com/getcommunityone/open-navigator/issues/1726).
 
 The order puts faults that mislead or break a link before layout work, and leaves the story's arc late because it
 changes the most and reads best once the rest is in.
@@ -292,6 +296,7 @@ changes the most and reads best once the rest is in.
 | May a site's source link point at a facility page that carries an attorney lead form, or should it cite the registry by name with no link? Today the link stays and says where it goes ("Open on suedatacenters.org ↗"). The answer is one line: `NO_LINK_HOSTS` in `web_app/src/utils/siteTimeline.ts`. | [#1700](https://github.com/getcommunityone/open-navigator/issues/1700) |
 | 52 of the 283 "public against" meetings have no data center item on the agenda (the public spoke against in open comment). Should they count? | [#1717](https://github.com/getcommunityone/open-navigator/issues/1717) |
 | Charts with one series still draw in the "Spoke for" teal. Move them to navy, or allow teal for a single series? | [#1687](https://github.com/getcommunityone/open-navigator/issues/1687) |
+| Should a quote be listed under a position only when its own words state it? The record has the analysis's stance for the comment and the quote it kept, and nothing that says the quote alone states the stance. Checking needs a classifier pass over the quotes (a paid run) or a rule. Today every counted quote is shown under the analysis's stance. | [#1675](https://github.com/getcommunityone/open-navigator/issues/1675) |
 | Serve the national story's first screen from a dated snapshot, and where it lives. | [#1695](https://github.com/getcommunityone/open-navigator/issues/1695) |
 | On a phone, a preview on the first tap and the drill on the second? Today a tap opens the state at once, by an earlier choice. The rest of [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) doesn't wait on this. | [#1690](https://github.com/getcommunityone/open-navigator/issues/1690) |
 
@@ -340,9 +345,9 @@ motion line, the screen order and the home page.
   state's story at a phone size in a desktop browser. No real phone was used, and the other topic stories were not walked.
 - The Safari faults were measured in Playwright's WebKit build with phone profiles, and the fixes pass there. Nobody
   has yet looked at the Sites screen or the Over time map on an iPhone.
-- Whether officials' statements are served for a story's place. If they aren't, rule 2 needs an API field.
-- Start times: measured on December 3, 2026, none of the 14 quotes the API serves for "Who spoke up" has one
-  ([#1676](https://github.com/getcommunityone/open-navigator/issues/1676)). Rule 3 can't play a moment that isn't recorded.
+- Officials' statements are not served for a story's place (checked on December 4, 2026): the API gives officials as counts of meetings. The officials group says so, and serving their words is [#1734](https://github.com/getcommunityone/open-navigator/issues/1734).
+- Start times: on December 3, 2026 none of the 14 quotes the API serves for "Who spoke up" had one. After [#1733](https://github.com/getcommunityone/open-navigator/pull/1733), on the
+  local warehouse, 27 of 29 quotes do. The served site shows them only after the warehouse is next published.
 - The map can only fill by meeting where the counts are served by state. Today the API serves the public-against and
   officials-against counts by state, and not the public-for or both-sides counts.
 - "Animated dots" was read as the Over time timeline. The phone review the owner passed on names the same timeline as

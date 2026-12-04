@@ -1,3 +1,6 @@
+import type { Stance } from '../../utils/boxSplit'
+import { labelOn } from '../../utils/folioRamp'
+import { stanceGroupColor } from '../home/storyColors'
 import { clockTime, youtubeVideoId } from '../../lib/youtubeEmbed'
 
 /** The recording's YouTube id: the one given, else the first YouTube URL's (#1108). Null when there is no YouTube recording. */
@@ -32,25 +35,11 @@ export function playLabel(startSeconds: number | null | undefined): string {
   return startSeconds != null && Number.isFinite(startSeconds) && startSeconds > 0 ? `Hear it at ${clockTime(startSeconds)}` : 'Play recording'
 }
 
-/** Up to two initials from the name as the record gives it ("Rob D." → "RD"); null with no letters. Never a photo (#1108). */
-export function initialsOf(name: string | null | undefined): string | null {
-  const words = (name ?? '').split(/\s+/).map((w) => w.replace(/[^\p{L}]/gu, '')).filter(Boolean)
-  if (!words.length) return null
-  const letters = words.length === 1 ? words[0]!.slice(0, 1) : words[0]!.slice(0, 1) + words[words.length - 1]!.slice(0, 1)
-  return letters.toUpperCase()
-}
-
 /** "May 7, 2026" from an ISO date (or datetime); null when missing or unreadable. */
 export function quoteDate(iso: string | null | undefined): string | null {
   if (!iso) return null
   const d = new Date(`${iso.slice(0, 10)}T12:00:00`)
   return Number.isNaN(d.getTime()) ? null : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-
-/** The role as recorded, or null when the record's value only says it is missing ("Not stated", "Unknown"). */
-export function recordedRole(role: string | null | undefined): string | null {
-  const r = (role ?? '').trim()
-  return r && !/^(not stated|unknown|n\/?a|none|unspecified)$/i.test(r) ? r : null
 }
 
 /** The meeting's AI summary as served, trimmed; null when there is none (#1124). Never a stand-in line. */
@@ -71,4 +60,18 @@ export function scopedMeetingHref(url: string | null | undefined, scope: { state
   if (scope.city) params.set('city', scope.city)
   const qs = params.toString()
   return qs ? `${path}?${qs}` : path!
+}
+
+/** The position chip's words: the same ones the story screens and the map key use. */
+export const POSITION_CHIP_LABEL: Record<Stance, string> = {
+  for: 'Spoke for',
+  against: 'Spoke against',
+  question: 'Asked a question',
+  neutral: 'Took no side',
+}
+
+/** The position chip's fill (the reserved stance colour, from `stanceGroupColor`) and the text colour that reads on it. */
+export function positionChipColors(side: Stance): { background: string; color: string } {
+  const background = stanceGroupColor(POSITION_CHIP_LABEL[side])!
+  return { background, color: labelOn(background) }
 }

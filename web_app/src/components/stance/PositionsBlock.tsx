@@ -5,7 +5,8 @@ import { fetchTopicCaptionFacts } from '../../api/topics'
 import { POSITIONS_NOT_LOADED, figureDisplay, positionFigures, positionsCaption, positionsLoaded, storyScopeLabel, type LoadState, type StoryScope } from '../../utils/dataStory'
 import { chartSpec } from '../../utils/stanceGame'
 import { Dots } from './ChartPanel'
-import { SideColumn, type Passage } from './SidesBlock'
+import { type Passage } from './SidesBlock'
+import { OfficialsGroup, PublicGroup } from './VoicesGroups'
 import CommentMetricsBlock from './CommentMetricsBlock'
 import { DrillValue, KpiDrillSheet, figureDrill, isDrillable } from './KpiDrill'
 import FitDisplay from './FitDisplay'
@@ -82,7 +83,7 @@ export default function PositionsBlock({ data, status, scope, labelledBy, quotes
   return (
     <div className="stance-voices" data-testid="positions" aria-labelledby={labelledBy} role={labelledBy ? 'group' : undefined}>
       {/* #1330: who took which side, public and officials, and where they disagree, first; the hand count after it. */}
-      <PositionsSummary scope={scope} headlined={quotes} />
+      <PositionsSummary scope={scope} headlined={quotes} show={quotes ? 'public' : 'all'} />
       <p className="stance-voices-subhead">Speakers counted by hand</p>
       <dl className="stance-voices-figures">
         {figures.map((f) => (
@@ -143,12 +144,13 @@ export default function PositionsBlock({ data, status, scope, labelledBy, quotes
       )}
       <p className="stance-note stance-voices-caption">{positionsCaption(data, scope, captionComments)}</p>
       <CommentMetricsBlock scope={scope} />
-      {quotes && sides.length > 0 && (
-        <div className="stance-sides stance-voices-quotes" data-testid="positions-quotes" data-lenis-prevent>
-          {sides.map((s) => (
-            <SideColumn key={s.title} title={s.title} items={s.items} side={s.side} />
-          ))}
-        </div>
+      {quotes && (
+        <>
+          <PublicGroup sides={sides} />
+          <OfficialsGroup>
+            <PositionsSummary scope={scope} headlined show="officials" />
+          </OfficialsGroup>
+        </>
       )}
     </div>
   )

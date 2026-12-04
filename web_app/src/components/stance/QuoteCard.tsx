@@ -2,8 +2,8 @@ import { useState, type CSSProperties, type ReactNode } from 'react'
 import { highlightSnippet } from '../../lib/highlight'
 import { clockTime, youtubeEmbedUrl, youtubeHoverEmbedUrl } from '../../lib/youtubeEmbed'
 import type { Stance } from '../../utils/boxSplit'
-import { BOX_COLORS, STANCE_LABEL } from '../home/storyColors'
-import { aiSummary, initialsOf, playLabel, quoteDate, recordedRole } from './quoteCardUtils'
+import { speakerRole, type SpeakerRoleKind } from '../../utils/speakerRole'
+import { aiSummary, playLabel, POSITION_CHIP_LABEL, positionChipColors, quoteDate } from './quoteCardUtils'
 import './QuoteCard.css'
 
 /** A state bill on the story's subject matched to the meeting (#1136): from the record, never guessed. */
@@ -86,9 +86,28 @@ export interface QuoteCardProps {
   children?: ReactNode
 }
 
-/** Text colours for the side label: the box colour, darkened only where the box colour is too light to read as text. */
-// A question is drawn as No side on the maps (#1110), so its label takes the same colour.
-const SIDE_TEXT: Record<Stance, string> = { ...BOX_COLORS }
+/** One small icon per role kind, so a resident and an official differ by shape as well as by words. */
+const ROLE_ICON: Record<SpeakerRoleKind, string> = {
+  resident: 'M12 3 3 11h2v9h5v-6h4v6h5v-9h2z',
+  official: 'M12 2 3 7v2h18V7zM5 10v7h2v-7zm4 0v7h2v-7zm4 0v7h2v-7zm4 0v7h2v-7zM3 19v2h18v-2z',
+  staff: 'M9 3h6v3h5v14H4V6h5zm2 2v1h2V5z',
+  applicant: 'M6 2h9l5 5v15H6z',
+  advocacy: 'M3 10v4h3l7 4V6L6 10zm13-1v6a3 3 0 0 0 0-6z',
+  other: 'M12 3l9 9-9 9-9-9z',
+  unknown: '',
+}
+
+function RoleIcon({ kind }: { kind: SpeakerRoleKind }) {
+  return (
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false" className="qcard-role-icon">
+      {kind === 'unknown' ? (
+        <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="3 3" />
+      ) : (
+        <path d={ROLE_ICON[kind]} fill="currentColor" fillRule="evenodd" />
+      )}
+    </svg>
+  )
+}
 
 function PlayGlyph() {
   return (
@@ -131,10 +150,14 @@ export default function QuoteCard({
   const when = quoteDate(date)
   const from = variant === 'header' && startSeconds != null && startSeconds > 0 ? `from ${clockTime(startSeconds)}` : null
   const where = [place, when, from].filter(Boolean).join(' · ')
-  const initials = initialsOf(speakerName)
-  const roleShown = recordedRole(role)
-  const hasSpeaker = Boolean(speakerName || side || roleShown)
-  const line = [roleShown, item ? `On: ${item}` : null].filter(Boolean).join(' · ')
+  const name = (speakerName ?? '').trim() || null
+  const roleChip = speakerRole(role)
+  // A speaker is on the card when the record names one, a side, or a role; the chips then always show (a role that is not
+  // on record says so).
+  const hasSpeaker = Boolean(name || side || roleChip.kind !== 'unknown')
+  const line = item ? `On: ${item}` : null
+  // Name, place and date as one line (#1675); the compact map card puts the meeting's title first, after the name.
+  const placeLine = [compact ? meeting : null, place, when, from].filter(Boolean).join(' · ')
   const showImage = variant === 'card' && Boolean(videoId)
   const label = playLabel(startSeconds)
   const summaryShown = compact ? null : aiSummary(summary)
@@ -196,7 +219,7 @@ export default function QuoteCard({
         <div className="qcard-text">
           {/* Person-first on the map hover card (#1277, the owner's mockup): the quote leads, then who said it, then the
               meeting, place and date. No "In the meeting" filler: what the record lacks is left out. */}
-          {!compact && <p className="qcard-where">{where}</p>}
+          {!compact && !hasSpeaker && <p className="qcard-where">{where}</p>}
           {!compact && !hasSpeaker && <p className="qcard-meeting">{meeting ? `In the meeting · ${meeting}` : 'In the meeting'}</p>}
           {!compact && stanceNote && <p className="qcard-stance">{stanceNote}</p>}
           {quote.trim() && (
@@ -212,27 +235,28 @@ export default function QuoteCard({
           )}
           {hasSpeaker && (
             <figcaption className="qcard-speaker">
-              {initials && (
-                <span className="qcard-avatar" aria-hidden="true">
-                  {initials}
+              {/* Role and position first (#1675): a reader sees who spoke and which side at a glance. */}
+              <span className="qcard-chips">
+                <span className={`qcard-role qcard-role--${roleChip.kind}`} data-role={roleChip.kind}>
+                  <RoleIcon kind={roleChip.kind} />
+                  {roleChip.label}
                 </span>
-              )}
-              <span className="qcard-who">
-                <span className="qcard-name-row">
-                  {speakerName && <span className="qcard-name">{speakerName}</span>}
-                  {side && (
-                    <span className="qcard-side" style={{ color: SIDE_TEXT[side] }}>
-                      <span className="qcard-side-dot" style={{ background: BOX_COLORS[side] }} aria-hidden="true" />
-                      {STANCE_LABEL[side]}
-                    </span>
-                  )}
-                </span>
-                {line && <span className="qcard-line">{line}</span>}
+                {side && (
+                  <span className="qcard-side" data-side={side} style={positionChipColors(side)}>
+                    {POSITION_CHIP_LABEL[side]}
+                  </span>
+                )}
               </span>
+              {(name || placeLine) && (
+                <p className="qcard-where qcard-attrib">
+                  {name && <span className="qcard-name">{name}</span>}
+                  {name && placeLine ? ' · ' : ''}
+                  {placeLine}
+                </p>
+              )}
+              {line && <span className="qcard-line">{line}</span>}
             </figcaption>
           )}
-          {compact && <p className="qcard-where qcard-attrib">{[meeting, where].filter(Boolean).join(' · ')}</p>}
-          {compact && stanceNote && <p className="qcard-stance">{stanceNote}</p>}
           {summaryShown && (
             <div className="qcard-summary">
               <span className="qcard-summary-label">AI summary</span>
