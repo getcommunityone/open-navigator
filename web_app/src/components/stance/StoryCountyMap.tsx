@@ -7,11 +7,9 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { dotSides, speakersOf, sumStances, type StanceCounts } from '../../utils/boxSplit'
-import { BOX_COLORS, LEGEND_LABEL, LEGEND_STANCES, MEETING_GREYS, featPath, positionLine, stanceLine } from '../home/StoryStatesMap'
+import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stanceLine, stanceMapKey } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
-  PUBLIC_AGAINST_COLOR,
-  PUBLIC_AGAINST_LABEL,
   hasDisagreement,
   leanFill,
   leanLine,
@@ -487,24 +485,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const legend: LegendItem[] = [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     ...(stances.size > 0
-      ? LEGEND_STANCES.map((k) => ({ key: k, label: positions ? (k === 'neutral' ? positions.split : positions[k]) : LEGEND_LABEL[k], color: BOX_COLORS[k] }))
+      ? stanceMapKey.stances(positions ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split } : LEGEND_LABEL)
       : []),
     ...(captions.size ? [
       { key: 'caption-for', label: 'Public captions: for wording', color: CAPTION_COLORS.for },
       { key: 'caption-against', label: 'Public captions: against wording', color: CAPTION_COLORS.against },
       { key: 'caption-other', label: 'Other public caption comments', color: CAPTION_COLORS.neutral },
     ] : []),
-    ...(leanCounties > 0 ? [{ key: 'lean', label: PUBLIC_AGAINST_LABEL, color: PUBLIC_AGAINST_COLOR }] : []),
+    ...(leanCounties > 0 ? [stanceMapKey.publicAgainst()] : []),
     ...(officialsOnly.size ? [{ key: 'official-position', label: 'Official position recorded (see data table)', color: OFFICIAL_POSITION_COLOR }] : []),
-    {
-      key: 'meetings',
-      label: stances.size > 0 || leanCounties > 0 || captions.size > 0 ? 'Meetings, no stance on record (darker = more)' : `Meetings on ${subjectWords} (darker = more)`,
-      color: MEETING_GREYS[2],
-      shape: 'ramp',
-      ramp: MEETING_GREYS,
-    },
+    stanceMapKey.meetingsRamp(stances.size > 0 || leanCounties > 0 || captions.size > 0 ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
     ...(rings.length > 0 ? [{ key: 'ring', label: 'Ring: town on record', color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
-    { key: 'empty', label: 'None on record', color: HOUSE_THEME.neutral },
+    stanceMapKey.empty(),
   ]
 
   return (

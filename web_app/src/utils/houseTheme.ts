@@ -9,21 +9,24 @@ import { DEFAULT_THEME_ID, themeById } from './folioThemes'
 export const HOUSE_THEME = themeById(DEFAULT_THEME_ID)
 
 /** Inline custom properties for the `.folio` wrapper. */
-export const HOUSE_STYLE = HOUSE_THEME.vars as unknown as CSSProperties
+/** `--no-side` is the plum of "Spoke, no side" (`BOX_COLORS.neutral`), so tone charts and the stylesheet draw it as the map does (#1674). */
+export const HOUSE_STYLE = { ...HOUSE_THEME.vars, '--no-side': HOUSE_THEME.seg[6]! } as unknown as CSSProperties
 
 /**
- * Dot-chart group colours: the theme's segment colours in order, leaving out the pale tints (they would not stand out from the
- * paper) so every group stays distinguishable. Groups beyond the sixth reuse the list; each group also has its own heading.
+ * Group colours for every chart that is not about a stance: navy, amber, blue, ochre, light blue, slate, in this order. The
+ * stance hues (teal "Spoke for", red "Spoke against", plum "Spoke, no side") and their tints are reserved for stances
+ * (`BOX_COLORS`, #1674), so a colour on a page means one thing; this list holds none of them. Groups beyond the sixth reuse
+ * the list; each group also has its own heading. Amber and slate are the theme's own `seg[1]` and `seg[4]`.
  */
-export const GROUP_COLORS: readonly string[] = [0, 1, 2, 3, 4, 6].map((i) => HOUSE_THEME.seg[i]!)
+export const GROUP_COLORS: readonly string[] = ['#36489F', HOUSE_THEME.seg[1]!, '#3F7FD0', '#B07A12', '#7DB0F0', HOUSE_THEME.seg[4]!]
 
 /**
  * One colour per concern (#1139), fixed by the concern rather than by its place in the list, so water is the same colour in
- * every state and nationally. The order follows the national ranking; the seventh takes the theme's dark ochre ink (the pale
- * tints would vanish on the paper) so no two concerns share a colour. A concern outside this list falls back to the neutral.
+ * every state and nationally. The order follows the national ranking; the seventh is a warm grey so no two concerns share a
+ * colour and none takes a stance hue (#1674). A concern outside this list falls back to the neutral.
  */
 const CONCERN_ORDER = ['traffic', 'water', 'land', 'noise', 'pollution', 'taxes', 'electricity'] as const
-const CONCERN_COLORS: readonly string[] = [...GROUP_COLORS, HOUSE_THEME.vars['--vermilion-ink'] ?? HOUSE_THEME.neutral]
+export const CONCERN_COLORS: readonly string[] = [...GROUP_COLORS, '#8C8377']
 
 /** The fixed colour of a concern key. */
 export function concernColor(concern: string): string {

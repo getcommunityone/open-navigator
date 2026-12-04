@@ -1,6 +1,5 @@
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { splitBoxes, type Stance } from '../../utils/boxSplit'
-import { TOPIC_POSITIONS } from '../../utils/topicPositions'
 
 /** Box colours: the house theme's segment colours (no red/green pair), a grey for meetings without a stance, the empty tint. */
 export const BOX_COLORS: Record<Stance | 'meetings' | 'none', string> = {
@@ -19,6 +18,28 @@ export const STANCE_LABEL: Record<Stance, string> = {
   neutral: 'Spoke, no side',
 }
 
+/**
+ * The stance colour of a group, by its key or its known label ("Spoke for", "Took no side"...), or null when the group is not
+ * a stance. A chart of speakers draws each stance in its map colour whatever its rank, and a chart of anything else never
+ * takes these colours (#1674).
+ */
+const STANCE_BY_NAME: Record<string, Stance> = {
+  for: 'for',
+  'spoke for': 'for',
+  against: 'against',
+  'spoke against': 'against',
+  question: 'question',
+  'asked a question': 'question',
+  neutral: 'neutral',
+  'spoke, no side': 'neutral',
+  'took no side': 'neutral',
+}
+export function stanceGroupColor(key: string): string | null {
+  const stance = STANCE_BY_NAME[key.trim().toLowerCase()]
+  if (!stance) return null
+  return stance === 'question' ? QUESTION_COLOR : BOX_COLORS[stance]
+}
+
 /** A colour mixed toward white by `amount` (0 = unchanged, 1 = white). */
 export function tint(hex: string, amount: number): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim())
@@ -30,15 +51,22 @@ export function tint(hex: string, amount: number): string {
 }
 
 /**
+ * "Asked a question" where a chart lists it as its own group: a lighter tint of the "Spoke, no side" plum. The maps still
+ * merge questions into no side (#1110), so `BOX_COLORS.question` is unchanged.
+ */
+export const QUESTION_COLOR = tint(BOX_COLORS.neutral, 0.45)
+
+/**
  * #1117: an area with no counted speakers where Jev (an AI classifier) read the public as mostly opposed in at least one
  * meeting: a lighter tint of the Spoke against colour, so it reads as related to, but not the same as, counted speakers.
  */
 export const PUBLIC_AGAINST_COLOR = tint(BOX_COLORS.against, 0.45)
 /** #1117: the outline around an area where Jev read officials as siding against the public. */
 export const DISAGREEMENT_STROKE = '#1c1917'
-// Only the data center maps draw this tint (the speaker maps), so it takes that topic's words (#1200).
+// Only the data center maps draw this tint (the speaker maps).
 // No "(AI reading)" in visible labels (owner, #1277); the method note under the map names the classifier.
-export const PUBLIC_AGAINST_LABEL = TOPIC_POSITIONS['data-centers']!.against
+// The key says how this tint differs from red "Spoke against": no speakers were counted there (#1674).
+export const PUBLIC_AGAINST_LABEL = 'Public mostly opposed, no speakers counted'
 export const DISAGREEMENT_LABEL = 'Officials sided against the public'
 
 /** Jev's two served meeting counts for an area (#1117); missing means 0. */

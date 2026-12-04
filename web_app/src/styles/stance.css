@@ -2244,8 +2244,8 @@ html.stance-snap {
   background: var(--violet);
 }
 .stance-dot--against {
-  background: var(--vermilion);
-  box-shadow: inset 0 0 0 1.5px var(--vermilion-ink);
+  background: var(--magenta);
+  box-shadow: inset 0 0 0 1.5px var(--bad-ink);
   rotate: 45deg;
 }
 .stance-dot.stance-dot--against {
@@ -2255,10 +2255,10 @@ html.stance-snap {
 }
 .stance-dot--question {
   background: transparent;
-  box-shadow: inset 0 0 0 2.5px var(--ink-2);
+  box-shadow: inset 0 0 0 2.5px color-mix(in srgb, var(--no-side, #8E6C9E) 55%, white);
 }
 .stance-dot--neutral {
-  background: var(--ink-3);
+  background: var(--no-side, #8E6C9E);
 }
 .stance-dot.stance-dot--neutral {
   height: 4px;

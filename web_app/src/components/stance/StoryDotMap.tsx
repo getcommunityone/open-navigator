@@ -18,7 +18,7 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
-import { BOX_COLORS, LEGEND_LABEL, LEGEND_STANCES, MEETING_GREYS, featPath, stanceLine, type StateStance } from '../home/StoryStatesMap'
+import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, type StateStance } from '../home/StoryStatesMap'
 import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
 
 /** A meeting passage to quote on the map: verbatim from the record, with where and when it was said. */
@@ -237,13 +237,13 @@ export default function StoryDotMap({ byState, stance, scopeStateCode, scopeCity
   const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
   const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}`
   const legend: LegendItem[] = [
-    ...(banded ? LEGEND_STANCES.map((k) => ({ key: k, label: LEGEND_LABEL[k], color: BOX_COLORS[k] })) : []),
+    ...(banded ? stanceMapKey.stances() : []),
     max > 0
       ? min < max
-        ? { key: 'ramp', label: banded ? 'Meetings, no speakers on record (darker = more)' : `${fmt(min)} to ${fmt(max)} meetings (darker = more meetings)`, color: ramp[ramp.length - 1] ?? colorFor(max), shape: 'ramp', ramp }
+        ? { key: 'ramp', label: banded ? MEETINGS_NO_STANCE_LABEL : `${fmt(min)} to ${fmt(max)} meetings (darker = more meetings)`, color: ramp[ramp.length - 1] ?? colorFor(max), shape: 'ramp', ramp }
         : { key: 'ramp', label: `${fmt(max)} ${max === 1 ? 'meeting' : 'meetings'}`, color: colorFor(max) }
       : { key: 'ramp', label: 'Meetings (darker = more meetings)', color: ramp[ramp.length - 1] ?? HOUSE_THEME.neutral, shape: 'ramp', ramp },
-    { key: 'none', label: 'No meetings on record', color: HOUSE_THEME.neutral },
+    stanceMapKey.empty(),
   ]
 
   return (

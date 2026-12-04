@@ -3,7 +3,8 @@ import { TONE_COLOR } from '../chart/toneColors'
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { createPortal } from 'react-dom'
 import type { DotsSpec } from '../../utils/stanceGame'
-import { GROUP_COLORS, HOUSE_STYLE } from '../../utils/houseTheme'
+import { HOUSE_STYLE } from '../../utils/houseTheme'
+import { groupColor } from '../../utils/groupColor'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { availableGroupings, groupRecords, layoutMatrix, sideLabelsFor, type GroupingKey, type MatrixRecord } from '../../utils/unitMatrix'
 import { DataTable } from '../matrix/SectionShell'
@@ -122,8 +123,8 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
   }
 
   // Years and places are told apart by their block labels, so one colour; the chart's own groups keep the house palette.
-  const colour = (gi: number, tone?: string) =>
-    tone ? undefined : active === 'all' ? 'var(--ink-3)' : active === 'native' ? GROUP_COLORS[gi % GROUP_COLORS.length] : 'var(--violet)'
+  const colour = (gi: number, tone?: string, key?: string, label?: string) =>
+    tone ? undefined : active === 'all' ? 'var(--ink-3)' : active === 'native' ? groupColor(key, gi, label) : 'var(--violet)'
   const groupingName = (k: GroupingKey) =>
     k === 'all' ? 'All' : k === 'native' ? nativeName : k === 'year' ? 'By year' : k === 'place' ? (placeGrain === 'town' ? 'By town' : 'By state') : k === 'outcome' ? 'By outcome (AI reading)' : 'By who spoke (AI reading)'
   const aiGrouping = active === 'outcome' || active === 'side'
@@ -145,7 +146,7 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
       : groups.map((g, gi) => ({
           key: g.key,
           label: `${g.label} (${fmt(g.count)})`,
-          color: g.tone ? TONE_COLOR[g.tone] : g.key === 'none' ? 'var(--paper-raised)' : colour(gi, g.tone),
+          color: g.tone ? TONE_COLOR[g.tone] : g.key === 'none' ? 'var(--paper-raised)' : colour(gi, g.tone, g.key, g.label),
         }))
 
   return (
@@ -236,7 +237,7 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
                 style={{
                   transform: `translate(${s.x}px, ${s.y}px)`,
                   transitionDelay: `${fly}ms, ${fly}ms, ${wave}ms`,
-                  fill: dimmed ? 'var(--neutral-data)' : g?.key === 'none' && active !== 'all' ? undefined : g?.tone ? TONE_COLOR[g.tone] : colour(gi, g?.tone),
+                  fill: dimmed ? 'var(--neutral-data)' : g?.key === 'none' && active !== 'all' ? undefined : g?.tone ? TONE_COLOR[g.tone] : colour(gi, g?.tone, g?.key, g?.label),
                   opacity: dimmed ? 0.3 : undefined,
                 }}
                 tabIndex={i === rove ? 0 : -1}

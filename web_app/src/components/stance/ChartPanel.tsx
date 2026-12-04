@@ -5,7 +5,8 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchChartData } from '../../api/stance'
 import { CHART_SEARCHED, chartSpec, type ChartKey, type DotGroup, type DotsSpec } from '../../utils/stanceGame'
 import { docsUrl } from '../../utils/docsLinks'
-import { GROUP_COLORS, HOUSE_STYLE } from '../../utils/houseTheme'
+import { HOUSE_STYLE } from '../../utils/houseTheme'
+import { groupColor } from '../../utils/groupColor'
 import { DataTable } from '../matrix/SectionShell'
 import { Tooltip, useTooltip } from '../matrix/Tooltip'
 import { youtubeThumbnail } from '../../lib/youtubeThumbnail'
@@ -55,7 +56,7 @@ export function useChartData(chartKey: string, enabled: boolean, stateCode: stri
 /** A group's colour: its stance tone (set in stance.css, with a shape of its own), its own fixed colour, or the next colour of the house theme. */
 function dotLook(g: DotGroup, gi: number): { className: string; background: string | undefined } {
   if (g.tone) return { className: ` stance-dot--${g.tone}`, background: undefined }
-  return { className: '', background: g.color ?? GROUP_COLORS[gi % GROUP_COLORS.length] }
+  return { className: '', background: g.color ?? groupColor(g.key, gi, g.label) }
 }
 
 /**
