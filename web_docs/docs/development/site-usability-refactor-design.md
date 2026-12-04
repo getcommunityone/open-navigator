@@ -8,8 +8,8 @@ description: What the owner's December 2026 usability review found on the home p
 
 **Status:** approved by the owner on December 3, 2026
 ([#1673](https://github.com/getcommunityone/open-navigator/issues/1673), design page
-[#1679](https://github.com/getcommunityone/open-navigator/issues/1679)). Nothing on this page is built yet. Each rule
-lands with its own issue and pull request, and this page is updated when one does.
+[#1679](https://github.com/getcommunityone/open-navigator/issues/1679)). Each rule lands with its own issue and pull
+request, and its section says so when it does. Rule 1 is built.
 
 The owner reviewed the live site and reported five problems: the main map's colours don't tie to the charts below it,
 a reader can't tell residents from officials among the speakers, a speaker's position and the jump to the video are
@@ -33,6 +33,21 @@ browser. Each issue holds the full evidence.
 ## The rules
 
 ### 1. A stance colour means only a stance
+
+**Built on December 3, 2026** ([#1674](https://github.com/getcommunityone/open-navigator/issues/1674)), with two
+parts left open:
+
+- Charts with one series (year dots, timeline boxes, bill-stage shades) still draw in the accent teal. Moving them
+  changes the look of most story charts, so the owner chooses the rule first
+  ([#1687](https://github.com/getcommunityone/open-navigator/issues/1687)).
+- The story's Overview map can't show the pink entry, because it doesn't fetch the meeting readings. Its other entries
+  match the home map's.
+
+As built: the group colours are navy, amber, blue, ochre, light blue and slate. A chart group takes a stance's colour,
+then a site status's, then the colour its own data gives it (a concern's), and only then a colour by rank
+(`web_app/src/utils/groupColor.ts`). "Asked a question" is a lighter plum where a chart lists it apart from "Spoke, no
+side". Charts of what officials did draw denied and blocked in the same red as "Spoke against", a moratorium in amber
+and a mixed reading in plum.
 
 - Three colours carry a stance: teal for "Spoke for", red for "Spoke against", plum for "Spoke, no side". Their lighter
   tints carry the readings the map already draws (the public mostly opposed, what officials did). They come from

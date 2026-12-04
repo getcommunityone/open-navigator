@@ -7,6 +7,7 @@ import { PHASES, PHASE_LABEL } from './siteTimeline'
 import { fixedGroupColor, groupColor, groupColors } from './groupColor'
 import { specDisplay } from './displayFit'
 import { TONE_COLOR } from '../components/chart/toneColors'
+import { ACTION_FILL } from './topicPolicy'
 
 const norm = (c: string) => c.toLowerCase()
 const RESERVED = [BOX_COLORS.for, BOX_COLORS.against, BOX_COLORS.neutral, PUBLIC_AGAINST_COLOR, ...Object.values(OFFICIAL_COLORS)].map(norm)
@@ -113,5 +114,13 @@ describe('a chart keeps the colour its group already has', () => {
     const rows = concerns.map((c) => ({ key: c, label: c, color: concernColor(c) }))
     expect(new Set(groupColors(rows)).size).toBe(7)
     expect(groupColors(rows)).toEqual(concerns.map(concernColor))
+  })
+})
+
+// Review of #1688: officials voting to stop a policy is the against side, so it takes the same red as a denied item.
+describe('what officials did with a policy', () => {
+  it('draws a blocked action in the same colour as a denied one, and an advanced action as an approved one', () => {
+    expect(ACTION_FILL.blocked).toBe(TONE_COLOR.denied)
+    expect(ACTION_FILL.advanced).toBe(TONE_COLOR.approved)
   })
 })

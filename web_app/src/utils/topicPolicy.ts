@@ -146,7 +146,7 @@ export const ACTION_ORDER: readonly ActionGroup[] = ['advanced', 'blocked', 'tab
 
 export const ACTION_FILL: Record<ActionGroup, string> = {
   advanced: 'var(--violet)',
-  blocked: 'var(--vermilion)',
+  blocked: 'var(--magenta)', // officials voted to stop it: the against red, as a denied item (#1674)
   tabled_or_deferred: 'var(--ink-3)',
 }
 
