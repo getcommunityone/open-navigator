@@ -34,6 +34,8 @@ These restate [Privacy and data ethics](./privacy-and-data-ethics.md) for this s
 
 - **Facts, a quote and a link.** We store the URL, headline, outlet, date, the publisher's own summary, and only
   the whole sentences that matched a tracked term. We never store or serve a full article or a full transcript.
+  `raw` keeps named metadata fields only: a feed's full-text fields (`content`, `content:encoded`, a long
+  `description`) are dropped before landing.
 - **Publisher channels only.** RSS and Atom feeds, news sitemaps, podcast feeds and documented APIs. No search
   engine result pages.
 - **robots.txt and terms, per host.** No login, no paywall, no CAPTCHA. A 403 or 429 means stop. Where terms
@@ -42,10 +44,15 @@ These restate [Privacy and data ethics](./privacy-and-data-ethics.md) for this s
 - **We identify as `open-navigator`**, with no personal details in the User-Agent.
 - **Officials only.** An item is linked to a person only when that person is a public official in
   `person_government`. Nobody else named in an item is extracted, linked or tagged.
-- **Private names are shortened.** A served passage goes through the same two redaction passes as a meeting
-  excerpt (the `redact_person_names` macro on the stored copy, `core_lib.privacy.NameRedactor` in the API). A
-  passage the redactor can't settle isn't served; the headline and link still are. Students and minors are never
-  named.
+- **Private names are shortened, and a passage that may still hold one is withheld.** A served passage goes
+  through the two redaction passes a meeting excerpt does: the `redact_person_names` macro on the stored copy and
+  `core_lib.privacy.NameRedactor` in the API, with the linked officials kept. Both are heuristics built for speech.
+  The macro acts only after a cue ("my name is", "Mr."), and `NameRedactor` shortens a bare name only when its
+  first name is on the given-name list. News writes "resident Jane Smith said" with no cue. So dbt also sets
+  `is_servable` on each passage ([Passage gate](#passage-gate)). A passage that fails is kept for matching and
+  never served.
+- **Students and minors are never named.** An item tied to a school district is redacted in the redactor's school
+  mode, and any passage of it that names a person other than a linked official fails the gate.
 - **Every link keeps its source.** Each link row carries the item's URL and the exact text that made the match.
 
 ## Sources
@@ -107,12 +114,28 @@ Every mart declares its primary key and foreign keys as dbt constraints, and car
 `news_item` collapses the bronze rows that share a URL and lists the sources that found it. Every link mart carries
 `match_method` or `match_basis`, `match_text` (the exact words matched) and `news_item_passage_id` (the passage to
 quote; null when the match is in the headline). `news_item_decision` carries `event_decision_id` without a foreign
-key, because `event_decision` is partitioned with a two-column key; `decision_company_mention` does the same.
+key, because `event_decision` is partitioned with a two-column key. It gets a `relationships` test at `warn`
+severity instead, as `decision_company_mention` does.
+
+### Passage gate
+
+Matching reads the landed text in the staging and intermediate layers, which are never served. The marts hold the
+served copy.
+
+1. Links are made on the landed text. `match_text` is the tracked term that matched: a topic keyword, a bill
+   identifier, a company term, a place name or a linked official's name. It never holds a private name.
+2. `news_item_passage.passage` is the passage after `redact_person_names`.
+3. `news_item_passage.is_servable` is false when the passage has a capitalised word pair next to an attribution
+   word ("said", "says", "told", "asked", "resident", "neighbor", "parent", "according to"), unless that pair is a
+   linked official, a name on the reviewed public-figure seed, or a matched company or place.
+4. The API serves only passages with `is_servable`, through `NameRedactor`.
+
+The gate is tuned on known answers written the way news writes names. Until those tests pass, no passage is served.
 
 ## How each link is made
 
-No model reads the text. Each rule reuses a matcher the warehouse already runs on transcripts, so a news item and a
-meeting land on the same key by the same test.
+No model reads the text. Each rule reuses a matcher the warehouse already runs on transcripts, decisions or bills,
+with the same thresholds, so a news item and a meeting land on the same key by the same test.
 
 **Place** (`news_item_jurisdiction`). States considered are the outlet's state, or the states the text names when
 the outlet has none.
@@ -124,21 +147,31 @@ the outlet has none.
 - `outlet_home`: the outlet's home area, when nothing else matched. Pages word it "from an outlet covering this
   area", never as being about the place.
 
-**Topic** (`news_item_topic`). A curated topic matches on its `curated_topics.keywords` as whole words, the test
-`topic_legislation_bill` uses. A CivicSearch topic matches on its multi-word phrases, the test `int_decision_topic`
-uses. Headline, summary and kept passages are searched.
+**Topic** (`news_item_topic`). Headline, summary and kept passages are searched.
+
+- A curated topic matches on one hit of any of its `curated_topics.keywords` as a whole word, with an "s" or "es"
+  plural allowed and the topic's dropped keywords excluded. This is the test `topic_legislation_bill` uses.
+- A CivicSearch topic matches only on its multi-word phrases and needs two different phrases, the test
+  `int_decision_topic` uses. News text is short, so few items will reach it; curated topics are the main path.
 
 **Company** (`news_item_organization`). The `match_terms` of `topic_company`, as whole words.
 
 **Bill** (`news_item_bill`). The identifier forms `meeting_bill_link` reads ("HB 288", "House Bill 288", "SB 79").
 The bill is the one with that kind and number in the item's state, in a session of the publication year, else the
-year before; a regular session beats a special one. An item tied to two states gets no bill link. Both models call
-one shared macro for this rule.
+year before; a regular session beats a special one. An item tied to two states gets no bill link. Today the rule is
+written inline in `meeting_bill_link`. Step 3 moves it into a macro both models call, and runs
+`meeting_bill_link`'s tests before and after.
 
-**Official** (`news_item_person`). The first and last name of a `person_government` row appears as whole words, and
-that official's jurisdiction is one of the item's `body_named` or `place_named` places (the state, for a state
-official). `title_name_and_place` also requires the official's title before the name ("Mayor", "Commissioner",
-"Rep."); `name_and_place` does not. Two officials with the same name in the matched places give no link.
+**Official** (`news_item_person`). The first and last name of a `person_government` row appears as whole words,
+and one of these holds:
+
+- `name_and_place`: the official's `jurisdiction_id` is one of the item's `body_named` or `place_named` places.
+- `title_name_and_place`: the same, and the official's title stands before the name ("Mayor", "Commissioner").
+- `title_name_and_state`: for a legislator, whose `jurisdiction_id` is null. The item's state is theirs and their
+  title stands before the name ("Rep.", "Sen.").
+
+A local official whose `jurisdiction_id` is null gets no link. Two officials with the same name among the
+candidates give no link.
 
 **Meeting** (`news_item_meeting`).
 
@@ -157,16 +190,22 @@ official). `title_name_and_place` also requires the official's title before the 
 `published_on`, `description` (the passage, highlighted by `ts_headline` as search results are), `start_seconds`,
 `link_basis` and `license`. The response also returns `total` and `checked_through`, the date news was last read.
 
+When the match is in a passage the gate withheld, `description` is null and `evidence_withheld` is true. The card
+then says the match is in the article's text and shows no quote.
+
 Pages read scope from the URL (`?state=&city=`) and show it in the scope label. A `same_week` link appears on topic
 and place pages as "news from that week", never on a decision page as coverage of that decision.
 
 ## Tests
 
-- pytest with recorded fixtures for the sitemap parser, the GDELT row filter and the podcast feed parser.
+- pytest with recorded fixtures for the sitemap parser, the GDELT row filter and the podcast feed parser, and a
+  check that no loader lands a feed's full-text field in `raw`.
 - dbt tests on known answers: an item naming "HB 288" in an Alabama outlet links that session's bill; a name shared
   by two officials links neither; a bare city name never links its county.
-- A dbt test that every `match_text` is found in the item's stored text.
-- A dbt test that no served passage is longer than the kept sentences.
+- A dbt test, run in the intermediate layer on the landed text, that every `match_text` is found in its item.
+- A dbt test that every served passage is the redacted form of one kept passage.
+- Known answers for the passage gate and for `NameRedactor` on news phrasing: "resident Jane Smith said" is
+  withheld, a linked mayor's name is kept, and a school district item names no one but officials.
 
 ## Choices and reasons
 
@@ -191,8 +230,10 @@ Each step is its own issue and pull request.
 
 1. Land: `bronze_news_item`, the `news_outlet` seed, the sitemap loader, and a recorded probe of the GDELT bulk
    files that settles #542.
-2. `news_item`, `news_item_passage`, and the place, topic and company links.
-3. The bill, official, meeting and decision links.
+2. `news_item`, `news_item_passage` with the passage gate and its known answers, and the place, topic and company
+   links.
+3. The bill, official, meeting and decision links, with the bill rule moved from `meeting_bill_link` into a shared
+   macro.
 4. `GET /api/news` and the "In the news" block on topic and decision pages, then bill and official pages.
 5. Podcasts: Podcast Index discovery, feed reading, publisher transcripts.
 6. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
