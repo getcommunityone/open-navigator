@@ -2616,7 +2616,7 @@ html.stance-snap {
 svg[data-hero-zoom] {
   overflow: hidden;
 }
-/* The hovered area's passage is a QuoteCard inside the map's own box, in the corner away from the county (.map-hover-wrap--overlay, QuoteCard.css, #1706). */
+/* The hovered area's passage is a QuoteCard, drawn beside the map in the text column's card slot (.stance-card-slot, #1768). */
 .stance-map-readout {
   min-height: 1.4em;
   margin: 4px 0 6px;
@@ -3129,6 +3129,48 @@ svg[data-hero-zoom] {
 }
 .stance-story[data-mode='pinned'] .stance-act .stance-grid > .stance-left {
   padding-bottom: 72px;
+}
+
+/* #1768: the map's hover card goes at the lower left, in the text column beside the map, never over the map (owner, #1277). The
+   slot is one empty place after the column's text. In the pinned layout it takes no room and sits just above the nav row; the
+   card grows upward from it and covers the text above only while it is shown. Phones have no card and no slot content. */
+.stance-card-slot {
+  position: relative;
+  height: 0;
+}
+.stance-card-slot .map-hover-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-width: none;
+  margin: 0;
+  box-shadow: 0 16px 36px rgba(28, 25, 23, 0.18);
+}
+.stance-story[data-mode='pinned'] .stance-act .stance-grid > .stance-left > .stance-card-slot {
+  position: absolute;
+  left: 0;
+  bottom: 58px;
+  z-index: 3;
+  width: calc((100% - 36px) * 0.45);
+}
+/* Stacked (reduced motion, two columns, the page scrolls): the column is as tall as the figure and the slot sticks to the
+   bottom of the window inside it, so the card is in view whenever the pointer is on the map. */
+@media (min-width: 768px) {
+  .stance-story[data-mode='stacked'] .stance-act .stance-grid > .stance-left {
+    align-self: stretch;
+  }
+  .stance-story[data-mode='stacked'] .stance-act .stance-grid > .stance-left > .stance-card-slot {
+    position: sticky;
+    bottom: 16px;
+    margin-top: auto;
+    z-index: 3;
+  }
+}
+@media (max-width: 767px) {
+  .stance-card-slot {
+    display: none;
+  }
 }
 
 /* The big faded screen word (#1282, owner 2026-11-27): it sat over the bottom of the map and under the green Next. The

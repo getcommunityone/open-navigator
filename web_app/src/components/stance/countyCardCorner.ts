@@ -1,4 +1,4 @@
-/** Which corner of the county map the hover card sits in (#1706): the one farthest from the county it describes. */
+/** Which corner of its box a record overlay sits in (#1706): the one farthest from the point it describes. The county map's hover card no longer uses it (#1768). */
 export interface CardCorner {
   h: 'left' | 'right'
   v: 'top' | 'bottom'

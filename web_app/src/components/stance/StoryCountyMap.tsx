@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useQuery } from '@tanstack/react-query'
-import { pickCardCorner } from './countyCardCorner'
+import { useMapCardSlot } from './MapCardSlot'
 import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, meetingColor, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
@@ -136,6 +136,8 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * back to the national map.
  */
 export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
+  // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
+  const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
   const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
@@ -157,9 +159,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   // A click or Enter on a county pins its card (#1706) where the page has no drill of its own: leaving the map or Escape then
   // returns to the pinned county, and only another pick or Escape changes it.
-  // The card is an overlay inside the map only on a story screen that doesn't drill: no text-column slot and no click to
-  // drill (#1706). A page that drills, or that gives the card a slot, keeps the card where it was.
-  const overlay = chrome && !cardSlot && !onDrill
+  // Only a story screen that doesn't drill keeps a card open on a click (#1706); a page that drills, or that gives the card its
+  // own slot (the home page), keeps its own behaviour.
+  const keepOpen = chrome && !cardSlot && !onDrill
   const pinned = useRef<string | null>(null)
   // The pinned county again as state, so the card's wrapper can say it is pinned (a ref alone doesn't re-render).
   const [pinnedId, setPinnedId] = useState<string | null>(null)
@@ -169,7 +171,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   const leaveMap = () => {
     keepCard()
-    if (!cardSlot) setHover(pinned.current)
+    if (!slot) setHover(pinned.current)
     else hideTimer.current = setTimeout(() => setHover(pinned.current), 400)
   }
   const setShown = (id: string | null) => setHover(id ?? pinned.current)
@@ -282,7 +284,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // Enter drills like a click (#1307), when the page drills.
     onActivate: !onDrill
       ? (id) => {
-          if (!touch && overlay) pin(id)
+          if (!touch && keepOpen) pin(id)
           setHover(id)
         }
       : (id) => {
@@ -375,7 +377,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
   const clickCounty = (id: string) => {
     if (!onDrill) {
-      if (!touch && overlay) pin(id)
+      if (!touch && keepOpen) pin(id)
       return setHover(id)
     }
     const t = countyTown(id)
@@ -423,23 +425,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           )}
         </QuoteCard>
   ) : null
-  // On a story screen (no text-column slot) the card is drawn inside the map's own box, in the corner away from the county, so
-  // it is in view whenever the map is (#1706). It is out of the flow, so nothing shifts.
-  const hoverDots = hover ? grid.dots.filter((d) => d.id === hover) : []
-  const hoverDot = hoverDots.length
-    ? { x: hoverDots.reduce((t, d) => t + d.x, 0) / hoverDots.length, y: hoverDots.reduce((t, d) => t + d.y, 0) / hoverDots.length }
-    : undefined
-  const corner = pickCardCorner(hoverDot ? (hoverDot.x - bx0) / (bx1 - bx0 || 1) : 0.5, hoverDot ? (hoverDot.y - by0) / (by1 - by0 || 1) : 0.5)
   const cardShown = card && (
     <div
-      className={overlay ? 'map-hover-wrap map-hover-wrap--overlay' : 'map-hover-wrap'}
-      data-h={overlay ? corner.h : undefined}
-      data-v={overlay ? corner.v : undefined}
-      // A hovered county's card is a preview that lets the pointer through; a pinned one takes clicks (QuoteCard.css).
-      data-pinned={overlay && pinnedId != null && pinnedId === hover ? '' : undefined}
-      // StoryClose leaves Escape alone while focus is inside an active map; the overlay card is part of it.
-      data-map-keys={overlay ? '' : undefined}
-      data-map-active={overlay ? '' : undefined}
+      className="map-hover-wrap"
+      // A county kept open by a click (the card stays once the pointer leaves).
+      data-pinned={keepOpen && pinnedId != null && pinnedId === hover ? '' : undefined}
+      // StoryClose leaves Escape alone while focus is inside an active map; the card is part of it.
+      data-map-keys={keepOpen ? '' : undefined}
+      data-map-active={keepOpen ? '' : undefined}
       onMouseEnter={keepCard}
       onMouseLeave={leaveMap}
     >
@@ -710,7 +703,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           </g>
         </svg>
         </div>
-        {overlay && cardShown}
       </div>
       {chrome ? (
       <div className="stance-map-side">
@@ -746,7 +738,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             : `${plural(unplacedAll)} couldn't be placed on the map${unplacedHere > 0 ? ` (including ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')})` : ''} and ${unplacedAll === 1 ? 'is' : 'are'} not shaded.`}
         </p>
       )}
-      {cardSlot ? (cardShown ? createPortal(cardShown, cardSlot) : null) : overlay ? null : cardShown}
+      {slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown}
       <details className="stance-map-table">
         <summary>Show data table</summary>
         {listed.length === 0 ? (
@@ -794,7 +786,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </div>
       ) : (
         // Home hero (#1374): no side panel; the hover card still goes in the text column under Start.
-        cardSlot ? (cardShown ? createPortal(cardShown, cardSlot) : null) : cardShown
+        slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown
       )}
       </ChartFrame>
     </figure>

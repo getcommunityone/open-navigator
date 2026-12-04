@@ -5,7 +5,7 @@
 //   Phones (Pixel 7, iPhone 13): no card ever; the hint "Tap a state to open its story" shows under the map; a tap on a
 //   state opens its story (the Overview narrows); on the county map a tap only lights that county.
 //   Desktop (1440x900): hovering a state outlines it and shows ONE card beside the map (never over it: the home page's
-//   text column, else under the legend), its recording an iframe
+//   text column, else the story screen's, at the lower left of its text column, #1768), its recording an iframe
 //   whose src has autoplay=1&mute=1; another state swaps it; leaving the map removes it; keyboard focus shows the card with
 //   no autoplay; Enter and a click open the state's story.
 //
