@@ -300,9 +300,10 @@ def call_model(
     from llm.gemini.genai_text_client import call_gemini_text, resolve_gemini_api_key
     from llm.usage.calls import llm_call_context
 
+    key = resolve_gemini_api_key()
     with llm_call_context(stage=STAGE, video_id=video_id, api_mode="interactive"):
         result = call_gemini_text(
-            api_key=resolve_gemini_api_key(),
+            api_key=key,
             model=model,
             user_text=user,
             system_instruction=system,
