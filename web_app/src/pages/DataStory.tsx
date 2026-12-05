@@ -39,6 +39,8 @@ import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransitio
 import { useStoryStatements } from '../components/stance/useStoryStatements'
 import { QuestionScreen, VerdictScreen, type VoteState } from '../components/stance/StoryVoteScreens'
 import { useStoryScreens } from '../components/stance/useStoryScreens'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useSettledScreens } from '../hooks/useSettledScreens'
 import { actsKey } from '../components/stance/useActs'
 import { useStoryData } from '../components/stance/useStoryData'
 import { useIdleNudge } from '../hooks/useIdleNudge'
@@ -218,8 +220,18 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     outcomes: { load: loadOf(outcomesQ), data: outcomesQ.data },
     timeline: { load: loadOf(timelineQ), data: timelineQ.data },
   })
-  const keep = gate.keep
-  const keepKey = keep.join()
+  // On a wide screen the set is decided once (#1757): the full list is held until every request that decides it has
+  // answered (or 2.5 s), then the empty ones drop in one step. A phone takes the live gate (nothing rebuilds there).
+  const wideScreen = useMediaQuery('(min-width: 768px)')
+  const settledIds = useSettledScreens({
+    settle: wideScreen && !reduced,
+    resetKey: `${storyId}|${scopeKey}`,
+    holdIds: allScreens.map((s) => s.id),
+    keptIds: allScreens.filter((_, i) => gate.keep[i]).map((s) => s.id),
+    ready: gate.ready,
+  })
+  const keep = allScreens.map((s) => settledIds.includes(s.id))
+  const keepKey = settledIds.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const screens = useMemo(() => allScreens.filter((_, i) => keep[i]), [allScreens, keepKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
