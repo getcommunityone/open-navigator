@@ -189,3 +189,11 @@ export function allTopicPills(live: LiveChip[], yoy: YoyResponse | null | undefi
   }
   return [...byId.values()]
 }
+
+/** Topics the header's row leaves out: education is large enough for a section of its own (owner, 2026-12-04). */
+export const ROW_EXCLUDED_TOPICS = new Set(['education-schools-students'])
+
+/** The header's row (owner, 2026-12-04, "these links should go to stories not search"): topics with a story only. */
+export function storyRow<T extends { id: string; live: boolean }>(pills: readonly T[]): T[] {
+  return pills.filter((p) => p.live && !ROW_EXCLUDED_TOPICS.has(p.id))
+}
