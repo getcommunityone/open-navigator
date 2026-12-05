@@ -20,7 +20,8 @@ import {
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
 import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
-import { isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
+import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
+import CountyMeetings from './CountyMeetings'
 import { pickLabelSlots, type LabelBox } from './labelCollision'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { resolveVideoId, startFromUrl } from './quoteCardUtils'
@@ -99,6 +100,11 @@ interface Props {
    * places in it that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
    */
   onTown?: (city: string) => void
+  /**
+   * The story's topic in the meetings endpoint's words (`data-centers`, or a topic id; #1894). With `onTown`, a click on a county
+   * also lists the county's meetings on it under the town buttons, fetched only then. None: no meetings list.
+   */
+  meetingsTopic?: string | number
   /** What came up, for the title and captions ("water fluoridation", #1349); the data center story by default. */
   subject?: string
   /**
@@ -130,7 +136,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -781,13 +787,26 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )}
       {onTown && picked && byCounty.has(picked) && (() => {
         const { towns, governments } = placesInCounty(byCounty.get(picked))
+        const meetingsEl = meetingsTopic != null ? (
+          <CountyMeetings
+            key={picked}
+            topic={meetingsTopic}
+            stateCode={stateCode}
+            countyName={countyLabel(picked)}
+            placeIds={countyPlaceIds(byCounty.get(picked))}
+            subject={(subject ?? 'data centers').toLowerCase()}
+          />
+        ) : null
         if (!towns.length && !governments.length) return <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
         // Only the county government on record: one line, no list of one (the hover line already gives the count).
         if (!towns.length) {
           return (
-            <p className="stance-note" data-testid="county-places" role="status">
-              All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
-            </p>
+            <>
+              <p className="stance-note" data-testid="county-places" role="status">
+                All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
+              </p>
+              {meetingsEl}
+            </>
           )
         }
         return (
@@ -810,6 +829,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 </li>
               ))}
             </ul>
+            {meetingsEl}
           </div>
         )
       })()}
