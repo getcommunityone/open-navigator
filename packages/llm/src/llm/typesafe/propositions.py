@@ -1729,7 +1729,7 @@ DESCRIPTIVE_ONLY: frozenset[str] = frozenset(
 )  # fmt: skip
 NO_READING: frozenset[str] = frozenset({"Racial issues", "Religion, prayer, church"})
 # Curated topics with no topic-level reading (B1): Domestic violence, id 100013, query_id domestic-violence.
-DESCRIPTIVE_TOPICS: frozenset[str] = frozenset({"domestic-violence"})
+DESCRIPTIVE_TOPICS: frozenset[str] = frozenset({"domestic-violence", "viral"})
 
 
 def all_propositions() -> tuple[Proposition, ...]:
