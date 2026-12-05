@@ -492,3 +492,33 @@ export async function fetchTopicTopConcern(topic: string, state?: string, city?:
   const res = await api.get<TopicTopConcern>(`/topics/${encodeURIComponent(topic)}/top-concern`, { params })
   return res.data
 }
+
+/** One meeting from `GET /api/topics/{topic}/meetings-by-place` (#1894). */
+export interface TopicPlaceMeeting {
+  meeting_id: string
+  jurisdiction_id?: string | null
+  jurisdiction_name?: string | null
+  /** ISO yyyy-mm-dd or null. */
+  meeting_date?: string | null
+  meeting_title?: string | null
+  /** The meeting page in the app (/meetings/...), else the recording's own URL. */
+  url?: string | null
+  /** Verbatim matched passage, matched words in <mark> (render with highlightSnippet). */
+  snippet?: string | null
+}
+
+export interface TopicPlaceMeetings {
+  topic: string
+  state_code: string
+  available: boolean
+  total: number
+  items: TopicPlaceMeeting[]
+}
+
+/** `GET /api/topics/{topic}/meetings-by-place` (#1894): a topic's meetings in the governments of one county. `topic` is `data-centers` or a topic id. */
+export async function fetchTopicPlaceMeetings(topic: string | number, state: string, jurisdictionIds: string[], limit = 20): Promise<TopicPlaceMeetings> {
+  const res = await api.get<TopicPlaceMeetings>(`/topics/${encodeURIComponent(String(topic))}/meetings-by-place`, {
+    params: { state, jurisdiction_ids: jurisdictionIds.join(','), limit },
+  })
+  return res.data
+}
