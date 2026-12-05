@@ -62,9 +62,15 @@ DC_OUTCOME_KIND: dict[str, MilestoneKind] = {
     "tabled_or_deferred": "tabled",
     "moratorium": "moratorium",
 }
-#: topic_meeting_lean.outcome → milestone kind (other topics; #1126/#1166 use the same outcome labels as data centers:
-#: approved, denied, tabled_or_deferred, moratorium, discussed_no_action, no_item).
-TOPIC_OUTCOME_KIND: dict[str, MilestoneKind] = dict(DC_OUTCOME_KIND)
+#: topic_meeting_lean.outcome_group → milestone kind (other topics, #1278). ``outcome`` keeps each topic question's own
+#: labels (advanced / blocked; water fluoridation: voted_to_keep_or_start / voted_to_end_fluoridation), and
+#: ``outcome_group`` rolls them up to advanced / blocked / tabled_or_deferred / discussed_no_action / no_item. The last
+#: two are not milestones.
+TOPIC_OUTCOME_KIND: dict[str, MilestoneKind] = {
+    "advanced": "approved",
+    "blocked": "denied",
+    "tabled_or_deferred": "tabled",
+}
 
 
 class TimelineScope(BaseModel):
@@ -214,6 +220,9 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
     Reads only columns in the lean models' contracts (``_schema_data_center_meeting_lean.yml``,
     ``_schema_topic_meeting_lean.yml``): a column that exists only in one warehouse makes the serving copy's query fail,
     and the track silently empties (#1207). ``dc_outcome IN (...)`` already leaves out meetings with no data center item.
+
+    Other topics read ``topic_meeting_lean.outcome_group``, not ``outcome``: ``outcome`` holds the topic's own labels,
+    so the data-center words matched only ``tabled_or_deferred`` and no vote reached the track (#1278).
     """
     params: list[Any] = []
     if slug == DATA_CENTERS:
@@ -234,11 +243,11 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
     w = [
         "l.topic_id = $1",
         "l.meeting_date IS NOT NULL",
-        "l.outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')",
+        "l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')",
         *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
     ]
     sql = (
-        "SELECT l.meeting_date, l.outcome, l.jurisdiction_name, l.state_code, l.video_id, "
+        "SELECT l.meeting_date, l.outcome_group AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
         "t.event_title AS title, t.video_url FROM topic_meeting_lean l "
         "LEFT JOIN LATERAL (SELECT k.event_title, k.video_url FROM topic_transcript_link k "
         "WHERE k.video_id = l.video_id AND k.topic_id = l.topic_id LIMIT 1) t ON TRUE "
