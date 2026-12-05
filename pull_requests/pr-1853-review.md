@@ -5,7 +5,7 @@ title: "fix(youtube): move 10 county channels and 181 county-titled videos off s
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: d78d6605968f252a5aa92d8673df435ed01219b3
+head_sha: 5dc331c8b3c6598fa45840c2cefa0c5509c38862
 verdict: approve
 ---
 
@@ -23,7 +23,7 @@ Automated review (#648) for PR #1853 on `fix/526-county-channels`. Heuristic rub
 
 ## CI Status
 
-See the PR checks on `d78d6605968f`.
+See the PR checks on `5dc331c8b3c6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
