@@ -5,7 +5,7 @@ title: "feat(api): topic status registry; merged and retired CivicSearch themes 
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 1e0a75794137501c9027edbf7dd192d405be957b
+head_sha: e47fe6c3a25cb6fb66686a2bc360281e4e908d1b
 verdict: approve
 ---
 
@@ -23,12 +23,13 @@ Automated review (#648) for PR #1855 on `feat/1851-topic-status-api`. Heuristic 
 - `api/topic_registry.py`
 - `pull_requests/pr-1855-review.md`
 - `tests/test_api_topic_yoy.py`
+- `tests/test_api_topics.py`
 - `tests/test_topic_registry.py`
 - `web_app/src/lib/api.types.ts`
 
 ## CI Status
 
-See the PR checks on `1e0a75794137`.
+See the PR checks on `e47fe6c3a25c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
