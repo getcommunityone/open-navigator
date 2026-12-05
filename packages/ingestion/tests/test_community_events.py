@@ -185,3 +185,59 @@ def test_release_page_error_keeps_the_feed_item() -> None:
 def test_main_content_without_article_drops_head_and_nav() -> None:
     page = "<html><head><title>X :: Co</title></head><body><nav>Skip</nav><p>Body.</p></body></html>"
     assert ce.strip_html(ce.main_content(page)) == "Body."
+
+
+# --- raw never holds a feed item's description (#1669) -------------------------------------
+
+
+def test_feed_item_metadata_drops_the_description() -> None:
+    item = {
+        "title": "T",
+        "link": "https://ir.example.com/1",
+        "pubDate": "Mon, 05 Oct 26 08:00:00 -0400",
+        "description": "The whole text of the release.",
+        "source": None,
+    }
+    assert ce.feed_item_metadata(item) == {
+        "title": "T",
+        "link": "https://ir.example.com/1",
+        "pubDate": "Mon, 05 Oct 26 08:00:00 -0400",
+        "source": None,
+    }
+
+
+def test_company_feed_raw_has_no_description_and_keeps_page_chars() -> None:
+    feed_xml = (b'<?xml version="1.0"?><rss><channel><item><title>Data center town hall set</title>'
+                b'<link>https://ir.example.com/r/1</link><pubDate>Mon, 05 Oct 26 08:00:00 -0400</pubDate>'
+                b'<description>Example will hold a town hall.</description></item></channel></rss>')
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404, text="none", headers={"content-type": "text/html"})
+        if request.url.path == "/feed":
+            return httpx.Response(200, content=feed_xml)
+        raise httpx.ConnectError("boom", request=request)
+
+    feed = ce.CompanyFeed("ex", "Example", "https://ir.example.com/feed")
+    (item,) = ce.fetch_company_feed(_fetcher(handler), feed)
+    assert "description" not in item.raw
+    assert item.raw["title"] == "Data center town hall set"
+    assert item.raw["link"] == "https://ir.example.com/r/1"
+    assert "page_chars" in item.raw
+
+
+def test_google_news_raw_has_no_description() -> None:
+    feed_xml = (b'<?xml version="1.0"?><rss><channel><item><title>Data center vote</title>'
+                b'<link>https://news.example.com/a</link><pubDate>Mon, 05 Oct 26 08:00:00 -0400</pubDate>'
+                b'<description>&lt;a&gt;Whole article text here.&lt;/a&gt;</description>'
+                b'<source>Example News</source></item></channel></rss>')
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path == "/robots.txt":
+            return httpx.Response(404, text="none", headers={"content-type": "text/html"})
+        return httpx.Response(200, content=feed_xml)
+
+    (item,) = ce.fetch_google_news(_fetcher(handler), "data center")
+    assert "description" not in item.raw
+    assert item.raw["source"] == "Example News"
+    assert item.snippet == "Whole article text here."
