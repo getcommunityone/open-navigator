@@ -2662,6 +2662,18 @@ svg[data-hero-zoom] {
   margin-top: 8px;
   font-size: 14px;
 }
+.stance-map-reading-key {
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: #44403c;
+}
+.stance-map-reading-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
 .stance-map-table summary {
   cursor: pointer;
   font-weight: 600;
