@@ -255,3 +255,36 @@ def test_headlines_keep_polarity() -> None:
     assert qs["1.public_balance"]["criteria"]["mostly_for"].startswith(
         "Most public comment that took a side was for it"
     )
+
+
+def test_mark_turns_marks_hand_overs_and_introductions() -> None:
+    """#1995: Jev sees a speaker change where the chair hands over the floor or a speaker introduces themself."""
+    from llm.typesafe.propositions import mark_turns
+
+    assert (
+        mark_turns("Chair: Next speaker. I support it.")
+        == "Chair: Next speaker. >> I support it."
+    )
+    two = mark_turns(
+        "Item 4 is open. My name is Bo and I support it. Thanks. My name is Cy and I oppose."
+    )
+    assert two.count(">>") == 2
+    # A greeting right after a marked hand-over is the same speaker.
+    one = mark_turns(
+        "State your name and address for the record. Good evening. My name is Ann."
+    )
+    assert one.count(">>") == 1
+    assert mark_turns("Next speaker. >> I oppose.") == "Next speaker. >> I oppose."
+    assert mark_turns("No cues here.") == "No cues here."
+    for t in (two, one):
+        assert mark_turns(t) == t
+
+
+def test_build_state_marks_turns_and_the_version_covers_it() -> None:
+    from llm.typesafe import propositions as pr
+
+    prop = pr.PROPOSITIONS["guns"][0]
+    assert "Next speaker. >> I object." in pr.build_state(
+        "Next speaker. I object.", [prop]
+    )
+    assert pr.PASSAGE_FORMAT == "turns-v1"

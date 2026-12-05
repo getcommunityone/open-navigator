@@ -2,9 +2,9 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: bike-lanes
 question_versions:
-  bike-lanes.p1-add-lane: 2f483fd3b900
-  bike-lanes.p2-remove-lane: 45aedc72a0b7
-  bike-lanes.p3-bike-plan: 391dcb2a5762
+  bike-lanes.p1-add-lane: 75b6acc22b6d
+  bike-lanes.p2-remove-lane: b96d820f9cea
+  bike-lanes.p3-bike-plan: 1135b518eb98
 items:
 - id: bike-lanes.p1-add-lane:plain_for:00
   passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please add the protected bike lane on Main Street. I''d ride to work if it were safe.'

@@ -2,10 +2,10 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: traffic-safety
 question_versions:
-  traffic-safety.p1-install-measure: 785001729b02
-  traffic-safety.p2-lower-speed-limit: b0504a956725
-  traffic-safety.p3-safety-plan: c23a8de70bf6
-  traffic-safety.p4-location-design: 39dd54996d21
+  traffic-safety.p1-install-measure: bc2292b1c34d
+  traffic-safety.p2-lower-speed-limit: bbfe83b3e813
+  traffic-safety.p3-safety-plan: ec630b96e079
+  traffic-safety.p4-location-design: 21fd64ea8244
 items:
 - id: traffic-safety.p1-install-measure:plain_for:00
   passage: 'Millbrook County Commission, item 6. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please install the crosswalk at Oak and Fifth. Kids cross there every morning to get to the bus.'
