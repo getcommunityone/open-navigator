@@ -35,6 +35,9 @@ so no meeting crawl finds them; local news and the companies' own press releases
      (`GUARDIAN_API_KEY`) and the Brave Search API (`BRAVE_SEARCH_API_KEY`, for announcement pages on city,
      county and company sites). Each is skipped quietly when its key is unset; keys are never printed and are
      scrubbed from any logged error. No search engine's result pages are scraped.
+   The `raw` column keeps a feed item's named metadata only (`title`, `link`, `pubDate`, `source`, plus
+   `page_chars` for a press release), never the feed's `description`, which can be a release's or article's whole
+   text (#1669). The sentences kept are in the snippet.
    GDELT is opt-in (`--source gdelt`): it answered only HTTP 429 for hours (#542). Its replacement is GDELT's bulk
    files, read by `python -m ingestion.news.gdelt_gkg` into `bronze.bronze_news_item` for every curated topic
    (#1672). Those rows reach the data center marts when `stg_news_item` is built
