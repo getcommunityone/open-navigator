@@ -1,0 +1,52 @@
+---
+pr: 1853
+branch: fix/526-county-channels
+title: "fix(youtube): move 10 county channels and 181 county-titled videos off same-named cities"
+author: jcbowyer
+reviewed_at: 2026-12-05
+reviewer: github-actions
+head_sha: d51575e5c2f0e172a3bf73f70746ec355128ac1a
+verdict: approve
+---
+
+# PR Review: fix(youtube): move 10 county channels and 181 county-titled videos off same-named cities
+
+## Summary
+
+Automated review (#648) for PR #1853 on `fix/526-county-channels`. Heuristic rubric scans ran on
+`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+
+## Scope of Change
+
+- `dbt_project/seeds/youtube_channel_attribution_override.csv`
+
+## CI Status
+
+See the PR checks on `d51575e5c2f0`.
+
+## Scans (secrets, fabricated data, personal data, destructive data changes)
+
+- Secrets / credentials: clean (heuristic)
+- Fabricated data / personal / destructive: see findings
+
+## Strengths
+
+- Automated scans found no secret/credential patterns in added lines.
+
+## Findings
+
+### 🔴 Blocking (Critical)
+
+None.
+
+### 🟡 Should fix (Important)
+
+None from automated heuristics.
+
+### 🔵 Nit (Minor)
+
+None from automated heuristics.
+
+## Verdict
+
+**approve**
