@@ -608,6 +608,19 @@ _TOPIC_STATES_SQL = """
     ORDER BY meetings DESC, l.state_code
 """
 
+# CivicSearch themes (75 topics) have no topic_transcript_link rows; their meeting counts live in the browse marts the
+# caption reads (topic_caption_facts.TOPIC_STATES_SQL), so the maps fall back to the same mart and the two agree (#1837).
+_THEME_STATES_SQL = """
+    SELECT s.state_code,
+           (SELECT max(j.state_name) FROM jurisdictions j
+             WHERE j.state_code = s.state_code AND j.jurisdiction_type = 'state') AS state,
+           s.transcript_count::int AS meetings
+    FROM browse_entity_state_transcript_count s
+    WHERE s.entity_type = 'topic' AND s.entity_id = $1::text AND s.state_code IS NOT NULL AND s.transcript_count > 0
+      AND ($2::text IS NULL OR s.state_code = $2::text)
+    ORDER BY meetings DESC, s.state_code
+"""
+
 # Each state's map quote (#1230). Only real public meetings: a video Jev read as `government_other` (media briefing,
 # ceremony, interview) or `not_government` (podcast, stream) is never quoted (meeting_video_kind); an unscreened video
 # is kept. Then meetings where the public took a side in the AI reading (topic_meeting_lean: mostly_opposed,
@@ -876,6 +889,8 @@ async def topic_state_map(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
+                if not counts:
+                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
                 try:
                     lean: Optional[List[Any]] = list(await conn.fetch(_TOPIC_LEAN_BY_STATE_SQL, topic_id, state_code))
                 except asyncpg.exceptions.PostgresError as e:
@@ -1029,6 +1044,8 @@ async def topic_states(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
+                if not counts:
+                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
                 newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state)
                 speakers = await _passage_speakers(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
