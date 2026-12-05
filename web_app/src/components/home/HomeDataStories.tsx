@@ -13,7 +13,7 @@ import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
 import { useHotTopics } from '../../hooks/useHotTopics'
-import { parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
+import { allTopicPills, headerRowPills, parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
 import { useTopicStories } from '../../hooks/useTopicStories'
@@ -123,6 +123,12 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           ]
     return sortHotPills(base, pillSort)
   }, [hot.pills, candidate, story, pillSort])
+  // The headline's topic menu lists the header chip bar's topics in its order (#1709): national, stories only.
+  const nationalHot = useHotTopics(topicStories.live, null, null)
+  const menuPills = useMemo(
+    () => headerRowPills(allTopicPills(topicStories.live, nationalHot.yoy), 'data-centers', story),
+    [topicStories.live, nationalHot.yoy, story],
+  )
   const scopeLevel = scope.city ? 'city' : scope.stateCode ? 'state' : 'national'
   const [pendingId, setPendingId] = useState<string | null>(null)
   const switchSeq = useRef(0)
@@ -171,7 +177,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     : undefined
   // The topic word in the headline opens the scoped topic picker.
   const topicWord = topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : candidate ? candidate.name : dcTopic
-  const topicControl = { value: story, options: storyTopicOptions(pills, story, topicWord), onPick: selectStory }
+  const topicControl = { value: story, options: storyTopicOptions(menuPills, story, topicWord), onPick: selectStory }
   // National: every state's own count, and each state's passages to quote (#1230): real public meetings only, meetings
   // where the public mostly opposed first, then newest first (the API's map-quote pick).
   const national = useQuery({

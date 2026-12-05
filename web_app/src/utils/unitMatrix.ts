@@ -263,22 +263,23 @@ export function layoutMatrix(n: number, groups: MatrixGroup[], width: number, gr
   const blockCols = Math.max(8, Math.floor((blockW + gap) / step0))
   const bSq = (blockW - (blockCols - 1) * gap) / blockCols
   const bStep = bSq + gap
-  let rowY = 0
-  const stride = twoCol ? 2 : 1
-  for (let r = 0; r < groups.length; r += stride) {
-    let maxH = 0
-    groups.slice(r, r + stride).forEach((g, col) => {
-      const baseX = col * (blockW + colGap)
-      const top = rowY + 22
-      g.members.forEach((idx, j) => {
-        squares[idx] = { x: baseX + (j % blockCols) * bStep, y: top + Math.floor(j / blockCols) * bStep, size: bSq }
-      })
-      const h = Math.ceil(g.count / blockCols) * bStep - gap
-      maxH = Math.max(maxH, h)
-      labels.push({ key: g.key, x: baseX, y: rowY + 13, text: groupLabel(g), width: blockW, top, height: h })
+  // Each block goes under the shorter column (#1709): a small block no longer waits beside a tall one with empty space
+  // under it. One column on a phone, so the order is the groups' own.
+  const cols = twoCol ? 2 : 1
+  const colY = new Array<number>(cols).fill(0)
+  for (const g of groups) {
+    const col = colY.indexOf(Math.min(...colY))
+    const baseX = col * (blockW + colGap)
+    const rowY = colY[col]!
+    const top = rowY + 22
+    g.members.forEach((idx, j) => {
+      squares[idx] = { x: baseX + (j % blockCols) * bStep, y: top + Math.floor(j / blockCols) * bStep, size: bSq }
     })
-    rowY += 22 + maxH + 22
+    const h = Math.ceil(g.count / blockCols) * bStep - gap
+    labels.push({ key: g.key, x: baseX, y: rowY + 13, text: groupLabel(g), width: blockW, top, height: h })
+    colY[col] = rowY + 22 + h + 22
   }
+  const rowY = Math.max(...colY)
   for (let i = 0; i < n; i++) if (!squares[i]) squares[i] = { x: 0, y: 0, size: 0 }
   return { width: w, height: Math.max(40, rowY - 14), squares, labels }
 }

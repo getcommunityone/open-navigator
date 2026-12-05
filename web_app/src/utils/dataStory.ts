@@ -308,6 +308,10 @@ function placeFor(key: string, scope: StoryScope): string | null {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`
+/** "Nationally, 84 meeting agendas name a data center." (#1709): the count is the subject, the verb agrees with it, and
+ * the place comes first because a headline never starts with a figure. */
+export const namesDataCenter = (n: number, thing: 'agenda' | 'passage', place: string | null, verb: 'name' | 'mention') =>
+  `${place ? `In ${place}` : 'Nationally'}, ${plural(n, `meeting ${thing}`)} ${n === 1 ? `${verb}s` : verb} a data center.`
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 // --- the row of large counts --------------------------------------------------------------------------------------
@@ -718,8 +722,8 @@ function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope)
       : meetings > 0 && passages > 0
       ? `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}, in ${plural(passages, 'quoted passage')}.`
       : passages > 0
-        ? `Meeting passages that mention a data center ${where(place)} number ${fmt(passages)}.`
-        : `Meeting passages that mention a data center ${where(place)} number ${fmt(items.length)}.`
+        ? namesDataCenter(passages, 'passage', place, 'mention')
+        : namesDataCenter(items.length, 'passage', place, 'mention')
   const years = tally(items, (m) => yearOf(m.meeting_date)).sort((a, b) => a.key.localeCompare(b.key))
   let lead = ''
   const complete = passages > 0 && items.length >= passages
@@ -797,7 +801,7 @@ function gatheringsText(res: CommunityEventsResponse, scope: StoryScope): Screen
   const atLeast = items.length >= DOT_CAP ? 'at least ' : ''
   const parts = shown.map(phrase)
   const named = other > 0 ? `${parts.join(', ')} and ${fmt(other)} of other kinds` : parts.length === 2 ? `${parts[0]} and ${parts[1]}` : parts[0]!
-  const headline = `Company-hosted data center meetings listed ${where(place)} number ${atLeast}${fmt(items.length)}: ${named}.`
+  const headline = `${place ? `In ${place}` : 'Nationally'}, ${atLeast}${plural(items.length, 'company-hosted data center meeting')} ${items.length === 1 ? 'is' : 'are'} listed: ${named}.`
   return {
     headline,
     context: 'Listed in news and company announcements. That is the record. Where do you stand now?',
@@ -871,8 +875,8 @@ function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaptio
     const lead = distinctHeadline(
       caption.text,
       meetings ? `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}.` : null,
-      passages ? `Meeting passages that mention a data center ${where(place)} number ${fmt(passages)}.` : null,
-      agendas ? `Meeting agendas that name a data center ${where(place)} number ${fmt(agendas)}.` : null,
+      passages ? namesDataCenter(passages, 'passage', place, 'mention') : null,
+      agendas ? namesDataCenter(agendas, 'agenda', place, 'name') : null,
     )
     if (lead) return { headline: lead, context, empty: false, failed: false }
   }
@@ -886,8 +890,8 @@ function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaptio
     }
   }
   if (meetings) return { headline: `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}.`, context, empty: false, failed: false }
-  if (passages) return { headline: `Meeting passages that mention a data center ${where(place)} number ${fmt(passages)}.`, context, empty: false, failed: false }
-  if (agendas) return { headline: `Meeting agendas that name a data center ${where(place)} number ${fmt(agendas)}.`, context, empty: false, failed: false }
+  if (passages) return { headline: namesDataCenter(passages, 'passage', place, 'mention'), context, empty: false, failed: false }
+  if (agendas) return { headline: namesDataCenter(agendas, 'agenda', place, 'name'), context, empty: false, failed: false }
   if (stats.length === 0) return noData(scope)
   return {
     headline: scope.stateName ? 'No meeting records are available for this place.' : 'No meeting records are available.',

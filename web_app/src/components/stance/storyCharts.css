@@ -268,7 +268,8 @@ line.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
 .sb-grid { display: flex; flex-wrap: wrap; gap: 3px; }
 .sb-box { display: inline-block; width: 14px; height: 14px; border-radius: 3px; flex: none; }
 .sb-box--empty { background: transparent; border: 1.5px dashed var(--ink-3); }
-.sb-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; color: var(--ink-2); }
+/* The key's text stays above the flying squares (#1709), which cross the screen over everything else (z-index 90). */
+.sb-legend { position: relative; z-index: 91; display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; color: var(--ink-2); }
 .sb-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .sb-legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .sb-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }

@@ -94,6 +94,15 @@ describe('layoutMatrix', () => {
     expect(by.squares[2]!.y).toBe(by.squares[0]!.y)
     expect(by.labels.map((l) => l.text)).toEqual(['2026 · 2 (66.7%)', '2025 · 1 (33.3%)'])
   })
+
+  it('puts a small block under the shorter column, with no empty space under it (#1709)', () => {
+    const rs = [...Array.from({ length: 120 }, () => rec({ year: "2026" })), ...Array.from({ length: 4 }, () => rec({ year: '2025' })), rec({ year: '2024' })]
+    const l = layoutMatrix(rs.length, groupRecords(rs, 'year'), 900, 'year')
+    const [a, b, c] = l.labels
+    expect(b!.x).toBeGreaterThan(a!.x) // the second block is beside the first
+    expect(c!.x).toBe(b!.x) // the third goes under the second, not under the tall first block
+    expect(c!.y).toBeLessThan(l.labels[0]!.top + l.labels[0]!.height)
+  })
 })
 
 describe('field readers', () => {

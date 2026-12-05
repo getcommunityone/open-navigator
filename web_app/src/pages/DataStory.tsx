@@ -69,7 +69,7 @@ import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { SOUND_EVENT, createSoundBoard } from '../utils/stanceSound'
 import { getStancePlayerId } from '../utils/stancePlayer'
 import { nextStoryLink, storyCloseHref, storyStartHref, storyTopicOptions } from '../utils/storyNav'
-import { optionLabel, questionText } from '../utils/storyQuestion'
+import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
@@ -724,14 +724,13 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
               ))
             }
             const overview = s.kind === 'overview'
-            const questionLine = overview && question ? questionText(question, scope) : null
             const saidLine = overview ? optionLabel(question, before) : null
             // The overview's lead is built each render; it is drawn again only when what it says changes.
             const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey, pendingHere?.label], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, pendingHere?.label], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId)}
@@ -739,10 +738,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 status={status}
                 onBroaden={applyPlaceStable}
                 onRetry={() => s.chart && refetchStable(s.chart)}
-                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not its
-                // question ("Should Alabama allow…"), not what was said there, not its statement.
+                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not
+                // what was said there, not its statement. The question is not asked here (#1709): its answer buttons live
+                // on the vote screen, so the Overview does not show a question it cannot answer.
                 stance={pendingHere ? undefined : statements.get(s.id)}
-                question={pendingHere ? null : questionLine}
                 said={pendingHere ? null : saidLine}
                 lead={overview && !placePending ? overviewLead : null}
                 // #1834: local-government news for this story's topic and place, after the figure.
