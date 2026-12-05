@@ -566,6 +566,12 @@ FK `data_center_site_id`).
     When the figure is too tall even at its smallest zoom, the fit shortens the map further before it lets the controls
     go under the bar: a reader can reach everything, and "More on this screen" shows the map at its full size.
   - Check: `node e2e/over-time-phone.check.mjs`, in three engines (run by hand, with the app running).
+  - **Changed 5 Dec 2026 ([#1710](https://github.com/getcommunityone/open-navigator/issues/1710)):** the same check now
+    also walks to Over time by the Next button (not `?screen=`) on Pixel 7 and iPhone 13, for a state and for the
+    country. It fails unless the map, Play and the year label are in the window, the year is the resting year, no site
+    animates before Play, Play, Earlier year and Later year are each 44 x 44px or more, Play changes the year and a second
+    tap pauses it, and after Next then Back the timeline is at rest again. Run it with
+    `node e2e/over-time-phone.check.mjs --base <app-url>` from `web_app/` (verified in Chromium only).
 - **Tapping a site ([#1699](https://github.com/getcommunityone/open-navigator/issues/1699)).** A dot is small on a
   phone (6 px since #1724) and some are outlines only, so the map doesn't wait for a tap to land on one. A tap or click anywhere on the
   map counts every site drawn in that year whose centre is within 12 screen px of the pointer, which gives each site a
