@@ -38,7 +38,8 @@ Results file (read later by the publish rule, #1794)
            "axes": {<axis>: {"n": int, "directional": int, "negatives": int, "correct": int, "accuracy": float,
               "false_directional": int, "counts_ok": bool, "written_passed": bool,
               "consistency": {"rerun": float, "shuffle": float, "paraphrase": float, "wrong_topic": float},
-              "consistency_passed": bool, "validation_passed": bool, "failures": [str]}}}}}
+              "consistency_passed": bool, "validation_passed": bool, "failures": [str],
+              "misses": [{"id": str, "case": str, "expected": str, "got": str | null}]}}}}}
 
     ``validation_passed`` is the written-passage bar (section 3.5) plus the consistency checks, with the fixtures
     current for the question wording. The recorded-outcome and recorded-tally checks come from minutes and are not in
@@ -302,10 +303,17 @@ def score_axis(items: Sequence[FixtureItem], answers: Mapping[str, str], axis: s
         failures.append(f"accuracy {accuracy:.2f} < {ACCURACY_BAR}")
     if false_directional > MAX_FALSE_DIRECTIONAL:
         failures.append(f"{false_directional} directional labels among negatives (max {MAX_FALSE_DIRECTIONAL})")
+    # Every item the base run answered differently from its expected label (#1991), so a failure can be read item
+    # by item without paying for another run.
+    misses = [
+        {"id": i.id, "case": i.case, "expected": i.expected_label, "got": answers.get(i.id)}
+        for i in items
+        if answers.get(i.id) != i.expected_label
+    ]
     return {
         "n": n, "directional": directional, "negatives": len(negatives), "correct": correct,
         "accuracy": round(accuracy, 4), "false_directional": false_directional, "counts_ok": counts_ok,
-        "written_passed": not failures, "failures": failures,
+        "written_passed": not failures, "failures": failures, "misses": misses,
     }  # fmt: skip
 
 
