@@ -64,7 +64,10 @@ curated_topic as (
 topic_query as (
     select
         t.topic_id,
-        string_agg(distinct nullif(phraseto_tsquery('english', kw.elem)::text, ''), ' | ') as tsq,
+        -- Parenthesize each already-stemmed phrase and cast ::tsquery below
+        -- (never to_tsquery('english', ...), which runs the stemmer a second
+        -- time and turns 'licens' -> 'licen', 'picklebal' -> 'pickleb', etc., #1915).
+        string_agg(distinct '(' || nullif(phraseto_tsquery('english', kw.elem)::text, '') || ')', ' | ') as tsq,
         string_agg(
             distinct '\m' || regexp_replace(
                 regexp_replace(trim(kw.elem), '([.^$*+?()\[\]{}|\\])', '\\\1', 'g'),
@@ -130,7 +133,7 @@ select
         else (
             select nullif(trim(f.hl), '')
             from (
-                select ts_headline('english', d.content, to_tsquery('english', q.tsq), {{ hl_opts }}) as hl
+                select ts_headline('english', d.content, q.tsq::tsquery, {{ hl_opts }}) as hl
             ) f
             where f.hl like '%<mark>%'
         )
@@ -148,7 +151,7 @@ cross join lateral (
         when p.pos > 0 then nullif(trim(ts_headline(
             'english',
             substr(d.content, greatest(1, p.pos - 1500), 3000),
-            to_tsquery('english', q.tsq),
+            q.tsq::tsquery,
             {{ hl_opts }}
         )), '')
     end as window_hl
