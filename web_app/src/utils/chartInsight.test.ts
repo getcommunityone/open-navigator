@@ -81,3 +81,16 @@ describe('mapMeetingTotals (#1705)', () => {
     expect(mapMeetingTotals(1831, 1000)).toEqual({ total: 1831, unplaced: 0 })
   })
 })
+
+// A map's title describes the map (owner, 2026-12-04: "a weird title thing to focus on for the 3000 meetings"): the
+// public's lean when it clears its minimum, else how many meetings; never the officials, heat or trend finding.
+describe('pickInsight for a map', () => {
+  it('leads with the lean, not the officials finding', () => {
+    const t = pickInsight({ subject: 'data centers', place: 'the United States', totalMeetings: 2578, officials: { meetings: 23 }, lean: { unit: 'meetings', against: 283, for: 14, other: 44 } }, { map: true })
+    expect(t.kind).toBe('lean')
+  })
+  it('falls back to how many meetings', () => {
+    const t = pickInsight({ subject: 'animal shelters', place: 'Alabama', totalMeetings: 449, officials: { meetings: 12 } }, { map: true })
+    expect(t.title).toBe('Animal shelters came up in 449 meetings in Alabama')
+  })
+})
