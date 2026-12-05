@@ -408,6 +408,17 @@ video FK and no video table holds every screened meeting as a single-column key.
 Until a validation input exists, `validation_passed` is false for every row, so `publishable` is false. No threshold is
 invented in SQL; the harness's results, applied with the numbers above, will set it.
 
+## 3.2 Running the v4 screen (December 5, 2026, #1951)
+
+`python -m llm.typesafe.screen_propositions --topic <topic-slug>[,<topic-slug>...] [--limit N] [--dry-run] [--max-usd X]`
+
+- **Meetings:** as v1: captioned meetings linked to the topic in `public.topic_transcript_link`, newest first, `--limit` per topic. The transcript is read DB-first, then split into item episodes (1.4) with the privacy pre-screen on (1.6), so a chunk about an individual case never reaches a request. An episode is read for a topic when one of the topic's keywords is in it, with all of the topic's propositions.
+- **One passage, one call:** a passage that hits several requested topics is sent once with every question that applies (1.9). The per-topic rows of the dry-run table are each topic alone, so they can add up to more than the total.
+- **Skip:** a (video, episode, proposition, question version) already in `bronze.bronze_transcript_proposition_jev` is not read again. A missing table counts as nothing screened.
+- **`--dry-run`:** counts meetings, episodes, requests and estimated input tokens, prices them at Jev's listed rate (`llm/usage/prices.yaml`) and prints a table. It sends nothing and writes nothing (no DDL).
+- **Paid run:** needs `--max-usd`, refuses when the estimate is over it, reads Jev usage before and after, stops at the first 402 or 429 and keeps what is stored. It starts only on the owner's yes for that run (AGENTS.md).
+- **Estimate is a ceiling:** the cheap pre-filter of 1.9 is not built yet, so every applicable episode gets the full questions.
+
 ---
 
 # 4. Scope: all 107 topics
