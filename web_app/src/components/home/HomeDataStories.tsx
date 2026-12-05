@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import BasisLine from '../stance/BasisLine'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
@@ -283,13 +284,10 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </h1>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
-            {dcCaption.basis && (
-              <p className="home-story-basis">
-                {dcCaption.basis}
-              </p>
-            )}
-            {/* #1348: how many governments and meetings our recordings hold for the scope the counts speak for. */}
-            {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
+            {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
+            <BasisLine text={dcCaption.basis} className="home-story-basis">
+              {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
+            </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
             <div className="home-story-actions">
               <Link
