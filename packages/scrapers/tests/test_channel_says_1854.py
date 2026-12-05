@@ -6,8 +6,15 @@ network, no database; the jurisdiction list is a small hand-made index.
 
 from __future__ import annotations
 
-from scrapers.discovery.channel_says import JurisdictionIndex, channel_says, description_signals
-from scrapers.youtube.channel_about_fetch import links_from_description, parse_channels_response
+from scrapers.discovery.channel_says import (
+    JurisdictionIndex,
+    channel_says,
+    description_signals,
+)
+from scrapers.youtube.channel_about_fetch import (
+    links_from_description,
+    parse_channels_response,
+)
 
 IDX = JurisdictionIndex.build(
     [

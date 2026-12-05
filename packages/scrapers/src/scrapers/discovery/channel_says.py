@@ -23,7 +23,7 @@ import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
-from typing import Any, Optional
+from typing import Any
 from urllib.parse import urlparse
 
 from scrapers.discovery.channel_government_mismatch import STATE_NAMES
@@ -34,7 +34,7 @@ _STATE_ALT = "|".join(sorted((re.escape(n) for n in _CODE_BY_NAME), key=len, rev
 _PLACE_STATE_RE = re.compile(
     rf"((?:[A-Za-z][A-Za-z.'\-]*\s+){{0,5}}[A-Za-z][A-Za-z.'\-]*)\s*,\s*((?i:{_STATE_ALT})|[A-Z]{{2}})\b"
 )
-_LEAD_RE = re.compile(r"^.*\b(?:city|town|village|borough|township|county|parish)\s+of\s+", re.I)
+_LEAD_RE = re.compile(r"^.*\b(?:city|town|village|borough|township|county|parish)\s+of\s+", re.IGNORECASE)
 # Words just before a "<place>, <state>" phrase that say the channel *belongs* to that
 # government ("channel for the City of Chino, CA", "Official City of Dunedin, Florida").
 # Without one, a phrase is only a mention ("a village in Sangamon County, Illinois",
@@ -42,7 +42,7 @@ _LEAD_RE = re.compile(r"^.*\b(?:city|town|village|borough|township|county|parish
 _OWNER_RE = re.compile(
     r"\b(?:city|town|village|borough|township|county|parish)\s+of\b|\bchannel\s+(?:for|of)\b|\bofficial\b"
     r"|\bgovernment\s+of\b|\bmedia\s+from\b|\bmeetings\s+of\b|\bnews\s+from\b|\bproduced\s+by\b",
-    re.I,
+    re.IGNORECASE,
 )
 _TYPE_SUFFIXES = ("county", "parish", "borough", "city", "town", "village", "township")
 _GOV_PREFIXES = ("cityof", "townof", "villageof", "countyof", "boroughof", "townshipof", "co")
@@ -85,7 +85,7 @@ class JurisdictionIndex:
         cls,
         jurisdictions: Iterable[tuple[str, str, str, str]],
         websites: Iterable[tuple[str, str]] = (),
-    ) -> "JurisdictionIndex":
+    ) -> JurisdictionIndex:
         """``jurisdictions``: (jid, name, type, state_code); ``websites``: (jid, website_url)."""
         idx = cls()
         for jid, name, jtype, state in jurisdictions:
@@ -104,7 +104,7 @@ class JurisdictionIndex:
         return idx
 
 
-def _pick(cands: Sequence[tuple[str, str]], want_county: bool) -> Optional[str]:
+def _pick(cands: Sequence[tuple[str, str]], want_county: bool) -> str | None:
     """One jurisdiction id from same-name candidates, or None when ambiguous."""
     if want_county:
         pool = [j for j, t in cands if t == "county"]
@@ -127,7 +127,7 @@ def description_signals(description: str, idx: JurisdictionIndex) -> list[dict[s
         place = _LEAD_RE.sub("", raw_place).strip()
         words = _norm(place).split()
         want_county = (bool(words) and words[-1] in ("county", "parish")) or bool(
-            lead and re.search(r"\b(?:county|parish)\s+of\s+$", lead.group(0), re.I)
+            lead and re.search(r"\b(?:county|parish)\s+of\s+$", lead.group(0), re.IGNORECASE)
         )
         before = (description or "")[max(0, m.start() - 40) : m.start()] + raw_place
         owner = bool(_OWNER_RE.search(before))
@@ -206,8 +206,8 @@ def _host_names_place(host: str, compact: str, state: str) -> bool:
 
 
 def channel_says(
-    description: Optional[str],
-    links: Optional[Iterable[Any]],
+    description: str | None,
+    links: Iterable[Any] | None,
     *,
     jurisdiction_id: str,
     idx: JurisdictionIndex,

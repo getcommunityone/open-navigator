@@ -30,14 +30,14 @@ import json
 import os
 import re
 from collections.abc import Iterable, Sequence
-from typing import Any, Optional
+from typing import Any
 
 from loguru import logger
 
 API_URL = "https://www.googleapis.com/youtube/v3/channels"
 BATCH = 50
-_URL_RE = re.compile(r"https?://[^\s<>\"')\]]+", re.I)
-_BARE_DOMAIN_RE = re.compile(r"(?<![@\w.])((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:gov|us|org|com|net))\b(/[^\s<>\"')\]]*)?", re.I)
+_URL_RE = re.compile(r"https?://[^\s<>\"')\]]+", re.IGNORECASE)
+_BARE_DOMAIN_RE = re.compile(r"(?<![@\w.])((?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)*\.(?:gov|us|org|com|net))\b(/[^\s<>\"')\]]*)?", re.IGNORECASE)
 
 LINKED_CHANNELS_SQL = """
     SELECT channel_id FROM (
@@ -106,7 +106,7 @@ def parse_channels_response(payload: dict[str, Any]) -> dict[str, dict[str, Any]
     return out
 
 
-def api_keys(env: Optional[dict[str, str]] = None) -> list[str]:
+def api_keys(env: dict[str, str] | None = None) -> list[str]:
     env = env if env is not None else dict(os.environ)
     names = ["YOUTUBE_API_KEY"] + [f"YOUTUBE_API_KEY_{i}" for i in range(1, 10)]
     keys: list[str] = []
@@ -180,7 +180,7 @@ def _ids(conn: Any, only: Iterable[str] = ()) -> list[str]:
         cur.close()
 
 
-def main(argv: Optional[Sequence[str]] = None) -> int:
+def main(argv: Sequence[str] | None = None) -> int:
     import psycopg2
 
     parser = argparse.ArgumentParser(description="Fetch linked channels' own descriptions and website links (#1854).")
