@@ -480,7 +480,7 @@ The screens below, in this order. A screen with nothing on record for the place 
 | Projects | Proposals | Projects | `#projects-heading` |
 | Company-hosted meetings | Gatherings | Company meetings | `#community-events-heading` |
 
-Each of those screens has a link under its text, "<name>: every record", to `/data-centers?state=<code>&city=<name>#<anchor>`; the place is kept, and a national story has no query. `/data-centers` reads `?state=&city=` for its label and data, and when the address ends in an anchor it scrolls there once that section has rendered. Sites are placed by state only, so that section's label says the state. Screens with no section there (Overview, Nonprofits, What happened, Who spoke up, Concerns, Decisions, Over time, Your answer) have no link.
+Each of those screens has a link under its text, "`<name>`: every record", to `/data-centers?state=<code>&city=<name>#<anchor>`; the place is kept, and a national story has no query. `/data-centers` reads `?state=&city=` for its label and data, and when the address ends in an anchor it scrolls there once that section has rendered. Sites are placed by state only, so that section's label says the state. Screens with no section there (Overview, Nonprofits, What happened, Who spoke up, Concerns, Decisions, Over time, Your answer) have no link.
 
 ### Data centers over time (#1348)
 
