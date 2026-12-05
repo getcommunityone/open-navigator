@@ -46,7 +46,7 @@ schema:
     name: video_id
     logicalType: string
     physicalType: text
-    description: Meeting recording (YouTube id). With topic_id, a foreign key to topic_transcript_link, the meeting link the reading was screened from.
+    description: Meeting recording (YouTube id). The model keeps only readings whose (topic_id, video_id) is in topic_transcript_link; that pair is not a declared foreign key because topic_transcript_link has no unique key on it (its key is topic_transcript_link_id, and the protected table isn't rebuilt to add one).
     required: true
     quality:
     - type: library
@@ -183,11 +183,3 @@ schema:
     physicalType: timestamptz
     description: When Jev answered.
     required: true
-  relationships:
-  - type: foreignKey
-    from:
-    - schema/proposition_meeting_reading/properties/topic_id
-    - schema/proposition_meeting_reading/properties/video_id
-    to:
-    - topic_transcript_link.odcs.yaml#/schema/topic_transcript_link/properties/topic_id
-    - topic_transcript_link.odcs.yaml#/schema/topic_transcript_link/properties/video_id

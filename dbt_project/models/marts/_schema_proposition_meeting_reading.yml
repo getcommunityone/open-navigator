@@ -23,10 +23,6 @@ models:
       - type: primary_key
         columns: [proposition_meeting_reading_id]
       - type: foreign_key
-        columns: [topic_id, video_id]
-        to: ref('topic_transcript_link')
-        to_columns: [topic_id, video_id]
-      - type: foreign_key
         columns: [topic_id]
         to: ref('civicsearch_topic')
         to_columns: [topic_id]
@@ -45,7 +41,7 @@ models:
           - type: not_null
         tests: [unique, not_null]
       - name: video_id
-        description: "Meeting recording (YouTube id). With topic_id, a foreign key to topic_transcript_link, the meeting link the reading was screened from."
+        description: "Meeting recording (YouTube id). The model keeps only readings whose (topic_id, video_id) is in topic_transcript_link; that pair is not a declared foreign key because topic_transcript_link has no unique key on it (its key is topic_transcript_link_id, and the protected table isn't rebuilt to add one)."
         data_type: text
         constraints:
           - type: not_null
