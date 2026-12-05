@@ -18,6 +18,7 @@ import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
+import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 /** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
@@ -248,6 +249,15 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     setPickerOpen(true)
   }
   const closePicker = useCallback(() => setPickerOpen(false), [])
+  // A story's "What you can do" screen asks the header to open the same "Find your town" picker (#1692).
+  useEffect(() => {
+    const open = () => {
+      setShowLoginMenu(false)
+      setPickerOpen(true)
+    }
+    window.addEventListener(OPEN_FIND_TOWN_EVENT, open)
+    return () => window.removeEventListener(OPEN_FIND_TOWN_EVENT, open)
+  }, [])
   // Publish the header's real height (it grows a row on phones, #1566) so in-page jumps land just below it.
   const headerRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {

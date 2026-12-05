@@ -101,6 +101,7 @@ describe('story structure', () => {
       'agendas',
       'decisions',
       'gatherings',
+      'next-steps',
       'verdict',
     ])
     expect(DATA_CENTER_STORY.slice(0, 5).map((s) => s.kind)).toEqual(['overview', 'upcoming', 'nonprofits', 'outcomes', 'chart'])
