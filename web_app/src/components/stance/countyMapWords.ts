@@ -29,7 +29,9 @@ export const COMMENT_KEY = {
 /** A county where no public comment or speaker is known and officials' position is. */
 export const OFFICIALS_ONLY_LABEL = 'Only officials’ position is known (see the table)'
 /** The ring drawn on a city, town or school district that has meetings. */
-export const RING_LABEL = 'Circle: a city, town or school district with meetings'
+export const RING_LABEL = 'Circle: a city or town with meetings'
+/** The square drawn on a school district that has meetings (#1707). */
+export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
 
 /** Under the key, where a county is colored by its public comments. */
 export const COMMENT_NOTE =

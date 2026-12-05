@@ -4064,3 +4064,17 @@ html.stance-snap .stance-intro {
 /* "How we counted" (owner, 2026-12-04): the counts behind a story's title, one tap away. */
 .story-basis-more { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
 .story-basis-more > summary { cursor: pointer; color: var(--teal, #0f766e); font-weight: 600; }
+
+/* Town and school-district marks on the county map are buttons (#1707): a visible focus, and the places list under the map. */
+.stance-map-place:focus-visible {
+  outline: none;
+  stroke: #0f172a;
+  stroke-width: 3px;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #0f172a);
+}
+.stance-county-places ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  font-size: 14px;
+}
