@@ -1200,12 +1200,32 @@ Only headlines are held, and a headline is served only when all three tests pass
 1. **Jev's headline screen says a local government body acted** (`is_local_government_action`).
 2. **The headline contains a word of its topic** (`curated_topics.keywords`, a whole word or phrase, any case). That word
    is what the card marks, so a result always shows why it matched.
-3. **`NameRedactor` finds no private name in the headline.** A name that matches an official of the story's place or
-   state is kept; any other name withholds the whole headline (it is never shown shortened). No person's name is stored
-   or shown from news.
+3. **The headline passes the name gate.** It is withheld whole (never shown shortened) when any rule fires:
+   - an **incident or person word** is in it (seed `news_withhold_terms`: arrested, charged, sues, killed, teen, student,
+     victim, family, a health condition, a religion, an immigration status, and so on; whole words, any case; `ICE` in capitals only);
+   - a **given name** is in it (seed `news_given_names`, the aggregate first-name list in `core_lib.privacy.given_names`;
+     hyphens are split, any case, so Title Case and ALL-CAPS headlines are covered; words that are also ordinary
+     words, seed `news_given_name_ordinary_words`, do not count). The exception is a name that starts a full name
+     ("first last") of a roster official of the story's state (the mart) or place (the API), or a reviewed public figure
+     (`trending_term_public_figure`). A story that names no place has no official to excuse the name, so it is withheld;
+   - an **initial** before a space ("J. Smith", "John A. Smith"; not "U.S." or "D.C.");
+   - the headline is **mostly capital letters**;
+   - the topic is about **schools** (slug has school, education or student): no headline is served;
+   - the link is not `http(s)`.
 
-Tests 1 and 2 are in the `news_story` mart (one row per news item and topic, served as `public.news_story`); test 3 runs in
-`GET /api/news` when it serves. The route takes `topic`, `state`, `city` and `limit` (default 10, at most 50) and returns
-`items` (`news_item_id`, `title`, `title_marked`, `url`, `publisher`, `story_at`, `state_code`), `total` (stories served
-in scope, before the limit) and `checked_through` (the newest story date held). See the
+The gate is conservative and errs toward withholding: a place that is also a first name ("Fort Wayne", "Tyler") withholds its headline. It
+does not look for bare surnames. A headline with a surname and no other cue ("Smith opposes the rezoning") can pass; the
+Jev screen and the incident words make that low risk. A name not in the first-name list and with no incident word
+can pass too.
+
+Tests 1 to 3 run in the `news_story` mart (macro `news_gate`, one row per news item and topic, served as `public.news_story`),
+so a headline that fails never reaches the published table. `GET /api/news` runs the same rules again with the
+place's own officials (`core_lib.privacy.news_gate`, plus `NameRedactor`) as a second layer. Known answers (a Title Case
+and an ALL-CAPS name, a surname with "arrested", an unlisted given name with an incident word, a hyphenated name, initials, a
+teen, a school topic, a bad link must be withheld; "Duluth could set new data center regulations" must pass) are in
+`dbt_project/tests/assert_news_gate_known_answers.sql` and `tests/test_api_news.py`. On the 178 candidates held on
+December 4, 2026, the mart serves 135 rows (119 distinct headlines); it withholds 43 rows (31 for a given name, 8 for an incident
+word, 5 for a school topic, 1 for capitals, 0 for initials or links; some fail two rules). The route takes `topic`, `state`, `city` and `limit`
+(default 10, at most 50) and returns `items` (`news_item_id`, `title`, `title_marked`, `url`, `publisher`, `story_at`,
+`state_code`), `total` (stories served in scope, before the limit) and `checked_through` (the newest story date held). See the
 [news design](../development/news-podcast-linking-design.md).

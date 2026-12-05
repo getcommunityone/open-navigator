@@ -149,3 +149,69 @@ def test_missing_relation_is_an_empty_result(monkeypatch):
 
 def test_limit_above_fifty_is_rejected(monkeypatch):
     assert _get(monkeypatch, _Conn([]), {"limit": 51}).status_code == 422
+
+
+# --- the headline gate's second layer (#1834): same rules as the dbt macro news_gate. Placeholder names only. ---
+from pathlib import Path
+
+from core_lib.privacy import news_gate
+
+_SEEDS = Path(__file__).resolve().parents[1] / "dbt_project" / "seeds"
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Brandon Testsurname Arrested After Data Center Vote",
+        "Local Man John Testsurname Charged After Data Center Meeting",
+        "BRANDON TESTSURNAME SPEAKS AGAINST DATA CENTER REZONING",
+        "Testsurname arrested after data center vote",
+        "Oluwaseun Testsurname arrested after data center vote",
+        "Mary-Jane Testsurname speaks against data center rezoning",
+        "J. Testsurname speaks against data center rezoning",
+        "John A. Testsurname sues council over data center",
+        "Teen Jaden arrested after data center protest",
+        "Brandon Testsurname speaks against data center rezoning",
+    ],
+)
+def test_review_examples_are_withheld(title):
+    assert not news_routes.passes_name_gate(title, "AL", "Mobile")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Duluth could set new data center regulations",
+        "Providence City Council passes license plate reader ban, Smiley vows veto",
+        "Tulsa City Council extends data center moratorium",
+        "U.S. cities weigh data center limits as the council will vote",
+    ],
+)
+def test_ordinary_local_government_headlines_pass(title):
+    assert news_routes.passes_name_gate(title, "AL", "Mobile")
+
+
+def test_an_official_in_title_case_is_kept_only_for_their_own_place():
+    title = "Council Member Bob Jones Questions Data Center Plan"
+    assert news_routes.passes_name_gate(title, "AL", "Tuscaloosa")
+    assert not news_routes.passes_name_gate(title, "AL", "Mobile")
+
+
+def test_school_topic_and_bad_url_rows_are_withheld():
+    kept, withheld = news_routes.apply_gates(
+        [_row(topic_slug="school-safety"), _row(news_item_id="b", title="Another data center vote", url="javascript:x")]
+    )
+    assert kept == [] and withheld == 2
+
+
+def test_word_lists_match_the_dbt_seeds():
+    import csv
+
+    with (_SEEDS / "news_withhold_terms.csv").open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert {r["term"] for r in rows if r["case_sensitive"] == "false"} == set(news_gate.WITHHOLD_TERMS)
+    assert {r["term"] for r in rows if r["case_sensitive"] == "true"} == set(news_gate.WITHHOLD_TERMS_CASE_SENSITIVE)
+    ordinary = (_SEEDS / "news_given_name_ordinary_words.csv").read_text(encoding="utf-8").split()[1:]
+    assert set(ordinary) == set(news_gate.ORDINARY_WORDS)
+    names = (_SEEDS / "news_given_names.csv").read_text(encoding="utf-8").split()[1:]
+    assert set(names) == set(news_gate.given_names())

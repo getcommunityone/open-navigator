@@ -15,13 +15,14 @@ from datetime import datetime
 from typing import Any
 
 import asyncpg
+from core_lib.privacy.news_gate import headline_withheld, public_figures
 from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
-from api.privacy_redaction import ensure_officials, redact_text
+from api.privacy_redaction import ensure_officials, officials_for, redact_text
 from api.routes.search_postgres import get_db_pool
 
 router = APIRouter(prefix="/api/news", tags=["news"])
@@ -58,9 +59,16 @@ def mark_title(title: str, match_text: str | None) -> str:
     return re.sub(re.escape(words), lambda m: f"<mark>{m.group(0)}</mark>", clean, flags=re.IGNORECASE)
 
 
+_SCHOOL_TOPIC_RE = re.compile(r"school|education|student", re.IGNORECASE)
+
+
 def passes_name_gate(title: str, state_code: str | None, jurisdiction: str | None) -> bool:
-    """Gate 3: true when the redactor finds no private name in the headline. Officials of the story's place (and its
-    state) are kept as said. Call ``ensure_officials()`` first; with no officials loaded every name fails."""
+    """Gate 3, second layer (the first is the ``news_gate`` macro in dbt): true when no rule fires. The rules are the
+    mart's (incident words, a given name no official or public figure accounts for, initials, mostly capitals) plus the
+    redactor's own check, with the officials of the story's place and state. Call ``ensure_officials()`` first; with no
+    officials loaded every name fails. A bare surname with no other cue can pass."""
+    if headline_withheld(title, officials_for(state_code, jurisdiction), public_figures()):
+        return False
     return redact_text(title, state_code, jurisdiction) == title
 
 
@@ -73,6 +81,9 @@ def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
     for r in rows:
         key = re.sub(r"\W+", " ", (r["title"] or "").lower()).strip()
         if not key or key in seen:
+            continue
+        if _SCHOOL_TOPIC_RE.search(r.get("topic_slug") or "") or not (r.get("url") or "").lower().startswith(("http://", "https://")):
+            withheld += 1
             continue
         if not passes_name_gate(r["title"], r["state_code"], r.get("jurisdiction_name")):
             withheld += 1

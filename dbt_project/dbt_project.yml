@@ -148,6 +148,13 @@ seeds:
       # #1399: filler / procedural / generic words (match = word: first or last word) and boilerplate phrases
       # (match = phrase: contained) left out of trending terms.
       +column_types: {term: text, match: text, reason: text}
+    news_given_names:
+      # #1834: first names only (the aggregate list core_lib.privacy.given_names holds); see _schema_news_seeds.yml.
+      +column_types: {name: text}
+    news_given_name_ordinary_words:
+      +column_types: {name: text}
+    news_withhold_terms:
+      +column_types: {term: text, case_sensitive: boolean}
     trending_term_public_figure:
       # #1399: reviewed allow-list of widely known public figures whose names may trend.
       +column_types: {term: text, label: text, note: text}
