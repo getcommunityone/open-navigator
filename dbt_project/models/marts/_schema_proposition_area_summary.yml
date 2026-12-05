@@ -1,0 +1,137 @@
+version: 2
+
+models:
+  - name: proposition_area_summary
+    description: >
+      Jev's v4 proposition readings rolled up to county, state and the nation (#1988, epic #1788). One row per
+      (area_level, area_id, proposition_slug, axis). area_id is the 5-digit county geoid, the state code, or 'US'.
+      Counts are meetings, counted distinct by video_id in each area, never speakers. A county government is placed
+      by its geoid; a city or town by jurisdiction_county_crosswalk; school districts and unplaced places are left
+      out of county rows (never guessed) but count at state and nation level. A public_balance reading counts only
+      where the same episode has public_presence for_only, against_only or both_heard (#1983).
+      publishable = meets_floor AND validation_passed; meets_floor needs 5 meetings with enough evidence in the area;
+      validation_passed is false until the known-answer harness (#1792, #1793, #1986). Every reading is an AI
+      reading, never tied to a person. Empty until the v4 screener has run.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'topics', 'serving', 'proposition']
+      indexes:
+        - columns: [topic_id, area_level, state_code]
+      post_hook:
+        - "{{ guard_no_shrink() }}"
+    constraints:
+      - type: primary_key
+        columns: [proposition_area_summary_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [area_level, area_id, proposition_slug, axis]
+    columns:
+      - name: proposition_area_summary_id
+        description: "md5(area_level|area_id|proposition_slug|axis). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: area_level
+        description: "county, state or nation."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['county', 'state', 'nation']}}]
+      - name: area_id
+        description: "5-digit county geoid, 2-letter state code, or 'US'."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: area_name
+        description: "County name, full state name, or 'United States'."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code. Null for the nation."
+        data_type: text
+      - name: state
+        description: "Full state name. Null for the nation."
+        data_type: text
+      - name: topic_id
+        description: "The curated topic the proposition belongs to (FK to civicsearch_topic)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: proposition_slug
+        description: "The proposition read."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: axis
+        description: "public_presence, public_balance, officials or outcome."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['public_presence', 'public_balance', 'officials', 'outcome']}}]
+      - name: meetings_tagged
+        description: "Distinct meetings topic_transcript_link ties to the topic in this area."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: meetings_read
+        description: "Of those, distinct meetings with at least one counted reading on this proposition and axis."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: meetings_enough_evidence
+        description: "Of those, meetings with at least one episode that passed coverage and is not unclear."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: for_only_meetings
+        description: "Enough-evidence meetings read as for only. 0 for axes without sides."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: against_only_meetings
+        description: "Enough-evidence meetings read as against only. 0 for axes without sides."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: both_heard_meetings
+        description: "Enough-evidence meetings with a for side and an against side. 0 for axes without sides."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: sides_heard_meetings
+        description: "Enough-evidence meetings read as sides heard. Public axes only."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: turn_balance_meetings
+        description: "Enough-evidence meetings read as balance of speaker turns. Public axes only."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: label_counts
+        description: "Per label, meetings with at least one enough-evidence episode read that way."
+        data_type: jsonb
+        constraints:
+          - type: not_null
+      - name: meets_floor
+        description: "At least 5 meetings with enough evidence in this area (design 3.7)."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: validation_passed
+        description: "Passed the design 3.5 pass bars. False until the known-answer harness exists (#1986 wires it)."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: publishable
+        description: "meets_floor and validation_passed."
+        data_type: boolean
+        constraints:
+          - type: not_null

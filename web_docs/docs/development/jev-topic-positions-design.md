@@ -407,6 +407,29 @@ The model keeps only readings whose (topic_id, video_id) is in `topic_transcript
 Until a validation input exists, `validation_passed` is false for every row, so `publishable` is false. No threshold is
 invented in SQL; the harness's results, applied with the numbers above, will set it.
 
+### Area roll-ups: county, state, nation (December 5, 2026, #1988)
+
+`proposition_area_summary` (gold, `public`) adds the readings up to the areas the story maps draw.
+
+- **Grain:** `area_level` (`county`, `state`, `nation`), `area_id` (5-digit county geoid, state code, or `US`), `proposition_slug`, `axis`.
+- **Keys:** PK `proposition_area_summary_id` = md5 of the grain. FK `topic_id` to `civicsearch_topic`. `area_id` is not an FK because it mixes geoids and codes.
+- **Columns:** `area_name`, `state_code`, `state` (both null for the nation), and the same denominators, per-side counts, regime split and `label_counts` as `proposition_place_summary`. `meets_floor` needs 5 meetings with enough evidence **in the area**; `validation_passed` is false until the harness (#1986); `publishable` is both.
+- **Counting:** meetings are distinct by `video_id` at every level.
+- **County placement:** a county government is placed by its own geoid; a city or town by `jurisdiction_county_crosswalk`. School districts and places the crosswalk lacks are left out of county rows (never guessed) but count in the state and nation rows (#1918 tracks a full link). To list the unplaced meetings per state, run this read-only query:
+
+```sql
+select j.state_code, count(distinct r.video_id) as unplaced_meetings
+from public.proposition_meeting_reading r
+join public.jurisdictions j using (jurisdiction_id)
+left join public.jurisdiction_county_crosswalk x on x.geoid = j.geoid and j.jurisdiction_type in ('city', 'town')
+where j.jurisdiction_type <> 'county' and x.geoid is null
+group by 1 order by 2 desc;
+```
+
+- **Balance gating (#1983):** a `public_balance` reading counts only where the same video, episode and proposition has `public_presence` of `for_only`, `against_only` or `both_heard`. `proposition_place_summary` needs the same gate (follow-up after #1986).
+
+Dated December 5, 2026: model name, grain, keys and columns fixed as above.
+
 ## 3.2 Running the v4 screen (December 5, 2026, #1951)
 
 `python -m llm.typesafe.screen_propositions --topic <topic-slug>[,<topic-slug>...] [--limit N] [--dry-run] [--max-usd X]`
