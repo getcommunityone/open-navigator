@@ -5,7 +5,7 @@ title: "fix(core-lib): stop DB writers from falling back to prod Neon when dev i
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: be3f4b1cbcb3a1b1557fefea33c4dfc2ee131c2c
+head_sha: 360964d2092b7dbd529a700669e2fc1389814e86
 verdict: request-changes
 ---
 
@@ -38,10 +38,11 @@ Automated review (#648) for PR #1869 on `fix/1627-safe-db-target-url`. Heuristic
 - `packages/scrapers/src/scrapers/youtube/load_youtube_channels_bronze.py`
 - `packages/scrapers/src/scrapers/youtube/load_youtube_events_to_postgres.py`
 - `packages/scrapers/src/scrapers/youtube/sync_bronze_youtube_from_localview.py`
+- `pull_requests/pr-1869-review.md`
 
 ## CI Status
 
-See the PR checks on `be3f4b1cbcb3`.
+See the PR checks on `360964d2092b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
