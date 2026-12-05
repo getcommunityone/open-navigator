@@ -16,8 +16,24 @@ select
     concat_ws(':', source_dataset, source_id::text)         as source_pk,
     name                                                   as org_name,
     {{ normalize_org_name('name') }}                       as org_name_norm,
-    {{ canonical_org_type('organization_type') }}          as org_type,
-    nullif(organization_type, '')                          as org_subtype,
+    -- HIFLD "All Places of Worship" includes IRS religious-order group-exemption
+    -- hospitals and health systems (Adventist Health, Mercy Health, Candler
+    -- Hospital, etc.); reclassify obvious healthcare names out of church (#1227).
+    case
+        when {{ canonical_org_type('organization_type') }} = 'church'
+         and {{ is_healthcare_org_name('name') }}
+            then 'healthcare'
+        else {{ canonical_org_type('organization_type') }}
+    end                                                    as org_type,
+    case
+        when {{ canonical_org_type('organization_type') }} = 'church'
+         and {{ is_healthcare_org_name('name') }}
+            then case
+                when name ~* '\m(hospitals?|medical\s+center)\M' then 'hospital'
+                else 'healthcare'
+            end
+        else nullif(organization_type, '')
+    end                                                    as org_subtype,
     null::text                                             as ein,
     nullif(lower(trim(unaccent(city))), '')                as city_norm,
     upper(left(trim(state), 2))                            as state_code,

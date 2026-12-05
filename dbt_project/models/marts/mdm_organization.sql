@@ -199,8 +199,25 @@ select
     g.master_org_id,
     {{ display_org_name('coalesce(cn.current_name_raw, g.org_name)') }}  as org_name,
     coalesce(cn.current_norm, g.org_name_norm)                          as org_name_norm,
-    coalesce(v.voted_type, g.org_type)  as org_type,
-    g.org_subtype,
+    -- Guard against religious-order hospitals / health systems surviving as
+    -- church / place_of_worship (e.g. from HIFLD Places of Worship or AI tags, #1227).
+    case
+        when coalesce(v.voted_type, g.org_type) = 'church'
+         and {{ is_healthcare_org_name("coalesce(cn.current_name_raw, g.org_name)") }}
+            then 'healthcare'
+        else coalesce(v.voted_type, g.org_type)
+    end                                 as org_type,
+    case
+        when coalesce(v.voted_type, g.org_type) = 'church'
+         and g.org_subtype = 'place_of_worship'
+         and {{ is_healthcare_org_name("coalesce(cn.current_name_raw, g.org_name)") }}
+            then case
+                when coalesce(cn.current_name_raw, g.org_name) ~* '\m(hospitals?|medical\s+center)\M'
+                    then 'hospital'
+                else 'healthcare'
+            end
+        else g.org_subtype
+    end                                 as org_subtype,
     g.ein,
     g.city_norm,
     g.state_code,
