@@ -480,3 +480,31 @@ Yes Sorted by video count (largest first)
 ---
 
 **Thank you for catching this!** Your hometown helped improve the discovery system for ALL 3,000+ cities we'll be scraping!
+
+## What a channel says about itself (#1854)
+
+Video titles can't always settle which government a channel belongs to. "Covington City Council …" fits several
+states. The channel's own description and website usually can: "News from the City of Covington, WA",
+covingtonwa.gov.
+
+- **Fetch:** `python -m scrapers.youtube.channel_about_fetch` (add `--apply` to write). It reads `channels.list`
+  from the YouTube Data API, 50 channels per call. Each run costs about 30 quota units for roughly 1,350 linked
+  channels. It fills `channel_description` and `channel_external_links`, only where they are empty, on the video
+  rows (`bronze_event_youtube`) and on any existing `bronze_events_channels` row. It never adds channel rows.
+  Website links are the URLs written in the description; links already stored by the About-page enricher are kept.
+- **Check:** `scrapers.discovery.channel_says` turns that text into evidence, which
+  `python -m scrapers.discovery.channel_government_mismatch` now reports on every hit:
+  - `channel_says`: `agrees` / `disagrees` / `silent`
+  - `channel_says_jurisdiction_id`: a suggested government
+  - `channel_says_evidence`: the verbatim text it came from
+
+  Add `--channel-disagrees` to also list channels whose titles look fine but whose own words name another
+  government.
+- **What counts:** a "`<place>, <state>`" phrase counts only with an ownership word in front of it ("City of",
+  "channel for", "official", "news from", "media from"). A bare location ("a village in Sangamon County, Illinois")
+  is a mention, not a claim. A website counts when its host equals a jurisdiction's `website_url`, or is a `.gov`
+  shaped like `<place><st>.gov` / `cityof<place>.gov`. A host that carries the filed place's own name
+  (`boston.gov` for Boston) agrees, unless it carries another state code (`pasadenatx.gov` is not Pasadena, CA).
+- **Suggestions are reviewed, not applied.** About 1 in 5 is still wrong. "Henry County Government in McDonough,
+  GA" names the county seat, not the owner. Accepted moves go into the
+  `youtube_channel_attribution_override` seed (#526) and land through `repair_youtube_channel_attribution`.

@@ -391,15 +391,79 @@ _SCAN_SQL = """
 """
 
 
-def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list[dict]:
-    """Read-only: channels whose video titles consistently name another government."""
+_CHANNEL_TEXT_SQL = """
+    SELECT c, max(description) AS description, max(links::text) AS links FROM (
+        SELECT channel_id AS c, nullif(channel_description, '') AS description, channel_external_links AS links
+        FROM bronze.bronze_events_channels
+        UNION ALL
+        SELECT coalesce(youtube_channel_id, channel_id), nullif(channel_description, ''), channel_external_links
+        FROM bronze.bronze_event_youtube
+        WHERE nullif(channel_description, '') IS NOT NULL OR channel_external_links IS NOT NULL
+    ) t
+    GROUP BY c
+"""
+_JURISDICTIONS_SQL = "SELECT jurisdiction_id, name, jurisdiction_type, state_code FROM intermediate.int_jurisdictions"
+_WEBSITES_SQL = "SELECT jurisdiction_id, website_url FROM gold.jurisdictions WHERE website_url IS NOT NULL"
+
+
+def _channel_texts(cur) -> dict[str, tuple[Optional[str], list]]:
+    import json
+
+    out: dict[str, tuple[Optional[str], list]] = {}
+    cur.execute(_CHANNEL_TEXT_SQL)
+    for c, description, links in cur.fetchall():
+        try:
+            parsed = json.loads(links) if links else []
+        except ValueError:
+            parsed = []
+        out[c] = (description, parsed if isinstance(parsed, list) else [])
+    return out
+
+
+def _jurisdiction_index(cur):
+    from scrapers.discovery.channel_says import JurisdictionIndex
+
+    cur.execute(_JURISDICTIONS_SQL)
+    juris = cur.fetchall()
+    try:
+        cur.execute("SAVEPOINT websites")
+        cur.execute(_WEBSITES_SQL)
+        sites = cur.fetchall()
+    except Exception:  # gold.jurisdictions missing on a partial warehouse
+        cur.execute("ROLLBACK TO SAVEPOINT websites")
+        sites = []
+    return JurisdictionIndex.build(juris, sites)
+
+
+def scan(
+    dsn: str,
+    *,
+    min_videos: int,
+    min_named: int,
+    min_share: float,
+    channel_disagrees: bool = False,
+) -> list[dict]:
+    """Read-only: channels whose video titles consistently name another government.
+
+    Every hit also carries what the channel says about itself (#1854): ``channel_says``
+    (``agrees`` / ``disagrees`` / ``silent``), a suggested ``channel_says_jurisdiction_id``
+    and the verbatim ``channel_says_evidence``. With ``channel_disagrees`` the scan also
+    reports channels whose titles look fine but whose own description or website
+    names another government.
+    """
     import psycopg2
+
+    from scrapers.discovery.channel_says import channel_says
 
     out: list[dict] = []
     with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
         cur.execute("SET TRANSACTION READ ONLY")
+        texts = _channel_texts(cur)
+        idx = _jurisdiction_index(cur)
         cur.execute(_SCAN_SQL, (min_videos,))
         for channel_id, jid, name, jtype, state, titles in cur.fetchall():
+            description, links = texts.get(channel_id, (None, []))
+            says = channel_says(description, links, jurisdiction_id=jid, idx=idx)
             hit = channel_videos_name_other_government(
                 titles,
                 jurisdiction_name=name,
@@ -408,9 +472,9 @@ def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list
                 min_named=min_named,
                 min_share=min_share,
             )
-            if not hit:
+            if not hit and not (channel_disagrees and says["status"] == "disagrees"):
                 continue
-            n_titles, n_named, n_other = hit
+            n_titles, n_named, n_other = hit or (len(titles), 0, 0)
             examples = [
                 t for t in titles
                 if title_names_other_government(
@@ -427,6 +491,10 @@ def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list
                     "titles_naming_a_government": n_named,
                     "titles_naming_another": n_other,
                     "examples": examples,
+                    "flagged_by": "titles" if hit else "channel_says",
+                    "channel_says": says["status"],
+                    "channel_says_jurisdiction_id": says["jurisdiction_id"],
+                    "channel_says_evidence": says["evidence"][:3],
                 }
             )
     out.sort(key=lambda r: (-r["titles_naming_another"], r["channel_id"]))
@@ -444,6 +512,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--min-named", type=int, default=3)
     parser.add_argument("--min-share", type=float, default=0.6)
     parser.add_argument("--json", action="store_true", help="Print every hit as JSON lines")
+    parser.add_argument(
+        "--channel-disagrees",
+        action="store_true",
+        help="Also list channels whose own description/website names another government (#1854)",
+    )
     args = parser.parse_args(argv)
 
     dsn = os.environ.get("DATABASE_URL") or (
@@ -454,16 +527,25 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             pw=os.environ.get("POSTGRES_PASSWORD", ""),
         )
     )
-    hits = scan(dsn, min_videos=args.min_videos, min_named=args.min_named, min_share=args.min_share)
+    hits = scan(
+        dsn,
+        min_videos=args.min_videos,
+        min_named=args.min_named,
+        min_share=args.min_share,
+        channel_disagrees=args.channel_disagrees,
+    )
     for h in hits:
         if args.json:
             print(json.dumps(h))
         else:
             logger.info(
                 "{channel_id} filed under {jurisdiction_id} ({jurisdiction_name}, {state_code}): "
-                "{titles_naming_another}/{titles_naming_a_government} government-naming titles name another; e.g. {ex}",
+                "{titles_naming_another}/{titles_naming_a_government} government-naming titles name another; "
+                "channel says {channel_says} {says_jid} {says_ev}; e.g. {ex}",
                 ex=h["examples"][:1],
-                **{k: v for k, v in h.items() if k != "examples"},
+                says_jid=h["channel_says_jurisdiction_id"] or "",
+                says_ev=h["channel_says_evidence"][:1],
+                **{k: v for k, v in h.items() if k not in ("examples", "channel_says_evidence")},
             )
     logger.success("{} channel/jurisdiction pairs flagged", len(hits))
     return 0
