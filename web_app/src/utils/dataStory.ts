@@ -67,7 +67,9 @@ export interface StoryScreen {
 export const DATA_CENTER_STORY: StoryScreen[] = [
   { id: 'overview', eyebrow: 'Overview', chart: null, kind: 'overview' },
   // What's coming up (#1302): scheduled meetings, hearings and open state bills; second, where a reader can still act.
-  { id: 'upcoming', eyebrow: recordName('upcoming'), chart: null, kind: 'upcoming' },
+  // Not recordName('upcoming'): this screen lists open state bills as well as hearings, so it keeps the wider name; its link
+  // to the hearings section still says "Hearings coming up" (#1696).
+  { id: 'upcoming', eyebrow: 'Coming up', chart: null, kind: 'upcoming' },
   // Who's working on this (#1345): the nonprofits in the place tied to data centers by the record.
   { id: 'nonprofits', eyebrow: 'Nonprofits', chart: null, kind: 'nonprofits' },
   // What happened next (#1314): the chain from the meetings to what followed.

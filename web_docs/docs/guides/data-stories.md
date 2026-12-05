@@ -472,7 +472,7 @@ The screens below, in this order. A screen with nothing on record for the place 
 
 | Record | Was (story) | Now (story and `/data-centers`) | Section anchor |
 | --- | --- | --- | --- |
-| Hearings and meetings ahead | Coming up | Hearings coming up | `#hearings-heading` |
+| Hearings and meetings ahead | Coming up | Story: **Coming up** (it also lists open state bills); `/data-centers` and the screen's link: Hearings coming up | `#hearings-heading` |
 | Jobs claims | Promises | Jobs promised | `#jobs-promised-heading` |
 | Passages from meetings | Meetings | Said in meetings | `#mentions-heading` |
 | Agendas | Agendas | On the agenda | `#agenda-heading` |

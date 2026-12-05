@@ -27,9 +27,14 @@ describe('record links from the story (#1696)', () => {
 describe('one name per record (#1696)', () => {
   it('the story screens carry the shared names', () => {
     for (const kind of Object.keys(RECORD_NAMES) as RecordKind[]) {
+      if (kind === 'upcoming') continue
       const screen = DATA_CENTER_STORY.find((s) => s.id === kind)
       expect(screen?.eyebrow, kind).toBe(recordName(kind))
     }
+  })
+  it('Coming up keeps its wider name: it lists state bills as well as the hearings its link opens', () => {
+    expect(DATA_CENTER_STORY.find((s) => s.id === 'upcoming')?.eyebrow).toBe('Coming up')
+    expect(recordFor('upcoming', { stateCode: 'AL' })).toEqual({ to: '/data-centers?state=AL#hearings-heading', name: 'Hearings coming up' })
   })
   it('/data-centers headings and ids come from the same module', () => {
     const src = readFileSync(new URL('../pages/DataCenters.tsx', import.meta.url), 'utf8')
