@@ -311,7 +311,9 @@ _GRANTS_SQL = """
       AND ($1::text IS NULL OR grantor_state_code = $1 OR grantee_state_code = $1)
       AND ($2::text IS NULL OR grantor_name ILIKE $2 OR grantee_name ILIKE $2
            OR purpose ILIKE $2)
-    ORDER BY amount DESC
+    -- NULLS LAST matches the grant mart's amount index (amount DESC NULLS LAST); plain DESC means NULLS FIRST
+    -- in Postgres, which forced a seq scan + sort of all ~6M rows (4.5 s). Amounts are non-null here anyway.
+    ORDER BY amount DESC NULLS LAST
     LIMIT 6
 """
 
