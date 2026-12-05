@@ -1,0 +1,33 @@
+version: 2
+
+models:
+  - name: stg_jev__proposition_validation
+    description: >
+      The #1792 known-answer result per (proposition, axis), for the proposition's current question wording: the
+      latest result the validation harness wrote (#1985). validation_passed is the written-passage bar plus the
+      consistency checks (design v4 section 3.5); the minutes checks (#1793) are not in it yet. Empty until results
+      are loaded.
+    columns:
+      - name: proposition_slug
+        description: "Registry slug of the proposition."
+      - name: axis
+        description: "public_presence, public_balance, officials or outcome."
+      - name: question_version
+        description: "The question wording the check ran on (the current one)."
+      - name: topic_slug
+        description: "The curated topic's slug."
+      - name: accuracy
+        description: "Share of written passages answered with the expected label."
+      - name: written_passed
+        description: "The written-passage bar passed."
+      - name: consistency_passed
+        description: "The rerun / shuffle / paraphrase / wrong-topic checks passed."
+      - name: validation_passed
+        description: "written_passed and consistency_passed with fixtures current, as the harness decided."
+      - name: failures
+        description: "The harness's reasons, when it failed."
+      - name: generated_at
+        description: "When the harness wrote the result."
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [proposition_slug, axis]

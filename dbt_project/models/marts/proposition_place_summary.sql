@@ -18,12 +18,11 @@
     publishable (design section 3): meets_floor AND validation_passed.
       meets_floor        live: at least 5 meetings with enough evidence in this place (3.7). Below it the page shows
                          meeting cards, not a summary or a colour.
-      validation_passed  NOT computable yet: the pass bars of 3.5 (written passages at least 90% with at most 1
-                         directional label among 20 or more negatives; recorded outcomes at least 85% on at least 30
-                         meetings; recorded public tallies at least 80% on at least 20 meetings; consistency at least
-                         95%; and, for the public axes, the extra tally or spot-check requirement) need the
-                         known-answer harness (#1792, #1793). No result exists, so this is false for every row and
-                         publishable stays false. No threshold is invented here.
+      validation_passed  the #1792 harness result for this (proposition, axis) on its current wording
+                         (stg_jev__proposition_validation, #1985): written passages at least 90% with at most 1
+                         directional label among 20 or more negatives, and consistency at least 95%. No result, or a
+                         result for older wording, is false. The thresholds live in the harness, not here. The
+                         recorded-outcome and recorded-tally checks from minutes (#1793) are not part of it yet.
 
     Every reading is an AI reading of the transcript, never tied to a person (AGENTS.md, Privacy).
 */
@@ -126,12 +125,14 @@ select
     c.turn_balance_meetings::integer                                           as turn_balance_meetings,
     coalesce(lj.label_counts, '{}'::jsonb)::jsonb                              as label_counts,
     (c.meetings_enough_evidence >= 5)::boolean                                 as meets_floor,
-    false::boolean                                                             as validation_passed
+    coalesce(v.validation_passed, false)::boolean                              as validation_passed
 from counts as c
 inner join place as p on p.jurisdiction_id = c.jurisdiction_id
 left join tagged as t on t.jurisdiction_id = c.jurisdiction_id and t.topic_id = c.topic_id
 left join label_json as lj
     on lj.jurisdiction_id = c.jurisdiction_id and lj.proposition_slug = c.proposition_slug and lj.axis = c.axis
+left join {{ ref('stg_jev__proposition_validation') }} as v
+    on v.proposition_slug = c.proposition_slug and v.axis = c.axis
 )
 
 select

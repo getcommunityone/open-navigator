@@ -401,11 +401,12 @@ The model keeps only readings whose (topic_id, video_id) is in `topic_transcript
 |---|---|
 | 3.7 floor: at least 5 meetings with enough evidence in the place | **Live** in SQL (`meets_floor`) |
 | 3.8 denominators and regime split | **Live** (counts) |
-| 3.5 written passages (at least 90%, at most 1 directional label among 20 or more negatives) | Waits on the known-answer harness (#1792, #1793) |
-| 3.5 recorded outcomes (at least 85% on at least 30 meetings), recorded public tallies (at least 80% on at least 20 meetings), consistency (at least 95%), and the extra check for the public axes | Wait on #1792, #1793 |
+| 3.5 written passages (at least 90%, at most 1 directional label among 20 or more negatives) and consistency (at least 95%) | **Live** once the #1792 harness has run: `python -m llm.typesafe.proposition_validation_store` loads its results files into `bronze.bronze_proposition_validation`, and `stg_jev__proposition_validation` feeds `validation_passed` (#1985) |
+| 3.5 recorded outcomes (at least 85% on at least 30 meetings), recorded public tallies (at least 80% on at least 20 meetings), and the extra check for the public axes | Not included yet (#1793, minutes) |
 
-Until a validation input exists, `validation_passed` is false for every row, so `publishable` is false. No threshold is
-invented in SQL; the harness's results, applied with the numbers above, will set it.
+With no result for a proposition and axis, or a result for older wording, `validation_passed` is false, so
+`publishable` is false. The thresholds live in the harness (`llm.typesafe.validate_propositions`); no threshold is
+invented in SQL.
 
 ## 3.2 Running the v4 screen (December 5, 2026, #1951)
 
