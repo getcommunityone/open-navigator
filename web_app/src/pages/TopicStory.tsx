@@ -61,6 +61,8 @@ import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import TopicPositionsBreakdown from '../components/stance/TopicPositionsBreakdown'
 import StoryNextButton from '../components/stance/StoryNextButton'
 import { useStoryScreens } from '../components/stance/useStoryScreens'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useSettledScreens } from '../hooks/useSettledScreens'
 import { actsKey } from '../components/stance/useActs'
 import LegislationMap from '../components/stance/LegislationMap'
 import LocalActionsTracker from '../components/stance/LocalActionsTracker'
@@ -353,9 +355,24 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const plan = useMemo(() => planTopicScreens(availability), [availKey])
   // The same array while the same screens are in the story: a screen's data going from loading to ready must not count as
   // a new set of screens (that re-lands the page and can swallow a move made meanwhile, as DataStory keys on keepKey).
-  const keepKey = plan.screens.map((s) => s.id).join()
+  // On a wide screen the set is decided once (#1757): every screen not absent is held until each request that decides
+  // the set has answered (or 2.5 s), then the empty ones drop in one step. A phone takes the live plan.
+  const wideScreen = useMediaQuery('(min-width: 768px)')
+  const holdPlan = useMemo(
+    () => planTopicScreens(Object.fromEntries(Object.entries(availability).map(([k, v]) => [k, v === 'empty' || v === 'uniform' ? 'ready' : v]))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [availKey],
+  )
+  const settledIds = useSettledScreens({
+    settle: wideScreen && !reduced,
+    resetKey: `${def.slug}|${stateCode ?? ''}`,
+    holdIds: holdPlan.screens.map((s) => s.id),
+    keptIds: plan.screens.map((s) => s.id),
+    ready: !Object.values(availability).includes('loading'),
+  })
+  const keepKey = settledIds.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const screens = useMemo(() => plan.screens, [keepKey])
+  const screens = useMemo(() => holdPlan.screens.filter((s) => settledIds.includes(s.id)), [keepKey, holdPlan])
   const n = screens.length
 
   // The screen machine shared with the Data Center Story: landing, ?screen=, keys, the sideways swipe and re-aimed jumps.
