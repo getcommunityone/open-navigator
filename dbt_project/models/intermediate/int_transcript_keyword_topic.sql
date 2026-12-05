@@ -137,6 +137,17 @@ doc as (
     order by d.video_id, d.content_length desc nulls last
 ),
 
+-- #1241: recordings Jev screened as government_other (media briefings,
+-- ceremonies, interviews) or not_government (podcasts, news shows, streams)
+-- are not public meetings. Unscreened recordings are kept conservatively,
+-- matching public.meeting_video_kind (#1230). Reading stg_jev__video_meeting_kind
+-- directly avoids a DAG cycle with meeting_video_kind (which reads topic_transcript_link).
+non_public_meeting as (
+    select video_id
+    from {{ ref('stg_jev__video_meeting_kind') }}
+    where meeting_kind not in ('government_meeting', 'town_hall')
+),
+
 -- One row per (video, topic, phrase) that hit; count DISTINCT phrases per pair.
 phrase_hit as (
     select
@@ -173,5 +184,10 @@ join transcript_place tp
     on tp.video_id = s.video_id
 -- CivicSearch topics need >= 2 distinct phrases (generic vocabulary); a curated
 -- topic's keywords are specific, so 1 hit is a match (as question_transcript_link
--- does for curated question aliases).
+-- does for curated question aliases). Non-public recordings (#1241) are excluded
+-- here so topic_transcript_link, browse_*_transcript_count, captions, maps, and
+-- lists all count the same public meetings.
 where s.n_phrase_hits >= case when s.topic_source = 'curated' then 1 else 2 end
+  and not exists (
+      select 1 from non_public_meeting npm where npm.video_id = s.video_id
+  )
