@@ -3,7 +3,8 @@ import type { TopicSummary } from '../api/topics'
 import { GUIDE_DECOR, LIVE_TOPIC_DECOR, TILE_DECOR, buildTiles } from './homeTopicTiles'
 import { CAPTION_COPY } from './storyCaption'
 import { nextStoryLink } from './storyNav'
-import { deriveTopicStories, isLiveTopic, liveStories, storyRoute } from './topicStories'
+import { liveStoryOrder } from './storyIndex'
+import { deriveTopicStories, isLiveTopic, storyRoute } from './topicStories'
 
 // Test stand-ins shaped like GET /api/topics rows, not warehouse figures.
 const topic = (topic_id: number, query_id: string, name: string, meeting_count: number | null, source = 'curated'): TopicSummary => ({
@@ -52,10 +53,11 @@ describe('live topic rule', () => {
     expect(storyRoute('animal-shelters')).toBe('topic')
   })
 
-  it('the next-story link walks the live stories in order', () => {
-    const live = liveStories(deriveTopicStories(CATALOG))
-    expect(live.map((l) => l.id)).toEqual(['data-centers', 'guns', 'short-term-rentals', 'pickleball', 'license-plate-readers', 'animal-shelters'])
-    expect(nextStoryLink('data-centers', '?state=AL', live)).toMatchObject({ href: '/stories/guns?state=AL', label: 'Next story: Gun control' })
+  it('the next-story link walks the live stories in the home strip order (#1220)', () => {
+    const live = liveStoryOrder(CATALOG)
+    expect(live.map((l) => l.id)).toEqual(['data-centers', 'short-term-rentals', 'license-plate-readers', 'guns', 'pickleball', 'animal-shelters'])
+    expect(nextStoryLink('data-centers', '?state=AL', live)).toMatchObject({ href: '/stories/short-term-rentals?state=AL', label: 'Next story: Short-term rentals' })
+    expect(nextStoryLink('license-plate-readers', '', live)).toMatchObject({ href: '/stories/guns', label: 'Next story: Gun control' })
     expect(nextStoryLink('animal-shelters', '', live)).toMatchObject({ href: '/stories', next: null })
   })
 })

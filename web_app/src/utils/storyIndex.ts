@@ -4,6 +4,8 @@ import type { TopicCaptionFacts, TopicSummary } from '../api/topics'
 import { STORIES, type StoryScope } from './dataStory'
 import { GUIDE_DECOR, buildTiles } from './homeTopicTiles'
 import { CAPTION_COPY, captionText, pickCaption } from './storyCaption'
+import type { LiveStory } from './storyNav'
+import { deriveTopicStories, type TopicStoryDef } from './topicStories'
 
 export interface StoryIndexCard {
   key: string
@@ -36,6 +38,33 @@ export function storyIndexCards(topics: TopicSummary[] | null | undefined): Stor
       story: t.status === 'live' ? t.story : undefined,
       captionKey: t.captionKey,
     }))
+}
+
+/**
+ * The live stories in the one order every list uses (#1220): the `/stories` cards and the home strip (`buildTiles`), and
+ * so "Next story", the story pages' topic picker and the header's story pills. Before #1220 those last three ordered
+ * topic stories by national meetings, so Next story could skip past the card the reader saw next on the list. Names
+ * are the story pages' own (`TopicStoryDef.title`, the registry's topic). A registry story that the strip does not show
+ * comes last, so no live story drops out of Next story.
+ */
+export function liveStoryOrder(
+  topics: TopicSummary[] | null | undefined,
+  topicStories: Record<string, TopicStoryDef> = deriveTopicStories(topics),
+): LiveStory[] {
+  const out: LiveStory[] = []
+  const seen = new Set<string>()
+  const add = (id: string) => {
+    if (seen.has(id)) return
+    const registry = STORIES[id]
+    const title = registry ? registry.topic.charAt(0).toUpperCase() + registry.topic.slice(1) : topicStories[id]?.title
+    if (!title) return
+    seen.add(id)
+    out.push({ id, title })
+  }
+  for (const card of storyIndexCards(topics)) if (card.status === 'live' && card.story) add(card.story)
+  for (const id of Object.keys(STORIES)) add(id)
+  for (const id of Object.keys(topicStories)) add(id)
+  return out
 }
 
 /** The caption-facts slug a card reads (the same one the home strip reads for its tile). */
