@@ -132,6 +132,11 @@ class CaptionWiderLean(BaseModel):
     public_split_meetings: int = 0
     public_silent_meetings: int = 0
     disagreement_meetings: int
+    votes: CaptionVotes | None = Field(
+        None,
+        description="#1807: this scope's recorded votes, the same meaning and query as the top-level votes, so a place "
+        "shown this scope's title can run the same check against the record. Null when not read or no meeting reviewed.",
+    )
 
 
 class TopicCaptionFacts(BaseModel):
@@ -418,7 +423,28 @@ def wider_scopes(state_code: str | None, city_like: str | None) -> list[tuple[st
     return out
 
 
-def wider_lean(level: str, state_code: str | None, state: str | None, row: Any) -> CaptionWiderLean | None:
+def build_votes(speaker_rows: list[Any] | None, side_rows: list[Any] | None) -> CaptionVotes | None:
+    """Recorded votes from the speaker-count and vote-side rows (#1289, #1290); None when no meeting was reviewed."""
+    if not speaker_rows:
+        return None
+    r = dict(speaker_rows[0])
+    if int(r.get("meetings_reviewed") or 0) <= 0:
+        return None
+    n_dec = int(r.get("decisions_with_tally") or 0)
+    yes, no = int(r.get("votes_for") or 0), int(r.get("votes_against") or 0)
+    d_for, d_against = vote_sides(side_rows, n_dec)
+    if d_for is not None and side_rows:
+        # #1290: with the sides, every vote count comes from data_center_decision (the preferred analysis), so
+        # "N decisions" and "k of N went for" never count from two marts.
+        sr = dict(side_rows[0])
+        n_dec = int(sr.get("decisions_tallied") or 0)
+        yes, no = int(sr.get("yes_votes") or 0), int(sr.get("no_votes") or 0)
+    return CaptionVotes(decisions=n_dec, for_=yes, against=no, decisions_for=d_for, decisions_against=d_against)
+
+
+def wider_lean(
+    level: str, state_code: str | None, state: str | None, row: Any, votes: CaptionVotes | None = None
+) -> CaptionWiderLean | None:
     """A broader scope's reading from one lean-count row, or None when no meeting there has a reading."""
     if not row:
         return None
@@ -436,6 +462,7 @@ def wider_lean(level: str, state_code: str | None, state: str | None, row: Any) 
         public_split_meetings=split_count(r),
         public_silent_meetings=int(r.get("public_silent_meetings") or 0),
         disagreement_meetings=int(r.get("disagreement_meetings") or 0),
+        votes=votes,
     )
 
 
@@ -629,10 +656,17 @@ async def topic_caption_facts(
                 )
                 lean_sql, lean_params = build_lean_sql(topic_id, state_code, city_like)
                 lean_rows = await _optional(conn, "meeting lean", lean_sql, *lean_params)
-                wider_rows: list[tuple[str, str | None, list[Any] | None]] = []
+                wider_rows: list[tuple[str, str | None, list[Any] | None, CaptionVotes | None]] = []
                 for w_level, w_state in wider_scopes(state_code, city_like):
                     w_sql, w_params = build_lean_sql(topic_id, w_state, None)
-                    wider_rows.append((w_level, w_state, await _optional(conn, f"{w_level} lean", w_sql, *w_params)))
+                    w_lean = await _optional(conn, f"{w_level} lean", w_sql, *w_params)
+                    w_votes: CaptionVotes | None = None
+                    if is_dc:
+                        # #1807: the same votes queries, scoped to the broader scope (state, or national for a null state).
+                        w_speakers = await _optional(conn, "data_center_meeting_position", SPEAKERS_SQL, w_state, None)
+                        w_sides = await _optional(conn, "data_center_decision", VOTE_SIDES_SQL, w_state, None)
+                        w_votes = build_votes(w_speakers, w_sides)
+                    wider_rows.append((w_level, w_state, w_lean, w_votes))
         except HTTPException:
             raise
         except Exception as exc:
@@ -685,22 +719,7 @@ async def topic_caption_facts(
                 states=int(r.get("states") or 0),
                 meetings_reviewed=int(r.get("meetings_reviewed") or 0),
             )
-            n_dec = int(r.get("decisions_with_tally") or 0)
-            yes, no = int(r.get("votes_for") or 0), int(r.get("votes_against") or 0)
-            d_for, d_against = vote_sides(side_rows, n_dec)
-            if d_for is not None and side_rows:
-                # #1290: with the sides, every vote count comes from data_center_decision (the preferred analysis), so
-                # "N decisions" and "k of N went for" never count from two marts.
-                sr = dict(side_rows[0])
-                n_dec = int(sr.get("decisions_tallied") or 0)
-                yes, no = int(sr.get("yes_votes") or 0), int(sr.get("no_votes") or 0)
-            votes = CaptionVotes(
-                decisions=n_dec,
-                for_=yes,
-                against=no,
-                decisions_for=d_for,
-                decisions_against=d_against,
-            )
+            votes = build_votes(speaker_rows, side_rows)
 
     caption_comments: CaptionComments | None = None
     if comment_rows is not None:
@@ -736,8 +755,8 @@ async def topic_caption_facts(
     if wider_rows:
         wider = [
             w
-            for lvl, code, rows in wider_rows
-            if (w := wider_lean(lvl, code, state_name if code else None, rows[0] if rows else None))
+            for lvl, code, rows, w_votes in wider_rows
+            if (w := wider_lean(lvl, code, state_name if code else None, rows[0] if rows else None, w_votes))
         ]
 
     return TopicCaptionFacts(

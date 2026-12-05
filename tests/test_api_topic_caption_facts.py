@@ -410,3 +410,53 @@ def test_classifier_speakers_null_when_missing_or_none_read(get):
     assert get(topic_conn(fail=("meeting_speaker_topic_side",)), "guns").json()["classifier_speakers"] is None
     zero = [{"for_": 0, "against": 0, "concerns_only": 0, "no_position": 0, "meetings": 0}]
     assert get(topic_conn(routes={"FROM meeting_speaker_topic_side": zero}), "guns").json()["classifier_speakers"] is None
+
+
+def test_wider_items_carry_each_scopes_recorded_votes(get):
+    """#1807: a broader scope's item carries that scope's own votes (same query as the top-level votes), so a town shown
+    its state's title can run the same check against the record."""
+
+    def position(params):
+        state, city = params
+        if state is None:
+            return [{"for_": 9, "against": 40, "question": 0, "neutral": 0, "meetings_reviewed": 500, "states": 30,
+                     "decisions_with_tally": 200, "votes_for": 900, "votes_against": 300}]
+        if city is None:
+            return [{"for_": 2, "against": 5, "question": 0, "neutral": 0, "meetings_reviewed": 40, "states": 1,
+                     "decisions_with_tally": 9, "votes_for": 50, "votes_against": 20}]
+        return [{"for_": 0, "against": 0, "question": 0, "neutral": 0, "meetings_reviewed": 1, "states": 1,
+                 "decisions_with_tally": 0, "votes_for": None, "votes_against": None}]
+
+    def sides(params):
+        state, city = params
+        if state is None:
+            return [{"decisions_tallied": 200, "yes_votes": 900, "no_votes": 300, "decisions_for": 150,
+                     "decisions_against": 50, "has_side": True}]
+        if city is None:
+            return [{"decisions_tallied": 9, "yes_votes": 50, "no_votes": 20, "decisions_for": 4,
+                     "decisions_against": 5, "has_side": True}]
+        return [{"decisions_tallied": 0, "yes_votes": None, "no_votes": None, "decisions_for": 0,
+                 "decisions_against": 0, "has_side": True}]
+
+    conn = dc_conn(routes={
+        "FROM data_center_meeting_lean": _lean_by_scope,
+        "FROM data_center_meeting_position": position,
+        "FROM data_center_decision": sides,
+        "GROUP BY m.jurisdiction_name": [{"name": "Tuscaloosa", "meetings": 2}],
+        "count(DISTINCT m.video_id)::int AS n": [{"n": 2}],
+    })
+    d = get(conn, "data-centers", {"state": "AL", "city": "Tuscaloosa"}).json()
+    state_w, national_w = d["wider"]
+    assert state_w["votes"] == {"decisions": 9, "for": 50, "against": 20, "decisions_for": 4, "decisions_against": 5}
+    assert national_w["votes"] == {"decisions": 200, "for": 900, "against": 300, "decisions_for": 150,
+                                   "decisions_against": 50}
+    # The place's own votes are unchanged.
+    assert d["votes"]["decisions"] == 0
+
+
+def test_wider_votes_null_for_topics_without_recorded_votes(get):
+    conn = topic_conn(routes={"FROM topic_meeting_lean": [
+        {"lean_meetings": 10, "public_against_meetings": 1, "public_against_states": 1, "disagreement_meetings": 0,
+         "disagreement_states": 0}]})
+    d = get(conn, "short-term-rentals", {"state": "FL"}).json()
+    assert d["wider"] and all(w["votes"] is None for w in d["wider"])
