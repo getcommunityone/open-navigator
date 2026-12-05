@@ -39,6 +39,7 @@ import { highlightSnippet } from '../lib/highlight'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
+import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
@@ -752,15 +753,35 @@ export default function HomeV9() {
   }, [])
 
   // ── Real data ──
-  const { data: lensesData } = useQuery<LensesResp>({
+  // A window with no contested or flagged cards widens on its own (month -> 3 months -> year -> all time, #1877); the
+  // reply carries the window it covers, and `widenedFrom` says what was asked first so the card can say so.
+  const {
+    data: lensesData,
+    isPending: lensesPending,
+    isError: lensesError,
+    refetch: refetchLenses,
+  } = useQuery<LensesResp & { widenedFrom?: string }>({
     queryKey: ['home-v9-lenses', national, stateCode, city, pickedWhen?.window ?? 'auto'],
-    queryFn: () => {
-      const params: Record<string, string> = { window: pickedWhen?.window ?? 'auto' }
-      if (!national && stateCode) params.state = stateCode
-      if (!national && city) params.city = city
-      return api.get('/lenses', { params }).then((r) => r.data)
+    queryFn: async () => {
+      const start = pickedWhen?.window ?? 'auto'
+      const r = await fetchWidening<LensesResp>(
+        start,
+        (window) => {
+          const params: Record<string, string> = { window }
+          if (!national && stateCode) params.state = stateCode
+          if (!national && city) params.city = city
+          return api.get('/lenses', { params }).then((res) => res.data)
+        },
+        (d) =>
+          ['contested', 'flags'].every((id) => {
+            const l = d.lenses?.find((x) => x.id === id)
+            return !l || l.placeholder || l.cards.length === 0
+          }),
+      )
+      return { ...r.data, window: r.data.window ?? r.window, widenedFrom: r.widened ? r.requested : undefined }
     },
     staleTime: 5 * 60 * 1000,
+    ...HOME_CARD_QUERY,
   })
   // The window the shown cards cover: the reader's pick, else what `auto` resolved to.
   const when: { label: string; window: string } = pickedWhen ??
@@ -786,6 +807,7 @@ export default function HomeV9() {
         limit: 6,
       }).then((r) => r.items),
     staleTime: 5 * 60 * 1000,
+    ...HOME_CARD_QUERY,
   })
   const recentMeetings = recentMeetingsData ?? []
 
@@ -1852,6 +1874,8 @@ export default function HomeV9() {
           const renderLens = (id: 'contested' | 'flags', withSelector: boolean) => {
             const meta = SIGNAL_META[id]
             const cards = id === 'contested' ? contestedCards : flagsCards
+            const lensState = cardState({ isPending: lensesPending, isError: lensesError, hasData: !!lensesData, empty: cards.length === 0 })
+            const note = widenedNote(lensesData?.widenedFrom ?? '', lensesData?.window, !!lensesData?.widenedFrom)
             return (
               <section style={{ marginTop: 30 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -1868,6 +1892,9 @@ export default function HomeV9() {
                 </div>
 
                 <div style={{ marginTop: 16 }}>
+                  {note && cards.length > 0 && (
+                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{note}</p>
+                  )}
                   {id === 'flags' && cards.length > 0 && (
                     <div
                       style={{
@@ -1893,9 +1920,20 @@ export default function HomeV9() {
                       lens={{ id, em: meta.icon, label: meta.name, clr: meta.color }}
                       unscoped={national}
                     />
+                  ) : lensState === 'loading' ? (
+                    <div className="animate-pulse" role="status" aria-busy="true" style={{ background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 14, height: 120 }}>
+                      <span className="sr-only">Loading {meta.name}…</span>
+                    </div>
+                  ) : lensState === 'error' ? (
+                    <div role="alert" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
+                      {meta.name} could not be loaded right now.{' '}
+                      <button type="button" onClick={() => void refetchLenses()} style={{ fontWeight: 600, color: TEAL_DARK, textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}>
+                        Try again
+                      </button>
+                    </div>
                   ) : (
                     <div style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
-                      No {meta.name} activity in {placeLabel} for {when.label.toLowerCase()}.
+                      No {meta.name} activity in {placeLabel} in any time window yet.
                     </div>
                   )}
                 </div>
