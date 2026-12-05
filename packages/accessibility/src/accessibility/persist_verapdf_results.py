@@ -30,7 +30,7 @@ except ModuleNotFoundError as exc:
     print("Install psycopg2-binary: pip install -r requirements.txt", file=sys.stderr)
     sys.exit(1)
 
-from core_lib.db import resolve_target_database_url
+from core_lib.db import dsn_host, resolve_target_database_url
 
 TABLE = "bronze.bronze_jurisdiction_pdf_verapdf"
 _DDL = Path(__file__).resolve().parent / "sql" / "bronze_jurisdiction_pdf_verapdf.sql"
@@ -72,15 +72,9 @@ def _load_dotenv() -> None:
     load_dotenv(_ROOT / ".env")
 
 
-def _db_url() -> str:
+def _db_url(target: str = "dev") -> str:
     _load_dotenv()
-    url = (
-        os.getenv("OPEN_NAVIGATOR_DATABASE_URL", "").strip()
-        or os.getenv("NEON_DATABASE_URL_DEV", "").strip()
-        or os.getenv("NEON_DATABASE_URL", "").strip()
-        or os.getenv("DATABASE_URL", "").strip()
-    )
-    return url or resolve_target_database_url()
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
 def ensure_ddl(conn) -> None:
@@ -142,11 +136,13 @@ def normalize_row(rec: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def persist(rows: List[Dict[str, Any]], *, ensure_ddl: bool) -> int:
+def persist(rows: List[Dict[str, Any]], *, ensure_ddl: bool, target: str = "dev") -> int:
     rows = [r for r in rows if r.get("pdf_url")]
     if not rows:
         return 0
-    conn = psycopg2.connect(_db_url())
+    url = _db_url(target=target)
+    print(f"Target database ({target}): {dsn_host(url)}", file=sys.stderr)
+    conn = psycopg2.connect(url)
     try:
         if ensure_ddl:
             ensure_ddl(conn)
@@ -162,9 +158,14 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--input", type=Path, required=True)
     ap.add_argument("--ensure-ddl", action="store_true")
+    ap.add_argument("--target", choices=("dev", "prod"), default="dev", help="Database target (default: dev)")
     args = ap.parse_args()
     rows = [normalize_row(r) for r in _iter_ndjson(args.input)]
-    n = persist(rows, ensure_ddl=args.ensure_ddl)
+    try:
+        n = persist(rows, ensure_ddl=args.ensure_ddl, target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(2)
     print(f"Upserted {n:,} row(s) into {TABLE}")
 
 

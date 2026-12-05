@@ -39,16 +39,14 @@ _LOAD_SCRIPT = (
 )
 
 
-def resolve_database_url(explicit: str | None) -> str:
+def resolve_database_url(explicit: str | None, *, target: str = "dev") -> str:
+    from core_lib.db import resolve_target_database_url
+
     load_dotenv(_REPO_ROOT / ".env")
-    return (
-        (explicit or "").strip()
-        or (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL") or "").strip()
-        or (os.getenv("DATABASE_URL") or "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+    cleaned = (explicit or "").strip()
+    if cleaned:
+        return cleaned
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
 DEFAULT_RECHECK_AFTER_DAYS = 7
@@ -506,6 +504,12 @@ def main() -> int:
     )
     p.add_argument("--database-url", default="", help="Postgres URL override")
     p.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in)",
+    )
+    p.add_argument(
         "--cohort",
         default="",
         help="Launch cohort (e.g. data_centers restricts to data-center jurisdictions)",
@@ -543,12 +547,21 @@ def main() -> int:
 
     require_vpn()
 
+    from core_lib.db import dsn_host
+
+    try:
+        db_url = resolve_database_url(args.database_url, target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
+    logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
+
     cohort = (args.cohort or "").strip().lower()
     data_center_jids: frozenset[str] | None = None
     if cohort == "data_centers":
         from api.batch_jobs.cohorts import data_center_jurisdiction_ids
 
-        with psycopg2.connect(resolve_database_url(args.database_url)) as conn:
+        with psycopg2.connect(db_url) as conn:
             data_center_jids = frozenset(data_center_jurisdiction_ids(conn))
         if not data_center_jids:
             logger.warning("data_centers cohort: no jurisdiction ids in warehouse")
@@ -558,7 +571,6 @@ def main() -> int:
         states = [s.strip().upper() for s in args.states.split(",") if s.strip()]
     else:
         states = [args.state.strip().upper()]
-    db_url = resolve_database_url(args.database_url)
 
     multi = len(states) > 1
     for state_code in states:

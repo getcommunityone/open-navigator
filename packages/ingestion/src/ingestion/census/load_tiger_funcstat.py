@@ -18,7 +18,7 @@ import pandas as pd
 from loguru import logger
 from sqlalchemy import text
 
-from core_lib.db import async_session, resolve_target_database_url
+from core_lib.db import async_session, dsn_host, resolve_target_database_url
 from core_lib.logging import setup_logging
 from core_lib.paths import repo_root
 
@@ -94,9 +94,10 @@ async def _apply_csv(
     return updated
 
 
-async def run(*, dry_run: bool = False) -> None:
+async def run(*, dry_run: bool = False, target: str = "dev") -> None:
     setup_logging()
-    logger.info("target={}", resolve_target_database_url().split("@")[-1])
+    url = resolve_target_database_url(target)  # type: ignore[arg-type]
+    logger.info("Target database ({}): {}", target, dsn_host(url))
     async with async_session() as session:
         if not dry_run:
             await _ensure_columns(session)
@@ -121,10 +122,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Count CSV rows only; do not ALTER/UPDATE.",
     )
+    parser.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in).",
+    )
     args = parser.parse_args(argv)
     import asyncio
 
-    asyncio.run(run(dry_run=args.dry_run))
+    try:
+        asyncio.run(run(dry_run=args.dry_run, target=args.target))
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
     return 0
 
 

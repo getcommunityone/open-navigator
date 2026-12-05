@@ -30,7 +30,7 @@ if str(PROJECT_ROOT) not in sys.path:
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-from core_lib.db import resolve_target_database_url  # noqa: E402
+from core_lib.db import dsn_host, resolve_target_database_url  # noqa: E402
 from ingestion.census.gazetteer import TYPES as GAZETTEER_TYPES  # noqa: E402
 
 
@@ -151,7 +151,13 @@ def main() -> None:
     parser.add_argument(
         "--database-url",
         default="",
-        help="PostgreSQL URL; default from OPEN_NAVIGATOR_DATABASE_URL → NEON_* → localhost",
+        help="PostgreSQL URL override; default from OPEN_NAVIGATOR_DATABASE_URL / NEON_DATABASE_URL_DEV",
+    )
+    parser.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in)",
     )
     parser.add_argument(
         "--gazetteer-types",
@@ -165,7 +171,11 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    url = args.database_url.strip() or resolve_target_database_url()
+    try:
+        url = args.database_url.strip() or resolve_target_database_url(args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        raise SystemExit(2) from exc
 
     gazetteer_types = sorted(GAZETTEER_TYPES.keys())
     if args.gazetteer_types.strip():
@@ -174,8 +184,7 @@ def main() -> None:
         if unknown:
             raise SystemExit(f"Unknown gazetteer type(s): {unknown}. Choices: {list(GAZETTEER_TYPES.keys())}")
 
-    at = url.find("@")
-    logger.info(f"Ensuring DDL (logged host): …{url[at:] if at > 0 else url}")
+    logger.info("Ensuring DDL on target ({}): {}", args.target, dsn_host(url))
 
     conn = psycopg2.connect(url)
     try:

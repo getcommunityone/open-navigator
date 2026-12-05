@@ -127,18 +127,17 @@ _root = Path(__file__).resolve().parents[5]
 load_dotenv(_root / ".env")
 
 
-def resolve_loader_database_url() -> str:
-    """Match discovery loaders: Neon dev first."""
-    return (
-        (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-        or (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL") or "").strip()
-        or (os.getenv("DATABASE_URL") or "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+def resolve_loader_database_url(target: str = "dev") -> str:
+    """Resolve the target Postgres URL via ``core_lib.db.resolve_target_database_url``.
+
+    Defaults to ``dev`` (``OPEN_NAVIGATOR_DATABASE_URL`` / ``NEON_DATABASE_URL_DEV``)
+    and never falls back to ``NEON_DATABASE_URL`` (production).
+    """
+    from core_lib.db import resolve_target_database_url
+
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
-DATABASE_URL = resolve_loader_database_url()
 YOUTUBE_API_KEY = os.getenv("YOUTUBE_API_KEY")
 
 _CHANNEL_ID_RE = re.compile(r"/channel/((?:UC)[A-Za-z0-9_-]{20,})", re.I)
@@ -3644,6 +3643,12 @@ def main():
         default='',
         help='Override gemini_transcript_policy cache root (default: data/cache/gemini_transcript_policy)',
     )
+    parser.add_argument(
+        '--target',
+        choices=('dev', 'prod'),
+        default='dev',
+        help='Database target: dev (default) or prod (explicit opt-in)',
+    )
 
     args = parser.parse_args()
 
@@ -3677,9 +3682,18 @@ def main():
 
     ytdlp_proxy = resolve_ytdlp_proxy_url((args.proxy or "").strip() or None)
 
+    from core_lib.db import dsn_host
+
+    try:
+        db_url = resolve_loader_database_url(target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
+    logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
+
     # Initialize loader
     loader = YouTubeEventsLoader(
-        database_url=DATABASE_URL,
+        database_url=db_url,
         youtube_api_key=YOUTUBE_API_KEY,
         max_videos_per_channel=args.max_videos,
         min_duration_seconds=args.min_duration_seconds,

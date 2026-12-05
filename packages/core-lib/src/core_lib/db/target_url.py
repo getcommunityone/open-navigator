@@ -1,27 +1,61 @@
-"""Resolve the target Postgres URL for Open Navigator loaders.
+"""Resolve the target Postgres URL for Open Navigator writers (#1627).
 
-Priority (first non-empty wins):
-    NEON_DATABASE_URL_DEV        — Neon dev branch (default for discovery / loaders)
-    OPEN_NAVIGATOR_DATABASE_URL  — explicit override (any postgres host)
-    NEON_DATABASE_URL            — Neon prod-like
-    local default                — docker-style local open_navigator
+By default (``target="dev"``), writers resolve ONLY:
+    1. ``OPEN_NAVIGATOR_DATABASE_URL`` — explicit dev/local override
+    2. ``NEON_DATABASE_URL_DEV``       — dev database target
+
+Writers never fall through to ``NEON_DATABASE_URL`` (production Neon),
+``DATABASE_URL``, or a hardcoded localhost DSN. Targeting production requires
+passing ``target="prod"`` explicitly (via ``--target prod`` on writer CLIs).
 """
 
 from __future__ import annotations
 
 import os
+from typing import Literal
+from urllib.parse import urlparse
+
+TargetName = Literal["dev", "prod"]
+
+_DEV_ENV_VARS = ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV")
+_PROD_ENV_VARS = ("NEON_DATABASE_URL_PROD", "NEON_DATABASE_URL")
 
 
-def resolve_target_database_url() -> str:
-    neon_dev = (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-    if neon_dev:
-        return neon_dev
-    explicit = (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-    if explicit:
-        return explicit
-    neon = (os.getenv("NEON_DATABASE_URL") or "").strip()
-    if neon:
-        return neon
+def dsn_host(dsn: str) -> str:
+    """Return ``host[:port][/db]`` of a Postgres DSN with no credentials."""
+    parsed = urlparse(dsn)
+    host = parsed.hostname or "unknown-host"
+    host_port = f"{host}:{parsed.port}" if parsed.port else host
+    db = (parsed.path or "").lstrip("/")
+    return f"{host_port}/{db}" if db else host_port
 
-    pwd = os.getenv("POSTGRES_PASSWORD", "password")
-    return "postgresql://postgres:" + pwd + "@localhost:5433/open_navigator"
+
+def resolve_target_database_url(target: TargetName = "dev") -> str:
+    """Resolve the target Postgres URL for writers.
+
+    ``target="dev"`` (default) checks ``OPEN_NAVIGATOR_DATABASE_URL``, then
+    ``NEON_DATABASE_URL_DEV``, and raises ``RuntimeError`` when neither is set.
+    It never returns ``NEON_DATABASE_URL`` or ``DATABASE_URL``.
+
+    ``target="prod"`` checks ``NEON_DATABASE_URL_PROD``, then
+    ``NEON_DATABASE_URL``, and raises ``RuntimeError`` when neither is set.
+    """
+    if target == "dev":
+        for var in _DEV_ENV_VARS:
+            val = (os.getenv(var) or "").strip()
+            if val:
+                return val
+        raise RuntimeError(
+            "No dev database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or "
+            "NEON_DATABASE_URL_DEV (writers never fall back to NEON_DATABASE_URL; "
+            "pass --target prod explicitly to write to production)."
+        )
+    if target == "prod":
+        for var in _PROD_ENV_VARS:
+            val = (os.getenv(var) or "").strip()
+            if val:
+                return val
+        raise RuntimeError(
+            "--target prod requires NEON_DATABASE_URL_PROD or NEON_DATABASE_URL to be set."
+        )
+    raise ValueError(f"unknown target {target!r} (expected 'dev' or 'prod')")

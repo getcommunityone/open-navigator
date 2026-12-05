@@ -30,15 +30,10 @@ _ROOT = repo_root(__file__)
 if str(_ROOT) not in sys.path:
     sys.path.insert(0, str(_ROOT))
 
-from core_lib.db import resolve_target_database_url  # noqa: E402
+from core_lib.db import dsn_host, resolve_target_database_url  # noqa: E402
 
 
 load_dotenv()
-
-DATABASE_URL = (
-    os.getenv("OPEN_NAVIGATOR_DATABASE_URL", "").strip()
-    or resolve_target_database_url()
-)
 
 
 DDL = """
@@ -325,9 +320,22 @@ def main() -> int:
         action="store_true",
         help="Fail if jurisdictions_wikidata is empty/missing",
     )
+    ap.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in)",
+    )
     args = ap.parse_args()
 
-    conn = psycopg2.connect(DATABASE_URL)
+    try:
+        db_url = resolve_target_database_url(args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
+    logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
+
+    conn = psycopg2.connect(db_url)
     try:
         _exec(conn, DDL)
 

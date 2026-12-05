@@ -65,15 +65,9 @@ def _load_dotenv() -> None:
     load_dotenv(_ROOT / ".env")
 
 
-def _resolve_database_url() -> str:
+def _resolve_database_url(target: str = "dev") -> str:
     _load_dotenv()
-    url = (
-        os.getenv("OPEN_NAVIGATOR_DATABASE_URL", "").strip()
-        or os.getenv("NEON_DATABASE_URL_DEV", "").strip()
-        or os.getenv("NEON_DATABASE_URL", "").strip()
-        or os.getenv("DATABASE_URL", "").strip()
-    )
-    return url or resolve_target_database_url()
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
 def fetch_url_jobs(

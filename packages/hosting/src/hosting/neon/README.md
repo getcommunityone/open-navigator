@@ -53,7 +53,7 @@ For **`bronze.bronze_jurisdictions_*`** and **`bronze.bronze_jurisdictions_*_wik
 
 | Step | Script |
 |------|--------|
-| Resolve URL | `OPEN_NAVIGATOR_DATABASE_URL` **first**, else `NEON_DATABASE_URL_DEV` → `NEON_DATABASE_URL` → local docker (`core_lib.db.resolve_target_database_url`) |
+| Resolve URL | `OPEN_NAVIGATOR_DATABASE_URL` **first**, else `NEON_DATABASE_URL_DEV` (`core_lib.db.resolve_target_database_url`; never falls back to `NEON_DATABASE_URL` without explicit `--target prod`) |
 | Schema + empty `*_wikidata` mirrors | `python -m hosting.neon.ensure_bronze_jurisdictions_cloud --schema-only` |
 | Load Census CSVs → bronze | Same URL + `python scripts/datasources/census/load_census_gazetteer.py` (+ optional `--filter-usps AL,GA`) |
 | One-shot orchestrator | `./packages/hosting/scripts/neon/run_bronze_jurisdictions_to_cloud.sh` (+ pass-through Gazetteer CLI args) |
