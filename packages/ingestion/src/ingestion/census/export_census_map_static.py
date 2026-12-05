@@ -783,6 +783,20 @@ def export_place_geojson(
     return True
 
 
+def manifest_vintages(out_dir: Path, exported_years: list[int]) -> list[str]:
+    """Every year the frontend can load: this run's, plus each ``{year}/state_metrics.json`` already on disk (#1842).
+
+    A one-year re-run used to write only that year, so the map's Year control offered one year while the files for
+    the others were still served.
+    """
+    years = {str(y) for y in exported_years}
+    if out_dir.exists():
+        for d in out_dir.iterdir():
+            if d.is_dir() and d.name.isdigit() and len(d.name) == 4 and (d / "state_metrics.json").is_file():
+                years.add(d.name)
+    return sorted(years)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -920,7 +934,6 @@ def main() -> int:
         logger.error("No county exports succeeded. Download ACS county tables first.")
         return 1
 
-    vintages_str = [str(y) for y in exported_years]
     top_vintage = str(max(exported_years))
 
     paths: dict[str, str] = {
@@ -968,9 +981,10 @@ def main() -> int:
             if stem.startswith("place_") and len(stem) == len("place_") + 2:
                 place_states_on_disk.add(stem.removeprefix("place_"))
 
+    all_vintages = manifest_vintages(args.out_dir, exported_years)
     manifest = {
-        "vintage": top_vintage,
-        "vintages": vintages_str,
+        "vintage": all_vintages[-1],
+        "vintages": all_vintages,
         "tiger_year": top_vintage,
         "county_topo_cdn": "https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json",
         "state_topo_cdn": "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json",
