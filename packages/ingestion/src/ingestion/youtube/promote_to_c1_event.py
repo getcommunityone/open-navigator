@@ -65,7 +65,7 @@ import psycopg2
 from loguru import logger
 from psycopg2.extras import RealDictCursor
 
-from core_lib.db import resolve_target_database_url
+from core_lib.db import dsn_host, resolve_target_database_url
 
 # Same namespace the meetings promotion uses, so deterministic ids are consistent
 # across both promotion paths.
@@ -298,10 +298,11 @@ def write_result_json(path: Path, stats: dict[str, int], *, dry_run: bool) -> No
 
 def run(*, states: tuple[str, ...] | None = None, all_dated: bool = False,
         dry_run: bool = False, limit: int | None = None,
-        database_url: str | None = None) -> dict[str, int]:
-    db_url = database_url or resolve_target_database_url()
+        database_url: str | None = None, target: str = "dev") -> dict[str, int]:
+    db_url = database_url or resolve_target_database_url(target)  # type: ignore[arg-type]
     logger.info("=" * 70)
     logger.info("bronze_event_youtube -> public.civic_event promotion")
+    logger.info("  target  : {} ({})", dsn_host(db_url), target)
     logger.info("  scope   : {}", "all dated videos" if all_dated else "policy-analyzed only")
     logger.info("  states  : {}", ",".join(states) if states else "ALL")
     logger.info("  dry-run : {}", dry_run)
@@ -344,11 +345,16 @@ def main(argv: list[str] | None = None) -> int:
                    help="Write to the database the analysis loader uses (NEON_DATABASE_URL_DEV, else "
                         "localhost:5433); never NEON_DATABASE_URL")
     p.add_argument("--result-json", type=Path, default=None, help="Write the counts to this JSON file")
+    p.add_argument("--target", choices=("dev", "prod"), default="dev", help="Database target (default: dev)")
     args = p.parse_args(argv)
 
     states = tuple(s.strip().upper() for s in args.states.split(",") if s.strip()) or None
-    stats = run(states=states, all_dated=args.all_dated, dry_run=args.dry_run, limit=args.limit,
-                database_url=local_warehouse_url() if args.local_warehouse else None)
+    try:
+        stats = run(states=states, all_dated=args.all_dated, dry_run=args.dry_run, limit=args.limit,
+                    database_url=local_warehouse_url() if args.local_warehouse else None, target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
     if args.result_json:
         try:
             write_result_json(args.result_json, stats, dry_run=args.dry_run)
