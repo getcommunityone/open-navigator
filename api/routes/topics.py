@@ -749,7 +749,7 @@ class TopicStates(BaseModel):
 _TOPIC_STATES_YOY_SQL = """
     SELECT m.state_code,
            COALESCE(
-               max(m.state),
+               max(CASE WHEN length(btrim(m.state)) > 2 THEN m.state END),
                (SELECT max(j.state_name) FROM jurisdictions j
                  WHERE j.state_code = m.state_code AND j.jurisdiction_type = 'state')
            ) AS state,
@@ -786,11 +786,11 @@ _THEME_STATES_SQL = """
 
 
 async def _fetch_topic_state_counts(
-    conn: Any, topic_id: int, state_code: Optional[str]
-) -> List[Any]:
+    conn: Any, topic_id: int, state_code: str | None
+) -> list[Any]:
     """State meeting counts from topic_meeting_year (same source and dating as /api/topics/yoy, #1449),
     falling back to topic_transcript_link and browse_entity_state_transcript_count when absent or empty."""
-    counts: List[Any] = []
+    counts: list[Any] = []
     try:
         counts = list(await conn.fetch(_TOPIC_STATES_YOY_SQL, topic_id, state_code))
     except asyncpg.exceptions.PostgresError as e:
@@ -1121,9 +1121,16 @@ class TopicPlaces(BaseModel):
     by_place: List[TopicPlaceCount]
 
 
-_TOPIC_PLACES_YOY_CTE = """
+_TOPIC_PLACES_YOY_PREAMBLE = """
     WITH by_name AS (
-        SELECT m.jurisdiction_name, sum(m.meetings)::int AS meetings
+        SELECT m.jurisdiction_name,
+               lower(btrim(m.jurisdiction_name)) AS exact_name,
+               lower(regexp_replace(
+                   regexp_replace(btrim(m.jurisdiction_name), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
+                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
+               )) AS norm_name,
+               (lower(m.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county,
+               sum(m.meetings)::int AS meetings
         FROM topic_meeting_year m
         WHERE m.topic_id = $1 AND m.state_code = $2
           AND m.jurisdiction_name IS NOT NULL AND btrim(m.jurisdiction_name) <> ''
@@ -1133,35 +1140,47 @@ _TOPIC_PLACES_YOY_CTE = """
     j_cand AS (
         SELECT j.jurisdiction_id,
                coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname,
+               lower(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name))) AS exact_name,
                lower(regexp_replace(
-                   regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), '^(city|town|village)\\s+of\\s+', '', 'i'),
+                   regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
                    '\\s+(city|town|village|borough|municipality)$', '', 'i'
                )) AS norm_name,
-               j.jurisdiction_type, j.geoid, j.latitude, j.longitude
+               j.jurisdiction_type, j.geoid, j.latitude, j.longitude, j.population
         FROM jurisdictions j
         WHERE j.state_code = $2
+          AND j.jurisdiction_type <> 'state'
           AND (
               (j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL)
               OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL)
           )
     ),
+"""
+
+_TOPIC_PLACES_YOY_SQL = (
+    _TOPIC_PLACES_YOY_PREAMBLE
+    + """
     matched AS (
         SELECT DISTINCT ON (b.jurisdiction_name)
                b.jurisdiction_name, b.meetings,
                j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
         FROM by_name b
-        JOIN j_cand j
-          ON lower(btrim(b.jurisdiction_name)) = lower(btrim(j.jname))
-          OR lower(regexp_replace(
-              regexp_replace(btrim(b.jurisdiction_name), '^(city|town|village)\\s+of\\s+', '', 'i'),
-              '\\s+(city|town|village|borough|municipality)$', '', 'i'
-          )) = j.norm_name
+        JOIN j_cand j ON b.norm_name = j.norm_name
+        LEFT JOIN topic_place_meeting p
+          ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = j.jurisdiction_id
         ORDER BY b.jurisdiction_name,
-                 (lower(btrim(b.jurisdiction_name)) = lower(btrim(j.jname))) DESC,
+                 (p.jurisdiction_id IS NOT NULL) DESC,
+                 (b.exact_name = j.exact_name) DESC,
                  CASE
-                     WHEN lower(b.jurisdiction_name) ~ '\\m(county|parish)\\M' THEN (j.jurisdiction_type = 'county')
-                     ELSE (j.jurisdiction_type IN ('city', 'town', 'municipality'))
-                 END DESC,
+                     WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END
+                     ELSE CASE j.jurisdiction_type
+                         WHEN 'city' THEN 0
+                         WHEN 'town' THEN 1
+                         WHEN 'municipality' THEN 2
+                         WHEN 'school_district' THEN 3
+                         ELSE 4
+                     END
+                 END,
+                 j.population DESC NULLS LAST,
                  j.jurisdiction_id
     ),
     grouped AS (
@@ -1175,11 +1194,6 @@ _TOPIC_PLACES_YOY_CTE = """
         FROM matched m
         GROUP BY m.jurisdiction_id
     )
-"""
-
-_TOPIC_PLACES_YOY_SQL = (
-    _TOPIC_PLACES_YOY_CTE
-    + """
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
            g.meetings,
            coalesce(p.lean_meetings, 0)::int AS lean_meetings,
@@ -1196,8 +1210,40 @@ _TOPIC_PLACES_YOY_SQL = (
 )
 
 _TOPIC_PLACES_YOY_NO_LEAN_SQL = (
-    _TOPIC_PLACES_YOY_CTE
+    _TOPIC_PLACES_YOY_PREAMBLE
     + """
+    matched AS (
+        SELECT DISTINCT ON (b.jurisdiction_name)
+               b.jurisdiction_name, b.meetings,
+               j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
+        FROM by_name b
+        JOIN j_cand j ON b.norm_name = j.norm_name
+        ORDER BY b.jurisdiction_name,
+                 (b.exact_name = j.exact_name) DESC,
+                 CASE
+                     WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END
+                     ELSE CASE j.jurisdiction_type
+                         WHEN 'city' THEN 0
+                         WHEN 'town' THEN 1
+                         WHEN 'municipality' THEN 2
+                         WHEN 'school_district' THEN 3
+                         ELSE 4
+                     END
+                 END,
+                 j.population DESC NULLS LAST,
+                 j.jurisdiction_id
+    ),
+    grouped AS (
+        SELECT m.jurisdiction_id,
+               max(m.jname) AS jurisdiction_name,
+               max(m.jurisdiction_type) AS jurisdiction_type,
+               max(m.geoid) AS geoid,
+               max(m.latitude) AS latitude,
+               max(m.longitude) AS longitude,
+               sum(m.meetings)::int AS meetings
+        FROM matched m
+        GROUP BY m.jurisdiction_id
+    )
     SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
            g.meetings,
            0::int AS lean_meetings,
@@ -1231,28 +1277,34 @@ _TOPIC_STATE_TOTAL_SQL = """
 """
 
 
+async def _fetch_topic_places_fallback(
+    conn: Any, topic_id: int, state_code: str
+) -> tuple[int, list[Any] | None]:
+    total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_SQL, topic_id, state_code) or 0)
+    try:
+        rows: list[Any] | None = list(await conn.fetch(_TOPIC_PLACES_SQL, topic_id, state_code))
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: topic_place_meeting unavailable ({}); outline only", e)
+        rows = None
+    return total, rows
+
+
 async def _fetch_topic_places(
     conn: Any, topic_id: int, state_code: str
-) -> tuple[int, Optional[List[Any]]]:
+) -> tuple[int, list[Any] | None]:
     """Fetch (state_total, per_place_rows) from topic_meeting_year + jurisdictions (same source and dating
     as /api/topics/yoy, #1449), overlaying topic_place_meeting AI readings when available. Falls back to
-    topic_transcript_link + topic_place_meeting when topic_meeting_year is absent."""
+    topic_transcript_link + topic_place_meeting when topic_meeting_year is absent or has no rows for the topic."""
     try:
         total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_YOY_SQL, topic_id, state_code) or 0)
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic places: topic_meeting_year unavailable ({}); falling back", e)
-        total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_SQL, topic_id, state_code) or 0)
-        try:
-            rows: Optional[List[Any]] = list(await conn.fetch(_TOPIC_PLACES_SQL, topic_id, state_code))
-        except asyncpg.exceptions.PostgresError as e2:
-            logger.warning("topic places: topic_place_meeting unavailable ({}); outline only", e2)
-            rows = None
-        return total, rows
+        return await _fetch_topic_places_fallback(conn, topic_id, state_code)
 
     if total == 0:
-        return 0, []
+        return await _fetch_topic_places_fallback(conn, topic_id, state_code)
     try:
-        rows = list(await conn.fetch(_TOPIC_PLACES_YOY_SQL, topic_id, state_code))
+        rows: list[Any] | None = list(await conn.fetch(_TOPIC_PLACES_YOY_SQL, topic_id, state_code))
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic places: topic_place_meeting lean overlay unavailable ({}); meetings only", e)
         try:

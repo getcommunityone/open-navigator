@@ -158,6 +158,24 @@ def test_fallback_to_transcript_link_when_yoy_mart_missing(get):
     assert any("topic_transcript_link" in s for s in conn.calls)
 
 
+def test_fallback_to_transcript_link_when_yoy_returns_zero(get):
+    """When topic_meeting_year has 0 rows for a newly promoted topic, /places falls back to topic_transcript_link +
+    topic_place_meeting just like /states does (#1449)."""
+
+    class _ZeroYoyConn(_Conn):
+        async def fetchval(self, sql: str, *params: Any):
+            self.calls.append(sql)
+            if "topic_meeting_year" in sql:
+                return 0
+            assert "topic_transcript_link" in sql
+            return self.total
+
+    conn = _ZeroYoyConn(12, ROWS)
+    body = get(conn, 100103, {"state": "AL"}).json()
+    assert body["available"] is True and body["total_meetings"] == 12 and len(body["by_place"]) == 3
+    assert any("topic_transcript_link" in s for s in conn.calls)
+
+
 def test_state_is_required(get):
     assert get(_Conn(0, []), 100002, {}).status_code == 422
 
@@ -243,9 +261,12 @@ def _dsn() -> str | None:
 
 @pytest.mark.skipif(not _dsn(), reason="local warehouse not configured")
 def test_warehouse_yoy_states_and_places_agree_for_curated_and_theme():
-    """Against the real warehouse (#1449): for fire-and-ems (FL) and stormwater-management (GA),
-    /states and /places read topic_meeting_year, their totals match, placed + unplaced == total,
-    and total >= yoy (meetings_a + meetings_b)."""
+    """Against the real warehouse (#1449): for fire-and-ems (FL), stormwater-management (GA),
+    guns (MA — checks city vs town tie-breaking), and backyard-chickens (AL — checks yoy=0 fallback),
+    /states and /places agree, placed + unplaced == total, and total >= yoy (meetings_a + meetings_b)."""
+    from datetime import date
+
+    from api.routes import topic_yoy
 
     async def go():
         try:
@@ -253,24 +274,28 @@ def test_warehouse_yoy_states_and_places_agree_for_curated_and_theme():
         except Exception as e:  # noqa: BLE001
             pytest.skip(f"warehouse unreachable: {e}")
         try:
-            for tid, st in ((100015, "FL"), (109, "GA")):
-                yoy_all = int(
-                    await conn.fetchval(
-                        "SELECT coalesce(sum(meetings), 0)::int FROM public.topic_meeting_year WHERE topic_id = $1 AND state_code = $2",
-                        tid,
-                        st,
-                    )
-                    or 0
-                )
+            yb = date.today().year
+            ya = yb - 1
+            for tid, st in ((100015, "FL"), (109, "GA"), (100005, "MA"), (100103, "AL")):
+                yoy_sql, yoy_params = topic_yoy.yoy_sql(topic_yoy.build_scope(st, None), ya, yb)
+                yoy_rows = await conn.fetch(yoy_sql, *yoy_params)
+                yoy_row = next((r for r in yoy_rows if int(r["topic_id"]) == tid), None)
+                yoy_2yr = int(yoy_row["meetings_a"]) + int(yoy_row["meetings_b"]) if yoy_row else 0
+
                 states_rows = await topics._fetch_topic_state_counts(conn, tid, st)
                 state_total = sum(int(r["meetings"]) for r in states_rows)
                 total, place_rows = await topics._fetch_topic_places(conn, tid, st)
                 shaped = topics.shape_topic_places(tid, st, total, place_rows)
-                assert yoy_all > 0, (tid, st)
-                assert state_total == yoy_all, (tid, st, state_total, yoy_all)
-                assert shaped.total_meetings == yoy_all, (tid, st, shaped.total_meetings, yoy_all)
-                assert sum(p.meetings for p in shaped.by_place) + shaped.unplaced_meetings == yoy_all
+
+                assert state_total > 0, (tid, st)
+                assert shaped.total_meetings == state_total, (tid, st, shaped.total_meetings, state_total)
+                assert shaped.total_meetings >= yoy_2yr, (tid, st, shaped.total_meetings, yoy_2yr)
                 assert len(shaped.by_place) > 0, (tid, st)
+                if yoy_2yr > 0:
+                    assert sum(p.meetings for p in shaped.by_place) + shaped.unplaced_meetings == state_total
+                if (tid, st) == (100005, "MA"):
+                    boston = next((p for p in shaped.by_place if p.jurisdiction_id == "boston_2507000"), None)
+                    assert boston is not None and boston.lean_meetings > 0, shaped.by_place[:5]
         finally:
             await conn.close()
 
