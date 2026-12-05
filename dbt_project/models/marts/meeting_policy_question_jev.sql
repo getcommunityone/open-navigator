@@ -47,7 +47,9 @@ meeting as (
 ),
 
 rows as (
-    select
+    -- #1973: a meeting can hold one reading per question version. Per (meeting, question) keep ONE: the latest
+    -- reading that asked that question (its slug is in question_probabilities), else the latest reading.
+    select distinct on (s.video_id, q.question_id)
         s.video_id,
         q.question_id,
         q.outcome_topic,
@@ -61,6 +63,7 @@ rows as (
     -- Government meetings and town halls only: Jev's own meeting_kind drops news shows, podcasts and ceremonies
     -- that mention the topic.
     where s.meeting_kind in ('government_meeting', 'town_hall')
+    order by s.video_id, q.question_id, (s.question_probabilities ? q.slug) desc, s.screened_at desc
 )
 
 select
