@@ -3,9 +3,8 @@ pr: 1831
 branch: fix/1800-chips-all-topics
 title: "fix(header): the topic row ranks every topic by 2026 national meetings, not only the rising ones"
 author: jcbowyer
-reviewed_at: 2026-12-05
-reviewer: github-actions
-head_sha: aa4d3c5caa2e023f652ae5dd6104dc2be18c5b46
+reviewed_at: 2026-12-04
+reviewer: coordinator (Claude Opus 5.5)
 verdict: approve
 ---
 
@@ -13,43 +12,28 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #1831 on `fix/1800-chips-all-topics`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Refs #1800. The header row was ranked by national meetings, but only over the topics the old rule picked as rising or heated. Property ownership and Police matters, the two largest topics, were therefore missing from it.
 
-## Scope of Change
+The row is now built from every topic. The other uses of that ranking are unchanged: Browse all topics and the home hero picker still use `buildHotPills`.
 
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/utils/hotTopics.test.ts`
-- `web_app/src/utils/hotTopics.ts`
-- `web_docs/docs/guides/data-stories.md`
+## Checks
 
-## CI Status
+- Tests were written first, watched failing, then passing.
+- `npx tsc --noEmit` clean.
+- `npx vitest run src/utils/hotTopics.test.ts src/components`: 302 tests pass.
+- eslint clean.
+- The four required checks re-run on the head commit.
 
-See the PR checks on `aa4d3c5caa2e`.
+## Scans
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All four clean. No served figure is invented: the counts come from `/api/topics/yoy`.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+None blocking or important.
 
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+Nit: topics with no story are drawn with a "+" and link to search, as before. More of them now appear in the row.
 
 ## Verdict
 
-**approve**
+approve.
