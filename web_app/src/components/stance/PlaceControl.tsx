@@ -53,6 +53,7 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
   const uid = useId()
   const titleId = `${uid}-title`
   const listId = `${uid}-list`
+  const hintId = `${uid}-hint`
 
   const [query, setQuery] = useState('')
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
@@ -308,15 +309,19 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
     </div>
   )
 
+  // The blank sits inside a heading (story SentenceHeading h1, home hero h1), where only phrasing content is valid, so
+  // its wrapper is a span (#1216). Its name is the place it shows, so the heading reads as the sentence; what it does
+  // comes from aria-haspopup and a hidden hint (aria-describedby), which is not part of the heading's name.
+  const Wrapper = blank ? 'span' : 'div'
   return (
-    <div className={`stance-place${blank ? ' is-blank' : ''}${themeClassName ? ` ${themeClassName}` : ''}`}>
+    <Wrapper className={`stance-place${blank ? ' is-blank' : ''}${themeClassName ? ` ${themeClassName}` : ''}`}>
       <button
         type="button"
         ref={toggleRef}
         className={blank ? 'stance-blank' : 'folio-btn'}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={blank ? `Place, ${display ?? ''}` : undefined}
+        aria-describedby={blank ? hintId : undefined}
         onClick={() => onOpenChange(!open)}
       >
         {blank ? (
@@ -327,7 +332,12 @@ export default function PlaceControl({ stateCode, city, open, onOpenChange, onAp
           <>Your place</>
         )}
       </button>
+      {blank && (
+        <span id={hintId} hidden>
+          Choose a place
+        </span>
+      )}
       {dialog && createPortal(dialog, host)}
-    </div>
+    </Wrapper>
   )
 }
