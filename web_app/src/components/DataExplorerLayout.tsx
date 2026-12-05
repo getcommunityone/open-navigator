@@ -25,15 +25,17 @@ export default function DataExplorerLayout() {
 
   return (
     <div className="flex min-h-[calc(100dvh-4.25rem)] flex-1 flex-col page-bg">
-      <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col px-3 py-1 sm:px-4 sm:py-2 md:px-5 md:py-3">
-        <header className="shrink-0 rounded-lg border border-slate-300/80 bg-white px-2 py-1 shadow-sm sm:px-4 sm:py-2">
-          <h1 className="sr-only text-lg sm:not-sr-only font-semibold leading-tight text-slate-900 sm:text-xl">Data explorer</h1>
-          <p className="mt-0.5 hidden max-w-[52rem] sm:block text-[11px] leading-snug text-slate-600 sm:text-xs">
+      <div className="mx-auto flex w-full max-w-[1600px] flex-1 min-h-0 flex-col px-3 py-1 sm:px-4 sm:py-1.5 md:px-5 md:py-2">
+        {/* One row (owner, 2026-12-04): the title and the tabs side by side, the description for screen readers only, so the
+            header does not take the top of the screen and push the map down. */}
+        <header className="shrink-0 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border border-slate-300/80 bg-white px-2 py-1 shadow-sm sm:px-3">
+          <h1 className="sr-only sm:not-sr-only shrink-0 text-base font-semibold leading-tight text-slate-900">Data explorer</h1>
+          <p className="sr-only">
             American Community Survey (ACS) 5-year estimates — map and scorecard — plus jurisdiction website mapping
             coverage (counties, cities, school districts) from directory seeds and dbt marts.
           </p>
           <nav
-            className="mt-0 -mx-1 flex gap-0.5 overflow-x-auto px-1 sm:mt-1.5 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
+            className="-mx-1 flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0"
             aria-label="Data explorer views"
             style={{ WebkitOverflowScrolling: 'touch' }}
           >

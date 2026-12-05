@@ -54,7 +54,9 @@ export default function PageClose() {
   }, [close])
 
   return (
-    <div className="flex h-11 w-full justify-end pr-2" data-testid="page-close-row">
+    // At the lower right, floating, so it takes no row at the top of the page (owner, 2026-12-04: "a terrible waste of
+    // whitespace at top of screen, put close in lower section").
+    <div className="fixed bottom-4 right-4 z-40 rounded-full bg-white/95 shadow-md ring-1 ring-stone-900/10" data-testid="page-close-row">
       <CloseButton onClick={close} label={label} />
     </div>
   )
