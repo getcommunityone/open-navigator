@@ -5,7 +5,7 @@ title: "feat(data): for/against readings rolled up to county, state and the nati
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 70379381cde61f94daac3b5829d8576362c62e6e
+head_sha: f7adcd4c872ff6c158edc6707a28725118a44eaa
 verdict: approve
 ---
 
@@ -24,11 +24,12 @@ Automated review (#648) for PR #1994 on `feat/1988-proposition-rollups`. Heurist
 - `dbt_project/models/marts/_schema_proposition_area_summary.yml`
 - `dbt_project/models/marts/proposition_area_summary.sql`
 - `dbt_project/tests/assert_proposition_area_summary_balance_needs_public_presence.sql`
+- `pull_requests/pr-1994-review.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 
 ## CI Status
 
-See the PR checks on `70379381cde6`.
+See the PR checks on `f7adcd4c872f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
