@@ -21,6 +21,7 @@ describe('search categories (#1221)', () => {
   it('offers places and grant opportunities, and every type once in the counts list', () => {
     expect(SEARCH_CATEGORY_TYPES).toContain('jurisdictions')
     expect(SEARCH_CATEGORY_TYPES).toContain('grant_opportunities')
+    expect(SEARCH_CATEGORY_TYPES).toContain('news')
     expect(new Set(SEARCH_CATEGORY_TYPES).size).toBe(SEARCH_CATEGORY_TYPES.length)
   })
 

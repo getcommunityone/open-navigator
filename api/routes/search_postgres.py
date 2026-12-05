@@ -3719,3 +3719,119 @@ async def search_grant_opportunities_pg(
         logger.error(f"PostgreSQL grant opportunities search error: {e}")
         return []
 
+
+# ---------------------------------------------------------------------------
+# News stories (#1941)
+# ---------------------------------------------------------------------------
+
+NEWS_CANDIDATE_CAP = 300
+
+
+async def news_matches(
+    query: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+) -> List[dict]:
+    """News stories in scope that pass the serving-time name gate, best match first.
+
+    Reads ONLY ``public.news_story`` (rows already passed the dbt ``news_gate``); ``news_item`` and bronze are never
+    touched. The title is matched with ``to_tsvector('english', title) @@ plainto_tsquery`` and ``ts_headline``
+    (``<mark>`` tags) is the match evidence, returned as ``snippet``. State filters on ``state_code``; city joins
+    ``jurisdictions`` on ``jurisdiction_id`` and matches the place name like ``/api/news`` does. ``county_fips`` is not
+    applied: news is held at state and place grain only. The serving-time name gate (``/api/news`` gate 3) then drops
+    any headline with a private name, and duplicate headlines keep the first.
+    """
+    from core_lib.text import normalize_place_name, place_name_sql
+
+    from api.privacy_redaction import ensure_officials
+    from api.routes.news import apply_gates
+
+    state = normalize_state_input(state)
+    params: list = []
+
+    def _p(value: Any) -> str:
+        params.append(value)
+        return f"${len(params)}"
+
+    has_query = bool(query and query.strip())
+    where: List[str] = []
+    if state:
+        where.append(f"s.state_code = {_p(state.upper())}")
+    if city and city.strip():
+        where.append(f"(j.name IS NOT NULL AND {place_name_sql('j.name', _p(normalize_place_name(city.strip())) + '::text')})")
+    if has_query:
+        qi = _p(query.strip())
+        where.append(f"to_tsvector('english', s.title) @@ plainto_tsquery('english', {qi}::text)")
+        snippet = (
+            f"ts_headline('english', s.title, plainto_tsquery('english', {qi}::text), "
+            "'MaxFragments=1, MinWords=3, MaxWords=40, StartSel=<mark>, StopSel=</mark>')"
+        )
+        order = f"ts_rank(to_tsvector('english', s.title), plainto_tsquery('english', {qi}::text)) DESC, s.story_at DESC NULLS LAST"
+    else:
+        snippet = "s.title"
+        order = "s.story_at DESC NULLS LAST"
+    cap = _p(NEWS_CANDIDATE_CAP)
+    sql = f"""
+        SELECT s.news_story_id, s.news_item_id, s.topic_slug, s.title, s.url, s.publisher, s.story_at,
+               s.state_code, s.jurisdiction_id, j.name AS jurisdiction_name, {snippet} AS snippet
+        FROM news_story s
+        LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
+        WHERE {" AND ".join(where) if where else "TRUE"}
+        ORDER BY {order}, s.news_story_id
+        LIMIT {cap}::int
+    """
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            rows = await conn.fetch(sql, *params)
+        await ensure_officials()
+    except asyncpg.exceptions.UndefinedTableError as e:
+        logger.warning(f"public.news_story not found, skipping news search: {e}")
+        return []
+    kept, _withheld = apply_gates(rows)
+    # apply_gates copies the row dict, so the snippet and ids ride along.
+    return kept
+
+
+async def search_news_pg(
+    query: Optional[str] = None,
+    state: Optional[str] = None,
+    city: Optional[str] = None,
+    limit: int = 10,
+    offset: int = 0,
+) -> List[SearchResult]:
+    """News stories as search results (``result_type='news'``). See ``news_matches`` for scope and gates.
+
+    ``description`` is the headline with the matched words in ``<mark>`` (verbatim: it is the title itself); with no
+    text query it is the plain headline. ``url`` is the publisher's link (external).
+    """
+    try:
+        rows = await news_matches(query, state, city)
+    except Exception as e:
+        logger.error(f"PostgreSQL news search error: {e}")
+        return []
+    results: List[SearchResult] = []
+    for r in rows[max(offset, 0): max(offset, 0) + limit]:
+        story_at = r.get("story_at")
+        date_str = story_at.strftime('%Y-%m-%d') if story_at else None
+        publisher = r.get("publisher") or ''
+        place = r.get("jurisdiction_name") or r.get("state_code") or ''
+        results.append(SearchResult(
+            result_type='news',
+            title=re.sub(r"</?mark>", "", r["title"] or "", flags=re.IGNORECASE),
+            subtitle=" • ".join(p for p in (publisher, date_str, place) if p),
+            description=r.get("snippet") or r["title"] or '',
+            url=r["url"],
+            score=1.0,
+            metadata={
+                'news_story_id': r.get('news_story_id'),
+                'source': publisher or None,
+                'date': date_str,
+                'state_code': r.get('state_code'),
+                'jurisdiction': r.get('jurisdiction_name'),
+                'jurisdiction_id': r.get('jurisdiction_id'),
+                'topic_slug': r.get('topic_slug'),
+            },
+        ))
+    logger.info(f"PostgreSQL news search: {len(results)} results")
+    return results

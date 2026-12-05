@@ -25,13 +25,15 @@ import {
   ScaleIcon,
   BanknotesIcon,
   MegaphoneIcon,
+  NewspaperIcon,
   DocumentMagnifyingGlassIcon,
   QuestionMarkCircleIcon
 } from '@heroicons/react/24/outline'
 import { formatCurrency, formatCityState, titleCaseCity, expandStateName } from '../utils/formatters'
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
-import { StoryCard, CONTESTED_LENS, TRANSCRIPT_LENS, type RenderCard } from '../components/StoryLenses'
+import { newsToCardFields } from '../lib/newsSearch'
+import { StoryCard, CONTESTED_LENS, TRANSCRIPT_LENS, NEWS_LENS, type RenderCard } from '../components/StoryLenses'
 import { parseSpeaker } from '../lib/speakers'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
@@ -50,6 +52,7 @@ type SearchResultType =
   | 'meeting_document'
   | 'grant'
   | 'grant_opportunity'
+  | 'news'
   | 'question'
 
 interface SearchResult {
@@ -97,6 +100,7 @@ interface SearchResponse {
     meeting_documents?: number
     grants?: number
     grant_opportunities?: number
+    news?: number
     questions?: number
   }
   /** Real per-sub-type organization counts (requested with facets=org_type, #1221). */
@@ -115,6 +119,7 @@ interface SearchResponse {
     meeting_documents?: SearchResult[]
     grants?: SearchResult[]
     grant_opportunities?: SearchResult[]
+    news?: SearchResult[]
     questions?: SearchResult[]
   }
   pagination: {
@@ -172,6 +177,7 @@ const RESULT_TYPES = [
   { type: 'decisions', label: 'Decisions' },
   { type: 'grants', label: 'Grants' },
   { type: 'grant_opportunities', label: 'Grant Opportunities' },
+  { type: 'news', label: 'News' },
   // Cross-jurisdiction policy questions (the "big questions" registry).
   { type: 'questions', label: 'Questions' },
   // Cities, counties, states, school districts (public.jurisdictions) — the API
@@ -203,6 +209,7 @@ const RESULT_TABS = [
   { key: 'questions', label: 'Questions' },
   { key: 'grants', label: 'Grants' },
   { key: 'grant_opportunities', label: 'Grant Opportunities' },
+  { key: 'news', label: 'News' },
   { key: 'jurisdictions', label: 'Places' },
 ] as const
 
@@ -1061,6 +1068,8 @@ function UnifiedSearchInner() {
       case 'grant_opportunity':
       case 'grant_opportunitie':
         return <MegaphoneIcon className="h-5 w-5" />
+      case 'news':
+        return <NewspaperIcon className="h-5 w-5" />
       case 'jurisdiction':
         return <MapPinIcon className="h-5 w-5" />
       default:
@@ -1098,6 +1107,8 @@ function UnifiedSearchInner() {
       case 'grant_opportunity':
       case 'grant_opportunitie':
         return 'bg-rose-100 text-rose-700 border-rose-200'
+      case 'news':
+        return 'bg-red-100 text-red-700 border-red-200'
       case 'jurisdiction':
         return 'bg-orange-100 text-orange-700 border-orange-200'
       default:
@@ -1194,6 +1205,37 @@ function UnifiedSearchInner() {
       excerpt: result.description ? highlightSnippet(result.description) : undefined,
     }
   }
+
+  // News story (#1941): the headline carries the <mark>ed match; publisher · place, date, and an outside link.
+  const toNewsCard = (result: SearchResult): RenderCard => {
+    const f = newsToCardFields(result)
+    return {
+      h: f.h,
+      stats: [],
+      juris: f.juris,
+      when: f.when,
+      url: f.url,
+      stateCode: f.stateCode,
+      date: f.date,
+      kind: inferThumbnailKind(f.h, 'meeting'),
+      excerpt: f.excerptText ? highlightSnippet(f.excerptText) : undefined,
+    }
+  }
+
+  const NewsResultGrid = ({ results }: { results: SearchResult[] }) => (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {results.map((result, idx) => (
+        <StoryCard
+          key={result.url || idx}
+          card={toNewsCard(result)}
+          lens={NEWS_LENS}
+          saved={false}
+          onToggleSave={() => {}}
+          onOpen={() => openResult(result.url)}
+        />
+      ))}
+    </div>
+  )
 
   // 3-column preview-tile grid (matches Browse Topics) for transcript results —
   // YouTube still + cyan "Transcript" badge + the highlighted passage.
@@ -3297,6 +3339,21 @@ function UnifiedSearchInner() {
                         <ResultCard key={idx} result={result} />
                       ))}
                     </div>
+                  </div>
+                )}
+
+                {/* News — local-government headlines (public.news_story), scoped by the same state/city filter. */}
+                {effectiveTab === 'news' && searchResults.results?.news && searchResults.results.news.length > 0 && (
+                  <div className="mb-8">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                      <NewspaperIcon className="h-6 w-6 text-red-600" />
+                      News ({searchResults.type_totals?.news?.toLocaleString() || searchResults.results.news.length})
+                      {searchResults.filters?.city ? ` · ${searchResults.filters.city}` : searchResults.filters?.state ? ` · ${searchResults.filters.state}` : ' · National'}
+                    </h3>
+                    <p className="text-sm text-gray-500 mb-4 -mt-2">
+                      Headlines from local reporting on government meetings and decisions. Each links to the publisher.
+                    </p>
+                    <NewsResultGrid results={searchResults.results.news} />
                   </div>
                 )}
 
