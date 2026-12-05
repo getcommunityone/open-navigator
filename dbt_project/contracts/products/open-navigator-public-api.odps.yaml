@@ -570,6 +570,16 @@ outputPorts:
   contractId: open-navigator-public-meeting_video_jurisdiction
   type: table
   description: 'One row per meeting video (video_id): the government its recording is attached to (event_youtube_with_jurisdiction), only when that government is in jurisdictions.'
+- name: proposition_meeting_reading
+  version: 1.0.0
+  contractId: open-navigator-public-proposition_meeting_reading
+  type: table
+  description: 'Jev''s v4 reading of one proposition in one item episode of a meeting, per axis (#1794, epic #1788).'
+- name: proposition_place_summary
+  version: 1.0.0
+  contractId: open-navigator-public-proposition_place_summary
+  type: table
+  description: 'Counts of Jev''s v4 proposition readings per place (#1794, epic #1788).'
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind
