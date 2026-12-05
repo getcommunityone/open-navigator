@@ -224,6 +224,8 @@
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
         "where state_code in {{states}})",
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
+    'meeting_headline':
+        "_s.video_id in (select video_id from gold.event_youtube_with_jurisdiction where state_code in {{states}})",
     'meeting_passage_speaker':
         "_s.video_id in (select video_id from gold.meeting_speaker_intro where state_code in {{states}})",
     'data_center_project':                 "(_s.state_code in {{states}} or _s.state_code is null)",
@@ -282,6 +284,7 @@
     'policy_question_relation', 'policy_question_trend', 'question_transcript_link',
     'meeting_browse', 'meeting_topic_link', 'meeting_question_link',
     'topic_transcript_link',
+    'meeting_headline',
     'viral_meeting_signal',
     'job_claim', 'data_center_site', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
     'data_center_meeting_mention',
