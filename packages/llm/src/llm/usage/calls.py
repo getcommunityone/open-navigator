@@ -165,17 +165,19 @@ def _main_checkout_root(checkout_root: Path) -> Path:
             if text.startswith("gitdir:"):
                 raw = text.split(":", 1)[1].strip()
                 gitdir = Path(raw)
-                if not gitdir.is_absolute():
-                    gitdir = (checkout_root / gitdir).resolve()
+                gitdir = gitdir.resolve() if gitdir.is_absolute() else (checkout_root / gitdir).resolve()
                 commondir_file = gitdir / "commondir"
                 if commondir_file.is_file():
                     common_raw = commondir_file.read_text(encoding="utf-8").strip()
                     common = Path(common_raw)
-                    if not common.is_absolute():
-                        common = (gitdir / common).resolve()
+                    common = common.resolve() if common.is_absolute() else (gitdir / common).resolve()
                     if common.name == ".git" and common.parent.is_dir():
                         return common.parent
-                if gitdir.parent.name == "worktrees" and gitdir.parent.parent.name == ".git":
+                if (
+                    gitdir.parent.name == "worktrees"
+                    and gitdir.parent.parent.name == ".git"
+                    and gitdir.parent.parent.parent.is_dir()
+                ):
                     return gitdir.parent.parent.parent
         except OSError:
             pass

@@ -493,6 +493,13 @@ def test_usage_log_dir_honors_llm_usage_dir_and_worktree_resolution(tmp_path, mo
     monkeypatch.setattr(calls, "_REPO_ROOT", wt_repo)
     assert calls.usage_log_dir() == main_repo / "data" / "logs" / "llm_usage"
 
+    # A worktree pointing at a nonexistent host path (e.g. container mount) falls back safely.
+    stale_wt = tmp_path / "stale-wt"
+    stale_wt.mkdir()
+    (stale_wt / ".git").write_text(f"gitdir: {tmp_path}/missing-host/.git/worktrees/stale\n", encoding="utf-8")
+    monkeypatch.setattr(calls, "_REPO_ROOT", stale_wt)
+    assert calls.usage_log_dir() == stale_wt / "data" / "logs" / "llm_usage"
+
     # LLM_USAGE_DIR overrides the default.
     alt = tmp_path / "custom-dir"
     monkeypatch.setenv("LLM_USAGE_DIR", str(alt))
