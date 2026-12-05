@@ -380,6 +380,33 @@ can publish its outcomes and official votes while holding back its public-commen
     It helps, but nothing waits on it.
 12. **The six existing readings are re-read** under this design before new readings are published beside them (Part D).
 
+## 3.1 Where the readings are stored, and which publish bars are live (#1794)
+
+v4 readings are per video, episode, proposition and axis, so they do not fit `bronze_transcript_topic_lean_jev`.
+
+| Layer | Name | Grain | Keys |
+|---|---|---|---|
+| bronze | `bronze.bronze_transcript_proposition_jev` (`llm.typesafe.proposition_store`) | video_id, episode_no, proposition_slug, question_version, axis | PK is the grain. `topic_id` is carried as an extra column (outside the key) so staging needs no registry lookup. Billed: protected in the [bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md) |
+| staging | `stg_jev__transcript_proposition` (view) | same; `is_current_question_version` per proposition | none |
+| gold, `public` | `proposition_meeting_reading` | video_id, episode_no, proposition_slug, axis (current question version) | PK `proposition_meeting_reading_id` = md5 of the grain. FK (topic_id, video_id) to `topic_transcript_link`, FK topic_id to `civicsearch_topic`, FK jurisdiction_id to `jurisdictions` |
+| gold, `public` | `proposition_place_summary` | jurisdiction_id, proposition_slug, axis | PK `proposition_place_summary_id` = md5 of the grain. FKs topic_id, jurisdiction_id |
+
+The model keeps only readings whose (topic_id, video_id) is in `topic_transcript_link`. That pair is not a declared foreign key: `topic_transcript_link` has no unique key on it, and the protected table isn't rebuilt to add one (found on the first build, December 5, 2026).
+
+`proposition_place_summary` carries the denominators of 3.8 (`meetings_tagged`, `meetings_read`,
+`meetings_enough_evidence`), per-side meeting counts, the regime split and `label_counts`. `publishable` is
+`meets_floor and validation_passed`:
+
+| Bar | State |
+|---|---|
+| 3.7 floor: at least 5 meetings with enough evidence in the place | **Live** in SQL (`meets_floor`) |
+| 3.8 denominators and regime split | **Live** (counts) |
+| 3.5 written passages (at least 90%, at most 1 directional label among 20 or more negatives) | Waits on the known-answer harness (#1792, #1793) |
+| 3.5 recorded outcomes (at least 85% on at least 30 meetings), recorded public tallies (at least 80% on at least 20 meetings), consistency (at least 95%), and the extra check for the public axes | Wait on #1792, #1793 |
+
+Until a validation input exists, `validation_passed` is false for every row, so `publishable` is false. No threshold is
+invented in SQL; the harness's results, applied with the numbers above, will set it.
+
 ## 3.13 Running the known-answer harness
 
 *Added 2026-12-05 (#1792).* The written passages of item 1 live in `packages/llm/tests/fixtures/propositions/<topic_slug>.yaml`, one file per topic.

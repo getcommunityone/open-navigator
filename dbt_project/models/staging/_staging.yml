@@ -2411,6 +2411,39 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_transcript_proposition_jev
+        description: >
+          Jev (TypeSafe) v4 reading of one proposition in one item episode of a meeting, per axis (#1794, epic #1788;
+          design jev-topic-positions-design.md). PK (video_id, episode_no, proposition_slug, question_version, axis).
+          Landed by the v4 screener through ``llm.typesafe.proposition_store`` (whose CREATE_SQL defines these columns;
+          a test keeps this list in step). Classifier probabilities only; never tied to a person. Billed Jev output:
+          unrecoverable, on the protected list of the bronze rebuild plan. Until the first run creates the table,
+          stg_jev__transcript_proposition builds empty.
+        columns:
+          - name: video_id
+            description: "Meeting video (first part of the primary key)."
+          - name: episode_no
+            description: "Item episode within the meeting (llm.typesafe.episodes)."
+          - name: proposition_slug
+            description: "Proposition (llm.typesafe.propositions), '<topic slug>.<p-number>-<name>'."
+          - name: question_version
+            description: "Hash of the proposition's question wording (llm.typesafe.propositions.question_version)."
+          - name: axis
+            description: "public_presence, public_balance, officials or outcome."
+          - name: topic_id
+            description: "Curated topic id (civicsearch_topic) the proposition belongs to; not part of the key."
+          - name: label
+            description: "Jev's top label for the axis."
+          - name: probabilities
+            description: "Jev's probability for every label of the axis."
+          - name: regime
+            description: "sides_heard (speaker turns not separable) or turn_balance, for the public axes; null otherwise."
+          - name: coverage_ok
+            description: "The episode passed the coverage gate (llm.typesafe.episodes)."
+          - name: decision_id
+            description: "The paid-analysis decision the episode was anchored to, if any."
+          - name: model
+          - name: screened_at
       - name: bronze_bls_qcew_industry
         description: >
           BLS Quarterly Census of Employment and Wages, annual averages for one industry (default NAICS 518210,
