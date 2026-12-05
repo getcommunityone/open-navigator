@@ -2,8 +2,8 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: guns
 question_versions:
-  guns.p1-gun-measure: b4c012b2c130
-  guns.p2-siting: d0afded82e3d
+  guns.p1-gun-measure: 9b19fe0296ed
+  guns.p2-siting: 255b815a0374
 items:
 - id: guns.p1-gun-measure:plain_for:00
   passage: 'Chair Nakamura: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Please pass the safe storage ordinance. A locked gun can''t be taken by a child. Thanks, council.'

@@ -2,7 +2,7 @@
 
 import pytest
 from llm.typesafe import validate_propositions as vp
-from llm.typesafe.propositions import PROPOSITIONS
+from llm.typesafe.propositions import PROPOSITIONS, mark_turns
 
 PILOT = [
     "homelessness-and-shelters", "traffic-safety", "parks-funding", "bike-lanes", "guns",
@@ -51,7 +51,7 @@ def test_check_fixtures_flags_bad_label_unknown_proposition_and_stale_version(fi
 def test_requests_carry_the_state_and_only_the_axis_question(files) -> None:
     item = files["guns"].items[0]
     state, q = vp.build_request(item)
-    assert item.passage in state and list(q) == [f"1.{item.axis}"]
+    assert mark_turns(item.passage) in state and list(q) == [f"1.{item.axis}"]
     _, shuffled = vp.build_request(item, "shuffle")
     assert list(shuffled["1.public_presence"]["criteria"]) == list(reversed(list(q["1.public_presence"]["criteria"])))
     _, para = vp.build_request(item, "paraphrase")
