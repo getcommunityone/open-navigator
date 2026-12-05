@@ -162,7 +162,7 @@ html { scroll-behavior: smooth; }
   .v9 .home-story-card .home-story-text, .v9 .home-story-card[data-scope-level] .home-story-text { display: contents; }
   .v9 .home-story-card .home-story-eyebrow, .v9 .home-story-card .home-story-headline { order: 0; }
   .v9 .home-story-card .home-story-map { order: 1; }
-  .v9 .home-story-card .home-story-subhead, .v9 .home-story-card .home-story-basis, .v9 .home-story-card .home-story-coverage,
+  .v9 .home-story-card .home-story-subhead, .v9 .home-story-card .home-story-basis, .v9 .home-story-card .home-story-coverage, .v9 .home-story-card .story-basis-more,
   .v9 .home-story-card .home-story-actions, .v9 .home-story-card .map-card-slot { order: 2; }
   .v9 .home-story-card .home-story-headline { margin-bottom: 0; }
   /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
