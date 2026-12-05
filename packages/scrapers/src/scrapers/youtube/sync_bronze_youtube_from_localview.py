@@ -36,7 +36,6 @@ Examples::
 from __future__ import annotations
 
 import argparse
-import os
 
 import psycopg2
 from dotenv import load_dotenv

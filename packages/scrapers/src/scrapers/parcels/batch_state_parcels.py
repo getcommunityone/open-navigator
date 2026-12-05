@@ -253,12 +253,14 @@ def main() -> int:
         logger.error("No jobs to run.")
         return 1
 
-    try:
-        db_url = resolve_target_database_url(args.target)
-    except (RuntimeError, ValueError) as exc:
-        logger.error("{}", exc)
-        return 2
-    logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
+    db_url = ""
+    if not args.skip_load:
+        try:
+            db_url = resolve_target_database_url(args.target)
+        except (RuntimeError, ValueError) as exc:
+            logger.error("{}", exc)
+            return 2
+        logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
 
     summary = run_batch(
         args.state,

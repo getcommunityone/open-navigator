@@ -12,6 +12,7 @@ passing ``target="prod"`` explicitly (via ``--target prod`` on writer CLIs).
 from __future__ import annotations
 
 import os
+import re
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -19,14 +20,28 @@ TargetName = Literal["dev", "prod"]
 
 _DEV_ENV_VARS = ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV")
 _PROD_ENV_VARS = ("NEON_DATABASE_URL_PROD", "NEON_DATABASE_URL")
+_KV_PAIR_RE = re.compile(r"(?:^|\s)(host|port|dbname)=('[^']*'|\"[^\"]*\"|\S+)")
 
 
 def dsn_host(dsn: str) -> str:
     """Return ``host[:port][/db]`` of a Postgres DSN with no credentials."""
-    parsed = urlparse(dsn)
+    raw = (dsn or "").strip()
+    if "://" not in raw:
+        # Handle libpq key=value DSNs without ever echoing password=/user= tokens.
+        kv = {m.group(1): m.group(2).strip("'\"") for m in _KV_PAIR_RE.finditer(raw)}
+        host = kv.get("host") or "unknown-host"
+        host_port = f"{host}:{kv['port']}" if kv.get("port") else host
+        db = kv.get("dbname", "")
+        return f"{host_port}/{db}" if db else host_port
+
+    parsed = urlparse(raw)
     host = parsed.hostname or "unknown-host"
-    host_port = f"{host}:{parsed.port}" if parsed.port else host
-    db = (parsed.path or "").lstrip("/")
+    try:
+        port = parsed.port
+    except ValueError:
+        port = None
+    host_port = f"{host}:{port}" if port else host
+    db = (parsed.path or "").lstrip("/") if parsed.hostname else ""
     return f"{host_port}/{db}" if db else host_port
 
 

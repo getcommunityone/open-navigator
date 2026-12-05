@@ -74,6 +74,53 @@ def test_dsn_host_strips_credentials() -> None:
         "localhost:5433/open_navigator"
     )
     assert "supersecret" not in dsn_host("postgresql://user:supersecret@db.example/nav")
+    # libpq key=value DSN must never echo password or user tokens.
+    kv_host = dsn_host("host=prod.neon.tech port=5432 user=admin password=supersecret dbname=nav")
+    assert kv_host == "prod.neon.tech:5432/nav"
+    assert "supersecret" not in kv_host
+    assert "admin" not in kv_host
+
+
+def test_load_tiger_funcstat_uses_resolved_target_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    """#1627: load_tiger_funcstat.run() builds its async engine from resolve_target_database_url(target)."""
+    import asyncio
+    from contextlib import asynccontextmanager
+
+    from ingestion.census import load_tiger_funcstat as mod
+
+    _clear_db_env(monkeypatch)
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://u:p@dev.example:5433/nav")
+    monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://u:p@prod.example:5432/nav")
+
+    seen_urls: list[str] = []
+
+    class _FakeEngine:
+        async def dispose(self) -> None:
+            pass
+
+    @asynccontextmanager
+    async def _fake_session():
+        yield object()
+
+    def _fake_create_engine(url: str, **_kw):
+        seen_urls.append(url)
+        return _FakeEngine()
+
+    async def _noop(*_a, **_kw) -> int:
+        return 0
+
+    monkeypatch.setattr(mod, "create_async_engine", _fake_create_engine)
+    monkeypatch.setattr(mod, "async_sessionmaker", lambda *_a, **_kw: _fake_session)
+    monkeypatch.setattr(mod, "_ensure_columns", _noop)
+    monkeypatch.setattr(mod, "_apply_csv", _noop)
+
+    asyncio.run(mod.run(dry_run=True, target="dev"))
+    asyncio.run(mod.run(dry_run=True, target="prod"))
+
+    assert seen_urls == [
+        "postgresql+asyncpg://u:p@dev.example:5433/nav",
+        "postgresql+asyncpg://u:p@prod.example:5432/nav",
+    ]
 
 
 def test_youtube_writer_loaders_refuse_prod_fallback(monkeypatch: pytest.MonkeyPatch) -> None:

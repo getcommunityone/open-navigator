@@ -16,7 +16,6 @@ the canonical Census bronze tables.
 """
 
 import argparse
-import os
 import sys
 from typing import Iterable
 
