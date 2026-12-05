@@ -804,6 +804,66 @@ def _gov_host_verdict(
     return None
 
 
+# Words just before a description place phrase that say the channel *belongs* to that
+# government (#1914): "channel for the City of Chino, CA", "official YouTube Channel
+# of Orange County, Virginia". Without one ("Chatham is a village in Sangamon County,
+# Illinois") the phrase only says where a place is and cannot contradict the filing.
+_OWNER_RE = re.compile(
+    r"\b(?:city|town|village|borough|township|county|parish)\s+of\b|\bchannel\s+(?:for|of)\b|\bofficial\b"
+    r"|\bgovernment\s+of\b|\bmedia\s+from\b|\bmeetings\s+of\b|\bnews\s+from\b|\bproduced\s+by\b"
+    r"|\baccount\s+for\b|\bpage\s+for\b|\bvideos\s+from\b|\bcovering\b|\bused\s+by\b",
+    re.I,
+)
+
+
+_LOCATED_RE = re.compile(
+    r"\b(?:located|situated|lies|nestled|in\s+the\s+heart\s+of|is\s+a\s+(?:city|town|village|borough|community)\b)",
+    re.I,
+)
+
+
+def _is_ownership_claim(description: Optional[str], evidence: str) -> bool:
+    """True when *evidence* reads as the channel's owner, not a location mention.
+
+    Looks at the evidence itself and at most 40 characters before it, within the same
+    sentence (#1914).
+    """
+    text = description or ""
+    at = text.find(evidence)
+    if at < 0:
+        return bool(_OWNER_RE.search(evidence))
+    before = text[max(0, at - 40) : at]
+    before = re.split(r"[.!?\n]", before)[-1]
+    if _LOCATED_RE.search(before + evidence):
+        return False  # "The City of Fargo is located in Cass County, North Dakota"
+    return bool(_OWNER_RE.search(before + evidence))
+
+
+def _is_state_government_host(host: str) -> bool:
+    """'oregon.gov', 'www.ny.gov', 'dot.texas.gov': a state's own site."""
+    parts = (host or "").lower().removeprefix("www.").split(".")
+    if len(parts) < 2 or parts[-1] != "gov":
+        return False
+    label = parts[-2]
+    portals = {n.replace(" ", "") for n in STATE_NAMES.values()} | {"mass", "penn", "ohio"}
+    return label in portals or label.upper() in STATE_NAMES
+
+
+def _host_names_filed_place(host: str, jurisdiction_name: str, state_code: str) -> bool:
+    """'boston.gov' names Boston MA; 'pasadenatx.gov' does not name Pasadena CA (#1914)."""
+    compact = re.sub(r"[^a-z]", "", _target_token(jurisdiction_name or ""))
+    if len(compact) < 4:
+        return False
+    label = re.sub(r"[^a-z]", "", (host or "").split(".")[0].lower())
+    if compact not in label:
+        return False
+    rest = label.replace(compact, "", 1)
+    for affix in ("cityof", "townof", "villageof", "countyof", "boroughof", "county", "city", "town", "village", "co"):
+        rest = rest.removeprefix(affix).removesuffix(affix)
+    other_state = len(rest) == 2 and rest.upper() in STATE_NAMES and rest.upper() != (state_code or "").upper()
+    return not other_state
+
+
 def evaluate_channel_says(
     *,
     filed_jurisdiction_id: str,
@@ -830,6 +890,11 @@ def evaluate_channel_says(
 
     # 1. Website host signals (external links + URLs/.gov hosts in description)
     for host, raw_evidence in _extract_channel_link_items(channel_external_links, channel_description):
+        if _is_state_government_host(host):
+            continue  # oregon.gov/ODOT names a state agency, not a town (#1914)
+        if _host_names_filed_place(host, jurisdiction_name, state_code):
+            agrees_evidence.append(raw_evidence)
+            continue
         if filed_host and (
             host == filed_host
             or (not _is_shared_or_portal_host(host) and _parent_host(host) == _parent_host(filed_host))
@@ -867,13 +932,21 @@ def evaluate_channel_says(
             agrees_evidence.append(claim.evidence)
             if claim.state_code:
                 suggested_ids.add(filed_jurisdiction_id)
+        elif not _is_ownership_claim(channel_description, claim.evidence):
+            continue  # a location mention, not a claim of ownership (#1914)
         else:
             disagrees_evidence.append(claim.evidence)
             if jurisdiction_index is not None and claim.state_code:
-                hits = _filter_claims_by_type(
-                    jurisdiction_index.by_name_state.get((claim.place, claim.state_code), ()),
-                    claim.kind,
-                )
+                # "channel of orange" -> try "of orange", then "orange" (#1914).
+                words = claim.place.split()
+                hits = ()
+                for start in range(len(words)):
+                    named = jurisdiction_index.by_name_state.get((" ".join(words[start:]), claim.state_code), ())
+                    if named:
+                        # Stop at the longest name that exists ("new milford" never
+                        # falls back to "milford").
+                        hits = _filter_claims_by_type(named, claim.kind)
+                        break
                 for h in hits:
                     suggested_ids.add(h.jurisdiction_id)
 
@@ -895,8 +968,32 @@ def evaluate_channel_says(
     }
 
 
-def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list[dict]:
-    """Read-only: channels whose video titles consistently name another government."""
+def _names_another_place(says: dict, name: str, state: str, index: JurisdictionIndex) -> bool:
+    """A channel-only hit (#1914) needs a resolved suggestion that is a *different*
+    place: another name or another state. Free-text claims without a state ("City of
+    Clay is not") and same-place duplicate ids are not reported."""
+    if says.get("channel_says") != "disagrees":
+        return False
+    ref = index.by_id.get(says.get("channel_says_jurisdiction_id") or "")
+    if ref is None:
+        return False
+    same_name = _target_token(ref.name) == _target_token(name or "")
+    return not (same_name and (ref.state_code or "").upper() == (state or "").upper())
+
+
+def scan(
+    dsn: str,
+    *,
+    min_videos: int,
+    min_named: int,
+    min_share: float,
+    channel_disagrees: bool = False,
+) -> list[dict]:
+    """Read-only: channels whose video titles consistently name another government.
+
+    With ``channel_disagrees`` (#1914) also channels whose titles look fine but whose
+    own description or website names another government (``flagged_by: channel_says``).
+    """
     import psycopg2
 
     out: list[dict] = []
@@ -923,15 +1020,6 @@ def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list
                 min_named=min_named,
                 min_share=min_share,
             )
-            if not hit:
-                continue
-            n_titles, n_named, n_other = hit
-            examples = [
-                t for t in titles
-                if title_names_other_government(
-                    t, jurisdiction_name=name, jurisdiction_type=jtype, state_code=state
-                )
-            ][:3]
             says = evaluate_channel_says(
                 filed_jurisdiction_id=jid,
                 jurisdiction_name=name,
@@ -941,6 +1029,15 @@ def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list
                 channel_external_links=ch_links,
                 jurisdiction_index=j_index,
             )
+            if not hit and not (channel_disagrees and _names_another_place(says, name, state, j_index)):
+                continue
+            n_titles, n_named, n_other = hit or (len(titles), 0, 0)
+            examples = [
+                t for t in titles
+                if title_names_other_government(
+                    t, jurisdiction_name=name, jurisdiction_type=jtype, state_code=state
+                )
+            ][:3]
             out.append(
                 {
                     "channel_id": channel_id,
@@ -951,6 +1048,7 @@ def scan(dsn: str, *, min_videos: int, min_named: int, min_share: float) -> list
                     "titles_naming_a_government": n_named,
                     "titles_naming_another": n_other,
                     "examples": examples,
+                    "flagged_by": "titles" if hit else "channel_says",
                     **says,
                 }
             )
@@ -972,6 +1070,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--min-named", type=int, default=3)
     parser.add_argument("--min-share", type=float, default=0.6)
     parser.add_argument("--json", action="store_true", help="Print every hit as JSON lines")
+    parser.add_argument(
+        "--channel-disagrees",
+        action="store_true",
+        help="Also list channels whose own description/website names another government (#1914)",
+    )
     args = parser.parse_args(argv)
 
     dsn = (
@@ -985,7 +1088,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             pw=os.environ.get("POSTGRES_PASSWORD", ""),
         )
     )
-    hits = scan(dsn, min_videos=args.min_videos, min_named=args.min_named, min_share=args.min_share)
+    hits = scan(
+        dsn,
+        min_videos=args.min_videos,
+        min_named=args.min_named,
+        min_share=args.min_share,
+        channel_disagrees=args.channel_disagrees,
+    )
     for h in hits:
         if args.json:
             print(json.dumps(h))

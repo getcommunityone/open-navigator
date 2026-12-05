@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { placeKind, placesInCounty, ringLabel, townName } from './countyPlaces'
+import { COUNTY_MEETINGS_SHOWN, MAX_COUNTY_PLACE_IDS, countyPlaceIds, meetingDateLabel, placeKind, placesInCounty, ringLabel, townName, visibleMeetings } from './countyPlaces'
 import { boxesOverlap, pickLabelSlots, type LabelBox } from './labelCollision'
 
 const p = (id: string, name: string, type: string, meetings: number) => ({ jurisdiction_id: id, jurisdiction_name: name, jurisdiction_type: type, meetings })
@@ -34,5 +34,30 @@ describe('pickLabelSlots (#1707)', () => {
   })
   it('treats touching boxes as free', () => {
     expect(boxesOverlap([0, 0, 10, 5], [10, 0, 20, 5])).toBe(false)
+  })
+})
+
+describe('county meetings helpers (#1894)', () => {
+  it('lists the towns then the county government that have meetings, and skips empty places', () => {
+    const ids = countyPlaceIds([p('a', 'Alpha city', 'city', 2), p('c', 'Beta County', 'county', 1), p('z', 'Zed town', 'town', 0), p('b', 'Beta town', 'town', 5)])
+    expect(ids).toEqual(['b', 'a', 'c'])
+    expect(countyPlaceIds(undefined)).toEqual([])
+  })
+  it('never sends more ids than the endpoint reads', () => {
+    const many = Array.from({ length: 80 }, (_, i) => p(`j${i}`, `Town ${i}`, 'town', 1))
+    expect(countyPlaceIds(many)).toHaveLength(MAX_COUNTY_PLACE_IDS)
+  })
+  it('shows the first three, then all on More, and counts the hidden', () => {
+    const five = [1, 2, 3, 4, 5]
+    expect(visibleMeetings(five, false)).toEqual({ shown: [1, 2, 3], hidden: 2 })
+    expect(visibleMeetings(five, true)).toEqual({ shown: five, hidden: 0 })
+    expect(visibleMeetings([1], false)).toEqual({ shown: [1], hidden: 0 })
+    expect(COUNTY_MEETINGS_SHOWN).toBe(3)
+  })
+  it('reads the ISO date without a timezone shift, and says nothing for none', () => {
+    expect(meetingDateLabel('2026-05-07')).toBe('May 7, 2026')
+    expect(meetingDateLabel('2026-01-01T00:00:00')).toBe('January 1, 2026')
+    expect(meetingDateLabel(null)).toBe('')
+    expect(meetingDateLabel('soon')).toBe('')
   })
 })

@@ -30,7 +30,7 @@ export interface TopicControl {
  * The topic word in a title as the stories' inline dropdown (#1350): the same dotted underline and caret as the place
  * blank, a native select so it is keyboard and screen-reader operable. Sized to the word shown where the browser can.
  */
-export function TopicSelect({ word, control }: { word: string; control: TopicControl }) {
+export function TopicSelect({ word, control, tail = '' }: { word: string; control: TopicControl; tail?: string }) {
   const cut = word.lastIndexOf(' ')
   const head = cut >= 0 ? word.slice(0, cut + 1) : ''
   const last = cut >= 0 ? word.slice(cut + 1) : word
@@ -44,6 +44,8 @@ export function TopicSelect({ word, control }: { word: string; control: TopicCon
         <span className="home-topic-last">
           {last}
           <span className="stance-blank-caret">▾</span>
+          {/* The title's closing punctuation rides on the last word: alone, it wrapped onto a line under a long topic. */}
+          {tail && <span className="home-topic-tail">{tail}</span>}
         </span>
       </span>
       <select className="home-topic-select" aria-label="Topic" value={control.value} onChange={(e) => control.onPick(e.target.value)}>
@@ -63,11 +65,14 @@ function withTopic(text: string, topic: string, control: TopicControl | undefine
   const i = text.toLowerCase().indexOf(topic.toLowerCase())
   if (i < 0) return text
   used.done = true
+  const rest = text.slice(i + topic.length)
+  // Punctuation right after the topic (the title's "." or ",") goes inside the control, on the last word's line.
+  const tail = /^[.,;:!?]+/.exec(rest)?.[0] ?? ''
   return (
     <>
       {text.slice(0, i)}
-      <TopicSelect word={text.slice(i, i + topic.length)} control={control} />
-      {text.slice(i + topic.length)}
+      <TopicSelect word={text.slice(i, i + topic.length)} control={control} tail={tail} />
+      {rest.slice(tail.length)}
     </>
   )
 }

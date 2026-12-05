@@ -1412,3 +1412,148 @@ async def list_topic_decisions(
         span.set_attribute("topics.decisions_total", out.total)
         span.set_attribute("topics.decisions_on_topic", out.on_topic_total)
         return await redact_response(out, SNIPPET_FIELDS)
+
+
+# --- A topic's meetings in a set of governments (#1894): the county click on a story map -----------------------------
+
+MAX_PLACE_IDS = 50
+DATA_CENTER_TOPIC_KEYS = frozenset({"data-centers", "data-center", "data_centers"})
+
+
+class TopicPlaceMeeting(BaseModel):
+    meeting_id: str = Field(..., description="The recording's video_id: one row per meeting.")
+    jurisdiction_id: Optional[str] = None
+    jurisdiction_name: Optional[str] = None
+    meeting_date: Optional[str] = Field(None, description="ISO date; null when the record has none.")
+    meeting_title: Optional[str] = None
+    url: Optional[str] = Field(
+        None,
+        description="The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's own URL.",
+    )
+    snippet: Optional[str] = Field(
+        None, description="Verbatim matched passage, matched words wrapped in <mark>; null when the source has none."
+    )
+
+
+class TopicPlaceMeetings(BaseModel):
+    topic: str
+    state_code: str
+    # False when the source mart isn't in this database: the page says the list could not be loaded, never "none".
+    available: bool
+    total: int = Field(0, description="Distinct meetings in those governments; items is the newest `limit`.")
+    items: List[TopicPlaceMeeting] = Field(default_factory=list)
+
+
+# One row per meeting (its first passage is the snippet), newest first. state_code is the story's state.
+_DC_PLACE_MEETINGS_SQL = """
+    WITH first_passage AS (
+        SELECT DISTINCT ON (m.video_id) m.video_id, m.video_url, m.meeting_title, m.meeting_date, m.jurisdiction_id,
+               m.jurisdiction_name, m.start_seconds::float8 AS start_seconds, m.evidence
+        FROM data_center_meeting_mention m
+        WHERE m.state_code = $1 AND m.jurisdiction_id = ANY($2::text[])
+        ORDER BY m.video_id, m.passage_index
+    )
+    SELECT f.*, count(*) OVER ()::int AS total_meetings
+    FROM first_passage f
+    ORDER BY f.meeting_date DESC NULLS LAST, f.video_id
+    LIMIT $3
+"""
+
+# topic_transcript_link has no jurisdiction_id: the government comes from topic_place_meeting (the map's own rows) by
+# the link's own state and government name. A name two of the topic's governments share in the state is left out
+# rather than guessed (a meeting is never shown under the wrong town).
+_TOPIC_PLACE_MEETINGS_SQL = """
+    WITH ids AS (
+        SELECT p.jurisdiction_id, p.jurisdiction_name, lower(btrim(p.jurisdiction_name)) AS name_key
+        FROM topic_place_meeting p
+        WHERE p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = ANY($3::text[])
+          AND NOT EXISTS (
+              SELECT 1 FROM topic_place_meeting q
+              WHERE q.topic_id = p.topic_id AND q.state_code = p.state_code
+                AND q.jurisdiction_id <> p.jurisdiction_id
+                AND lower(btrim(q.jurisdiction_name)) = lower(btrim(p.jurisdiction_name))
+          )
+    ), hits AS (
+        SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
+               i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+        FROM topic_transcript_link l
+        JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
+        WHERE l.topic_id = $1 AND l.state_code = $2
+    )
+    SELECT h.*, count(*) OVER ()::int AS total_meetings
+    FROM hits h
+    ORDER BY h.meeting_date DESC NULLS LAST, h.video_id
+    LIMIT $4
+"""
+
+
+def shape_place_meeting(r: Any, meeting_urls: dict[str, str]) -> TopicPlaceMeeting:
+    video_id = str(r["video_id"])
+    page = meeting_urls.get(video_id)
+    secs = r.get("start_seconds")
+    if page:
+        url: Optional[str] = f"{page}?t={int(secs)}" if secs is not None else page
+    else:
+        url = r.get("video_url")
+        if url and secs is not None and "youtu" in url:
+            url = f"{url}{'&' if '?' in url else '?'}t={int(secs)}s"
+    date_ = r.get("meeting_date")
+    return TopicPlaceMeeting(
+        meeting_id=video_id,
+        jurisdiction_id=r.get("jurisdiction_id"),
+        jurisdiction_name=r.get("jurisdiction_name"),
+        meeting_date=date_.isoformat() if hasattr(date_, "isoformat") else (str(date_) if date_ else None),
+        meeting_title=r.get("meeting_title"),
+        url=url,
+        snippet=(r.get("evidence") or None),
+    )
+
+
+@router.get("/{topic}/meetings-by-place", response_model=TopicPlaceMeetings)
+async def topic_meetings_by_place(
+    topic: str = Path(..., description="'data-centers' or a curated topic id."),
+    state: str = Query(..., min_length=2, max_length=2, description="2-letter state code."),
+    jurisdiction_ids: str = Query(..., description=f"Comma-separated jurisdiction_ids (the map's by_place rows); at most {MAX_PLACE_IDS} are read."),
+    limit: int = Query(20, ge=1, le=50, description="Newest meetings to return (1..50)."),
+) -> TopicPlaceMeetings:
+    """A topic's meetings in the given governments, newest first, one row per meeting with its verbatim matched passage
+    (#1894). The story map already knows which governments are in a clicked county, so no county lookup happens here.
+    Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link``."""
+    state_code = state.strip().upper()
+    ids = list(dict.fromkeys(i.strip() for i in jurisdiction_ids.split(",") if i.strip()))[:MAX_PLACE_IDS]
+    key = topic.strip().lower()
+    is_dc = key in DATA_CENTER_TOPIC_KEYS
+    if not is_dc and not key.isdigit():
+        raise HTTPException(status_code=404, detail="Unknown topic.")
+    with tracer.start_as_current_span("topic-meetings-by-place") as span:
+        span.set_attribute("topics.topic", key)
+        span.set_attribute("topics.state", state_code)
+        span.set_attribute("topics.place_ids", len(ids))
+        if not ids:
+            return TopicPlaceMeetings(topic=key, state_code=state_code, available=True)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                try:
+                    if is_dc:
+                        rows = await conn.fetch(_DC_PLACE_MEETINGS_SQL, state_code, ids, limit)
+                    else:
+                        rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_SQL, int(key), state_code, ids, limit)
+                except asyncpg.exceptions.UndefinedTableError as e:
+                    logger.warning("topic meetings by place: source mart unavailable ({})", e)
+                    return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)
+                urls = await said_meeting_urls(conn, [str(r["video_id"]) for r in rows])
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("topic meetings by place failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Meetings for this place are unavailable right now.") from exc
+        total = int(rows[0]["total_meetings"]) if rows else 0
+        span.set_attribute("topics.meetings_total", total)
+        return await redact_response(
+            TopicPlaceMeetings(
+                topic=key, state_code=state_code, available=True, total=total,
+                items=[shape_place_meeting(r, urls) for r in rows],
+            ),
+            SNIPPET_FIELDS | {"snippet", "meeting_title"},
+            state_code=state_code,
+        )
