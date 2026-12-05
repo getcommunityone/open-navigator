@@ -29,7 +29,8 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import MapBox from './MapBox'
 import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from './useProgressiveCount'
-import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
+import { splitCountyKey } from './countyMapKey'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -311,7 +312,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const colorFor = (i: number, n: number | undefined): string => {
     const side = sides[i]
     const id = grid.dots[i]!.id
-    // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, both sides or no side, and meetings
+    // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, neutral, and meetings
     // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
     // of the side they show; a county where only officials' position is known is grey (the table gives it).
     if (side) return BOX_COLORS[side]
@@ -533,14 +534,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
     ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split }
-    : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Both sides or no side' }
-  const legend: LegendItem[] = [
+    : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Neutral' }
+  const fullKey: LegendItem[] = [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     ...(anySide ? stanceMapKey.stances(sideWords) : []),
     stanceMapKey.meetingsRamp(anySide ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
     ...(rings.length > 0 ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
     stanceMapKey.empty(),
   ]
+  // The grey ramp waits in "How to read this map" when sides are drawn (#1840, owner 2026-12-04).
+  const { key: legend, reading: readingKey } = splitCountyKey(fullKey, anySide)
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -728,6 +731,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       <details className="stance-map-table">
         {/* The notes and the table wait here (#1835), so the map itself stays clean. */}
         <summary>How to read this map · data table</summary>
+        {readingKey.length > 0 && (
+          <ul aria-label="More of the key" className="stance-map-reading-key">
+            {readingKey.map((it) => (
+              <li key={it.key}>
+                <Swatch item={it} />
+                <span>{it.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
       {max > 0 && (
         <>
           <p className="stance-note">

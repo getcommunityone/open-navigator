@@ -48,7 +48,8 @@ export interface ChartFrameProps {
 
 const SW = 9
 
-function Swatch({ item }: { item: LegendItem }) {
+/** One key swatch, exported so a figure can show a key entry outside the frame's key (#1840). */
+export function Swatch({ item }: { item: LegendItem }) {
   const color = item.color ?? 'currentColor'
   const base: CSSProperties = { display: 'inline-block', flex: 'none', width: SW, height: SW }
   if (item.className) return <span aria-hidden="true" className={item.className} style={{ ...base, background: item.color }} />
