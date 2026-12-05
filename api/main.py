@@ -1639,10 +1639,13 @@ async def startup_event():
     # schema rather than local parquet (CLAUDE.md: API must read `public`).
     # Each probe reports its live row count via SELECT count(*).
     import psycopg2
-    _ref_dsn = os.getenv(
-        "NEON_DATABASE_URL_DEV",
-        "postgresql://postgres:password@localhost:5433/open_navigator",
-    )
+    _ref_dsn = (
+        os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or os.getenv("NEON_DATABASE_URL")
+        or os.getenv("DATABASE_URL")
+        or ""
+    ).strip()
     # label -> SQL count query against public schema
     reference_db_checks = [
         ("jurisdictions (city/town/county)",
@@ -1653,21 +1656,26 @@ async def startup_event():
          "WHERE jurisdiction_type = 'county'"),
         ("causes (public.tag)", "SELECT count(*) FROM public.tag"),
     ]
-    try:
-        _ref_conn = psycopg2.connect(_ref_dsn)
-        _ref_cur = _ref_conn.cursor()
-        for label, query in reference_db_checks:
-            try:
-                _ref_cur.execute(query)
-                _count = _ref_cur.fetchone()[0]
-                logger.info(f"  ✅ {label}: {_count:,} records (public schema)")
-                critical_files.append(label)
-            except Exception as e:
-                logger.error(f"  ❌ {label}: ERROR - {e}")
-        _ref_cur.close()
-        _ref_conn.close()
-    except Exception as e:
-        logger.error(f"  ❌ reference counts: could not connect to public schema - {e}")
+    if not _ref_dsn:
+        logger.warning(
+            "  ⚠️  reference counts: skipped — set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV"
+        )
+    else:
+        try:
+            _ref_conn = psycopg2.connect(_ref_dsn)
+            _ref_cur = _ref_conn.cursor()
+            for label, query in reference_db_checks:
+                try:
+                    _ref_cur.execute(query)
+                    _count = _ref_cur.fetchone()[0]
+                    logger.info(f"  ✅ {label}: {_count:,} records (public schema)")
+                    critical_files.append(label)
+                except Exception as e:
+                    logger.error(f"  ❌ {label}: ERROR - {e}")
+            _ref_cur.close()
+            _ref_conn.close()
+        except Exception as e:
+            logger.error(f"  ❌ reference counts: could not connect to public schema - {e}")
     
     # State data availability — served from the Postgres `public` schema.
     # events -> public.event grouped by state_code (NOT per-state parquet dirs).
@@ -1676,49 +1684,53 @@ async def startup_event():
     # available here; only the national count is logged below.
     logger.info("")
     logger.info("📍 STATE DATA AVAILABILITY:")
-    try:
-        _state_conn = psycopg2.connect(_ref_dsn)
-        _state_cur = _state_conn.cursor()
-        _state_cur.execute(
-            "SELECT state_code, count(*) FROM public.event "
-            "WHERE state_code IS NOT NULL GROUP BY state_code ORDER BY state_code"
+    if not _ref_dsn:
+        logger.warning(
+            "  ⚠️  Could not read per-state event counts: no database URL configured"
         )
-        _state_rows = _state_cur.fetchall()
+    else:
+        try:
+            _state_conn = psycopg2.connect(_ref_dsn)
+            _state_cur = _state_conn.cursor()
+            _state_cur.execute(
+                "SELECT state_code, count(*) FROM public.event "
+                "WHERE state_code IS NOT NULL GROUP BY state_code ORDER BY state_code"
+            )
+            _state_rows = _state_cur.fetchall()
 
-        _state_cur.execute("SELECT count(*) FROM public.mdm_organization_nonprofit")
-        _np_national = _state_cur.fetchone()[0]
+            _state_cur.execute("SELECT count(*) FROM public.mdm_organization_nonprofit")
+            _np_national = _state_cur.fetchone()[0]
 
-        _state_cur.close()
-        _state_conn.close()
+            _state_cur.close()
+            _state_conn.close()
 
-        for sc, cnt in _state_rows[:10]:  # Show first 10 states
-            logger.info(f"  ✅ {sc}: {cnt:,} events")
-        total_states = len(_state_rows)
-        if total_states > 10:
-            logger.info(f"  ... and {total_states - 10} more states")
-        logger.info(f"")
-        logger.info(f"  📊 Total states with events: {total_states}")
-        logger.info(f"  🏢 public.mdm_organization_nonprofit: {_np_national:,} nonprofits (national)")
-    except Exception as e:
-        logger.warning(f"  ⚠️  Could not read per-state event counts from public schema: {e}")
+            for sc, cnt in _state_rows[:10]:  # Show first 10 states
+                logger.info(f"  ✅ {sc}: {cnt:,} events")
+            total_states = len(_state_rows)
+            if total_states > 10:
+                logger.info(f"  ... and {total_states - 10} more states")
+            logger.info(f"")
+            logger.info(f"  📊 Total states with events: {total_states}")
+            logger.info(f"  🏢 public.mdm_organization_nonprofit: {_np_national:,} nonprofits (national)")
+        except Exception as e:
+            logger.warning(f"  ⚠️  Could not read per-state event counts from public schema: {e}")
 
     # Officials are served from contact_official (not parquet). Log the
     # live row count once so the startup banner still reports officials volume.
-    try:
-        import psycopg2
-        _officials_dsn = os.getenv(
-            "NEON_DATABASE_URL_DEV",
-            "postgresql://postgres:password@localhost:5433/open_navigator",
-        )
-        _conn = psycopg2.connect(_officials_dsn)
-        _cur = _conn.cursor()
-        _cur.execute("SELECT count(*) FROM contact_official")
-        _officials_count = _cur.fetchone()[0]
-        _cur.close()
-        _conn.close()
-        logger.info(f"  🏛️  contact_official: {_officials_count:,} officials")
-    except Exception as e:
-        logger.warning(f"  ⚠️  Could not count contact_official: {e}")
+    if not _ref_dsn:
+        logger.warning("  ⚠️  Could not count contact_official: no database URL configured")
+    else:
+        try:
+            import psycopg2
+            _conn = psycopg2.connect(_ref_dsn)
+            _cur = _conn.cursor()
+            _cur.execute("SELECT count(*) FROM contact_official")
+            _officials_count = _cur.fetchone()[0]
+            _cur.close()
+            _conn.close()
+            logger.info(f"  🏛️  contact_official: {_officials_count:,} officials")
+        except Exception as e:
+            logger.warning(f"  ⚠️  Could not count contact_official: {e}")
 
     # Validate HuggingFace datasets if running on HF Spaces
     if IS_HF_SPACES:

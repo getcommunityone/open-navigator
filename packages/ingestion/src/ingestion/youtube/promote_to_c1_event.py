@@ -273,11 +273,13 @@ def local_warehouse_url() -> str:
     that tab never touches production (#827). This is the same rule as ``DATABASE_URL`` in
     ``llm.enrichment.load_analysis_cache_to_bronze``; a test keeps the two in step.
     """
-    dev = (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-    if dev:
-        return dev
-    password = os.getenv("POSTGRES_PASSWORD", "password")
-    return f"postgresql://postgres:{password}@localhost:5433/open_navigator"
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        dev = (os.getenv(var) or "").strip()
+        if dev:
+            return dev
+    raise RuntimeError(
+        "No dev database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+    )
 
 
 def write_result_json(path: Path, stats: dict[str, int], *, dry_run: bool) -> None:

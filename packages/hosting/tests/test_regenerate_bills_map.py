@@ -25,7 +25,8 @@ def test_resolve_open_navigator_db_url_priority_and_normalization(monkeypatch):
     for var in _NAV_VARS:
         monkeypatch.delenv(var, raising=False)
 
-    assert mod._resolve_open_navigator_db_url() == "postgresql://postgres:password@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        mod._resolve_open_navigator_db_url()
 
     monkeypatch.setenv("DATABASE_URL", "  postgres://u:p@db.example/nav?sslmode=require  ")
     assert mod._resolve_open_navigator_db_url() == "postgresql://u:p@db.example/nav?sslmode=require"
@@ -42,11 +43,13 @@ def test_default_target_never_falls_back_to_production(monkeypatch):
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setenv("NEON_DATABASE_URL", "postgres://u:p@prod.neon.example/nav")
 
-    assert mod._resolve_open_navigator_db_url() == "postgresql://postgres:password@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        mod._resolve_open_navigator_db_url()
 
     # A SQLite DATABASE_URL (legacy user DB) is skipped, not handed to asyncpg.
     monkeypatch.setenv("DATABASE_URL", "sqlite:///./data/users.db")
-    assert mod._resolve_open_navigator_db_url() == "postgresql://postgres:password@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        mod._resolve_open_navigator_db_url()
 
 
 def test_prod_target_requires_explicit_flag_and_variable(monkeypatch):
@@ -87,7 +90,8 @@ def test_resolve_openstates_db_url_normalization(monkeypatch):
     assert mod._resolve_openstates_db_url() == "postgresql://u:p@host/openstates"
 
     monkeypatch.delenv("OPENSTATES_DATABASE_URL", raising=False)
-    assert mod._resolve_openstates_db_url() == "postgresql://postgres:password@localhost:5433/openstates"
+    with pytest.raises(RuntimeError, match="OPENSTATES_DATABASE_URL"):
+        mod._resolve_openstates_db_url()
 
 
 class _FakeConn:

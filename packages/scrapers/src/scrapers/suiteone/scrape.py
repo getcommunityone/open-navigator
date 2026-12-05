@@ -44,11 +44,15 @@ def _resolve_dsn() -> str:
                 break
     except Exception:  # noqa: BLE001 — dotenv is optional
         pass
-    return (
+    url = (
         os.getenv("NEON_DATABASE_URL_DEV", "").strip()
         or os.getenv("OPEN_NAVIGATOR_DATABASE_URL", "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
     )
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 
 def _census_geoid(jurisdiction_id: str) -> str:

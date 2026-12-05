@@ -445,7 +445,7 @@ class YouTubeAudioDownloader:
         if not host:
             raise ValueError(
                 "Database URL has no hostname. Set NEON_DATABASE_URL_DEV in .env or pass "
-                "--database-url with a full postgresql://USER:PASS@HOST/db URL."
+                "--database-url with a full PostgreSQL connection URL."
             )
         host_decoded = unquote(host)
         ellipsis_chars = ("\u2026", "\u22ef")  # …, ⋯ (common doc/redaction placeholders)
@@ -507,8 +507,8 @@ class YouTubeAudioDownloader:
                 logger.error("   Or remove the channel_binding parameter entirely.")
                 logger.error("")
                 logger.error("Example:")
-                logger.error("  Before: postgresql://user:pass@host/db?sslmode=require&channel_binding=require")
-                logger.error("  After:  postgresql://user:pass@host/db?sslmode=require")
+                logger.error("  Before: postgresql://<host>/db?sslmode=require&channel_binding=require")
+                logger.error("  After:  postgresql://<host>/db?sslmode=require")
                 logger.error("")
             elif 'sslmode' in error_msg:
                 logger.error("❌ Database connection failed: SSL error")
@@ -1382,10 +1382,6 @@ class YouTubeAudioDownloader:
             sys.exit(130)
 
 
-# Used when NEON_DATABASE_URL_DEV is unset or contains a doc-style ellipsis hostname.
-_LOCAL_DEV_DATABASE_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
-
-
 def _explicit_database_url_on_cli(argv: List[str]) -> bool:
     for arg in argv:
         if arg == "--database-url" or arg.startswith("--database-url="):
@@ -1574,14 +1570,22 @@ def main():
 
     explicit_db_url = _explicit_database_url_on_cli(sys.argv)
     if args.database_url is None:
-        args.database_url = os.getenv("NEON_DATABASE_URL_DEV") or _LOCAL_DEV_DATABASE_URL
+        args.database_url = (
+            os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+            or os.getenv("NEON_DATABASE_URL_DEV")
+            or ""
+        ).strip()
+    if not args.database_url:
+        raise RuntimeError(
+            "No database URL configured: pass --database-url or set "
+            "OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
     sanitized_for_check = YouTubeAudioDownloader._sanitize_database_url(args.database_url)
     if YouTubeAudioDownloader._ellipsis_placeholder_host(sanitized_for_check) and not explicit_db_url:
-        logger.warning(
+        raise RuntimeError(
             "NEON_DATABASE_URL_DEV looks like a placeholder (ellipsis in hostname). "
-            f"Using local dev database instead: {_LOCAL_DEV_DATABASE_URL.split('@', 1)[-1]}"
+            "Set a real OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV, or pass --database-url."
         )
-        args.database_url = _LOCAL_DEV_DATABASE_URL
 
     # File logger: one rotating log per output directory, kept for 7 days
     log_dir = Path(args.output_dir) / "logs"

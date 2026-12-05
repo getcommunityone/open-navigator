@@ -30,8 +30,9 @@ python << EOF
 import psycopg2
 import os
 
-POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD', 'password')
-BRONZE_DB_URL = f'postgresql://postgres:{POSTGRES_PASSWORD}@localhost:5433/open_navigator_bronze'
+BRONZE_DB_URL = os.getenv('LOCAL_BRONZE_DATABASE_URL') or ''
+if not BRONZE_DB_URL:
+    raise RuntimeError('LOCAL_BRONZE_DATABASE_URL must be set')
 
 conn = psycopg2.connect(BRONZE_DB_URL)
 cur = conn.cursor()
@@ -117,8 +118,9 @@ python << EOF
 import psycopg2
 import os
 
-POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD', 'password')
-PROD_DB_URL = f'postgresql://postgres:{POSTGRES_PASSWORD}@localhost:5433/open_navigator'
+PROD_DB_URL = os.getenv('OPEN_NAVIGATOR_DATABASE_URL') or os.getenv('NEON_DATABASE_URL_DEV') or ''
+if not PROD_DB_URL:
+    raise RuntimeError('OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV must be set')
 
 conn = psycopg2.connect(PROD_DB_URL)
 cur = conn.cursor()

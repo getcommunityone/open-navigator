@@ -129,14 +129,14 @@ neon/
 2. Create a new project: "open-navigator"
 3. Copy the connection string:
    ```
-   postgresql://user:password@ep-xxx.neon.tech/dbname?sslmode=require
+   postgresql://<neon-host>/dbname?sslmode=require
    ```
 
 ### Step 2: Configure Locally
 
 ```bash
 # Add your Neon branch URL(s) — use secrets, not committed credentials
-NEON_DATABASE_URL=postgresql://USER:PASSWORD@ep-PROJECT.neon.tech/neondb?sslmode=require
+NEON_DATABASE_URL=postgresql://<neon-host>/neondb?sslmode=require
 
 # Optional: pin every loader + ensure script to one URL explicitly
 # OPEN_NAVIGATOR_DATABASE_URL="$NEON_DATABASE_URL"
@@ -187,7 +187,7 @@ python -m hosting.neon.migrate
 
 ```bash
 # Connect to Neon (using psql or any Postgres client)
-psql "postgresql://neondb_owner:<YOUR_NEON_PASSWORD>@<YOUR_NEON_HOST>.neon.tech/neondb?sslmode=require"
+psql "$NEON_DATABASE_URL"
 
 # Test queries:
 SELECT * FROM jurisdiction_state_aggregate WHERE level = 'national';

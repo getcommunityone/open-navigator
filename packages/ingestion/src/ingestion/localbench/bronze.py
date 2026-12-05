@@ -20,7 +20,7 @@ These files are static benchmark releases, so the loader does a full reload
 (TRUNCATE + INSERT) rather than an incremental upsert.
 
 Usage:
-    export DATABASE_URL=postgresql://postgres:password@localhost:5433/open_navigator
+    export OPEN_NAVIGATOR_DATABASE_URL="$NEON_DATABASE_URL_DEV"
     python -m ingestion.localbench.bronze                 # download (if needed) + load all
     python -m ingestion.localbench.bronze --datasets census
     python -m ingestion.localbench.bronze --dry-run

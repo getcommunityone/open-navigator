@@ -22,8 +22,8 @@ fi
 
 DB_URL="${OPEN_NAVIGATOR_DATABASE_URL:-${NEON_DATABASE_URL_DEV:-${NEON_DATABASE_URL:-${DATABASE_URL:-}}}}"
 if [[ -z "$DB_URL" ]]; then
-  PGPASSWORD="${POSTGRES_PASSWORD:-password}"
-  DB_URL="postgresql://postgres:${PGPASSWORD}@localhost:5433/open_navigator"
+  echo "ERROR: Set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV before running." >&2
+  exit 1
 fi
 
 SQL="${ROOT}/packages/scrapers/src/scrapers/youtube/audit_ga_youtube_download_filters.sql"

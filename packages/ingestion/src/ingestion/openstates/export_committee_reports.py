@@ -30,7 +30,14 @@ GOLD_DIR = Path("data/gold")
 OUTPUT_FILE = GOLD_DIR / "bills_committee_reports.parquet"
 
 # Database connection
-DB_URL = os.getenv('OPENSTATES_DATABASE_URL', 'postgresql://postgres:postgres@localhost:5433/openstates')
+DB_URL = (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+
+
+def _resolve_db_url() -> str:
+    url = DB_URL or (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+    if not url:
+        raise RuntimeError("OPENSTATES_DATABASE_URL is not set.")
+    return url
 
 
 def export_committee_reports(states: list = None):
@@ -48,7 +55,7 @@ def export_committee_reports(states: list = None):
     # Connect to database
     logger.info("Connecting to OpenStates database...")
     try:
-        conn = psycopg2.connect(DB_URL)
+        conn = psycopg2.connect(_resolve_db_url())
         logger.info("✅ Connected successfully")
     except Exception as e:
         logger.error(f"❌ Could not connect to database: {e}")

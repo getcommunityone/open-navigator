@@ -114,18 +114,19 @@ def local_database_url() -> str:
     """The local warehouse URL. Never a Neon/core_lib default: those point at the cloud.
 
     ``OPEN_NAVIGATOR_LOCAL_DATABASE_URL`` wins, then ``OPEN_NAVIGATOR_DATABASE_URL``
-    when it names a local host, then ``POSTGRES_*`` on localhost:5433.
+    or ``NEON_DATABASE_URL_DEV`` when it names a local host.
     """
     explicit = (os.getenv("OPEN_NAVIGATOR_LOCAL_DATABASE_URL") or "").strip()
     if explicit:
         return explicit
-    on_url = (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-    if on_url and is_local_database(on_url):
-        return on_url
-    user = os.getenv("POSTGRES_USER", "postgres")
-    pwd = os.getenv("POSTGRES_PASSWORD", "password")
-    port = os.getenv("POSTGRES_PORT", "5433")
-    return f"postgresql://{user}:{pwd}@localhost:{port}/open_navigator"
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        candidate = (os.getenv(var) or "").strip()
+        if candidate and is_local_database(candidate):
+            return candidate
+    raise RuntimeError(
+        "No local database URL configured: set OPEN_NAVIGATOR_LOCAL_DATABASE_URL, "
+        "or point OPEN_NAVIGATOR_DATABASE_URL / NEON_DATABASE_URL_DEV at localhost."
+    )
 
 
 def redact_url(url: str) -> str:

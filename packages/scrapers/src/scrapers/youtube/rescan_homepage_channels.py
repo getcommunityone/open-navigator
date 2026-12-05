@@ -517,7 +517,9 @@ def _database_url(explicit: str) -> str:
     ).strip()
     if url:
         return url
-    return f"postgresql://postgres:{os.getenv('POSTGRES_PASSWORD') or 'password'}@localhost:5433/open_navigator"
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+    )
 
 
 @exit_if_vpn_off

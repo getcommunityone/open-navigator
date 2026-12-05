@@ -268,10 +268,16 @@ def main(argv: list[str] | None = None) -> int:
 
     db_url = (
         args.database_url
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
         or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+        or ""
+    ).strip()
+    if not db_url:
+        raise RuntimeError(
+            "No database URL configured: pass --database-url or set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL."
+        )
     state_code = args.state.strip().upper()
     city = (args.city or args.jurisdiction_name).strip()
     conn = psycopg2.connect(db_url)

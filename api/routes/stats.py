@@ -19,9 +19,6 @@ import psycopg2
 
 router = APIRouter()
 
-_DEFAULT_LOCAL_DB_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
-
-
 def _normalize_pg_url(url: str) -> str:
     cleaned = url.strip()
     if cleaned.startswith("postgres://"):
@@ -39,11 +36,17 @@ def _resolve_db_url() -> str:
         val = os.getenv(var, "").strip()
         if val:
             return _normalize_pg_url(val)
-    return _DEFAULT_LOCAL_DB_URL
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+        "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, or DATABASE_URL."
+    )
 
 
 # Database connection URL for stats queries (resolved dynamically at runtime)
-LOCAL_DB_URL = _resolve_db_url()
+try:
+    LOCAL_DB_URL = _resolve_db_url()
+except RuntimeError:
+    LOCAL_DB_URL = ""
 
 _CACHE_TTL_S = 3600.0
 _MAX_CACHE_ENTRIES = 256
