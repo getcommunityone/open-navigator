@@ -84,6 +84,7 @@ def test_fetch_dataframe_coerces_decimals_and_timestamps(monkeypatch: pytest.Mon
         def close(self) -> None:
             return None
 
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://test@localhost/nav")
     monkeypatch.setattr(publish_hf.psycopg2, "connect", lambda url: _FakeConn())
     df = publish_hf._fetch_dataframe()
     assert len(df) == 1
