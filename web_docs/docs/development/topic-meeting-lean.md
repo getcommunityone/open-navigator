@@ -121,6 +121,14 @@ question version (the version with the latest `screened_at`, `stg_jev__transcrip
 - **`excluded_no_item`** ([#1136](https://github.com/getcommunityone/open-navigator/issues/1136)): the outcome says no
   item on the topic came up (`outcome_group = 'no_item'`) with p ≥ 0.7. The keyword link was a false hit (a passing
   mention, another sense of the word), so maps and counts leave the meeting out, as for data centers.
+- **Non-meeting outcome gate** ([#1305](https://github.com/getcommunityone/open-navigator/issues/1305)): videos that are
+  not public meetings hold no council or board vote, so `outcome_group` is set to `NULL` (and `official_action` to
+  `'none'`, `officials_sided_against_public` to `false`) whenever either (a) `stg_jev__video_meeting_kind` screened the
+  video as non-public (`government_other` or `not_government`), or (b) the video is unscreened and its `event_title`
+  matches a non-meeting pattern (`virtual tour`, `facility tour`, `plant tour`, `media briefing`, `press briefing`,
+  `press conference`, `state of the city/county/community/town`, `ribbon cutting`, or `podcast`) without a meeting word
+  (`meeting`, `hearing`, `session`, `council`, `commission`, `board`, `committee`). This prevents unscreened plant tours
+  (such as Fayette County's virtual water treatment plant tours) from showing vote chips or Votes-screen counts.
 - **`official_action`** (#1136): what the body did, read from the outcome, **only where the public did not speak**
   (otherwise `none`): `for`, `against` or `none`. The direction is always the subject in the table above:
 
