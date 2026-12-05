@@ -234,9 +234,10 @@ def test_push_step_exits_zero_when_author_already_pushed_review(tmp_path):
     assert remote_review == author_review
 
 
-def test_push_step_rebases_and_retries_when_branch_moved_without_review(tmp_path):
-    """#833: if the author pushed another code commit (no review file yet), auto-review rebases
-    its review commit onto the moved branch and pushes cleanly."""
+def test_push_step_skips_stale_review_when_branch_moved_without_review(tmp_path):
+    """#833: if the author pushed a newer code commit while auto-review ran on an older SHA,
+    the stale job exits 0 without pushing its outdated review on top of the newer commit
+    (leaving the newer synchronize workflow run to scan and review the new commit)."""
     import os
     import subprocess
 
@@ -246,6 +247,7 @@ def test_push_step_rebases_and_retries_when_branch_moved_without_review(tmp_path
     subprocess.run([*git_a, "add", "app.py"], check=True)
     subprocess.run([*git_a, "commit", "-qm", "fix: follow-up"], check=True)
     subprocess.run([*git_a, "push", "-q", "origin", branch], check=True)
+    newer_sha = subprocess.check_output([*git_a, "rev-parse", "HEAD"], text=True).strip()
 
     (bot / "pull_requests").mkdir()
     bot_review = "---\nverdict: approve\nreviewer: github-actions\n---\n# Bot review\n"
@@ -255,12 +257,32 @@ def test_push_step_rebases_and_retries_when_branch_moved_without_review(tmp_path
     env = {**os.environ, "PR_NUMBER": "7", "GITHUB_HEAD_REF": branch}
     proc = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=bot, env=env, capture_output=True, text=True, check=False)
     assert proc.returncode == 0, proc.stderr + proc.stdout
+    assert "leaving review to the newer workflow run" in proc.stdout
 
-    # Origin has both the author's code update and the bot's review file.
-    assert subprocess.check_output(["git", "--git-dir", str(origin), "show", f"{branch}:app.py"], text=True) == "v = 2\n"
-    assert (
-        subprocess.check_output(
-            ["git", "--git-dir", str(origin), "show", f"{branch}:pull_requests/pr-7-review.md"], text=True
-        )
-        == bot_review
+    # Origin stays at the author's newer commit; no stale bot review was rebased onto it.
+    remote_sha = subprocess.check_output(["git", "--git-dir", str(origin), "rev-parse", branch], text=True).strip()
+    assert remote_sha == newer_sha
+
+
+def test_push_step_fails_loudly_when_push_rejected_without_branch_moving(tmp_path):
+    """#833: a non-race push failure (e.g. bad token or branch protection, where the remote
+    branch did not move) must still exit non-zero rather than silently succeeding."""
+    import os
+    import stat
+    import subprocess
+
+    origin, _author, bot, branch = _init_race_repos(tmp_path)
+    hook = origin / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho 'permission denied' >&2\nexit 1\n", encoding="utf-8")
+    hook.chmod(hook.stat().st_mode | stat.S_IXUSR)
+
+    (bot / "pull_requests").mkdir()
+    (bot / "pull_requests" / "pr-7-review.md").write_text(
+        "---\nverdict: approve\nreviewer: github-actions\n---\n# Bot review\n", encoding="utf-8"
     )
+
+    step = next(s for s in _auto_review_steps() if s.get("name") == "Commit and push review file")
+    env = {**os.environ, "PR_NUMBER": "7", "GITHUB_HEAD_REF": branch}
+    proc = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=bot, env=env, capture_output=True, text=True, check=False)
+    assert proc.returncode != 0
+    assert "did not move" in proc.stdout
