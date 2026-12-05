@@ -122,7 +122,7 @@ def load(log_dir: Path, *, database_url: str | None = None, dry_run: bool = Fals
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--log-dir", default=None, help="Usage log directory (default: LLM_USAGE_LOG_DIR)")
+    parser.add_argument("--log-dir", default=None, help="Usage log directory (default: LLM_USAGE_LOG_DIR / LLM_USAGE_DIR)")
     parser.add_argument("--database-url", default=None)
     parser.add_argument("--dry-run", action="store_true", help="Count rows and write nothing")
     args = parser.parse_args()

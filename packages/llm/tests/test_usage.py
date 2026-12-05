@@ -470,3 +470,89 @@ def test_shipped_prices_cite_google_and_have_batch_rates():
                                            "https://aistudio.google.com/docs/pricing")), name  # fmt: skip
         assert prices.model_price(name, "batch", {"models": shipped}) is not None, name
     assert shipped["gemini-3.8-flash"]["valid_until"] == "2026-12-31"
+
+
+# --------------------------------------------------------------------------- #
+# Durability & worktree-independent log path (#1403)
+# --------------------------------------------------------------------------- #
+def test_usage_log_dir_honors_llm_usage_dir_and_worktree_resolution(tmp_path, monkeypatch):
+    monkeypatch.delenv("LLM_USAGE_LOG_DIR", raising=False)
+    monkeypatch.delenv("LLM_USAGE_DIR", raising=False)
+
+    # Simulated main checkout + linked git worktree.
+    main_repo = tmp_path / "main-repo"
+    main_git = main_repo / ".git"
+    wt_gitdir = main_git / "worktrees" / "wt-1403"
+    wt_gitdir.mkdir(parents=True)
+    (wt_gitdir / "commondir").write_text("../..\n", encoding="utf-8")
+
+    wt_repo = tmp_path / "wt-1403"
+    wt_repo.mkdir()
+    (wt_repo / ".git").write_text(f"gitdir: {wt_gitdir}\n", encoding="utf-8")
+
+    monkeypatch.setattr(calls, "_REPO_ROOT", wt_repo)
+    assert calls.usage_log_dir() == main_repo / "data" / "logs" / "llm_usage"
+
+    # A worktree pointing at a nonexistent host path (e.g. container mount) falls back safely.
+    stale_wt = tmp_path / "stale-wt"
+    stale_wt.mkdir()
+    (stale_wt / ".git").write_text(f"gitdir: {tmp_path}/missing-host/.git/worktrees/stale\n", encoding="utf-8")
+    monkeypatch.setattr(calls, "_REPO_ROOT", stale_wt)
+    assert calls.usage_log_dir() == stale_wt / "data" / "logs" / "llm_usage"
+
+    # LLM_USAGE_DIR overrides the default.
+    alt = tmp_path / "custom-dir"
+    monkeypatch.setenv("LLM_USAGE_DIR", str(alt))
+    assert calls.usage_log_dir() == alt
+
+    # LLM_USAGE_LOG_DIR takes precedence over LLM_USAGE_DIR.
+    primary = tmp_path / "primary-dir"
+    monkeypatch.setenv("LLM_USAGE_LOG_DIR", str(primary))
+    assert calls.usage_log_dir() == primary
+
+
+def test_append_row_fsyncs_per_call(log_dir, monkeypatch):
+    synced_fds: list[int] = []
+    real_fsync = calls.os.fsync
+
+    def spy_fsync(fd: int) -> None:
+        synced_fds.append(fd)
+        real_fsync(fd)
+
+    monkeypatch.setattr(calls.os, "fsync", spy_fsync)
+    calls.record_llm_call(provider="deepseek", model="deepseek-flash", usage=None, is_ok=True)
+    assert len(synced_fds) == 1
+
+
+def test_record_llm_call_survives_abrupt_process_exit(tmp_path):
+    """#1403: a call logged right before os._exit(1) (no Python teardown) stays on disk."""
+    import os
+    import subprocess
+    import sys
+
+    pkg_src = Path(calls.__file__).resolve().parents[2]
+    env = dict(os.environ)
+    env["LLM_USAGE_DIR"] = str(tmp_path)
+    env.pop("LLM_USAGE_LOG_DIR", None)
+    env["LLM_USAGE_LOG"] = "1"
+    env["PYTHONPATH"] = str(pkg_src) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+
+    snippet = (
+        "import os\n"
+        "from llm.usage.calls import LLMCallUsage, record_llm_call\n"
+        "record_llm_call(\n"
+        "    provider='deepseek',\n"
+        "    model='deepseek-flash',\n"
+        "    usage=LLMCallUsage(input_token_count=42, output_token_count=7),\n"
+        "    is_ok=True,\n"
+        "    stage='abrupt-exit-test',\n"
+        ")\n"
+        "os._exit(1)\n"
+    )
+    proc = subprocess.run([sys.executable, "-c", snippet], check=False, env=env, capture_output=True, text=True)
+    assert proc.returncode == 1
+    rows = _rows(tmp_path, "llm_calls")
+    assert len(rows) == 1
+    assert rows[0]["stage"] == "abrupt-exit-test"
+    assert rows[0]["input_token_count"] == 42
+    assert rows[0]["output_token_count"] == 7
