@@ -410,3 +410,11 @@ def test_classifier_speakers_null_when_missing_or_none_read(get):
     assert get(topic_conn(fail=("meeting_speaker_topic_side",)), "guns").json()["classifier_speakers"] is None
     zero = [{"for_": 0, "against": 0, "concerns_only": 0, "no_position": 0, "meetings": 0}]
     assert get(topic_conn(routes={"FROM meeting_speaker_topic_side": zero}), "guns").json()["classifier_speakers"] is None
+
+
+def test_the_nation_counts_only_meetings_in_a_state() -> None:
+    """#1772: a meeting with no state (a Canadian council, a CBC newscast) is on no state's map, so the nation's
+    counts leave it out too and equal the states' sum."""
+    for topic_id in (tcf.DATA_CENTERS_TOPIC_ID, 100005):
+        sql, _ = tcf.build_lean_sql(topic_id, None, None)
+        assert "l.state_code IS NOT NULL" in sql

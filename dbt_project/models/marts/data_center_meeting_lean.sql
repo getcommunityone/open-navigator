@@ -1,6 +1,7 @@
 /*
     Jev's reading of each data center meeting (#1117, from the #1113 re-screen). Grain: one row per meeting video
-    in data_center_meeting_mention that has a screen under the current Jev question version.
+    in data_center_meeting_mention that has a US state and a screen under the current Jev question version (#1772: a
+    meeting with no state is on no state's map, so it is not in the nation's counts either).
 
     Jev is a classifier (probabilities only, no text): every lean here is an AI reading of the transcript, never a
     count of speakers. Two flags are the readings the #1113 hand checks found reliable enough to show:
@@ -45,6 +46,9 @@ meeting as (
     select distinct on (video_id)
         video_id, state_code, jurisdiction_id, jurisdiction_name, meeting_date
     from {{ ref('data_center_meeting_mention') }}
+    -- #1772: only meetings in a US state. A recording with no state (a Canadian council, a CBC news broadcast) was in
+    -- the nation's counts but on no state's map, so the nation's count was one more than the states' sum.
+    where state_code is not null
     order by video_id, passage_index
 ),
 
