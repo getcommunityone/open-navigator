@@ -14,7 +14,7 @@ A document is keyed by (jurisdiction_id, url_sha256): the same plan can be
 re-registered idempotently, and one jurisdiction can own many documents.
 
 Usage:
-    export DATABASE_URL=postgresql://postgres:password@localhost:5433/open_navigator
+    export OPEN_NAVIGATOR_DATABASE_URL="$NEON_DATABASE_URL_DEV"
     python -m ingestion.jurisdiction_documents.bronze            # upsert the registry
     python -m ingestion.jurisdiction_documents.bronze --dry-run  # show rows, no writes
     python -m ingestion.jurisdiction_documents.bronze --truncate # replace the table

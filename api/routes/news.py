@@ -1,0 +1,160 @@
+"""GET /api/news: the "In the news" block's stories (#1834).
+
+Reads ``news_story`` (one row per news item and topic), which already holds only headlines that passed two gates in
+SQL: Jev's screen says a local government body acted, and the headline contains a word of its topic. The third gate
+runs here, when the stories are served: ``NameRedactor`` must find no private name in the headline (a name that
+matches an official of the story's place is allowed). A headline that fails is dropped, never shown shortened, and
+no person's name is stored from news. Headlines only: no article text is held or returned.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
+
+import asyncpg
+from core_lib.privacy.news_gate import headline_withheld, public_figures
+from core_lib.text import normalize_place_name, place_name_sql
+from fastapi import APIRouter, HTTPException, Query
+from loguru import logger
+from opentelemetry import trace
+from pydantic import BaseModel, Field
+
+from api.privacy_redaction import ensure_officials, officials_for, redact_text
+from api.routes.search_postgres import get_db_pool
+
+router = APIRouter(prefix="/api/news", tags=["news"])
+tracer = trace.get_tracer(__name__)
+
+# Candidates read before the name gate; the gate and the dedupe then trim to ``limit``.
+CANDIDATE_CAP = 300
+_MARK_TAG_RE = re.compile(r"</?mark>", re.IGNORECASE)
+
+
+class NewsItem(BaseModel):
+    news_item_id: str
+    title: str
+    title_marked: str = Field(..., description="The headline with the topic word in <mark>; render with highlightSnippet.")
+    url: str = Field(..., description="The publisher's link.")
+    publisher: str | None = None
+    story_at: datetime | None = None
+    state_code: str | None = None
+
+
+class NewsResponse(BaseModel):
+    items: list[NewsItem]
+    total: int = Field(..., description="Stories served in scope after the name gate (before the limit).")
+    checked_through: datetime | None = Field(None, description="The newest story date held.")
+
+
+def mark_title(title: str, match_text: str | None) -> str:
+    """``title`` with every occurrence of ``match_text`` (any case) wrapped in <mark>. Markup already in the title is
+    dropped first. Nothing is HTML-escaped here: the client renders the segments React-escaped."""
+    clean = _MARK_TAG_RE.sub("", title or "")
+    words = (match_text or "").strip()
+    if not words:
+        return clean
+    return re.sub(re.escape(words), lambda m: f"<mark>{m.group(0)}</mark>", clean, flags=re.IGNORECASE)
+
+
+_SCHOOL_TOPIC_RE = re.compile(r"school|education|student", re.IGNORECASE)
+
+
+def passes_name_gate(title: str, state_code: str | None, jurisdiction: str | None) -> bool:
+    """Gate 3, second layer (the first is the ``news_gate`` macro in dbt): true when no rule fires. The rules are the
+    mart's (incident words, a given name no official or public figure accounts for, initials, mostly capitals) plus the
+    redactor's own check, with the officials of the story's place and state. Call ``ensure_officials()`` first; with no
+    officials loaded every name fails. A bare surname with no other cue can pass."""
+    if headline_withheld(title, officials_for(state_code, jurisdiction), public_figures()):
+        return False
+    return redact_text(title, state_code, jurisdiction) == title
+
+
+def apply_gates(rows: Iterable[Any]) -> tuple[list[dict[str, Any]], int]:
+    """Name gate and de-duplication over candidate rows (newest first). Returns (kept, withheld_by_name_gate).
+    Two rows with one headline (the same story under two URLs, or one story under two topics) keep the first."""
+    kept: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    withheld = 0
+    for r in rows:
+        key = re.sub(r"\W+", " ", (r["title"] or "").lower()).strip()
+        if not key or key in seen:
+            continue
+        if _SCHOOL_TOPIC_RE.search(r.get("topic_slug") or "") or not (r.get("url") or "").lower().startswith(("http://", "https://")):
+            withheld += 1
+            continue
+        if not passes_name_gate(r["title"], r["state_code"], r.get("jurisdiction_name")):
+            withheld += 1
+            continue
+        seen.add(key)
+        kept.append(dict(r))
+    return kept, withheld
+
+
+def build_news_query(topic: str | None, state_code: str | None, city: str | None) -> tuple[str, list]:
+    """SQL and params: candidate stories in scope, newest first, capped. The place name comes from ``jurisdictions``."""
+    params: list = [topic, state_code, (normalize_place_name(city) or None) if city else None, CANDIDATE_CAP]
+    sql = """
+    SELECT s.news_item_id, s.topic_slug, s.title, s.match_text, s.url, s.publisher, s.story_at, s.state_code,
+           j.name AS jurisdiction_name
+    FROM news_story s
+    LEFT JOIN jurisdictions j ON j.jurisdiction_id = s.jurisdiction_id
+    WHERE ($1::text IS NULL OR s.topic_slug = $1::text)
+      AND ($2::text IS NULL OR s.state_code = $2::text)
+      AND ($3::text IS NULL OR (j.name IS NOT NULL AND """ + place_name_sql("j.name", "$3::text") + """))
+    ORDER BY s.story_at DESC NULLS LAST, s.news_item_id
+    LIMIT $4::int
+    """
+    return sql, params
+
+
+@router.get("", response_model=NewsResponse)
+async def news(
+    topic: str | None = Query(None, description="Curated topic slug (curated_topics.query_id)."),
+    state: str | None = Query(None, description="Optional 2-letter state code."),
+    city: str | None = Query(None, description="Optional city; case-insensitive match on the place name."),
+    limit: int = Query(10, ge=1, le=50),
+) -> NewsResponse:
+    """Local-government news headlines for a topic and place, newest first, each with the topic word marked.
+
+    Example:
+        GET /api/news?topic=data-centers&state=AL&limit=5
+    """
+    topic_clean = topic.strip().lower() if topic and topic.strip() else None
+    state_code = state.strip().upper() if state and state.strip() else None
+    city_clean = city.strip() if city and city.strip() else None
+    with tracer.start_as_current_span("news.list") as span:
+        span.set_attribute("news.topic", topic_clean or "")
+        span.set_attribute("news.scope_level", "city" if city_clean else ("state" if state_code else "national"))
+        sql, params = build_news_query(topic_clean, state_code, city_clean)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(sql, *params)
+                latest = await conn.fetchval("SELECT max(story_at) FROM news_story")
+            await ensure_officials()
+        except asyncpg.exceptions.UndefinedTableError:
+            span.set_attribute("news.relation_missing", True)
+            return NewsResponse(items=[], total=0, checked_through=None)
+        except Exception as exc:
+            logger.exception("news failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="News is unavailable right now.") from exc
+        kept, withheld = apply_gates(rows)
+        span.set_attribute("news.candidates", len(rows))
+        span.set_attribute("news.withheld_by_name_gate", withheld)
+        items = [
+            NewsItem(
+                news_item_id=r["news_item_id"],
+                title=_MARK_TAG_RE.sub("", r["title"]),
+                title_marked=mark_title(r["title"], r["match_text"]),
+                url=r["url"],
+                publisher=r["publisher"],
+                story_at=r["story_at"],
+                state_code=r["state_code"],
+            )
+            for r in kept[:limit]
+        ]
+        return NewsResponse(items=items, total=len(kept), checked_through=latest)

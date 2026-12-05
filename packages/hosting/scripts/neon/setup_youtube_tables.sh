@@ -61,7 +61,7 @@ if [ -z "$NEON_DATABASE_URL" ]; then
     echo -e "${RED}❌ ERROR: NEON_DATABASE_URL not set${NC}"
     echo ""
     echo "Please set it in your .env file (with quotes):"
-    echo '  NEON_DATABASE_URL="postgresql://user:password@ep-xxxx.neon.tech/open_navigator?sslmode=require"'
+    echo '  NEON_DATABASE_URL="postgresql://<host>/open_navigator?sslmode=require"'
     echo ""
     echo "Or export it temporarily:"
     echo '  export NEON_DATABASE_URL="your_connection_string"'

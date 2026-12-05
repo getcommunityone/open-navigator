@@ -210,6 +210,7 @@ Honor robots.txt, identify as `open-navigator`, back off on 403/429.
 | bronze_video_meta_screen_jev | billed | `gold.meeting_video_kind` |
 | bronze_speaker_topic_stance_jev | billed | `gold.meeting_speaker_topic_side` (12,895) |
 | bronze_transcript_topic_lean_jev | billed | `gold.topic_meeting_lean` (16,894) |
+| bronze_transcript_proposition_jev | billed, unrecoverable once the v4 screener has run (#1794). Protected: never drop, never rebuild from scratch. Created empty by `llm.typesafe.proposition_store.create_table` (CREATE IF NOT EXISTS) | `gold.proposition_meeting_reading` holds outputs; reverse-map only if needed |
 | bronze_events_cdp | CDP backend sunset; was structural-only | create empty table |
 | bronze_ordinances | loader (CORE-1.1.2) never written; stg builds empty | create empty from `_staging.yml` columns |
 | bronze_ordinance_amendments | same | create empty |
@@ -595,3 +596,44 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
 - `trending_term`
 - `trending_term_evidence`
 </details>
+
+## Revision 2026-12-05: views lost to CASCADE, and how to put them back (#1884)
+
+On December 4, 2026, 102 of the 119 dbt `view` models were missing from the local warehouse, while the tables built from
+them were intact. Any `dbt run` that read one failed (`topic_place_meeting` failed on
+`gold.event_youtube_with_jurisdiction`). The cause: when dbt replaces a view, it drops the old one with `CASCADE`, which
+also drops every view built on it that isn't in the same run. Dropping or recreating a bronze table with `CASCADE` does
+the same. On December 5 the same view vanished again, mid-run, while another session's run replaced it.
+
+**Rule.** After any run that replaces views, or any bronze drop or recreate:
+
+1. List the enabled `view` models in `dbt_project/target/manifest.json` (`config.materialized == 'view'`) as
+   `schema name`, and the warehouse's views (`select table_schema||' '||table_name from information_schema.views`), then
+   compare the two lists.
+2. Recreate **only the missing ones**: `dbt run --select <the missing view names>`. Never select views that exist: a
+   replace drops their children again.
+3. Hold back `stg_jev__*` while `bronze_transcript_screen_jev` is short of the rows behind the gold Jev marts (60 rows
+   on December 5). Otherwise a later normal run can rebuild `data_center_meeting_lean`, `meeting_video_kind` and
+   `meeting_policy_question_jev` smaller.
+4. A view that fails because its bronze source is missing waits for that source's load (Group 3). Recreating a view never
+   changes data, so it needs no backup.
+
+The December 5 run recreated 83 views. Nineteen are still missing: the 4 Jev views held back, and 15 whose sources are
+missing or have changed (the list is in #1884).
+
+## Revision 2026-12-05 (b): the Jev marts refuse to shrink (#1956)
+
+On December 5, 2026 another session ran `dbt run --select stg_jev__transcript_screen+ stg_jev__video_meeting_kind+` while
+`bronze_transcript_screen_jev` held 545 rows. That rebuilt `data_center_meeting_lean` (1,813 to 14 rows),
+`meeting_video_kind` (6,264 to 367) and `meeting_policy_question_jev` (2,603 to 13), and then `governing_body` and
+`body_recent_speaker` from the shrunk `meeting_video_kind`. The run was stopped. The three marts were restored from Neon
+prod's served copies (insert-only, `data_center_meeting_lean` without its 28 no-state rows, #1772), and the body marts were
+rebuilt from the restored `meeting_video_kind`.
+
+Those four Jev marts (and `topic_meeting_lean`) now carry the post-hook `guard_no_shrink` (`dbt_project/macros/guard_no_shrink.sql`).
+It runs inside the build's transaction and raises if the new table has fewer than 80% of the rows of the table it replaces
+(for tables of 50 rows or more). The raise rolls back the swap, so the old table stays. A deliberate shrink passes
+`--vars '{allow_shrink: true}'`. The rule above still stands: don't select the Jev views or these marts while their bronze
+input is short.
+
+**2026-12-05 (#1925):** `meeting_video_jurisdiction` (one row per `video_id`, with `jurisdiction_id` and `state_code`, built from `event_youtube_with_jurisdiction`) is a new, small projection and is **not** on the protected list: it is safe to rebuild at any time, and nothing else is built from it. `topic_transcript_link` is left as it was, so no protected table is rebuilt for this change.

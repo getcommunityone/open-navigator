@@ -46,14 +46,15 @@ from pydantic import BaseModel
 
 from api.routes.data_centers import jump_url
 from api.routes.search_postgres import get_db_pool, normalize_state_input
-from api.privacy_redaction import TEXT_FIELDS, redact_response
+from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
+from api.privacy_redaction import DECISION_JSON_FIELDS, TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/meetings", tags=["meetings"])
 
 tracer = trace.get_tracer(__name__)
 
 
-class MeetingCard(BaseModel):
+class MeetingCard(HeadlineFields):
     """A single meeting browse card — real data only; NULL/0/empty are honest.
 
     ``analyzed`` is False for a transcribed meeting with no AI analysis yet
@@ -297,10 +298,16 @@ def _recent_union_sql(
     count_sql = f"SELECT COUNT(*) FROM ({union}) cards"
     n = len(params)
     list_sql = f"""
-        SELECT * FROM ({union}) cards
-        ORDER BY cards.meeting_date DESC NULLS LAST, cards.analyzed DESC,
-                 cards.event_meeting_id DESC NULLS LAST, cards.video_id
-        LIMIT ${n + 1} OFFSET ${n + 2}
+        SELECT page.*, {HEADLINE_COLS}
+        FROM (
+            SELECT * FROM ({union}) cards
+            ORDER BY cards.meeting_date DESC NULLS LAST, cards.analyzed DESC,
+                     cards.event_meeting_id DESC NULLS LAST, cards.video_id
+            LIMIT ${n + 1} OFFSET ${n + 2}
+        ) page
+        {headline_join("page.video_id")}
+        ORDER BY page.meeting_date DESC NULLS LAST, page.analyzed DESC,
+                 page.event_meeting_id DESC NULLS LAST, page.video_id
     """
     return count_sql, list_sql, params
 
@@ -344,6 +351,7 @@ def _build_card(row: Any) -> MeetingCard:
                 if evidence and start is not None
                 else None
             ),
+            **headline_fields(row),
         )
     decision_count = int(row["decision_count"] or 0)
     return MeetingCard(
@@ -359,6 +367,7 @@ def _build_card(row: Any) -> MeetingCard:
         has_decisions=decision_count > 0,
         video_id=row["video_id"],
         analyzed=True,
+        **headline_fields(row),
     )
 
 
@@ -470,8 +479,9 @@ async def list_meetings(
                         limit_idx = len(params) + 1
                         offset_idx = len(params) + 2
                         list_sql = f"""
-                            SELECT {_CARD_COLS}
+                            SELECT {_CARD_COLS}, {HEADLINE_COLS}
                             FROM meeting_browse mb
+                            {headline_join("mb.video_id")}
                             WHERE {where_sql}
                             ORDER BY {_ORDER_BY[sort_key]}, mb.event_meeting_id DESC
                             LIMIT ${limit_idx} OFFSET ${offset_idx}
@@ -498,4 +508,4 @@ async def list_meetings(
             pagination=MeetingListPagination(
                 total=total, limit=limit, offset=offset
             ),
-        ), TEXT_FIELDS)
+        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)

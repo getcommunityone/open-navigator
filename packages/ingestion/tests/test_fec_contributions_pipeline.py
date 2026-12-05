@@ -162,3 +162,23 @@ def test_extract_streams_pipe_delimited_file(tmp_path):
     row_obj = p.validate(r)
     assert row_obj is not None
     assert row_obj.contribution_id == "sub-id-1"
+
+
+# -- default input dir (#1665) ---------------------------------------------
+
+def test_default_input_dir_sits_under_the_repo_root_data_cache():
+    from ingestion.fec.contributions import DEFAULT_INPUT_DIR, PROJECT_ROOT
+
+    repo_root = Path(__file__).resolve().parents[3]
+    assert PROJECT_ROOT == repo_root
+    assert DEFAULT_INPUT_DIR == (
+        repo_root
+        / "data"
+        / "cache"
+        / "fec_data"
+        / "bulk-downloads"
+        / "contributions-by-individuals"
+        / "2026"
+        / "by_date"
+    )
+    assert "packages" not in DEFAULT_INPUT_DIR.relative_to(repo_root).parts

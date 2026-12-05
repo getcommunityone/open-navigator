@@ -1,0 +1,48 @@
+version: 2
+
+models:
+  - name: meeting_headline
+    description: >
+      public.meeting_headline (#1846): AI headline tier for a meeting recording. One row per video_id,
+      the latest prompt_version. title and summary are short AI text; decisions is a jsonb array of
+      {headline, outcome}. House-number street addresses were removed by strip_street_address in
+      stg_meeting_headline_ai (privacy: never tie a home address to a record). Served as an AI summary,
+      for meetings with no full analysis. Meeting video_id relates to event_youtube_with_jurisdiction
+      (a view, so the link is a relationships test, not a database foreign key).
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: video_id
+        description: "Primary key: the meeting video (event_youtube_with_jurisdiction.video_id)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('event_youtube_with_jurisdiction')
+                field: video_id
+      - name: title
+        description: "AI meeting title (at most 12 words), street addresses removed. Null when the model gave none."
+        data_type: text
+      - name: summary
+        description: "AI meeting summary, street addresses removed."
+        data_type: text
+      - name: decisions
+        description: "jsonb array (at most 5) of {headline, outcome}; headline has addresses removed."
+        data_type: jsonb
+      - name: prompt_version
+        description: "Prompt version that produced the row (latest by created_at)."
+        data_type: text
+      - name: model
+        description: "Model that wrote the headline."
+        data_type: text
+      - name: created_at
+        description: "When the headline was generated."
+        data_type: timestamptz

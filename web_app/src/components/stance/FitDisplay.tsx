@@ -1,9 +1,8 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import { stanceGroupColor } from '../home/storyColors'
 import type { ReactNode } from 'react'
 import { cappedLead, type DotsSpec } from '../../utils/stanceGame'
-import { groupColors } from '../../utils/groupColor'
-import { countsSentence, specDisplay, topCategories, type CategoryCount } from '../../utils/displayFit'
-import BoxWaffleChart from './BoxWaffleChart'
+import { barShare, countsSentence, specDisplay, topCategories, type CategoryCount } from '../../utils/displayFit'
 import SourceLine from './SourceLine'
 import { excerptAroundMark, hasQuoteText, highlightSnippet } from '../../lib/highlight'
 
@@ -51,7 +50,7 @@ export function RecordList({ spec, showStatus }: { spec: DotsSpec; showStatus: b
   )
 }
 
-/** Sorted horizontal bars labelled with their counts (no percentages); 8 or more categories fold into the top 7 + "Other". */
+/** Sorted horizontal bars, each with its count and its share of the bars drawn (#1770); 8 or more categories fold into the top 7 + "Other". */
 export function CountBars({ rows, label }: { rows: CategoryCount[]; label: string }) {
   const top = topCategories(rows)
   const max = Math.max(1, ...top.map((r) => r.count))
@@ -59,20 +58,28 @@ export function CountBars({ rows, label }: { rows: CategoryCount[]; label: strin
   const lead = top[0]
   // The title leads with the biggest bar; the key says what a bar is and what grey means (#1409).
   const title = lead && top.length > 1 && sum >= 5 ? `${label}: ${lead.label} leads with ${fmt(lead.count)} of ${fmt(sum)}` : label
+  // A chart of stances keys each stance's own colour (#1674); any other chart keys the one bar colour.
+  const stanceRows = top.filter((r) => stanceGroupColor(r.label))
   const legend: LegendItem[] = [
-    { key: 'bar', label: 'Bar length = how many, count at the right', color: 'var(--teal, #0f766e)' },
+    ...(stanceRows.length
+      ? stanceRows.map((r) => ({ key: r.label, label: r.label, color: stanceGroupColor(r.label)! }))
+      : [{ key: 'bar', label: 'Bar length = how many; count and share at the right', color: 'var(--teal, #0f766e)' }]),
     ...(top.some((r) => r.other) ? [{ key: 'other', label: 'Other: the smaller groups together', color: 'var(--ink-2)' }] : []),
   ]
   return (
     <ChartFrame title={title} legend={legend}>
     <ol className="stance-fit-bars" aria-label={label}>
       {top.map((r) => (
-        <li key={r.label} data-other={r.other ? '' : undefined}>
+        <li key={r.label} data-group={r.label} data-other={r.other ? '' : undefined}>
           <span className="stance-fit-bar-label">{r.label}</span>
           <span className="stance-fit-bar-track" aria-hidden="true">
-            <span className="stance-fit-bar" style={{ width: `${(100 * r.count) / max}%` }} />
+            {/* A stance keeps its own colour whatever its rank (#1674); any other group is the default teal. */}
+            <span className="stance-fit-bar" style={{ width: `${(100 * r.count) / max}%`, ...(stanceGroupColor(r.label) ? { background: stanceGroupColor(r.label)! } : {}) }} />
           </span>
-          <span className="stance-fit-bar-n">{fmt(r.count)}</span>
+          <span className="stance-fit-bar-n">
+            {fmt(r.count)}
+            {sum > 0 && <span className="stance-fit-bar-pct"> · {barShare(r.count, sum)}</span>}
+          </span>
         </li>
       ))}
     </ol>
@@ -144,28 +151,11 @@ export default function FitDisplay({ spec, scopeLabel, units, barsExtra }: Props
       )
     case 'bars':
     case 'top-bars': {
-      const waffleRows = topCategories(live)
-      const rowsTotal = waffleRows.reduce((s, r) => s + r.count, 0)
-      const waffleColors = groupColors(waffleRows)
-      const waffleDrawn = rowsTotal >= 20 && waffleRows.length >= 2
       return (
         <div className="stance-fit" data-display={display.kind}>
           <p className="stance-fit-lead">{lead}.</p>
-          {waffleDrawn && (
-            <BoxWaffleChart
-              categories={waffleRows.map((r, i) => ({
-                key: r.label,
-                label: r.label,
-                count: r.count,
-                color: waffleColors[i]!,
-              }))}
-              title={spec.title}
-              unitLabel={plural(spec.unit, rowsTotal)}
-              replayKey={`${spec.title}|${scopeLabel}|${rowsTotal}`}
-            />
-          )}
-          {/* One visual per screen (#1415): the boxes carry the counts in their legend chips, so the bars are drawn only when the boxes are not. */}
-          {!waffleDrawn && <CountBars rows={rows} label={`${spec.title}, ${scopeLabel}`} />}
+          {/* Sorted bars, each with its count and share (#1770): the grid of 100 squares made the reader count squares. */}
+          <CountBars rows={rows} label={`${spec.title}, ${scopeLabel}`} />
           {barsExtra}
         </div>
       )

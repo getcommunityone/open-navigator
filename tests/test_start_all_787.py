@@ -53,6 +53,20 @@ fi
 """
 
 
+FAKE_TMUX = """#!/bin/bash
+# fake tmux: write down the call, do nothing, answer as tmux does when the session does not exist
+echo "$*" >> "$FAKE_TMUX_LOG"
+exit 1
+"""
+
+TEST_SESSION = f"start-all-test-{os.getpid()}"
+
+
+def _tmux_calls(env) -> list[str]:
+    log = Path(env["FAKE_TMUX_LOG"])
+    return log.read_text().splitlines() if log.exists() else []
+
+
 @pytest.fixture()
 def sandbox(tmp_path):
     repo = tmp_path / "repo"
@@ -67,6 +81,9 @@ def sandbox(tmp_path):
     py = sys.executable
     (bin_dir / "python").write_text(f'#!/bin/bash\nexec {py} "$@"\n')
     (bin_dir / "npm").write_text(FAKE_NPM.replace("{py}", py))
+    # A stand-in tmux, first on PATH: it records what it is asked and reaches no tmux server (#1753). Without it
+    # the script found the developer's real tmux and ended their running `open-navigator` session.
+    (bin_dir / "tmux").write_text(FAKE_TMUX)
     for f in bin_dir.iterdir():
         f.chmod(0o755)
     ports = {"API": _free_port(), "WEB": _free_port(), "DOCS": _free_port()}
@@ -74,6 +91,8 @@ def sandbox(tmp_path):
         **os.environ,
         "PATH": f"{bin_dir}:{os.environ['PATH']}",
         "START_ALL_NO_TMUX": "1",
+        "START_ALL_SESSION": TEST_SESSION,
+        "FAKE_TMUX_LOG": str(tmp_path / "tmux-calls.log"),
         "START_ALL_WAIT_SECONDS": "10",
         **{f"START_ALL_{k}_PORT": str(v) for k, v in ports.items()},
     }
@@ -185,3 +204,21 @@ def test_stops_a_stuck_vite_that_holds_no_port_but_only_inside_this_repo(sandbox
     finally:
         inside.kill()
         outside.kill()
+
+
+
+def test_a_run_only_ever_names_its_own_tmux_session(sandbox):
+    """#1753: the script ended the real `open-navigator` session from inside this test's sandbox."""
+    repo, env, _ = sandbox
+    assert _run(repo, env).returncode == 0
+    calls = _tmux_calls(env)
+    assert calls == [f"kill-session -t {TEST_SESSION}"]  # an old session of its own name is ended, nothing else
+    assert not any("open-navigator" in call for call in calls)
+
+
+def test_the_session_name_defaults_to_open_navigator(sandbox):
+    repo, env, _ = sandbox
+    del env["START_ALL_SESSION"]
+    assert _run(repo, env).returncode == 0
+    assert _tmux_calls(env) == ["kill-session -t open-navigator"]  # the fake tmux: no real session is touched
+

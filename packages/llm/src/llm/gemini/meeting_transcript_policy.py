@@ -55,9 +55,9 @@ import re
 import sys
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, replace
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -67,7 +67,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 
-def _db_events_enabled(args: "argparse.Namespace") -> bool:
+def _db_events_enabled(args: argparse.Namespace) -> bool:
     """Whether to stamp analysis/report outcomes onto bronze_event_youtube."""
     if getattr(args, "no_db_events", False):
         return False
@@ -92,9 +92,9 @@ def _record_policy_event_safe(
     *,
     stage: str,
     ok: bool,
-    path: Optional[Path] = None,
-    error: Optional[str] = None,
-    database_url: Optional[str] = None,
+    path: Path | None = None,
+    error: str | None = None,
+    database_url: str | None = None,
     tier: str = "light",
 ) -> None:
     """Thin best-effort wrapper around ``record_policy_event`` (never raises)."""
@@ -112,7 +112,7 @@ def _record_policy_event_safe(
             database_url_override=database_url or _database_url(None),
             tier=tier,
         )
-    except Exception as exc:  # tracking must never break the pipeline
+    except Exception as exc:  # noqa: BLE001 - tracking must never break the pipeline
         logger.warning("policy event record skipped for {} ({}): {}", video_id, stage, exc)
 
 
@@ -153,23 +153,20 @@ def _with_tier_suffix(path: Path, tier: str) -> Path:
         return path
     return path.with_name(f"{path.stem}_full{path.suffix}")
 
-from llm.gemini.tier_names import meta_with_tier_suffix as _meta_with_tier_suffix  # noqa: E402
-from llm.gemini.tier_names import analysis_file_usable as _analysis_file_usable  # noqa: E402
-from llm.gemini.agenda_presenter_hints import (  # noqa: E402
+from llm.claude.text_client import ClaudePromptTooLongError, ClaudeTruncatedError
+from llm.gemini.agenda_presenter_hints import (
     enrich_uncontested_media_anchors,
     format_agenda_presenter_hints_block,
     segment_agenda_blocks,
 )
-from llm.gemini.browser_policy_analysis import (  # noqa: E402
+from llm.gemini.browser_policy_analysis import (
     DEFAULT_JURISDICTION_ID,
     DEFAULT_PROMPT_PART_1,
     DEFAULT_PROMPT_PART_2,
     VideoRow,
     _database_url,
     _normalize_part1_analysis,
-    _output_stem,
     _part1_json_ok,
-    _sanitize_tag,
     _split_gemini_documents,
     _write_diagrams_md,
     _write_manifest,
@@ -177,12 +174,12 @@ from llm.gemini.browser_policy_analysis import (  # noqa: E402
     build_user_message,
     fetch_videos,
 )
-from llm.gemini.diarize_postprocess import (  # noqa: E402
+from llm.gemini.diarize_postprocess import (
     diarize_audio_whisperx,
     format_diarized_transcript,
     merge_caption_speakers,
 )
-from llm.gemini.genai_text_client import (  # noqa: E402
+from llm.gemini.genai_text_client import (
     BILLING_EXHAUSTED_EXIT_CODE,
     BILLING_EXHAUSTED_MESSAGE,
     GeminiBillingExhausted,
@@ -194,7 +191,6 @@ from llm.gemini.genai_text_client import (  # noqa: E402
     default_flash_lite_model,
     ensure_valid_gemini_api_key,
 )
-from llm.claude.text_client import ClaudePromptTooLongError, ClaudeTruncatedError
 from llm.gemini.part1_outcome import (
     PARSE_ERROR,
     apply_note,
@@ -202,13 +198,15 @@ from llm.gemini.part1_outcome import (
     coerce_part1_root,
     parse_model_json,
 )
-from llm.gemini.speaker_hints import (  # noqa: E402
+from llm.gemini.speaker_hints import (
     format_speaker_hints_block,
     known_speaker_names,
     label_segments_from_contacts,
     load_contacts_bundle,
 )
-from llm.gemini.transcript_cache_paths import (  # noqa: E402
+from llm.gemini.tier_names import analysis_file_usable as _analysis_file_usable
+from llm.gemini.tier_names import meta_with_tier_suffix as _meta_with_tier_suffix
+from llm.gemini.transcript_cache_paths import (
     _sanitize_audio_title,
     analysis_cache_path,
     ensure_jurisdiction_layout,
@@ -223,16 +221,16 @@ from llm.gemini.transcript_cache_paths import (  # noqa: E402
     run_meta_path,
     transcript_cache_path,
 )
-from llm.gemini.transcript_fetch import fetch_youtube_transcript  # noqa: E402
-from llm.prompt_version import prompt_file_sha256  # noqa: E402
-from llm.usage.calls import llm_call_context  # noqa: E402
-from llm.usage.gpu import gpu_run  # noqa: E402
+from llm.gemini.transcript_fetch import fetch_youtube_transcript
+from llm.prompt_version import prompt_file_sha256
+from llm.usage.calls import llm_call_context
+from llm.usage.gpu import gpu_run
 
 DEFAULT_OUTPUT_DIR = _REPO_ROOT / "data" / "cache" / "gemini_transcript_policy"
 DEFAULT_YOUTUBE_AUDIO_ROOT = _REPO_ROOT / "data" / "cache" / "youtube_audio"
 
 
-def coalesce_part1_analysis(data: Any) -> Dict[str, Any]:
+def coalesce_part1_analysis(data: Any) -> dict[str, Any]:
     """
     Use top-level Part 1 JSON, or hoist ``parsed_fragment`` from a parse-error stub.
 
@@ -266,7 +264,7 @@ def analysis_ready_for_part2(data: Any) -> bool:
     return isinstance(co, dict) and isinstance(co.get("meeting"), dict)
 
 
-def _policy_state_code(args: argparse.Namespace) -> Optional[str]:
+def _policy_state_code(args: argparse.Namespace) -> str | None:
     return (getattr(args, "state", None) or "").strip().upper() or None
 
 # City of Tuscaloosa @TuscaloosaCityAL — matches download_tuscaloosa_city_meeting_audio.py
@@ -289,8 +287,8 @@ def resolve_scrape_cache_dir(
     jurisdiction_id: str,
     *,
     state: str = "AL",
-    repo_root: Optional[Path] = None,
-    explicit: Optional[Path] = None,
+    repo_root: Path | None = None,
+    explicit: Path | None = None,
 ) -> Path:
     if explicit is not None:
         return Path(explicit).expanduser().resolve()
@@ -307,10 +305,10 @@ def find_local_audio(
     video_id: str,
     *,
     audio_root: Path,
-    title: Optional[str] = None,
-    event_date: Optional[str] = None,
-    search_dirs: Optional[List[Path]] = None,
-) -> Optional[Path]:
+    title: str | None = None,
+    event_date: str | None = None,
+    search_dirs: list[Path] | None = None,
+) -> Path | None:
     """
     Resolve local Opus/MP3 for a YouTube row.
 
@@ -319,7 +317,7 @@ def find_local_audio(
     or bronze, or set ``search_dirs`` to ``tuscaloosa_youtube_audio_dir()``.
     """
     vid = (video_id or "").strip()
-    roots: List[Path] = []
+    roots: list[Path] = []
     for d in search_dirs or []:
         p = Path(d)
         if p.is_dir():
@@ -327,7 +325,7 @@ def find_local_audio(
     if not roots:
         roots = [audio_root]
 
-    def _glob(root: Path, pattern: str) -> List[Path]:
+    def _glob(root: Path, pattern: str) -> list[Path]:
         if root == audio_root:
             return [p for p in root.rglob(pattern) if p.is_file()]
         return [p for p in root.glob(pattern) if p.is_file()]
@@ -346,8 +344,8 @@ def find_local_audio(
                 if ed:
                     dated = [h for h in hits if ed in h.name]
                     if dated:
-                        return sorted(dated, key=lambda p: len(p.name))[0]
-                return sorted(hits, key=lambda p: len(p.name))[0]
+                        return min(dated, key=lambda p: len(p.name))
+                return min(hits, key=lambda p: len(p.name))
 
     if not vid:
         return None
@@ -363,8 +361,8 @@ def resolve_audio_path(
     video: VideoRow,
     *,
     audio_root: Path,
-    explicit: Optional[Path] = None,
-) -> Optional[Path]:
+    explicit: Path | None = None,
+) -> Path | None:
     if explicit is not None and explicit.is_file():
         return explicit
     rel = (video.audio_file_path or "").strip()
@@ -383,7 +381,7 @@ def resolve_audio_path(
 def load_speaker_context(
     args: argparse.Namespace,
     jurisdiction_id: str,
-) -> tuple[str, List[Dict[str, str]]]:
+) -> tuple[str, list[dict[str, str]]]:
     if args.no_speaker_hints:
         return "", []
     cache_dir = resolve_scrape_cache_dir(
@@ -421,7 +419,7 @@ def build_cacheable_part1_message(
     transcript_block: str,
     video: VideoRow,
     *,
-    task_line: Optional[str] = None,
+    task_line: str | None = None,
 ) -> str:
     """The Part 1 user turn with everything fixed first, so calls share a prefix (#263).
 
@@ -445,14 +443,14 @@ def build_cacheable_part1_message(
     return "\n\n".join(parts)
 
 
-def _thinking_level_arg(args: argparse.Namespace) -> Optional[str]:
+def _thinking_level_arg(args: argparse.Namespace) -> str | None:
     """``--thinking-level`` as the client takes it: ``default`` means the model's own
     level (``None``). Args built without the flag get ``lowest`` (#336)."""
     value = (getattr(args, "thinking_level", "lowest") or "").strip().lower()
     return None if value in ("", "default") else value
 
 
-def _thinking_budget_arg(args: argparse.Namespace) -> Optional[int]:
+def _thinking_budget_arg(args: argparse.Namespace) -> int | None:
     """``--thinking-budget`` as the client takes it: a negative value means the model's default."""
     value = getattr(args, "thinking_budget", 0)
     if value is None or int(value) < 0:
@@ -463,7 +461,7 @@ def _thinking_budget_arg(args: argparse.Namespace) -> Optional[int]:
 def build_transcript_block(
     *,
     speaker_hints: str,
-    segments: List[Dict[str, Any]],
+    segments: list[dict[str, Any]],
     source_note: str,
     agenda_hints: str = "",
     agenda_legislation_hints: str = "",
@@ -495,19 +493,19 @@ def save_transcript_policy_output(
     model: str,
     response_text: str,
     prompt_path: Path,
-    transcript_meta: Dict[str, Any],
+    transcript_meta: dict[str, Any],
     geocode_places: bool = False,
-    agenda_blocks: Optional[List[Dict[str, Any]]] = None,
+    agenda_blocks: list[dict[str, Any]] | None = None,
     enrich_legislation: bool = True,
     persist_bronze: bool = False,
-    database_url: Optional[str] = None,
-    state_code: Optional[str] = None,
+    database_url: str | None = None,
+    state_code: str | None = None,
     record_db_events: bool = False,
     defer_report_event: bool = False,
-    usage: Optional[Dict[str, Any]] = None,
+    usage: dict[str, Any] | None = None,
     generation_source: str = "ai_studio_api",
     pipeline: str = "transcript_flash_lite",
-    extra_meta: Optional[Dict[str, Any]] = None,
+    extra_meta: dict[str, Any] | None = None,
     analysis_tier: str = "light",
 ) -> Path:
     """Write one Part 1 answer (analysis JSON, report, meta, manifest, bronze stamps).
@@ -516,7 +514,7 @@ def save_transcript_policy_output(
     ``colab_hf``); ``extra_meta`` adds keys to the meta (model, backend, quantization, GPU, ...) and may set
     ``prompt_sha256`` to the hash of the prompt the answer was made with (#511).
     ``analysis_tier`` (``light``|``full``) chooses stamp columns and ``*_full`` filenames (#755)."""
-    ts = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    ts = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     jid = video.jurisdiction_id
     geo = {
         "state_code": state_code,
@@ -664,7 +662,7 @@ def save_transcript_policy_output(
                         video_id=video.video_id,
                         reason="non_meeting",
                     )
-                except Exception as exc:
+                except Exception as exc:  # noqa: BLE001 - non-fatal bronze exclusion tracking
                     logger.warning(
                         "Could not mark bronze transcript excluded for {}: {}",
                         video.video_id,
@@ -726,7 +724,7 @@ def save_transcript_policy_output(
         title=title,
         event_date=event_date,
     )
-    files: Dict[str, str] = {
+    files: dict[str, str] = {
         "meta_json": rel(meta_path),
         "analysis_json": rel(analysis_path),
         "report_md": rel(report_md_path),
@@ -735,7 +733,7 @@ def save_transcript_policy_output(
     if has_diagrams:
         files["diagrams_md"] = rel(diagrams_md_path)
 
-    meta_payload: Dict[str, Any] = {
+    meta_payload: dict[str, Any] = {
         "video_id": video.video_id,
         "video_url": video.video_url,
         "title": video.title,
@@ -784,7 +782,7 @@ def save_transcript_policy_output(
     return analysis_path
 
 
-def _recording_title_for_analysis(analysis_path: Optional[Path]) -> str:
+def _recording_title_for_analysis(analysis_path: Path | None) -> str:
     if analysis_path is None:
         return ""
     meta_path = meta_path_for_analysis(analysis_path)
@@ -804,11 +802,11 @@ def _recording_title_for_analysis(analysis_path: Optional[Path]) -> str:
 
 
 def generate_part2_markdown(
-    analysis: Dict[str, Any],
+    analysis: dict[str, Any],
     args: argparse.Namespace,
     api_key: str,
     *,
-    analysis_path: Optional[Path] = None,
+    analysis_path: Path | None = None,
 ) -> str:
     """Resident-facing Markdown via ``policy_analysis_part_2.md`` + Part 1 JSON."""
     prompt_path = Path(args.prompt_part_2).resolve()
@@ -886,7 +884,7 @@ def run_part2_for_analysis_file(
     analysis_path: Path,
     args: argparse.Namespace,
     api_key: str,
-) -> Optional[Path]:
+) -> Path | None:
     try:
         data = json.loads(analysis_path.read_text(encoding="utf-8"))
     except (json.JSONDecodeError, OSError) as exc:
@@ -933,10 +931,10 @@ def _video_id_from_analysis_path(path: Path) -> str:
         return ""
 
 
-def _dedupe_latest_analysis_per_video(paths: List[Path]) -> List[Path]:
+def _dedupe_latest_analysis_per_video(paths: list[Path]) -> list[Path]:
     """Keep newest file per video id (paths should be sorted newest-first)."""
     seen: set[str] = set()
-    out: List[Path] = []
+    out: list[Path] = []
     for path in paths:
         vid = _video_id_from_analysis_path(path)
         key = vid or path.name
@@ -986,7 +984,7 @@ def run_part2_only_batch(args: argparse.Namespace, api_key: str) -> None:
     # A report already on disk was already billed: skip it, and let --limit count only
     # the files that still need one, so each run makes progress (#1634).
     if not getattr(args, "force_reports", False):
-        todo: List[Path] = []
+        todo: list[Path] = []
         for p in paths:
             rp = report_path_for_analysis(p)
             if rp.is_file() and rp.stat().st_size > 0:
@@ -1067,12 +1065,12 @@ class Part1Request:
     user_message: str
     prompt_path: Path
     transcript_block: str
-    transcript_meta: Dict[str, Any]
-    agenda_blocks: List[Dict[str, Any]]
-    state_code: Optional[str]
+    transcript_meta: dict[str, Any]
+    agenda_blocks: list[dict[str, Any]]
+    state_code: str | None
     out_dir: Path
 
-    def to_json(self) -> Dict[str, Any]:
+    def to_json(self) -> dict[str, Any]:
         video = asdict(self.video)
         if video.get("last_updated") is not None:
             video["last_updated"] = video["last_updated"].isoformat()
@@ -1089,7 +1087,7 @@ class Part1Request:
         }
 
     @classmethod
-    def from_json(cls, data: Dict[str, Any]) -> "Part1Request":
+    def from_json(cls, data: dict[str, Any]) -> Part1Request:
         video = dict(data["video"])
         if video.get("last_updated"):
             video["last_updated"] = datetime.fromisoformat(video["last_updated"])
@@ -1111,9 +1109,9 @@ def prepare_part1_request(
     args: argparse.Namespace,
     *,
     speaker_hints: str,
-    known: List[Dict[str, str]],
+    known: list[dict[str, str]],
     build_message: bool = True,
-) -> Optional[Part1Request]:
+) -> Part1Request | None:
     """Everything up to the model call for one video: transcript, hints, the
     official-record context and the Part 1 message. ``None`` means skip the video
     (no transcript or no audio; the reason is logged). ``build_message=False``
@@ -1125,19 +1123,19 @@ def prepare_part1_request(
     out_dir = Path(args.output_dir).resolve()
     cache_folder = jurisdiction_root(out_dir, jurisdiction_id, state_code=state_code)
 
-    yt: Dict[str, Any] = {}
-    source_parts: List[str] = []
+    yt: dict[str, Any] = {}
+    source_parts: list[str] = []
 
     def _load_local_transcript(
-        local_path: Path, local_payload: Dict[str, Any]
-    ) -> Optional[tuple[Dict[str, Any], List[str]]]:
+        local_path: Path, local_payload: dict[str, Any]
+    ) -> tuple[dict[str, Any], list[str]] | None:
         local_yt = dict(local_payload.get("youtube") or local_payload)
         if not local_yt.get("segments"):
             return None
         logger.info("Using local transcript {}", local_path)
         return local_yt, [f"local_transcript_cache ({local_path.name})"]
 
-    def _merge_video_metadata(local_payload: Dict[str, Any]) -> VideoRow:
+    def _merge_video_metadata(local_payload: dict[str, Any]) -> VideoRow:
         # replace() keeps every other field (channel, jurisdiction name and state, ...).
         if video.title is None and local_payload.get("title"):
             return replace(
@@ -1231,11 +1229,11 @@ def prepare_part1_request(
             else:
                 raise
 
-    segments: List[Dict[str, Any]] = list(yt.get("segments") or [])
+    segments: list[dict[str, Any]] = list(yt.get("segments") or [])
     if known and not args.diarize:
         label_segments_from_contacts(segments, known)
 
-    diarize_meta: Optional[Dict[str, Any]] = None
+    diarize_meta: dict[str, Any] | None = None
     if args.diarize:
         audio_root = Path(args.audio_root).resolve()
         audio_path = resolve_audio_path(
@@ -1313,7 +1311,7 @@ def prepare_part1_request(
         document_text=document_text,
     )
 
-    transcript_meta: Dict[str, Any] = {
+    transcript_meta: dict[str, Any] = {
         "video_id": video_id,
         "video_url": video.video_url,
         "title": video.title,
@@ -1355,10 +1353,10 @@ def save_part1_response(
     response_text: str,
     args: argparse.Namespace,
     *,
-    usage: Optional[Dict[str, Any]] = None,
+    usage: dict[str, Any] | None = None,
     generation_source: str = "ai_studio_api",
     pipeline: str = "transcript_flash_lite",
-    extra_meta: Optional[Dict[str, Any]] = None,
+    extra_meta: dict[str, Any] | None = None,
 ) -> Path:
     """Write one Part 1 response (analysis JSON, meta, bronze stamps) and return
     the analysis path. The same path whichever way the response was produced."""
@@ -1514,9 +1512,9 @@ def process_one_video(
     args: argparse.Namespace,
     *,
     speaker_hints: str,
-    known: List[Dict[str, str]],
+    known: list[dict[str, str]],
     api_key: str,
-) -> Optional[Path]:
+) -> Path | None:
     """Fetch transcript (and optional policy JSON) for one video. Returns analysis path if any."""
     request = prepare_part1_request(
         video,
@@ -1610,7 +1608,7 @@ def process_one_video(
 
 def select_bronze_videos(
     args: argparse.Namespace, jurisdiction_id: str, *, newest_n: int = 0
-) -> List[VideoRow]:
+) -> list[VideoRow]:
     """The jurisdiction's bronze videos for this run, after the ``--shard`` slice."""
     db_url = _database_url(args.database_url or None)
     videos = fetch_videos(
@@ -1655,10 +1653,10 @@ def select_bronze_videos(
 
 
 def iter_videos_to_analyze(
-    videos: List[VideoRow],
+    videos: list[VideoRow],
     args: argparse.Namespace,
     jurisdiction_id: str,
-    state_code: Optional[str],
+    state_code: str | None,
 ) -> Iterator[VideoRow]:
     """Yield the videos that still need Part 1: not excluded as a non-meeting, not
     already analyzed (``--skip-analyzed``), with the bronze transcript synced to the

@@ -31,6 +31,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.meeting_type import (
     meeting_type_available,
     meeting_type_by_video_sql,
@@ -39,7 +40,7 @@ from api.meeting_type import (
 from api.provenance import Provenance, build_provenance
 from api.routes.search_postgres import get_db_pool
 from core_lib.privacy import default_redactor, is_school_board
-from api.privacy_redaction import ensure_officials, officials_for, SNIPPET_FIELDS, redact_response
+from api.privacy_redaction import DECISION_JSON_FIELDS, ensure_officials, officials_for, SNIPPET_FIELDS, redact_response
 
 router = APIRouter(prefix="/meeting", tags=["meeting"])
 
@@ -196,7 +197,7 @@ class MeetingDocument(BaseModel):
     body_name: Optional[str] = None
 
 
-class MeetingDetail(BaseModel):
+class MeetingDetail(HeadlineFields):
     event_meeting_id: int
     c1_event_id: Optional[str] = None
     body_name: Optional[str] = None
@@ -284,10 +285,12 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 has_type = await meeting_type_available(conn)
+                meeting_sql = _MEETING_SQL.replace(
+                    "__MEETING_TYPE__", meeting_type_by_video_sql("event_meeting.video_id", has_type)
+                )
+                # The AI headline rides the same round trip (#1846): null when the meeting has none.
                 row = await conn.fetchrow(
-                    _MEETING_SQL.replace(
-                        "__MEETING_TYPE__", meeting_type_by_video_sql("event_meeting.video_id", has_type)
-                    ),
+                    f"SELECT em.*, {HEADLINE_COLS} FROM ({meeting_sql}) em {headline_join('em.video_id')}",
                     event_meeting_id,
                 )
                 if row is None:
@@ -362,4 +365,5 @@ async def get_meeting(event_meeting_id: int = Path(..., ge=1)) -> MeetingDetail:
             provenance=build_provenance(
                 dict(prov_row) if prov_row is not None else None, video_id=row["video_id"]
             ),
-        ), SNIPPET_FIELDS | {"event_description"})
+            **headline_fields(row),
+        ), SNIPPET_FIELDS | {"event_description"}, deep_fields=DECISION_JSON_FIELDS)

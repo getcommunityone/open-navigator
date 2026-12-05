@@ -5,8 +5,9 @@ import { createPortal } from 'react-dom'
 import { isRecordDot, type DotsSpec } from '../../utils/stanceGame'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { groupColor } from '../../utils/groupColor'
+import { GROUP_COLORS } from '../../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
-import { availableGroupings, groupRecords, layoutMatrix, overlayContentFor, sideLabelsFor, type GroupingKey, type MatrixRecord, type OverlayPick } from '../../utils/unitMatrix'
+import { availableGroupings, groupRecords, layoutMatrix, matrixHeightAt, overlayContentFor, sideLabelsFor, type GroupingKey, type MatrixRecord, type OverlayPick } from '../../utils/unitMatrix'
 import { DataTable } from '../matrix/SectionShell'
 import { Tooltip, useTooltip } from '../matrix/Tooltip'
 import { youtubeThumbnail } from '../../lib/youtubeThumbnail'
@@ -18,6 +19,7 @@ import { useChartReveal } from './useChartReveal'
 import MeetingVideoModal, { type MeetingVideo } from './MeetingVideoModal'
 import { useChartWidth } from './useChartWidth'
 import { shouldSlide } from './chartSettle'
+import { registerFitHeight } from './chartFitHeight'
 import './storyCharts.css'
 import { topicPositions } from '../../utils/topicPositions'
 
@@ -61,7 +63,7 @@ interface Props {
 const DC_SIDE_LABELS = sideLabelsFor(topicPositions('data-centers'))
 
 export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, scopeLabel }: Props) {
-  const { ref, width } = useChartWidth<HTMLDivElement>()
+  const { ref, width, sync } = useChartWidth<HTMLDivElement>()
   const svgRef = useRef<SVGSVGElement | null>(null)
   const { bind, tip, hide } = useTooltip()
   const [rove, setRove] = useState(0)
@@ -106,6 +108,12 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
     [records, active, placeGrain, native],
   )
   const layout = useMemo(() => layoutMatrix(records.length, groups, width, active), [records.length, groups, width, active])
+  // The phone fit asks how tall this chart will be at a width it has not been drawn at yet (#1731): the drawing is a frame
+  // behind its box, so the fit would otherwise choose its zoom from the old drawing and correct itself afterwards.
+  useLayoutEffect(
+    () => registerFitHeight(svgRef.current, svgRef.current?.parentElement ?? null, (w) => matrixHeightAt(records.length, groups, active, w), sync),
+    [records.length, groups, active, sync],
+  )
   // The squares glide only for a change of grouping (#1731). The grouping and width of the last committed draw are kept in
   // refs written after commit (so a strict-mode double render reads the same values). A glide that has started is kept by
   // any re-render inside its length (a hover), so it is not cut short. There is no timer: the `is-gliding` class stays on
@@ -209,9 +217,11 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
     svgRef.current?.querySelector<SVGElement>(`[data-sq="${idx}"]`)?.focus()
   }
 
-  // Years and places are told apart by their block labels, so one colour; the chart's own groups keep the house palette.
+  // Places are told apart by their block labels, so one colour; the chart's own groups keep the house palette. Years get
+  // one colour each (#1709) while there are few enough for the palette, so 2025 and 2026 do not read as one group.
+  const yearsApart = active === 'year' && groups.length <= GROUP_COLORS.length
   const colour = (gi: number, tone?: string, key?: string, label?: string) =>
-    tone ? undefined : active === 'all' ? 'var(--ink-3)' : active === 'native' ? groupColor(key, gi, label) : 'var(--violet)'
+    tone ? undefined : active === 'all' ? 'var(--ink-3)' : active === 'native' ? groupColor(key, gi, label) : yearsApart ? GROUP_COLORS[gi]! : 'var(--violet)'
   const groupingName = (k: GroupingKey) =>
     k === 'all' ? 'All' : k === 'native' ? nativeName : k === 'year' ? 'By year' : k === 'place' ? (placeGrain === 'town' ? 'By town' : 'By state') : k === 'outcome' ? 'By outcome (AI reading)' : 'By who spoke (AI reading)'
   const aiGrouping = active === 'outcome' || active === 'side'

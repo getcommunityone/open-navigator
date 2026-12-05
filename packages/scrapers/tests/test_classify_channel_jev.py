@@ -202,3 +202,96 @@ def test_recheck_junk_verdict_clear_band(p, expected):
     else:
         assert (v.is_government, v.is_junk) == expected
         assert v.method == "jev"
+
+
+# --- #1641: a middle-band Jev answer is stored, so the next --llm run does not pay for it again ---
+
+
+class _MiddleBandJevClient(_FakeJevClient):
+    """Answers P(government) = 0.5 for every channel: between the two thresholds."""
+
+    def system_one(self, *, state, questions):
+        _FakeJevClient.calls += 1
+        return _FakeResp(0.5)
+
+
+@pytest.fixture()
+def middle_band_jev(fake_jev, monkeypatch):
+    monkeypatch.setattr(sys.modules["llm.typesafe.client"], "JevClient", _MiddleBandJevClient)
+    return fake_jev
+
+
+def _table(monkeypatch, channels):
+    """Stand-in for bronze_youtube_channel_classification with write_back's rule: a paid row is kept unless the new
+    row is paid too. load_paid_verdicts reads it the way the SQL does (classification_method IN ('jev', 'llm'))."""
+    table: dict[str, ccp.Verdict] = {}
+
+    def write_back(conn, verdicts, preserve, dry_run):
+        for cid, v in verdicts.items():
+            old = table.get(cid)
+            if old is None or v.method in ccp.PAID_METHODS or old.method not in ccp.PAID_METHODS:
+                table[cid] = v
+        return {"written": len(verdicts), "eligible": len(verdicts)}
+
+    monkeypatch.setattr(ccp, "load_seed_channels", lambda conn: set())
+    monkeypatch.setattr(ccp, "load_channel_stats", lambda conn, sample_titles=30: channels)
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(None, None, "heuristic", 0.0, "u"))
+    monkeypatch.setattr(
+        ccp, "load_paid_verdicts", lambda conn: {cid for cid, v in table.items() if v.method in ccp.PAID_METHODS}
+    )
+    monkeypatch.setattr(ccp, "write_back", write_back)
+    return table
+
+
+def test_middle_band_answer_is_stored_as_undecided_jev_row(middle_band_jev):
+    out = ccp._adjudicate([_stats("UC_mid")], provider="jev", gov_threshold=0.85, nongov_threshold=0.15)
+    v = out["UC_mid"]
+    assert (v.is_government, v.is_junk) == (None, None)  # neither government nor junk
+    assert not v.decided
+    assert v.method == "jev" and v.confidence == 0.5
+    assert v.reason == "jev: undecided, p_gov=0.500"
+
+
+def test_second_llm_run_makes_no_jev_call_for_an_answered_channel(middle_band_jev, monkeypatch):
+    table = _table(monkeypatch, [_stats("UC_mid"), _stats("UC_mid2")])
+
+    first = ccp.classify(object(), use_llm=True, llm_provider="jev")
+    assert middle_band_jev.calls == 2
+    assert table["UC_mid"].method == "jev" and table["UC_mid"].is_government is None and table["UC_mid"].is_junk is None
+    # Still undecided, and counted as asked: not government, not junk.
+    assert first["undecided"] == 2 and first["jev_undecided"] == 2
+    assert first.get("jev_gov", 0) == 0 and first.get("jev_junk", 0) == 0
+
+    middle_band_jev.calls = 0
+    second = ccp.classify(object(), use_llm=True, llm_provider="jev")
+    assert middle_band_jev.calls == 0
+    assert second["paid_kept"] == 2
+    assert table["UC_mid"].reason == "jev: undecided, p_gov=0.500"  # the heuristic row did not replace it
+
+
+def test_readjudicate_asks_middle_band_channels_again(middle_band_jev, monkeypatch):
+    _table(monkeypatch, [_stats("UC_mid")])
+    ccp.classify(object(), use_llm=True, llm_provider="jev")
+    middle_band_jev.calls = 0
+    ccp.classify(object(), use_llm=True, llm_provider="jev", readjudicate=True)
+    assert middle_band_jev.calls == 1
+
+
+def test_a_failed_jev_call_is_not_stored_so_it_is_asked_again(fake_jev, monkeypatch):
+    class _Failing(_FakeJevClient):
+        def system_one(self, *, state, questions):
+            _FakeJevClient.calls += 1
+            raise RuntimeError("Jev is down")
+
+    monkeypatch.setattr(sys.modules["llm.typesafe.client"], "JevClient", _Failing)
+    table = _table(monkeypatch, [_stats("UC_mid")])
+    ccp.classify(object(), use_llm=True, llm_provider="jev")
+    assert table["UC_mid"].method == "heuristic"
+    ccp.classify(object(), use_llm=True, llm_provider="jev")
+    assert fake_jev.calls == 2
+
+
+def test_recheck_junk_middle_band_still_leaves_the_junk_flag(middle_band_jev, monkeypatch):
+    """The junk re-check (#1639) is a different path: there an answer below the clear threshold must not store a
+    NULL/NULL row, which would lift the junk flag."""
+    assert ccp.recheck_junk_verdict(0.3) is None

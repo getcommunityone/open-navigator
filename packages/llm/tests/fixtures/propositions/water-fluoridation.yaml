@@ -1,0 +1,661 @@
+# Written known-answer passages for water-fluoridation (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: water-fluoridation
+question_versions:
+  water-fluoridation.p1-fluoridate: 1c5b1ab2f409
+  water-fluoridation.p2-refer-to-voters: 3c1447936ac9
+items:
+- id: water-fluoridation.p1-fluoridate:plain_for:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please fluoridate our water. It''s the safest, cheapest way to prevent cavities for every child here. Thank you for your time.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_for:01
+  passage: 'Westbrook City Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I support adding fluoride. Every major health group supports it.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_for:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Vote yes on fluoridation. The cost is a few cents a person.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_for:03
+  passage: 'Stony Creek Town Board, item 4. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Restart the fluoride program. We were better off with it. That''s all I have.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_for:04
+  passage: 'Chair Okafor: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I''m here for fluoridation. Please approve it.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_for:05
+  passage: 'Chair Nakamura: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m a dental hygienist and I support adding fluoride to the water. Thanks, council.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_for:06
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Fluoridate the water. Our town is one of the last in the county without it. Thanks, council.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:plain_against:00
+  passage: 'Harmon City Council, item 8. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I oppose adding fluoride to the water. It''s medication, and nobody asked me. Thank you for your time.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:plain_against:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Please vote no on fluoridation. I should have a choice about what''s in my water. Thank you.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:plain_against:02
+  passage: 'Chair Nakamura: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Don''t add fluoride. There are other ways to get it, like toothpaste. Thanks, council.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:plain_against:03
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''m against fluoridation. Please don''t approve it.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:plain_against:04
+  passage: 'Madam Chair Reyes: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Keep fluoride out of our water. Leave it as it is. Thank you.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:plain_against:05
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I''m here to ask council to reject fluoridation.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:plain_against:06
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. End the discussion and vote no on fluoride.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:conditional_support:00
+  passage: 'Marlow Town Board, item 9. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I''d support adding fluoride if the state pays for the equipment.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p1-fluoridate:conditional_support:01
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Fluoridate the water, as long as the level is at the lowest recommended amount.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p1-fluoridate:amendment_request:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Please approve fluoridation, but amend the plan to include public testing reports every year. Thank you for your time.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: water-fluoridation.p1-fluoridate:amendment_request:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I''m for adding fluoride. I''d ask council to add an annual review. Thanks, council.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: water-fluoridation.p1-fluoridate:rhetorical_ask:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. How many more children need fillings before we fluoridate the water? Please vote yes. Thank you for your time.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: water-fluoridation.p1-fluoridate:rhetorical_ask:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Who gave the city the right to medicate us through the tap? Don''t add it. Thank you for your time.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: water-fluoridation.p1-fluoridate:same_reason_both_ways:00
+  passage: 'Fairhaven Village Board, item 11. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Fluoridation costs money, but dental work costs more. Approve it.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p1-fluoridate:same_reason_both_ways:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Fluoridation costs money, and that''s a reason to reject it. Thank you.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p1-fluoridate:both_sides:00
+  passage: 'Oak Valley City Council, item 5. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m here for fluoridation. Please approve it. Thank you for your time. Madam Chair Reyes: Thank you. Next speaker. Thank you. I''ve lived in this town for twenty years. Keep fluoride out of our water. Leave it as it is. That''s all I have.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:both_sides:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. End the discussion and vote no on fluoride. That''s all I have. Mayor Lindqvist: Thank you. Next speaker, please. I live on Cedar Court and I wanted to say something tonight. Please fluoridate our water. It''s the safest, cheapest way to prevent cavities for every child here. Thanks, council.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:both_sides:02
+  passage: 'Mayor Brandt: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I''m a dental hygienist and I support adding fluoride to the water. Thank you for your time. Mayor Brandt: Thank you, sir. Who''s next? I live on Cedar Court and I wanted to say something tonight. Don''t add fluoride. There are other ways to get it, like toothpaste. That''s all I have.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:long_opponent_short_supporters:00
+  passage: 'Fairhaven Town Board, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m speaking against adding fluoride. I''ve read the plant''s proposal. It would cost four hundred thousand dollars to install the equipment and more every year to run it. It treats everybody, including those who don''t want it. I think the money would be better spent on dental care in the schools. Please vote no. Mayor Whitfield: Thank you. Next speaker. Fluoridate the water. Our town is one of the last in the county without it. Mayor Whitfield: Thank you, sir. Who''s next? Vote yes on fluoridation. The cost is a few cents a person. Mayor Whitfield: Thank you. Next speaker. I''m a dental hygienist and I support adding fluoride to the water.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: water-fluoridation.p1-fluoridate:public_for_officials_against:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Fluoridate the water. Our town is one of the last in the county without it. Thanks, council. Council Member Reyes: Thank you. I''ll be honest, I''m not there yet. I think we should not add fluoride to the community drinking water.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: water-fluoridation.p1-fluoridate:reason_not_position:00
+  passage: 'Lakeside Town Board, item 9. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. The water in my house tastes of chlorine in the summer. Thanks, council.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:reason_not_position:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I read the staff report and the equipment would cost four hundred thousand dollars.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:reason_not_position:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. The county two over added fluoride years ago. I don''t know how that went. That''s all I have.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:reason_not_position:03
+  passage: 'Mayor Lindqvist: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I''ve lived in this town for twenty years.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:passing_mention:00
+  passage: 'Council Member Hale: Under the utilities items this year staff listed the library annex, the senior van, water fluoridation, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, fluoridation, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:unrelated_sense:00
+  passage: Good evening. I'm with the dental office on Fifth. We're hosting a free toothbrush day for the school children and parents, and the hygienists will give out floss. Please stop by Saturday.
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:unrelated_sense:01
+  passage: Hi. I'm asking about the water bill. My bill doubled last month. I think there's a meter problem. Who do I call?
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:unrelated_sense:02
+  passage: I'm here for the swimming pool. The pool treatment chemicals are being changed this month, and the pool will be closed for two days. Please plan accordingly.
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:routine_update:00
+  passage: 'Water Director Moreau: A quick update. The plant met every state standard last month and the annual report is on the website. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:routine_update:01
+  passage: 'Utilities Manager Brandt: We flushed hydrants on the east side Tuesday and Wednesday. Some customers may see cloudy water for a day. That''s the report, and there''s nothing for council to vote on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:wrong_topic:00
+  passage: 'Mayor Brandt: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:wrong_topic:02
+  passage: 'Chair Okafor: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:staff_paraphrase:00
+  passage: 'Council Member Brandt: I want to say that we''ve heard from a lot of neighbors who want us to add fluoride to the community drinking water. I''ve heard it at the grocery store and in my inbox.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:staff_paraphrase:01
+  passage: 'City Manager Okafor: Staff has taken several calls from residents who would like the council to not add fluoride to the community drinking water. We''ve logged all of them.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:staff_paraphrase:02
+  passage: 'Council Member Moreau: The emails we received this week are running about two to one asking us to add fluoride to the community drinking water. I''ve read every one.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:staff_paraphrase:03
+  passage: 'Council Member Brandt: As the previous speaker mentioned, folks want us to not add fluoride to the community drinking water. I just want to make sure that''s reflected in the record.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:council_question_to_staff:00
+  passage: 'Council Member Brandt: Staff, if we were to add fluoride to the community drinking water, what would it cost us in the first year and who would run it? City Manager Okafor: I''ll get you a number by Friday.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:council_question_to_staff:01
+  passage: 'Council Member Moreau: Before we go further, can someone walk me through what it would take to add fluoride to the community drinking water? I don''t have a view yet, I just want to understand it. City Attorney Brandt: Sure, I can do that.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:officials_only:00
+  passage: 'Mayor Whitfield: No one has signed up to speak on the proposal to add fluoride to the city drinking water, so we''ll go to council. Council Member Brandt: I''m for it. I think we should add fluoride to the community drinking water. Council Member Okafor: I''m not there. I think we should not add fluoride to the community drinking water.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:officials_only:01
+  passage: 'Mayor Whitfield: Council, discussion on the proposal to add fluoride to the city drinking water. Council Member Moreau: My view is we should not add fluoride to the community drinking water. Council Member Brandt: I disagree, I''d like us to add fluoride to the community drinking water. Council Member Brandt: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:consent_vote:00
+  passage: 'Mayor Whitfield: Items 5 through 11 are on the consent agenda, including the proposal to add fluoride to the city drinking water. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Brandt: So moved. Council Member Okafor: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:procedural_continuance:00
+  passage: 'Mayor Whitfield: Item 9, the proposal to add fluoride to the city drinking water. We have no one signed up to speak. Council Member Moreau: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Brandt: Second. All in favor? Aye.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:no_public_comment:00
+  passage: 'Mayor Whitfield: Is there anyone who would like to speak on the proposal to add fluoride to the city drinking water? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: water-fluoridation.p2-refer-to-voters:plain_for:00
+  passage: 'Chair Nakamura: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Please put fluoride on the ballot. Let the voters decide.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_for:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I support sending the question to the voters. It''s their water. Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_for:02
+  passage: 'Mayor Brandt: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Vote yes on placing the fluoridation question on the November ballot. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_for:03
+  passage: 'Alder Springs Village Board, item 10. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Put it to a vote. If residents want it, they''ll say so.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_for:04
+  passage: 'Mayor Whitfield: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Refer the question to the voters. I''ll show up to vote. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_for:05
+  passage: 'Madam Chair Reyes: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I''m here to ask council to put fluoride on the ballot.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_for:06
+  passage: 'Ridgemont Borough Council, item 3. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Send it to the voters. That''s the right way to do it. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:plain_against:00
+  passage: 'Eastport County Commission, item 3. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I oppose putting fluoridation on the ballot. Council should decide it. Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:plain_against:01
+  passage: 'Chair Okafor: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Please don''t refer the question to voters. It will cost us thousands to run an election.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:plain_against:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Vote no on placing the fluoridation question on the ballot.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:plain_against:03
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Don''t send it to a vote. It will just divide the town.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:plain_against:04
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. I''m against the ballot question. Pass it or drop it yourselves. Thanks, council.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:plain_against:05
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Keep fluoride off the ballot this year. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:plain_against:06
+  passage: 'Fairhaven City Council, item 12. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Council shouldn''t punt it. Don''t refer it to voters.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:conditional_support:00
+  passage: 'Pinecrest County Commission, item 8. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I''ll support putting it on the ballot if the question comes with a fact sheet. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p2-refer-to-voters:conditional_support:01
+  passage: 'Mayor Brandt: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Refer it to the voters, but only in a general election and not a special one. Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p2-refer-to-voters:amendment_request:00
+  passage: 'Eastport Board of Supervisors, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Please refer the question to voters, but amend the ballot language so it doesn''t use the word medication. That''s all I have.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: water-fluoridation.p2-refer-to-voters:amendment_request:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m for sending it to the voters. I''d ask council to change the date to November.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: water-fluoridation.p2-refer-to-voters:rhetorical_ask:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Isn''t it the voters'' water? Why not let them decide? Put it on the ballot. That''s all I have.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: water-fluoridation.p2-refer-to-voters:rhetorical_ask:01
+  passage: 'Marlow Village Board, item 3. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Why are we paying for an election when you were elected to decide? Don''t refer it. Thanks, council.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: water-fluoridation.p2-refer-to-voters:same_reason_both_ways:00
+  passage: 'Ridgemont Board of Supervisors, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. A special election is expensive, but having voters decide is worth it. Refer it.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p2-refer-to-voters:same_reason_both_ways:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. A special election is expensive, and that''s the reason not to refer it. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p2-refer-to-voters:both_sides:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. I''m here to ask council to put fluoride on the ballot. Thank you. Chair Okafor: Thank you, sir. Who''s next? I''m here on behalf of our neighborhood association. I''m against the ballot question. Pass it or drop it yourselves. Thanks, council.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:both_sides:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I oppose putting fluoridation on the ballot. Council should decide it. Thank you. Mayor Lindqvist: Thank you, sir. Who''s next? Good evening, council. I live on Maple Street. Put it to a vote. If residents want it, they''ll say so. That''s all I have.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:both_sides:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Put it to a vote. If residents want it, they''ll say so. That''s all I have. Mayor Whitfield: Thank you. Next speaker. Thank you, council. I''m a parent and a homeowner here. Please don''t refer the question to voters. It will cost us thousands to run an election. That''s all I have.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I want to speak against sending fluoridation to the ballot. The last two referrals in the county failed and each election cost about forty thousand dollars. Voters read a question like this in thirty seconds in the booth. The council has the facts and the staff. Please decide yourselves and don''t refer it. Chair Nakamura: Thank you. Next speaker, please. I''m here to ask council to put fluoride on the ballot. Chair Nakamura: Thank you, sir. Who''s next? Put it to a vote. If residents want it, they''ll say so. Chair Nakamura: Thank you. Next speaker. I support sending the question to the voters. It''s their water.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: water-fluoridation.p2-refer-to-voters:public_for_officials_against:00
+  passage: 'Marlow Village Board, item 9. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Put it to a vote. If residents want it, they''ll say so. That''s all I have. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should not put the fluoridation question on the ballot.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: water-fluoridation.p2-refer-to-voters:reason_not_position:00
+  passage: 'Mayor Brandt: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. The last fluoride vote in the county was in 2012. I remember that. Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:reason_not_position:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. My neighbor says the election would be in November. I wasn''t sure. Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:reason_not_position:02
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I''m not sure what a ballot question would say. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:reason_not_position:03
+  passage: 'Ridgemont City Council, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I''ve voted in every local election for thirty years. Thanks, council.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:passing_mention:00
+  passage: 'Council Member Hale: Under the utilities items this year staff listed the library annex, the senior van, water fluoridation, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, fluoridation, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:unrelated_sense:00
+  passage: Good evening. I'm with the dental office on Fifth. We're hosting a free toothbrush day for the school children and parents, and the hygienists will give out floss. Please stop by Saturday.
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:unrelated_sense:01
+  passage: Hi. I'm asking about the water bill. My bill doubled last month. I think there's a meter problem. Who do I call?
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:unrelated_sense:02
+  passage: I'm here for the swimming pool. The pool treatment chemicals are being changed this month, and the pool will be closed for two days. Please plan accordingly.
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:routine_update:00
+  passage: 'Water Director Moreau: A quick update. The plant met every state standard last month and the annual report is on the website. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:routine_update:01
+  passage: 'Utilities Manager Brandt: We flushed hydrants on the east side Tuesday and Wednesday. Some customers may see cloudy water for a day. That''s the report, and there''s nothing for council to vote on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:wrong_topic:00
+  passage: 'Mayor Lindqvist: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:wrong_topic:02
+  passage: 'Chair Okafor: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:staff_paraphrase:00
+  passage: 'Council Member Reyes: I want to say that we''ve heard from a lot of neighbors who want us to put the fluoridation question on the ballot for voters. I''ve heard it at the grocery store and in my inbox.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:staff_paraphrase:01
+  passage: 'City Manager Okafor: Staff has taken several calls from residents who would like the council to not put the fluoridation question on the ballot. We''ve logged all of them.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:staff_paraphrase:02
+  passage: 'Council Member Hale: The emails we received this week are running about two to one asking us to put the fluoridation question on the ballot for voters. I''ve read every one.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:staff_paraphrase:03
+  passage: 'Council Member Moreau: As the previous speaker mentioned, folks want us to not put the fluoridation question on the ballot. I just want to make sure that''s reflected in the record.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:council_question_to_staff:00
+  passage: 'Council Member Reyes: Staff, if we were to put the fluoridation question on the ballot for voters, what would it cost us in the first year and who would run it? City Manager Okafor: I''ll get you a number by Friday.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:council_question_to_staff:01
+  passage: 'Council Member Hale: Before we go further, can someone walk me through what it would take to put the fluoridation question on the ballot for voters? I don''t have a view yet, I just want to understand it. City Attorney Moreau: Sure, I can do that.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposal to put the fluoridation question to voters, so we''ll go to council. Council Member Reyes: I''m for it. I think we should put the fluoridation question on the ballot for voters. Council Member Okafor: I''m not there. I think we should not put the fluoridation question on the ballot.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposal to put the fluoridation question to voters. Council Member Hale: My view is we should not put the fluoridation question on the ballot. Council Member Moreau: I disagree, I''d like us to put the fluoridation question on the ballot for voters. Council Member Reyes: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposal to put the fluoridation question to voters. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Reyes: So moved. Council Member Okafor: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposal to put the fluoridation question to voters. We have no one signed up to speak. Council Member Hale: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Moreau: Second. All in favor? Aye.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposal to put the fluoridation question to voters? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: water-fluoridation.p2-refer-to-voters:independence:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I''d like the voters to decide on fluoride. I''m not saying whether I''m for or against it. Put it on the ballot. Thank you.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: water-fluoridation.p2-refer-to-voters:independence:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Let the voters decide. If it goes on the ballot, I''ll vote yes on adding fluoride.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: water-fluoridation.p1-fluoridate:independence:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Let the voters decide. If it goes on the ballot, I''ll vote yes on adding fluoride.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: water-fluoridation.p1-fluoridate:independence:01
+  passage: 'Clearwater Borough Council, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Council should decide this itself. I oppose adding fluoride, and I oppose sending it to the voters. Thank you for your time.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: water-fluoridation.p2-refer-to-voters:independence:02
+  passage: 'Clearwater Borough Council, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Council should decide this itself. I oppose adding fluoride, and I oppose sending it to the voters. Thank you for your time.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: independence

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
-import { buildHotPills, parsePillSort, pillBadgeText, sortHotPills, topicHeated, topicRise } from './hotTopics'
+import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, storyRow, headerRowPills, sortHotPills, topicHeated, topicRise } from './hotTopics'
 
 const topic = (o: Partial<YoyTopic> & { slug: string }): YoyTopic => ({
   topic_id: 1, name: o.slug, source: 'civicsearch', has_story: false, year_a: '2025', year_b: '2026',
@@ -90,5 +90,72 @@ describe('parsePillSort / sortHotPills (#1498)', () => {
     expect(sortHotPills(base, 'hot').map((x) => x.id)).toEqual(base.map((x) => x.id))
     expect(sortHotPills(base, 'heat').map((x) => x.id)[0]).toBe('immigration')
     expect(sortHotPills(base, 'trending').map((x) => x.id)[0]).toBe('building-setbacks')
+  })
+})
+
+// The header's row starts with the site's lead story whatever the ranking (#1800, owner 2026-12-04).
+describe('pinFirst', () => {
+  const row = [{ id: 'budget' }, { id: 'parking' }, { id: 'data-centers' }, { id: 'guns' }]
+  it('moves the pinned topic to the front and keeps the others in their order', () => {
+    expect(pinFirst(row, 'data-centers').map((p) => p.id)).toEqual(['data-centers', 'budget', 'parking', 'guns'])
+  })
+  it('leaves a row alone when the pinned topic is already first, or is not in it', () => {
+    expect(pinFirst([{ id: 'data-centers' }, { id: 'guns' }], 'data-centers').map((p) => p.id)).toEqual(['data-centers', 'guns'])
+    expect(pinFirst([{ id: 'budget' }, { id: 'guns' }], 'data-centers').map((p) => p.id)).toEqual(['budget', 'guns'])
+  })
+  it('does not change the list it was given', () => {
+    const before = row.map((p) => p.id)
+    pinFirst(row, 'data-centers')
+    expect(row.map((p) => p.id)).toEqual(before)
+  })
+})
+
+// The header's row (#1800, owner 2026-12-04): national meetings, most first, the same on every page.
+describe('rankByMeetings', () => {
+  it('orders by meetings, most first, then by title, without changing its input', () => {
+    const row = [{ id: 'a', title: 'Parks', meetings: 5 }, { id: 'b', title: 'Budget', meetings: 90 }, { id: 'c', title: 'Animals', meetings: 5 }]
+    expect(rankByMeetings(row).map((p) => p.id)).toEqual(['b', 'c', 'a'])
+    expect(row.map((p) => p.id)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+// #1800 (owner, 2026-12-04): the header ranks EVERY topic by its meetings, not only the rising or heated ones.
+describe('allTopicPills', () => {
+  it('includes every topic with meetings and every live story, once each', () => {
+    const p = allTopicPills(live, yoy([
+      topic({ slug: 'property-ownership', topic_id: 1, share_a: 0.1, share_b: 0.1, meetings_b: 3537 } as never),
+      topic({ slug: 'data-centers', topic_id: 7, share_a: 0.04, share_b: 0.08, meetings_b: 976, has_story: true } as never),
+    ]))
+    expect(p.map((x) => x.id).sort()).toEqual(['data-centers', 'guns', 'property-ownership'])
+    expect(p.find((x) => x.id === 'property-ownership')!.meetings).toBe(3537)
+    expect(p.find((x) => x.id === 'data-centers')!.live).toBe(true)
+  })
+  it('is just the live stories with no yoy data', () => {
+    expect(allTopicPills(live, undefined).map((x) => x.id)).toEqual(['data-centers', 'guns'])
+  })
+})
+
+// The header's row links to stories only, and education waits for a section of its own (owner, 2026-12-04).
+describe('storyRow', () => {
+  it('keeps topics with a story and leaves out education', () => {
+    const row = [
+      { id: 'data-centers', live: true }, { id: 'property-ownership', live: false },
+      { id: 'education-schools-students', live: true }, { id: 'traffic-safety', live: true },
+    ]
+    expect(storyRow(row).map((p) => p.id)).toEqual(['data-centers', 'traffic-safety'])
+  })
+})
+
+describe('headerRowPills (#1709: chip bar and headline menu share one list)', () => {
+  const l = [{ id: 'data-centers', title: 'Data centers' }, { id: 'guns', title: 'Gun control' }, { id: 'rent', title: 'Rent' }]
+  const y = yoy([topic({ slug: 'guns', meetings_b: 40 }), topic({ slug: 'rent', meetings_b: 90 }), topic({ slug: 'data-centers', meetings_b: 5 }), topic({ slug: 'no-story', meetings_b: 500 })])
+  it('lists stories only, lead first, then by meetings', () => {
+    expect(headerRowPills(allTopicPills(l, y), 'data-centers').map((p) => p.id)).toEqual(['data-centers', 'rent', 'guns'])
+  })
+  it('keeps the viewed topic when it falls past the limit', () => {
+    const many = Array.from({ length: 16 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, live: true, meetings: 100 - i }))
+    const row = headerRowPills(many as never, 'none', 't15')
+    expect(row).toHaveLength(14)
+    expect(row[13]!.id).toBe('t15')
   })
 })

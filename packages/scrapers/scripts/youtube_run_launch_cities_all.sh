@@ -26,7 +26,11 @@ BACKFILL_LIMIT="${BACKFILL_LIMIT:-40}"
 BACKFILL_DELAY="${BACKFILL_DELAY:-12}"
 ANALYZE_DAYS="${ANALYZE_DAYS:-90}"
 LOG="${LOG:-/tmp/launch-cities-all_$(date +%Y%m%d_%H%M%S).log}"
-PSQL_URL="${DATABASE_URL:-postgresql://postgres:password@localhost:5433/open_navigator}"
+PSQL_URL="${OPEN_NAVIGATOR_DATABASE_URL:-${NEON_DATABASE_URL_DEV:-${DATABASE_URL:-}}}"
+if [[ -z "$PSQL_URL" ]]; then
+  echo "ERROR: Set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV before running." >&2
+  exit 1
+fi
 
 exec > >(tee -a "$LOG") 2>&1
 echo "=== launch-cities ALL $(date -Iseconds) log=$LOG ==="

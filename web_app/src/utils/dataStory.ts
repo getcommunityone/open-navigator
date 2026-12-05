@@ -18,6 +18,7 @@ import { communityEventKindLabel, concernLabel, siteSourcesText, siteTotal } fro
 import type { StanceQuestion } from '../api/stance'
 import { questionText } from './storyQuestion'
 import { countClauses, joinClauses } from './clauses'
+import { recordName } from './recordNames'
 import STORY_COPY from '../data/seo/story-copy.json'
 import {
   DOT_CAP,
@@ -57,7 +58,7 @@ export interface StoryScreen {
    * readers answered (#950). `question` remains a kind for tests and any legacy screen helper; the story no longer opens on
    * it. `chart` is one dataset.
    */
-  kind: 'question' | 'scope' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline'
+  kind: 'question' | 'scope' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'next-steps'
   /** "For context": the screen is records about the topic that are not something said in a meeting (sites, projects). */
   kicker?: string
 }
@@ -66,22 +67,26 @@ export interface StoryScreen {
 export const DATA_CENTER_STORY: StoryScreen[] = [
   { id: 'overview', eyebrow: 'Overview', chart: null, kind: 'overview' },
   // What's coming up (#1302): scheduled meetings, hearings and open state bills; second, where a reader can still act.
+  // Not recordName('upcoming'): this screen lists open state bills as well as hearings, so it keeps the wider name; its link
+  // to the hearings section still says "Hearings coming up" (#1696).
   { id: 'upcoming', eyebrow: 'Coming up', chart: null, kind: 'upcoming' },
   // Who's working on this (#1345): the nonprofits in the place tied to data centers by the record.
   { id: 'nonprofits', eyebrow: 'Nonprofits', chart: null, kind: 'nonprofits' },
   // What happened next (#1314): the chain from the meetings to what followed.
   { id: 'outcomes', eyebrow: 'What happened', chart: null, kind: 'outcomes' },
   { id: 'voices', eyebrow: 'Who spoke up', chart: 'positions', kind: 'chart' },
-  { id: 'sites', eyebrow: 'Sites', chart: 'sites', kind: 'chart', kicker: 'For context' },
+  { id: 'sites', eyebrow: recordName('sites'), chart: 'sites', kind: 'chart', kicker: 'For context' },
   // Data centers over time (#1348): sites by the year of their earliest real date, animated, with proposed sites ahead.
   { id: 'over-time', eyebrow: 'Over time', chart: null, kind: 'timeline', kicker: 'For context' },
-  { id: 'projects', eyebrow: 'Proposals', chart: 'projects', kind: 'chart', kicker: 'For context' },
-  { id: 'jobs', eyebrow: 'Promises', chart: 'job-claims', kind: 'chart' },
+  { id: 'projects', eyebrow: recordName('projects'), chart: 'projects', kind: 'chart', kicker: 'For context' },
+  { id: 'jobs', eyebrow: recordName('jobs'), chart: 'job-claims', kind: 'chart' },
   { id: 'concerns', eyebrow: 'Concerns', chart: 'concerns', kind: 'chart' },
-  { id: 'meetings', eyebrow: 'Meetings', chart: 'meeting-mentions', kind: 'chart' },
-  { id: 'agendas', eyebrow: 'Agendas', chart: 'agenda-items', kind: 'chart' },
+  { id: 'meetings', eyebrow: recordName('meetings'), chart: 'meeting-mentions', kind: 'chart' },
+  { id: 'agendas', eyebrow: recordName('agendas'), chart: 'agenda-items', kind: 'chart' },
   { id: 'decisions', eyebrow: 'Decisions', chart: 'decisions', kind: 'chart' },
-  { id: 'gatherings', eyebrow: 'Gatherings', chart: 'community-events', kind: 'chart' },
+  { id: 'gatherings', eyebrow: recordName('gatherings'), chart: 'community-events', kind: 'chart' },
+  // What you can do (#1692): every place's story has this step, whatever the data (never dropped when empty).
+  { id: 'next-steps', eyebrow: 'What you can do', chart: null, kind: 'next-steps' },
   { id: 'verdict', eyebrow: 'Your answer', chart: null, kind: 'verdict' },
 ]
 
@@ -245,6 +250,19 @@ export function storyScreenIndex(screens: ReadonlyArray<{ id: string }>, param: 
   return screens.findIndex((s) => s.id === id)
 }
 
+/**
+ * The position, in a new list of screens, of the screen that was at `active` in the old one (#1731). A story drops its empty
+ * screens as each request answers, so a position alone points at a neighbour once a screen before it has gone. When the
+ * screen itself is gone, or there was no screen at that position, the position is returned as it was: where the reader
+ * goes then is the landing rule's decision (`useStoryScreens`), not this function's.
+ */
+export function keptScreenIndex(prev: ReadonlyArray<{ id: string }>, next: ReadonlyArray<{ id: string }>, active: number): number {
+  const id = prev[active]?.id
+  if (!id) return active
+  const at = next.findIndex((s) => s.id === id)
+  return at >= 0 ? at : active
+}
+
 /** Every dataset the story reads. */
 export const STORY_CHARTS: ChartKey[] = DATA_CENTER_STORY.flatMap((s) => (s.chart ? [s.chart] : []))
 
@@ -295,6 +313,10 @@ function placeFor(key: string, scope: StoryScope): string | null {
 }
 
 const plural = (n: number, one: string, many = `${one}s`) => `${fmt(n)} ${n === 1 ? one : many}`
+/** "Nationally, 84 meeting agendas name a data center." (#1709): the count is the subject, the verb agrees with it, and
+ * the place comes first because a headline never starts with a figure. */
+export const namesDataCenter = (n: number, thing: 'agenda' | 'passage', place: string | null, verb: 'name' | 'mention') =>
+  `${place ? `In ${place}` : 'Nationally'}, ${plural(n, `meeting ${thing}`)} ${n === 1 ? `${verb}s` : verb} a data center.`
 const lower = (s: string) => s.charAt(0).toLowerCase() + s.slice(1)
 
 // --- the row of large counts --------------------------------------------------------------------------------------
@@ -385,9 +407,8 @@ export const SPEAKERS_NOT_RECORDED = 'No public comment on a data center item is
 /** Meetings were reviewed and none had a speaker on a data center item (#1059): the count is a real 0, said plainly. */
 export function speakersNoneFound(reviewed: number, scope?: StoryScope | null): string {
   const place = scope?.stateName ? ` in ${storyScopeLabel(scope)}` : ''
-  return reviewed === 1
-    ? `The 1 meeting reviewed${place} had no public speaker on a data center item.`
-    : `None of the ${fmt(reviewed)} meetings reviewed${place} had a public speaker on a data center item.`
+  // What was reviewed first, then what was missing (#1774): never "None of the 1 ...".
+  return `The ${fmt(reviewed)} ${reviewed === 1 ? 'meeting' : 'meetings'} reviewed${place} had no public speaker on a data center item.`
 }
 /** The one quiet line the hub and the story show while the table behind these figures is not in the database. */
 export const POSITIONS_NOT_LOADED = 'Who spoke for and against is not loaded yet.'
@@ -530,6 +551,24 @@ function positionsText(res: DataCenterPositionsResponse, scope: StoryScope): Scr
   return { headline, context: `${rest}${shapeNote}${votes ? `${votes} ` : ''}How often does it come up?`, empty: false, failed: false }
 }
 
+/**
+ * The Sites headline when no site is listed as operating (#1774): what there is first, then what is missing, right for one
+ * site and for many, with no count of 0 ("0 are planned") and never "None of the 1 ...". `pipeline` is planned plus under
+ * construction; `place` null is the nation.
+ */
+export function sitesNoneOperatingHeadline(total: number, pipeline: number, place: string | null): string {
+  if (total === 1) {
+    return pipeline > 0
+      ? `The 1 data center site ${where(place)} is planned or under construction, not operating yet.`
+      : `The 1 data center site ${where(place)} is not listed as operating, planned or under construction.`
+  }
+  // A headline never starts with a figure: the place comes first.
+  const sites = `${place ? `In ${place}` : 'Nationally'}, ${plural(total, 'data center site')} are listed`
+  return pipeline > 0
+    ? `${sites}: none as operating yet, ${fmt(pipeline)} as planned or under construction.`
+    : `${sites}: none as operating, planned or under construction.`
+}
+
 function sitesText(res: DataCenterSitesResponse, scope: StoryScope): ScreenText | null {
   const k = res.counts
   if (!k) return null
@@ -539,7 +578,7 @@ function sitesText(res: DataCenterSitesResponse, scope: StoryScope): ScreenText 
   const pipeline = k.planned + k.under_construction
   const headline =
     k.operating === 0
-      ? `None of the ${plural(total, 'data center site')} ${where(place)} ${total === 1 ? 'is' : 'are'} listed as operating; ${fmt(pipeline)} ${pipeline === 1 ? 'is' : 'are'} planned or under construction.`
+      ? sitesNoneOperatingHeadline(total, pipeline, place)
       : `Of ${plural(total, 'data center site')} ${where(place)}, ${fmt(k.operating)} ${k.operating === 1 ? 'is' : 'are'} operating, and ${fmt(pipeline)} more ${pipeline === 1 ? 'is' : 'are'} planned or under construction.`
   const rest: string[] = []
   if ((k.cancelled ?? 0) > 0) rest.push(`${fmt(k.cancelled ?? 0)} cancelled, per the source`)
@@ -688,8 +727,8 @@ function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope)
       : meetings > 0 && passages > 0
       ? `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}, in ${plural(passages, 'quoted passage')}.`
       : passages > 0
-        ? `Meeting passages that mention a data center ${where(place)} number ${fmt(passages)}.`
-        : `Meeting passages that mention a data center ${where(place)} number ${fmt(items.length)}.`
+        ? namesDataCenter(passages, 'passage', place, 'mention')
+        : namesDataCenter(items.length, 'passage', place, 'mention')
   const years = tally(items, (m) => yearOf(m.meeting_date)).sort((a, b) => a.key.localeCompare(b.key))
   let lead = ''
   const complete = passages > 0 && items.length >= passages
@@ -702,17 +741,29 @@ function meetingsText(res: DataCenterMeetingMentionsResponse, scope: StoryScope)
   return { headline, context: `${lead}What is on the agenda?`, empty: false, failed: false }
 }
 
+/**
+ * The Agendas headline (#1774): how many agendas name a data center, then which meetings they are for. It reads right for
+ * one and for many, states no count of 0 and never starts "None of the 1 ...". `upcoming` + `past` must be more than 0;
+ * `place` null is the nation.
+ */
+export function agendasHeadline(upcoming: number, past: number, place: string | null): string {
+  const n = upcoming + past
+  const names = n === 1 ? 'names' : 'name'
+  // A headline never starts with a figure: the place comes first.
+  const lead = `${place ? `In ${place}` : 'Nationally'}, ${plural(n, 'meeting agenda')} ${names} a data center`
+  // "Past" is an agenda whose meeting date has passed; whether the meeting was held is not on record.
+  if (upcoming === 0) return n === 1 ? `${lead}. Its meeting date has passed.` : `${lead}. All are for meetings whose date has passed.`
+  if (past === 0) return n === 1 ? `${lead}, for an upcoming meeting.` : `${lead}, all for upcoming meetings.`
+  return `${lead}: ${fmt(upcoming)} for ${upcoming === 1 ? 'an upcoming meeting' : 'upcoming meetings'}, ${fmt(past)} for ${past === 1 ? 'a past one' : 'past ones'}.`
+}
+
 function agendasText(res: DataCenterAgendaItemsResponse, scope: StoryScope): ScreenText | null {
   const u = res.counts?.upcoming ?? 0
   const p = res.counts?.past ?? 0
   if (u + p <= 0) return null
   const place = placeFor('agenda-items', scope)
-  const headline =
-    u > 0
-      ? `Of ${plural(u + p, 'meeting agenda')} that ${u + p === 1 ? 'names' : 'name'} a data center ${where(place)}, ${fmt(u)} ${u === 1 ? 'is' : 'are'} for upcoming meetings and ${fmt(p)} for past ones.`
-      : `None of the ${plural(p, 'meeting agenda')} that ${p === 1 ? 'names' : 'name'} a data center ${where(place)} is for an upcoming meeting.`
   return {
-    headline,
+    headline: agendasHeadline(u, p, place),
     context: 'Upcoming means the meeting date has not passed. What did the meetings decide?',
     empty: false,
     failed: false,
@@ -755,7 +806,7 @@ function gatheringsText(res: CommunityEventsResponse, scope: StoryScope): Screen
   const atLeast = items.length >= DOT_CAP ? 'at least ' : ''
   const parts = shown.map(phrase)
   const named = other > 0 ? `${parts.join(', ')} and ${fmt(other)} of other kinds` : parts.length === 2 ? `${parts[0]} and ${parts[1]}` : parts[0]!
-  const headline = `Company-hosted data center meetings listed ${where(place)} number ${atLeast}${fmt(items.length)}: ${named}.`
+  const headline = `${place ? `In ${place}` : 'Nationally'}, ${atLeast}${plural(items.length, 'company-hosted data center meeting')} ${items.length === 1 ? 'is' : 'are'} listed: ${named}.`
   return {
     headline,
     context: 'Listed in news and company announcements. That is the record. Where do you stand now?',
@@ -829,8 +880,8 @@ function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaptio
     const lead = distinctHeadline(
       caption.text,
       meetings ? `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}.` : null,
-      passages ? `Meeting passages that mention a data center ${where(place)} number ${fmt(passages)}.` : null,
-      agendas ? `Meeting agendas that name a data center ${where(place)} number ${fmt(agendas)}.` : null,
+      passages ? namesDataCenter(passages, 'passage', place, 'mention') : null,
+      agendas ? namesDataCenter(agendas, 'agenda', place, 'name') : null,
     )
     if (lead) return { headline: lead, context, empty: false, failed: false }
   }
@@ -844,8 +895,8 @@ function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaptio
     }
   }
   if (meetings) return { headline: `A data center came up in ${plural(meetings, 'meeting')} ${where(place)}.`, context, empty: false, failed: false }
-  if (passages) return { headline: `Meeting passages that mention a data center ${where(place)} number ${fmt(passages)}.`, context, empty: false, failed: false }
-  if (agendas) return { headline: `Meeting agendas that name a data center ${where(place)} number ${fmt(agendas)}.`, context, empty: false, failed: false }
+  if (passages) return { headline: namesDataCenter(passages, 'passage', place, 'mention'), context, empty: false, failed: false }
+  if (agendas) return { headline: namesDataCenter(agendas, 'agenda', place, 'name'), context, empty: false, failed: false }
   if (stats.length === 0) return noData(scope)
   return {
     headline: scope.stateName ? 'No meeting records are available for this place.' : 'No meeting records are available.',
@@ -920,6 +971,9 @@ function screenTextRaw(
   if (screen.kind === 'timeline') {
     // The page words this screen from its own query (utils/siteTimeline.timelineHeadline); this is the fallback.
     return { headline: 'Data center sites over time', context: '', empty: false, failed: false }
+  }
+  if (screen.kind === 'next-steps') {
+    return { headline: 'What you can do next', context: '', empty: false, failed: false }
   }
   if (screen.kind === 'upcoming') {
     // The page words this screen from its own query (utils/topicUpcoming.upcomingHeadline); this is the fallback.

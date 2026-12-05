@@ -72,7 +72,7 @@ for (const [dev, opts] of [['pixel7', devices['Pixel 7']], ['desk', { viewport: 
 // 2. Deep links.
 const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } })
 console.log('\ndeep links')
-for (const [screen, label] of [['meetings', 'Meetings'], ['concerns', 'Concerns'], ['voices', 'Who spoke up']]) {
+for (const [screen, label] of [['meetings', 'Said in meetings'], ['concerns', 'Concerns'], ['voices', 'Who spoke up']]) {
   const page = await desk.newPage()
   await page.goto(`${base}/stories/data-centers?state=AL&screen=${screen}`, { waitUntil: 'networkidle', timeout: 120_000 })
   await page.waitForFunction(() => document.querySelector('[data-testid="stance-current"]')?.textContent, null, { timeout: 120_000 })

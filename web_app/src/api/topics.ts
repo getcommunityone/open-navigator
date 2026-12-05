@@ -1,6 +1,7 @@
 // API client for the policy-topic taxonomy (browse of topics + their keyword
 // clusters). Backs the Browse Topics page.
 import api from '../lib/api'
+import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export interface TopicSummary {
   topic_id: number
@@ -17,6 +18,56 @@ export interface TopicSummary {
    *  (national, state, or city when both `state` and `city` are passed).
    *  null/undefined = no count available. */
   meeting_count?: number | null
+  /** One topic system (#1851). Absent on older API builds = active. */
+  status?: TopicStatus
+  /** Merged themes: the curated slug they map to. */
+  merged_into?: string | null
+}
+
+export type TopicStatus = 'active' | 'merged' | 'retired'
+
+/** `GET /api/topics/{ref}/status` (#1851). `name` is null for merged and retired themes. */
+export interface TopicDetail {
+  topic_id: number | null
+  name: string | null
+  query_id: string | null
+  source: string | null
+  status: TopicStatus
+  merged_into: string | null
+}
+
+/** A topic's status by id or slug. Unknown topics reject with a 404 (the caller shows its not-found page). */
+export async function fetchTopicStatus(ref: string): Promise<TopicDetail> {
+  const res = await api.get<TopicDetail>(`/topics/${encodeURIComponent(ref)}/status`)
+  return res.data
+}
+
+export interface InactiveTopics {
+  ids: Set<number>
+  slugs: Set<string>
+}
+
+export function inactiveTopics(topics: TopicSummary[]): InactiveTopics {
+  const out: InactiveTopics = { ids: new Set(), slugs: new Set() }
+  for (const t of topics) {
+    if (t.status && t.status !== 'active') {
+      out.ids.add(t.topic_id)
+      if (t.query_id) out.slugs.add(t.query_id)
+    }
+  }
+  return out
+}
+
+/** The merged and retired themes (ids and slugs), for lists that do not come from `/api/topics` (yoy, rankings). */
+export async function fetchInactiveTopics(): Promise<InactiveTopics> {
+  const res = await api.get<TopicSummary[]>('/topics', { params: { include_inactive: true } })
+  return inactiveTopics(res.data)
+}
+
+/** Drop merged and retired themes from any list keyed by topic id or slug. */
+export function dropInactive<T extends { topic_id: number; slug?: string | null }>(rows: T[], inactive: InactiveTopics | undefined): T[] {
+  if (!inactive) return rows
+  return rows.filter((r) => !inactive.ids.has(r.topic_id) && !(r.slug && inactive.slugs.has(r.slug)))
 }
 
 /** Fetch the topic catalog. Pass a 2-letter `state` (and optional `city`) to
@@ -32,7 +83,7 @@ export async function fetchTopics(state?: string, city?: string): Promise<TopicS
 }
 
 /** A meeting whose transcript matched a curated topic's keywords. */
-export interface TopicMeeting {
+export interface TopicMeeting extends HeadlineFields {
   video_id: string
   title: string | null
   /** ISO yyyy-mm-dd or null. */
@@ -69,6 +120,17 @@ export interface TopicMeeting {
   in_passing?: boolean
   /** `/meetings`: the meeting's page in the app, or null. */
   meeting_url?: string | null
+  /** Viral signal fields (#1887; populated for topic_id = 100902). */
+  viral_level?: number | null
+  viral_stars?: string | null
+  view_z_score?: number | null
+  view_count?: number | null
+  channel_mean_views?: number | null
+  view_delta?: number | null
+  peak_timestamp_seconds?: number | null
+  peak_timestamp_label?: string | null
+  peak_timestamp_mentions?: number | null
+  peak_timestamp_url?: string | null
 }
 
 /** `/meetings` (#1293): the scope's meetings by what the record says about people and positions. Never speakers. */
@@ -322,14 +384,7 @@ export interface TopicCaptionFacts {
    * Recorded votes in scope (data centers only, #1289): decisions with a tally and their summed votes. Null when no meeting
    * in scope was reviewed; absent on older servers.
    */
-  votes?: {
-    decisions: number
-    for: number
-    against: number
-    /** #1290: decisions whose vote went for / against the data center (dbt vote_side); null when not available. */
-    decisions_for?: number | null
-    decisions_against?: number | null
-  } | null
+  votes?: CaptionVotes | null
   /** #1330: officials' position in the meeting reading (P >= 0.7 for a side), and meetings with any position. */
   official_against_meetings?: number | null
   official_for_meetings?: number | null
@@ -371,6 +426,16 @@ export interface TopicCaptionFacts {
   wider?: CaptionWiderLean[] | null
 }
 
+/** Recorded votes in scope (#1289). */
+export interface CaptionVotes {
+  decisions: number
+  for: number
+  against: number
+  /** #1290: decisions whose vote went for / against the data center (dbt vote_side); null when not available. */
+  decisions_for?: number | null
+  decisions_against?: number | null
+}
+
 /** One broader scope's AI reading (Jev) for the caption's fallback (#1182). */
 export interface CaptionWiderLean {
   level: 'state' | 'national'
@@ -384,6 +449,8 @@ export interface CaptionWiderLean {
   public_split_meetings?: number
   public_silent_meetings?: number
   disagreement_meetings: number
+  /** #1807: this scope's recorded votes, same meaning as `TopicCaptionFacts.votes`. Null when not read; absent on older servers. */
+  votes?: CaptionVotes | null
 }
 
 /** `GET /api/topics/{topic}/caption-facts?state=&city=` (#1125). */
@@ -424,5 +491,35 @@ export async function fetchTopicTopConcern(topic: string, state?: string, city?:
   if (state) params.state = state
   if (state && city) params.city = city
   const res = await api.get<TopicTopConcern>(`/topics/${encodeURIComponent(topic)}/top-concern`, { params })
+  return res.data
+}
+
+/** One meeting from `GET /api/topics/{topic}/meetings-by-place` (#1894). */
+export interface TopicPlaceMeeting {
+  meeting_id: string
+  jurisdiction_id?: string | null
+  jurisdiction_name?: string | null
+  /** ISO yyyy-mm-dd or null. */
+  meeting_date?: string | null
+  meeting_title?: string | null
+  /** The meeting page in the app (/meetings/...), else the recording's own URL. */
+  url?: string | null
+  /** Verbatim matched passage, matched words in <mark> (render with highlightSnippet). */
+  snippet?: string | null
+}
+
+export interface TopicPlaceMeetings {
+  topic: string
+  state_code: string
+  available: boolean
+  total: number
+  items: TopicPlaceMeeting[]
+}
+
+/** `GET /api/topics/{topic}/meetings-by-place` (#1894): a topic's meetings in the governments of one county. `topic` is `data-centers` or a topic id. */
+export async function fetchTopicPlaceMeetings(topic: string | number, state: string, jurisdictionIds: string[], limit = 20): Promise<TopicPlaceMeetings> {
+  const res = await api.get<TopicPlaceMeetings>(`/topics/${encodeURIComponent(String(topic))}/meetings-by-place`, {
+    params: { state, jurisdiction_ids: jurisdictionIds.join(','), limit },
+  })
   return res.data
 }

@@ -6,6 +6,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { DRILL_FROM_NATIONAL } from '../stance/drillState'
 import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from '../stance/useProgressiveCount'
+import { useMapCardSlot } from '../stance/MapCardSlot'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
@@ -38,10 +39,15 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { STANCE_ORDER, bandSides, speakersOf, stanceCount, type Stance, type StanceCounts } from '../../utils/boxSplit'
 import { pickBoxQuote } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
+import SmallStateButtons from './SmallStateButtons'
+import { stateBoxesFromSquares } from './smallStates'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
+import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
+import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
+import { useStateCoverage } from '../../hooks/useStateCoverage'
 
 export interface StateMarker {
   state_code: string
@@ -101,6 +107,14 @@ interface Props {
   quotes?: Map<string, StateQuote[]>
   /** Real speaker counts per state, national (#1087). Absent (the rentals story): boxes show meetings only. */
   stance?: StateStance[] | null
+  /** The count of meetings where officials sided against the public for the page's scope (the nation, or the state the map
+   *  is drawn for), from the caption facts the page's own paragraph prints (#1760). The title states this one, so the page
+   *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
+   *  uses the map's own rows. */
+  officialsTotal?: number | null
+  /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
+   *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
+  stanceLoading?: boolean
   /** The state the page is scoped to: its boxes at full strength, the rest muted. */
   highlight?: string | null
   /** Where a state's boxes go: the story for that state. */
@@ -125,13 +139,26 @@ interface Props {
   /** Extra real findings for the title (#1409): timeline years, heat by year, the top concern. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
   revealFullGrid?: boolean
+  /** #1690: under 768px, a labelled row of buttons under the map for the states too small to tap (the home page sets it). */
+  phoneStateRow?: boolean
   zoom?: { stateCode: string; pin?: { name: string; lat: number; lon: number } | null; note?: string | null } | null
+}
+
+/** The phone breakpoint's media query (under 768px), or null where there is no window (static render) or no matchMedia. */
+const phoneQuery = (): MediaQueryList | null => {
+  try {
+    return typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 767px)') : null
+  } catch {
+    return null
+  }
 }
 
 export const stateMapTopologyQuery = {
   queryKey: ['us-atlas-states-albers'],
   queryFn: () => fetchTopo(STATES_ALBERS_TOPO),
   staleTime: 1000 * 60 * 60,
+  retry: 1,
+  retryDelay: 1500,
 }
 
 export type StanceUnit = 'speakers' | 'meetings'
@@ -147,6 +174,8 @@ const ZOOM_COLS = 44
 export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, DISAGREEMENT_LABEL, DISAGREEMENT_STROKE }
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
 export const MEETING_GREYS = ['#D2D8DA', '#B3BCC0', '#8F9A9F', '#6B777D'] as const
+/** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
+export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
 /** An SVG path for a state's outline (albers coordinates, as drawn by us-atlas). */
 export function featPath(f: Feat): string {
@@ -156,7 +185,6 @@ export function featPath(f: Feat): string {
 }
 
 /** Without stance data (the rentals story) a state with meetings is one teal. */
-const MEETINGS_ONLY = HOUSE_THEME.seg[0]!
 
 /** The legend's four entries (#1110): three stance colours plus grey. A question is drawn as No side. */
 export const LEGEND_STANCES = ['against', 'for', 'neutral'] as const
@@ -166,8 +194,14 @@ export const LEGEND_LABEL: Record<(typeof LEGEND_STANCES)[number], string> = {
   neutral: 'Spoke, no side',
 }
 /** The ramp entry's words where it means "meetings with no stance on record", the same on every map (#1674). */
-export const MEETINGS_NO_STANCE_LABEL = 'Meetings, no stance on record (darker = more meetings)'
-export const NO_MEETINGS_LABEL = 'No meetings on record'
+export const MEETINGS_NO_STANCE_LABEL = 'Came up at meetings, no side known (darker = more meetings)'
+// Says what the empty colour means and what it does not (owner, 2026-12-04, "This is not helpful"): no meeting on the
+// topic in the recordings we hold, which is not the same as none held.
+export const NO_MEETINGS_LABEL = 'Not in the meetings we have recorded'
+/** #1693: the two things NO_MEETINGS_LABEL stood for. Maps with coverage counts draw them apart. */
+export const QUIET_LABEL = 'We record meetings here; this didn’t come up'
+export const NO_RECORDINGS_LABEL = 'No recordings from here yet (empty outline)'
+export const NO_RECORDINGS_STROKE = '#78716c'
 
 /**
  * The key entries every stance map shares (#1674), so the same data gets the same entries and words on the home map, the
@@ -182,6 +216,10 @@ export const stanceMapKey = {
   /** The grey ramp of meetings, darker = more. */
   meetingsRamp: (label: string = MEETINGS_NO_STANCE_LABEL): LegendItem => ({ key: 'meetings', label, color: MEETING_GREYS[2], shape: 'ramp', ramp: MEETING_GREYS }),
   empty: (): LegendItem => ({ key: 'empty', label: NO_MEETINGS_LABEL, color: HOUSE_THEME.neutral }),
+  /** We record meetings here and the topic didn't come up (#1693): the quiet neutral fill. */
+  quiet: (): LegendItem => ({ key: 'quiet', label: QUIET_LABEL, color: HOUSE_THEME.neutral }),
+  /** We have no recordings from here (#1693): an empty outline, never a fill that reads as a low value. */
+  noRecordings: (): LegendItem => ({ key: 'no-recordings', label: NO_RECORDINGS_LABEL, color: NO_RECORDINGS_STROKE, shape: 'box' }),
 }
 
 /** The same four entries when the split counts meetings by the AI reading (#1127). */
@@ -271,6 +309,8 @@ interface StateBoxProps {
   size: number
   active: boolean
   fill: string
+  /** #1693: no recordings from this state: an empty outline instead of a fill. */
+  hollow?: boolean
   opacity: number
   strokeWidth: number | undefined
   hoverable: boolean
@@ -294,11 +334,12 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
       height={p.size}
       rx={p.size * 0.12}
       data-active={p.active ? '' : undefined}
-      fill={p.fill}
+      fill={p.hollow ? 'none' : p.fill}
+      pointerEvents={p.hollow ? 'all' : undefined}
       opacity={p.opacity}
       // The whole hovered state stands out (#1277), with the hovered box itself crisp so per-meeting moves read (#1357).
-      stroke={p.active ? '#1c1917' : undefined}
-      strokeWidth={p.strokeWidth}
+      stroke={p.active ? '#1c1917' : p.hollow ? NO_RECORDINGS_STROKE : undefined}
+      strokeWidth={p.hollow && !p.active && p.strokeWidth == null ? 0.6 : p.strokeWidth}
       style={{ cursor: p.code ? 'pointer' : 'default' }}
       onMouseEnter={p.hoverable ? () => p.onEnter(p.i) : undefined}
       onClick={() => p.onPick(p.i)}
@@ -306,7 +347,9 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot = null, zoom = null, insightExtras, revealFullGrid = false }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+  // The home page's place for the card, else a story screen's (#1768).
+  const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
@@ -360,6 +403,13 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const gridPending = revealFullGrid && drawn < totalDots
   const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
   const meetingsBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
+  // #1693: recorded meetings for the states with no meeting on the topic, to tell "we record it and it didn't come up" from
+  // "we have no recordings". Only the national map; a zoomed state is one outline.
+  const quietCodes = useMemo(() => {
+    if (!grid || grid.zoomed || byState == null) return []
+    return [...new Set(grid.feats.map((f) => STATE_FIPS_TO_CODE[f.id]).filter((c): c is string => !!c && (meetingsBy.get(c) ?? 0) <= 0))]
+  }, [grid, byState, meetingsBy])
+  const recorded = useStateCoverage(quietCodes, quietCodes.length > 0)
   const boxes = useMemo<Box[] | null>(() => {
     if (!grid) return null
     const byFips = new Map<string, typeof grid.dots>()
@@ -416,9 +466,46 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     },
   })
 
+  // #1690: the width the map is drawn at, so the small-state list follows the screen. The callback only stores the width.
+  const mapMounted = Boolean(grid && boxes && byState != null)
+  const [drawnPx, setDrawnPx] = useState<number | null>(null)
+  useEffect(() => {
+    const el = mapWrapRef.current
+    if (!mapMounted || !phoneStateRow || !el || typeof ResizeObserver === 'undefined') return
+    const store = () => {
+      const w = Math.round(el.getBoundingClientRect().width)
+      if (w > 0) setDrawnPx(w)
+    }
+    store()
+    const ro = new ResizeObserver(store)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [mapMounted, phoneStateRow])
+
+  // #1690: the small-state buttons exist only under 768px, so nothing is worked out at a desktop width (a hover re-renders this).
+  const [phone, setPhone] = useState(() => phoneQuery()?.matches ?? false)
+  useEffect(() => {
+    const mq = phoneStateRow ? phoneQuery() : null
+    if (!mq) return
+    const sync = () => setPhone(mq.matches)
+    sync()
+    mq.addEventListener?.('change', sync)
+    return () => mq.removeEventListener?.('change', sync)
+  }, [phoneStateRow])
+  // The box a reader taps is the union of the squares drawn for the state (not its outline), at the drawn size of each square.
+  const smallBoxes = useMemo(() => {
+    if (!phoneStateRow || !phone || !grid || !boxes || grid.zoomed) return []
+    const full = grid.step * 0.8
+    return stateBoxesFromSquares(
+      boxes.map((b) => ({ code: b.code, x: b.x, y: b.y, size: (meetingsBy.get(b.code ?? '') ?? 0) > 0 || !!b.side ? full : full * 0.6 })),
+    ).filter((b) => b.code && firstBox.has(b.code))
+  }, [phoneStateRow, phone, grid, boxes, meetingsBy, firstBox])
+
   // Loading (#1328): the map's own box and a quiet shimmer, no caption or counts; a failure says so with Try again.
   if (isError) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
-  if (!grid || !boxes || byState == null) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
+  // While the counts that color the map are on their way the loading box stays (#1801): drawn now, the map would be all
+  // in the "meetings only" color and then redrawn in the speakers' colors.
+  if (!grid || !boxes || byState == null || stanceLoading) return <MapSkeleton aspect={zoom ? 1 : NATIONAL_MAP_ASPECT} />
 
   const meetings = new Map(byState.map((s) => [s.state_code, s.meetings]))
   const maxMeetings = Math.max(0, ...byState.map((s) => s.meetings))
@@ -432,9 +519,13 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     if (b.side) return BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
-    if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : MEETINGS_ONLY
+    if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }
+  // #1693: the case of a state with no meeting on the topic. Only states whose recorded count is served are told apart.
+  const caseOf = (code: string | null | undefined) => (code ? coverageCase(meetings.get(code) ?? 0, recorded.get(code)) : 'unknown')
+  const anyQuiet = quietCodes.some((c) => caseOf(c) === 'quiet')
+  const anyNone = quietCodes.some((c) => caseOf(c) === 'none')
 
   const listed = [...new Set([...byState.filter((s) => s.meetings > 0).map((s) => s.state_code), ...split.map((s) => s.state_code)])]
     .map((code) => ({ code, name: stateName(code), meetings: meetings.get(code) ?? 0, st: stanceBy.get(code) }))
@@ -472,10 +563,10 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     meetings: meetings.get(code) ?? 0,
     subject,
     sides: lineOf(stanceBy.get(code)),
-    missing: hasStance ? (byMeetings ? noReading : 'no stance on record') : null,
+    missing: hasStance ? (byMeetings ? noReading : 'no side known') : null,
     lean: hasStance ? leanLine(stanceBy.get(code)) : null,
   })
-  const countsFor = (code: string) => stateCountsLine(countsOf(code))
+  const countsFor = (code: string) => coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
   const shownCounts = shownCode ? countsFor(shownCode) : null
   // The card's own line: nothing when the state has no counted meeting, even if it has a quote.
@@ -485,9 +576,11 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const [fx0, fy0, fx1, fy1] = grid.zoomed ? grid.frame : [0, 0, W, H]
   const vbTuple: [number, number, number, number] = [fx0 - pad, fy0 - pad, fx1 - fx0 + pad * 2, fy1 - fy0 + pad * 2]
   const vb = vbTuple.join(' ')
+  // #1690: the states whose drawn box is under 24px at a phone's width get a button under the map; the rest are tapped on the map.
   const pinPt = grid.zoomed && zoom?.pin ? albersPoint(zoom.pin.lon, zoom.pin.lat) : null
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
-  const drillCueLabel = !touch && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
+  // Not on one state's outline (#1811): the map is that state, and the card and the line under it offer the same click.
+  const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
   const drillCue = drillCueLabel && shownFeat ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
@@ -584,7 +677,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
   const topStates = [...byState].sort((a, b) => b.meetings - a.meetings).filter((r) => r.meetings > 0).slice(0, 2).map((r) => r.state ?? stateName(r.state_code))
   const subjectBare = subject.replace(/^an? /, '')
   const subjectPlural = subject.startsWith('a ') ? `${subjectBare}s` : subjectBare
-  const officialsMeetings = (stance ?? []).reduce((a, st) => a + Math.max(0, st.disagreement_meetings ?? 0), 0)
+  const officialsMeetings = officialsMeetingsFor({ stance, zoomedState: grid.zoomed && zoom ? zoom.stateCode : null, scopeTotal: officialsTotal })
   const leanSum = sumStances(split)
   const insight = pickInsight({
     subject: subjectPlural,
@@ -596,7 +689,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
     lean: split.length > 0 && !grid.zoomed ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
-  })
+  }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   const legend: LegendItem[] = [
@@ -604,8 +697,8 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
       ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
-      : { key: 'meetings', color: MEETINGS_ONLY, label: `Meetings where ${subject} came up` },
-    stanceMapKey.empty(),
+      : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
+    ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
 
   return (
@@ -675,6 +768,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
               size={s}
               active={active}
               fill={colorOf(b)}
+              hollow={!on && caseOf(b.code) === 'none'}
               opacity={muted ? (shownCode ? 0.45 : 0.7) : 1}
               strokeWidth={i === hover ? grid.step * 0.16 : active ? grid.step * 0.06 : undefined}
               hoverable={!(touch || !b.code)}
@@ -743,6 +837,19 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
 
       </div>
       </ChartFrame>
+      {smallBoxes.length > 0 && (
+        <SmallStateButtons
+          boxes={smallBoxes}
+          viewBoxWidth={vbTuple[2]}
+          drawnWidthPx={drawnPx ?? undefined}
+          nameOf={stateName}
+          onPick={(code) => {
+            // The same handler a tap on the state's boxes runs.
+            const i = firstBox.get(code)
+            if (i != null) onBox(i)
+          }}
+        />
+      )}
       {cardSlot && cardShown ? createPortal(cardShown, cardSlot) : null}
 
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the data table. */}
@@ -809,7 +916,7 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
         ) : null}
 
         {listed.length === 0 ? (
-          <p className="mt-1 text-stone-500">No meetings on record.</p>
+          <p className="mt-1 text-stone-500">No meetings found.</p>
         ) : (
           <div className="mt-1 max-h-64 overflow-auto">
             <table className="w-full text-left text-xs">
@@ -826,8 +933,8 @@ export default function StoryStatesMap({ byState, quotes, stance, highlight, hre
                   {hasStance && words && <th scope="col" className="py-1 pr-2">{words.silent}</th>}
                   {hasLean && (
                     <>
-                      {!byMeetings && <th scope="col" className="py-1 pr-2">Public mostly opposed (meetings)</th>}
-                      <th scope="col" className="py-1 pr-2">Officials sided against the public (meetings)</th>
+                      {!byMeetings && <th scope="col" className="py-1 pr-2">Meetings where the public was mostly against</th>}
+                      <th scope="col" className="py-1 pr-2">Meetings where officials sided against the public</th>
                       {hasOfficial && (
                         <>
                           <th scope="col" className="py-1 pr-2">No public comment: officials approved (meetings)</th>

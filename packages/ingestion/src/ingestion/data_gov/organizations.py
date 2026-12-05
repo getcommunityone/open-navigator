@@ -30,8 +30,7 @@ Usage:
     python -m ingestion.data_gov.organizations --from-cache data/cache/data.gov/organizations_20260606.json
 
 Configuration:
-    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db
-    (replaces hardcoded postgresql://postgres:password@localhost:5433).
+    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db.
 """
 
 from __future__ import annotations

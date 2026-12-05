@@ -29,6 +29,14 @@ describe('pickInsight', () => {
     expect(r.kind).toBe('officials')
     expect(r.title).toBe('Florida officials sided against the public in 6 of 9 short-term rentals meetings')
   })
+  it('names the nation\'s officials in a sentence that reads as one (#1760)', () => {
+    // The place is "the United States" for the nation: dropped in as it stands, the title began "the United States officials".
+    const r = pickInsight({ subject: 'data centers', place: 'the United States', officials: { meetings: 23 } })
+    expect(r.kind).toBe('officials')
+    expect(r.title).toBe('U.S. officials sided against the public in 23 meetings on data centers')
+    const read = pickInsight({ subject: 'data centers', place: 'the United States', officials: { meetings: 23, read: 60 } })
+    expect(read.title).toBe('U.S. officials sided against the public in 23 of 60 data centers meetings')
+  })
   it('ignores officials below the minimum', () => {
     expect(pickInsight({ ...base, officials: { meetings: 2, read: 3 } }).kind).toBe('volume')
   })
@@ -71,5 +79,18 @@ describe('mapMeetingTotals (#1705)', () => {
     expect(mapMeetingTotals(1859, 1859)).toEqual({ total: 1859, unplaced: 0 })
     expect(mapMeetingTotals(1831, null)).toEqual({ total: 1831, unplaced: 0 })
     expect(mapMeetingTotals(1831, 1000)).toEqual({ total: 1831, unplaced: 0 })
+  })
+})
+
+// A map's title describes the map (owner, 2026-12-04: "a weird title thing to focus on for the 3000 meetings"): the
+// public's lean when it clears its minimum, else how many meetings; never the officials, heat or trend finding.
+describe('pickInsight for a map', () => {
+  it('leads with the lean, not the officials finding', () => {
+    const t = pickInsight({ subject: 'data centers', place: 'the United States', totalMeetings: 2578, officials: { meetings: 23 }, lean: { unit: 'meetings', against: 283, for: 14, other: 44 } }, { map: true })
+    expect(t.kind).toBe('lean')
+  })
+  it('falls back to how many meetings', () => {
+    const t = pickInsight({ subject: 'animal shelters', place: 'Alabama', totalMeetings: 449, officials: { meetings: 12 } }, { map: true })
+    expect(t.title).toBe('Animal shelters came up in 449 meetings in Alabama')
   })
 })

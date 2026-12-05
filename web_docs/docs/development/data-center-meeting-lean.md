@@ -177,5 +177,11 @@ state had 6 confident public-against meetings (under 10) and no officials-sided 
   screened under it count, so the numbers grow as it finishes.
 - A meeting is placed by its government; a meeting whose government isn't in `jurisdictions` counts for its state but
   isn't on the county map.
+- Only meetings in a US state are read
+  ([#1772](https://github.com/getcommunityone/open-navigator/issues/1772)). A recording with no state, such as a
+  Canadian council or a CBC news broadcast that mentioned a data centre, is on no state's map, so it is left out of the
+  nation's counts too. The nation's count is always the sum of the states' counts. On December 4, 2026 this left out
+  28 recordings, one of which (`yAHKSkw-VC4`, a CBC Saskatchewan newscast) had made the nation's count of meetings
+  where officials sided against the public one more than the states' sum (23 against 22).
 - Officials' action is an AI reading of the outcome, not a recorded vote. "Tabled" is grouped with "against" as
   "against or paused"; a tabled item may come back.

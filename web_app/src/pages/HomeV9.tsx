@@ -39,6 +39,8 @@ import { highlightSnippet } from '../lib/highlight'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
+import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
+import { lensRuleLine } from '../utils/lensRule'
 import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
@@ -79,6 +81,8 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-headline.is-long { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.12; }
 .v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 34em; }
 .v9 .home-story-basis { margin: 8px 0 0; font-size: 13px; color: #78716c; }
+.v9 .story-basis-more { margin-top: 6px; font-size: 13px; color: #78716c; }
+.v9 .story-basis-more > summary { cursor: pointer; color: #0f766e; font-weight: 600; }
 /* Always reachable (owner, 2026-11-26): when the card pushes the buttons below the fold, they stick to the bottom of
    the screen until their own place scrolls into view, then sit there. */
 .v9 .home-story-actions { position: sticky; bottom: 0; z-index: 5; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));
@@ -149,6 +153,27 @@ html { scroll-behavior: smooth; }
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { grid-template-columns: minmax(0, 1fr); }
   .v9 .home-story-actions { flex-direction: column; }
   .v9 .home-story-actions a { display: block; width: 100%; box-sizing: border-box; }
+}
+/* #1690: on a phone the map follows the headline, so it is in the first screen; the paragraph of counts (subhead, basis,
+   coverage), Start and the drill hint come after it. The text column's children join the card's own column (display:
+   contents) and are ordered; Start stays sticky at the foot of the screen (the card is a flex column, not a grid). */
+@media (max-width: 767px) {
+  .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+  .v9 .home-story-card .home-story-text, .v9 .home-story-card[data-scope-level] .home-story-text { display: contents; }
+  .v9 .home-story-card .home-story-eyebrow, .v9 .home-story-card .home-story-headline { order: 0; }
+  .v9 .home-story-card .home-story-map { order: 1; }
+  .v9 .home-story-card .home-story-subhead, .v9 .home-story-card .home-story-basis, .v9 .home-story-card .home-story-coverage, .v9 .home-story-card .story-basis-more,
+  .v9 .home-story-card .home-story-actions, .v9 .home-story-card .map-card-slot { order: 2; }
+  .v9 .home-story-card .home-story-headline { margin-bottom: 0; }
+  /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
+     take the same animation, and none with reduced motion (the card crossfades instead), as there. */
+  .v9 .home-story-card .home-story-text > * { animation: home-card-in 180ms ease-out; }
+  /* The sticky Start sits over the paragraph as it scrolls: a solid backdrop the card's full width (the page's white), no
+     fade, so no text shows beside or through it. The control inside keeps its own size. */
+  .v9 .home-story-card .home-story-actions { width: 100%; box-sizing: border-box; margin-top: 0; padding-top: 12px; background: #fff; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) {
+  .v9 .home-story-card .home-story-text > * { animation: none; }
 }
 @media (max-width: 760px) {
   .v9 .v9-main { padding-left: 16px !important; padding-right: 16px !important; }
@@ -729,15 +754,35 @@ export default function HomeV9() {
   }, [])
 
   // ── Real data ──
-  const { data: lensesData } = useQuery<LensesResp>({
+  // A window with no contested or flagged cards widens on its own (month -> 3 months -> year -> all time, #1877); the
+  // reply carries the window it covers, and `widenedFrom` says what was asked first so the card can say so.
+  const {
+    data: lensesData,
+    isPending: lensesPending,
+    isError: lensesError,
+    refetch: refetchLenses,
+  } = useQuery<LensesResp & { widenedFrom?: string }>({
     queryKey: ['home-v9-lenses', national, stateCode, city, pickedWhen?.window ?? 'auto'],
-    queryFn: () => {
-      const params: Record<string, string> = { window: pickedWhen?.window ?? 'auto' }
-      if (!national && stateCode) params.state = stateCode
-      if (!national && city) params.city = city
-      return api.get('/lenses', { params }).then((r) => r.data)
+    queryFn: async () => {
+      const start = pickedWhen?.window ?? 'auto'
+      const r = await fetchWidening<LensesResp>(
+        start,
+        (window) => {
+          const params: Record<string, string> = { window }
+          if (!national && stateCode) params.state = stateCode
+          if (!national && city) params.city = city
+          return api.get('/lenses', { params }).then((res) => res.data)
+        },
+        (d) =>
+          ['contested', 'flags'].every((id) => {
+            const l = d.lenses?.find((x) => x.id === id)
+            return !l || l.placeholder || l.cards.length === 0
+          }),
+      )
+      return { ...r.data, window: r.data.window ?? r.window, widenedFrom: r.widened ? r.requested : undefined }
     },
     staleTime: 5 * 60 * 1000,
+    ...HOME_CARD_QUERY,
   })
   // The window the shown cards cover: the reader's pick, else what `auto` resolved to.
   const when: { label: string; window: string } = pickedWhen ??
@@ -763,6 +808,7 @@ export default function HomeV9() {
         limit: 6,
       }).then((r) => r.items),
     staleTime: 5 * 60 * 1000,
+    ...HOME_CARD_QUERY,
   })
   const recentMeetings = recentMeetingsData ?? []
 
@@ -1829,6 +1875,8 @@ export default function HomeV9() {
           const renderLens = (id: 'contested' | 'flags', withSelector: boolean) => {
             const meta = SIGNAL_META[id]
             const cards = id === 'contested' ? contestedCards : flagsCards
+            const lensState = cardState({ isPending: lensesPending, isError: lensesError, hasData: !!lensesData, empty: cards.length === 0 })
+            const note = widenedNote(lensesData?.widenedFrom ?? '', lensesData?.window, !!lensesData?.widenedFrom)
             return (
               <section style={{ marginTop: 30 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
@@ -1845,6 +1893,9 @@ export default function HomeV9() {
                 </div>
 
                 <div style={{ marginTop: 16 }}>
+                  {cards.length > 0 && (
+                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{lensRuleLine(id, note)}</p>
+                  )}
                   {id === 'flags' && cards.length > 0 && (
                     <div
                       style={{
@@ -1870,9 +1921,20 @@ export default function HomeV9() {
                       lens={{ id, em: meta.icon, label: meta.name, clr: meta.color }}
                       unscoped={national}
                     />
+                  ) : lensState === 'loading' ? (
+                    <div className="animate-pulse" role="status" aria-busy="true" style={{ background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 14, height: 120 }}>
+                      <span className="sr-only">Loading {meta.name}…</span>
+                    </div>
+                  ) : lensState === 'error' ? (
+                    <div role="alert" style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
+                      {meta.name} could not be loaded right now.{' '}
+                      <button type="button" onClick={() => void refetchLenses()} style={{ fontWeight: 600, color: TEAL_DARK, textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}>
+                        Try again
+                      </button>
+                    </div>
                   ) : (
                     <div style={{ background: '#fff', border: '1px solid #e7e5e4', borderRadius: 14, padding: '28px 16px', textAlign: 'center', color: '#78716c', fontSize: 14 }}>
-                      No {meta.name} activity in {placeLabel} for {when.label.toLowerCase()}.
+                      No {meta.name} activity in {placeLabel} in any time window yet.
                     </div>
                   )}
                 </div>

@@ -56,9 +56,22 @@ for _k in ("DATABRICKS_HOST", "DATABRICKS_TOKEN", "DATABRICKS_WAREHOUSE_ID"):
 if not os.environ.get("DATABRICKS_HOST"):
     os.environ.pop("DATABRICKS_TOKEN", None)
 
-LOCAL_DB_URL = os.getenv(
-    "LOCAL_DATABASE_URL",
-    "postgresql://postgres:password@localhost:5433/open_navigator",
+def _resolve_local_db_url() -> str:
+    for var in ("LOCAL_DATABASE_URL", "OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        val = (os.getenv(var) or "").strip()
+        if val:
+            return val
+    raise RuntimeError(
+        "No local database URL configured: set LOCAL_DATABASE_URL, "
+        "OPEN_NAVIGATOR_DATABASE_URL, or NEON_DATABASE_URL_DEV."
+    )
+
+
+LOCAL_DB_URL = (
+    os.getenv("LOCAL_DATABASE_URL")
+    or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
 )
 
 DEFAULT_PROFILE = os.getenv("DATABRICKS_CONFIG_PROFILE", "opennav-prod")
@@ -203,7 +216,7 @@ def main(argv: List[str] | None = None) -> int:
         return 0
 
     logger.info("📡 Connecting to local warehouse...")
-    local_conn = psycopg2.connect(LOCAL_DB_URL)
+    local_conn = psycopg2.connect(LOCAL_DB_URL or _resolve_local_db_url())
     try:
         with local_conn.cursor() as cur:
             cur.execute(f"CREATE SCHEMA IF NOT EXISTS {INBOUND_SCHEMA}")

@@ -100,9 +100,8 @@ def test_rows_years_as_strings_thresholds_and_partial_year(monkeypatch) -> None:
     assert by["data-centers"]["source"] == "curated"
     assert by["data-centers"]["has_story"] is True
     assert by["data-centers"]["share_b"] == round(976 / 1200, 6)
-    assert by["affordable-housing"]["comparable"] is True
-    assert by["affordable-housing"]["source"] == "civicsearch"
-    assert by["affordable-housing"]["has_story"] is False
+    # CivicSearch theme 83 merged into the curated affordable-housing topic (#1851): never a yoy row of its own.
+    assert "affordable-housing" not in by
     # Fewer than 5 meetings in either year: listed, never compared.
     assert by["water-fluoridation"]["comparable"] is False
     assert by["violent-crime"]["comparable"] is False
@@ -296,3 +295,19 @@ def test_missing_heat_table_leaves_heat_empty_not_a_failed_page(monkeypatch) -> 
     assert r.status_code == 200
     t = r.json()["topics"][0]
     assert t["heat_rated"] == 0 and t["heat_mean"] is None
+
+
+def test_merged_and_retired_themes_never_appear(monkeypatch) -> None:
+    # #1851: theme 30 (Parks and Recreation) merged into parks-funding; theme 48 (Color references) retired.
+    conn = _Conn([
+        _row(100016, "parks-funding", 40, 60),
+        _row(30, "parks-and-recreation", 50, 70, source="civicsearch", has_story=False),
+        _row(48, "color-references", 20, 30, source="civicsearch", has_story=False),
+    ])
+
+    async def pool():
+        return _Pool(conn)
+
+    r = _get(monkeypatch, pool)
+    assert r.status_code == 200
+    assert [t["slug"] for t in r.json()["topics"]] == ["parks-funding"]

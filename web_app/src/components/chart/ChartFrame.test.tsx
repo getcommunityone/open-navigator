@@ -3,7 +3,6 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import ChartFrame from './ChartFrame'
-import BoxWaffleChart from '../stance/BoxWaffleChart'
 import DumbbellRows, { type DumbbellRow } from '../stance/DumbbellRows'
 import { CountBars } from '../stance/FitDisplay'
 import { Dots } from '../stance/ChartPanel'
@@ -93,12 +92,7 @@ describe('every map and chart has a title and a legend (#1409)', () => {
     expectFramed(dot)
   })
 
-  it('box waffle, dumbbell rows, count bars and dots', () => {
-    expectFramed(
-      renderToStaticMarkup(
-        <BoxWaffleChart title="Who spoke" unitLabel="speakers" categories={[{ key: 'a', label: 'Against', count: 30, color: '#c00' }, { key: 'b', label: 'For', count: 10, color: '#0a0' }]} />,
-      ),
-    )
+  it('dumbbell rows, count bars and dots', () => {
     const rows: DumbbellRow[] = [{ key: 'up', label: 'Up', a: 0.1, b: 0.4, right: '+30 pp', ariaLabel: 'Up', tip: { cat: 'Up', val: '' } }]
     expectFramed(renderToStaticMarkup(<DumbbellRows title="Share of meetings, 2025 and 2026" rows={rows} aName="2025" bName="2026" ariaLabel="x" unitPlural="places" />))
     expectFramed(renderToStaticMarkup(<CountBars label="Sites by status" rows={[{ label: 'Planned', count: 8 }, { label: 'Operating', count: 2 }]} />))
@@ -121,5 +115,20 @@ describe('every map and chart has a title and a legend (#1409)', () => {
     )
     expect(lm).toContain('lm-map')
     expectFramed(lm)
+  })
+})
+
+describe('the key can show an outlined square (#1724)', () => {
+  it('draws the square outlined and with no rounding, so it matches a mark that is an outlined square on the chart', () => {
+    const html = renderToStaticMarkup(
+      <ChartFrame title="Sites" legend={[{ key: 'undated', label: 'Start date not on record', color: '#8a8f93', shape: 'box' }]}>
+        <svg />
+      </ChartFrame>,
+    )
+    // The swatch of that key item: bordered in its colour, not filled, and not a circle.
+    const swatch = html.match(/<span aria-hidden="true" style="([^"]*)"><\/span>\s*(?:<[^>]*>)*Start date not on record/)?.[1] ?? ''
+    expect(swatch).toContain('border:2px solid #8a8f93')
+    expect(swatch).not.toContain('border-radius:50%')
+    expect(swatch).not.toContain('background')
   })
 })

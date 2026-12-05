@@ -1,10 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { useMapCardSlot } from './MapCardSlot'
+import { tabBetweenMapAndCard } from './mapCardKeys'
 import MapBox from './MapBox'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from './MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, fetchTopo, meetingColor } from '../../lib/dotMatrix'
-import { NATIONAL_PAD, RAMP, nationalGrid } from './nationalDots'
+import { NATIONAL_PAD, nationalGrid } from './nationalDots'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
@@ -18,6 +21,8 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
+import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
+import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, type StateStance } from '../home/StoryStatesMap'
 import { cardCountsLine, stateCountsLine } from '../home/stateCountsLine'
 import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
@@ -63,7 +68,7 @@ interface Props {
   totalMeetings?: number | null
   /**
    * Speakers' recorded sides by state (positions `by_state`, #1554), the same split the home map draws: a state with speakers
-   * on record is banded by its real counts, the others are grey by meetings. Omitted → the teal meeting ramp only.
+   * on record is banded by its real counts, the others are grey by meetings. Omitted → the grey meeting ramp only (#1818).
    */
   stance?: StateStance[]
   /** The state the story is scoped to, if any (its dots stand out; the rest are muted, still with their own counts). */
@@ -91,7 +96,17 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * no card, and a tap narrows the story at once.
  */
 export default function StoryDotMap({ byState, totalMeetings, stance, scopeStateCode, scopeCity = null, scopeLabel, onPickState, labelledBy, passages }: Props) {
+  // The card goes in the screen's place for it, at the lower left beside the map (#1768); with none it is drawn in the flow.
+  const slot = useMapCardSlot()
+  const svgRef = useRef<SVGSVGElement>(null)
   const [hover, setHover] = useState<string | null>(null)
+  // With the card outside the figure, leaving the map hides it after a moment, so the mouse can reach its link.
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const keepCard = () => {
+    if (hideTimer.current) clearTimeout(hideTimer.current)
+    hideTimer.current = null
+  }
+  useEffect(() => keepCard, [])
   const [hoverDot, setHoverDot] = useState<number | null>(null)
   const boxActs = useRef<{ enter: (id: string, i: number) => void; pick: (id: string) => void }>({ enter: () => {}, pick: () => {} })
   const boxEnter = useCallback((id: string, i: number) => boxActs.current.enter(id, i), [])
@@ -130,7 +145,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
   // With sides on record (#1554), as on the home map: banded states in the stance colours, the rest grey by meetings.
   const stanceBy = useMemo(() => new Map((stance ?? []).filter((s) => speakersOf(s) > 0).map((s) => [s.state_code, s])), [stance])
   const banded = stanceBy.size > 0
-  const ramp = banded ? MEETING_GREYS : RAMP
+  // Grey with or without sides (#1818): teal is a stance colour on every map.
+  const ramp = MEETING_GREYS
   const colorFor = (n: number | undefined): string => meetingColor(n, max, ramp, HOUSE_THEME.neutral)
   // Each dot's side: a state's dots in west-to-east order, banded by its real counts (utils/boxSplit, like the county map).
   const sides = useMemo(() => {
@@ -148,6 +164,15 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     return out
   }, [grid, banded, stanceBy])
   const codeOf = (fips: string) => STATE_FIPS_TO_CODE[fips] ?? null
+  // #1693: recorded meetings for the states with no meeting on the topic, to tell a quiet state from one we don't record.
+  const quietCodes = useMemo(() => {
+    if (!grid || byState == null) return []
+    return [...new Set(grid.feats.map((f) => STATE_FIPS_TO_CODE[f.id]).filter((c): c is string => !!c && (counts.get(c)?.meetings ?? 0) <= 0))]
+  }, [grid, byState, counts])
+  const recorded = useStateCoverage(quietCodes, quietCodes.length > 0)
+  const caseOf = (code: string | null) => (code ? coverageCase(counts.get(code)?.meetings ?? 0, recorded.get(code)) : 'unknown')
+  const anyQuiet = quietCodes.some((c) => caseOf(c) === 'quiet')
+  const anyNone = quietCodes.some((c) => caseOf(c) === 'none')
   const stateNameOf = (code: string) => byState?.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
   const nameOf = (fips: string) => grid?.feats.find((f) => f.id === fips)?.name ?? fips
   const countsOf = (fips: string) => {
@@ -156,7 +181,10 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     const sideLine = code ? stanceLine(stanceBy.get(code)) : null
     return { name: nameOf(fips), meetings: n, subject: 'a data center', sides: sideLine }
   }
-  const readout = (fips: string) => stateCountsLine(countsOf(fips))
+  const readout = (fips: string) => {
+    const code = codeOf(fips)
+    return coverageCaseLine(nameOf(fips), caseOf(code), code ? recorded.get(code) : undefined, 'a data center') ?? stateCountsLine(countsOf(fips))
+  }
   const pick = (fips: string) => {
     const code = codeOf(fips)
     if (!code) return
@@ -243,7 +271,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     place: 'the United States',
     totalMeetings: total,
     topPlaces: withMtgs.slice(0, 2).map((r) => stateNameOf(r.state_code)),
-  })
+  }, { map: true })
   const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
   const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
   const legend: LegendItem[] = [
@@ -253,8 +281,38 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
         ? { key: 'ramp', label: banded ? MEETINGS_NO_STANCE_LABEL : `${fmt(min)} to ${fmt(max)} meetings (darker = more meetings)`, color: ramp[ramp.length - 1] ?? colorFor(max), shape: 'ramp', ramp }
         : { key: 'ramp', label: `${fmt(max)} ${max === 1 ? 'meeting' : 'meetings'}`, color: colorFor(max) }
       : { key: 'ramp', label: 'Meetings (darker = more meetings)', color: ramp[ramp.length - 1] ?? HOUSE_THEME.neutral, shape: 'ramp', ramp },
-    stanceMapKey.empty(),
+    ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
+
+  const cardEl =
+    carded && hover && hoverCode ? (
+      <div className="map-hover-wrap" data-map-keys="" data-map-active="" onMouseEnter={keepCard}>
+        {/* Desktop only (#1277): beside the map in the text column, never over it (#1768); one recording at a time. A state
+            with meetings and no quote still gets its counts and the way in (#1691). */}
+        <QuoteCard
+          className="map-hover-card"
+          compact
+          counts={cardLine}
+          inlineVideo={inlineVideo}
+          place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
+          date={passage?.meeting_date}
+          quote={passage ? excerptAroundMark(passage.evidence ?? '') : ''}
+          meeting={passage?.meeting_title}
+          stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
+          relatedBills={passage?.related_bills ?? null}
+          videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
+          startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
+          url={passage ? passage.jump_url ?? passage.video_url : null}
+          speakerName={passage?.speaker_display_name ?? null}
+          role={passage?.speaker_display_name ? passage.speaker_role ?? null : null}
+        >
+          {/* The same action as a click on the state (#1277). */}
+          <button type="button" className="map-hover-open" onClick={() => pick(hover)}>
+            {keyNav.keyed ? 'Press Enter to show it' : pickLabel(hoverCode)} <span aria-hidden="true">→</span>
+          </button>
+        </QuoteCard>
+      </div>
+    ) : null
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -262,11 +320,31 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       className="stance-map map-fade-in"
       aria-labelledby={labelledBy}
       onMouseLeave={() => {
-        setHover(null)
-        setHoverDot(null)
+        keepCard()
+        const clear = () => {
+          setHover(null)
+          setHoverDot(null)
+        }
+        if (slot) hideTimer.current = setTimeout(clear, 400)
+        else clear()
       }}
       // The state's county shapes, fetched on the first hover so the drill-down is ready when a state is picked (#1328).
-      onMouseEnter={() => void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })}
+      onMouseEnter={() => {
+        keepCard()
+        void qc.prefetchQuery({ queryKey: ['us-atlas-counties-albers'], queryFn: () => fetchTopo(COUNTIES_ALBERS_TOPO), staleTime: 1000 * 60 * 60 })
+      }}
+      onKeyDownCapture={(e) => {
+        if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
+        // Escape with focus inside the card hides it, puts focus back on the map and leaves the story open (#1768). The map
+        // takes focus first, while a state is still shown, so its focus handler does not start on another one.
+        if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
+          e.preventDefault()
+          e.stopPropagation()
+          svgRef.current?.focus({ preventScroll: true })
+          setHover(null)
+          setHoverDot(null)
+        }
+      }}
       {...keyNav.stageProps}
     >
       <ChartFrame
@@ -301,6 +379,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       <div className="stance-map-stage">
       {keyNav.sr}
       <svg
+        ref={svgRef}
         viewBox={vb}
         className="stance-map-svg"
         data-map="national"
@@ -323,6 +402,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
               y={d.y - s / 2}
               size={s}
               fill={sides?.[i] ? BOX_COLORS[sides[i]!] : colorFor(n)}
+              hollow={!n && caseOf(code) === 'none'}
               opacity={(hover && hover !== d.id) || (!hover && !mine) ? 0.3 : 1}
               active={hover === d.id}
               pointer={Boolean(code)}
@@ -365,8 +445,9 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </div>
       </ChartFrame>
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
-          While the state's card shows (#1691) the card opens with this same sentence right here, so the line is kept in
-          the document and taken out of sight: it is never printed twice, one above the other. */}
+          While the state's card shows (#1691) the card opens with this same sentence, and the card is drawn beside the map in
+          the screen's text column (#1768), so this line is kept in the document and taken out of sight: it is never printed
+          twice. */}
       <p className={`stance-map-readout${carded && cardLine ? ' is-carded' : ''}`}>
         {touch
           ? 'Tap a state to open its story, or choose one.'
@@ -374,36 +455,11 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
             ? `${readout(hover)} ${hoverCode ? `${pickLabel(hoverCode)}.` : ''}`
             : 'Hover a state to hear what was said there; click it, or choose one, to open its story.'}
       </p>
-      {carded && hover && hoverCode && (
-        // Desktop only (#1277): under the legend, never over the map; one recording at a time. A state with meetings and no
-        // quote still gets its counts and the way in (#1691).
-        <QuoteCard
-          className="map-hover-card"
-          compact
-          counts={cardLine}
-          inlineVideo={inlineVideo}
-          place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
-          date={passage?.meeting_date}
-          quote={passage ? excerptAroundMark(passage.evidence ?? '') : ''}
-          meeting={passage?.meeting_title}
-          stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
-          relatedBills={passage?.related_bills ?? null}
-          videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
-          startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
-          url={passage ? passage.jump_url ?? passage.video_url : null}
-          speakerName={passage?.speaker_display_name ?? null}
-          role={passage?.speaker_display_name ? passage.speaker_role ?? null : null}
-        >
-          {/* The same action as a click on the state (#1277). */}
-          <button type="button" className="map-hover-open" onClick={() => pick(hover)}>
-            {keyNav.keyed ? 'Press Enter to show it' : pickLabel(hoverCode)} <span aria-hidden="true">→</span>
-          </button>
-        </QuoteCard>
-      )}
+      {cardEl && (slot ? createPortal(cardEl, slot) : cardEl)}
       <details className="stance-map-table">
         <summary>Show data table</summary>
         {listed.length === 0 ? (
-          <p className="stance-note">No meetings on record.</p>
+          <p className="stance-note">No meetings found.</p>
         ) : (
           <table>
             <thead>

@@ -32,7 +32,25 @@ from scrapers.wikidata.wikidata_integration import WikidataQuery
 
 load_dotenv()
 
-DATABASE_URL = os.getenv('NEON_DATABASE_URL_DEV', 'postgresql://postgres:password@localhost:5433/open_navigator')
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
+
+
+def _resolve_database_url() -> str:
+    url = (
+        DATABASE_URL
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 
 class WikiDataChannelValidator:
@@ -265,7 +283,7 @@ async def main():
         states_filter = [s.strip().upper() for s in args.states.split(',')]
     
     # Validate
-    validator = WikiDataChannelValidator(DATABASE_URL)
+    validator = WikiDataChannelValidator(_resolve_database_url())
     
     try:
         await validator.validate_all(states_filter, args.limit)

@@ -45,6 +45,8 @@ TEXT_FIELDS: frozenset[str] = frozenset(
         "text",
         "answer",
         "company_evidence",
+        "headline_title",
+        "headline_summary",
     }
 )
 # Fields that hold one person's name taken from a transcript (not a roster): shortened to "First L." unless an
@@ -56,7 +58,9 @@ NAME_FIELDS: frozenset[str] = frozenset({"speaker_name", "possible_name"})
 SNIPPET_FIELDS: frozenset[str] = TEXT_FIELDS | {"description", "headline", "title", "summary"}
 
 # A decision's AI-written JSON blobs and parsed agenda/minutes: every string inside is redacted.
-DECISION_JSON_FIELDS: frozenset[str] = frozenset({"human_element", "competing_views", "smart_brevity", "meeting_record"})
+DECISION_JSON_FIELDS: frozenset[str] = frozenset(
+    {"human_element", "competing_views", "smart_brevity", "meeting_record", "headline_decisions"}
+)
 
 _STATE_KEYS = ("state_code", "state")
 _JURIS_KEYS = ("jurisdiction_name", "jurisdiction", "decision_jurisdiction", "match_place")

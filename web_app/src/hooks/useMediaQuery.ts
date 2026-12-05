@@ -3,12 +3,12 @@ import { useEffect, useState } from 'react'
 /**
  * Subscribe to a CSS media query and re-render when it flips.
  *
- * SSR/first-paint safe: returns `false` until mounted, then syncs to the real
- * match. Used to pick interaction patterns by viewport (e.g. a swipe carousel
+ * SSR/first-paint safe: reads the real match on the first render (#1757: a story must not
+ * build once in the wrong layout), then follows changes. Used to pick interaction patterns by viewport (e.g. a swipe carousel
  * on phones vs. a reflow grid on desktop).
  */
 export function useMediaQuery(query: string): boolean {
-  const [matches, setMatches] = useState(false)
+  const [matches, setMatches] = useState(() => (typeof window !== 'undefined' && window.matchMedia ? window.matchMedia(query).matches : false))
 
   useEffect(() => {
     if (typeof window === 'undefined' || !window.matchMedia) return

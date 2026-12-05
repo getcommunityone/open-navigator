@@ -1,0 +1,998 @@
+# Written known-answer passages for parks-funding (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: parks-funding
+question_versions:
+  parks-funding.p1-approve-funding: b86495668d39
+  parks-funding.p2-refer-to-voters: 8688ea2675b6
+  parks-funding.p3-location-design: 84d087985550
+items:
+- id: parks-funding.p1-approve-funding:plain_for:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Please approve the money for the park improvements. Our playgrounds are older than I am.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_for:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I support the parks grant appropriation. The state match won''t be there next year. Thank you for your time.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_for:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Vote yes on the parks bond. Our kids deserve safe places to play.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_for:03
+  passage: 'Stony Creek Borough Council, item 11. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Fund the trail extension. It''s a small amount for what it adds.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_for:04
+  passage: 'Marlow Board of Supervisors, item 4. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I''m here for the swimming pool repair money. Please put it in the budget.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_for:05
+  passage: 'Mayor Brandt: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Approve the impact fee for parks. New houses should help pay for new parks. Thank you for your time.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_for:06
+  passage: 'Chair Nakamura: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Keep the parks maintenance line in the budget and fund it in full.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:plain_against:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I oppose the parks funding. Property taxes are high enough already. Thanks, council.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:plain_against:01
+  passage: 'Chair Nakamura: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Please vote no on the parks bond. We can''t afford another debt payment. Thanks, council.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:plain_against:02
+  passage: 'Pinecrest Board of Supervisors, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Don''t appropriate the grant match. The city should not be adding to the parks budget.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:plain_against:03
+  passage: 'Lakeside City Council, item 13. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. I''m against the parks levy. It''s another tax increase.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:plain_against:04
+  passage: 'Pinecrest Village Board, item 4. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Cut the trail extension from the capital budget.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:plain_against:05
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Reject the parks impact fee. It adds to the cost of every new home. Thank you for your time.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:plain_against:06
+  passage: 'Mayor Whitfield: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Vote no on the pool repair money. Close it or let a private operator run it. Thank you for your time.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:conditional_support:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I''ll support the parks funding if the money stays in the neighborhood parks and doesn''t go to the stadium. Thanks, council.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p1-approve-funding:conditional_support:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Approve the bond, as long as it has a citizens'' oversight committee. Thanks, council.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p1-approve-funding:amendment_request:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Please approve the parks funding, but amend the budget line to add shade structures. Thank you.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: parks-funding.p1-approve-funding:amendment_request:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I''m for the grant match. I''d ask council to add a yearly report on how it''s spent.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: parks-funding.p1-approve-funding:rhetorical_ask:00
+  passage: 'Pinecrest Borough Council, item 14. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. How many years do we put off the playground repairs before somebody gets hurt? Approve the funding. Thank you for your time.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: parks-funding.p1-approve-funding:rhetorical_ask:01
+  passage: 'Clearwater Board of Supervisors, item 4. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Who''s going to pay this bond back when the grant ends? Vote it down.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: parks-funding.p1-approve-funding:same_reason_both_ways:00
+  passage: 'Chair Nakamura: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. The parks budget is a big number, but cutting it costs us more in the long run. Approve it.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: parks-funding.p1-approve-funding:same_reason_both_ways:01
+  passage: 'Westbrook Town Board, item 7. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. The parks budget is a big number, and that''s exactly why I ask you to cut it.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: parks-funding.p1-approve-funding:both_sides:00
+  passage: 'Pinecrest Town Board, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I''m here for the swimming pool repair money. Please put it in the budget. Thank you. Chair Nakamura: Thank you, sir. Who''s next? I live on Cedar Court and I wanted to say something tonight. Vote no on the pool repair money. Close it or let a private operator run it. Thanks, council.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:both_sides:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Cut the trail extension from the capital budget. That''s all I have. Madam Chair Reyes: Thank you. Next speaker. Good evening everyone. I''m a longtime resident. Approve the impact fee for parks. New houses should help pay for new parks. Thank you.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:both_sides:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m here for the swimming pool repair money. Please put it in the budget. Thank you. Mayor Whitfield: Thank you. Next speaker, please. Hi, I''m a resident of the east side. Please vote no on the parks bond. We can''t afford another debt payment. That''s all I have.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:long_opponent_short_supporters:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I''m speaking against the parks bond. The bond is for twelve million dollars over twenty years, and I did the math with interest. It comes to nineteen million. The list includes a skate park nobody asked for and a dog area that already exists. I''m asking you to say no to the bond. Mayor Whitfield: Thank you, sir. Who''s next? Fund the trail extension. It''s a small amount for what it adds. Mayor Whitfield: Thank you. Next speaker, please. Approve the impact fee for parks. New houses should help pay for new parks. Mayor Whitfield: Thank you. Next speaker, please. I''m here for the swimming pool repair money. Please put it in the budget.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: parks-funding.p1-approve-funding:public_for_officials_against:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Keep the parks maintenance line in the budget and fund it in full. Thank you for your time. Council Member Whitfield: Thank you. I''ll be honest, I''m not there yet. I think we should not approve the parks improvement funding.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: parks-funding.p1-approve-funding:reason_not_position:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. The playground at Central Park has had a broken slide since spring. Thank you.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p1-approve-funding:reason_not_position:01
+  passage: 'Pinecrest Borough Council, item 14. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I counted forty kids at the pool on the Fourth of July. It was packed.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p1-approve-funding:reason_not_position:02
+  passage: 'Mayor Brandt: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I read the staff report and the bond would be twelve million dollars.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p1-approve-funding:reason_not_position:03
+  passage: 'Marlow Town Board, item 9. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I use the trail every morning and I like the new benches. Thanks, council.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p1-approve-funding:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, park improvements, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: parks-funding.p1-approve-funding:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, parks, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: parks-funding.p1-approve-funding:unrelated_sense:00
+  passage: Good evening. I own the Riverside Business Park on Route 9 and I wanted to say the new tenants are moving in next month. We have a few suites still open if anyone knows a small business looking for space.
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p1-approve-funding:unrelated_sense:01
+  passage: Hi. I'm asking about the RV park out on the highway. The sign says it's closing for the season. Does the city have any say in when it reopens? I just wanted to know.
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p1-approve-funding:unrelated_sense:02
+  passage: I'm with the stadium booster club. We're hosting the pro team's minor league exhibition next month and the team is asking the city for a letter of support for its new ballpark deal. We'd appreciate the council's help.
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p1-approve-funding:routine_update:00
+  passage: 'Parks Director Moreau: A quick update. The pool opens May twenty-fifth and the summer schedule is on the website. Mowing has moved to a three-week cycle. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: parks-funding.p1-approve-funding:routine_update:01
+  passage: 'Recreation Supervisor Brandt: Registration for youth soccer opened Monday and we have two hundred and ten signed up. The fields are open on weekends. That''s the report, there''s nothing for council to vote on.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: parks-funding.p1-approve-funding:wrong_topic:00
+  passage: 'Madam Chair Reyes: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p1-approve-funding:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p1-approve-funding:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p1-approve-funding:staff_paraphrase:00
+  passage: 'Council Member Okafor: I want to say that we''ve heard from a lot of neighbors who want us to approve the parks improvement funding. I''ve heard it at the grocery store and in my inbox.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p1-approve-funding:staff_paraphrase:01
+  passage: 'City Manager Diaz: Staff has taken several calls from residents who would like the council to not approve the parks improvement funding. We''ve logged all of them.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p1-approve-funding:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to approve the parks improvement funding. I''ve read every one.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p1-approve-funding:staff_paraphrase:03
+  passage: 'Council Member Hale: As the previous speaker mentioned, folks want us to not approve the parks improvement funding. I just want to make sure that''s reflected in the record.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p1-approve-funding:council_question_to_staff:00
+  passage: 'Council Member Okafor: Staff, if we were to approve the parks improvement funding, what would it cost us in the first year and who would run it? City Manager Diaz: I''ll get you a number by Friday.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: parks-funding.p1-approve-funding:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to approve the parks improvement funding? I don''t have a view yet, I just want to understand it. City Attorney Hale: Sure, I can do that.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: parks-funding.p1-approve-funding:officials_only:00
+  passage: 'Chair Nakamura: No one has signed up to speak on the parks improvement funding in the capital budget, so we''ll go to council. Council Member Okafor: I''m for it. I think we should approve the parks improvement funding. Council Member Diaz: I''m not there. I think we should not approve the parks improvement funding.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: parks-funding.p1-approve-funding:officials_only:01
+  passage: 'Chair Nakamura: Council, discussion on the parks improvement funding in the capital budget. Council Member Diaz: My view is we should not approve the parks improvement funding. Council Member Hale: I disagree, I''d like us to approve the parks improvement funding. Council Member Okafor: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: parks-funding.p1-approve-funding:consent_vote:00
+  passage: 'Chair Nakamura: Items 5 through 11 are on the consent agenda, including the parks improvement funding in the capital budget. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Okafor: So moved. Council Member Diaz: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: parks-funding.p1-approve-funding:procedural_continuance:00
+  passage: 'Chair Nakamura: Item 9, the parks improvement funding in the capital budget. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Hale: Second. All in favor? Aye.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: parks-funding.p1-approve-funding:no_public_comment:00
+  passage: 'Chair Nakamura: Is there anyone who would like to speak on the parks improvement funding in the capital budget? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: parks-funding.p2-refer-to-voters:plain_for:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Please put the parks bond on the November ballot. Let the voters decide.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_for:01
+  passage: 'Millbrook Village Board, item 7. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I support sending the parks levy to voters. It''s their money. Thank you for your time.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_for:02
+  passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Vote yes on placing the bond question on the ballot. That''s all I have.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_for:03
+  passage: 'Ridgemont County Commission, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Put it to a vote. If residents want parks, they''ll say so.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_for:04
+  passage: 'Chair Nakamura: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Refer the levy to the voters this fall. I''ll be there to vote on it. Thanks, council.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_for:05
+  passage: 'Madam Chair Reyes: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m here to ask council to put the parks measure on the ballot. That''s all I have.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_for:06
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Send the parks bond to the voters. That''s the right way to do it.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:plain_against:00
+  passage: 'Chair Nakamura: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I oppose putting the parks bond on the ballot. Council should decide it. Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:plain_against:01
+  passage: 'Chair Okafor: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Please don''t refer the levy to voters. It will cost us thousands to run an election. Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:plain_against:02
+  passage: 'Clearwater Borough Council, item 4. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Vote no on placing the bond question on the November ballot.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:plain_against:03
+  passage: 'Chair Nakamura: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Don''t send it to a vote. A ballot measure like this just divides the town. Thank you for your time.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:plain_against:04
+  passage: 'Mayor Brandt: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m against referring the parks measure. Pass it or drop it yourselves. Thank you for your time.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:plain_against:05
+  passage: 'Westbrook Borough Council, item 12. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Keep the parks bond off the ballot this year.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:plain_against:06
+  passage: 'Madam Chair Reyes: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Council shouldn''t punt it. Don''t refer it to voters. That''s all I have.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:conditional_support:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''ll support putting the bond on the ballot if the question lists every project. Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p2-refer-to-voters:conditional_support:01
+  passage: 'Chair Okafor: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Refer it to the voters, but only if it''s in a general election and not a special one.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p2-refer-to-voters:amendment_request:00
+  passage: 'Stony Creek County Commission, item 11. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Please refer the parks bond to voters, but amend the ballot language to name the dollar amount. That''s all I have.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: parks-funding.p2-refer-to-voters:amendment_request:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m for sending it to the voters. I''d ask council to change the date to November. Thank you for your time.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: parks-funding.p2-refer-to-voters:rhetorical_ask:00
+  passage: 'Mayor Brandt: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Isn''t it the voters'' money? Why not let them decide? Put it on the ballot.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: parks-funding.p2-refer-to-voters:rhetorical_ask:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Why are we paying for an election when you were elected to decide? Don''t refer it.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: parks-funding.p2-refer-to-voters:same_reason_both_ways:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. A special election is expensive, but having the voters decide is worth it. Refer it. Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: parks-funding.p2-refer-to-voters:same_reason_both_ways:01
+  passage: 'Marlow Board of Supervisors, item 4. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. A special election is expensive, and that''s the reason not to refer it. Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: parks-funding.p2-refer-to-voters:both_sides:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I support sending the parks levy to voters. It''s their money. Thank you. Mayor Whitfield: Thank you. Next speaker. Good evening. I''m a retired schoolteacher and I live nearby. I''m against referring the parks measure. Pass it or drop it yourselves. Thanks, council.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:both_sides:01
+  passage: 'Lakeside Borough Council, item 11. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Vote no on placing the bond question on the November ballot. That''s all I have. Madam Chair Reyes: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. Please put the parks bond on the November ballot. Let the voters decide. Thanks, council.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:both_sides:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Send the parks bond to the voters. That''s the right way to do it. Thanks, council. Chair Okafor: Thank you. Next speaker. Good evening. I''m a retired schoolteacher and I live nearby. I''m against referring the parks measure. Pass it or drop it yourselves. That''s all I have.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:long_opponent_short_supporters:00
+  passage: 'Lakeside City Council, item 13. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I want to speak against sending the parks bond to the ballot. The last two referrals failed by thin margins and each election cost the town about forty thousand dollars. Voters tend to read these questions in thirty seconds in the booth. The council has the information and the staff. Please decide it yourselves, and don''t refer it. Mayor Lindqvist: Thank you, sir. Who''s next? Refer the levy to the voters this fall. I''ll be there to vote on it. Mayor Lindqvist: Thank you, sir. Who''s next? Send the parks bond to the voters. That''s the right way to do it. Mayor Lindqvist: Thank you. Next speaker, please. Put it to a vote. If residents want parks, they''ll say so.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: parks-funding.p2-refer-to-voters:public_for_officials_against:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m here to ask council to put the parks measure on the ballot. That''s all I have. Council Member Hale: Thank you. I''ll be honest, I''m not there yet. I think we should not refer the parks bond to voters.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: parks-funding.p2-refer-to-voters:reason_not_position:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. The last parks measure failed by a hundred and ninety votes. Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p2-refer-to-voters:reason_not_position:01
+  passage: 'Mayor Brandt: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. My neighbor says the election is in November. I wasn''t sure about that.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p2-refer-to-voters:reason_not_position:02
+  passage: 'Mayor Brandt: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I don''t understand the difference between the bond and the levy. Thank you for your time.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p2-refer-to-voters:reason_not_position:03
+  passage: 'Mayor Whitfield: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I''ve voted in every local election for thirty years. Thank you for your time.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p2-refer-to-voters:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, park improvements, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: parks-funding.p2-refer-to-voters:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, parks, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: parks-funding.p2-refer-to-voters:unrelated_sense:00
+  passage: Good evening. I own the Riverside Business Park on Route 9 and I wanted to say the new tenants are moving in next month. We have a few suites still open if anyone knows a small business looking for space.
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p2-refer-to-voters:unrelated_sense:01
+  passage: Hi. I'm asking about the RV park out on the highway. The sign says it's closing for the season. Does the city have any say in when it reopens? I just wanted to know.
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p2-refer-to-voters:unrelated_sense:02
+  passage: I'm with the stadium booster club. We're hosting the pro team's minor league exhibition next month and the team is asking the city for a letter of support for its new ballpark deal. We'd appreciate the council's help.
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p2-refer-to-voters:routine_update:00
+  passage: 'Parks Director Moreau: A quick update. The pool opens May twenty-fifth and the summer schedule is on the website. Mowing has moved to a three-week cycle. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: parks-funding.p2-refer-to-voters:routine_update:01
+  passage: 'Recreation Supervisor Brandt: Registration for youth soccer opened Monday and we have two hundred and ten signed up. The fields are open on weekends. That''s the report, there''s nothing for council to vote on.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: parks-funding.p2-refer-to-voters:wrong_topic:00
+  passage: 'Chair Nakamura: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p2-refer-to-voters:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p2-refer-to-voters:wrong_topic:02
+  passage: 'Madam Chair Reyes: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p2-refer-to-voters:staff_paraphrase:00
+  passage: 'Council Member Diaz: I want to say that we''ve heard from a lot of neighbors who want us to refer the parks bond to voters. I''ve heard it at the grocery store and in my inbox.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p2-refer-to-voters:staff_paraphrase:01
+  passage: 'City Manager Lindqvist: Staff has taken several calls from residents who would like the council to not refer the parks bond to voters. We''ve logged all of them.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p2-refer-to-voters:staff_paraphrase:02
+  passage: 'Council Member Hale: The emails we received this week are running about two to one asking us to refer the parks bond to voters. I''ve read every one.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p2-refer-to-voters:staff_paraphrase:03
+  passage: 'Council Member Whitfield: As the previous speaker mentioned, folks want us to not refer the parks bond to voters. I just want to make sure that''s reflected in the record.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p2-refer-to-voters:council_question_to_staff:00
+  passage: 'Council Member Diaz: Staff, if we were to refer the parks bond to voters, what would it cost us in the first year and who would run it? City Manager Lindqvist: I''ll get you a number by Friday.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: parks-funding.p2-refer-to-voters:council_question_to_staff:01
+  passage: 'Council Member Hale: Before we go further, can someone walk me through what it would take to refer the parks bond to voters? I don''t have a view yet, I just want to understand it. City Attorney Whitfield: Sure, I can do that.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: parks-funding.p2-refer-to-voters:officials_only:00
+  passage: 'Mayor Whitfield: No one has signed up to speak on the proposed parks bond referral to the November ballot, so we''ll go to council. Council Member Diaz: I''m for it. I think we should refer the parks bond to voters. Council Member Lindqvist: I''m not there. I think we should not refer the parks bond to voters.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: parks-funding.p2-refer-to-voters:officials_only:01
+  passage: 'Mayor Whitfield: Council, discussion on the proposed parks bond referral to the November ballot. Council Member Hale: My view is we should not refer the parks bond to voters. Council Member Whitfield: I disagree, I''d like us to refer the parks bond to voters. Council Member Diaz: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: parks-funding.p2-refer-to-voters:consent_vote:00
+  passage: 'Mayor Whitfield: Items 5 through 11 are on the consent agenda, including the proposed parks bond referral to the November ballot. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Diaz: So moved. Council Member Lindqvist: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: parks-funding.p2-refer-to-voters:procedural_continuance:00
+  passage: 'Mayor Whitfield: Item 9, the proposed parks bond referral to the November ballot. We have no one signed up to speak. Council Member Hale: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Whitfield: Second. All in favor? Aye.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: parks-funding.p2-refer-to-voters:no_public_comment:00
+  passage: 'Mayor Whitfield: Is there anyone who would like to speak on the proposed parks bond referral to the November ballot? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: parks-funding.p3-location-design:plain_for:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I support the splash pad at Central Park. That''s where the families already are. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_for:01
+  passage: 'Mayor Brandt: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Please approve the site next to the pavilion. It has water and power already. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_for:02
+  passage: 'Mayor Whitfield: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. The design with the shade sails is right. Vote yes on it. Thanks, council.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_for:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Approve the location. Central Park is the best site for it. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_for:04
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I''m for the layout in the packet. It keeps the old oak. Thanks, council.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_for:05
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Staff drew it in the right spot. Approve it as drawn.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_for:06
+  passage: 'Fairhaven Town Board, item 8. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Put it where staff proposed. I support the site. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:plain_against:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I oppose the splash pad at Central Park. The lot is already too full. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:plain_against:01
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please don''t approve that site. Put it at Riverside.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:plain_against:02
+  passage: 'Clearwater Town Board, item 5. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. The design takes out the ball field. Reject it. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:plain_against:03
+  passage: 'Clearwater Borough Council, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Vote no on the location. It''s too close to the houses on Oak. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:plain_against:04
+  passage: 'Madam Chair Reyes: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I''m against the layout in the packet. It cuts down the old oak.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:plain_against:05
+  passage: 'Mayor Brandt: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Staff picked the wrong spot. Don''t approve it as drawn.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:plain_against:06
+  passage: 'Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Deny the Central Park site and look at somewhere else. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:conditional_support:00
+  passage: 'Oak Valley City Council, item 9. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I''d support the Central Park site if the ball field stays. That''s all I have.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p3-location-design:conditional_support:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Approve the location, as long as the new restrooms go on the pavilion side. Thanks, council.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p3-location-design:amendment_request:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Please approve the splash pad at Central Park, but amend the plan to move it away from Oak Street. Thanks, council.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: parks-funding.p3-location-design:amendment_request:01
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I''m for the site. I''d ask council to add shade trees on the south side.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: parks-funding.p3-location-design:rhetorical_ask:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Where else in this town has water, power, and parking all in one place? Approve Central Park.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: parks-funding.p3-location-design:rhetorical_ask:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Who thought of putting a splash pad where the ball field is? Reject this site. Thanks, council.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: parks-funding.p3-location-design:same_reason_both_ways:00
+  passage: 'Chair Nakamura: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. The Central Park site is the cheapest to build, and that''s a good reason to approve it. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: parks-funding.p3-location-design:same_reason_both_ways:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. The Central Park site is the cheapest to build, and that''s the only thing it has going for it. Reject it. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: parks-funding.p3-location-design:alternative_site:00
+  passage: 'Chair Nakamura: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I''d rather see the splash pad at Riverside than Central Park. Please look at that site instead.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: parks-funding.p3-location-design:alternative_site:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Put the splash pad at the north-side park, not here. There''s room and a bus line. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: parks-funding.p3-location-design:both_sides:00
+  passage: 'Stony Creek City Council, item 6. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. The design with the shade sails is right. Vote yes on it. Thanks, council. Madam Chair Reyes: Thank you, sir. Who''s next? Good evening everyone. I''m a longtime resident. Vote no on the location. It''s too close to the houses on Oak. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:both_sides:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Staff picked the wrong spot. Don''t approve it as drawn. That''s all I have. Chair Nakamura: Thank you, sir. Who''s next? Thank you, council. I''m a parent and a homeowner here. I''m for the layout in the packet. It keeps the old oak. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:both_sides:02
+  passage: 'Chair Okafor: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Put it where staff proposed. I support the site. That''s all I have. Chair Okafor: Thank you, sir. Who''s next? Thanks for having me. I run a business a few blocks from here. The design takes out the ball field. Reject it. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:long_opponent_short_supporters:00
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I live on Oak Street and I want to speak against the Central Park location. The lot is full every weekend as it is, and the splash pad will bring a bus load more. The ball field has been there for fifty years. The design cuts the oak. I''m asking you to put it at Riverside. Chair Okafor: Thank you, sir. Who''s next? I''m for the layout in the packet. It keeps the old oak. Chair Okafor: Thank you. Next speaker. Staff drew it in the right spot. Approve it as drawn. Chair Okafor: Thank you. Next speaker, please. Approve the location. Central Park is the best site for it.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: parks-funding.p3-location-design:public_for_officials_against:00
+  passage: 'Chair Nakamura: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I support the splash pad at Central Park. That''s where the families already are. Thank you. Council Member Petrov: Thank you. I''ll be honest, I''m not there yet. I think we should reject the splash pad at Central Park.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: parks-funding.p3-location-design:reason_not_position:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. The Central Park lot fills up around eleven on Saturdays. That''s all I have.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p3-location-design:reason_not_position:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. The drawing shows the splash pad near the pavilion. I couldn''t tell how big it is.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p3-location-design:reason_not_position:02
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I got the notice in the mail and wasn''t sure what it was about. Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p3-location-design:reason_not_position:03
+  passage: 'Chair Okafor: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I''ve taken my kids to Central Park for ten years.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p3-location-design:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, park improvements, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: parks-funding.p3-location-design:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, parks, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: parks-funding.p3-location-design:unrelated_sense:00
+  passage: Good evening. I own the Riverside Business Park on Route 9 and I wanted to say the new tenants are moving in next month. We have a few suites still open if anyone knows a small business looking for space.
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p3-location-design:unrelated_sense:01
+  passage: Hi. I'm asking about the RV park out on the highway. The sign says it's closing for the season. Does the city have any say in when it reopens? I just wanted to know.
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p3-location-design:unrelated_sense:02
+  passage: I'm with the stadium booster club. We're hosting the pro team's minor league exhibition next month and the team is asking the city for a letter of support for its new ballpark deal. We'd appreciate the council's help.
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: parks-funding.p3-location-design:routine_update:00
+  passage: 'Parks Director Moreau: A quick update. The pool opens May twenty-fifth and the summer schedule is on the website. Mowing has moved to a three-week cycle. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: parks-funding.p3-location-design:routine_update:01
+  passage: 'Recreation Supervisor Brandt: Registration for youth soccer opened Monday and we have two hundred and ten signed up. The fields are open on weekends. That''s the report, there''s nothing for council to vote on.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: parks-funding.p3-location-design:wrong_topic:00
+  passage: My name is on the card for the farmers market. I'm asking you to approve the Saturday market permit for another season. It brings people downtown.
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p3-location-design:wrong_topic:01
+  passage: 'Chair Nakamura: Item 12 is the annual audit report. Auditor: The city received an unmodified opinion with no findings. Council Member Reyes: Any change in the reserve? Auditor: It rose slightly.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p3-location-design:wrong_topic:02
+  passage: I want to speak against the proposed cell tower on Ridge Road. It's too tall and too close to the houses. Please deny the permit.
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: parks-funding.p3-location-design:staff_paraphrase:00
+  passage: 'Council Member Lindqvist: I want to say that we''ve heard from a lot of neighbors who want us to approve the splash pad at Central Park. I''ve heard it at the grocery store and in my inbox.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p3-location-design:staff_paraphrase:01
+  passage: 'City Manager Brandt: Staff has taken several calls from residents who would like the council to reject the splash pad at Central Park. We''ve logged all of them.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p3-location-design:staff_paraphrase:02
+  passage: 'Council Member Hale: The emails we received this week are running about two to one asking us to approve the splash pad at Central Park. I''ve read every one.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p3-location-design:staff_paraphrase:03
+  passage: 'Council Member Lindqvist: As the previous speaker mentioned, folks want us to reject the splash pad at Central Park. I just want to make sure that''s reflected in the record.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: parks-funding.p3-location-design:council_question_to_staff:00
+  passage: 'Council Member Lindqvist: Staff, if we were to approve the splash pad at Central Park, what would it cost us in the first year and who would run it? City Manager Brandt: I''ll get you a number by Friday.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: parks-funding.p3-location-design:council_question_to_staff:01
+  passage: 'Council Member Hale: Before we go further, can someone walk me through what it would take to approve the splash pad at Central Park? I don''t have a view yet, I just want to understand it. City Attorney Lindqvist: Sure, I can do that.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: parks-funding.p3-location-design:officials_only:00
+  passage: 'Mayor Brandt: No one has signed up to speak on the proposed splash pad at Central Park, so we''ll go to council. Council Member Lindqvist: I''m for it. I think we should approve the splash pad at Central Park. Council Member Brandt: I''m not there. I think we should reject the splash pad at Central Park.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: parks-funding.p3-location-design:officials_only:01
+  passage: 'Mayor Brandt: Council, discussion on the proposed splash pad at Central Park. Council Member Hale: My view is we should reject the splash pad at Central Park. Council Member Lindqvist: I disagree, I''d like us to approve the splash pad at Central Park. Council Member Lindqvist: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: parks-funding.p3-location-design:consent_vote:00
+  passage: 'Mayor Brandt: Items 5 through 11 are on the consent agenda, including the proposed splash pad at Central Park. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Lindqvist: So moved. Council Member Brandt: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: parks-funding.p3-location-design:procedural_continuance:00
+  passage: 'Mayor Brandt: Item 9, the proposed splash pad at Central Park. We have no one signed up to speak. Council Member Hale: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Lindqvist: Second. All in favor? Aye.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: parks-funding.p3-location-design:no_public_comment:00
+  passage: 'Mayor Brandt: Is there anyone who would like to speak on the proposed splash pad at Central Park? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: parks-funding.p1-approve-funding:independence:00
+  passage: 'Marlow Board of Supervisors, item 8. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Fund the splash pad, but put it at Riverside, not at Central Park. The Central Park lot is already too full. Thank you for your time.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p3-location-design:independence:00
+  passage: 'Marlow Board of Supervisors, item 8. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Fund the splash pad, but put it at Riverside, not at Central Park. The Central Park lot is already too full. Thank you for your time.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: parks-funding.p3-location-design:independence:01
+  passage: 'Stony Creek Borough Council, item 5. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Put the splash pad at Riverside, please. I''m fine with the spending, I just think Riverside is the right spot. That''s all I have.'
+  proposition: parks-funding.p3-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p1-approve-funding:independence:01
+  passage: 'Stony Creek Borough Council, item 5. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Put the splash pad at Riverside, please. I''m fine with the spending, I just think Riverside is the right spot. That''s all I have.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p1-approve-funding:independence:02
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I support the parks levy, but I think council should vote on it itself and not send it to the ballot.'
+  proposition: parks-funding.p1-approve-funding
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p2-refer-to-voters:independence:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I support the parks levy, but I think council should vote on it itself and not send it to the ballot.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: parks-funding.p2-refer-to-voters:independence:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Let the voters decide on the parks bond. I''m not saying whether I''d vote for it, I just want it on the ballot.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: public_presence
+  expected_label: for_only
+  case: independence

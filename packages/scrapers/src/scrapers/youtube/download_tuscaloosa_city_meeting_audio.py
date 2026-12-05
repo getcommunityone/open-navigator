@@ -59,12 +59,19 @@ DEFAULT_TITLE_KEYWORDS = ("committee", "meeting")
 
 
 def _database_url(explicit: str | None) -> str:
-    return (
+    url = (
         explicit
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
         or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL."
+        )
+    return url
 
 
 def title_matches(title: str, keywords: Iterable[str]) -> bool:

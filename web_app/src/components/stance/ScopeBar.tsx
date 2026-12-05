@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import PlaceControl from './PlaceControl'
+import StoryShare from './StoryShare'
 
 interface Props {
   /** The crumb link back to where the reader came from. */
@@ -8,6 +9,9 @@ interface Props {
   backLabel: string
   /** The page title: the page's `h1` when `titleAsH1`, otherwise plain text (the challenge's `h1` is on its cover). */
   title: string
+  /** What Share sends (#1938): the headline plus the site, and a short factual line. Defaults to `title`. */
+  shareTitle?: string
+  shareText?: string
   titleAsH1?: boolean
   /** What the scope label sits after, for example "Data Center Story". */
   scopeLead?: string
@@ -37,7 +41,9 @@ interface Props {
 /** The sticky bar above the screens: where you are, the scope label with its broaden controls, and "Your place". */
 export default function ScopeBar(p: Props) {
   return (
-    <header className="stance-top">
+    // `data-story-bar` (#1764): this bar carries the place and topic controls (its heading is the sentence whose blanks they
+    // are). On a phone the site header leaves out its row of topic chips while a bar so marked is in the page.
+    <header className="stance-top" data-story-bar={p.heading ? '' : undefined}>
       <div className="stance-top-text">
         {p.heading ? (
           <div className="stance-heading-row">{p.heading}</div>
@@ -79,6 +85,7 @@ export default function ScopeBar(p: Props) {
         {p.current}
       </p>
       {p.extra}
+      {p.close && <StoryShare title={p.shareTitle ?? p.title} text={p.shareText} />}
       {p.close}
       {p.progress}
       {!p.heading && <PlaceControl stateCode={p.stateCode} city={p.city} open={p.placeOpen} onOpenChange={p.onPlaceOpenChange} onApply={p.onApply} />}

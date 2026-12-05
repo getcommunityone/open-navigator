@@ -117,8 +117,9 @@ describe('pickCaption (b) divided', () => {
 describe('pickCaption (c) state gap', () => {
   it('national: the leading state by a clear ratio', () => {
     const c = pickCaption('short-term-rentals', facts(), nat)
-    expect(c.place).toBe('California')
-    expect(captionText(c, 'short-term rentals')).toBe('California took up short-term rentals in 570 meetings, more than any other state.')
+    // National scope: the nation is the subject, so the scope selector never reads the top state (#1935).
+    expect(c.place).toBe('America')
+    expect(captionText(c, 'short-term rentals')).toMatch(/^America took up short-term rentals in [\d,]+ meetings\. California led with 570, more than any other state\.$/)
     expect(c.basis).toContain('Then North Carolina, 317 meetings')
   })
 
@@ -128,7 +129,7 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'WA', state: 'Washington', meetings: 105, population: null },
     ]
     expect(captionText(pickCaption('license-plate-readers', facts({ states }), nat), 'Flock and license plate readers')).toBe(
-      'California weighed Flock and license plate readers in 228 meetings, more than twice any other state.',
+      'America weighed Flock and license plate readers in 1,000 meetings. California led with 228, more than twice any other state.',
     )
   })
 
@@ -139,7 +140,8 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'SD', state: 'South Dakota', meetings: 239, population: 900_000 },
     ]
     const c = pickCaption('guns', facts({ states }), nat)
-    expect(captionText(c, 'gun control')).toBe('California and North Carolina took up gun control most: 659 and 585 meetings.')
+    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. California and North Carolina led: 659 and 585 meetings.')
+    expect(c.place).toBe('America')
     expect(c.basis).not.toContain('resident')
   })
 
@@ -150,7 +152,7 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'CA', state: 'California', meetings: 37, population: null },
     ]
     expect(captionText(pickCaption('water-fluoridation', facts({ states }), nat), 'water fluoridation')).toBe(
-      'Michigan and Washington took up water fluoridation most: 60 meetings each.',
+      'America took up water fluoridation in 1,000 meetings. Michigan and Washington led: 60 meetings each.',
     )
   })
 
@@ -220,8 +222,10 @@ describe('captionSubhead', () => {
   const al = { stateCode: 'AL', stateName: 'Alabama', city: null }
   const tus = { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' }
   const cap = (kind: Caption['kind']): Caption => ({ kind, template: [], place: 'x', basis: null, ai: false })
-  it("uses the story's national subhead only for the national sentiment", () => {
-    expect(captionSubhead(cap('sentiment'), 'data-centers', { stateName: null, city: null })).toMatch(/^Public comments don't always match/)
+  // #1781: the story's own national line ("... a fever pitch of data center opposition") was written for "hates". The
+  // sentiment title reads "mostly opposes" (#1711), so it gets the plain line, for the nation as for a state.
+  it('gives the sentiment title the plain line, for the nation as for a state', () => {
+    expect(captionSubhead(cap('sentiment'), 'data-centers', { stateName: null, city: null })).toBe('At local meetings across the country, the public has mostly spoken against data centers.')
     expect(captionSubhead(cap('sentiment'), 'data-centers', al)).toBe('At local meetings in Alabama, the public has mostly spoken against data centers.')
   })
   it('names the place for every other kind, and nothing for the question', () => {

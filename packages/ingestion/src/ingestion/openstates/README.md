@@ -56,7 +56,7 @@ The `download_documents.py` script downloads actual bill documents (PDFs, Word d
 
 **Database Requirements:**
 - PostgreSQL with OpenStates data (from `bulk_legislative_download.py`)
-- Default: `postgresql://postgres:password@localhost:5433/openstates`
+- Configured via `OPENSTATES_DATABASE_URL` in `.env`
 
 **Document Types:**
 - **Bill Versions** (3.5M): Text of bills as introduced, amended, enrolled, etc.

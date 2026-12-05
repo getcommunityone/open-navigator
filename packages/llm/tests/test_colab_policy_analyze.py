@@ -163,7 +163,8 @@ def test_export_refuses_a_transcript_that_did_not_come_from_the_warehouse(monkey
 def test_export_never_uses_neon(monkeypatch):
     monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://neon.example/db")
-    assert "localhost:5433" in cpe.resolve_database_url()
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        cpe.resolve_database_url()
     assert cpe.database_label("postgresql://u:secret@localhost:5433/open_navigator") == "localhost:5433/open_navigator"
     assert cpe.read_video_ids("a\nb, c\n# note\na\n") == ["a", "b", "c"]
 

@@ -77,6 +77,13 @@ export function topCategories(rows: CategoryCount[]): CategoryCount[] {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** A bar's share of the bars drawn, for its label (#1770): "44%", or "under 1%" where it rounds to 0; empty with none. */
+export function barShare(count: number, total: number): string {
+  if (!(total > 0) || !(count > 0)) return ''
+  const pct = Math.round((100 * count) / total)
+  return pct < 1 ? 'under 1%' : `${pct}%`
+}
 const lowerFirst = (s: string) => (/^[A-Z][a-z]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)
 
 /** "Debated: 8; without debate: 2.": the counts in words, larger first, no percentages. */

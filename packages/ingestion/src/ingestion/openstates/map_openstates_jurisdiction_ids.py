@@ -35,10 +35,7 @@ load_dotenv()
 
 PROJECT_ROOT = Path(__file__).resolve().parents[5]
 
-OPENSTATES_URL = os.getenv(
-    "OPENSTATES_DATABASE_URL",
-    "postgresql://postgres:postgres@localhost:5433/openstates",
-)
+OPENSTATES_URL = (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
 TARGET_URL = (
     os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
     or os.getenv("NEON_DATABASE_URL_DEV")
@@ -74,7 +71,10 @@ def sync_bronze(*, dry_run: bool) -> int:
         )
 
     logger.info("Reading jurisdictions from Open States DB")
-    src = psycopg2.connect(OPENSTATES_URL)
+    openstates_url = OPENSTATES_URL or (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+    if not openstates_url:
+        raise RuntimeError("Set OPENSTATES_DATABASE_URL for the OpenStates source database.")
+    src = psycopg2.connect(openstates_url)
     try:
         with src.cursor() as cur:
             cur.execute(FETCH_SQL)

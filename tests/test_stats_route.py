@@ -43,7 +43,8 @@ def test_resolve_db_url_priority_and_normalization(monkeypatch):
     ):
         monkeypatch.delenv(var, raising=False)
 
-    assert stats_mod._resolve_db_url() == stats_mod._DEFAULT_LOCAL_DB_URL
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        stats_mod._resolve_db_url()
 
     monkeypatch.setenv("DATABASE_URL", "postgres://u:p@db.example/nav")
     assert stats_mod._resolve_db_url() == "postgresql://u:p@db.example/nav"
@@ -98,6 +99,7 @@ class _FakeConn:
 
 def test_db_connection_rolls_back_and_closes_on_error(monkeypatch):
     conn = _FakeConn(fail_on_execute=True)
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://test@localhost/nav")
     monkeypatch.setattr(stats_mod.psycopg2, "connect", lambda _dsn: conn)
 
     with pytest.raises(RuntimeError, match="boom"):
@@ -110,6 +112,7 @@ def test_db_connection_rolls_back_and_closes_on_error(monkeypatch):
 
 def test_calculate_stats_uses_single_connection(monkeypatch):
     connect_calls = []
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://test@localhost/nav")
 
     def _fake_connect(dsn: str):
         c = _FakeConn()

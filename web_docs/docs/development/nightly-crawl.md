@@ -50,6 +50,8 @@ The command file is [`.claude/commands/nightly-crawl.md`](https://github.com/get
 0. Preflight (clean tree, warehouse, proxy and cookies).
 1. Tuscaloosa agendas (SuiteOne).
 2. Epoch AI data center sites.
+   - 2b. News items from GDELT's bulk files, picking up after the last file landed
+     ([News and podcast linking](./news-podcast-linking-design.md)). A failure here is reported and the run goes on.
 3. The YouTube crawl and Gemini analysis, with the careful defaults.
 4. The dbt rebuild.
 5. The Neon publish under the budget.

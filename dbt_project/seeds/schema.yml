@@ -158,6 +158,11 @@ seeds:
         description: "Pipe-delimited keyword phrases matched against transcripts and decisions (e.g. 'data center|data centre|hyperscale')."
         tests:
           - not_null
+      - name: replaces_civicsearch_id
+        description: >
+          CivicSearch theme id(s) this curated topic replaces, pipe-delimited when it
+          merges several themes (e.g. '110|97|109'). Empty for topics with no CivicSearch
+          counterpart. Lets old theme links and pages redirect to the curated topic (#1850).
 
   - name: curated_policy_questions
     description: >
@@ -1011,3 +1016,49 @@ seeds:
     columns:
       - name: term
         tests: [unique, not_null]
+
+  - name: news_meeting_term
+    description: >
+      Words and phrases that mark a news headline as being about a public meeting (#1784): council, hearing,
+      zoning, moratorium and so on. news_place_lead counts a story as a meeting story when its headline
+      has one of them as a whole word, any case. One word or phrase per row; the list is kept small on
+      purpose. No regex characters.
+    config:
+      column_types:
+        term: text
+    columns:
+      - name: term
+        tests: [unique, not_null]
+
+  # #1834: the headline gate for news_story. Design: web_docs/docs/development/news-podcast-linking-design.md
+  - name: news_given_names
+    description: >
+      First names only, lower-case, one per row: the aggregate list in core_lib.privacy.given_names
+      (packages/core-lib/src/core_lib/privacy/_given_names_data.py), which holds every name carried by at least 4 people
+      in the person master plus every first name 2 current officials share. No surname, person or place is in it.
+      Regenerate after `python -m core_lib.privacy.given_names --write` with
+      `python -c "from core_lib.privacy.given_names import given_names as g; print('name\n'+'\n'.join(sorted(g())))" > dbt_project/seeds/news_given_names.csv`.
+      A headline with one of these words (whole word, any case) is withheld unless it is an official's or public figure's name.
+    columns:
+      - name: name
+        tests: [unique, not_null]
+
+  - name: news_given_name_ordinary_words
+    description: >
+      Words in news_given_names that are also ordinary words ("case", "will", "bill", "camera"): found in lower case in at
+      least two held headlines. They do not count as a name on their own; a person named this way is still caught by the
+      incident words, initials and capitals rules. Reviewed by hand.
+    columns:
+      - name: name
+        tests: [unique, not_null]
+
+  - name: news_withhold_terms
+    description: >
+      Words that mark a story about an individual person or incident, which news_story never serves (arrested, charged,
+      sues, killed, teen, student, victim, family, a health condition, a religion, an immigration status ...). Matched as
+      whole words; case_sensitive rows (ICE) only in that case. Judgement list, not a classifier: it errs toward withholding.
+    columns:
+      - name: term
+        tests: [unique, not_null]
+      - name: case_sensitive
+        tests: [not_null]

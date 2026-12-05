@@ -107,3 +107,95 @@ export function useOnce(ready: boolean, fn: () => void): void {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready])
 }
+
+/**
+ * Pure controller behind `useDebouncedQueryParam` (#894): keeps typing in local
+ * state so keystrokes never replace the URL (or re-render sibling sections), then
+ * commits once after `delayMs` of inactivity or immediately on `flush()` (blur).
+ */
+export function createDebouncedParamSync(
+  initialUrlValue: string,
+  commit: (value: string) => void,
+  onValue: (value: string) => void,
+  delayMs = 250,
+) {
+  let value = initialUrlValue
+  let timer: ReturnType<typeof setTimeout> | null = null
+  let dirty = false
+  let lastCommitted: string | null = null
+
+  const clear = () => {
+    if (timer != null) {
+      clearTimeout(timer)
+      timer = null
+    }
+  }
+
+  const flush = () => {
+    clear()
+    if (!dirty) return
+    dirty = false
+    lastCommitted = value
+    commit(value)
+  }
+
+  const onChange = (next: string) => {
+    value = next
+    dirty = true
+    onValue(next)
+    clear()
+    timer = setTimeout(flush, delayMs)
+  }
+
+  const syncFromUrl = (urlValue: string) => {
+    if (dirty) return
+    if (lastCommitted !== null && urlValue === lastCommitted) {
+      lastCommitted = null
+      return
+    }
+    lastCommitted = null
+    if (urlValue !== value) {
+      value = urlValue
+      onValue(urlValue)
+    }
+  }
+
+  const dispose = () => {
+    clear()
+  }
+
+  return {
+    getValue: () => value,
+    onChange,
+    flush,
+    syncFromUrl,
+    dispose,
+  }
+}
+
+/**
+ * Keep a URL-backed text filter responsive while typing (#894): every keystroke
+ * updates local state only (zero parent/sibling re-renders); the URL updates
+ * once typing pauses or the field blurs, and external URL changes (refresh,
+ * back/forward) sync back into the input.
+ */
+export function useDebouncedQueryParam(
+  urlValue: string,
+  commit: (value: string) => void,
+  delayMs = 250,
+): { value: string; onChange: (next: string) => void; flush: () => void } {
+  const [value, setValue] = useState(urlValue)
+  const commitRef = useRef(commit)
+  commitRef.current = commit
+  const ctrlRef = useRef<ReturnType<typeof createDebouncedParamSync> | null>(null)
+  if (!ctrlRef.current) {
+    ctrlRef.current = createDebouncedParamSync(urlValue, (v) => commitRef.current(v), setValue, delayMs)
+  }
+  useEffect(() => {
+    ctrlRef.current?.syncFromUrl(urlValue)
+  }, [urlValue])
+  useEffect(() => () => ctrlRef.current?.dispose(), [])
+  const onChange = useCallback((next: string) => ctrlRef.current?.onChange(next), [])
+  const flush = useCallback(() => ctrlRef.current?.flush(), [])
+  return { value, onChange, flush }
+}

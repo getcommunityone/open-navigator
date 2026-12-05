@@ -6,6 +6,7 @@ import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { stepScreen } from '../../utils/topicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
 import { outcomeCardHref, type OutcomeCard } from '../../utils/homeOutcomes'
+import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import './HomeOutcomesScroller.css'
 
 interface Props {
@@ -36,7 +37,7 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
     queryKey: ['caption-facts', topic, stateCode ?? '', city ?? ''],
     queryFn: () => fetchTopicCaptionFacts(topic, stateCode ?? undefined, city),
     staleTime: 5 * 60_000,
-    retry: 1,
+    ...HOME_CARD_QUERY,
   })
   // What local bodies did (#1314), from the chain's counts.
   const outcomes = useTopicOutcomes(topic, stateCode, city)
@@ -51,7 +52,7 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
       key: 'upcoming',
       eyebrow: 'Coming up',
       value: upcoming.isPending ? null : upcoming.isError ? null : (u?.total ?? 0),
-      line: upcoming.isPending ? 'Loading…' : upcoming.isError ? 'Could not be loaded right now.' : upcomingCardLine(u, label),
+      line: upcoming.isPending ? 'Loading…' : upcoming.isError ? 'Could not be loaded right now. Try again below.' : upcomingCardLine(u, label),
       screen: 'upcoming',
       lead: true,
     },
@@ -62,7 +63,7 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
       line: facts.isPending
         ? 'Loading…'
         : facts.isError
-          ? 'Could not be loaded right now.'
+          ? 'Could not be loaded right now. Try again below.'
           : (meetings ?? 0) === 0
             ? `No recorded meetings on ${subject} yet.`
             : `${meetings === 1 ? 'Meeting' : 'Meetings'} where ${subject} came up.`,
@@ -75,7 +76,7 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
       line: outcomes.isPending
         ? 'Loading…'
         : outcomes.isError || !acted?.available
-          ? 'Could not be loaded right now.'
+          ? 'Could not be loaded right now. Try again below.'
           : acted.count === 0
             ? 'No recorded votes or delays yet.'
             : `Meetings where a council or board acted on ${subject}.`,
@@ -88,7 +89,7 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
       line: upcoming.isPending
         ? 'Loading…'
         : upcoming.isError
-          ? 'Could not be loaded right now.'
+          ? 'Could not be loaded right now. Try again below.'
           : (bills ?? 0) === 0
             ? `No open state bill${stateCode ? ` in ${u?.state ?? stateCode}` : ''} yet.`
             : `Still open in the legislature${stateCode ? ` (${u?.state ?? stateCode})` : ''}.`,
@@ -96,6 +97,13 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
       screen: dataCenterStory ? 'upcoming' : 'bills',
     },
   ]
+
+  const failed = upcoming.isError || facts.isError || outcomes.isError
+  const retryFailed = () => {
+    if (upcoming.isError) void upcoming.refetch()
+    if (facts.isError) void facts.refetch()
+    if (outcomes.isError) void outcomes.refetch()
+  }
 
   return (
     <section className="home-outcomes" aria-labelledby="home-outcomes-h">
@@ -118,6 +126,14 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
           </li>
         ))}
       </ol>
+      {failed && (
+        <p className="home-outcomes-h" role="alert">
+          Some of these could not be loaded.{' '}
+          <button type="button" onClick={retryFailed} style={{ textDecoration: 'underline', fontWeight: 600, background: 'none', border: 0, cursor: 'pointer', font: 'inherit', color: 'inherit' }}>
+            Try again
+          </button>
+        </p>
+      )}
     </section>
   )
 }

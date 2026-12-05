@@ -1,0 +1,217 @@
+"""GET /api/news (#1834): the name gate, the topic-word marking, the route and the empty result."""
+from __future__ import annotations
+
+import asyncio
+from datetime import UTC, datetime
+from typing import Any
+
+import asyncpg
+import httpx
+import pytest
+from fastapi import FastAPI
+
+import api.privacy_redaction as pr
+from api.routes import news as news_routes
+
+
+class _Conn:
+    def __init__(self, rows=None, error: Exception | None = None):
+        self.rows = rows or []
+        self.error = error
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if self.error:
+            raise self.error
+        return self.rows
+
+    async def fetchval(self, sql: str, *params: Any):
+        return datetime(2026, 12, 3, tzinfo=UTC) if self.rows else None
+
+
+class _Acquire:
+    def __init__(self, conn):
+        self.conn = conn
+
+    async def __aenter__(self):
+        return self.conn
+
+    async def __aexit__(self, *a):
+        return False
+
+
+class _Pool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _Acquire(self.conn)
+
+
+@pytest.fixture(autouse=True)
+def _officials(monkeypatch):
+    """One loaded roster: Bob Jones is an official of Tuscaloosa, AL. No database is read."""
+
+    async def noop():
+        return None
+
+    monkeypatch.setattr(news_routes, "ensure_officials", noop)
+    monkeypatch.setattr(
+        pr, "_cache", {"at": 1.0, "ok": True, "by_place": {"AL|tuscaloosa": frozenset({"bob jones"})}, "by_state": {}}
+    )
+
+
+def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(news_routes, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(news_routes.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/news", params=params)
+
+    return asyncio.run(go())
+
+
+def _row(**kw) -> dict[str, Any]:
+    base = {
+        "news_item_id": "n1", "topic_slug": "data-centers", "title": "Council delays data center vote",
+        "match_text": "data center", "url": "https://news.example/a", "publisher": "Example Times",
+        "story_at": datetime(2026, 12, 1, tzinfo=UTC), "state_code": "AL", "jurisdiction_name": "Tuscaloosa",
+    }
+    base.update(kw)
+    return base
+
+
+def test_headline_naming_a_private_person_is_withheld():
+    kept, withheld = news_routes.apply_gates([_row(title="Police arrest John Smith after data center protest")])
+    assert kept == [] and withheld == 1
+
+
+def test_headline_naming_an_official_is_kept():
+    kept, withheld = news_routes.apply_gates([_row(title="Council member Bob Jones questions data center plan")])
+    assert [r["news_item_id"] for r in kept] == ["n1"] and withheld == 0
+
+
+def test_the_same_name_is_private_in_another_place():
+    kept, _ = news_routes.apply_gates(
+        [_row(title="Bob Jones sues city over data center", jurisdiction_name="Mobile")]
+    )
+    assert kept == []
+
+
+def test_duplicate_headlines_collapse():
+    kept, _ = news_routes.apply_gates([_row(news_item_id="a"), _row(news_item_id="b", url="https://x.example/b")])
+    assert [r["news_item_id"] for r in kept] == ["a"]
+
+
+def test_sql_reads_the_gated_mart_and_scopes_by_topic_state_city():
+    sql, params = news_routes.build_news_query("data-centers", "AL", "Tuscaloosa")
+    assert "FROM news_story" in sql and params[0] == "data-centers" and params[1] == "AL" and params[2]
+    assert params[3] == news_routes.CANDIDATE_CAP
+
+
+def test_mark_title_wraps_the_topic_word_and_drops_foreign_markup():
+    assert news_routes.mark_title("Data Center vote <mark>set</mark>", "Data Center") == "<mark>Data Center</mark> vote set"
+    assert news_routes.mark_title("A title", None) == "A title"
+
+
+def test_route_returns_marked_items_and_total(monkeypatch):
+    rows = [_row(), _row(news_item_id="n2", title="Arrest of Mary Ann Smith at data center site", url="https://x/b")]
+    r = _get(monkeypatch, _Conn(rows), {"topic": "data-centers", "state": "al", "limit": 5})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total"] == 1
+    assert body["items"][0]["title_marked"] == "Council delays <mark>data center</mark> vote"
+    assert body["items"][0]["publisher"] == "Example Times"
+    assert body["checked_through"].startswith("2026-12-03")
+
+
+def test_limit_trims_but_total_counts_every_served_story(monkeypatch):
+    rows = [_row(news_item_id=f"n{i}", title=f"Council hears data center item {i}") for i in range(4)]
+    body = _get(monkeypatch, _Conn(rows), {"limit": 2}).json()
+    assert len(body["items"]) == 2 and body["total"] == 4
+
+
+def test_empty_result(monkeypatch):
+    body = _get(monkeypatch, _Conn([]), {"topic": "data-centers"}).json()
+    assert body == {"items": [], "total": 0, "checked_through": None}
+
+
+def test_missing_relation_is_an_empty_result(monkeypatch):
+    body = _get(monkeypatch, _Conn(error=asyncpg.exceptions.UndefinedTableError("news_story"))).json()
+    assert body["items"] == [] and body["total"] == 0
+
+
+def test_limit_above_fifty_is_rejected(monkeypatch):
+    assert _get(monkeypatch, _Conn([]), {"limit": 51}).status_code == 422
+
+
+# --- the headline gate's second layer (#1834): same rules as the dbt macro news_gate. Placeholder names only. ---
+from pathlib import Path
+
+from core_lib.privacy import news_gate
+
+_SEEDS = Path(__file__).resolve().parents[1] / "dbt_project" / "seeds"
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Brandon Testsurname Arrested After Data Center Vote",
+        "Local Man John Testsurname Charged After Data Center Meeting",
+        "BRANDON TESTSURNAME SPEAKS AGAINST DATA CENTER REZONING",
+        "Testsurname arrested after data center vote",
+        "Oluwaseun Testsurname arrested after data center vote",
+        "Mary-Jane Testsurname speaks against data center rezoning",
+        "J. Testsurname speaks against data center rezoning",
+        "John A. Testsurname sues council over data center",
+        "Teen Jaden arrested after data center protest",
+        "Brandon Testsurname speaks against data center rezoning",
+    ],
+)
+def test_review_examples_are_withheld(title):
+    assert not news_routes.passes_name_gate(title, "AL", "Mobile")
+
+
+@pytest.mark.parametrize(
+    "title",
+    [
+        "Duluth could set new data center regulations",
+        "Providence City Council passes license plate reader ban, Smiley vows veto",
+        "Tulsa City Council extends data center moratorium",
+        "U.S. cities weigh data center limits as the council will vote",
+    ],
+)
+def test_ordinary_local_government_headlines_pass(title):
+    assert news_routes.passes_name_gate(title, "AL", "Mobile")
+
+
+def test_an_official_in_title_case_is_kept_only_for_their_own_place():
+    title = "Council Member Bob Jones Questions Data Center Plan"
+    assert news_routes.passes_name_gate(title, "AL", "Tuscaloosa")
+    assert not news_routes.passes_name_gate(title, "AL", "Mobile")
+
+
+def test_school_topic_and_bad_url_rows_are_withheld():
+    kept, withheld = news_routes.apply_gates(
+        [_row(topic_slug="school-safety"), _row(news_item_id="b", title="Another data center vote", url="javascript:x")]
+    )
+    assert kept == [] and withheld == 2
+
+
+def test_word_lists_match_the_dbt_seeds():
+    import csv
+
+    with (_SEEDS / "news_withhold_terms.csv").open(encoding="utf-8") as fh:
+        rows = list(csv.DictReader(fh))
+    assert {r["term"] for r in rows if r["case_sensitive"] == "false"} == set(news_gate.WITHHOLD_TERMS)
+    assert {r["term"] for r in rows if r["case_sensitive"] == "true"} == set(news_gate.WITHHOLD_TERMS_CASE_SENSITIVE)
+    ordinary = (_SEEDS / "news_given_name_ordinary_words.csv").read_text(encoding="utf-8").split()[1:]
+    assert set(ordinary) == set(news_gate.ORDINARY_WORDS)
+    names = (_SEEDS / "news_given_names.csv").read_text(encoding="utf-8").split()[1:]
+    assert set(names) == set(news_gate.given_names())

@@ -350,14 +350,20 @@ def main() -> None:
     parser.add_argument(
         "--database-url",
         default=(
-            os.getenv("NEON_DATABASE_URL_DEV")
+            os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+            or os.getenv("NEON_DATABASE_URL_DEV")
             or os.getenv("NEON_DATABASE_URL")
-            or "postgresql://postgres:password@localhost:5433/open_navigator"
+            or None
         ),
-        help="Postgres connection string (default: env NEON_DATABASE_URL_DEV or NEON_DATABASE_URL)",
+        help="Postgres connection string (default: env OPEN_NAVIGATOR_DATABASE_URL, NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL)",
     )
 
     args = parser.parse_args()
+    if not args.database_url:
+        raise RuntimeError(
+            "No database URL configured: pass --database-url or set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL."
+        )
 
     states: List[str]
     if args.all_us_states:

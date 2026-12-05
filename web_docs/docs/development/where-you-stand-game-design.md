@@ -43,7 +43,9 @@ The statements live in git, not in a table, so `pack_id` and `statement_id` have
 
 ### 7. Runtime-owned, excluded from the production copy
 
-`public.stance_response` is created by the API when it first runs and is written by the running production app. It is in `RUNTIME_OWNED` in `sync_public_to_neon.py` and in `PII_EXCLUDE_TABLES` in the Makefile, so a deploy or a local mirror never overwrites production answers.
+`public.stance_response` is created by the API when it first runs and is written by the running production app. It is in `RUNTIME_OWNED` in `sync_public_to_neon.py` and in `PII_EXCLUDE_TABLES` in the Makefile, so a deploy or a local mirror never overwrites production answers. `public.stance_choice_response`, the story's before and after question, is on both lists too since [#1775](https://github.com/getcommunityone/open-navigator/issues/1775); until then a publish skipped it only because it was on no list, and reported it as unclassified. A test in `packages/hosting/tests/test_neon_sync_data_center_tables.py` fails if the answers route creates a table that is not on the list.
+
+Where the answers are, and how to copy them: they are in whichever database the API is connected to. `make backup VERSION=<name>` dumps the whole local warehouse, answers included. `make backup-neon VERSION=<name>` dumps the whole live database, answers included. `make backup-public` leaves both answers tables out. All three are run by hand; a scheduled copy is #1775.
 
 ## Contract
 

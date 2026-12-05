@@ -30,10 +30,12 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware, fetchrow_tier_aware
 from api.routes.decision_people import DecisionPeople
 from api.routes.search_postgres import get_db_pool
-from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from api.topic_registry import resolve_slug, topic_status
+from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -52,6 +54,10 @@ class TopicSummary(BaseModel):
     # Meetings (transcripts) whose text matched the topic, in the requested scope:
     # national / state / city (state+city → place grain). None = no count row.
     meeting_count: Optional[int] = None
+    # One topic system (#1851): 'active' | 'merged' | 'retired'. The default listing carries only active topics;
+    # include_inactive=true adds merged and retired themes, with merged_into = the curated slug a merged theme maps to.
+    status: Literal["active", "merged", "retired"] = "active"
+    merged_into: Optional[str] = None
 
 
 # Sorted by transcript occurrences (most-discussed first) so the browse flyout's
@@ -137,9 +143,16 @@ async def list_topics(
         None,
         description="Optional city / jurisdiction name; with state, meeting_count is city grain (#590).",
     ),
+    include_inactive: bool = Query(
+        False,
+        description="Also list merged and retired CivicSearch themes (default: only active topics, for pills and browse).",
+    ),
 ) -> List[TopicSummary]:
     """Civic topics (most-discussed first), optionally narrowed by name, state,
-    and/or city (city grain uses browse_entity_place_transcript_count)."""
+    and/or city (city grain uses browse_entity_place_transcript_count).
+
+    Merged and retired CivicSearch themes are omitted (#1851) so pills and browse show one topic system; each
+    returned topic carries ``status`` and ``merged_into``. Search is unchanged."""
     with tracer.start_as_current_span("topics-list") as span:
         span.set_attribute("topics.q", (q or "").strip())
         like = f"%{q.strip()}%" if q and q.strip() else None
@@ -165,6 +178,8 @@ async def list_topics(
             # "Couldn't load topics" instead of a blank row and a dead dropdown.
             raise HTTPException(status_code=503, detail="Topics are unavailable right now.") from exc
 
+        if not include_inactive:
+            rows = [r for r in rows if topic_status(r["topic_id"]).status == "active"]
         span.set_attribute("topics.count", len(rows))
         return [
             TopicSummary(
@@ -175,12 +190,62 @@ async def list_topics(
                 transcript_occurrences=r["transcript_occurrences"] or 0,
                 source=r["source"] or "civicsearch",
                 meeting_count=r["meeting_count"],
+                status=topic_status(r["topic_id"]).status,
+                merged_into=topic_status(r["topic_id"]).merged_into,
             )
             for r in rows
         ]
 
 
-class TopicMeeting(BaseModel):
+class TopicDetail(BaseModel):
+    """Identity and status of one topic. Carries no counts: a retired or merged theme has nothing to count."""
+
+    topic_id: Optional[int] = None
+    name: Optional[str] = None
+    query_id: Optional[str] = None
+    source: Optional[str] = None
+    status: Literal["active", "merged", "retired"]
+    # merged: the curated slug to redirect to (keep ?state=&city=); null otherwise.
+    merged_into: Optional[str] = None
+
+
+_DETAIL_SQL = """
+    SELECT t.topic_id, t.name, t.query_id, to_jsonb(t) ->> 'source' AS source
+    FROM civicsearch_topic t
+    WHERE t.query_id = $1::text OR t.topic_id::text = $1::text
+    LIMIT 1
+"""
+
+
+@router.get("/{topic_ref}/status", response_model=TopicDetail)
+async def topic_status_detail(topic_ref: str = Path(..., description="Topic id or slug (query_id).")) -> TopicDetail:
+    """One topic's identity and status (#1851): GET /api/topics/{ref}/status. Always 200 for a known topic.
+
+    Merged CivicSearch theme (by id or slug): returns ``status='merged'`` and ``merged_into`` (the curated slug);
+    the frontend redirects to that topic and keeps ``?state=&city=``. The data routes are not remapped.
+    Retired theme: ``status='retired'``, no counts; the page shows a plain "retired" message with a link to search.
+    Active/curated topic: its row from civicsearch_topic. Unknown ref: 404.
+    """
+    slug, st = resolve_slug(topic_ref)
+    if st.status != "active":
+        tid = int(topic_ref) if topic_ref.lstrip("-").isdigit() else None
+        return TopicDetail(topic_id=tid, query_id=slug, status=st.status, merged_into=st.merged_into, source="civicsearch")
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(_DETAIL_SQL, topic_ref.strip())
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("topic detail failed")
+        raise HTTPException(status_code=503, detail="Topics are unavailable right now.") from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail="Unknown topic.")
+    return TopicDetail(
+        topic_id=row["topic_id"], name=row["name"], query_id=row["query_id"], source=row["source"] or "civicsearch",
+        status="active",
+    )
+
+
+class TopicMeeting(HeadlineFields):
     video_id: str
     title: Optional[str] = None
     # Bare ISO date string (YYYY-MM-DD) or None.
@@ -223,6 +288,17 @@ class TopicMeeting(BaseModel):
     in_passing: bool = False
     # The meeting's page in the app (/meetings/{event_meeting_id}) when the recording has one; None otherwise.
     meeting_url: Optional[str] = None
+    # Viral signal fields (#1887; populated for topic_id = 100902 from public.viral_meeting_signal).
+    viral_level: Optional[int] = None
+    viral_stars: Optional[str] = None
+    view_z_score: Optional[float] = None
+    view_count: Optional[int] = None
+    channel_mean_views: Optional[float] = None
+    view_delta: Optional[int] = None
+    peak_timestamp_seconds: Optional[int] = None
+    peak_timestamp_label: Optional[str] = None
+    peak_timestamp_mentions: Optional[int] = None
+    peak_timestamp_url: Optional[str] = None
 
 
 class TopicSaidCounts(BaseModel):
@@ -265,8 +341,10 @@ _TOPIC_MEETINGS_WHERE = """
 
 _TOPIC_MEETINGS_SQL = f"""
     SELECT l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits
+           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+           {HEADLINE_COLS}
     FROM topic_transcript_link l
+    {headline_join("l.video_id")}
     {_TOPIC_MEETINGS_WHERE}
     ORDER BY l.event_date DESC NULLS LAST, l.n_keyword_hits DESC, l.video_id
     LIMIT $4 OFFSET $5
@@ -275,6 +353,32 @@ _TOPIC_MEETINGS_SQL = f"""
 _TOPIC_MEETINGS_COUNT_SQL = f"""
     SELECT count(*) FROM topic_transcript_link l
     {_TOPIC_MEETINGS_WHERE}
+"""
+
+VIRAL_TOPIC_ID = 100902
+
+_VIRAL_MEETINGS_WHERE = """
+    WHERE ($1::text IS NULL OR v.state_code = $1::text)
+      AND ($2::text IS NULL OR """ + place_name_sql("v.city", "$2::text") + """ OR """ + place_name_sql("v.jurisdiction_name", "$2::text") + """)
+"""
+
+_VIRAL_MEETINGS_SQL = f"""
+    SELECT v.video_id, v.event_title, v.event_date, v.state_code, v.state, v.city,
+           v.jurisdiction_name, v.video_url, v.evidence_summary,
+           v.viral_level, v.viral_stars, v.view_z_score, v.view_count,
+           v.channel_mean_views, v.view_delta, v.peak_timestamp_seconds,
+           v.peak_timestamp_label, v.peak_timestamp_mentions, v.peak_timestamp_url,
+           {HEADLINE_COLS}
+    FROM viral_meeting_signal v
+    {headline_join("v.video_id")}
+    {_VIRAL_MEETINGS_WHERE}
+    ORDER BY v.viral_level DESC, v.view_z_score DESC, v.event_date DESC NULLS LAST, v.video_id
+    LIMIT $3 OFFSET $4
+"""
+
+_VIRAL_MEETINGS_COUNT_SQL = f"""
+    SELECT count(*) FROM viral_meeting_signal v
+    {_VIRAL_MEETINGS_WHERE}
 """
 
 
@@ -361,11 +465,13 @@ _SAID_CTE = f"""
 
 # $6 = 'people' puts meetings where the public took a position first, then a vote or a named person, then the rest; a
 # named person first within each group; newest first after that. Anything else keeps the newest-first order.
-_SAID_ITEMS_SQL = _SAID_CTE + """
-    SELECT * FROM said
-    ORDER BY CASE WHEN $6::text = 'people' THEN said_rank ELSE 0 END,
-             CASE WHEN $6::text = 'people' AND has_person THEN 0 ELSE 1 END,
-             event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
+_SAID_ITEMS_SQL = _SAID_CTE + f"""
+    SELECT said.*, {HEADLINE_COLS}
+    FROM said
+    {headline_join("said.video_id")}
+    ORDER BY CASE WHEN $6::text = 'people' THEN said.said_rank ELSE 0 END,
+             CASE WHEN $6::text = 'people' AND said.has_person THEN 0 ELSE 1 END,
+             said.event_date DESC NULLS LAST, said.n_keyword_hits DESC, said.video_id
     LIMIT $4 OFFSET $5
 """
 
@@ -482,6 +588,7 @@ def said_meeting(r: Any) -> "TopicMeeting":
         commenter_count=max(count, len(commenters)),
         meeting_url=r.get("meeting_url"),
         in_passing=r.get("said_rank") == 2,
+        **headline_fields(r),
     )
 
 
@@ -520,6 +627,43 @@ async def list_topic_meetings(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                if topic_id == VIRAL_TOPIC_ID:
+                    total = await conn.fetchval(_VIRAL_MEETINGS_COUNT_SQL, state_code, city_like)
+                    vrows = await conn.fetch(_VIRAL_MEETINGS_SQL, state_code, city_like, limit, offset)
+                    urls = await said_meeting_urls(conn, [r["video_id"] for r in vrows])
+                    vitems = [
+                        TopicMeeting(
+                            video_id=r["video_id"],
+                            title=r["event_title"],
+                            date=r["event_date"].isoformat() if r["event_date"] else None,
+                            state_code=r["state_code"],
+                            state=r["state"],
+                            city=r["city"],
+                            jurisdiction_name=r["jurisdiction_name"],
+                            video_url=r["video_url"],
+                            excerpt=r["evidence_summary"],
+                            n_keyword_hits=0,
+                            meeting_url=urls.get(r["video_id"]),
+                            viral_level=int(r["viral_level"]) if r["viral_level"] is not None else None,
+                            viral_stars=r["viral_stars"],
+                            view_z_score=float(r["view_z_score"]) if r["view_z_score"] is not None else None,
+                            view_count=int(r["view_count"]) if r["view_count"] is not None else None,
+                            channel_mean_views=float(r["channel_mean_views"]) if r["channel_mean_views"] is not None else None,
+                            view_delta=int(r["view_delta"]) if r["view_delta"] is not None else None,
+                            peak_timestamp_seconds=int(r["peak_timestamp_seconds"]) if r["peak_timestamp_seconds"] is not None else None,
+                            peak_timestamp_label=r["peak_timestamp_label"],
+                            peak_timestamp_mentions=int(r["peak_timestamp_mentions"]) if r["peak_timestamp_mentions"] is not None else None,
+                            peak_timestamp_url=r["peak_timestamp_url"],
+                            **headline_fields(r),
+                        )
+                        for r in vrows
+                    ]
+                    span.set_attribute("topics.meetings_total", int(total or 0))
+                    return await redact_response(
+                        TopicMeetingList(topic_id=topic_id, total=int(total or 0), items=vitems),
+                        TEXT_FIELDS,
+                        deep_fields=DECISION_JSON_FIELDS,
+                    )
                 try:
                     with tracer.start_as_current_span("topic-meetings.said"):
                         # The counts (and the total) are the scope's: read with the first page; later pages count only.
@@ -542,7 +686,7 @@ async def list_topic_meetings(
                         total=int((counts_row or {}).get("total") or 0),
                         items=items,
                         position_counts=counts,
-                    ), TEXT_FIELDS)
+                    ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
                 except asyncpg.exceptions.PostgresError as e:
                     # A serving copy without the lean / speaker / comment tables (or a column): the plain list.
                     logger.warning("topic meetings: people/position tables unavailable ({}); plain list", e)
@@ -576,10 +720,11 @@ async def list_topic_meetings(
                     video_url=r["video_url"],
                     excerpt=r["evidence_passage"],
                     n_keyword_hits=r["n_keyword_hits"] or 0,
+                    **headline_fields(r),
                 )
                 for r in rows
             ],
-        ), TEXT_FIELDS)
+        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
 
 class TopicStateCount(BaseModel):
@@ -606,6 +751,19 @@ _TOPIC_STATES_SQL = """
       AND ($2::text IS NULL OR l.state_code = $2::text)
     GROUP BY l.state_code
     ORDER BY meetings DESC, l.state_code
+"""
+
+# CivicSearch themes (75 topics) have no topic_transcript_link rows; their meeting counts live in the browse marts the
+# caption reads (topic_caption_facts.TOPIC_STATES_SQL), so the maps fall back to the same mart and the two agree (#1837).
+_THEME_STATES_SQL = """
+    SELECT s.state_code,
+           (SELECT max(j.state_name) FROM jurisdictions j
+             WHERE j.state_code = s.state_code AND j.jurisdiction_type = 'state') AS state,
+           s.transcript_count::int AS meetings
+    FROM browse_entity_state_transcript_count s
+    WHERE s.entity_type = 'topic' AND s.entity_id = $1::text AND s.state_code IS NOT NULL AND s.transcript_count > 0
+      AND ($2::text IS NULL OR s.state_code = $2::text)
+    ORDER BY meetings DESC, s.state_code
 """
 
 # Each state's map quote (#1230). Only real public meetings: a video Jev read as `government_other` (media briefing,
@@ -876,6 +1034,8 @@ async def topic_state_map(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
+                if not counts:
+                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
                 try:
                     lean: Optional[List[Any]] = list(await conn.fetch(_TOPIC_LEAN_BY_STATE_SQL, topic_id, state_code))
                 except asyncpg.exceptions.PostgresError as e:
@@ -1029,6 +1189,8 @@ async def topic_states(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
+                if not counts:
+                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
                 newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state)
                 speakers = await _passage_speakers(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
@@ -1062,7 +1224,7 @@ async def topic_states(
                 )
                 for r in newest
             ],
-        ), TEXT_FIELDS)
+        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
 
 # --- Decisions: on the topic or in passing (#1293) ------------------------------------------------------------------------
@@ -1250,3 +1412,171 @@ async def list_topic_decisions(
         span.set_attribute("topics.decisions_total", out.total)
         span.set_attribute("topics.decisions_on_topic", out.on_topic_total)
         return await redact_response(out, SNIPPET_FIELDS)
+
+
+# --- A topic's meetings in a set of governments (#1894): the county click on a story map -----------------------------
+
+MAX_PLACE_IDS = 50
+DATA_CENTER_TOPIC_KEYS = frozenset({"data-centers", "data-center", "data_centers"})
+
+
+class TopicPlaceMeeting(BaseModel):
+    meeting_id: str = Field(..., description="The recording's video_id: one row per meeting.")
+    jurisdiction_id: Optional[str] = None
+    jurisdiction_name: Optional[str] = None
+    meeting_date: Optional[str] = Field(None, description="ISO date; null when the record has none.")
+    meeting_title: Optional[str] = None
+    url: Optional[str] = Field(
+        None,
+        description="The meeting page (/meetings/<id>, at the passage's second when timed), else the recording's own URL.",
+    )
+    snippet: Optional[str] = Field(
+        None, description="Verbatim matched passage, matched words wrapped in <mark>; null when the source has none."
+    )
+
+
+class TopicPlaceMeetings(BaseModel):
+    topic: str
+    state_code: str
+    # False when the source mart isn't in this database: the page says the list could not be loaded, never "none".
+    available: bool
+    total: int = Field(0, description="Distinct meetings in those governments; items is the newest `limit`.")
+    items: List[TopicPlaceMeeting] = Field(default_factory=list)
+
+
+# One row per meeting (its first passage is the snippet), newest first. state_code is the story's state.
+_DC_PLACE_MEETINGS_SQL = """
+    WITH first_passage AS (
+        SELECT DISTINCT ON (m.video_id) m.video_id, m.video_url, m.meeting_title, m.meeting_date, m.jurisdiction_id,
+               m.jurisdiction_name, m.start_seconds::float8 AS start_seconds, m.evidence
+        FROM data_center_meeting_mention m
+        WHERE m.state_code = $1 AND m.jurisdiction_id = ANY($2::text[])
+        ORDER BY m.video_id, m.passage_index
+    )
+    SELECT f.*, count(*) OVER ()::int AS total_meetings
+    FROM first_passage f
+    ORDER BY f.meeting_date DESC NULLS LAST, f.video_id
+    LIMIT $3
+"""
+
+# The government comes from meeting_video_jurisdiction (#1925): the same video -> government attribution
+# topic_place_meeting counts, so a place's total equals the map's. _TOPIC_PLACE_MEETINGS_NAME_SQL is the fallback for a
+# serving copy that has not published that table yet: topic_place_meeting's governments by the link's own state and
+# government name (a name two of the topic's governments share in the state is left out rather than guessed).
+_TOPIC_PLACE_MEETINGS_SQL = """
+    WITH hits AS (
+        SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
+               v.jurisdiction_id, j.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+        FROM topic_transcript_link l
+        JOIN meeting_video_jurisdiction v ON v.video_id = l.video_id
+        LEFT JOIN LATERAL (
+            SELECT p.jurisdiction_name FROM topic_place_meeting p
+            WHERE p.topic_id = l.topic_id AND p.jurisdiction_id = v.jurisdiction_id LIMIT 1
+        ) j ON TRUE
+        WHERE l.topic_id = $1 AND l.state_code = $2 AND v.jurisdiction_id = ANY($3::text[])
+    )
+    SELECT h.*, count(*) OVER ()::int AS total_meetings
+    FROM hits h
+    ORDER BY h.meeting_date DESC NULLS LAST, h.video_id
+    LIMIT $4
+"""
+
+_TOPIC_PLACE_MEETINGS_NAME_SQL = """
+    WITH ids AS (
+        SELECT p.jurisdiction_id, p.jurisdiction_name, lower(btrim(p.jurisdiction_name)) AS name_key
+        FROM topic_place_meeting p
+        WHERE p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = ANY($3::text[])
+          AND NOT EXISTS (
+              SELECT 1 FROM topic_place_meeting q
+              WHERE q.topic_id = p.topic_id AND q.state_code = p.state_code
+                AND q.jurisdiction_id <> p.jurisdiction_id
+                AND lower(btrim(q.jurisdiction_name)) = lower(btrim(p.jurisdiction_name))
+          )
+    ), hits AS (
+        SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
+               i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+        FROM topic_transcript_link l
+        JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
+        WHERE l.topic_id = $1 AND l.state_code = $2
+    )
+    SELECT h.*, count(*) OVER ()::int AS total_meetings
+    FROM hits h
+    ORDER BY h.meeting_date DESC NULLS LAST, h.video_id
+    LIMIT $4
+"""
+
+
+def shape_place_meeting(r: Any, meeting_urls: dict[str, str]) -> TopicPlaceMeeting:
+    video_id = str(r["video_id"])
+    page = meeting_urls.get(video_id)
+    secs = r.get("start_seconds")
+    if page:
+        url: Optional[str] = f"{page}?t={int(secs)}" if secs is not None else page
+    else:
+        url = r.get("video_url")
+        if url and secs is not None and "youtu" in url:
+            url = f"{url}{'&' if '?' in url else '?'}t={int(secs)}s"
+    date_ = r.get("meeting_date")
+    return TopicPlaceMeeting(
+        meeting_id=video_id,
+        jurisdiction_id=r.get("jurisdiction_id"),
+        jurisdiction_name=r.get("jurisdiction_name"),
+        meeting_date=date_.isoformat() if hasattr(date_, "isoformat") else (str(date_) if date_ else None),
+        meeting_title=r.get("meeting_title"),
+        url=url,
+        snippet=(r.get("evidence") or None),
+    )
+
+
+@router.get("/{topic}/meetings-by-place", response_model=TopicPlaceMeetings)
+async def topic_meetings_by_place(
+    topic: str = Path(..., description="'data-centers' or a curated topic id."),
+    state: str = Query(..., min_length=2, max_length=2, description="2-letter state code."),
+    jurisdiction_ids: str = Query(..., description=f"Comma-separated jurisdiction_ids (the map's by_place rows); at most {MAX_PLACE_IDS} are read."),
+    limit: int = Query(20, ge=1, le=50, description="Newest meetings to return (1..50)."),
+) -> TopicPlaceMeetings:
+    """A topic's meetings in the given governments, newest first, one row per meeting with its verbatim matched passage
+    (#1894). The story map already knows which governments are in a clicked county, so no county lookup happens here.
+    Data centers read ``data_center_meeting_mention``; a curated topic reads ``topic_transcript_link``."""
+    state_code = state.strip().upper()
+    ids = list(dict.fromkeys(i.strip() for i in jurisdiction_ids.split(",") if i.strip()))[:MAX_PLACE_IDS]
+    key = topic.strip().lower()
+    is_dc = key in DATA_CENTER_TOPIC_KEYS
+    if not is_dc and not key.isdigit():
+        raise HTTPException(status_code=404, detail="Unknown topic.")
+    with tracer.start_as_current_span("topic-meetings-by-place") as span:
+        span.set_attribute("topics.topic", key)
+        span.set_attribute("topics.state", state_code)
+        span.set_attribute("topics.place_ids", len(ids))
+        if not ids:
+            return TopicPlaceMeetings(topic=key, state_code=state_code, available=True)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                try:
+                    if is_dc:
+                        rows = await conn.fetch(_DC_PLACE_MEETINGS_SQL, state_code, ids, limit)
+                    else:
+                        try:
+                            rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_SQL, int(key), state_code, ids, limit)
+                        except asyncpg.exceptions.UndefinedTableError as e:
+                            logger.warning("topic meetings by place: meeting_video_jurisdiction missing, name match ({})", e)
+                            rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_NAME_SQL, int(key), state_code, ids, limit)
+                except asyncpg.exceptions.UndefinedTableError as e:
+                    logger.warning("topic meetings by place: source mart unavailable ({})", e)
+                    return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)
+                urls = await said_meeting_urls(conn, [str(r["video_id"]) for r in rows])
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("topic meetings by place failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Meetings for this place are unavailable right now.") from exc
+        total = int(rows[0]["total_meetings"]) if rows else 0
+        span.set_attribute("topics.meetings_total", total)
+        return await redact_response(
+            TopicPlaceMeetings(
+                topic=key, state_code=state_code, available=True, total=total,
+                items=[shape_place_meeting(r, urls) for r in rows],
+            ),
+            SNIPPET_FIELDS | {"snippet", "meeting_title"},
+            state_code=state_code,
+        )

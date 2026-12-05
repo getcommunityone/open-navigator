@@ -44,7 +44,8 @@ from core_lib.logging import setup_logging
 from core_lib.pipeline import DataSourcePipeline, PipelineContext, RawRow
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[3]
+# contributions.py -> fec -> ingestion -> src -> packages/ingestion -> packages -> <repo root> (#1665)
+PROJECT_ROOT = Path(__file__).resolve().parents[5]
 DEFAULT_INPUT_DIR = (
     PROJECT_ROOT
     / "data"

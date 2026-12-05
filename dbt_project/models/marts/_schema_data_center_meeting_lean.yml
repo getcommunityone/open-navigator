@@ -6,7 +6,8 @@ version: 2
 models:
   - name: data_center_meeting_lean
     description: >
-      One row per data center meeting video (in data_center_meeting_mention) with a Jev screen under the current
+      One row per data center meeting video in a US state (in data_center_meeting_mention; #1772 leaves out recordings
+      with no state, so the nation's counts are the states' sum) with a Jev screen under the current
       question version. public_lean / official_lean are Jev's (a classifier's) reading of the transcript, not counted
       speakers. public_against = the public mostly opposed with P >= 0.7. officials_sided_against_public = the public
       mostly opposed, officials mostly supportive, the outcome not a moratorium or denial, and not an approval of
@@ -21,6 +22,7 @@ models:
         enforced: true
       tags: ['data_centers', 'serving']
       post_hook:
+        - "{{ guard_no_shrink() }}"
         - "create index if not exists data_center_meeting_lean_state_idx on {{ this }} (state_code)"
         - "create index if not exists data_center_meeting_lean_jurisdiction_idx on {{ this }} (jurisdiction_id)"
     constraints:
@@ -39,8 +41,10 @@ models:
           - unique
           - not_null
       - name: state_code
-        description: "2-letter state code of the meeting's government."
+        description: "2-letter state code of the meeting's government. Never null (#1772): the nation's counts are the states' sum."
         data_type: text
+        constraints:
+          - type: not_null
       - name: jurisdiction_id
         description: "The government whose meeting it is (FK to jurisdictions); null when the video's place isn't in jurisdictions."
         data_type: text

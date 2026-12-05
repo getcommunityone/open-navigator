@@ -57,12 +57,14 @@ covered with no code change.
    / other set.
 4. **Status**, from the bill's own OpenStates fields:
    - `enacted` — a chapter citation, or the latest action says signed by the governor (New Mexico writes a bare
-     "Signed") / approved by governor / chaptered / became law / effective / filed with the secretary of state. A
+     "Signed") / approved by governor / chaptered / Acts of Assembly / `Chapter N` / `CHAPNNNN` (Virginia and Nevada
+     chapter wording, #1308) / became law / effective / filed with the secretary of state. A
      Speaker's or Senate President's signature is not enactment: it comes at enrollment, before the governor acts;
    - `failed` — the latest action ends the bill: died, failed to pass (a failed amendment or motion does not count),
      sine die, inexpedient, withdrawn by its sponsor (North Carolina's "Withdrawn From Com/Cal" only moves a bill and
      does not count), left in committee, laid on the table, study order (and similar); or its session is over in our
-     data without enactment;
+     data (`int_bills__session_span.is_closed`, including any earlier regular session once a newer regular session
+     exists for that state, even when a stray bill carries a later action year; #1308) without enactment;
    - `passed_chamber` — neither, but OpenStates records a passage vote (`latest_passage_date`);
    - `pending` — introduced, with no passage or final action yet.
    `passed_a_chamber` is also true for a bill that passed one chamber and then died.

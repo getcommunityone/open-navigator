@@ -27,6 +27,16 @@ router = APIRouter(prefix="/coverage", tags=["coverage"])
 tracer = trace.get_tracer(__name__)
 
 
+GOVERNMENTS_TOP = 10
+
+
+class RecordedGovernment(BaseModel):
+    jurisdiction_id: str = Field(..., description="The government's id; its meetings page is /jurisdiction/{jurisdiction_id}/meetings.")
+    name: str = Field(..., description="The government's name as in recorded_meeting_year.")
+    meetings: int = Field(..., description="Recorded meetings of this government in scope, all years.")
+    last_meeting_year: str | None = Field(None, description="Latest year with a recorded meeting, as a 4-digit string.")
+
+
 class RecordedCoverageResponse(BaseModel):
     scope: JobClaimScope
     available: bool = Field(..., description="False when recorded_meeting_year can't be read: every count is null.")
@@ -36,6 +46,11 @@ class RecordedCoverageResponse(BaseModel):
         None,
         description="Distinct state codes those governments are in. This counts the District of Columbia as one when it "
         "is present (see includes_dc), so 51 means 50 states and DC.",
+    )
+    governments_top: list[RecordedGovernment] | None = Field(
+        None,
+        description="The governments behind `governments`, top 10 by recorded meetings (one row per government, #1916). "
+        "Null when unavailable; `governments` stays the full count.",
     )
     includes_dc: bool | None = Field(
         None,
@@ -64,6 +79,19 @@ def build_coverage_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
     return sql, params
 
 
+def build_top_governments_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
+    """The governments in scope, most recorded meetings first (the same scope filter as the counts)."""
+    sql, params = build_coverage_sql(scope)
+    where = sql.split(" WHERE ", 1)[1]
+    sql_top = (
+        "SELECT jurisdiction_id, max(jurisdiction_name) AS name, sum(recorded_meetings)::int AS meetings, "
+        "max(meeting_year)::text AS last_meeting_year FROM recorded_meeting_year "
+        f"WHERE jurisdiction_id IS NOT NULL AND {where} GROUP BY jurisdiction_id "
+        f"ORDER BY meetings DESC, name LIMIT {GOVERNMENTS_TOP}"
+    )
+    return sql_top, params
+
+
 @router.get("/recorded-meetings", response_model=RecordedCoverageResponse)
 async def recorded_meetings_coverage(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
@@ -89,6 +117,8 @@ async def recorded_meetings_coverage(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 row = await conn.fetchrow(sql, *params)
+                top_sql, top_params = build_top_governments_sql(scope)
+                top_rows = await conn.fetch(top_sql, *top_params)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             span.set_attribute("coverage.relation_missing", True)
             logger.warning("coverage: 'recorded_meeting_year' isn't here yet ({}); unavailable", e)
@@ -104,4 +134,57 @@ async def recorded_meetings_coverage(
             meetings=row["meetings"] if row else None,
             states=row["states"] if row else None,
             includes_dc=bool(row["includes_dc"]) if row else None,
+            governments_top=[RecordedGovernment(**dict(r)) for r in top_rows if r["name"]] if row else None,
+        )
+
+
+class RecordedCoverageState(BaseModel):
+    state_code: str = Field(..., description="2-letter state code (DC included).")
+    governments: int = Field(..., description="Local governments with at least one recorded meeting in the state.")
+    meetings: int = Field(..., description="Recorded meetings in the state, all years.")
+
+
+class RecordedCoverageByStateResponse(BaseModel):
+    available: bool = Field(..., description="False when recorded_meeting_year can't be read: `states` is empty.")
+    states: list[RecordedCoverageState] = Field(
+        default_factory=list,
+        description="One row per state with at least one recorded meeting. A state absent here has none recorded; when "
+        "`available` is false nothing is known and a page must not read absence as none.",
+    )
+
+
+BY_STATE_SQL = (
+    "SELECT state_code, count(DISTINCT jurisdiction_id)::int AS governments, "
+    "coalesce(sum(recorded_meetings), 0)::int AS meetings FROM recorded_meeting_year "
+    "WHERE state_code IS NOT NULL GROUP BY state_code HAVING coalesce(sum(recorded_meetings), 0) > 0 ORDER BY state_code"
+)
+"""Recorded coverage per state (#1693), so the maps can tell a state we record from one we have no recordings from in
+one request instead of one per state."""
+
+
+@router.get("/recorded-meetings/by-state", response_model=RecordedCoverageByStateResponse)
+async def recorded_meetings_by_state() -> RecordedCoverageByStateResponse:
+    """
+    Local governments and recorded meetings per state, for the story maps' "we record meetings here" vs "no recordings
+    from here yet" key (#1693).
+
+    Example:
+        GET /api/coverage/recorded-meetings/by-state
+    """
+    with tracer.start_as_current_span("coverage.recorded-meetings.by-state") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(BY_STATE_SQL)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            span.set_attribute("coverage.relation_missing", True)
+            logger.warning("coverage by state: 'recorded_meeting_year' isn't here yet ({}); unavailable", e)
+            return RecordedCoverageByStateResponse(available=False)
+        except Exception as e:  # noqa: BLE001
+            span.record_exception(e)
+            logger.error("coverage by state error: {}", e)
+            raise HTTPException(status_code=500, detail="Failed to load recording coverage by state")
+        span.set_attribute("coverage.states", len(rows))
+        return RecordedCoverageByStateResponse(
+            available=True, states=[RecordedCoverageState(**dict(r)) for r in rows]
         )

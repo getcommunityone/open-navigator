@@ -9,9 +9,9 @@ from __future__ import annotations
 
 import json
 import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from dotenv import load_dotenv
 from loguru import logger
@@ -19,14 +19,21 @@ from loguru import logger
 from llm.gemini.policy_themes import normalize_primary_theme
 
 
-def database_url(explicit: Optional[str] = None) -> str:
+def database_url(explicit: str | None = None) -> str:
     load_dotenv()
-    return (
+    url = (
         explicit
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
         or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL."
+        )
+    return url
 
 
 _MIGRATIONS_DIR = (
@@ -56,8 +63,8 @@ def ensure_policy_decision_theme_column(conn) -> None:
     _apply_migration(conn, "106_policy_decisions_primary_theme.sql")
 
 
-def _collect_primary_leg_ids(analysis: Dict[str, Any]) -> List[str]:
-    ids: List[str] = []
+def _collect_primary_leg_ids(analysis: dict[str, Any]) -> list[str]:
+    ids: list[str] = []
     seen: set[str] = set()
     for leg in analysis.get("legislation") or []:
         if isinstance(leg, dict) and leg.get("leg_id"):
@@ -78,14 +85,14 @@ def _collect_primary_leg_ids(analysis: Dict[str, Any]) -> List[str]:
 
 
 def persist_policy_analysis_bronze(
-    analysis: Dict[str, Any],
+    analysis: dict[str, Any],
     *,
     video_id: str,
     source_event_id: int,
     source_ai_model: str,
-    database_url_override: Optional[str] = None,
-    analysis_cache_path: Optional[str] = None,
-) -> Dict[str, int]:
+    database_url_override: str | None = None,
+    analysis_cache_path: str | None = None,
+) -> dict[str, int]:
     """
     Upsert bronze.bronze_bills, bronze_meeting_item_legislation, bronze_policy_decisions;
     set bronze_event_youtube.primary_leg_ids for the video.
@@ -100,7 +107,7 @@ def persist_policy_analysis_bronze(
         return stats
 
     url = database_url(database_url_override)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     primary_leg_ids = _collect_primary_leg_ids(analysis)
 
     conn = psycopg2.connect(url)
@@ -262,9 +269,9 @@ def record_policy_event(
     *,
     stage: str,
     ok: bool,
-    path: Optional[str] = None,
-    error: Optional[str] = None,
-    database_url_override: Optional[str] = None,
+    path: str | None = None,
+    error: str | None = None,
+    database_url_override: str | None = None,
     tier: str = "light",
 ) -> bool:
     """
@@ -297,7 +304,7 @@ def record_policy_event(
             f"{col}_error = NULL, "
             "last_updated = CURRENT_TIMESTAMP"
         )
-        params = [datetime.now(timezone.utc), path, vid]
+        params = [datetime.now(UTC), path, vid]
     else:
         set_clause = (
             f"{col}_error = %s, last_updated = CURRENT_TIMESTAMP"
@@ -321,12 +328,12 @@ def record_policy_event(
                 "record_policy_event: no bronze row for video_id={} (stage={})", vid, stage
             )
         return updated
-    except Exception as exc:  # never break the pipeline on a tracking write
+    except Exception as exc:  # noqa: BLE001 - never break the pipeline on a tracking write
         logger.warning("record_policy_event failed for {} ({}): {}", vid, stage, exc)
         return False
 
 
-def resolve_event_id_for_video(database_url_str: str, video_id: str) -> Optional[int]:
+def resolve_event_id_for_video(database_url_str: str, video_id: str) -> int | None:
     import psycopg2
 
     conn = psycopg2.connect(database_url_str)

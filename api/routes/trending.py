@@ -24,7 +24,6 @@ from api.routes.search_postgres import normalize_state_input
 
 router = APIRouter(prefix="/api/trending", tags=["trending"])
 
-_DEFAULT_LOCAL_DB_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
 _DB_ENV_PRIORITY = (
     "NEON_DATABASE_URL_DEV",
     "NEON_DATABASE_URL",
@@ -41,10 +40,16 @@ def resolve_db_url() -> str:
             if raw.startswith("postgres://"):
                 return raw.replace("postgres://", "postgresql://", 1)
             return raw
-    return _DEFAULT_LOCAL_DB_URL
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+        "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, or DATABASE_URL."
+    )
 
 
-LOCAL_DB_URL = resolve_db_url()
+try:
+    LOCAL_DB_URL = resolve_db_url()
+except RuntimeError:
+    LOCAL_DB_URL = ""
 _INITIAL_LOCAL_DB_URL = LOCAL_DB_URL
 
 # Bounded in-memory TTL cache and per-key inflight lock map to prevent

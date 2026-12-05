@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  namesDataCenter,
   DATA_CENTER_STORY,
   POSITIONS_NOT_LOADED,
   SPEAKERS_NOT_RECORDED,
@@ -20,6 +21,7 @@ import {
   stopLabel,
   storyScopeLabel,
   storyScreenIndex,
+  keptScreenIndex,
   storyStats,
   type StoryData,
   type StoryScope,
@@ -99,6 +101,7 @@ describe('story structure', () => {
       'agendas',
       'decisions',
       'gatherings',
+      'next-steps',
       'verdict',
     ])
     expect(DATA_CENTER_STORY.slice(0, 5).map((s) => s.kind)).toEqual(['overview', 'upcoming', 'nonprofits', 'outcomes', 'chart'])
@@ -174,10 +177,10 @@ describe('screenText on a full fixture', () => {
     expect(by.concerns!.headline).toContain('30 of 40 mentions (75%)')
     expect(by.meetings!.headline).toBe('A data center came up in 3 meetings in Alabama, in 5 quoted passages.')
     expect(by.meetings!.context).toContain('1 passage in 2022, 2 passages in 2024')
-    expect(by.agendas!.headline).toContain('Of 11 meeting agendas that name a data center in Alabama, 2 are for upcoming meetings and 9 for past ones.')
+    expect(by.agendas!.headline).toContain('In Alabama, 11 meeting agendas name a data center: 2 for upcoming meetings, 9 for past ones.')
     expect(by.decisions!.headline).toBe('Of 7 decisions on a data center item in Alabama, 4 were debated and 3 were taken up without debate.')
     expect(by.decisions!.headline).not.toContain('passed')
-    expect(by.gatherings!.headline).toContain('Company-hosted data center meetings listed in Alabama number 3: 2 town halls and 1 open house.')
+    expect(by.gatherings!.headline).toContain('In Alabama, 3 company-hosted data center meetings are listed: 2 town halls and 1 open house.')
   })
 
   it('does not state a share or a change over time from a capped list', () => {
@@ -270,7 +273,7 @@ describe('who spoke up', () => {
     const none = positions({ speakers_for: 0, speakers_against: 0, speakers_question: 0, speakers_neutral: 0 })
     const f = positionFigures(none, al)!
     for (const k of ['for', 'against', 'question'])
-      expect(f.find((x) => x.key === k)).toMatchObject({ value: 0, reason: 'None of the 9 meetings reviewed in Alabama had a public speaker on a data center item.' })
+      expect(f.find((x) => x.key === k)).toMatchObject({ value: 0, reason: 'The 9 meetings reviewed in Alabama had no public speaker on a data center item.' })
     expect(value(none, 'votes_for').value).toBe(9)
     const unreviewed = positions({ meetings_reviewed: 0, speakers_for: 0, speakers_against: 0, speakers_question: 0, speakers_neutral: 0 })
     for (const k of ['for', 'against', 'question']) expect(value(unreviewed, k)).toMatchObject({ value: null, reason: SPEAKERS_NOT_RECORDED })
@@ -537,5 +540,36 @@ describe('the lead count waits for its own data (#1705)', () => {
     const k = storyStats(zero)
     expect(k.some((s) => s.key === 'meetings')).toBe(false)
     expect(k[0]!.key).toBe('agendas')
+  })
+})
+
+describe('keptScreenIndex: the screen in view keeps its place when the list of screens changes (#1731)', () => {
+  const ids = (...xs: string[]) => xs.map((id) => ({ id }))
+  const before = ids('overview', 'upcoming', 'nonprofits', 'voices', 'sites', 'over-time')
+
+  it('follows the screen to its new position when a screen before it drops out', () => {
+    // "upcoming" had nothing on record: the reader was on "sites" (4), which is now at 3. Position 4 is now "over-time".
+    expect(keptScreenIndex(before, ids('overview', 'nonprofits', 'voices', 'sites', 'over-time'), 4)).toBe(3)
+  })
+
+  it('stays where it is when only screens after it drop out', () => {
+    expect(keptScreenIndex(before, ids('overview', 'upcoming', 'nonprofits', 'voices', 'sites'), 4)).toBe(4)
+  })
+
+  it('keeps the old position when the screen itself dropped out: where to go then is the landing rule, not a guess here', () => {
+    expect(keptScreenIndex(before, ids('overview', 'upcoming', 'nonprofits', 'voices', 'over-time'), 4)).toBe(4)
+  })
+
+  it('keeps the old position when there was no list yet, or the position is past its end', () => {
+    expect(keptScreenIndex([], before, 0)).toBe(0)
+    expect(keptScreenIndex(before, before, 9)).toBe(9)
+  })
+})
+
+describe('namesDataCenter (#1709)', () => {
+  it('makes the count the subject, with the place first', () => {
+    expect(namesDataCenter(84, 'agenda', null, 'name')).toBe('Nationally, 84 meeting agendas name a data center.')
+    expect(namesDataCenter(1, 'agenda', 'Alabama', 'name')).toBe('In Alabama, 1 meeting agenda names a data center.')
+    expect(namesDataCenter(1204, 'passage', 'Alabama', 'mention')).toBe('In Alabama, 1,204 meeting passages mention a data center.')
   })
 })

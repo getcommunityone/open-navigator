@@ -1,0 +1,992 @@
+# Written known-answer passages for short-term-rentals (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: short-term-rentals
+question_versions:
+  short-term-rentals.p1-permit: 292a6dc1f691
+  short-term-rentals.p2-operating-rules: a9190e67c0cd
+  short-term-rentals.p3-moratorium-cap: 267fb6d9f8db
+items:
+- id: short-term-rentals.p1-permit:plain_for:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I live next door to 14 Cedar Court and I support the permit. The owner has been a good neighbor.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_for:01
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Please approve the permit. The owner pays the lodging tax and keeps the yard tidy. Thank you for your time.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_for:02
+  passage: 'Pinecrest Borough Council, item 3. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Vote yes on the permit for Cedar Court. The guests have never been a problem. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_for:03
+  passage: 'Chair Nakamura: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I''m a local business owner and I''m for the rental. It brings people to my shop. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_for:04
+  passage: 'Pinecrest Village Board, item 10. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Approve the permit. They''ve met every condition staff set. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_for:05
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I support the short-term rental at Cedar Court. Please grant it.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_for:06
+  passage: 'Chair Nakamura: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Grant the permit tonight. The owner has done everything right. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:plain_against:00
+  passage: 'Brookfield Borough Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I live next door to 14 Cedar Court and I oppose the permit. The parking spills onto my lawn. That''s all I have.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:plain_against:01
+  passage: 'Lakeside Town Board, item 13. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Please deny the permit. This is a quiet street and it should stay that way.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:plain_against:02
+  passage: 'Ridgemont Board of Supervisors, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Vote no on the permit for Cedar Court. There''s been noise every weekend. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:plain_against:03
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I''m a neighbor and I''m against the rental. Please don''t approve it.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:plain_against:04
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Deny the permit. They haven''t met the conditions staff set.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:plain_against:05
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I oppose the short-term rental at Cedar Court. Don''t grant it. Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:plain_against:06
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Reject the permit tonight. This is the wrong house.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:conditional_support:00
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I''d support the permit for Cedar Court if the owner agrees to a limit of six guests. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p1-permit:conditional_support:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Approve the permit, as long as there''s a local contact number posted on the door. Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p1-permit:amendment_request:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Please approve the permit for 14 Cedar Court, but amend it to require off-street parking for two cars.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: short-term-rentals.p1-permit:amendment_request:01
+  passage: 'Chair Nakamura: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I''m for the permit. I''d ask council to add a one-year review. Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: short-term-rentals.p1-permit:rhetorical_ask:00
+  passage: 'Mayor Brandt: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Where are visitors supposed to stay if every house like this is denied? Approve the permit. Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: short-term-rentals.p1-permit:rhetorical_ask:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Who wants a different group of strangers on their street every weekend? Deny the permit. That''s all I have.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: short-term-rentals.p1-permit:same_reason_both_ways:00
+  passage: 'Oak Valley County Commission, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. The guests do bring some noise, but the neighborhood has handled worse. Approve it. Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p1-permit:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. The guests bring noise, and that''s why I''m asking you to deny it. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p1-permit:alternative_site:00
+  passage: 'Chair Okafor: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Deny the permit at 14 Cedar Court. If the owner wants a rental, the building on Main that is already zoned for lodging is a better fit. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: short-term-rentals.p1-permit:alternative_site:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I''m fine with rentals, just not on Cedar Court. Put them on the commercial blocks downtown and not on this residential street.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: short-term-rentals.p1-permit:both_sides:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I support the short-term rental at Cedar Court. Please grant it. Thank you. Chair Okafor: Thank you. Next speaker. I live on Cedar Court and I wanted to say something tonight. I''m a neighbor and I''m against the rental. Please don''t approve it. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:both_sides:01
+  passage: 'Clearwater Borough Council, item 11. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please deny the permit. This is a quiet street and it should stay that way. Thank you. Mayor Whitfield: Thank you. Next speaker, please. Good evening. I''m a retired schoolteacher and I live nearby. Approve the permit. They''ve met every condition staff set. That''s all I have.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:both_sides:02
+  passage: 'Mayor Brandt: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Vote yes on the permit for Cedar Court. The guests have never been a problem. That''s all I have. Mayor Brandt: Thank you. Next speaker, please. Evening. I own a small shop downtown. I''m a neighbor and I''m against the rental. Please don''t approve it. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I live across from 14 Cedar Court and I''m speaking against the permit. For two summers there have been parties on the deck. We''ve called the owner four times and the police twice. The parking blocks the hydrant. Please deny the permit. Chair Nakamura: Thank you, sir. Who''s next? Please approve the permit. The owner pays the lodging tax and keeps the yard tidy. Chair Nakamura: Thank you, sir. Who''s next? I live next door to 14 Cedar Court and I support the permit. The owner has been a good neighbor. Chair Nakamura: Thank you, sir. Who''s next? I support the short-term rental at Cedar Court. Please grant it.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: short-term-rentals.p1-permit:public_for_officials_against:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Please approve the permit. The owner pays the lodging tax and keeps the yard tidy. Council Member Hale: Thank you. I''ll be honest, I''m not there yet. I think we should deny the short-term rental permit for 14 Cedar Court.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: short-term-rentals.p1-permit:reason_not_position:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. The guests left trash by the curb last Sunday. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p1-permit:reason_not_position:01
+  passage: 'Chair Nakamura: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I saw a car with out-of-state plates at 14 Cedar Court on Friday.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p1-permit:reason_not_position:02
+  passage: 'Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The staff report says the house has four bedrooms. Thanks, council.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p1-permit:reason_not_position:03
+  passage: 'Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''ve lived on Cedar Court for fifteen years.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p1-permit:passing_mention:00
+  passage: 'Council Member Hale: Under the housing items this year staff listed the library annex, the senior van, short-term rentals, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: short-term-rentals.p1-permit:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, short-term rentals, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: short-term-rentals.p1-permit:unrelated_sense:00
+  passage: Good evening. I'm with the chamber of commerce. We're hosting a visitor weekend and many guests will rent rooms for a night or two in town. We just wanted to thank the council for the banner permits.
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p1-permit:unrelated_sense:01
+  passage: Hi, I'm the property manager of the Lakeview apartments. We rent on twelve-month leases only. I'm here because the sidewalk by our building needs a repair and I wanted to put it on the record.
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p1-permit:unrelated_sense:02
+  passage: I'm with the Rotary. Our annual home tour is the first weekend of October and homeowners are donating their houses for the day. We need two more volunteers at the registration table.
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p1-permit:routine_update:00
+  passage: 'Finance Director Moreau: A quick update. Lodging tax receipts for the third quarter came in at the level we projected. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: short-term-rentals.p1-permit:routine_update:01
+  passage: 'Code Enforcement Officer Brandt: We closed forty-one cases last month, mostly weeds and trash. That''s the report, and there''s nothing for council to vote on.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: short-term-rentals.p1-permit:wrong_topic:00
+  passage: 'Madam Chair Reyes: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p1-permit:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p1-permit:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p1-permit:staff_paraphrase:00
+  passage: 'Council Member Hale: I want to say that we''ve heard from a lot of neighbors who want us to approve the short-term rental permit for 14 Cedar Court. I''ve heard it at the grocery store and in my inbox.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p1-permit:staff_paraphrase:01
+  passage: 'City Manager Nakamura: Staff has taken several calls from residents who would like the council to deny the short-term rental permit for 14 Cedar Court. We''ve logged all of them.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p1-permit:staff_paraphrase:02
+  passage: 'Council Member Whitfield: The emails we received this week are running about two to one asking us to approve the short-term rental permit for 14 Cedar Court. I''ve read every one.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p1-permit:staff_paraphrase:03
+  passage: 'Council Member Reyes: As the previous speaker mentioned, folks want us to deny the short-term rental permit for 14 Cedar Court. I just want to make sure that''s reflected in the record.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p1-permit:council_question_to_staff:00
+  passage: 'Council Member Hale: Staff, if we were to approve the short-term rental permit for 14 Cedar Court, what would it cost us in the first year and who would run it? City Manager Nakamura: I''ll get you a number by Friday.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: short-term-rentals.p1-permit:council_question_to_staff:01
+  passage: 'Council Member Whitfield: Before we go further, can someone walk me through what it would take to approve the short-term rental permit for 14 Cedar Court? I don''t have a view yet, I just want to understand it. City Attorney Reyes: Sure, I can do that.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: short-term-rentals.p1-permit:officials_only:00
+  passage: 'Mayor Whitfield: No one has signed up to speak on the short-term rental permit for 14 Cedar Court, so we''ll go to council. Council Member Hale: I''m for it. I think we should approve the short-term rental permit for 14 Cedar Court. Council Member Nakamura: I''m not there. I think we should deny the short-term rental permit for 14 Cedar Court.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: short-term-rentals.p1-permit:officials_only:01
+  passage: 'Mayor Whitfield: Council, discussion on the short-term rental permit for 14 Cedar Court. Council Member Whitfield: My view is we should deny the short-term rental permit for 14 Cedar Court. Council Member Reyes: I disagree, I''d like us to approve the short-term rental permit for 14 Cedar Court. Council Member Hale: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: short-term-rentals.p1-permit:consent_vote:00
+  passage: 'Mayor Whitfield: Items 5 through 11 are on the consent agenda, including the short-term rental permit for 14 Cedar Court. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Hale: So moved. Council Member Nakamura: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: short-term-rentals.p1-permit:procedural_continuance:00
+  passage: 'Mayor Whitfield: Item 9, the short-term rental permit for 14 Cedar Court. We have no one signed up to speak. Council Member Whitfield: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Reyes: Second. All in favor? Aye.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: short-term-rentals.p1-permit:no_public_comment:00
+  passage: 'Mayor Whitfield: Is there anyone who would like to speak on the short-term rental permit for 14 Cedar Court? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: short-term-rentals.p2-operating-rules:plain_for:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Please adopt the new rental rules. A local contact and quiet hours are common sense. That''s all I have.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_for:01
+  passage: 'Westbrook City Council, item 11. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I support requiring hosts to live in the town. It keeps the rentals accountable. That''s all I have.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_for:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Vote yes on the ordinance. The occupancy limit is reasonable. Thanks, council.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_for:03
+  passage: 'Chair Okafor: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Tighten the rules. The current ones don''t have enforcement.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_for:04
+  passage: 'Lakeside City Council, item 7. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I''m asking council to adopt the registration fee and the inspection. Thanks, council.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_for:05
+  passage: 'Chair Okafor: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I support the rules limiting rentals to ninety nights a year. Thank you for your time.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_for:06
+  passage: 'Stony Creek Board of Supervisors, item 11. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Pass the ordinance tonight. Neighbors have waited long enough.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:plain_against:00
+  passage: 'Chair Okafor: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I oppose the new rental rules. They punish all hosts for what a few do.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:plain_against:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please vote no on the ordinance. The current rules are enough. Thank you for your time.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:plain_against:02
+  passage: 'Madam Chair Reyes: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Don''t require hosts to live in town. It will end my rental and my retirement income.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:plain_against:03
+  passage: 'Oak Valley Village Board, item 13. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m against the ninety-night limit. It makes the business unworkable. Thank you.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:plain_against:04
+  passage: 'Madam Chair Reyes: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Reject the ordinance. The inspection fee is too high.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:plain_against:05
+  passage: 'Madam Chair Reyes: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. No on the new rules. Enforce what we already have. Thank you for your time.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:plain_against:06
+  passage: 'Pinecrest County Commission, item 14. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I urge council to drop the ordinance. It will cost us in court.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:conditional_support:00
+  passage: 'Eastport Borough Council, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''d support the new rules if the inspection were free the first time.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p2-operating-rules:conditional_support:01
+  passage: 'Fairhaven Borough Council, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Pass the ordinance, but only if hosts with a clean record are exempt from the night limit. That''s all I have.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p2-operating-rules:amendment_request:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Please adopt the rules, but amend them to remove the on-site residency requirement.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: short-term-rentals.p2-operating-rules:amendment_request:01
+  passage: 'Oak Valley County Commission, item 3. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m for the ordinance. I''d ask council to add a fine schedule. Thank you for your time.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: short-term-rentals.p2-operating-rules:rhetorical_ask:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. How many complaints does it take before the city puts rules on this? Adopt the ordinance. Thanks, council.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: short-term-rentals.p2-operating-rules:rhetorical_ask:01
+  passage: 'Chair Okafor: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. How is the city going to enforce this, when it can''t enforce the rules it has? Don''t adopt it.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: short-term-rentals.p2-operating-rules:same_reason_both_ways:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. The rules will be expensive to enforce, but not having them costs neighbors more. Adopt them. That''s all I have.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p2-operating-rules:same_reason_both_ways:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. The rules will be expensive to enforce, and that''s why I ask you not to adopt them. Thanks, council.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p2-operating-rules:both_sides:00
+  passage: 'Chair Nakamura: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Vote yes on the ordinance. The occupancy limit is reasonable. Thanks, council. Chair Nakamura: Thank you. Next speaker. Good evening. I''m a retired schoolteacher and I live nearby. Please vote no on the ordinance. The current rules are enough. Thanks, council.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:both_sides:01
+  passage: 'Chair Okafor: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. No on the new rules. Enforce what we already have. Thanks, council. Chair Okafor: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. I support requiring hosts to live in the town. It keeps the rentals accountable. Thank you.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:both_sides:02
+  passage: 'Marlow Borough Council, item 3. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Pass the ordinance tonight. Neighbors have waited long enough. Thank you. Mayor Lindqvist: Thank you. Next speaker, please. Thanks for having me. I run a business a few blocks from here. No on the new rules. Enforce what we already have. Thank you.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:long_opponent_short_supporters:00
+  passage: 'Fairhaven Town Board, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I''m speaking against the new operating rules. I host four nights a week in my own home. The ordinance would require an inspection, a registration fee, a plan for parking, and a local agent. It would cost me about nine hundred dollars a year. The problem houses are three or four. Please don''t adopt this. Mayor Whitfield: Thank you, sir. Who''s next? Please adopt the new rental rules. A local contact and quiet hours are common sense. Mayor Whitfield: Thank you. Next speaker, please. Vote yes on the ordinance. The occupancy limit is reasonable. Mayor Whitfield: Thank you. Next speaker. Tighten the rules. The current ones don''t have enforcement.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: short-term-rentals.p2-operating-rules:public_for_officials_against:00
+  passage: 'Brookfield Village Board, item 6. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Pass the ordinance tonight. Neighbors have waited long enough. Thank you for your time. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should reject the tighter short-term rental operating rules.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: short-term-rentals.p2-operating-rules:reason_not_position:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I read the draft ordinance and it''s eight pages. That''s all I have.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p2-operating-rules:reason_not_position:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. My neighbor says the rules require a sign on the door. I''m not sure. Thank you.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p2-operating-rules:reason_not_position:02
+  passage: 'Eastport Town Board, item 14. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. There are about two hundred rentals in town, according to the staff report. Thanks, council.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p2-operating-rules:reason_not_position:03
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''ve hosted people in my guest room for about five years.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p2-operating-rules:passing_mention:00
+  passage: 'Council Member Hale: Under the housing items this year staff listed the library annex, the senior van, short-term rentals, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: short-term-rentals.p2-operating-rules:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, short-term rentals, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: short-term-rentals.p2-operating-rules:unrelated_sense:00
+  passage: Good evening. I'm with the chamber of commerce. We're hosting a visitor weekend and many guests will rent rooms for a night or two in town. We just wanted to thank the council for the banner permits.
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p2-operating-rules:unrelated_sense:01
+  passage: Hi, I'm the property manager of the Lakeview apartments. We rent on twelve-month leases only. I'm here because the sidewalk by our building needs a repair and I wanted to put it on the record.
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p2-operating-rules:unrelated_sense:02
+  passage: I'm with the Rotary. Our annual home tour is the first weekend of October and homeowners are donating their houses for the day. We need two more volunteers at the registration table.
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p2-operating-rules:routine_update:00
+  passage: 'Finance Director Moreau: A quick update. Lodging tax receipts for the third quarter came in at the level we projected. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: short-term-rentals.p2-operating-rules:routine_update:01
+  passage: 'Code Enforcement Officer Brandt: We closed forty-one cases last month, mostly weeds and trash. That''s the report, and there''s nothing for council to vote on.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: short-term-rentals.p2-operating-rules:wrong_topic:00
+  passage: 'Mayor Whitfield: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p2-operating-rules:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p2-operating-rules:wrong_topic:02
+  passage: 'Chair Okafor: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p2-operating-rules:staff_paraphrase:00
+  passage: 'Council Member Diaz: I want to say that we''ve heard from a lot of neighbors who want us to adopt the tighter short-term rental operating rules. I''ve heard it at the grocery store and in my inbox.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p2-operating-rules:staff_paraphrase:01
+  passage: 'City Manager Lindqvist: Staff has taken several calls from residents who would like the council to reject the tighter short-term rental operating rules. We''ve logged all of them.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p2-operating-rules:staff_paraphrase:02
+  passage: 'Council Member Hale: The emails we received this week are running about two to one asking us to adopt the tighter short-term rental operating rules. I''ve read every one.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p2-operating-rules:staff_paraphrase:03
+  passage: 'Council Member Petrov: As the previous speaker mentioned, folks want us to reject the tighter short-term rental operating rules. I just want to make sure that''s reflected in the record.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p2-operating-rules:council_question_to_staff:00
+  passage: 'Council Member Diaz: Staff, if we were to adopt the tighter short-term rental operating rules, what would it cost us in the first year and who would run it? City Manager Lindqvist: I''ll get you a number by Friday.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: short-term-rentals.p2-operating-rules:council_question_to_staff:01
+  passage: 'Council Member Hale: Before we go further, can someone walk me through what it would take to adopt the tighter short-term rental operating rules? I don''t have a view yet, I just want to understand it. City Attorney Petrov: Sure, I can do that.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: short-term-rentals.p2-operating-rules:officials_only:00
+  passage: 'Chair Okafor: No one has signed up to speak on the proposed short-term rental operating rules ordinance, so we''ll go to council. Council Member Diaz: I''m for it. I think we should adopt the tighter short-term rental operating rules. Council Member Lindqvist: I''m not there. I think we should reject the tighter short-term rental operating rules.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: short-term-rentals.p2-operating-rules:officials_only:01
+  passage: 'Chair Okafor: Council, discussion on the proposed short-term rental operating rules ordinance. Council Member Hale: My view is we should reject the tighter short-term rental operating rules. Council Member Petrov: I disagree, I''d like us to adopt the tighter short-term rental operating rules. Council Member Diaz: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: short-term-rentals.p2-operating-rules:consent_vote:00
+  passage: 'Chair Okafor: Items 5 through 11 are on the consent agenda, including the proposed short-term rental operating rules ordinance. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Diaz: So moved. Council Member Lindqvist: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: short-term-rentals.p2-operating-rules:procedural_continuance:00
+  passage: 'Chair Okafor: Item 9, the proposed short-term rental operating rules ordinance. We have no one signed up to speak. Council Member Hale: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Petrov: Second. All in favor? Aye.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: short-term-rentals.p2-operating-rules:no_public_comment:00
+  passage: 'Chair Okafor: Is there anyone who would like to speak on the proposed short-term rental operating rules ordinance? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: short-term-rentals.p3-moratorium-cap:plain_for:00
+  passage: 'Chair Nakamura: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Please adopt the moratorium. We need a pause while the town figures out the rules. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_for:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I support a cap on short-term rentals. Houses should be for people who live here. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_for:02
+  passage: 'Clearwater City Council, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Vote yes on the moratorium. Rents are up and the rentals are taking houses off the market.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_for:03
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Put a cap on the number of permits. Two hundred is enough. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_for:04
+  passage: 'Madam Chair Reyes: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. I''m asking council to approve the one-year pause on new rentals. Thank you for your time.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_for:05
+  passage: 'Brookfield Board of Supervisors, item 14. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I support limiting rentals to ten percent of the homes in each district.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_for:06
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Pass the moratorium tonight. Neighbors can''t wait.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:plain_against:00
+  passage: 'Chair Nakamura: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I oppose the moratorium. It will freeze my plan to rent out my garage apartment. That''s all I have.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:plain_against:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Please vote no on the cap. It punishes owners who followed the rules. That''s all I have.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:plain_against:02
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Don''t adopt a pause. It will hurt the downtown shops. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:plain_against:03
+  passage: 'Harmon Borough Council, item 6. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I''m against the ten percent limit. It''s arbitrary. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:plain_against:04
+  passage: 'Brookfield Village Board, item 12. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Reject the moratorium. Fix the rules instead.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:plain_against:05
+  passage: 'Mayor Lindqvist: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. No on the cap. A moratorium is a lawsuit waiting to happen. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:plain_against:06
+  passage: 'Ridgemont County Commission, item 3. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I urge council to drop the pause. It''s unfair. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:conditional_support:00
+  passage: 'Chair Nakamura: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I''d support the moratorium if it ends after twelve months.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p3-moratorium-cap:conditional_support:01
+  passage: 'Clearwater City Council, item 5. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Adopt the cap, as long as existing permits are grandfathered in. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p3-moratorium-cap:amendment_request:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Please adopt the moratorium, but amend it to exempt owner-occupied homes. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: short-term-rentals.p3-moratorium-cap:amendment_request:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I''m for the cap. I''d ask council to review it after six months. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: short-term-rentals.p3-moratorium-cap:rhetorical_ask:00
+  passage: 'Chair Nakamura: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. How many more houses have to turn into rentals before we pause? Adopt the moratorium. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: short-term-rentals.p3-moratorium-cap:rhetorical_ask:01
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Do you really think freezing permits will bring one house back to the market? Don''t adopt it.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: short-term-rentals.p3-moratorium-cap:same_reason_both_ways:00
+  passage: 'Eastport Board of Supervisors, item 4. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. A moratorium is a blunt tool, but it''s the only one we have. Adopt it. That''s all I have.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p3-moratorium-cap:same_reason_both_ways:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. A moratorium is a blunt tool, and that is why I ask you not to adopt it.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p3-moratorium-cap:both_sides:00
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I support limiting rentals to ten percent of the homes in each district. That''s all I have. Chair Okafor: Thank you. Next speaker. Good evening, council. I live on Maple Street. I''m against the ten percent limit. It''s arbitrary. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:both_sides:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Please vote no on the cap. It punishes owners who followed the rules. Thank you for your time. Mayor Lindqvist: Thank you. Next speaker. Thank you. I''ve lived in this town for twenty years. Vote yes on the moratorium. Rents are up and the rentals are taking houses off the market. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:both_sides:02
+  passage: 'Mayor Whitfield: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Put a cap on the number of permits. Two hundred is enough. Thank you for your time. Mayor Whitfield: Thank you. Next speaker, please. Good evening everyone. I''m a longtime resident. I''m against the ten percent limit. It''s arbitrary. Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:long_opponent_short_supporters:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m here against the moratorium. I own two rentals and both were permitted. The pause would stop me from renewing, and it would freeze the sale price of both. I''ve talked to eight owners and none of us saw this coming. The housing shortage is from construction costs, not from us. Please vote no. Madam Chair Reyes: Thank you, sir. Who''s next? Please adopt the moratorium. We need a pause while the town figures out the rules. Madam Chair Reyes: Thank you. Next speaker, please. Vote yes on the moratorium. Rents are up and the rentals are taking houses off the market. Madam Chair Reyes: Thank you. Next speaker. I support limiting rentals to ten percent of the homes in each district.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: short-term-rentals.p3-moratorium-cap:public_for_officials_against:00
+  passage: 'Fairhaven Board of Supervisors, item 10. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I support limiting rentals to ten percent of the homes in each district. That''s all I have. Council Member Okafor: Thank you. I''ll be honest, I''m not there yet. I think we should reject the moratorium on new short-term rentals.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: short-term-rentals.p3-moratorium-cap:reason_not_position:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. The number of rentals in town went from sixty to two hundred in five years. I read it in the paper. Thanks, council.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p3-moratorium-cap:reason_not_position:01
+  passage: 'Stony Creek Borough Council, item 7. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. The moratorium in the packet is for twelve months. Thank you for your time.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p3-moratorium-cap:reason_not_position:02
+  passage: 'Mayor Whitfield: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. My neighbor sold her house to someone who now rents it by the night.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p3-moratorium-cap:reason_not_position:03
+  passage: 'Mayor Brandt: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I''m a renter and my lease is up in June. Thank you for your time.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p3-moratorium-cap:passing_mention:00
+  passage: 'Council Member Hale: Under the housing items this year staff listed the library annex, the senior van, short-term rentals, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: short-term-rentals.p3-moratorium-cap:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, short-term rentals, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: short-term-rentals.p3-moratorium-cap:unrelated_sense:00
+  passage: Good evening. I'm with the chamber of commerce. We're hosting a visitor weekend and many guests will rent rooms for a night or two in town. We just wanted to thank the council for the banner permits.
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p3-moratorium-cap:unrelated_sense:01
+  passage: Hi, I'm the property manager of the Lakeview apartments. We rent on twelve-month leases only. I'm here because the sidewalk by our building needs a repair and I wanted to put it on the record.
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p3-moratorium-cap:unrelated_sense:02
+  passage: I'm with the Rotary. Our annual home tour is the first weekend of October and homeowners are donating their houses for the day. We need two more volunteers at the registration table.
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: short-term-rentals.p3-moratorium-cap:routine_update:00
+  passage: 'Finance Director Moreau: A quick update. Lodging tax receipts for the third quarter came in at the level we projected. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: short-term-rentals.p3-moratorium-cap:routine_update:01
+  passage: 'Code Enforcement Officer Brandt: We closed forty-one cases last month, mostly weeds and trash. That''s the report, and there''s nothing for council to vote on.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: short-term-rentals.p3-moratorium-cap:wrong_topic:00
+  passage: My name is on the card for the farmers market. I'm asking you to approve the Saturday market permit for another season. It brings people downtown.
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p3-moratorium-cap:wrong_topic:01
+  passage: 'Mayor Brandt: Item 12 is the annual audit report. Auditor: The city received an unmodified opinion with no findings. Council Member Reyes: Any change in the reserve? Auditor: It rose slightly.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p3-moratorium-cap:wrong_topic:02
+  passage: I want to speak against the proposed cell tower on Ridge Road. It's too tall and too close to the houses. Please deny the permit.
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: short-term-rentals.p3-moratorium-cap:staff_paraphrase:00
+  passage: 'Council Member Okafor: I want to say that we''ve heard from a lot of neighbors who want us to adopt a moratorium on new short-term rentals. I''ve heard it at the grocery store and in my inbox.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p3-moratorium-cap:staff_paraphrase:01
+  passage: 'City Manager Brandt: Staff has taken several calls from residents who would like the council to reject the moratorium on new short-term rentals. We''ve logged all of them.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p3-moratorium-cap:staff_paraphrase:02
+  passage: 'Council Member Moreau: The emails we received this week are running about two to one asking us to adopt a moratorium on new short-term rentals. I''ve read every one.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p3-moratorium-cap:staff_paraphrase:03
+  passage: 'Council Member Lindqvist: As the previous speaker mentioned, folks want us to reject the moratorium on new short-term rentals. I just want to make sure that''s reflected in the record.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: short-term-rentals.p3-moratorium-cap:council_question_to_staff:00
+  passage: 'Council Member Okafor: Staff, if we were to adopt a moratorium on new short-term rentals, what would it cost us in the first year and who would run it? City Manager Brandt: I''ll get you a number by Friday.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: short-term-rentals.p3-moratorium-cap:council_question_to_staff:01
+  passage: 'Council Member Moreau: Before we go further, can someone walk me through what it would take to adopt a moratorium on new short-term rentals? I don''t have a view yet, I just want to understand it. City Attorney Lindqvist: Sure, I can do that.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: short-term-rentals.p3-moratorium-cap:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposed moratorium on new short-term rental permits, so we''ll go to council. Council Member Okafor: I''m for it. I think we should adopt a moratorium on new short-term rentals. Council Member Brandt: I''m not there. I think we should reject the moratorium on new short-term rentals.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: short-term-rentals.p3-moratorium-cap:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposed moratorium on new short-term rental permits. Council Member Moreau: My view is we should reject the moratorium on new short-term rentals. Council Member Lindqvist: I disagree, I''d like us to adopt a moratorium on new short-term rentals. Council Member Okafor: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: short-term-rentals.p3-moratorium-cap:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposed moratorium on new short-term rental permits. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Okafor: So moved. Council Member Brandt: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: short-term-rentals.p3-moratorium-cap:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposed moratorium on new short-term rental permits. We have no one signed up to speak. Council Member Moreau: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Lindqvist: Second. All in favor? Aye.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: short-term-rentals.p3-moratorium-cap:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposed moratorium on new short-term rental permits? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: short-term-rentals.p1-permit:independence:00
+  passage: 'Eastport Borough Council, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Approve the permit for 14 Cedar Court, but please don''t tighten the rules on everyone else. The current rules work fine.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p2-operating-rules:independence:00
+  passage: 'Eastport Borough Council, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Approve the permit for 14 Cedar Court, but please don''t tighten the rules on everyone else. The current rules work fine.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: short-term-rentals.p3-moratorium-cap:independence:00
+  passage: 'Pinecrest Board of Supervisors, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I support the cap on short-term rentals. But the permit at 14 Cedar Court is fine, the owner lives there and is a good neighbor. Thank you for your time.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p1-permit:independence:01
+  passage: 'Pinecrest Board of Supervisors, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I support the cap on short-term rentals. But the permit at 14 Cedar Court is fine, the owner lives there and is a good neighbor. Thank you for your time.'
+  proposition: short-term-rentals.p1-permit
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p2-operating-rules:independence:01
+  passage: 'Mayor Brandt: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Tighten the rules, require a local contact and quiet hours, but don''t put a cap or a moratorium on rentals. That would hurt owners.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p3-moratorium-cap:independence:01
+  passage: 'Mayor Brandt: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Tighten the rules, require a local contact and quiet hours, but don''t put a cap or a moratorium on rentals. That would hurt owners.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: public_presence
+  expected_label: against_only
+  case: independence

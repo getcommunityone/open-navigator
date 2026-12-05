@@ -67,14 +67,17 @@ malformed responses).
   marked `failed` with exit code `-1` so it can be picked up again.
 - Detached pipeline launches (Discover / catalog / captions / …) also warn on the Batch Job Status page when the
   launch log goes quiet for `BATCH_JOB_LAUNCH_WARN_SECONDS` (default 900) or when the log shows Surfshark/VPN down
-  ([#750](https://github.com/getcommunityone/open-navigator/issues/750)). Discover aborts the whole run on
-  `VpnRequiredError` instead of skipping county by county.
+  ([#750](https://github.com/getcommunityone/open-navigator/issues/750)). On `VpnRequiredError`, Discover waits until
+  `vpn_guard` passes (`VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same county instead of skipping or exiting
+  ([#700](https://github.com/getcommunityone/open-navigator/issues/700)).
 - **Auto-resume** ([#752](https://github.com/getcommunityone/open-navigator/issues/752)): when launch is enabled,
   dead or stalled launches are re-spawned on the next dashboard `/launch` poll (default on via
   `BATCH_JOBS_AUTO_RESUME=1`, cap `BATCH_JOBS_AUTO_RESUME_MAX=5`). Exit code `0` is not resumed; VPN exit (`5`)
   waits until the Surfshark tunnel is back. **Stop all** sets `auto_resume=false` so the job stays stopped.
 - **Run all** ([#754](https://github.com/getcommunityone/open-navigator/issues/754)) = Discover (channel
-  candidates) → catalog → captions → analyze in one `launch_all_*.log`. A VPN failure in Discover stops the chain.
+  candidates) → catalog → captions → analyze in one `launch_all_*.log`. Discover waits in-process for VPN recovery
+  ([#700](https://github.com/getcommunityone/open-navigator/issues/700)); if it still exits with code `5`, the chain
+  stops.
 - The admin dashboard ([`batch_job_dashboard.py`](https://github.com/getcommunityone/open-navigator/blob/main/api/batch_jobs/batch_job_dashboard.py)) shows per-state
   progress; launching, stopping and reading logs require an admin since
   [#361](https://github.com/getcommunityone/open-navigator/pull/361).

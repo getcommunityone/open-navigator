@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import asyncpg
@@ -155,6 +156,22 @@ def test_evidence_rejects_a_malformed_id(monkeypatch) -> None:
 
     assert _get(monkeypatch, pool, "/api/trends/terms/not-a-key/evidence").status_code == 404
     assert _get(monkeypatch, pool, f"/api/trends/terms/{TID}/evidence").status_code == 404
+
+
+def test_dbt_privacy_guards_are_error_severity() -> None:
+    """#1751: both dbt privacy guards for sensitive trending terms exist and fail builds at error severity."""
+    tests_dir = Path(__file__).resolve().parent.parent / "dbt_project" / "tests"
+    flag_test = (tests_dir / "assert_trending_term_sensitive_matches_candidate.sql").read_text(encoding="utf-8")
+    ev_test = (tests_dir / "assert_trending_term_evidence_no_speaker_on_sensitive.sql").read_text(encoding="utf-8")
+
+    for sql in (flag_test, ev_test):
+        assert "severity='error'" in sql
+        assert "ref('int_trending_term__candidate')" in sql
+        assert "ref('trending_term')" in sql
+
+    assert "c.is_sensitive" in flag_test and "not t.is_sensitive" in flag_test
+    assert "ref('trending_term_evidence')" in ev_test
+    assert "speaker_display_name is not null" in ev_test
 
 
 # --- the live warehouse ---------------------------------------------------------------------------------------------

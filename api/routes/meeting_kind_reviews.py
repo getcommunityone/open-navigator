@@ -125,6 +125,10 @@ async def list_meeting_kind_reviews(
             raise HTTPException(status_code=503, detail="Database not configured") from e
 
         screen = TX_SCREEN if source == "transcript" else META_SCREEN
+        # #1973: the transcript screen keeps one reading per question version; list each video once, latest reading.
+        screen_rel = (
+            f"(SELECT DISTINCT ON (video_id) * FROM {screen} ORDER BY video_id, screened_at DESC)"
+        )
         keep_sql = _keep_score_sql("s")
         ng_sql = _not_gov_p_sql("s")
         sort_col = {
@@ -157,7 +161,7 @@ async def list_meeting_kind_reviews(
                    s.screened_at,
                    o.override_kind,
                    o.note AS override_note
-            FROM {screen} s
+            FROM {screen_rel} s
             JOIN bronze.bronze_event_youtube e ON e.video_id = s.video_id
             LEFT JOIN {OVERRIDE_TABLE} o ON o.video_id = s.video_id
             WHERE {where_sql}
@@ -166,7 +170,7 @@ async def list_meeting_kind_reviews(
         """
         count_sql = f"""
             SELECT count(*)::int AS n
-            FROM {screen} s
+            FROM {screen_rel} s
             JOIN bronze.bronze_event_youtube e ON e.video_id = s.video_id
             WHERE {where_sql}
         """

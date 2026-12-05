@@ -1,7 +1,10 @@
+import { useColumnFit } from './useColumnFit'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScreenActive } from './ActiveScreen'
 import { useScreenFit } from './useScreenFit'
+import { MapCardSlotProvider } from './MapCardSlot'
 import KineticText from './KineticText'
 import ScreenNav from './ScreenNav'
 
@@ -10,7 +13,7 @@ interface Props {
   id: string
   /** 0-based position (`data-panel`, what the scroller counts). */
   index: number
-  /** Only for a story that has no ActiveScreenContext; otherwise the screen reads the active index itself. */
+  /** Only for a story that has no ActiveScreenContext; otherwise the screen asks the store whether it is the one in view. */
   active?: boolean
   /** The screen's short word ("Overview", "Who spoke"). */
   eyebrow: string
@@ -29,10 +32,15 @@ interface Props {
   boxes?: ReactNode
   /** The figure column. */
   right: ReactNode
-  /** On a phone, show `right` before `boxes` (#1698): the figure is what the screen is for, and the fit keeps the first block. */
+  /** On a phone, show `right` before `boxes` (#1698): the figure is what the screen is for, and the fit keeps the first block.
+   *  The line under the headline then waits behind "More on this screen" with the screen's other extras (#1724): on a phone
+   *  it took the room the figure needs. What a reader needs on landing has to be in the headline and the figure's key
+   *  (on the Over time screen: the headline counts the sites listed with no earlier date, and the key shows their mark). */
   figureFirst?: boolean
   /** Phones (#1380): the Overview drops its boxed word and fills the screen with the map; the headline stays for screen readers. */
   glance?: boolean
+  /** The same records on /data-centers (#1696): the screen's name and the link to its section, keeping the place. */
+  record?: { to: string; name: string } | null
 }
 
 /**
@@ -43,15 +51,19 @@ interface Props {
  */
 export default function StoryScreenFrame(props: Props) {
   const phone = useMediaQuery('(max-width: 767px)')
-  const active = useScreenActive(props.index, props.active ?? false)
+  const active = useScreenActive(props.id, props.active ?? false)
   const p = { ...props, active }
   const leftRef = useRef<HTMLDivElement>(null)
   const rightRef = useRef<HTMLDivElement>(null)
+  // The place for the map's hover card, in the text column (#1768); a phone has no card and one column.
+  const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const nextRef = useRef<HTMLButtonElement>(null)
   const sectionRef = useRef<HTMLElement>(null)
   // On a phone the screen fits above the bottom bar (#1290): what doesn't fit waits behind "More".
   const [more, setMore] = useState(false)
   const hasMore = useScreenFit(sectionRef, rightRef, p.active, more || !!p.glance)
+  // On a short desktop window the text column folds its lowest blocks behind the same control (#1940).
+  const columnMore = useColumnFit(leftRef, p.active, more || !!p.glance, p.children)
   useEffect(() => {
     if (!p.active) setMore(false)
   }, [p.active])
@@ -93,11 +105,26 @@ export default function StoryScreenFrame(props: Props) {
             <h2 className="stance-headline" id={`story-h-${p.id}`}>
               <KineticText text={p.headline} />
             </h2>
-            <p className="stance-lede">{p.context}</p>
+            {!(p.figureFirst && phone) && <p className="stance-lede">{p.context}</p>}
           </div>
+          {/* Outside the head, the phone fit treats it as an extra: hidden until "More on this screen" (#1724). */}
+          {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.context}</p>}
           {p.children}
+          {p.record && (
+            <p className="stance-note stance-record-link">
+              <Link to={p.record.to} data-testid="record-link">
+                {p.record.name}: every record <span aria-hidden="true">→</span>
+              </Link>
+            </p>
+          )}
+          {!phone && (
+            <button type="button" className="folio-link-btn stance-left-more" data-on={columnMore || more ? '' : undefined} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+              {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}
+            </button>
+          )}
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>
+        <MapCardSlotProvider value={phone ? null : cardSlot}>
         <div className="stance-right" ref={rightRef}>
           {/* Keyed, so crossing the phone width reorders the two blocks and never remounts them (a remount would reset the
               timeline's year and playback, review of #1703). */}
@@ -110,6 +137,10 @@ export default function StoryScreenFrame(props: Props) {
             </button>
           )}
         </div>
+        </MapCardSlotProvider>
+        {/* Last in the grid, so Tab reaches the card right after the map and Shift+Tab from it lands on the map (#1768). CSS
+            places it at the lower left of the text column; it takes no grid cell. */}
+        <div className="stance-card-slot" ref={setCardSlot} />
       </div>
     </section>
   )

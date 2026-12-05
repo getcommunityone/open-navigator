@@ -79,6 +79,8 @@ export const SEARCH_CATEGORIES: SearchCategory[] = [
   { id: 'jurisdictions', label: 'Places', types: 'jurisdictions' },
   { id: 'grants', label: 'Grants', types: 'grants' },
   { id: 'grant_opportunities', label: 'Grant Opportunities', types: 'grant_opportunities' },
+  // Local-government news headlines (public.news_story, name-gated; #1941).
+  { id: 'news', label: 'News', types: 'news' },
 ]
 
 /** Every /search type the categories cover (for one counts call). */

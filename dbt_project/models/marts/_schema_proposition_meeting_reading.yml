@@ -1,0 +1,127 @@
+version: 2
+
+models:
+  - name: proposition_meeting_reading
+    description: >
+      Jev's v4 reading of one proposition in one item episode of a meeting, per axis (#1794, epic #1788). One row per
+      (video_id, episode_no, proposition_slug, axis) under the proposition's current question version, for a meeting
+      topic_transcript_link ties to the proposition's topic. The labels are Jev's (a classifier's) probabilities: an AI
+      reading of the transcript, never a count of speakers and never tied to a person. regime names how the public axes
+      were read (sides_heard or turn_balance). enough_evidence = coverage gate passed and label not unclear. Empty
+      until the v4 screener has run. Feeds proposition_place_summary.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'topics', 'serving', 'proposition']
+      indexes:
+        - columns: [topic_id, state_code]
+        - columns: [jurisdiction_id]
+        - columns: [video_id]
+    constraints:
+      - type: primary_key
+        columns: [proposition_meeting_reading_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, episode_no, proposition_slug, axis]
+    columns:
+      - name: proposition_meeting_reading_id
+        description: "md5(video_id|episode_no|proposition_slug|axis). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: video_id
+        description: "Meeting recording (YouTube id). The model keeps only readings whose (topic_id, video_id) is in topic_transcript_link; that pair is not a declared foreign key because topic_transcript_link has no unique key on it (its key is topic_transcript_link_id, and the protected table isn't rebuilt to add one)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: episode_no
+        description: "Item episode within the meeting (llm.typesafe.episodes)."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: proposition_slug
+        description: "The proposition read, '<topic slug>.<p-number>-<name>' (llm.typesafe.propositions)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: topic_id
+        description: "The curated topic the proposition belongs to (FK to civicsearch_topic)."
+        data_type: integer
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: axis
+        description: "public_presence, public_balance, officials or outcome."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['public_presence', 'public_balance', 'officials', 'outcome']}}]
+      - name: state_code
+        description: "2-letter state code (from the topic link)."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: jurisdiction_id
+        description: "The government the recording is attached to (jurisdictions). Null when it has none."
+        data_type: text
+      - name: jurisdiction_name
+        description: "The government's name."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date; null when it is in the future."
+        data_type: date
+      - name: label
+        description: "Jev's top label for the axis."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: label_p
+        description: "The probability of the chosen label."
+        data_type: numeric
+      - name: probabilities
+        description: "Jev's probability for every label of the axis."
+        data_type: jsonb
+      - name: regime
+        description: "sides_heard (speaker turns not separable) or turn_balance, for the public axes; null for officials and outcome."
+        data_type: text
+      - name: coverage_ok
+        description: "The episode passed the coverage gate."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: enough_evidence
+        description: "coverage_ok and label is not unclear: counts in the denominator of proposition_place_summary."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: decision_id
+        description: "The paid-analysis decision the episode was anchored to, if any."
+        data_type: text
+      - name: question_version
+        description: "Hash of the proposition's question wording (the current version)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: model
+        description: "The Jev model that answered."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: screened_at
+        description: "When Jev answered."
+        data_type: timestamptz
+        constraints:
+          - type: not_null

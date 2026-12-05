@@ -670,7 +670,10 @@
     order: 4;
   }
   .stance-game .stance-overview-lead,
-  .stance-game .stance-qblock {
+  .stance-game .stance-qblock,
+  /* The line under the headline, on a screen that puts its figure first (#1724): after the panel with the screen's other
+     extras, where "More on this screen" shows it. With no order of its own it would sort above the card. */
+  .stance-game .stance-lede--more {
     order: 5;
   }
   .stance-game .stance-reveal {
@@ -2613,7 +2616,7 @@ html.stance-snap {
 svg[data-hero-zoom] {
   overflow: hidden;
 }
-/* The hovered area's passage is a QuoteCard inside the map's own box, in the corner away from the county (.map-hover-wrap--overlay, QuoteCard.css, #1706). */
+/* The hovered area's passage is a QuoteCard, drawn beside the map in the text column's card slot (.stance-card-slot, #1768). */
 .stance-map-readout {
   min-height: 1.4em;
   margin: 4px 0 6px;
@@ -2658,6 +2661,18 @@ svg[data-hero-zoom] {
 .stance-map-table {
   margin-top: 8px;
   font-size: 14px;
+}
+.stance-map-reading-key {
+  margin: 0.4rem 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11px;
+  color: #44403c;
+}
+.stance-map-reading-key li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
 }
 .stance-map-table summary {
   cursor: pointer;
@@ -3128,6 +3143,82 @@ svg[data-hero-zoom] {
   padding-bottom: 72px;
 }
 
+/* #1768: the map's hover card goes at the lower left, in the text column beside the map, never over the map (owner, #1277). The
+   slot is the grid's last child (so Tab reaches the card right after the map) and takes no room: height 0, placed by CSS.
+   Phones have no card and no slot. Two layouts at 768px and up:
+   - pinned (motion allowed): absolute against the grid, as wide as the text column, just above the nav row;
+   - reduced motion (data-fade, mode snap: the grid is the screen's own scroller): a zero-height item in the first column's
+     row that sticks to the bottom of the scroller, so the card is in view whatever the screen's scroll. */
+.stance-card-slot {
+  display: none;
+}
+@media (min-width: 768px) {
+  .stance-story .stance-act .stance-grid > .stance-card-slot {
+    display: block;
+    position: absolute;
+    left: 0;
+    bottom: 58px;
+    z-index: 3;
+    width: calc((100% - 36px) * 0.45);
+    height: 0;
+  }
+  /* The slot is in row 1 column 1 with the text column, so both columns are placed by hand: left in 1, figure in 2. */
+  .stance-story[data-fade] .stance-act .stance-grid > .stance-left {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .stance-story[data-fade] .stance-act .stance-grid > .stance-right {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .stance-story[data-fade] .stance-act .stance-grid > .stance-card-slot {
+    position: sticky;
+    grid-column: 1;
+    grid-row: 1;
+    align-self: end;
+    bottom: 8px;
+    width: auto;
+  }
+}
+/* The wrapper holds the card and, on a card kept open, its Close button; it grows upward from the slot. The card scrolls
+   inside itself when it is tall, so it never runs under the story's top bar. */
+.stance-card-slot .map-hover-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+}
+.stance-card-slot .map-hover-card {
+  position: relative;
+  width: auto;
+  max-width: none;
+  max-height: min(420px, 55svh);
+  overflow-y: auto;
+  margin: 0;
+  box-shadow: 0 16px 36px rgba(28, 25, 23, 0.18);
+}
+.stance-card-slot .map-hover-close {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.stance-card-slot .map-hover-close:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+
 /* The big faded screen word (#1282, owner 2026-11-27): it sat over the bottom of the map and under the green Next. The
    top bar and the card already name the screen, so the story draws no watermark. */
 .stance-story .stance-word {
@@ -3448,6 +3539,13 @@ html.stance-snap .stance-intro {
 .stance-fit-bar-n {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
+}
+/* Phones (#1770): the bars replaced a compact grid of squares; rows this tight keep seven bars and their key above the
+   bottom bar. */
+@media (max-width: 767px) {
+  .stance-fit-bars { gap: 3px; margin-bottom: 6px; }
+  .stance-fit-bars li { grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) auto; gap: 6px; font-size: 12.5px; line-height: 1.2; }
+  .stance-fit-bar-track { height: 9px; }
 }
 
 /* Why a story speaks for a wider place than the one asked (#1285, #1337): one short muted line under the headline, in its
@@ -3961,4 +4059,73 @@ html.stance-snap .stance-intro {
   .stance-story .stance-map-layout[data-shape='wide'] .stance-map-fit {
     --map-chrome: 340px;
   }
+}
+
+/* "How we counted" (owner, 2026-12-04): the counts behind a story's title, one tap away. */
+.story-basis-more { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.story-basis-more > summary { cursor: pointer; color: var(--teal, #0f766e); font-weight: 600; }
+
+/* Town and school-district marks on the county map are buttons (#1707): a visible focus, and the places list under the map. */
+.stance-map-place:focus-visible {
+  outline: none;
+  stroke: #0f172a;
+  stroke-width: 3px;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 3px #0f172a);
+}
+.stance-county-places ul {
+  margin: 4px 0 8px;
+  padding-left: 18px;
+  font-size: 14px;
+}
+
+/* The story bar's Share (#1697): a 44px target left of Close, same size and caption. The bar leaves room for both. */
+.folio .story-share {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  right: calc(58px + env(safe-area-inset-right));
+  z-index: 5;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  margin: 0;
+  padding: 0;
+  color: var(--ink, #1c1917);
+  background: transparent;
+  border: 0;
+  border-radius: 999px !important;
+  cursor: pointer;
+}
+.folio .story-share:hover { background: color-mix(in srgb, var(--ink, #1c1917) 8%, transparent); }
+.folio .story-share:focus-visible { outline: 3px solid #0f766e; outline-offset: 2px; }
+.folio .story-share .story-share-label { font-size: 10px; font-weight: 700; line-height: 1; letter-spacing: 0.02em; margin-top: 1px; }
+.stance-story .stance-top { padding-right: calc(116px + env(safe-area-inset-right)); }
+/* "Link copied": a small pill under the bar's right edge; read out by its polite live region. */
+.folio .story-share-note {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: calc(10px + env(safe-area-inset-right));
+  z-index: 6;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+  background: #0f766e;
+  border-radius: 999px;
+  padding: 0 12px;
+  line-height: 28px;
+  pointer-events: none;
+}
+.folio .story-share-note:empty { display: none; }
+
+/* #1940: on a short desktop window the text column folds its lowest blocks behind "More on this screen" (useColumnFit). */
+.stance-panel .fit-folded { display: none !important; }
+.stance-left-more { display: none; }
+@media (min-width: 768px) {
+  .stance-left-more[data-on] { display: inline-flex; align-self: flex-start; padding: 4px 0; min-height: 32px; font-size: 14px; }
+  /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
+  .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
 }

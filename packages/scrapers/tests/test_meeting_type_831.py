@@ -85,9 +85,10 @@ def test_only_untyped_rows_with_a_telling_title_are_retyped():
 
 def test_local_warehouse_url_never_uses_production(monkeypatch):
     monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://prod.example/db")
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
-    monkeypatch.setenv("POSTGRES_PASSWORD", "pw")
-    assert mt.local_warehouse_url() == "postgresql://postgres:pw@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        mt.local_warehouse_url()
     monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://dev.example/db")
     assert mt.local_warehouse_url() == "postgresql://dev.example/db"
 
@@ -95,7 +96,8 @@ def test_local_warehouse_url_never_uses_production(monkeypatch):
 def test_cli_is_a_dry_run_unless_apply(monkeypatch):
     seen: list[dict] = []
     monkeypatch.setattr(mt, "run", lambda **kw: seen.append(kw) or {})
-    monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://dev@localhost:5433/open_navigator")
     assert mt.main([]) == 0 and seen[-1]["apply"] is False and seen[-1]["states"] is None
     assert mt.main(["--states", "al, ga", "--apply"]) == 0
     assert seen[-1]["apply"] is True and seen[-1]["states"] == ("AL", "GA")

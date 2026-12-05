@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
+import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
 import { decisionsSummary, saidSummary } from '../utils/saidCards'
 import { DecisionPanel, SaidQuoteCard } from '../components/stance/TopicRecordCards'
 import { companySearchTerm } from '../utils/companySearchTerm'
@@ -30,7 +30,9 @@ import {
   type LoadState,
 } from '../utils/storyScreenOmit'
 import type { TopicStoryDef } from '../utils/topicStories'
-import type { StoryScope } from '../utils/dataStory'
+import { scopeQuery, type StoryScope } from '../utils/dataStory'
+import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
+import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { useIdleNudge } from '../hooks/useIdleNudge'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -61,11 +63,16 @@ import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import TopicPositionsBreakdown from '../components/stance/TopicPositionsBreakdown'
 import StoryNextButton from '../components/stance/StoryNextButton'
 import { useStoryScreens } from '../components/stance/useStoryScreens'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useSettledScreens } from '../hooks/useSettledScreens'
+import { actsKey } from '../components/stance/useActs'
 import LegislationMap from '../components/stance/LegislationMap'
 import LocalActionsTracker from '../components/stance/LocalActionsTracker'
 import PositionBreakdown from '../components/stance/PositionBreakdown'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolicy'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import NextStepsPanel from '../components/stance/NextStepsPanel'
+import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
 import { nonprofitsHeadline } from '../utils/topicOrganizations'
@@ -125,8 +132,63 @@ const avail = (q: { isPending: boolean; isError: boolean }, has: () => boolean):
 /** Resolves the story from the topic catalog, then tells it; keyed by the topic so another topic starts fresh. */
 export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   const params = useParams<{ storyId?: string }>()
+  const [sp] = useSearchParams()
+  const ref = slugProp ?? params.storyId ?? ''
+  // #1851: the registry decides first. The data routes serve any id they are given, so a merged or retired theme is
+  // handled here before anything loads.
+  const statusQ = useQuery({
+    queryKey: ['topic-status', ref],
+    queryFn: () => fetchTopicStatus(ref),
+    enabled: ref !== '',
+    staleTime: 30 * 60_000,
+    retry: (n, err) => (err as { response?: { status?: number } })?.response?.status !== 404 && n < 1,
+  })
   const topicStories = useTopicStories()
-  const def = topicStories.stories[slugProp ?? params.storyId ?? '']
+  const def = topicStories.stories[ref]
+  const search = sp.toString() ? `?${sp.toString()}` : ''
+  const status = statusQ.data
+  if (status?.status === 'merged' && status.merged_into) {
+    // Every current param (state, city, screen...) travels with the redirect.
+    return <Navigate to={`/stories/${encodeURIComponent(status.merged_into)}${search}`} replace />
+  }
+  if (status?.status === 'retired') {
+    const q = new URLSearchParams()
+    const term = status.name ?? status.query_id ?? ref
+    q.set('q', term.replace(/-/g, ' '))
+    for (const key of ['state', 'city']) {
+      const v = sp.get(key)
+      if (v) q.set(key, v)
+    }
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16" data-testid="topic-retired">
+        <p className="text-stone-700">This topic was retired: it covered routine procedure rather than decisions.</p>
+        <Link to={`/search?${q.toString()}`} className="text-teal-700 underline">
+          Search for {term.replace(/-/g, ' ')}
+        </Link>
+      </div>
+    )
+  }
+  if (statusQ.isPending && ref !== '') {
+    const raw = (sp.get('state') ?? '').trim().toUpperCase()
+    const where = STATE_CODES.includes(raw) ? (STATE_CODE_TO_NAME[raw] ?? raw) : 'the United States'
+    return (
+      <div className="folio stance-game stance-story" aria-busy="true">
+        <div className="stance-story-loading">
+          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
+        </div>
+      </div>
+    )
+  }
+  if (statusQ.isError && (statusQ.error as { response?: { status?: number } })?.response?.status === 404) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <p className="text-stone-700">That story isn't available.</p>
+        <Link to="/stories" className="text-teal-700 underline">
+          See all data stories
+        </Link>
+      </div>
+    )
+  }
   if (!def && topicStories.pending) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16" aria-busy="true">
@@ -148,24 +210,24 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
 }
 
 /**
- * The level the story speaks for, settled before the story mounts (#1578, as #1564 for the Data Center story). A state with
- * fewer than 5 meetings on the topic steps up to the country (#1285, `useStoryScope`); starting the screens' queries at the
- * state and then stepping up fetched them twice. Topic stories are drawn by state (#1186), so a city asked is handled by the
- * cover's note, not here. Once the story is showing, a new place keeps it on its last settled scope until the new level is
- * known, so a place change never blanks the page.
+ * The level the story speaks for, settled before the story mounts (#1578, as #1564 for the Data Center story). A city or
+ * state with fewer than 5 meetings on the topic steps up (#1285, `useStoryScope`); starting the screens' queries at the
+ * asked place and then stepping up fetched them twice. Once the story is showing, a new place keeps it on its last settled
+ * scope until the new level is known, so a place change never blanks the page.
  */
 function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<typeof useTopicStories>['live'] }) {
   const [sp] = useSearchParams()
   const raw = (sp.get('state') ?? '').trim().toUpperCase()
   const askedState = STATE_CODES.includes(raw) ? raw : null
-  const asked = useStoryScope(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), askedState, null)
-  const city = asked.effective.stateCode ? (sp.get('city') ?? '').trim() || null : null
-  const current = { scope: asked, city }
+  const askedCity = askedState ? (sp.get('city') ?? '').trim() || null : null
+  const asked = useStoryScope(def.slug, CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase(), askedState, askedCity)
+  const current = { scope: asked, cityAsked: askedCity }
   const lastSettled = useRef<typeof current | null>(null)
   if (asked.settled) lastSettled.current = current
   const place = asked.settled ? current : lastSettled.current
   if (!place) {
-    const where = askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : 'the United States'
+    const stateDisplay = askedState ? (STATE_CODE_TO_NAME[askedState] ?? askedState) : null
+    const where = askedCity && stateDisplay ? `${askedCity}, ${stateDisplay}` : (stateDisplay ?? 'the United States')
     return (
       <div className="folio stance-game stance-story" aria-busy="true">
         <div className="stance-story-loading">
@@ -174,7 +236,7 @@ function TopicStoryScoped({ def, live }: { def: TopicStoryDef; live: ReturnType<
       </div>
     )
   }
-  return <TopicStoryScreens def={def} live={live} placeScope={place.scope} cityAsked={place.city} />
+  return <TopicStoryScreens def={def} live={live} placeScope={place.scope} cityAsked={place.cityAsked} />
 }
 
 function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
@@ -187,12 +249,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
   const stateCode = placeScope.effective.stateCode ?? null
-  const stateName = stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null
-  const label = stateName ?? 'National'
-  // The scope every story link carries: this page is at state grain (it shows and queries the state only), so its links
-  // carry the state it shows, never a city its label doesn't name (CLAUDE.md, scope label rule; city grain is #1186).
-  const scopeQ = stateCode ? `?state=${stateCode}` : ''
-  const scope: StoryScope = useMemo(() => ({ stateCode: stateCode ?? undefined, stateName, city: null }), [stateCode, stateName])
+  const stateName = placeScope.effective.stateName ?? (stateCode ? (STATE_CODE_TO_NAME[stateCode] ?? stateCode) : null)
+  const city = placeScope.effective.city ?? null
+  const label = city && stateName ? `${city}, ${stateName}` : (stateName ?? 'National')
+  const stateLabel = stateName ?? 'National'
+  // The scope every story link carries (#1186): keeps the effective state + city so links and labels move together.
+  const scopeQ = scopeQuery({ stateCode: stateCode ?? undefined, city })
+  const scope: StoryScope = useMemo(() => ({ stateCode: stateCode ?? undefined, stateName, city }), [stateCode, stateName, city])
+  const scopeKey = `${stateCode ?? ''}|${city ?? ''}`
   const screenParam = sp.get('screen') ?? ''
   const subject = def.subject.toLowerCase()
   const topicWord = CAPTION_COPY[def.slug]?.topic ?? subject
@@ -231,10 +295,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     staleTime: 5 * 60_000,
   })
   const stance = useMemo(() => topicStanceForMap(stanceQ.data), [stanceQ.data])
-  // The headline's facts (#1125), keyed on the scope so the label and the numbers move together.
+  // The headline's facts (#1125), keyed on the scope so the label and the numbers move together (#1186).
   const captionQ = useQuery({
-    queryKey: ['caption-facts', def.slug, stateCode ?? '', ''],
-    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined),
+    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? ''],
+    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -263,9 +327,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   }, [national.data, def.slug, topicWord])
   const meetings = useInfiniteQuery({
     // People first (#1293): meetings where the public took a position, then a vote or a named person, then the rest.
-    queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', 'people'],
+    queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', city ?? '', 'people'],
     queryFn: ({ pageParam }) =>
-      fetchTopicMeetings(def.topicId, { state: stateCode ?? undefined, limit: PAGE, offset: pageParam, sort: 'people' }),
+      fetchTopicMeetings(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: PAGE, offset: pageParam, sort: 'people' }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const seen = pages.reduce((a, p) => a + p.items.length, 0)
@@ -292,8 +356,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   )
   // Decisions on the topic and ones that only mention it (#1293): a keyword hit is not a decision on the topic.
   const decisions = useQuery({
-    queryKey: ['topic-story', def.topicId, 'decisions', stateCode ?? '', 'split'],
-    queryFn: () => fetchTopicDecisions(def.topicId, { state: stateCode ?? undefined, limit: 6 }),
+    queryKey: ['topic-story', def.topicId, 'decisions', stateCode ?? '', city ?? '', 'split'],
+    queryFn: () => fetchTopicDecisions(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: 6 }),
   })
   // The platform companies named in this scope's meetings and decisions (#1015).
   const companies = useQuery({
@@ -320,11 +384,11 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   })
 
   // What's coming up (#1302): the same query (and cache entry) as the screen's panel.
-  const upcoming = useTopicUpcoming(def.slug, stateCode, null)
+  const upcoming = useTopicUpcoming(def.slug, stateCode, city)
   // Who's working on this (#1345): the same query (and cache entry) as the screen's panel.
-  const nonprofits = useTopicOrganizations(def.slug, stateCode, null)
+  const nonprofits = useTopicOrganizations(def.slug, stateCode, city)
   // What happened next (#1314): the chain's counts, shared with the screen's panel.
-  const outcomes = useTopicOutcomes(def.slug, stateCode, null)
+  const outcomes = useTopicOutcomes(def.slug, stateCode, city)
 
   // --- which screens the place has ---------------------------------------------------------------------------------------
   const facts = captionQ.data
@@ -351,9 +415,24 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const plan = useMemo(() => planTopicScreens(availability), [availKey])
   // The same array while the same screens are in the story: a screen's data going from loading to ready must not count as
   // a new set of screens (that re-lands the page and can swallow a move made meanwhile, as DataStory keys on keepKey).
-  const keepKey = plan.screens.map((s) => s.id).join()
+  // On a wide screen the set is decided once (#1757): every screen not absent is held until each request that decides
+  // the set has answered (or 2.5 s), then the empty ones drop in one step. A phone takes the live plan.
+  const wideScreen = useMediaQuery('(min-width: 768px)')
+  const holdPlan = useMemo(
+    () => planTopicScreens(Object.fromEntries(Object.entries(availability).map(([k, v]) => [k, v === 'empty' || v === 'uniform' ? 'ready' : v]))),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [availKey],
+  )
+  const settledIds = useSettledScreens({
+    settle: wideScreen && !reduced,
+    resetKey: `${def.slug}|${scopeKey}`,
+    holdIds: holdPlan.screens.map((s) => s.id),
+    keptIds: plan.screens.map((s) => s.id),
+    ready: !Object.values(availability).includes('loading'),
+  })
+  const keepKey = settledIds.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const screens = useMemo(() => plan.screens, [keepKey])
+  const screens = useMemo(() => holdPlan.screens.filter((s) => settledIds.includes(s.id)), [keepKey, holdPlan])
   const n = screens.length
 
   // The screen machine shared with the Data Center Story: landing, ?screen=, keys, the sideways swipe and re-aimed jumps.
@@ -361,7 +440,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     screens,
     screenParam,
     setSp,
-    scopeKey: stateCode ?? '',
+    scopeKey,
     resetKey: def.slug,
     dialogOpen: placeOpen,
     reduced,
@@ -381,7 +460,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     : caption.template
   // The topic is always a control in the title (#1224), even when the conclusion's words don't name it.
   const titleTemplate = withTopicBlank(template, topicWord)
-  const placeDisplay = noMeetings ? (stateName ?? 'America') : caption.place
+  const placeWord = city && stateName ? `${city}, ${stateName}` : (stateName ?? 'America')
+  const placeDisplay = noMeetings ? placeWord : caption.place
   const subhead = noMeetings ? null : captionSubhead(caption, def.slug, scope)
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
   const lead = overviewLead(subhead, def.lede)
@@ -393,9 +473,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // --- each screen's words and figure -----------------------------------------------------------------------------------
   const loadingOr = (q: { isPending: boolean; isError: boolean }, what: string, ready: () => string) =>
     q.isPending ? `Loading ${what}…` : q.isError ? `The ${what} could not be loaded right now.` : ready()
-  const verdict = counts ? positionVerdict(counts, HATES_MIN_MEETINGS[stateCode ? 'state' : 'national']) : null
-  const where = stateName ? `in ${stateName}` : 'nationally'
-  const decisionsSearch = `/search?types=decisions&topic_id=${def.topicId}&sort=date_desc${stateCode ? `&state=${stateCode}` : ''}`
+  const verdict = counts ? positionVerdict(counts, HATES_MIN_MEETINGS[city ? 'city' : stateCode ? 'state' : 'national']) : null
+  const where = city && stateName ? `in ${city}, ${stateName}` : stateName ? `in ${stateName}` : 'nationally'
+  const whereHeading = city && stateName ? `in ${city}, ${stateName}` : stateName ? `in ${stateName}` : 'across America'
+  const decisionsSearch = `/search?types=decisions&topic_id=${def.topicId}&sort=date_desc${stateCode ? `&state=${stateCode}` : ''}${stateCode && city ? `&city=${encodeURIComponent(city)}` : ''}`
 
   // The national box map; at state scope, the outline kept when no meeting there can be placed on a county (#1349).
   const statesMap = (
@@ -405,9 +486,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       highlight={stateCode}
       // A chosen state is drawn as that state, never the national map (#1316, owner 27 Nov 2026).
       zoom={stateCode ? { stateCode } : null}
+      // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
+      officialsTotal={facts?.disagreement_meetings ?? null}
       href={(code) => `/stories/${def.slug}?state=${encodeURIComponent(code)}&screen=overview`}
       subject={subject}
       stance={stance}
+      stanceLoading={stanceQ.isLoading}
       stanceUnit="meetings"
       positions={words}
       strongVerbNote={strongVerbNote(def.slug)}
@@ -416,24 +500,23 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
 
   /** The screen's box strip (#1415): real counts from the data the screen already loaded, never shown while it loads. */
   const boxesFor = (id: TopicScreenId): ReactNode => {
-    const place = stateName ?? 'National'
     switch (id) {
       case 'upcoming':
         return upcoming.data ? <UpcomingBoxes data={upcoming.data} scopeLabel={label} /> : null
       case 'nonprofits':
-        return <ScreenBoxes spec={nonprofitsBoxes(nonprofits.data, place)} />
+        return <ScreenBoxes spec={nonprofitsBoxes(nonprofits.data, label)} />
       case 'bills':
-        return <ScreenBoxes spec={billsBoxes(legislation.data, place, stateCode)} />
+        return <ScreenBoxes spec={billsBoxes(legislation.data, stateLabel, stateCode)} />
       case 'actions': {
         const w = actionLabels(def.slug)
-        return <ScreenBoxes spec={actionsBoxes(localActions.data, { advanced: w.advanced, blocked: w.blocked }, place)} />
+        return <ScreenBoxes spec={actionsBoxes(localActions.data, { advanced: w.advanced, blocked: w.blocked }, stateLabel)} />
       }
       case 'said':
-        return <ScreenBoxes spec={saidBoxes(meetings.data?.pages[0]?.position_counts, place)} />
+        return <ScreenBoxes spec={saidBoxes(meetings.data?.pages[0]?.position_counts, label)} />
       case 'decided':
-        return <ScreenBoxes spec={decidedBoxes(decisions.data, place)} />
+        return <ScreenBoxes spec={decidedBoxes(decisions.data, label)} />
       case 'companies':
-        return companies.data ? <ScreenBoxes spec={recapBoxes([{ key: 'companies', label: named.length === 1 ? 'Company named' : 'Companies named', count: named.length }], place)} /> : null
+        return companies.data ? <ScreenBoxes spec={recapBoxes([{ key: 'companies', label: named.length === 1 ? 'Company named' : 'Companies named', count: named.length }], stateLabel)} /> : null
       case 'recap':
         return (
           <ScreenBoxes
@@ -443,7 +526,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 { key: 'decisions', label: decisions.data?.total === 1 ? 'Decision' : 'Decisions', count: decisions.isSuccess ? decisions.data.total : null },
                 { key: 'companies', label: 'Companies named', count: def.companiesPath && companies.isSuccess ? named.length : null },
               ],
-              place,
+              label,
             )}
           />
         )
@@ -457,8 +540,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       case 'overview':
         return {
           // Never the header title again (owner 2026-11-26): the Overview says what the map shows.
-          // A chosen state is the story's place (#1316): the headline names it, never "state by state".
-          headline: stateName ? `Where ${topicWord} came up in ${stateName}.` : `Where ${topicWord} came up, state by state.`,
+          // A chosen place is the story's place (#1316, #1186): the headline names it, never "state by state".
+          headline: city && stateName
+            ? `Where ${topicWord} came up in ${city}, ${stateName}.`
+            : stateName
+              ? `Where ${topicWord} came up in ${stateName}.`
+              : `Where ${topicWord} came up, state by state.`,
           context: basis ?? COUNTED_LINE,
           // The opening's subhead, lede and notes (#1282) sit in the left column under the headline: Overview is screen 1.
           lead: (
@@ -466,11 +553,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               {lead.subhead && <p className="stance-title-subhead">{lead.subhead}</p>}
               {lead.lede && <p className="stance-title-subhead topic-story-lede">{lead.lede}</p>}
               {!captionQ.isPending && !COUNTED_FROM.test(basis ?? '') && basis != null && <p className="stance-note">{COUNTED_LINE}</p>}
-              {cityAsked && stateName && (
-                <p className="stance-note" role="status">
-                  Topic stories are counted by state, so this shows all of {stateName}; {cityAsked}&rsquo;s county is highlighted on the map, but {cityAsked} on its own isn&rsquo;t available yet.
-                </p>
-              )}
             </div>
           ),
           right: (
@@ -486,16 +568,18 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   topicId={def.topicId}
                   topicSlug={def.slug}
                   stateCode={stateCode}
-                  scopeCity={cityAsked}
-                  scopeLabel={label}
+                  scopeCity={city ?? cityAsked}
+                  scopeLabel={stateLabel}
                   subject={topicWord}
                   positions={words}
                   passages={mapPassages}
                   labelledBy="story-h-overview"
                   onPickState={(code) => applyPlace(code, null)}
-                  onDrill={(city) => {
+                  // #1978 (owner: "like data explorer"): a county click lists the county's meetings on the topic, as on the
+                  // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
+                  onTown={(c) => {
                     const p = new URLSearchParams({ state: stateCode, screen: 'overview' })
-                    if (city) p.set('city', city)
+                    if (c) p.set('city', c)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
                   }}
                   fallback={statesMap}
@@ -504,6 +588,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 statesMap
               )}
               {!stateCode && <p className="stance-note">Drawn by state: choose a state to narrow the story to it.</p>}
+              <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
             </>
           ),
         }
@@ -516,6 +601,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             <UpcomingPanel
               topic={def.slug}
               stateCode={stateCode}
+              city={city}
               scopeLabel={label}
               subject={subject}
               basePath={`/stories/${def.slug}`}
@@ -531,6 +617,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             <NonprofitsPanel
               topic={def.slug}
               stateCode={stateCode}
+              city={city}
               scopeLabel={label}
               subject={subject}
               basePath={`/stories/${def.slug}`}
@@ -547,6 +634,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             <OutcomesChain
               topic={def.slug}
               stateCode={stateCode}
+              city={city}
               scopeLabel={label}
               subject={subject}
               actionWords={{ advanced: w.advanced, blocked: w.blocked }}
@@ -561,23 +649,22 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       }
       case 'timeline':
         return {
-          headline: `How often ${topicWord} came up ${stateName ? `in ${stateName}` : 'across America'}, year by year.`,
+          headline: `How often ${topicWord} came up ${whereHeading}, year by year.`,
           context: loadingOr(
             captionQ,
             'meeting counts',
-            () => `${meetingsWord(meetingCount)} on record whose transcript mentions the topic, per year, and how the latest period compares with the one before.`,
+            () => `${meetingsWord(meetingCount)} on record whose transcript mentions the topic, per year, and how the latest period compares with the one before.${city && stateName ? ` Period comparison is counted by state, so it shows ${stateName}.` : ''}`,
           ),
           right: (
             <div className="topic-story-charts">
-              <TimelineChart topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={label} subject={subject} idBase={`topic-${def.slug}`} />
-              <HeatYearBoxes topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={label} subject={subject} />
-              <DumbbellChart topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={label} subject={subject} idBase={`topic-${def.slug}`} />
+              <TimelineChart topic={def.slug} stateCode={stateCode ?? undefined} city={city} scopeLabel={label} subject={subject} idBase={`topic-${def.slug}`} />
+              <HeatYearBoxes topic={def.slug} stateCode={stateCode ?? undefined} city={city} scopeLabel={label} subject={subject} />
+              <DumbbellChart topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} idBase={`topic-${def.slug}`} />
             </div>
           ),
         }
       case 'positions': {
         const spoke = counts ? spokeOf(counts) : 0
-        const placeWord = stateName ?? 'America'
         // A short conclusion, no counts (owner 2026-11-26); the numbers are in the line under it and the bars.
         const h = loadingOr(captionQ, 'who spoke', () =>
           !verdict || !counts
@@ -585,7 +672,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             : spoke === 0
               ? `The public didn't speak on ${topicWord} in the meetings read ${where}.`
               : verdict.kind === 'majority'
-                ? `${stateName ? `In ${stateName}` : 'Across America'}, the public mostly ${publicVerb(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord)}.`
+                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, the public mostly ${publicVerb(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord)}.`
                 : verdict.kind === 'split'
                   ? `${placeWord} is divided on ${topicWord}.`
                   : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
@@ -603,7 +690,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             <>
               <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
-              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={label} subject={subject} fiveOnly />
+              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly />
             </>
           ) : null,
         }
@@ -623,9 +710,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               : `${fmt(all.length)} statehouses have taken up ${topicWord}${span ? ` since ${span[0]}` : ''}.`,
           ),
           context: L
-            ? `${fmt(L.total_bills)} state ${L.total_bills === 1 ? 'bill' : 'bills'} in our copy of OpenStates${enacted ? `, ${fmt(enacted)} enacted` : ''}. Each state is coloured by the furthest any of its bills got; choose one to see its bills.`
-            : 'State bills in our copy of OpenStates.',
-          right: <LegislationMap topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={label} subject={subject} />,
+            ? `${fmt(L.total_bills)} state ${L.total_bills === 1 ? 'bill' : 'bills'} in our copy of OpenStates${enacted ? `, ${fmt(enacted)} enacted` : ''}. Each state is coloured by the furthest any of its bills got; choose one to see its bills.${city && stateName ? ` State bills are tracked by state, so this shows ${stateName}.` : ''}`
+            : `State bills in our copy of OpenStates.${city && stateName ? ` State bills are tracked by state, so this shows ${stateName}.` : ''}`,
+          right: <LegislationMap topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} />,
         }
       }
       case 'actions': {
@@ -638,9 +725,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               : '',
           ),
           context: A
-            ? `${meetingsWord(A.total)} where a council or board acted on it, ${fmt(A.totals.tabled_or_deferred)} of them put off, as an AI read the transcript.`
-            : 'Meetings where a council or board acted on it, as an AI read the transcript.',
-          right: <LocalActionsTracker topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={label} subject={subject} />,
+            ? `${meetingsWord(A.total)} where a council or board acted on it, ${fmt(A.totals.tabled_or_deferred)} of them put off, as an AI read the transcript.${city && stateName ? ` Local votes are counted by state, so this shows ${stateName}.` : ''}`
+            : `Meetings where a council or board acted on it, as an AI read the transcript.${city && stateName ? ` Local votes are counted by state, so this shows ${stateName}.` : ''}`,
+          right: <LocalActionsTracker topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} />,
         }
       }
       case 'companies':
@@ -650,7 +737,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             'companies',
             () => `The platforms named in ${stateName ? `${stateName}'s` : 'these'} meetings and decisions.`,
           ),
-          context: companies.data ? `${fmt(named.length)} ${named.length === 1 ? 'company' : 'companies'} named in the record, counted from it.` : 'Counted from the record.',
+          context: companies.data
+            ? `${fmt(named.length)} ${named.length === 1 ? 'company' : 'companies'} named in the record, counted from it.${city && stateName ? ` Platform counts are tracked by state, so this shows ${stateName}.` : ''}`
+            : `Counted from the record.${city && stateName ? ` Platform counts are tracked by state, so this shows ${stateName}.` : ''}`,
           right: companies.data ? (
             <ul className="topic-story-list">
               {named.map((c) => {
@@ -700,7 +789,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         const summary = saidSummary(def.slug, total, firstPage?.position_counts)
         const firstPassing = items.findIndex((m) => m.in_passing)
         return {
-          headline: loadingOr(meetings, 'meetings', () => `What was said about ${topicWord} ${stateName ? `in ${stateName}` : 'across America'}.`),
+          headline: loadingOr(meetings, 'meetings', () => `What was said about ${topicWord} ${whereHeading}.`),
           context: `${total ? `${meetingsWord(total)}, those where the public took a position or a speaker is named first. ` : ''}Passages are quoted from the transcript; a position is the meeting's, as an AI read it, never the speaker's.`,
           right: (
             <>
@@ -740,7 +829,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       case 'decided': {
         const d = decisions.data
         return {
-          headline: loadingOr(decisions, 'decisions', () => `What was decided on ${topicWord} ${stateName ? `in ${stateName}` : 'across America'}.`),
+          headline: loadingOr(decisions, 'decisions', () => `What was decided on ${topicWord} ${whereHeading}.`),
           context: d
             ? `${decisionsSummary(d.on_topic_total, d.in_passing_total, topicWord, 'it')} A decision counts as on ${topicWord} only when its wording names the policy, or the meeting's reading backs it; anything unsure is in passing.`
             : 'Decisions whose record mentions the topic, newest first.',
@@ -769,6 +858,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           ) : null,
         }
       }
+      case 'next-steps':
+        return {
+          headline: 'What you can do next',
+          context: 'Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.',
+          right: (
+            <NextStepsPanel topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+          ),
+        }
       case 'recap': {
         const parts = [
           captionQ.isSuccess ? meetingsWord(meetingCount) : null,
@@ -776,7 +873,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           def.companiesPath && companies.isSuccess ? `${fmt(named.length)} ${named.length === 1 ? 'company' : 'companies'} named` : null,
         ].filter((x): x is string => x != null)
         return {
-          headline: `That's the record on ${topicWord} ${stateName ? `in ${stateName}` : 'across America'}.`,
+          headline: `That's the record on ${topicWord} ${whereHeading}.`,
           context: parts.length ? `${parts.join(', ')}, from local meeting recordings and transcripts.` : COUNTED_LINE,
           right: (
             <ul className="topic-story-onward">
@@ -786,7 +883,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 </li>
               )}
               <li>
-                <Link to={`/browse-topics${scopeQ}`}>Browse every topic{stateName ? ` in ${stateName}` : ''} →</Link>
+                <Link to={`/browse-topics${scopeQ}`}>Browse every topic{city && stateName ? ` in ${city}, ${stateName}` : stateName ? ` in ${stateName}` : ''} →</Link>
               </li>
               <li>
                 <Link to={`/stories${scopeQ}`}>All data stories →</Link>
@@ -797,6 +894,19 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       }
     }
   }
+
+  // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the title sentence as
+  // plain text and the real basis line (the Overview always speaks with the title).
+  const activeId = screens[active]?.id
+  const cur = activeId ? screen(activeId) : null
+  const shareCopy = composeShareCopy({
+    ...screenShareParts({ overview: !activeId || activeId === 'overview', heading: cur?.headline, context: cur?.context }),
+    headline: titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join(''),
+    topic: topicWord,
+    placeLabel: sharePlaceLabel(stateName, city),
+    facts: [noMeetings ? null : basis],
+  })
+  useExactDocumentTitle(shareCopy.title)
 
   return (
     <div
@@ -820,6 +930,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
         close={<StoryClose to={homeHref} escape={!placeOpen} />}
         title={def.title}
+        shareTitle={shareCopy.title}
+        shareText={shareCopy.text}
         label={label}
         heading={
           <SentenceHeading
@@ -837,7 +949,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                     variant="blank"
                     display={placeDisplay}
                     stateCode={stateCode ?? undefined}
-                    city={null}
+                    city={city}
                     open={placeOpen}
                     onOpenChange={setPlaceOpen}
                     onApply={applyPlace}
@@ -864,7 +976,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
         stateCode={stateCode ?? undefined}
         stateName={stateName}
-        city={null}
+        city={city}
         current={screens[active]?.eyebrow ?? ''}
         progress={wide ? <ProgressPips count={n} active={active} labels={labels} onJump={goTo} /> : undefined}
         placeOpen={placeOpen}
@@ -875,8 +987,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         {screens[active] ? `${screens[active]!.eyebrow}, ${active + 1} of ${n}.` : ''}
       </p>
       <div className="stance-body">
-        {/* Keyed by which screens are in the story: the pinned layout moves screens into its own wrappers (see DataStory). */}
-        <div className="stance-acts" key={keepKey}>
+        {/* Wide screens: keyed by which screens are in the story, because the pinned layout moves screens into its own
+            wrappers. A phone keeps the list and removes a dropped screen (see DataStory, #1731). */}
+        <div className="stance-acts" key={actsKey(mode, keepKey)}>
           {screens.map((s, i) => {
             const v = screen(s.id)
             return (

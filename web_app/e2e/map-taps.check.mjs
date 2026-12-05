@@ -5,11 +5,16 @@
 //   Phones (Pixel 7, iPhone 13): no card ever; the hint "Tap a state to open its story" shows under the map; a tap on a
 //   state opens its story (the Overview narrows); on the county map a tap only lights that county.
 //   Desktop (1440x900): hovering a state outlines it and shows ONE card beside the map (never over it: the home page's
-//   text column, else under the legend), its recording an iframe
+//   text column, else the story screen's, at the lower left of its text column, #1768), its recording an iframe
 //   whose src has autoplay=1&mute=1; another state swaps it; leaving the map removes it; keyboard focus shows the card with
 //   no autoplay; Enter and a click open the state's story.
 //
-//   node e2e/map-taps.check.mjs [--base http://localhost:5173] [--shots <dir>] [--only box,dot,desktop]
+//   node e2e/map-taps.check.mjs [--base http://localhost:5173] [--shots <dir>] [--only box,dot,desktop,phone1690]
+//
+// #1690 (home page at 390x844): the `phone1690` group checks the map is in the first screen with the headline above it, the
+// paragraph of counts is under the map, and the small states sit behind a 44px toggle whose buttons open their story. Its items print with
+// "[#1690]" and are counted apart from the older checks, so a new failure can be told from #1722's.
+//   node e2e/map-taps.check.mjs --only phone1690
 //
 // Surfaces: a topic story's state box map (/stories/guns?state=AL), the home page map (/), and the Data Center story's
 // Overview dot map and its county map (/stories/data-centers). It reads the page and changes nothing. Exits 1 on any failure.
@@ -27,6 +32,14 @@ let failures = 0
 const ok = (cond, msg) => {
   console.log(`  ${cond ? 'ok  ' : 'FAIL'} ${msg}`)
   if (!cond) failures++
+}
+// #1690 items: counted and printed apart from the older checks above.
+let fail1690 = 0
+let count1690 = 0
+const ok1690 = (cond, msg) => {
+  count1690++
+  console.log(`  ${cond ? 'ok  ' : 'FAIL'} [#1690] ${msg}`)
+  if (!cond) fail1690++
 }
 const shot = async (page, name) => {
   if (shots) await page.screenshot({ path: `${shots}/${name.replace(/[^a-z0-9-]+/gi, '_')}.png` })
@@ -96,7 +109,8 @@ function mapState(page, sel, readoutSel) {
         litCount: lit.length,
         outline: !!svg?.querySelector('[data-active-outline]'),
         drillCue: svg?.querySelector('[data-hover-drill-cue]')?.textContent ?? null,
-        readout: scope.querySelector(readoutSel)?.textContent ?? '',
+        // The story page's readout sits outside the map's figure/stage since the national view lost its wrapper, so fall back to the document.
+        readout: (scope.querySelector(readoutSel) ?? document.querySelector(readoutSel))?.textContent ?? '',
         close: !!document.querySelector('.map-card-close'),
       }
     },
@@ -115,7 +129,12 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
   let r = await mapState(page, sel, 'p.mt-1')
   ok(r.readout.includes('Tap a state to open its story'), `the hint shows under the map ("${r.readout.slice(-40)}")`)
   await shot(page, `${label}-${path}-hint`)
-  for (const code of codes) {
+  for (const [n, code] of codes.entries()) {
+    // A tap narrows the story to that state's county map, which has no state boxes, so start each tap from the national page.
+    if (n > 0) {
+      await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
+      await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).catch(() => {})
+    }
     const pts = await statePoints(page, sel)
     if (!pts[code]) {
       ok(false, `${code} is on the map`)
@@ -209,6 +228,12 @@ async function dotMapPhone(ctx, label) {
 /** Desktop hover on any of the maps: bottom-left card with an autoplaying muted iframe, lit state, swap, leave. */
 async function hoverChecks(page, sel, readoutSel, a, b, name) {
   let pts = await statePoints(page, sel)
+  // Report an empty or short map as a FAIL with context, never crash on pts[a] (#1905).
+  const missing = [a, b].filter((c) => !pts[c])
+  if (missing.length) {
+    ok(false, `${name}: no hover points found for ${missing.join(', ')} (map has ${Object.keys(pts).length} states: ${Object.keys(pts).slice(0, 12).join(' ') || 'none'}; at ${here(page)})`)
+    return
+  }
   await page.mouse.move(pts[a].x, pts[a].y)
   await page.waitForTimeout(600)
   let r = await mapState(page, sel, readoutSel)
@@ -236,23 +261,69 @@ async function hoverChecks(page, sel, readoutSel, a, b, name) {
   ok(r.cards === 0 && r.iframes === 0 && !r.drillCue, 'leaving the map removes the card, its player and the drill-down pill')
 }
 
-async function desktop(ctx) {
+/** A story screen's state county map on desktop (#1707): town rings are buttons, labels hide on collision, a click narrows or lists places. */
+async function countyMapDesktop(ctx) {
   const page = await ctx.newPage()
   await page.goto(base + '/stories/guns?state=AL', { waitUntil: 'networkidle', timeout: 120_000 })
+  console.log('\nDesktop 1440x900 /stories/guns?state=AL (county map, #1707)')
+  const county = 'svg[data-map="county"]'
+  if (!(await page.waitForSelector(`${county}:visible .stance-map-place`, { timeout: 60_000 }).then(() => true, () => false))) {
+    const n = await page.locator('svg[data-map="county"]').count()
+    ok(false, `county map shows with town rings (county svgs: ${n}; at ${here(page)})`)
+    return page.close()
+  }
+  const rings = await page.evaluate(
+    ([county, visible]) => {
+      const svg = eval(visible)(county)
+      const els = [...svg.querySelectorAll('.stance-map-place')]
+      return {
+        n: els.length,
+        buttons: els.filter((e) => e.getAttribute('role') === 'button' && e.getAttribute('tabindex') === '0' && (e.getAttribute('aria-label') ?? '').length > 3).length,
+        circles: els.filter((e) => e.getAttribute('data-kind') === 'town').length,
+        squares: els.filter((e) => e.getAttribute('data-kind') === 'school-district').length,
+        labels: svg.querySelectorAll('.stance-map-labels text').length,
+        sample: els[0]?.getAttribute('aria-label') ?? '',
+      }
+    },
+    [county, VISIBLE],
+  )
+  ok(rings.n > 0 && rings.buttons === rings.n, `every place ring is a keyboard button named for the place (${rings.buttons} of ${rings.n}; "${rings.sample.slice(0, 60)}")`)
+  ok(rings.circles + rings.squares === rings.n, `towns are circles, school districts squares (${rings.circles} circles, ${rings.squares} squares)`)
+  ok(rings.labels > 0 && rings.labels <= rings.n, `labels hide where they would collide, never more than rings (${rings.labels} labels for ${rings.n} rings)`)
+  // Keyboard: focus the first ring, Enter narrows the story to that place through the URL.
+  const first = page.locator(`${county} .stance-map-place[role="button"]`).first()
+  await first.focus()
+  await page.waitForTimeout(400)
+  const name = ((await first.getAttribute('aria-label')) ?? '').split('.')[0]
+  ok(await first.evaluate((e) => e === document.activeElement), `a ring takes keyboard focus (${name})`)
+  await shot(page, 'desktop-guns-county-ring-focus')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1500)
+  ok(/[?&]city=/.test(page.url()), `Enter on a ring narrows the story to that place through the URL (${here(page)})`)
+  await page.close()
+}
+
+async function desktop(ctx) {
+  const page = await ctx.newPage()
+  // The state box map is the national view. With ?state=AL a story opens on that state's county map (the box map is
+  // gone), which is what #1905 hit: no TX or AZ to hover. So the box-map checks use /stories/guns; the county map has its own section.
+  await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-map-keys]'
   await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
-  console.log('\nDesktop 1440x900 /stories/guns?state=AL')
+  console.log('\nDesktop 1440x900 /stories/guns')
   await hoverChecks(page, sel, 'p.mt-1', 'TX', 'AZ', 'guns')
   // Keyboard: same card and highlight, but never autoplay from focus.
   await page.locator(sel).first().focus()
   await page.waitForTimeout(400)
   let r = await mapState(page, sel, 'p.mt-1')
-  ok(r.readout.startsWith('Alabama:') && r.lit[0] === 'AL', `keyboard focus starts on the page's state (${r.readout.slice(0, 30)})`)
+  // National view has no page state, so focus starts on the first state (useMapKeyboard `initial` falls back to keys[0]).
+  const firstState = r.lit[0]
+  ok(Boolean(firstState) && r.readout.length > 0, `keyboard focus starts on a state with its readout (${firstState}: ${r.readout.slice(0, 30)})`)
   ok(r.iframes === 0, `  no autoplay from keyboard focus (${r.playBtn ? 'still image with a play button' : 'no player'})`)
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(300)
   r = await mapState(page, sel, 'p.mt-1')
-  ok(!r.readout.startsWith('Alabama:') && r.iframes === 0, `ArrowRight moves on, still no autoplay (${r.readout.slice(0, 30)})`)
+  ok(r.lit[0] !== firstState && r.iframes === 0, `ArrowRight moves on, still no autoplay (${r.readout.slice(0, 30)})`)
   await shot(page, 'desktop-guns-keyboard')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
@@ -263,8 +334,18 @@ async function desktop(ctx) {
   await page.keyboard.press('Enter')
   await page.waitForTimeout(1500)
   ok(here(page).includes(`state=${target}`), `Enter opens ${target}'s story (${here(page)})`)
+  // Enter opened a state's county map, so go back to the national box map for the click check.
+  await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
+  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
   const pts = await statePoints(page, sel)
-  await page.mouse.click(pts.OR.x, pts.OR.y)
+  if (!pts.OR) ok(false, `no click point for OR (map has ${Object.keys(pts).length} states)`)
+  else {
+    // Approach and settle on the state like a real pointer (as the home check does) so the hover target is set before the click.
+    await page.mouse.move(pts.OR.x - 40, pts.OR.y, { steps: 4 })
+    await page.mouse.move(pts.OR.x, pts.OR.y, { steps: 4 })
+    await page.waitForTimeout(600)
+    await page.mouse.click(pts.OR.x, pts.OR.y)
+  }
   await page.waitForTimeout(1200)
   ok(here(page).includes('state=OR'), `a click on Oregon opens its story (${here(page)})`)
   await page.close()
@@ -356,6 +437,134 @@ async function desktop(ctx) {
   await dc.close()
 }
 
+
+/**
+ * #1690: the home page on a 390x844 phone (touch, mobile). The map follows the headline inside the first screen, the paragraph
+ * of counts sits under it, and every state too small to tap has a labelled button (>= 24x24, 44px tall) that opens its story
+ * the way a tap on a large state does. Hooks: `#home-story-dc`, `svg[data-national-grid]`, `.home-story-basis`,
+ * `[data-testid="small-state-row"] button[data-small-state]`.
+ */
+async function home1690() {
+  const VH = 844
+  const ctx = await browser.newContext({ viewport: { width: 390, height: VH }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+  const page = await ctx.newPage()
+  console.log('\n[#1690] Phone 390x844 / (map first, counts under it, small-state buttons)')
+  await page.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
+  const sel = 'svg[data-national-grid="ready"]'
+  const mapUp = await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).then(() => true, () => false)
+  ok1690(mapUp, 'the national map is drawn')
+  if (!mapUp) {
+    await ctx.close()
+    return
+  }
+  await page.waitForTimeout(1200)
+  const m = await page.evaluate((sel) => {
+    const box = (el) => {
+      if (!el) return null
+      const b = el.getBoundingClientRect()
+      return { top: b.top + window.scrollY, bottom: b.bottom + window.scrollY, width: b.width, height: b.height }
+    }
+    return {
+      scrollY: window.scrollY,
+      headline: box(document.querySelector('#home-story-dc')),
+      map: box(document.querySelector(sel)),
+      basis: box(document.querySelector('.home-story-card .home-story-basis')),
+      coverage: box(document.querySelector('.home-story-card [data-testid="coverage-line"]')),
+    }
+  }, sel)
+  ok1690(m.scrollY === 0, 'measured at the top of the page')
+  ok1690(m.headline && m.map && m.headline.bottom <= m.map.top + 1, `the headline is above the map (headline bottom ${Math.round(m.headline?.bottom)}, map top ${Math.round(m.map?.top)})`)
+  ok1690(m.map && m.map.top < VH, `the map's top edge is inside the first screen (top ${Math.round(m.map?.top)} of ${VH})`)
+  // The data center card has both lines; a missing one is a failure, not a skip.
+  ok1690(!!m.basis && m.basis.top >= m.map.bottom - 1, `the paragraph of counts is under the map (basis top ${Math.round(m.basis?.top)}, map bottom ${Math.round(m.map.bottom)})`)
+  ok1690(!!m.coverage && m.coverage.top >= m.map.bottom - 1, `the coverage line is under the map (top ${Math.round(m.coverage?.top)}, map bottom ${Math.round(m.map.bottom)})`)
+  await shot(page, 'phone-1690-first-screen')
+
+  // The sticky Start control has a solid backdrop the card's width: no card text shows beside or behind it.
+  const sticky = await page.evaluate(() => {
+    const el = document.querySelector('.home-story-card .home-story-actions')
+    const card = document.querySelector('.home-story-card')
+    if (!el || !card) return null
+    const b = el.getBoundingClientRect()
+    const c = card.getBoundingClientRect()
+    const cs = getComputedStyle(el)
+    const start = el.querySelector('a, button')?.getBoundingClientRect()
+    // Points inside the backdrop, to the right of the Start control and just above it.
+    const pts = []
+    for (const fx of [0.9, 0.97]) for (const y of [b.top + 4, b.top + b.height / 2, b.bottom - 4]) pts.push([b.left + b.width * fx, y])
+    const tops = pts.map(([x, y]) => {
+      const hit = document.elementsFromPoint(x, y)[0]
+      return { inside: !!hit && (hit === el || el.contains(hit)), tag: hit?.tagName, cls: String(hit?.className ?? '').slice(0, 40) }
+    })
+    const sticks = cs.position === 'sticky'
+    const startLink = el.querySelector('a.home-story-start')?.getAttribute('href') ?? null
+    return { top: b.top, startLink, left: b.left, right: b.right, cardLeft: c.left, cardRight: c.right, bg: cs.backgroundColor, sticks, tops, startRight: start?.right ?? 0 }
+  })
+  if (sticky) {
+    ok1690(sticky.sticks, 'the Start block is position: sticky')
+    ok1690(m.map.bottom <= sticky.top + 1, `the whole map is in the first screen, clear of the pinned Start block (map bottom ${Math.round(m.map.bottom)}, Start top ${Math.round(sticky.top)})`)
+    ok1690(Math.abs(sticky.left - sticky.cardLeft) <= 1 && Math.abs(sticky.right - sticky.cardRight) <= 1, `the Start backdrop spans the card's width (${Math.round(sticky.left)}-${Math.round(sticky.right)} of ${Math.round(sticky.cardLeft)}-${Math.round(sticky.cardRight)})`)
+    ok1690(sticky.bg !== 'rgba(0, 0, 0, 0)' && !/, 0\)$/.test(sticky.bg), `the Start backdrop is solid (${sticky.bg})`)
+    ok1690(sticky.tops.every((t) => t.inside), `nothing but the Start backdrop is on top beside the Start control (${sticky.tops.filter((t) => !t.inside).map((t) => `${t.tag}.${t.cls}`).join(', ') || 'ok'})`)
+  } else ok1690(false, 'the Start actions block is on the page')
+
+  // Small states: a closed disclosure under the map; a tap opens it; every state drawn under 24px has a real button.
+  const toggle = page.locator('[data-testid="small-state-toggle"]')
+  ok1690((await toggle.count()) === 1, 'the "States that are small on this map" toggle exists')
+  const row = page.locator('[data-testid="small-state-row"] button[data-small-state]')
+  ok1690((await toggle.getAttribute('aria-expanded')) === 'false', 'the toggle starts closed (aria-expanded false)')
+  ok1690(!(await page.locator('[data-testid="small-state-row"]').isVisible()), 'the list of small states is not shown while closed')
+  await toggle.scrollIntoViewIfNeeded()
+  await page.waitForTimeout(400)
+  const tb = await toggle.boundingBox()
+  ok1690(!!tb && tb.height >= 44, `the toggle is at least 44px tall (${Math.round(tb?.height)}px)`)
+  await page.touchscreen.tap(tb.x + tb.width / 2, tb.y + tb.height / 2)
+  await page.waitForTimeout(400)
+  ok1690((await toggle.getAttribute('aria-expanded')) === 'true', 'a tap on the toggle opens it (aria-expanded true)')
+  const n = await row.count()
+  ok1690(n > 0, `the open list has buttons (${n})`)
+  const tiny = await page.evaluate((sel) => {
+    const per = {}
+    for (const el of document.querySelector(sel).querySelectorAll('rect[data-state]')) {
+      const b = el.getBoundingClientRect()
+      if (b.width < 0.5) continue
+      const c = (per[el.getAttribute('data-state')] ??= { l: 1e9, t: 1e9, r: -1e9, b: -1e9 })
+      c.l = Math.min(c.l, b.left); c.t = Math.min(c.t, b.top); c.r = Math.max(c.r, b.right); c.b = Math.max(c.b, b.bottom)
+    }
+    // 24px, the rule's own number. The boxes inside an outline cover a little less than the outline the app measures, so
+    // this list can be a little longer than the app's; a state listed here with no button is worth a look either way.
+    return Object.entries(per).filter(([, c]) => c.r - c.l < 24 || c.b - c.t < 24).map(([k]) => k)
+  }, sel)
+  const codes = await row.evaluateAll((els) => els.map((e) => e.getAttribute('data-small-state')))
+  ok1690(tiny.length > 0, `at 390 wide at least one state is drawn under 24px (${tiny.length}: ${tiny.join(' ')})`)
+  ok1690(tiny.every((c) => codes.includes(c)), `every state drawn under 24px has a button (under 24px: ${tiny.join(' ') || 'none'}; buttons: ${codes.join(' ')})`)
+  for (const code of codes) {
+    const b = await row.nth(codes.indexOf(code)).boundingBox()
+    ok1690(!!b && b.width >= 24 && b.height >= 24, `${code}: the button is at least 24x24 (${Math.round(b?.width)}x${Math.round(b?.height)})`)
+    ok1690(!!b && b.height >= 44, `${code}: the button is at least 44px tall`)
+  }
+  const isButton = await row.evaluateAll((els) => els.every((e) => e.tagName === 'BUTTON'))
+  ok1690(isButton, 'the small-state controls are real <button>s')
+
+  // A tap on a small state's button opens its story, as a tap on a large state does. The story's path is the one the card's
+  // own Start link goes to, so this still tests the tap if the home page's first story changes.
+  const startPath = sticky?.startLink ? new URL(sticky.startLink, base).pathname : null
+  ok1690(!!startPath, `the card's Start link has a path (${startPath})`)
+  const code = codes.includes('RI') ? 'RI' : codes[0]
+  if (code && startPath) {
+    const btn = page.locator(`[data-testid="small-state-row"] button[data-small-state="${code}"]`)
+    await btn.scrollIntoViewIfNeeded()
+    await page.waitForTimeout(400)
+    const b = await btn.boundingBox()
+    await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2)
+    const at = (u) => new URL(u.toString())
+    await page.waitForURL((u) => at(u).pathname === startPath && at(u).searchParams.get('state') === code, { timeout: 8000 }).catch(() => {})
+    const u = new URL(page.url())
+    ok1690(u.pathname === startPath && u.searchParams.get('state') === code, `tap the ${code} button opens its story (${here(page)}, expected ${startPath}?state=${code})`)
+  }
+  await ctx.close()
+}
+
 for (const [label, desc] of [
   ['Pixel 7', devices['Pixel 7']],
   ['iPhone 13', devices['iPhone 13']],
@@ -363,19 +572,20 @@ for (const [label, desc] of [
   // Both on chromium; the descriptors give the viewport, touch and the no-hover / coarse-pointer media.
   const { defaultBrowserType: _engine, ...opts } = desc
   const ctx = await browser.newContext(opts)
-  if (run('box')) await boxMapPhone(ctx, label, '/stories/guns?state=AL', (c) => `/stories/guns?state=${c}`, ['TX', 'OR'])
+  if (run('box')) await boxMapPhone(ctx, label, '/stories/guns', (c) => `/stories/guns?state=${c}`, ['TX', 'OR'])
   if (run('box')) await boxMapPhone(ctx, label, '/', (c) => `/stories/data-centers?state=${c}`, ['TX'])
   if (run('dot')) await dotMapPhone(ctx, label)
   await ctx.close()
 }
+if (run('phone1690')) await home1690()
 if (run('desktop')) {
   const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await desktop(desk)
+  await countyMapDesktop(desk)
   await desk.close()
 }
 await browser.close()
-if (failures) {
-  console.error(`\n${failures} check(s) failed.`)
-  process.exit(1)
-}
+if (count1690) console.log(`\n[#1690] ${count1690 - fail1690} of ${count1690} items passed${fail1690 ? `, ${fail1690} FAILED` : ''}.`)
+if (failures) console.error(`\n${failures} older check(s) failed (see #1722 for the known ones).`)
+if (failures || fail1690) process.exit(1)
 console.log('\nPhones drill on a tap with no card; desktop hover shows the card beside the map playing the recording.')

@@ -58,17 +58,16 @@ def _reject_placeholder_dsn(label: str, url: str) -> None:
         pass
 
 
-def _resolve_database_url() -> str:
-    """Single Neon / Postgres URL (bronze schema tables live here)."""
+def _resolve_database_url(target: str = "dev") -> str:
+    """Single Neon / Postgres URL (bronze schema tables live here).
+
+    Defaults to dev (``OPEN_NAVIGATOR_DATABASE_URL`` / ``NEON_DATABASE_URL_DEV``)
+    via ``core_lib.db.resolve_target_database_url``; never falls back to prod.
+    """
+    from core_lib.db import resolve_target_database_url
+
     load_dotenv()
-    url = (
-        (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL") or "").strip()
-        or (os.getenv("DATABASE_URL") or "").strip()
-        or (os.getenv("BRONZE_DATABASE_URL") or "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+    url = resolve_target_database_url(target)  # type: ignore[arg-type]
     _reject_placeholder_dsn("Database URL", url)
     return url
 
@@ -439,16 +438,29 @@ class ChannelLoaderBronze:
 
 
 def main():
+    from core_lib.db import dsn_host
+
     parser = argparse.ArgumentParser(description='Load YouTube channels to bronze database')
     parser.add_argument('--states', type=str, help='Comma-separated state codes (e.g., AL,MA,WI)')
     parser.add_argument('--validate', action='store_true', help='Validate against WikiData')
     parser.add_argument('--auto-flag', action='store_true', help='Auto-flag junk channels')
-    
+    parser.add_argument(
+        '--target',
+        choices=('dev', 'prod'),
+        default='dev',
+        help='Database target: dev (default) or prod (explicit opt-in)',
+    )
+
     args = parser.parse_args()
-    
+
     states_filter = args.states.split(',') if args.states else None
 
-    url = _resolve_database_url()
+    try:
+        url = _resolve_database_url(target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        sys.exit(2)
+    logger.info("Target database ({}): {}", args.target, dsn_host(url))
     loader = ChannelLoaderBronze(url)
     
     try:

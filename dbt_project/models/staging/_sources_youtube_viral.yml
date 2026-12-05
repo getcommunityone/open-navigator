@@ -1,0 +1,41 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_youtube_video_stats_snapshot
+        description: >
+          Daily snapshots of YouTube video statistics (view_count, like_count,
+          comment_count) collected by scrapers.youtube.viral_signals (#1887).
+        columns:
+          - name: video_id
+            description: YouTube video ID.
+          - name: snapshot_date
+            description: UTC date of the snapshot.
+          - name: view_count
+            description: Total video views at snapshot time.
+          - name: like_count
+            description: Total video likes at snapshot time.
+          - name: comment_count
+            description: Total comment count at snapshot time.
+          - name: captured_at
+            description: UTC timestamp of capture.
+      - name: bronze_youtube_comment_timestamp
+        description: >
+          Privacy-safe aggregated YouTube comment timestamp mentions (#1887).
+          Stores ONLY (video_id, timestamp_seconds, timestamp_label, mention_count);
+          commenter names, channel IDs, and comment text are never stored.
+        columns:
+          - name: video_id
+            description: YouTube video ID.
+          - name: timestamp_seconds
+            description: Referenced video offset in seconds.
+          - name: timestamp_label
+            description: Formatted H:MM:SS or M:SS label.
+          - name: mention_count
+            description: Number of top comments mentioning this timestamp.
+          - name: snapshot_date
+            description: UTC date of the comment scan.
+          - name: captured_at
+            description: UTC timestamp of capture.

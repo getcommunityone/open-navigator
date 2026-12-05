@@ -126,7 +126,7 @@ export function useMapKeyboard<K>({ keys, active, setActive, initial, describe, 
     onBlur: (e: FocusEvent<HTMLElement>) => {
       const to = e.relatedTarget as Element | null
       // The hover card may sit outside the stage (the home page's text column, #1277): moving into it is not leaving.
-      if (!e.currentTarget.contains(to) && !to?.closest?.('.map-hover-card')) {
+      if (!e.currentTarget.contains(to) && !to?.closest?.('.map-hover-card, .map-hover-wrap')) {
         setKeyed(false)
         setActive(null)
       }
