@@ -287,7 +287,7 @@ class SearchResult:
 # Result types whose title/description quote meeting text (transcript snippets, AI summaries, decision statements,
 # agenda/minutes): names in them are shortened to "First L." (#1468). People, places, organizations, bills and grants
 # are not meeting text.
-_MEETING_TEXT_TYPES = frozenset({"meeting", "document", "meeting_document", "decision", "topic"})
+_MEETING_TEXT_TYPES = frozenset({"meeting", "document", "meeting_document", "decision", "topic", "news"})
 
 
 def convert_pg_result(pg_result: search_postgres.SearchResult) -> 'SearchResult':
@@ -300,7 +300,7 @@ def convert_pg_result(pg_result: search_postgres.SearchResult) -> 'SearchResult'
         school = is_school_board(juris, meta.get("jurisdiction_type"), pg_result.title, pg_result.subtitle)
         place = (meta.get("state_code"), juris, school)
         description = redact_text(description, *place)
-        if pg_result.result_type in ("decision", "topic"):
+        if pg_result.result_type in ("decision", "topic", "news"):
             title = redact_text(title, *place)
     return SearchResult(
         result_type=pg_result.result_type,
@@ -1857,6 +1857,26 @@ async def count_grant_opportunities(query: Optional[str] = None) -> int:
             return 0
 
 
+async def count_news(query: Optional[str] = None, state: Optional[str] = None, city: Optional[str] = None) -> int:
+    """Count news stories in scope after the serving-time name gate (the same rows search_news_pg lists). Cached 1h."""
+    cache_key = f"count_news_{query}_{state}_{city}"
+    now = datetime.now()
+    cached_time = _count_cache_ttl.get(cache_key)
+    if cache_key in _count_cache and cached_time and (now - cached_time).total_seconds() < 3600:
+        return _count_cache[cache_key]
+    with tracer.start_as_current_span("search.count_news") as span:
+        try:
+            count = len(await search_postgres.news_matches(query, state, city))
+            span.set_attribute("search.count", count)
+            _count_cache[cache_key] = count
+            _count_cache_ttl[cache_key] = now
+            return count
+        except Exception as e:
+            logger.error(f"News count error: {e}")
+            span.record_exception(e)
+            return 0
+
+
 # NOTE: organizations search moved to search_postgres.search_organizations_pg
 # (mdm_organization JOIN mdm_organization_nonprofit). The old DuckDB/parquet
 # search_organizations() reading nonprofits_organizations.parquet was removed
@@ -1918,7 +1938,7 @@ async def _traced_subsearch(
 @router.get("/search/", include_in_schema=False)
 async def unified_search(
     q: Optional[str] = Query(None, description="Search query (optional - browse by filters if omitted)"),
-    types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
+    types: Optional[str] = Query(None, description="Comma-separated result types: leaders,persons,meetings,organizations,causes,jurisdictions,bills,topics,decisions,questions,documents,meeting_documents,grants,grant_opportunities,news. Legacy aliases accepted: 'contacts'/'officials' -> 'leaders', 'people'/'person' -> 'persons'"),
     state: Optional[str] = Query(None, description="Filter by state (2-letter code)"),
     city: Optional[str] = Query(None, description="Filter by city name"),
     jurisdiction_id: Optional[str] = Query(None, description="Filter by exact jurisdiction_id (city, county, or state) — scopes orgs/persons/grants through the MDM jurisdiction bridges"),
@@ -1991,7 +2011,7 @@ async def unified_search(
                 if t.strip()
             ]
         else:
-            requested_types = ['leaders', 'persons', 'meetings', 'organizations', 'causes', 'jurisdictions', 'bills', 'topics', 'decisions', 'questions', 'documents', 'meeting_documents', 'grants', 'grant_opportunities']
+            requested_types = ['leaders', 'persons', 'meetings', 'organizations', 'causes', 'jurisdictions', 'bills', 'topics', 'decisions', 'questions', 'documents', 'meeting_documents', 'grants', 'grant_opportunities', 'news']
 
         # Scope cut: drop the non-government "persons" category (mdm_person) unless
         # explicitly re-enabled. Stripping it here (rather than per-task) means
@@ -2132,6 +2152,10 @@ async def unified_search(
             # open-first then soonest deadline. Graceful no-op if the mart is unbuilt.
             search_tasks.append(('grant_opportunities', search_postgres.search_grant_opportunities_pg(q, state, city=city, jurisdiction_id=jurisdiction_id, limit=search_limit, offset=search_offset)))
 
+        if 'news' in requested_types:
+            # News stories (public.news_story, name-gated; #1941). Title FTS with a <mark> headline; state/city scoped.
+            search_tasks.append(('news', search_postgres.search_news_pg(q, state, city=city, limit=search_limit, offset=search_offset)))
+
         if 'topics' in requested_types:
             search_tasks.append(('topics', search_postgres.search_topics_pg(q, state, ntee_code, city=city, limit=search_limit, offset=search_offset, topic_tsquery=topic_tsquery)))
 
@@ -2232,6 +2256,7 @@ async def unified_search(
             'meeting_documents': [r.to_dict() for r in paginated_results if r.result_type == 'meeting_document'],
             'grants': [r.to_dict() for r in paginated_results if r.result_type == 'grant'],
             'grant_opportunities': [r.to_dict() for r in paginated_results if r.result_type == 'grant_opportunity'],
+            'news': [r.to_dict() for r in paginated_results if r.result_type == 'news'],
         }
 
         logger.info(f"📦 Grouped results - leaders:{len(grouped_results['leaders'])}, persons:{len(grouped_results['persons'])}, meetings:{len(grouped_results['meetings'])}, organizations:{len(grouped_results['organizations'])}, bills:{len(grouped_results['bills'])}, topics:{len(grouped_results['topics'])}, decisions:{len(grouped_results['decisions'])}, causes:{len(grouped_results['causes'])}, jurisdictions:{len(grouped_results['jurisdictions'])}, grants:{len(grouped_results['grants'])}, grant_opportunities:{len(grouped_results['grant_opportunities'])}")
@@ -2253,6 +2278,7 @@ async def unified_search(
             'meeting_documents': len([r for r in all_results if r.result_type == 'meeting_document']),
             'grants': len([r for r in all_results if r.result_type == 'grant']),
             'grant_opportunities': len([r for r in all_results if r.result_type == 'grant_opportunity']),
+            'news': len([r for r in all_results if r.result_type == 'news']),
         }
         
         # Calculate total results.
@@ -2377,6 +2403,10 @@ async def unified_search(
         # Grant opportunities: small national feed (~1.9k) — cheap honest count.
         if 'grant_opportunities' in requested_types:
             count_tasks.append(('grant_opportunities', count_grant_opportunities(query=q)))
+
+        # News stories: ~135 name-gated rows; the count runs the same gated query so it matches the list.
+        if 'news' in requested_types:
+            count_tasks.append(('news', count_news(query=q, state=state, city=city)))
 
         # Grants: public.grant is ~6.7M rows with NO full-text index, so an
         # UNSCOPED count is a ~10s seq-scan (over the sub-search timeout). Only run
