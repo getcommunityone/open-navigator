@@ -207,6 +207,61 @@ unit_tests:
                  'Minneapolis'::text,
                  'MN'::text,
                  'Minnesota'::text
+          union all
+          select 'v-biennial-yr1'::text,
+                 'In December of 2025, Senate Bill 293 passed.'::text,
+                 to_tsvector('english', 'In December of 2025, Senate Bill 293 passed.'),
+                 44::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-biennial-yr1'::text,
+                 '2026-04-08'::date,
+                 'Columbus'::text,
+                 'OH'::text,
+                 'Ohio'::text
+          union all
+          select 'v-nd-2digit'::text,
+                 'In 2025 the assembly passed House Bill 101.'::text,
+                 to_tsvector('english', 'In 2025 the assembly passed House Bill 101.'),
+                 43::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-nd-2digit'::text,
+                 '2026-02-10'::date,
+                 'Fargo'::text,
+                 'ND'::text,
+                 'North Dakota'::text
+          union all
+          select 'v-fy-range'::text,
+                 'For the FY 2024-2025 budget we discussed House Bill 445.'::text,
+                 to_tsvector('english', 'For the FY 2024-2025 budget we discussed House Bill 445.'),
+                 56::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-fy-range'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-future-shadow'::text,
+                 'In 2025 the 2030 goal under House Bill 445 passed.'::text,
+                 to_tsvector('english', 'In 2025 the 2030 goal under House Bill 445 passed.'),
+                 50::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-future-shadow'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-prefix-bound'::text,
+                 'In 2025 HB 4450 passed. Today we review HB 445.'::text,
+                 to_tsvector('english', 'In 2025 HB 4450 passed. Today we review HB 445.'),
+                 47::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-prefix-bound'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
       - input: ref('event_decision')
         format: sql
         rows: |
@@ -243,6 +298,16 @@ unit_tests:
                  'Biennial session bill'::text, 'MN'::text,
                  2025::integer, '2026-02-01'::date,
                  '2025-2026 Regular Session'::text
+          union all
+          select 'bill-oh-2526'::text, 'SB 293'::text,
+                 'Ohio biennial bill'::text, 'OH'::text,
+                 2026::integer, '2026-01-15'::date,
+                 '136th Legislature (2025-2026)'::text
+          union all
+          select 'bill-nd-2526'::text, 'HB 101'::text,
+                 'ND two-digit span bill'::text, 'ND'::text,
+                 2026::integer, '2026-01-10'::date,
+                 '69th Legislative Assembly (2025-26)'::text
     expect:
       rows:
         - {meeting_key: v-auburn, bill_uid: bill-2025, identifier: 'HB 445', bill_title: 'Hemp retail bill'}
@@ -252,3 +317,8 @@ unit_tests:
         - {meeting_key: v-thisyr, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
         - {meeting_key: v-billnum, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
         - {meeting_key: v-biennial, bill_uid: bill-mn-2526, identifier: 'HF 12', bill_title: 'Biennial session bill'}
+        - {meeting_key: v-biennial-yr1, bill_uid: bill-oh-2526, identifier: 'SB 293', bill_title: 'Ohio biennial bill'}
+        - {meeting_key: v-nd-2digit, bill_uid: bill-nd-2526, identifier: 'HB 101', bill_title: 'ND two-digit span bill'}
+        - {meeting_key: v-fy-range, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
+        - {meeting_key: v-future-shadow, bill_uid: bill-2025, identifier: 'HB 445', bill_title: 'Hemp retail bill'}
+        - {meeting_key: v-prefix-bound, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}

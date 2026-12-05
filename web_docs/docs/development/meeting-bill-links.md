@@ -102,10 +102,10 @@ Spot check by eye, Alabama, 2026 meetings:
 - Clay (15 April) on SB 197, statewide food truck health and fire inspections, said in a fire service update: right bill.
 - Auburn (20 May) on HB 445: fixed by [#1598](https://github.com/getcommunityone/open-navigator/issues/1598). The
   speaker says "in 2025, the Alabama legislature passed House Bill 445, which authorized the ABC board" (hemp retail).
-  The cited-year rule picks the 2025 regular session's HB 445 (`29a76a8811b4db7ab...`, cannabinoids/hemp) instead of the
-  2026 session's HB 445 (income tax). Across the 14,248 links in the local warehouse on 5 Dec 2026, 1,049 carried a
-  cited year: 536 stayed on the same bill, 301 switched to the cited session's bill, and 212 were dropped because that
-  session's bill was absent from `bills`.
+  The cited-year rule picks the 2025 regular session's HB 445 (`29a76a8811b4db7abc109a47de8e96a2`, cannabinoids/hemp)
+  instead of the 2026 session's HB 445 (income tax). Across the 14,248 links in the local warehouse on 5 Dec 2026,
+  1,059 carried a cited year: 569 stayed on the same bill, 351 switched to the cited session's bill, and 139 were
+  dropped because that session's bill was absent from `bills` (490 existing links changed).
 
 **Neon:** `meeting_bill_link` (~14 MB) is on the Neon allow-list (`CIVIC_SERVING`), so the meeting and decision pages
 show the bills in production. The raw `bills` table is not mirrored (`NON_SERVING`, ~0.6 GB), so the bill page itself
@@ -116,6 +116,8 @@ does not open on Neon yet ([#1599](https://github.com/getcommunityone/open-navig
 - When a speaker discusses an older bill **without** naming a year within a few words of the bill number (for example
   naming the year in an earlier sentence), the meeting-year fallback can still pick the current session's bill. The
   excerpt shows the speaker's words, so a reader can tell.
+- Only the first mention of a given `(kind, number)` in a record is inspected for a cited year; if a speaker names a
+  bill without a year first and adds the year on a later mention, the meeting-year fallback applies.
 - `analysis` links (`event_policy_bill`) carry only the bill number and title without transcript context, so they rely
   on the meeting-year rule.
 - The build reads every transcript that mentions a bill form; it took about 17 minutes on the local warehouse.
