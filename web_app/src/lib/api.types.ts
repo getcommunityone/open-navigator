@@ -201,6 +201,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batch-jobs/discover-misses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Discover Misses Route
+         * @description Jurisdictions still missing a YouTube channel: the rows behind the Discover failed badge (#1592).
+         *
+         *     With no ``entity``, ``status`` or ``q``, ``total`` equals that badge for the same cohort and state.
+         */
+        get: operations["discover_misses_route_api_batch_jobs_discover_misses_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/failed-videos": {
         parameters: {
             query?: never;
@@ -2618,7 +2640,7 @@ export interface components {
             lean_totals?: components["schemas"]["LeanTotals"] | null;
             quotes?: components["schemas"]["PositionQuotes"];
             scope: components["schemas"]["JobClaimScope"];
-            /** @description The same totals narrowed to the scope (#1134): the state, or the city as a case-insensitive substring of the meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null when data_center_meeting_lean (or a column) isn't in this database. */
+            /** @description The same totals narrowed to the scope (#1134): the state, or the city matched by its whole name (#946), not a substring of the meeting's jurisdiction name, like the speaker totals. Equal to lean_totals nationally; null when data_center_meeting_lean (or a column) isn't in this database. */
             scope_lean_totals?: components["schemas"]["LeanTotals"] | null;
             /**
              * Speaker Source
@@ -3029,6 +3051,98 @@ export interface components {
              */
             total?: number | null;
         };
+        /** DiscoverMissRow */
+        DiscoverMissRow: {
+            /**
+             * Candidate Count
+             * @default 0
+             */
+            candidate_count: number;
+            /**
+             * Checks Count
+             * @default 0
+             */
+            checks_count: number;
+            /**
+             * Discovered At
+             * @default
+             */
+            discovered_at: string;
+            /**
+             * Entity
+             * @default
+             */
+            entity: string;
+            /**
+             * Geoid
+             * @default
+             */
+            geoid: string;
+            /**
+             * Jurisdiction Id
+             * @default
+             */
+            jurisdiction_id: string;
+            /**
+             * Last Checked At
+             * @default
+             */
+            last_checked_at: string;
+            /**
+             * Last Error
+             * @default
+             */
+            last_error: string;
+            /**
+             * Name
+             * @default
+             */
+            name: string;
+            /**
+             * State Code
+             * @default
+             */
+            state_code: string;
+            /**
+             * Status
+             * @default
+             */
+            status: string;
+            /**
+             * Website Url
+             * @default
+             */
+            website_url: string;
+        };
+        /** DiscoverMissesResponse */
+        DiscoverMissesResponse: {
+            /** Cohort */
+            cohort: string;
+            /** Entity Counts */
+            entity_counts?: {
+                [key: string]: number;
+            };
+            /** Rows */
+            rows?: components["schemas"]["DiscoverMissRow"][];
+            /**
+             * State
+             * @default
+             */
+            state: string;
+            /** Status Counts */
+            status_counts?: {
+                [key: string]: number;
+            };
+            /** Status Labels */
+            status_labels?: {
+                [key: string]: string;
+            };
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** EditIn */
         EditIn: {
             /**
@@ -3434,6 +3548,11 @@ export interface components {
              * @description Exact jurisdiction_id filter.
              */
             jurisdiction_id?: string | null;
+            /**
+             * Jurisdiction Type
+             * @description What a city filter resolved to (#946): county when the name ends in County or Parish, else city. The filter matches that one place by its whole name, never a longer name containing it.
+             */
+            jurisdiction_type?: ("city" | "county") | null;
             /**
              * Level
              * @enum {string}
@@ -5240,6 +5359,51 @@ export interface operations {
             };
         };
     };
+    discover_misses_route_api_batch_jobs_discover_misses_get: {
+        parameters: {
+            query?: {
+                /** @description all | priority | data_centers */
+                cohort?: string | null;
+                /** @description 2-letter state code; omit for the whole cohort */
+                state?: string | null;
+                /** @description counties or municipalities */
+                entity?: string | null;
+                /** @description never_searched, candidates_unaccepted, site_error or searched_no_match */
+                status?: string | null;
+                /** @description Text search over name, id, geoid and website */
+                q?: string | null;
+                /** @description state_code, name, entity, status, last_checked_at, candidate_count or checks_count */
+                sort?: string;
+                dir?: string;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DiscoverMissesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_failed_videos_api_batch_jobs_failed_videos_get: {
         parameters: {
             query?: {
@@ -5708,7 +5872,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 /** @description upcoming (today or later), past, or all. */
                 when?: "upcoming" | "past" | "all";
@@ -5782,7 +5946,7 @@ export interface operations {
                 year?: number;
                 /** @description 2-letter code or full state name. */
                 state?: string | null;
-                /** @description City / jurisdiction name (substring). */
+                /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
                 jurisdiction_id?: string | null;
             };
@@ -5819,7 +5983,7 @@ export interface operations {
                 year?: number;
                 /** @description 2-letter code or full state name. */
                 state?: string | null;
-                /** @description City / jurisdiction name (substring). */
+                /** @description City or county, matched by its whole name (#946). */
                 city?: string | null;
                 /** @description Only comments that mention AI (the 'Mention AI' tile). */
                 ai?: boolean;
@@ -5859,7 +6023,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the city or government name. */
+                /** @description City; the place by its whole name (city or government), not a longer name containing it. */
                 city?: string | null;
                 /** @description Only events about this data_center_project. */
                 project_id?: string | null;
@@ -5896,7 +6060,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
             };
             header?: never;
@@ -5930,7 +6094,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 /** @description Decisions to list, newest first. */
                 limit?: number;
@@ -5966,7 +6130,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 limit?: number;
                 offset?: number;
@@ -6002,7 +6166,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 /** @description Which meetings to list. */
                 when?: "upcoming" | "past" | "all";
@@ -6040,7 +6204,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full state name is normalized to one). */
                 state?: string | null;
-                /** @description City name; case-insensitive substring of city or jurisdiction_name. */
+                /** @description City name; the place by its whole name (city or jurisdiction_name), not a longer name containing it. */
                 city?: string | null;
                 /** @description Exact jurisdiction_id. */
                 jurisdiction_id?: string | null;
@@ -6078,7 +6242,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 /** @description Only passages linked to this data_center_site_id. */
                 site_id?: string | null;
@@ -6119,7 +6283,7 @@ export interface operations {
             query?: {
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 /** @description Quotes per side. */
                 limit?: number;
@@ -6269,7 +6433,7 @@ export interface operations {
                 side: "for" | "against" | "question";
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 limit?: number;
                 offset?: number;
@@ -6307,7 +6471,7 @@ export interface operations {
                 side: "for" | "against";
                 /** @description 2-letter state code (a full name is normalized). */
                 state?: string | null;
-                /** @description City; case-insensitive substring of the jurisdiction name. */
+                /** @description City; the place by its whole name, not a longer name containing it (Jefferson is not Jefferson County). */
                 city?: string | null;
                 limit?: number;
                 offset?: number;

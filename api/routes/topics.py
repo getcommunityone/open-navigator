@@ -33,6 +33,7 @@ from pydantic import BaseModel, Field
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware, fetchrow_tier_aware
 from api.routes.decision_people import DecisionPeople
 from api.routes.search_postgres import get_db_pool
+from api.topic_registry import resolve_slug, topic_status
 from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
@@ -52,6 +53,10 @@ class TopicSummary(BaseModel):
     # Meetings (transcripts) whose text matched the topic, in the requested scope:
     # national / state / city (state+city → place grain). None = no count row.
     meeting_count: Optional[int] = None
+    # One topic system (#1851): 'active' | 'merged' | 'retired'. The default listing carries only active topics;
+    # include_inactive=true adds merged and retired themes, with merged_into = the curated slug a merged theme maps to.
+    status: Literal["active", "merged", "retired"] = "active"
+    merged_into: Optional[str] = None
 
 
 # Sorted by transcript occurrences (most-discussed first) so the browse flyout's
@@ -137,9 +142,16 @@ async def list_topics(
         None,
         description="Optional city / jurisdiction name; with state, meeting_count is city grain (#590).",
     ),
+    include_inactive: bool = Query(
+        False,
+        description="Also list merged and retired CivicSearch themes (default: only active topics, for pills and browse).",
+    ),
 ) -> List[TopicSummary]:
     """Civic topics (most-discussed first), optionally narrowed by name, state,
-    and/or city (city grain uses browse_entity_place_transcript_count)."""
+    and/or city (city grain uses browse_entity_place_transcript_count).
+
+    Merged and retired CivicSearch themes are omitted (#1851) so pills and browse show one topic system; each
+    returned topic carries ``status`` and ``merged_into``. Search is unchanged."""
     with tracer.start_as_current_span("topics-list") as span:
         span.set_attribute("topics.q", (q or "").strip())
         like = f"%{q.strip()}%" if q and q.strip() else None
@@ -165,6 +177,8 @@ async def list_topics(
             # "Couldn't load topics" instead of a blank row and a dead dropdown.
             raise HTTPException(status_code=503, detail="Topics are unavailable right now.") from exc
 
+        if not include_inactive:
+            rows = [r for r in rows if topic_status(r["topic_id"]).status == "active"]
         span.set_attribute("topics.count", len(rows))
         return [
             TopicSummary(
@@ -175,9 +189,59 @@ async def list_topics(
                 transcript_occurrences=r["transcript_occurrences"] or 0,
                 source=r["source"] or "civicsearch",
                 meeting_count=r["meeting_count"],
+                status=topic_status(r["topic_id"]).status,
+                merged_into=topic_status(r["topic_id"]).merged_into,
             )
             for r in rows
         ]
+
+
+class TopicDetail(BaseModel):
+    """Identity and status of one topic. Carries no counts: a retired or merged theme has nothing to count."""
+
+    topic_id: Optional[int] = None
+    name: Optional[str] = None
+    query_id: Optional[str] = None
+    source: Optional[str] = None
+    status: Literal["active", "merged", "retired"]
+    # merged: the curated slug to redirect to (keep ?state=&city=); null otherwise.
+    merged_into: Optional[str] = None
+
+
+_DETAIL_SQL = """
+    SELECT t.topic_id, t.name, t.query_id, to_jsonb(t) ->> 'source' AS source
+    FROM civicsearch_topic t
+    WHERE t.query_id = $1::text OR t.topic_id::text = $1::text
+    LIMIT 1
+"""
+
+
+@router.get("/{topic_ref}/status", response_model=TopicDetail)
+async def topic_status_detail(topic_ref: str = Path(..., description="Topic id or slug (query_id).")) -> TopicDetail:
+    """One topic's identity and status (#1851): GET /api/topics/{ref}/status. Always 200 for a known topic.
+
+    Merged CivicSearch theme (by id or slug): returns ``status='merged'`` and ``merged_into`` (the curated slug);
+    the frontend redirects to that topic and keeps ``?state=&city=``. The data routes are not remapped.
+    Retired theme: ``status='retired'``, no counts; the page shows a plain "retired" message with a link to search.
+    Active/curated topic: its row from civicsearch_topic. Unknown ref: 404.
+    """
+    slug, st = resolve_slug(topic_ref)
+    if st.status != "active":
+        tid = int(topic_ref) if topic_ref.lstrip("-").isdigit() else None
+        return TopicDetail(topic_id=tid, query_id=slug, status=st.status, merged_into=st.merged_into, source="civicsearch")
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            row = await conn.fetchrow(_DETAIL_SQL, topic_ref.strip())
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("topic detail failed")
+        raise HTTPException(status_code=503, detail="Topics are unavailable right now.") from exc
+    if row is None:
+        raise HTTPException(status_code=404, detail="Unknown topic.")
+    return TopicDetail(
+        topic_id=row["topic_id"], name=row["name"], query_id=row["query_id"], source=row["source"] or "civicsearch",
+        status="active",
+    )
 
 
 class TopicMeeting(BaseModel):
