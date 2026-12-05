@@ -210,6 +210,7 @@ Honor robots.txt, identify as `open-navigator`, back off on 403/429.
 | bronze_video_meta_screen_jev | billed | `gold.meeting_video_kind` |
 | bronze_speaker_topic_stance_jev | billed | `gold.meeting_speaker_topic_side` (12,895) |
 | bronze_transcript_topic_lean_jev | billed | `gold.topic_meeting_lean` (16,894) |
+| bronze_transcript_proposition_jev | billed, unrecoverable once the v4 screener has run (#1794). Protected: never drop, never rebuild from scratch. Created empty by `llm.typesafe.proposition_store.create_table` (CREATE IF NOT EXISTS) | `gold.proposition_meeting_reading` holds outputs; reverse-map only if needed |
 | bronze_events_cdp | CDP backend sunset; was structural-only | create empty table |
 | bronze_ordinances | loader (CORE-1.1.2) never written; stg builds empty | create empty from `_staging.yml` columns |
 | bronze_ordinance_amendments | same | create empty |
