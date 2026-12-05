@@ -30,11 +30,12 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware, fetchrow_tier_aware
 from api.routes.decision_people import DecisionPeople
 from api.routes.search_postgres import get_db_pool
 from api.topic_registry import resolve_slug, topic_status
-from api.privacy_redaction import SNIPPET_FIELDS, TEXT_FIELDS, redact_response
+from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -244,7 +245,7 @@ async def topic_status_detail(topic_ref: str = Path(..., description="Topic id o
     )
 
 
-class TopicMeeting(BaseModel):
+class TopicMeeting(HeadlineFields):
     video_id: str
     title: Optional[str] = None
     # Bare ISO date string (YYYY-MM-DD) or None.
@@ -340,8 +341,10 @@ _TOPIC_MEETINGS_WHERE = """
 
 _TOPIC_MEETINGS_SQL = f"""
     SELECT l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
-           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits
+           l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
+           {HEADLINE_COLS}
     FROM topic_transcript_link l
+    {headline_join("l.video_id")}
     {_TOPIC_MEETINGS_WHERE}
     ORDER BY l.event_date DESC NULLS LAST, l.n_keyword_hits DESC, l.video_id
     LIMIT $4 OFFSET $5
@@ -364,8 +367,10 @@ _VIRAL_MEETINGS_SQL = f"""
            v.jurisdiction_name, v.video_url, v.evidence_summary,
            v.viral_level, v.viral_stars, v.view_z_score, v.view_count,
            v.channel_mean_views, v.view_delta, v.peak_timestamp_seconds,
-           v.peak_timestamp_label, v.peak_timestamp_mentions, v.peak_timestamp_url
+           v.peak_timestamp_label, v.peak_timestamp_mentions, v.peak_timestamp_url,
+           {HEADLINE_COLS}
     FROM viral_meeting_signal v
+    {headline_join("v.video_id")}
     {_VIRAL_MEETINGS_WHERE}
     ORDER BY v.viral_level DESC, v.view_z_score DESC, v.event_date DESC NULLS LAST, v.video_id
     LIMIT $3 OFFSET $4
@@ -460,11 +465,13 @@ _SAID_CTE = f"""
 
 # $6 = 'people' puts meetings where the public took a position first, then a vote or a named person, then the rest; a
 # named person first within each group; newest first after that. Anything else keeps the newest-first order.
-_SAID_ITEMS_SQL = _SAID_CTE + """
-    SELECT * FROM said
-    ORDER BY CASE WHEN $6::text = 'people' THEN said_rank ELSE 0 END,
-             CASE WHEN $6::text = 'people' AND has_person THEN 0 ELSE 1 END,
-             event_date DESC NULLS LAST, n_keyword_hits DESC, video_id
+_SAID_ITEMS_SQL = _SAID_CTE + f"""
+    SELECT said.*, {HEADLINE_COLS}
+    FROM said
+    {headline_join("said.video_id")}
+    ORDER BY CASE WHEN $6::text = 'people' THEN said.said_rank ELSE 0 END,
+             CASE WHEN $6::text = 'people' AND said.has_person THEN 0 ELSE 1 END,
+             said.event_date DESC NULLS LAST, said.n_keyword_hits DESC, said.video_id
     LIMIT $4 OFFSET $5
 """
 
@@ -581,6 +588,7 @@ def said_meeting(r: Any) -> "TopicMeeting":
         commenter_count=max(count, len(commenters)),
         meeting_url=r.get("meeting_url"),
         in_passing=r.get("said_rank") == 2,
+        **headline_fields(r),
     )
 
 
@@ -646,6 +654,7 @@ async def list_topic_meetings(
                             peak_timestamp_label=r["peak_timestamp_label"],
                             peak_timestamp_mentions=int(r["peak_timestamp_mentions"]) if r["peak_timestamp_mentions"] is not None else None,
                             peak_timestamp_url=r["peak_timestamp_url"],
+                            **headline_fields(r),
                         )
                         for r in vrows
                     ]
@@ -653,6 +662,7 @@ async def list_topic_meetings(
                     return await redact_response(
                         TopicMeetingList(topic_id=topic_id, total=int(total or 0), items=vitems),
                         TEXT_FIELDS,
+                        deep_fields=DECISION_JSON_FIELDS,
                     )
                 try:
                     with tracer.start_as_current_span("topic-meetings.said"):
@@ -676,7 +686,7 @@ async def list_topic_meetings(
                         total=int((counts_row or {}).get("total") or 0),
                         items=items,
                         position_counts=counts,
-                    ), TEXT_FIELDS)
+                    ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
                 except asyncpg.exceptions.PostgresError as e:
                     # A serving copy without the lean / speaker / comment tables (or a column): the plain list.
                     logger.warning("topic meetings: people/position tables unavailable ({}); plain list", e)
@@ -710,10 +720,11 @@ async def list_topic_meetings(
                     video_url=r["video_url"],
                     excerpt=r["evidence_passage"],
                     n_keyword_hits=r["n_keyword_hits"] or 0,
+                    **headline_fields(r),
                 )
                 for r in rows
             ],
-        ), TEXT_FIELDS)
+        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
 
 class TopicStateCount(BaseModel):
@@ -1213,7 +1224,7 @@ async def topic_states(
                 )
                 for r in newest
             ],
-        ), TEXT_FIELDS)
+        ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
 
 
 # --- Decisions: on the topic or in passing (#1293) ------------------------------------------------------------------------
