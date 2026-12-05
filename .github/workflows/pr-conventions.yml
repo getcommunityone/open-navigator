@@ -95,16 +95,35 @@ jobs:
 
       - name: Commit and push review file
         if: steps.guard.outputs.skip != 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "pull_requests/pr-${{ github.event.pull_request.number }}-review.md" || true
+          review_file="pull_requests/pr-${PR_NUMBER}-review.md"
+          git add "$review_file" || true
           if git diff --cached --quiet; then
             echo "No review file changes to commit."
             exit 0
           fi
-          git commit -m "docs(pr-${{ github.event.pull_request.number }}): auto-write rubric review [skip review]"
-          git push origin "HEAD:$GITHUB_HEAD_REF"
+          before_sha=$(git rev-parse HEAD)
+          git commit -m "docs(pr-${PR_NUMBER}): auto-write rubric review [skip review]"
+          if git push origin "HEAD:$GITHUB_HEAD_REF"; then
+            exit 0
+          fi
+          echo "Push rejected — checking whether the branch moved while auto-review ran (#833)."
+          git fetch origin "$GITHUB_HEAD_REF"
+          remote_sha=$(git rev-parse FETCH_HEAD)
+          if [ "$remote_sha" = "$before_sha" ]; then
+            echo "::error::git push failed even though remote branch $GITHUB_HEAD_REF did not move ($before_sha)."
+            exit 1
+          fi
+          if git show "FETCH_HEAD:$review_file" >/dev/null 2>&1; then
+            echo "Remote branch head ($remote_sha) already carries $review_file — skipping auto-review push."
+            exit 0
+          fi
+          echo "Remote branch moved from $before_sha to $remote_sha while auto-review ran — leaving review to the newer workflow run."
+          exit 0
 
   pr-conventions:
     name: PR conventions (linked issue)
