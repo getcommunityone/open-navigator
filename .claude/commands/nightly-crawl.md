@@ -149,6 +149,19 @@ If a model or an error-severity test fails, **stop before publishing**. Report t
 and open a `bug` issue (AGENTS.md) unless tonight's data obviously caused it. Warn-severity tests are fine; give
 their count.
 
+Check the trending-terms privacy guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
+in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751):
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt test --select \
+  assert_trending_term_sensitive_matches_candidate \
+  assert_trending_term_evidence_no_speaker_on_sensitive
+```
+
+If either fails, **stop before step 5 (Publish to Neon)** until you rebuild `int_trending_term__candidate`,
+`trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
+`CIVIC_SERVING` and has no `--exclude` flag, so leaving them out requires an explicit `--only` list without them).
+
 Then rebuild the list of places the news names (#1784). It selects its five models by name, so it rebuilds nothing
 else, and nothing published reads them: if it fails, report the failing node and go on to publish.
 
