@@ -4,7 +4,7 @@ import { staggerDelayMs } from '../../utils/folioMotion'
 import { largestRemainder } from '../../utils/matrixMapMath'
 import { fitsInside, labelWidth, layoutLabels } from '../../utils/matrixTable'
 import { shareStory } from '../../utils/matrixStory'
-import { labelFor } from './data'
+import { US_WHOLE_LABEL, inUsWhole, labelFor } from './data'
 import { useElementWidth, useSeries } from './hooks'
 import LegendChips from './LegendChips'
 import { Empty, Seg } from './parts'
@@ -52,9 +52,10 @@ export default function ShareSection({ ctx }: { ctx: MatrixCtx }) {
     let missing = ''
     if (!slug) missing = 'No additive (count) metrics are published.'
     else if (scope === 'state') {
-      // ACS "United States" excludes Puerto Rico, so it is left out of the whole.
+      // The U.S. total is the 50 states and DC (ACS "United States" excludes Puerto Rico); the Pivot's Share column
+      // takes its shares of the same whole (inUsWhole, #863).
       parts = ctx.rows
-        .filter((r) => r.fips !== '72' && r.vals[slug] != null)
+        .filter((r) => inUsWhole(r) && r.vals[slug] != null)
         .map((r) => ({
           id: r.fips,
           name: r.name,
@@ -96,7 +97,7 @@ export default function ShareSection({ ctx }: { ctx: MatrixCtx }) {
   const cells = largestRemainder(visible.map((s) => s.value))
   const pctOf = (id: string) => cells[visible.findIndex((v) => v.id === id)] ?? 0
   const waffle = cells.flatMap((n, i) => Array<number>(n).fill(i))
-  const whole = scope === 'state' ? 'U.S. total (50 states + DC)' : `${stateName} counties`
+  const whole = scope === 'state' ? US_WHOLE_LABEL : `${stateName} counties`
   const unit = scope === 'state' ? 'states' : 'counties'
   const segOfPart = (p: Part) => {
     const i = model.parts.indexOf(p)

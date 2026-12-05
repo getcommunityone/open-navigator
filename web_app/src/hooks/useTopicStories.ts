@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopics } from '../api/topics'
-import { deriveTopicStories, liveStories } from '../utils/topicStories'
+import { liveStoryOrder } from '../utils/storyIndex'
+import { deriveTopicStories } from '../utils/topicStories'
 
 /**
  * The live topic stories (#1133), from the national topic catalog: curated topics with linked meetings. Read nationally on
@@ -10,6 +11,7 @@ import { deriveTopicStories, liveStories } from '../utils/topicStories'
 export function useTopicStories() {
   const q = useQuery({ queryKey: ['topics', 'catalog', 'national'], queryFn: () => fetchTopics(), staleTime: 10 * 60_000, retry: 1 })
   const stories = useMemo(() => deriveTopicStories(q.data), [q.data])
-  const live = useMemo(() => liveStories(stories), [stories])
+  // The home strip's and /stories' order, so Next story is the next card on the list (#1220).
+  const live = useMemo(() => liveStoryOrder(q.data, stories), [q.data, stories])
   return { topics: q.data, stories, live, pending: q.isPending, failed: q.isError }
 }
