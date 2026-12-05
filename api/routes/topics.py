@@ -744,6 +744,24 @@ class TopicStates(BaseModel):
     newest: List[TopicMeeting]
 
 
+# Same source and dating as /api/topics/yoy (#1449): topic_meeting_year covers every topic in civicsearch_topic
+# (curated + CivicSearch themes + data-centers) and drops undated/future-dated recordings.
+_TOPIC_STATES_YOY_SQL = """
+    SELECT m.state_code,
+           COALESCE(
+               max(m.state),
+               (SELECT max(j.state_name) FROM jurisdictions j
+                 WHERE j.state_code = m.state_code AND j.jurisdiction_type = 'state')
+           ) AS state,
+           sum(m.meetings)::int AS meetings
+    FROM topic_meeting_year m
+    WHERE m.topic_id = $1 AND m.state_code IS NOT NULL
+      AND ($2::text IS NULL OR m.state_code = $2::text)
+    GROUP BY m.state_code
+    HAVING sum(m.meetings) > 0
+    ORDER BY meetings DESC, m.state_code
+"""
+
 _TOPIC_STATES_SQL = """
     SELECT l.state_code, max(l.state) AS state, count(DISTINCT l.video_id) AS meetings
     FROM topic_transcript_link l
@@ -765,6 +783,23 @@ _THEME_STATES_SQL = """
       AND ($2::text IS NULL OR s.state_code = $2::text)
     ORDER BY meetings DESC, s.state_code
 """
+
+
+async def _fetch_topic_state_counts(
+    conn: Any, topic_id: int, state_code: Optional[str]
+) -> List[Any]:
+    """State meeting counts from topic_meeting_year (same source and dating as /api/topics/yoy, #1449),
+    falling back to topic_transcript_link and browse_entity_state_transcript_count when absent or empty."""
+    counts: List[Any] = []
+    try:
+        counts = list(await conn.fetch(_TOPIC_STATES_YOY_SQL, topic_id, state_code))
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic states: topic_meeting_year unavailable ({}); falling back", e)
+    if not counts:
+        counts = list(await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code))
+    if not counts:
+        counts = list(await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code))
+    return counts
 
 # Each state's map quote (#1230). Only real public meetings: a video Jev read as `government_other` (media briefing,
 # ceremony, interview) or `not_government` (podcast, stream) is never quoted (meeting_video_kind); an unscreened video
@@ -1033,9 +1068,7 @@ async def topic_state_map(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
-                if not counts:
-                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
+                counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
                 try:
                     lean: Optional[List[Any]] = list(await conn.fetch(_TOPIC_LEAN_BY_STATE_SQL, topic_id, state_code))
                 except asyncpg.exceptions.PostgresError as e:
@@ -1088,6 +1121,101 @@ class TopicPlaces(BaseModel):
     by_place: List[TopicPlaceCount]
 
 
+_TOPIC_PLACES_YOY_CTE = """
+    WITH by_name AS (
+        SELECT m.jurisdiction_name, sum(m.meetings)::int AS meetings
+        FROM topic_meeting_year m
+        WHERE m.topic_id = $1 AND m.state_code = $2
+          AND m.jurisdiction_name IS NOT NULL AND btrim(m.jurisdiction_name) <> ''
+        GROUP BY m.jurisdiction_name
+        HAVING sum(m.meetings) > 0
+    ),
+    j_cand AS (
+        SELECT j.jurisdiction_id,
+               coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname,
+               lower(regexp_replace(
+                   regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), '^(city|town|village)\\s+of\\s+', '', 'i'),
+                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
+               )) AS norm_name,
+               j.jurisdiction_type, j.geoid, j.latitude, j.longitude
+        FROM jurisdictions j
+        WHERE j.state_code = $2
+          AND (
+              (j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL)
+              OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL)
+          )
+    ),
+    matched AS (
+        SELECT DISTINCT ON (b.jurisdiction_name)
+               b.jurisdiction_name, b.meetings,
+               j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
+        FROM by_name b
+        JOIN j_cand j
+          ON lower(btrim(b.jurisdiction_name)) = lower(btrim(j.jname))
+          OR lower(regexp_replace(
+              regexp_replace(btrim(b.jurisdiction_name), '^(city|town|village)\\s+of\\s+', '', 'i'),
+              '\\s+(city|town|village|borough|municipality)$', '', 'i'
+          )) = j.norm_name
+        ORDER BY b.jurisdiction_name,
+                 (lower(btrim(b.jurisdiction_name)) = lower(btrim(j.jname))) DESC,
+                 CASE
+                     WHEN lower(b.jurisdiction_name) ~ '\\m(county|parish)\\M' THEN (j.jurisdiction_type = 'county')
+                     ELSE (j.jurisdiction_type IN ('city', 'town', 'municipality'))
+                 END DESC,
+                 j.jurisdiction_id
+    ),
+    grouped AS (
+        SELECT m.jurisdiction_id,
+               max(m.jname) AS jurisdiction_name,
+               max(m.jurisdiction_type) AS jurisdiction_type,
+               max(m.geoid) AS geoid,
+               max(m.latitude) AS latitude,
+               max(m.longitude) AS longitude,
+               sum(m.meetings)::int AS meetings
+        FROM matched m
+        GROUP BY m.jurisdiction_id
+    )
+"""
+
+_TOPIC_PLACES_YOY_SQL = (
+    _TOPIC_PLACES_YOY_CTE
+    + """
+    SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
+           g.meetings,
+           coalesce(p.lean_meetings, 0)::int AS lean_meetings,
+           coalesce(p.public_against_meetings, 0)::int AS public_against_meetings,
+           coalesce(p.public_for_meetings, 0)::int AS public_for_meetings,
+           coalesce(p.no_side_meetings, 0)::int AS no_side_meetings,
+           coalesce(p.silent_meetings, 0)::int AS silent_meetings,
+           coalesce(p.disagreement_meetings, 0)::int AS disagreement_meetings
+    FROM grouped g
+    LEFT JOIN topic_place_meeting p
+      ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = g.jurisdiction_id
+    ORDER BY g.meetings DESC, g.jurisdiction_id
+"""
+)
+
+_TOPIC_PLACES_YOY_NO_LEAN_SQL = (
+    _TOPIC_PLACES_YOY_CTE
+    + """
+    SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
+           g.meetings,
+           0::int AS lean_meetings,
+           0::int AS public_against_meetings,
+           0::int AS public_for_meetings,
+           0::int AS no_side_meetings,
+           0::int AS silent_meetings,
+           0::int AS disagreement_meetings
+    FROM grouped g
+    ORDER BY g.meetings DESC, g.jurisdiction_id
+"""
+)
+
+_TOPIC_STATE_TOTAL_YOY_SQL = """
+    SELECT coalesce(sum(m.meetings), 0)::int FROM topic_meeting_year m
+    WHERE m.topic_id = $1 AND m.state_code = $2
+"""
+
 _TOPIC_PLACES_SQL = """
     SELECT p.jurisdiction_id, p.jurisdiction_name, p.jurisdiction_type, p.geoid, p.latitude, p.longitude,
            p.meetings, p.lean_meetings, p.public_against_meetings, p.public_for_meetings, p.no_side_meetings,
@@ -1101,6 +1229,38 @@ _TOPIC_STATE_TOTAL_SQL = """
     SELECT count(DISTINCT l.video_id)::int FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code = $2
 """
+
+
+async def _fetch_topic_places(
+    conn: Any, topic_id: int, state_code: str
+) -> tuple[int, Optional[List[Any]]]:
+    """Fetch (state_total, per_place_rows) from topic_meeting_year + jurisdictions (same source and dating
+    as /api/topics/yoy, #1449), overlaying topic_place_meeting AI readings when available. Falls back to
+    topic_transcript_link + topic_place_meeting when topic_meeting_year is absent."""
+    try:
+        total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_YOY_SQL, topic_id, state_code) or 0)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: topic_meeting_year unavailable ({}); falling back", e)
+        total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_SQL, topic_id, state_code) or 0)
+        try:
+            rows: Optional[List[Any]] = list(await conn.fetch(_TOPIC_PLACES_SQL, topic_id, state_code))
+        except asyncpg.exceptions.PostgresError as e2:
+            logger.warning("topic places: topic_place_meeting unavailable ({}); outline only", e2)
+            rows = None
+        return total, rows
+
+    if total == 0:
+        return 0, []
+    try:
+        rows = list(await conn.fetch(_TOPIC_PLACES_YOY_SQL, topic_id, state_code))
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: topic_place_meeting lean overlay unavailable ({}); meetings only", e)
+        try:
+            rows = list(await conn.fetch(_TOPIC_PLACES_YOY_NO_LEAN_SQL, topic_id, state_code))
+        except asyncpg.exceptions.PostgresError as e2:
+            logger.warning("topic places: jurisdictions lookup unavailable ({}); outline only", e2)
+            rows = None
+    return total, rows
 
 
 def shape_topic_places(topic_id: int, state_code: str, total: int, rows: Optional[List[Any]]) -> TopicPlaces:
@@ -1144,10 +1304,11 @@ async def topic_places(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
     state: str = Query(..., min_length=2, max_length=2, description="2-letter state code (required: the county map is per state)."),
 ) -> TopicPlaces:
-    """Meetings per government in one state for a topic story's county map (#1349): each government's geoid and
+    """Meetings per government in one state for a topic story's county map (#1349, #1449): each government's geoid and
     coordinates (a county is drawn by its geoid; a city, town or school district is placed in the county its point falls
-    in), with the AI reading of its meetings. Counts are distinct meetings from ``topic_place_meeting``; meetings that
-    can't be placed are reported as ``unplaced_meetings``, never spread or guessed."""
+    in), with the AI reading of its meetings. Counts come from ``topic_meeting_year`` (same sources and dating as
+    ``/api/topics/yoy`` and ``/states``), overlaid with AI readings from ``topic_place_meeting``; meetings that can't be
+    placed are reported as ``unplaced_meetings``, never spread or guessed."""
     with tracer.start_as_current_span("topic-places") as span:
         state_code = state.strip().upper()
         span.set_attribute("topics.topic_id", topic_id)
@@ -1155,13 +1316,7 @@ async def topic_places(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_SQL, topic_id, state_code) or 0)
-                try:
-                    rows: Optional[List[Any]] = list(await conn.fetch(_TOPIC_PLACES_SQL, topic_id, state_code))
-                except asyncpg.exceptions.PostgresError as e:
-                    # Not published yet (#1349): the page keeps the state outline, never a 500.
-                    logger.warning("topic places: topic_place_meeting unavailable ({}); outline only", e)
-                    rows = None
+                total, rows = await _fetch_topic_places(conn, topic_id, state_code)
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic places failed")
             span.record_exception(exc)
@@ -1188,9 +1343,7 @@ async def topic_states(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
-                if not counts:
-                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
+                counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
                 newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state)
                 speakers = await _passage_speakers(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
