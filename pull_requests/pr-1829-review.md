@@ -4,62 +4,46 @@ branch: fix/1770-bars-not-squares
 title: "fix(stories): a split count is drawn as sorted bars with count and share, not a grid of 100 squares"
 author: jcbowyer
 reviewed_at: 2026-12-04
-reviewer: github-actions
-head_sha: 739a07bc68e9db7e80a4a1619bf852459ffdaea2
-verdict: approve
+reviewer: coordinator (Claude Opus 5.5)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(stories): a split count is drawn as sorted bars with count and share, not a grid of 100 squares
 
 ## Summary
 
-Automated review (#648) for PR #1829 on `fix/1770-bars-not-squares`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Closes #1770. The owner found the 100-square grid very hard to read. A split count is now drawn as sorted bars, each with its name, count and share. Stances keep their colours.
 
-## Scope of Change
+`BoxWaffleChart` and `waffleGrid` are removed.
 
-- `web_app/e2e/box-coverage.check.mjs`
-- `web_app/src/components/chart/ChartFrame.test.tsx`
-- `web_app/src/components/stance/BoxWaffleChart.tsx`
-- `web_app/src/components/stance/FitDisplay.tsx`
-- `web_app/src/components/stance/FitDisplayStanceColours.test.tsx`
-- `web_app/src/components/stance/NonprofitsPanel.tsx`
-- `web_app/src/components/stance/StoryScreenView.tsx`
-- `web_app/src/components/stance/TopicPositionsBreakdown.tsx`
-- `web_app/src/components/stance/storyCharts.css`
-- `web_app/src/utils/barShare.test.ts`
-- `web_app/src/utils/displayFit.ts`
-- `web_app/src/utils/waffleGrid.test.ts`
-- `web_app/src/utils/waffleGrid.ts`
-- `web_docs/docs/guides/data-stories.md`
+## Checks
 
-## CI Status
+- `npx tsc --noEmit` clean.
+- `npx vitest run`: 163 files and 1,437 tests pass.
+- eslint clean on the changed files.
+- In Chromium on the desktop, Alabama's concerns screen reads "Traffic 76 · 44%" down to "Electricity costs 1 · 1%".
+- `e2e/story-fit.check.mjs` on Alabama, at 360 x 740 and 412 x 915: all screens fit.
 
-See the PR checks on `739a07bc68e9`.
+The phone check caught two faults in earlier versions, both fixed:
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+- The box strip, added to every bars screen, pushed Sites and Meetings past the bar.
+- Seven full-size bars pushed Concerns past the bar.
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+## Scans
 
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+All four clean. Shares are computed from the served counts. "Under 1%" is used, never "0%".
 
 ## Findings
 
-### 🔴 Blocking (Critical)
+### Blocking / Important
 
 None.
 
-### 🟡 Should fix (Important)
+### Nits
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+1. A screen with large bars (20 or more records) has no box strip. Before, the grid was the target of the screen-to-screen flight there. Left: the flight then lands nowhere on those screens.
+2. Not checked in Firefox or WebKit. Only Alabama's story was phone-checked.
 
 ## Verdict
 
-**approve**
+approve-with-nits.
