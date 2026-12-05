@@ -580,6 +580,11 @@ outputPorts:
   contractId: open-navigator-public-proposition_place_summary
   type: table
   description: 'Counts of Jev''s v4 proposition readings per place (#1794, epic #1788).'
+- name: proposition_area_summary
+  version: 1.0.0
+  contractId: open-navigator-public-proposition_area_summary
+  type: table
+  description: 'Jev''s v4 proposition readings rolled up to county, state and the nation (#1988, epic #1788).'
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind
