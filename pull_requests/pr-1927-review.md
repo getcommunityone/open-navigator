@@ -5,7 +5,7 @@ title: "feat(dbt): serve meeting headlines with street addresses stripped (#1846
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 332eeba2754a4449a323338d0cf87e5ebb60ec21
+head_sha: cfaa3c06d0cff8736846d5d99864df9b2e0adbc8
 verdict: approve
 ---
 
@@ -29,11 +29,12 @@ Automated review (#648) for PR #1927 on `feat/1846-meeting-headline-mart`. Heuri
 - `dbt_project/models/staging/stg_meeting_headline_ai.sql`
 - `dbt_project/tests/assert_meeting_headline_no_street_address.sql`
 - `dbt_project/tests/assert_strip_street_address_rule.sql`
+- `pull_requests/pr-1927-review.md`
 - `web_docs/docs/development/meeting-headline-serving.md`
 
 ## CI Status
 
-See the PR checks on `332eeba2754a`.
+See the PR checks on `cfaa3c06d0cf`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
