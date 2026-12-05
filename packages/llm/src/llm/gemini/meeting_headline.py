@@ -436,8 +436,10 @@ def dry_run_report(
             f"to headline:              {n}",
             f"skipped, already done:    {stats.skipped_done}",
             f"skipped, no transcript:   {stats.skipped_no_transcript}",
-            f"trimmed input tokens:     {stats.input_tokens:,} total (prompt included), "
-            f"{(stats.input_tokens // n) if n else 0:,} average",
+            (
+                f"trimmed input tokens:     {stats.input_tokens:,} total (prompt included), "
+                f"{(stats.input_tokens // n) if n else 0:,} average"
+            ),
             f"output tokens (estimate): {stats.output_tokens:,} ({OUTPUT_ESTIMATE_TOKENS} per meeting)",
             f"estimated price:          {price} on {model} interactive",
         ]
