@@ -32,7 +32,7 @@ async function copyText(text: string): Promise<boolean> {
  * The story bar's one Share control (#1697). It opens the device's share sheet where there is one and otherwise copies the
  * address, saying "Link copied". The address is the story's place and screen only; nothing about the reader is sent anywhere.
  */
-export default function StoryShare({ title }: { title: string }) {
+export default function StoryShare({ title, text }: { title: string; text?: string }) {
   const { pathname, search } = useLocation()
   const [note, setNote] = useState('')
   const timer = useRef<number | undefined>(undefined)
@@ -48,7 +48,7 @@ export default function StoryShare({ title }: { title: string }) {
     const url = buildStoryShareUrl(window.location.origin, pathname, search)
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title, url })
+        await navigator.share(text ? { title, text, url } : { title, url })
         return
       } catch (e) {
         if ((e as { name?: string })?.name === 'AbortError') return

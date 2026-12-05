@@ -31,6 +31,8 @@ import {
 } from '../utils/storyScreenOmit'
 import type { TopicStoryDef } from '../utils/topicStories'
 import type { StoryScope } from '../utils/dataStory'
+import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
+import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { useIdleNudge } from '../hooks/useIdleNudge'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -886,6 +888,19 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     }
   }
 
+  // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the title sentence as
+  // plain text and the real basis line (the Overview always speaks with the title).
+  const activeId = screens[active]?.id
+  const cur = activeId ? screen(activeId) : null
+  const shareCopy = composeShareCopy({
+    ...screenShareParts({ overview: !activeId || activeId === 'overview', heading: cur?.headline, context: cur?.context }),
+    headline: titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join(''),
+    topic: topicWord,
+    placeLabel: sharePlaceLabel(stateName),
+    facts: [noMeetings ? null : basis],
+  })
+  useExactDocumentTitle(shareCopy.title)
+
   return (
     <div
       className="folio stance-game stance-story topic-story"
@@ -908,6 +923,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
         close={<StoryClose to={homeHref} escape={!placeOpen} />}
         title={def.title}
+        shareTitle={shareCopy.title}
+        shareText={shareCopy.text}
         label={label}
         heading={
           <SentenceHeading

@@ -9,6 +9,9 @@ interface Props {
   backLabel: string
   /** The page title: the page's `h1` when `titleAsH1`, otherwise plain text (the challenge's `h1` is on its cover). */
   title: string
+  /** What Share sends (#1938): the headline plus the site, and a short factual line. Defaults to `title`. */
+  shareTitle?: string
+  shareText?: string
   titleAsH1?: boolean
   /** What the scope label sits after, for example "Data Center Story". */
   scopeLead?: string
@@ -82,7 +85,7 @@ export default function ScopeBar(p: Props) {
         {p.current}
       </p>
       {p.extra}
-      {p.close && <StoryShare title={p.title} />}
+      {p.close && <StoryShare title={p.shareTitle ?? p.title} text={p.shareText} />}
       {p.close}
       {p.progress}
       {!p.heading && <PlaceControl stateCode={p.stateCode} city={p.city} open={p.placeOpen} onOpenChange={p.onPlaceOpenChange} onApply={p.onApply} />}
