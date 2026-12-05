@@ -265,3 +265,23 @@ linked screen, when a script error is raised (the notice above is one), or, on a
 built more than once. It also fails when no screen dropped out while it watched, because then it has proved nothing:
 use a place whose story loses screens (Oregon goes from 15 to 9). Both are run by hand, in three
 engines; against a production build the numbers are the reader's (`npx vite build`, then `npx vite preview`).
+
+### Changed 5 Dec 2026 (#1940): a short desktop window fits too
+
+Owner screenshot: on `/stories/data-centers?state=TX`, Overview, in a window about 1000x600, the text column scrolled inside
+itself and cut a line through the middle. Measured before the change, a column's `scrollHeight` against its `clientHeight`
+on Overview: 1280x720 was 42px over, 1000x600 was 198px over. At 1000x600 eleven of the fourteen Texas screens were over
+(from 34px on Over time to 198px on Overview, Jobs and Meetings).
+
+- **The fold.** `useColumnFit` (`components/stance/useColumnFit.ts`) runs on a window 768px wide and up. When the text column
+  is taller than the column, the lowest blocks fold behind "More on this screen" (`.stance-left-more`), last block first
+  and only as many as it takes: "Across the U.S.", then the later findings, then the notes under the headline. The eyebrow
+  card, the headline with its line, the nav row and the summary never fold. Folded blocks carry `fit-folded`, not the
+  phone's `fit-hidden`, so the two fits never undo each other. "Less" brings them back, and the column then scrolls inside
+  itself as before, because the reader asked for all of it.
+- **The headline follows the window's height.** At 768px and up the story headline is `clamp(22px, min(2.8vw, 4.4vh), 42px)`,
+  so a short window gets a smaller headline before anything folds.
+- **The phone is unchanged.** `useScreenFit` still fits only below 768px, and the new fold only above it.
+- **The check.** `e2e/story-fit.check.mjs` now has a desktop section (1280x720, 1366x768, 1440x800, 1536x864, 1000x600) that
+  fails on a text column that scrolls inside itself or on a line of text cut by the column's top or bottom edge.
+  `--only phone|desktop` runs one section; `--desktop-path` sets its stories.
