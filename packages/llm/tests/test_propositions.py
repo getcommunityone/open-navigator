@@ -11,6 +11,7 @@ CURATED_CSV = (
     Path(__file__).resolve().parents[3] / "dbt_project" / "seeds" / "curated_topics.csv"
 )
 DOMESTIC_VIOLENCE_ID = 100013
+VIRAL_TOPIC_ID = 100902
 
 # The 75 CivicSearch themes, by group, from the design doc (Part C).
 C1 = [
@@ -66,7 +67,7 @@ def test_every_proposition_is_well_formed() -> None:
 def test_every_curated_topic_is_covered() -> None:
     ids = {p.topic_id for p in pr.all_propositions()}
     for topic_id, query_id in _curated():
-        if topic_id == DOMESTIC_VIOLENCE_ID:
+        if topic_id in (DOMESTIC_VIOLENCE_ID, VIRAL_TOPIC_ID):
             assert query_id in pr.DESCRIPTIVE_TOPICS
             assert query_id not in pr.PROPOSITIONS
         else:

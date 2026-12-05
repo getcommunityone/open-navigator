@@ -69,6 +69,17 @@ export interface TopicMeeting {
   in_passing?: boolean
   /** `/meetings`: the meeting's page in the app, or null. */
   meeting_url?: string | null
+  /** Viral signal fields (#1887; populated for topic_id = 100902). */
+  viral_level?: number | null
+  viral_stars?: string | null
+  view_z_score?: number | null
+  view_count?: number | null
+  channel_mean_views?: number | null
+  view_delta?: number | null
+  peak_timestamp_seconds?: number | null
+  peak_timestamp_label?: string | null
+  peak_timestamp_mentions?: number | null
+  peak_timestamp_url?: string | null
 }
 
 /** `/meetings` (#1293): the scope's meetings by what the record says about people and positions. Never speakers. */
