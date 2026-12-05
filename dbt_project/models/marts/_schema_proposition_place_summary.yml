@@ -7,8 +7,9 @@ models:
       proposition_slug, axis). Counts are meetings, never speakers. meetings_tagged / meetings_read /
       meetings_enough_evidence are the denominators every aggregate shows (design 3.8). publishable = meets_floor AND
       validation_passed. meets_floor is live (at least 5 meetings with enough evidence, design 3.7).
-      validation_passed is false for every row until the known-answer harness (#1792, #1793) produces the pass-bar
-      results of design 3.5; no threshold is invented here. Every reading is an AI reading, never tied to a person.
+      validation_passed is the #1792 harness result for the (proposition, axis) on its current wording
+      (stg_jev__proposition_validation, #1985); false when there is no result. The minutes checks (#1793) are not in
+      it yet; no threshold is invented here. Every reading is an AI reading, never tied to a person.
       Empty until the v4 screener has run.
     config:
       materialized: table
@@ -16,6 +17,8 @@ models:
       contract:
         enforced: true
       tags: ['marts', 'topics', 'serving', 'proposition']
+      post_hook:
+        - "{{ guard_no_shrink() }}"
       indexes:
         - columns: [topic_id, state_code]
     constraints:
@@ -120,7 +123,7 @@ models:
         constraints:
           - type: not_null
       - name: validation_passed
-        description: "The proposition and axis passed the design 3.5 pass bars. False until the known-answer harness (#1792, #1793) exists."
+        description: "The #1792 harness passed this proposition and axis on its current wording (written passages and consistency, design 3.5; #1985). False with no result. Minutes checks (#1793) not included yet."
         data_type: boolean
         constraints:
           - type: not_null

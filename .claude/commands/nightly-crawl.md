@@ -138,6 +138,33 @@ This step never stops the crawl. Read each outcome in `bronze.bronze_news_crawl_
 Report the places handed off, the videos kept by Jev's title screen, the transcripts fetched, and the Jev calls and
 cost the step prints at the end (from `bronze.bronze_llm_call`).
 
+## 3c. For/against readings of new meetings (v4, #1987)
+
+```bash
+.venv/bin/python -m llm.typesafe.screen_propositions \
+  --topic homelessness-and-shelters,traffic-safety,parks-funding,bike-lanes,guns,short-term-rentals,pickleball,license-plate-readers,water-fluoridation,data-centers \
+  --max-usd 1.00
+```
+
+Jev reads each new meeting's agenda items that mention one of these topics against the topic's for/against rules
+(design v4, `web_docs/docs/development/jev-topic-positions-design.md` 3.2). It is incremental: a reading already stored
+under the same question wording is skipped, so a night reads only the meetings added since. It is paid, and the owner
+set the cap at **$1.00 a night** (December 5, 2026): the step refuses when its estimate is over the cap and stops once
+the tokens sent reach it. Only LocalView meetings and channels classified as a government's are read; the rest are
+counted as skipped, by reason. Run it after steps 3 and 3b (it reads the transcripts they fetched). It doesn't use
+YouTube, so it still runs when step 3 stopped for the VPN. Run it in the background with a log.
+
+Read the end of its output:
+
+- the per-topic table: meetings, items, requests, input tokens, cost, and skipped (junk / no channel / undecided / not
+  government);
+- `Screened N episodes, wrote M rows`: report both, and the Jev cost.
+- Stopped at the cap: report it; don't raise the cap. The rest is read tomorrow.
+- Stopped at 401, 402, 403 or 429: report the line, and don't retry tonight. Open a `bug` issue only if it isn't plainly
+  billing or a rate limit.
+
+This step never stops the crawl.
+
 ## 4. Rebuild
 
 ```bash
@@ -171,6 +198,18 @@ cd dbt_project && .venv_dbt/bin/dbt build --select stg_news_item int_news_item__
 ```
 
 Report how many places are `find_channel` and `crawl` in `gold.news_place_lead`. Don't start a crawl from the list.
+
+Then rebuild the for/against readings (#1987). Select the models by name: never `stg_jev__…+` or any `+` on the Jev
+models (#1956). Their post-hook `guard_no_shrink` rolls back a rebuild that loses more than 20% of rows; if it fires,
+report it and don't publish those tables.
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt build --select stg_jev__transcript_proposition proposition_meeting_reading \
+  proposition_place_summary
+```
+
+Report the row counts of `proposition_meeting_reading` and `proposition_place_summary`, and how many places are
+`publishable`.
 
 Then check freshness (see `web_docs/docs/development/data-freshness.md`):
 
