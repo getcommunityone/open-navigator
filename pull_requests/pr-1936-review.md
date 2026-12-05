@@ -5,8 +5,8 @@ title: "fix(security): remove hardcoded local Postgres DSNs from api and package
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 823e4e54c10ad42bcf68fa3ec370e29032d99c88
-verdict: request-changes
+head_sha: 193779c1dc5e31424247f9649d299ea493a2cf23
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(security): remove hardcoded local Postgres DSNs from api and packages
@@ -58,26 +58,26 @@ Automated review (#648) for PR #1936 on `fix/1625-remove-hardcoded-dsn`. Heurist
 - `packages/ingestion/src/ingestion/mdm/db.py`
 - `packages/ingestion/src/ingestion/nccs/bulk.py`
 - `packages/ingestion/src/ingestion/nces/schools.py`
-- …and 71 more
+- …and 73 more
 
 ## CI Status
 
-See the PR checks on `823e4e54c10a`.
+See the PR checks on `193779c1dc5e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: **findings**
+- Secrets / credentials: clean (heuristic)
 - Fabricated data / personal / destructive: see findings
 
 ## Strengths
 
-- (blocked on scan findings below)
+- Automated scans found no secret/credential patterns in added lines.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-- Possible secret or credential pattern matched: `(?i)postgres(ql)?://[^:\s]+:[^@\s]+@…`
+None.
 
 ### 🟡 Should fix (Important)
 
@@ -89,4 +89,4 @@ None from automated heuristics.
 
 ## Verdict
 
-**request-changes**
+**approve-with-nits**
