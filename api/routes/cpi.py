@@ -24,7 +24,6 @@ from loguru import logger
 
 router = APIRouter()
 
-_DEFAULT_LOCAL_DB_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
 _DB_ENV_PRIORITY = (
     "NEON_DATABASE_URL_DEV",
     "NEON_DATABASE_URL",
@@ -43,10 +42,16 @@ def resolve_db_url() -> str:
             if raw.startswith("postgres://"):
                 return raw.replace("postgres://", "postgresql://", 1)
             return raw
-    return _DEFAULT_LOCAL_DB_URL
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+        "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, or DATABASE_URL."
+    )
 
 
-DB_URL = resolve_db_url()
+try:
+    DB_URL = resolve_db_url()
+except RuntimeError:
+    DB_URL = ""
 _INITIAL_DB_URL = DB_URL
 
 # CPI updates monthly; a 6-hour TTL keeps cost-per-request negligible while

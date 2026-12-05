@@ -112,7 +112,15 @@ renamed as (
             when lower(source_dataset) like '%worship%'
               or lower(source_dataset) like '%church%'
               or lower(source_dataset) like '%religious%'
-                then 'place_of_worship'
+                then case
+                    when (
+                        coalesce(raw_record ->> 'NTEE_CD', '') ~* '^E[0-9]'
+                        or {{ is_healthcare_org_name("coalesce(raw_record ->> 'NAME', raw_record ->> 'FACILITY_NAME', raw_record ->> 'ORG_NAME')") }}
+                    )
+                    and coalesce(raw_record ->> 'NAME', raw_record ->> 'FACILITY_NAME', raw_record ->> 'ORG_NAME', '') !~* '\m(church|churches|chapel|temple|mosque|synagogue|congregation|eglise|chaplain|chaplaincy|fellowship|evangelism|evangelistic|spirituality|spiritual\s+health)\M'
+                        then 'hospital'
+                    else 'place_of_worship'
+                end
             when lower(source_dataset) like '%school%'
               or lower(source_dataset) like '%education%'
                 then 'school'

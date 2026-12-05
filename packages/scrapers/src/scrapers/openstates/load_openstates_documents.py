@@ -34,7 +34,7 @@ Usage:
     python download_documents.py
 
     # Custom database connection
-    python download_documents.py --db-url "postgresql://user:pass@localhost:5433/openstates"
+    python download_documents.py --db-url "$OPENSTATES_DATABASE_URL"
 
     # Custom base directory
     python download_documents.py --base-dir /mnt/d/openstates_docs
@@ -57,6 +57,7 @@ Usage:
 
 import argparse
 import json
+import os
 import psycopg2
 import requests
 import re
@@ -76,7 +77,7 @@ class OpenStatesDocumentDownloader:
     def __init__(
         self,
         base_dir: Path,
-        db_url: str = "postgresql://postgres:password@localhost:5433/openstates",
+        db_url: Optional[str] = None,
         resume: bool = False
     ):
         """
@@ -91,7 +92,11 @@ class OpenStatesDocumentDownloader:
         self.versions_dir = self.base_dir / "versions"
         self.documents_dir = self.base_dir / "documents"
         self.log_file = self.base_dir / "download_log.json"
-        self.db_url = db_url
+        self.db_url = (db_url or os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+        if not self.db_url:
+            raise RuntimeError(
+                "OPENSTATES_DATABASE_URL is not set and --db-url was not provided."
+            )
         self.resume = resume
         
         # Create directories
@@ -634,7 +639,7 @@ Examples:
   python download_documents.py --resume
 
   # Custom database and directory
-  python download_documents.py --db-url "postgresql://user:pass@host:port/db" --base-dir /mnt/d/docs
+  python download_documents.py --db-url "$OPENSTATES_DATABASE_URL" --base-dir /mnt/d/docs
         """
     )
     
@@ -648,8 +653,8 @@ Examples:
     parser.add_argument(
         '--db-url',
         type=str,
-        default='postgresql://postgres:password@localhost:5433/openstates',
-        help='PostgreSQL connection URL'
+        default=None,
+        help='PostgreSQL connection URL (default: OPENSTATES_DATABASE_URL)'
     )
     
     parser.add_argument(
@@ -719,7 +724,10 @@ Examples:
     
     logger.info("📄 OpenStates Document Downloader")
     logger.info(f"📁 Base directory: {args.base_dir}")
-    logger.info(f"🔌 Database: {args.db_url.split('@')[1] if '@' in args.db_url else args.db_url}")
+    db_url = (args.db_url or os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+    if not db_url:
+        raise RuntimeError("OPENSTATES_DATABASE_URL is not set and --db-url was not provided.")
+    logger.info(f"🔌 Database: {db_url.split('@')[1] if '@' in db_url else db_url}")
     logger.info("")
     
     # Download based on type

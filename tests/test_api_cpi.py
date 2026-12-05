@@ -21,7 +21,8 @@ def test_resolve_db_url_priority_and_scheme_normalization(monkeypatch: pytest.Mo
     for key in cpi._DB_ENV_PRIORITY:
         monkeypatch.delenv(key, raising=False)
 
-    assert cpi.resolve_db_url() == cpi._DEFAULT_LOCAL_DB_URL
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        cpi.resolve_db_url()
 
     monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@host:5432/db")
     assert cpi.resolve_db_url() == "postgresql://user:pass@host:5432/db"

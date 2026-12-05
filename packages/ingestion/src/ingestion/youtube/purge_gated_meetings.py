@@ -121,10 +121,14 @@ def resolve_target_url(environ: dict[str, str], target_url_env: str | None) -> s
         if not url:
             raise SystemExit(f"--target-url-env {target_url_env}: that variable is empty or unset")
         return url
-    url = (environ.get(DEFAULT_URL_ENV) or "").strip()
+    url = (
+        (environ.get(DEFAULT_URL_ENV) or "").strip()
+        or (environ.get("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
+    )
     if not url:
-        password = environ.get("POSTGRES_PASSWORD", "password")
-        url = f"postgresql://postgres:{password}@localhost:5433/open_navigator"
+        raise SystemExit(
+            f"Refusing to run: set {DEFAULT_URL_ENV} or OPEN_NAVIGATOR_DATABASE_URL to point at the local warehouse."
+        )
     if not is_local_url(url):
         raise SystemExit(
             f"Refusing to run: {DEFAULT_URL_ENV} does not point at the local warehouse. "

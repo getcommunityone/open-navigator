@@ -54,11 +54,26 @@ from llm.prompt_version import prompt_version_from_meta
 PROJECT_ROOT = Path(__file__).parents[5]
 CACHE_ROOT = PROJECT_ROOT / "data" / "cache" / "gemini_transcript_policy"
 
-DATABASE_URL = os.getenv(
-    "NEON_DATABASE_URL_DEV",
-    "postgresql://postgres:%s@localhost:5433/open_navigator"
-    % os.getenv("POSTGRES_PASSWORD", "password"),
-)
+def _resolve_database_url(explicit: str | None = None) -> str:
+    url = (
+        explicit
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV, "
+            "or pass --database-url."
+        )
+    return url
+
+
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
 
 ANALYSIS_TYPE = "policy_frame_analysis"
 DEFAULT_AI_MODEL = "gemini-2.5-flash-lite"
@@ -334,7 +349,7 @@ def run(cache_root: Path = CACHE_ROOT, database_url: str = DATABASE_URL,
             continue
         entries.append({"path": path, "tier": file_tier, "analysis": analysis, "meta": meta, "video_id": video_id})
 
-    conn = psycopg2.connect(database_url)
+    conn = psycopg2.connect(_resolve_database_url(database_url))
     try:
         if not dry_run:
             ensure_provenance_columns(conn)

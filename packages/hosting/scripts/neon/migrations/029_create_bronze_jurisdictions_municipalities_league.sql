@@ -2,8 +2,8 @@
 --
 -- Apply (use a real Postgres URL; empty DATABASE_URL makes psql use socket :5432 + your OS user):
 --   psql "$OPEN_NAVIGATOR_DATABASE_URL" -v ON_ERROR_STOP=1 -f scripts/deployment/neon/migrations/029_create_bronze_jurisdictions_municipalities_league.sql
---   # or local docker-style default from scripts/database/target_database_url.py:
---   psql "postgresql://postgres:${POSTGRES_PASSWORD:-password}@localhost:5433/open_navigator" -v ON_ERROR_STOP=1 -f scripts/deployment/neon/migrations/029_create_bronze_jurisdictions_municipalities_league.sql
+--   # or via NEON_DATABASE_URL_DEV:
+--   psql "$NEON_DATABASE_URL_DEV" -v ON_ERROR_STOP=1 -f scripts/deployment/neon/migrations/029_create_bronze_jurisdictions_municipalities_league.sql
 --
 -- Load:
 --   python scripts/datasources/leagueofcities/load_league_city_directories_to_bronze.py

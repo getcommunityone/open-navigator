@@ -54,8 +54,25 @@ LOAD_DBT_MODELS = [
     "bronze_decisions_from_ai",
 ]
 
-_PG_PASSWORD = os.getenv("POSTGRES_PASSWORD", "password")
-DATABASE_URL = f"postgresql://postgres:{_PG_PASSWORD}@localhost:5433/open_navigator"
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
+
+
+def _resolve_database_url() -> str:
+    url = (
+        DATABASE_URL
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 STEPS = [
     {
@@ -99,7 +116,7 @@ STEPS = [
 def count_rows(tables: list[str]) -> dict[str, int | None]:
     counts: dict[str, int | None] = {}
     try:
-        conn = psycopg2.connect(DATABASE_URL)
+        conn = psycopg2.connect(_resolve_database_url())
         cur = conn.cursor()
         for table in tables:
             try:

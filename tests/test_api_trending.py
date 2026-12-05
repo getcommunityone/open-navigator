@@ -57,7 +57,8 @@ def test_resolve_db_url_priority_and_postgres_scheme(monkeypatch: pytest.MonkeyP
     for key in trending._DB_ENV_PRIORITY:
         monkeypatch.delenv(key, raising=False)
 
-    assert trending.resolve_db_url() == trending._DEFAULT_LOCAL_DB_URL
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        trending.resolve_db_url()
 
     monkeypatch.setenv("DATABASE_URL", "postgres://user:pass@db.example.com:5432/prod")
     assert trending.resolve_db_url() == "postgresql://user:pass@db.example.com:5432/prod"

@@ -2,10 +2,11 @@
 // cards linked to topics/questions through transcripts; each card drills into its
 // own decisions via fetchDecisions({ meetingId }).
 import api from '../lib/api'
+import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export type MeetingSort = 'recent' | 'interesting' | 'decisions'
 
-export interface MeetingCard {
+export interface MeetingCard extends HeadlineFields {
   /** event_meeting_id; null for a meeting that isn't analyzed yet (no meeting page). */
   meeting_id: number | null
   title: string | null

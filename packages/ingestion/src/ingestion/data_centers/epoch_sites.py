@@ -149,11 +149,14 @@ def _dsn(explicit: str | None = None) -> str:
     """
     if explicit and explicit.strip():
         return explicit.strip()
-    url = (os.environ.get("DATABASE_URL") or "").strip()
-    if url.startswith(("postgresql://", "postgres://")):
-        return url
-    password = os.environ.get("POSTGRES_PASSWORD") or "password"
-    return f"postgresql://postgres:{password}@localhost:5433/open_navigator"
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "DATABASE_URL"):
+        url = (os.environ.get(var) or "").strip()
+        if url.startswith(("postgresql://", "postgres://")):
+            return url
+    raise RuntimeError(
+        "No local database URL configured: pass --dsn or set OPEN_NAVIGATOR_DATABASE_URL "
+        "(or a Postgres DATABASE_URL). Neon variables are never read."
+    )
 
 
 def _host(dsn: str) -> str:

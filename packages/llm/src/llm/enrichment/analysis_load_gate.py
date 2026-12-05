@@ -145,7 +145,8 @@ def fetch_video_info(conn: Any, video_ids: Iterable[str]) -> dict[str, dict[str,
             "OR s.meeting_kind_probabilities ? 'town_hall' THEN "
             "COALESCE((s.meeting_kind_probabilities->>'government_meeting')::float, 0) + "
             "COALESCE((s.meeting_kind_probabilities->>'town_hall')::float, 0) END "
-            f"FROM {SCREEN_TABLE} s WHERE s.video_id = y.video_id)"
+            # #1973: a meeting can hold one reading per question version; use the latest.
+            f"FROM {SCREEN_TABLE} s WHERE s.video_id = y.video_id ORDER BY s.screened_at DESC LIMIT 1)"
             if has_screen
             else "NULL::float"
         )

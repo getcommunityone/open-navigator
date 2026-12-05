@@ -69,12 +69,15 @@ GET /api/search?q=dental&types=meetings,organizations&state=AL
 
 **Parameters:**
 - `q` (optional): Search query; omit to browse by filters
-- `types` (optional): Comma-separated types: `leaders`, `meetings`, `documents` (meeting videos), `meeting_documents`, `decisions`, `bills`, `topics`, `questions`, `causes`, `organizations`, `jurisdictions` (places), `grants`, `grant_opportunities`
+- `types` (optional): Comma-separated types: `leaders`, `meetings`, `documents` (meeting videos), `meeting_documents`, `decisions`, `bills`, `topics`, `questions`, `causes`, `organizations`, `jurisdictions` (places), `grants`, `grant_opportunities`, `news`
 - `state` (optional): 2-letter state code; `city` / `county_fips` / `jurisdiction_id` narrow further
 - `ntee_code` (optional): Filter organizations by NTEE code prefix
 - `org_type` (optional): Comma-separated organization sub-types, OR'd together; applies to `organizations` (see below). An unknown value returns 400.
 - `facets` (optional): `org_type` adds `org_type_totals` to the response
 - `limit` (optional): Max results per type (default: 20)
+
+**Changed 5 Dec 2026 (#1941):** `news` is a result type. It reads only `public.news_story` (local-government headlines that already passed the name gate, #1838) and the same serving-time name gate as `/api/news` runs again, so a headline naming a private person is never returned. The title is full-text matched (`plainto_tsquery`), and `description` is the headline with the matched words in `<mark>…</mark>` (`ts_headline`), which the card renders with `highlightSnippet`. A result carries `url` (the publisher's link, opens in a new tab), `metadata.source` (publisher), `metadata.date`, `metadata.state_code` and `metadata.jurisdiction`. `state` filters on `state_code`; `city` matches the place name through `jurisdiction_id`; `county_fips` is not applied (news is held at state and place grain). `type_totals.news` counts the same gated rows the list returns. With no `q` the list is newest first and carries the plain headline. Podcasts are not searchable yet (a follow-up once episodes are served in `public`, #1830).
+
 
 ### Organization sub-types (`org_type`)
 

@@ -209,7 +209,7 @@ QUESTION_VERSION = hashlib.sha256(
 
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
-    video_id                    text PRIMARY KEY,
+    video_id                    text NOT NULL,
     question_version            text NOT NULL,
     model                       text NOT NULL,
     meeting_kind                text,
@@ -236,8 +236,26 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     transcript_chars            integer NOT NULL,
     input_tokens                integer,
     answers                     jsonb NOT NULL,
-    screened_at                 timestamptz NOT NULL DEFAULT now()
+    screened_at                 timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (video_id, question_version)
 )
+"""
+
+# #1973: one reading per (meeting, question version), so a meeting screened under two wordings keeps both.
+# Tables created before #1973 have PK (video_id); widen it in place. No rows change.
+MIGRATE_PK_SQL = f"""
+DO $$
+BEGIN
+    IF (
+        SELECT count(*) FROM pg_index i
+        JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+        WHERE i.indrelid = '{TABLE}'::regclass AND i.indisprimary
+    ) = 1 THEN
+        ALTER TABLE {TABLE} DROP CONSTRAINT bronze_transcript_screen_jev_pkey;
+        ALTER TABLE {TABLE} ADD CONSTRAINT bronze_transcript_screen_jev_pkey
+            PRIMARY KEY (video_id, question_version);
+    END IF;
+END $$
 """
 
 # Additive columns for DBs created before #703 topic flags.
@@ -282,8 +300,7 @@ INSERT INTO {TABLE} (
     %(chunk_count)s, %(chunks_screened)s, %(transcript_chars)s, %(input_tokens)s,
     %(answers)s, %(screened_at)s
 )
-ON CONFLICT (video_id) DO UPDATE SET
-    question_version = EXCLUDED.question_version,
+ON CONFLICT (video_id, question_version) DO UPDATE SET
     model = EXCLUDED.model,
     meeting_kind = EXCLUDED.meeting_kind,
     meeting_kind_probabilities = EXCLUDED.meeting_kind_probabilities,
@@ -889,6 +906,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         with conn.cursor() as cur:
             cur.execute(CREATE_SQL)
             cur.execute(ALTER_TOPIC_COLUMNS_SQL)
+            cur.execute(MIGRATE_PK_SQL)
         conn.commit()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(sql, [*params, args.limit])

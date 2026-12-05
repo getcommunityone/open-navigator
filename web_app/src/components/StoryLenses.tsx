@@ -83,6 +83,15 @@ export const CONTESTED_LENS: Lens = LENSES[0]
 // passages as the same rich preview tile (YouTube still + place/date) the
 // homepage and Browse Topics use, with a cyan "Transcript" badge that matches
 // the Transcripts tab header. Not part of the LENSES carousel set.
+// News story tile (#1941): a local-government headline from public.news_story, linking out to the publisher.
+export const NEWS_LENS: Lens = {
+  id: 'news',
+  em: '\u{1F4F0}',
+  label: 'News',
+  desc: 'A news story about a local government',
+  clr: '#be123c',
+}
+
 export const TRANSCRIPT_LENS: Lens = {
   id: 'transcript',
   em: '\u{1F4C4}',
@@ -246,6 +255,8 @@ export interface RenderCard {
   excerpt?: React.ReactNode
   /** What the excerpt matched, shown as a "Mentions …" caption above it. */
   excerptLabel?: string
+  /** AI headline block (#1846): label, summary, decisions. Rendered after the excerpt, never instead of it. */
+  headline?: React.ReactNode
   /** Small status pill next to the lens pill (e.g. "Not yet analyzed"). */
   badge?: string
   /** Parsed speakers/voices who testified on this decision. When non-empty, the
@@ -426,6 +437,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
             {c.excerpt}
           </p>
         )}
+        {c.headline && <div className="mb-3">{c.headline}</div>}
 
         <div className="mb-3 flex flex-wrap gap-2">
           {c.stats.map((s) => {

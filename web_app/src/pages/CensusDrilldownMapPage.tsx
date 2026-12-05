@@ -54,6 +54,7 @@ import CensusDrilldownStage, {
 import { useMediaQuery } from '../hooks/useMediaQuery'
 import CensusDrilldownLocalView from '../components/CensusDrilldownLocalView'
 import PinnedAddressParcelCard from '../components/PinnedAddressParcelCard'
+import PinnedMeetingsButton, { normalizeMeetingsGeoid } from '../components/PinnedMeetingsButton'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { deflate, isDollarMetric, peakYearOf } from '../utils/inflation'
 import { useInflationToggle } from '../hooks/useInflationToggle'
@@ -2151,6 +2152,15 @@ export default function CensusDrilldownMapPage() {
                   )}
                   {isPinned ? (
                     <div className="mt-3 flex flex-col gap-1.5 border-t border-slate-100 pt-2.5">
+                      <PinnedMeetingsButton
+                        geoid={
+                          pinnedPlace
+                            ? normalizeMeetingsGeoid(pinnedPlace.geoid, 7)
+                            : pinnedCounty
+                              ? normalizeMeetingsGeoid(pinnedCounty.geoid, 5)
+                              : null
+                        }
+                      />
                       <button
                         type="button"
                         onClick={drillPinnedCountyToStreet}

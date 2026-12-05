@@ -2691,6 +2691,12 @@ sources:
           - name: loaded_at
             description: "Ingestion timestamp."
 
+      - name: bronze_meeting_headline_ai
+        description: |
+          Headline tier (#1832): a title, summary and up to 5 decisions per meeting from a trimmed
+          transcript. One row per (video_id, prompt_version); written by llm.gemini.meeting_headline.
+          Raw text may carry house addresses: stg_meeting_headline_ai strips them (#1846).
+
       - name: bronze_meeting_speaker_intro
         config:
           loaded_at_field: extracted_at

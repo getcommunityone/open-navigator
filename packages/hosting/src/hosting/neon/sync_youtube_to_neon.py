@@ -27,9 +27,22 @@ from loguru import logger
 load_dotenv()
 
 # Database connections
-LOCAL_DB_URL = os.getenv(
-    'LOCAL_DATABASE_URL',
-    'postgresql://postgres:password@localhost:5433/open_navigator'
+def _resolve_local_db_url() -> str:
+    for var in ("LOCAL_DATABASE_URL", "OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        val = (os.getenv(var) or "").strip()
+        if val:
+            return val
+    raise RuntimeError(
+        "No local database URL configured: set LOCAL_DATABASE_URL, "
+        "OPEN_NAVIGATOR_DATABASE_URL, or NEON_DATABASE_URL_DEV."
+    )
+
+
+LOCAL_DB_URL = (
+    os.getenv("LOCAL_DATABASE_URL")
+    or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
 )
 # Use NEON_DATABASE_URL (cloud), NOT NEON_DATABASE_URL_DEV (which is local)
 NEON_DB_URL = os.getenv('NEON_DATABASE_URL')
@@ -73,7 +86,7 @@ def sync_youtube_data(batch_size=1000, incremental=True):
     
     # Connect to both databases
     logger.info("📡 Connecting to databases...")
-    local_conn = psycopg2.connect(LOCAL_DB_URL)
+    local_conn = psycopg2.connect(LOCAL_DB_URL or _resolve_local_db_url())
     neon_conn = psycopg2.connect(NEON_DB_URL)
     
     try:

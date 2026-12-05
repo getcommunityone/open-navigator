@@ -15,8 +15,7 @@ Usage:
         --file data/cache/hud/ZIP_COUNTY_122025.xlsx --limit 500
 
 Configuration:
-    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db
-    (replaces hardcoded postgresql://postgres:password@localhost:5433).
+    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db.
 """
 from __future__ import annotations
 

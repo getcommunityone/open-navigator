@@ -30,9 +30,9 @@
        shows its status only; other topics with their own vocabulary have no catch-all (we do not guess).
     4. Status, from the bill's own OpenStates fields:
          enacted — a chapter citation, or the latest action says signed by the governor (New Mexico: a bare
-                   "Signed") / approved by governor / chaptered / act no. / public act / pub. ch. / became law /
-                   effective / filed with the secretary of state; a Speaker's or Senate President's signature is not
-                   enactment;
+                   "Signed") / approved by governor / chaptered / Acts of Assembly / Chapter N (VA, NV; #1308) /
+                   act no. / public act / pub. ch. / became law / effective / filed with the secretary of state;
+                   a Speaker's or Senate President's signature is not enactment;
          failed  — the latest action says died / failed to pass (not a failed amendment or motion) / sine die /
                    postponed indefinitely / inexpedient / veto sustained / withdrawn by the sponsor (not "withdrawn
                    from committee") / killed / left in committee / left pending / upon adjournment / laid on the
@@ -168,7 +168,7 @@ statused as (
                  )
               -- A governor's signature, never a presiding officer's ("Signed by the Speaker" happens at enrollment, before
               -- the governor acts). New Mexico records the governor's signature as a bare "Signed".
-              or coalesce(c.latest_action_description, '') ~* '(signed by (the )?gov|governor signed|gov\w*\.? signed|^signed\.?$|signed chap|approved by (the )?governor|chaptered|act no\.|public act|pub\. ch|became law|becomes law|effective|filed with (the )?secretary of state)'
+              or coalesce(c.latest_action_description, '') ~* '(signed by (the )?gov|governor signed|gov\w*\.? signed|^signed\.?$|signed chap|approved by (the )?governor|chaptered|acts of assembly|\mchapter\s+[0-9]+|\mchap0*[0-9]+|act no\.|public act|pub\. ch|became law|becomes law|effective|filed with (the )?secretary of state)'
               then 'enacted'
             -- Only actions that end the bill: a withdrawal by its sponsor (not North Carolina's "Withdrawn From Com/Cal",
               -- which moves it), a failed passage vote (not a failed amendment or motion), being laid on the table.

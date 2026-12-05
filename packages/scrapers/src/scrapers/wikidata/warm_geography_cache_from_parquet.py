@@ -47,11 +47,18 @@ from scrapers.wikidata.parquet_qid_lookup import (  # noqa: E402
 
 
 def _database_url() -> str:
-    return (
-        os.getenv("NEON_DATABASE_URL_DEV")
+    url = (
+        os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL."
+        )
+    return url
 
 
 def main() -> int:

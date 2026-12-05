@@ -22,6 +22,7 @@ models:
         enforced: true
       tags: ['data_centers', 'serving']
       post_hook:
+        - "{{ guard_no_shrink() }}"
         - "create index if not exists data_center_meeting_lean_state_idx on {{ this }} (state_code)"
         - "create index if not exists data_center_meeting_lean_jurisdiction_idx on {{ this }} (jurisdiction_id)"
     constraints:

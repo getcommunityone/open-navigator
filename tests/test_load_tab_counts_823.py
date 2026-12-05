@@ -263,26 +263,32 @@ promote = pytest.importorskip("ingestion.youtube.promote_to_c1_event")
 
 def test_local_warehouse_url_never_falls_back_to_production(monkeypatch):
     monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://prod.example/db")
-    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://other.example/db")
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
-    monkeypatch.setenv("POSTGRES_PASSWORD", "pw")
-    assert promote.local_warehouse_url() == "postgresql://postgres:pw@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        promote.local_warehouse_url()
     monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://dev.example/db")
     assert promote.local_warehouse_url() == "postgresql://dev.example/db"
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://local.example/db")
+    assert promote.local_warehouse_url() == "postgresql://local.example/db"
 
 
 def test_promotion_and_the_loader_resolve_the_same_database(monkeypatch):
     """Both steps of a Load run must write to one database."""
     import importlib
 
-    for dev in ("", "postgresql://dev.example/db"):
-        if dev:
-            monkeypatch.setenv("NEON_DATABASE_URL_DEV", dev)
-        else:
-            monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
-        monkeypatch.setenv("POSTGRES_PASSWORD", "pw")
-        reloaded = importlib.reload(loader)
-        assert reloaded.DATABASE_URL == promote.local_warehouse_url(), dev
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
+    monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
+    reloaded = importlib.reload(loader)
+    assert reloaded.DATABASE_URL == ""
+    with pytest.raises(RuntimeError):
+        reloaded._resolve_database_url()
+    with pytest.raises(RuntimeError):
+        promote.local_warehouse_url()
+
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://dev.example/db")
+    reloaded = importlib.reload(loader)
+    assert reloaded.DATABASE_URL == promote.local_warehouse_url() == "postgresql://dev.example/db"
     monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
     importlib.reload(loader)
 
@@ -296,7 +302,8 @@ def test_promote_cli_uses_the_local_warehouse_and_writes_counts(monkeypatch, tmp
 
     monkeypatch.setattr(promote, "run", fake_run)
     monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://prod.example/db")
-    monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
+    monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://dev@localhost:5433/open_navigator")
     out = tmp_path / "p.json"
     assert promote.main(["--local-warehouse", "--result-json", str(out)]) == 0
     assert "localhost:5433" in seen["database_url"] and "prod.example" not in seen["database_url"]

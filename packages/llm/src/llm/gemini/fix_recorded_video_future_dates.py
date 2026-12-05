@@ -32,11 +32,16 @@ _MANUAL_CORRECTIONS: dict[int, tuple[str, str]] = {
 
 
 def _database_url() -> str:
-    return os.getenv(
-        "NEON_DATABASE_URL_DEV",
-        "postgresql://postgres:%s@localhost:5433/open_navigator"
-        % os.getenv("POSTGRES_PASSWORD", "password"),
-    )
+    url = (
+        os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 
 def _load_transcript_text(conn, video_id: str) -> str:

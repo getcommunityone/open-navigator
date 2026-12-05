@@ -18,7 +18,7 @@ IRS 990 Schedule I grants in ``public.grant``. Keep them separate downstream.
 No API key is required.
 
 Usage:
-    export DATABASE_URL=postgresql://postgres:password@localhost:5433/open_navigator
+    export OPEN_NAVIGATOR_DATABASE_URL="$NEON_DATABASE_URL_DEV"
     python -m ingestion.grants_gov.bronze                       # all open opportunities
     python -m ingestion.grants_gov.bronze --keyword "oral health"
     python -m ingestion.grants_gov.bronze --statuses "forecasted|posted|closed"
