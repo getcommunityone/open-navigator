@@ -1,30 +1,44 @@
 """
 OAuth authentication routes - HuggingFace, Google, Facebook, GitHub
 """
-import os
-import hmac
 import hashlib
-import httpx
-from datetime import datetime, timedelta
-from typing import Optional
+import hmac
+import os
+from datetime import UTC, datetime, timedelta
+from typing import Annotated
 from urllib.parse import urlencode
-from dotenv import load_dotenv
-from loguru import logger
 
+import httpx
+from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
-from sqlalchemy.orm import Session
+from loguru import logger
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from api.database import get_db
-from api.models import User, OAuthState
 from api.auth import create_access_token, generate_state_token, is_admin_email
+from api.database import get_db
+from api.models import OAuthState, User
 from api.origins import is_safe_redirect
 
 # Load environment variables from .env file
 load_dotenv()
 
 router = APIRouter(prefix="/auth", tags=["authentication"])
+DbSession = Annotated[Session, Depends(get_db)]
+
+
+def _utcnow_naive() -> datetime:
+    """UTC timestamp without tzinfo to match naive SQLAlchemy DateTime columns."""
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
+def _is_expired(expires_at: datetime) -> bool:
+    """Compare an OAuthState.expires_at (naive or aware UTC) against current UTC."""
+    now = datetime.now(UTC)
+    if expires_at.tzinfo is None:
+        return expires_at < now.replace(tzinfo=None)
+    return expires_at < now
 
 # OAuth provider configurations
 OAUTH_PROVIDERS = {
@@ -73,16 +87,16 @@ class TokenResponse(BaseModel):
 class UserResponse(BaseModel):
     user_id: int
     email: str
-    username: Optional[str]
-    full_name: Optional[str]
-    avatar_url: Optional[str]
-    oauth_provider: Optional[str]
-    state: Optional[str]
-    county: Optional[str]
-    city: Optional[str]
-    school_board: Optional[str]
-    profile_completed: Optional[bool]
-    is_admin: Optional[bool] = False
+    username: str | None
+    full_name: str | None
+    avatar_url: str | None
+    oauth_provider: str | None
+    state: str | None
+    county: str | None
+    city: str | None
+    school_board: str | None
+    profile_completed: bool | None
+    is_admin: bool | None = False
 
 
 # Helper functions
@@ -97,10 +111,9 @@ def get_base_url(request: Request) -> str:
     - Returns: http://localhost:8001
     """
     # Check for explicit API_BASE_URL override first
-    if base_url := os.getenv('API_BASE_URL'):
+    if (base_url := os.getenv('API_BASE_URL')) and 'localhost' not in base_url and '127.0.0.1' not in base_url:
         # Only use if it's not the default localhost value
-        if 'localhost' not in base_url and '127.0.0.1' not in base_url:
-            return base_url
+        return base_url
     
     # Detect from request headers (handles nginx reverse proxy)
     scheme = request.headers.get('x-forwarded-proto', request.url.scheme)
@@ -122,9 +135,9 @@ def get_or_create_user(
     email: str,
     provider: str,
     oauth_id: str,
-    full_name: Optional[str] = None,
-    avatar_url: Optional[str] = None,
-    username: Optional[str] = None,
+    full_name: str | None = None,
+    avatar_url: str | None = None,
+    username: str | None = None,
     email_verified: bool = False,
 ) -> User:
     """Get existing user or create new one from OAuth data"""
@@ -147,7 +160,7 @@ def get_or_create_user(
         user.full_name = full_name or user.full_name
         user.avatar_url = avatar_url or user.avatar_url
         user.username = username or user.username
-        user.last_login = datetime.utcnow()
+        user.last_login = _utcnow_naive()
         user.is_admin = admin
         db.commit()
         return user
@@ -175,7 +188,7 @@ def get_or_create_user(
         user.full_name = full_name or user.full_name
         user.avatar_url = avatar_url or user.avatar_url
         user.username = username or user.username
-        user.last_login = datetime.utcnow()
+        user.last_login = _utcnow_naive()
         user.is_verified = True  # OAuth emails are verified
         user.is_admin = admin
         db.commit()
@@ -192,7 +205,7 @@ def get_or_create_user(
         is_verified=True,
         is_active=True,
         is_admin=admin,
-        last_login=datetime.utcnow(),
+        last_login=_utcnow_naive(),
     )
     db.add(user)
     db.commit()
@@ -205,8 +218,8 @@ def get_or_create_user(
 async def oauth_login(
     provider: str,
     request: Request,
-    db: Session = Depends(get_db),
-    redirect_uri: Optional[str] = None
+    db: DbSession,
+    redirect_uri: str | None = None
 ):
     """
     Initiate OAuth login flow
@@ -251,11 +264,11 @@ async def oauth_login(
             state_token=state,
             provider=provider,
             redirect_uri=redirect_uri,
-            expires_at=datetime.utcnow() + timedelta(minutes=10),
+            expires_at=_utcnow_naive() + timedelta(minutes=10),
         )
         db.add(oauth_state)
         db.commit()
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - convert any DB error into a clean 503
         db.rollback()
         logger.exception("Failed to persist OAuth state for {}: {}", provider, e)
         raise HTTPException(
@@ -310,10 +323,10 @@ def _safe_error_redirect_base(oauth_state) -> str:
 async def oauth_callback(
     provider: str,
     request: Request,
-    code: Optional[str] = None,
-    state: Optional[str] = None,
-    error: Optional[str] = None,
-    db: Session = Depends(get_db)
+    db: DbSession,
+    code: str | None = None,
+    state: str | None = None,
+    error: str | None = None,
 ):
     """OAuth callback handler"""
     
@@ -332,7 +345,7 @@ async def oauth_callback(
         OAuthState.provider == provider
     ).first()
     
-    if not oauth_state or oauth_state.expires_at < datetime.utcnow():
+    if not oauth_state or _is_expired(oauth_state.expires_at):
         # Phones often load the callback twice (Android Google handoff, Back after
         # signing in, a restored tab): the state row is deleted on first use, so the
         # second load lands here. Never log the user in (CSRF), but send them back
@@ -397,7 +410,7 @@ async def oauth_callback(
                         error_msg = error_data['error_description']
                     elif 'error' in error_data:
                         error_msg = error_data['error']
-                except:
+                except (ValueError, KeyError, TypeError):
                     error_msg = f"Authentication failed (HTTP {token_response.status_code})"
                 
                 # Provider and status only: the body can echo codes, tokens or user details (#1582).
@@ -431,11 +444,11 @@ async def oauth_callback(
             params = urlencode({'error': f'{provider.title()} login failed: Could not retrieve user information'})
             return RedirectResponse(url=_with_query(redirect_url, params))
     
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001 - redirect browser cleanly on any unexpected OAuth failure
         # Exception type only: the message can carry URLs, tokens or response text (#1582).
         logger.error(f"Unexpected error during {provider} OAuth: {type(e).__name__}")
         redirect_url = _safe_error_redirect_base(oauth_state)
-        params = urlencode({'error': f'{provider.title()} login failed: {str(e)}'})
+        params = urlencode({'error': f'{provider.title()} login failed: {e!s}'})
         return RedirectResponse(url=_with_query(redirect_url, params))
     
     # Get or create user. A verified-email conflict (an existing account owns
@@ -588,7 +601,7 @@ async def get_user_info(provider: str, access_token: str, config: dict) -> dict:
                 }
                 logger.info("✅ [FACEBOOK] User info built")
                 
-            except Exception as e:
+            except Exception as e:  # noqa: BLE001 - return None so callback handles provider failure cleanly
                 logger.error(f"❌ [FACEBOOK] Exception during user info fetch: {type(e).__name__}")
                 return None
         
@@ -631,7 +644,7 @@ async def get_user_info(provider: str, access_token: str, config: dict) -> dict:
 @router.get("/me", response_model=UserResponse)
 def get_current_user_info(
     request: Request,
-    db: Session = Depends(get_db)
+    db: DbSession,
 ):
     """Get current authenticated user info"""
     
@@ -658,7 +671,7 @@ def get_current_user_info(
 def update_user_profile(
     profile_data: dict,
     request: Request,
-    db: Session = Depends(get_db)
+    db: DbSession,
 ):
     """Update user profile (location preferences)"""
     
@@ -684,7 +697,7 @@ def update_user_profile(
         if field in allowed_fields and hasattr(user, field):
             setattr(user, field, value)
     
-    user.updated_at = datetime.utcnow()
+    user.updated_at = _utcnow_naive()
     db.commit()
     db.refresh(user)
     
