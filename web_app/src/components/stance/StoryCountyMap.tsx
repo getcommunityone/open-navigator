@@ -13,13 +13,12 @@ import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stance
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
   hasDisagreement,
-  leanFill,
   leanLine,
   type LeanCounts,
 } from '../home/storyColors'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
-import { COMMENT_KEY, COMMENT_NOTE, OFFICIALS_ONLY_LABEL, READING_NOTE, RING_LABEL, placeWords } from './countyMapWords'
+import { COMMENT_NOTE, READING_NOTE, RING_LABEL, placeWords } from './countyMapWords'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
 import { resolveVideoId, startFromUrl } from './quoteCardUtils'
 import type { MapPassage } from './StoryDotMap'
@@ -57,8 +56,6 @@ export interface PlaceCount extends LeanCounts {
   silent_meetings?: number
 }
 
-const CAPTION_COLORS = { for: '#388f82', against: '#bc615b', neutral: '#aeb7b8' }
-const OFFICIAL_POSITION_COLOR = '#817097'
 
 function commentBands(places: PlaceCount[]): StanceCounts {
   const total = places.reduce((n, p) => n + (p.caption_comments ?? 0), 0)
@@ -124,6 +121,9 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
+/** Town labels drawn on a state's map at once (#1835); the rest show on hover. */
+const MAX_TOWN_LABELS = 6
+
 export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
@@ -307,21 +307,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
 
   const { byCounty, counts, stances, captions, leans, rings, unplaced } = placed
   const max = Math.max(0, ...counts.values())
-  const officialsOnly = new Set(
-    [...byCounty].filter(([id, places]) =>
-      !captions.has(id) && !stances.has(id) && !leans.get(id)?.public_against_meetings &&
-      places.some((p) => p.official_for_meetings || p.official_against_meetings || p.official_divided_meetings)
-    ).map(([id]) => id),
-  )
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   const colorFor = (i: number, n: number | undefined): string => {
     const side = sides[i]
     const id = grid.dots[i]!.id
-    if (captions.has(id) && side && side !== 'question') return CAPTION_COLORS[side]
+    // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, both sides or no side, and meetings
+    // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
+    // of the side they show; a county where only officials' position is known is grey (the table gives it).
     if (side) return BOX_COLORS[side]
-    if (officialsOnly.has(id)) return OFFICIAL_POSITION_COLOR
-    // #1117: no speakers on record but the AI reading found the public mostly opposed: the lighter red.
-    return n && n > 0 ? leanFill(leans.get(id), meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)) : HOUSE_THEME.neutral
+    if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
+    return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
   }
   const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id) && !captions.has(id)).length
   const disagreeCounties = new Set([...leans].filter(([, l]) => hasDisagreement(l)).map(([id]) => id))
@@ -452,7 +447,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // uppercase, letter-spaced, lighter ("MARICOPA COUNTY"). Sizes follow the grid step so the labels scale with the map, but
   // never render under 12px (towns) or 10.5px (counties) however small the map is drawn (#1309); fewer then fit, and the
   // overlap rule below drops the rest.
-  const labelSize = labelUnits(grid.step * 1.5, vbW, drawnWidth, MAP_MIN_LABEL_PX)
+  // At least 13px on screen (#1835): the map's labels were too small to read.
+  const labelSize = labelUnits(grid.step * 1.5, vbW, drawnWidth, Math.max(13, MAP_MIN_LABEL_PX))
   const countySize = labelUnits(labelSize * 0.82, vbW, drawnWidth, MAP_MIN_COUNTY_PX)
   const labels = (() => {
     const x0 = bx0 - pad
@@ -473,7 +469,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           .map((p) => ({ place: p, x: cx, y: cy, county, ring: false }))
       }),
     ].sort((a, b) => Number(isScopeCity(b.place)) - Number(isScopeCity(a.place)) || Number(b.ring) - Number(a.ring) || b.place.meetings - a.place.meetings)
+    // Fewer permanent labels (#1835): the towns with the most meetings, and the town the story is scoped to. County names
+    // and the other towns show in the line under the map on hover.
+    let towns = 0
     for (const c of cands) {
+      if (!c.ring) continue
+      if (!isScopeCity(c.place) && towns >= MAX_TOWN_LABELS) continue
       // Shown as people say it (#1115): "Casa Grande", not "Casa Grande city" (the Data Explorer's rule). Only the Census's
       // lowercase suffix is dropped, so a name that ends in a capitalised word keeps it ("Garden City", #1117).
       const name = (c.place.jurisdiction_name ?? '').trim()
@@ -493,6 +494,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       const hit = tries.find((t) => free(t.box))
       if (!hit) continue
       boxes.push(hit.box)
+      if (!isScopeCity(c.place)) towns++
       out.push({ key: c.place.jurisdiction_id, x: hit.x, y: c.y, anchor: hit.anchor, text, county: c.county, ring: c.ring, mine: isScopeCity(c.place) })
     }
     return out
@@ -528,19 +530,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
   const caption = `${subjectCap} meetings by county · ${stateName}`
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
+  const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
+  const sideWords = positions
+    ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split }
+    : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Both sides or no side' }
   const legend: LegendItem[] = [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-    ...(stances.size > 0
-      ? stanceMapKey.stances(positions ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split } : LEGEND_LABEL)
-      : []),
-    ...(captions.size ? [
-      { key: 'caption-for', label: COMMENT_KEY.for, color: CAPTION_COLORS.for },
-      { key: 'caption-against', label: COMMENT_KEY.against, color: CAPTION_COLORS.against },
-      { key: 'caption-other', label: COMMENT_KEY.other, color: CAPTION_COLORS.neutral },
-    ] : []),
-    ...(leanCounties > 0 ? [stanceMapKey.publicAgainst()] : []),
-    ...(officialsOnly.size ? [{ key: 'official-position', label: OFFICIALS_ONLY_LABEL, color: OFFICIAL_POSITION_COLOR }] : []),
-    stanceMapKey.meetingsRamp(stances.size > 0 || leanCounties > 0 || captions.size > 0 ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
+    ...(anySide ? stanceMapKey.stances(sideWords) : []),
+    stanceMapKey.meetingsRamp(anySide ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
     ...(rings.length > 0 ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
     stanceMapKey.empty(),
   ]
@@ -720,6 +717,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'} Circles mark the cities, towns and school districts with meetings.`
             : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}. Circles mark the cities, towns and school districts with meetings.`}
       </p>
+      {unplacedAll > 0 && (
+        <p className="stance-note" data-unplaced={unplacedAll}>
+          {unplacedHere > 0 && unplacedAll === unplacedHere
+            ? `${plural(unplacedHere)} from ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')} could not be placed in a county and ${unplacedHere === 1 ? 'is' : 'are'} not shaded.`
+            : `${plural(unplacedAll)} couldn't be placed on the map${unplacedHere > 0 ? ` (including ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')})` : ''} and ${unplacedAll === 1 ? 'is' : 'are'} not shaded.`}
+        </p>
+      )}
+      {slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown}
+      <details className="stance-map-table">
+        {/* The notes and the table wait here (#1835), so the map itself stays clean. */}
+        <summary>How to read this map · data table</summary>
       {max > 0 && (
         <>
           <p className="stance-note">
@@ -738,16 +746,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           </p>
         </>
       )}
-      {unplacedAll > 0 && (
-        <p className="stance-note" data-unplaced={unplacedAll}>
-          {unplacedHere > 0 && unplacedAll === unplacedHere
-            ? `${plural(unplacedHere)} from ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')} could not be placed in a county and ${unplacedHere === 1 ? 'is' : 'are'} not shaded.`
-            : `${plural(unplacedAll)} couldn't be placed on the map${unplacedHere > 0 ? ` (including ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')})` : ''} and ${unplacedAll === 1 ? 'is' : 'are'} not shaded.`}
-        </p>
-      )}
-      {slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown}
-      <details className="stance-map-table">
-        <summary>Show data table</summary>
+
         {listed.length === 0 ? (
           <p className="stance-note">No meetings found.</p>
         ) : (
