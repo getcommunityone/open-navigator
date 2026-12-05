@@ -22,8 +22,10 @@ A county is searched only when all of these hold:
   (default **7**). Every county a run tries is stamped, found or not (#770).
 - **In the launch cohort**, when the run has `--cohort data_centers`.
 
-Counties come never-searched first, then oldest search first. A run that stops (VPN off, Stop button)
-picks up the counties it hadn't reached, rather than starting again at the top of the alphabet.
+Counties come never-searched first, then oldest search first. If the VPN drops mid-run, Discover waits until
+`vpn_guard` passes (polling every `VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same county (#700). A run
+stopped by the Stop button picks up the counties it hadn't reached, rather than starting again at the top of the
+alphabet.
 
 `--recheck-after-days 0` turns the cooldown off and searches every county still missing a channel.
 

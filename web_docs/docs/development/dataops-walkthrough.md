@@ -67,8 +67,9 @@ malformed responses).
   marked `failed` with exit code `-1` so it can be picked up again.
 - Detached pipeline launches (Discover / catalog / captions / …) also warn on the Batch Job Status page when the
   launch log goes quiet for `BATCH_JOB_LAUNCH_WARN_SECONDS` (default 900) or when the log shows Surfshark/VPN down
-  ([#750](https://github.com/getcommunityone/open-navigator/issues/750)). Discover aborts the whole run on
-  `VpnRequiredError` instead of skipping county by county.
+  ([#750](https://github.com/getcommunityone/open-navigator/issues/750)). On `VpnRequiredError`, Discover waits until
+  `vpn_guard` passes (`VPN_WAIT_POLL_SECONDS`, default 30s) and retries the same county instead of skipping or exiting
+  ([#700](https://github.com/getcommunityone/open-navigator/issues/700)).
 - **Auto-resume** ([#752](https://github.com/getcommunityone/open-navigator/issues/752)): when launch is enabled,
   dead or stalled launches are re-spawned on the next dashboard `/launch` poll (default on via
   `BATCH_JOBS_AUTO_RESUME=1`, cap `BATCH_JOBS_AUTO_RESUME_MAX=5`). Exit code `0` is not resumed; VPN exit (`5`)

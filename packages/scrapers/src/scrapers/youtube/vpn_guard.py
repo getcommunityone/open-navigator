@@ -38,6 +38,8 @@ Environment:
     exit 5 (#1569). No YouTube request is made while it waits: the check stays
     fail-closed, it just doesn't give up on a blip.
   VPN_FLAP_POLL_SECONDS — sleep between those re-checks (default ``15``).
+  VPN_WAIT_POLL_SECONDS — sleep between polls in :func:`wait_until_vpn_up`
+    (default ``30``), matching ``youtube_run_priority_states_last_n.sh`` (#700).
 """
 
 from __future__ import annotations
@@ -63,6 +65,7 @@ DEFAULT_IP_LOOKUP_ATTEMPTS = 3
 DEFAULT_IP_LOOKUP_DELAY_SECONDS = 2.0
 DEFAULT_FLAP_GRACE_SECONDS = 90.0
 DEFAULT_FLAP_POLL_SECONDS = 15.0
+DEFAULT_WAIT_POLL_SECONDS = 30.0
 ROUTE_TABLE = Path("/proc/net/route")
 OFF_MESSAGE = "Surfshark is off: connect it, then re-run"
 
@@ -178,6 +181,10 @@ def _flap_grace_seconds() -> float:
 
 def _flap_poll_seconds() -> float:
     return max(1.0, _env_seconds("VPN_FLAP_POLL_SECONDS", DEFAULT_FLAP_POLL_SECONDS))
+
+
+def _wait_poll_seconds() -> float:
+    return max(1.0, _env_seconds("VPN_WAIT_POLL_SECONDS", DEFAULT_WAIT_POLL_SECONDS))
 
 
 def _valid_ip(text: str) -> Optional[str]:
@@ -299,6 +306,7 @@ _last_routes: Optional[RouteInfo] = None
 _opt_out_warned = False
 _clock: Callable[[], float] = time.monotonic
 _sleep: Callable[[float], None] = time.sleep
+_wait_loop_state = threading.local()
 
 
 def reset_cache() -> None:
@@ -389,6 +397,8 @@ def _recheck_through_flap(
     so other threads wait here too instead of reaching YouTube unverified.
     """
     routes = read_routes()
+    if getattr(_wait_loop_state, "active", False):
+        return status, routes
     grace = _flap_grace_seconds()
     if grace <= 0:
         return status, routes
@@ -417,6 +427,48 @@ def require_vpn_for_url(
     """:func:`require_vpn` when ``url`` is a YouTube URL; no-op for any other host."""
     if is_youtube_url(url):
         require_vpn(recheck_seconds=recheck_seconds)
+
+
+def wait_until_vpn_up(
+    what: str = "YouTube step",
+    poll_seconds: float | None = None,
+) -> None:
+    """Poll :func:`require_vpn` until the VPN is up, sleeping between tries (#700).
+
+    Honors ``VPN_WAIT_POLL_SECONDS`` (default 30) when ``poll_seconds`` is omitted,
+    matching ``youtube_run_priority_states_last_n.sh``. Suppresses the inner
+    ``VPN_FLAP_GRACE_SECONDS`` wait while polling so each retry sleeps once per
+    ``poll_seconds``. Logs a Surfshark/VPN warning on the first failure so the
+    batch-jobs dashboard keeps surfacing VPN-down status while waiting.
+    """
+    poll = _wait_poll_seconds() if poll_seconds is None else max(0.0, float(poll_seconds))
+    warned = False
+    prev_active = getattr(_wait_loop_state, "active", False)
+    _wait_loop_state.active = True
+    try:
+        while True:
+            try:
+                require_vpn()
+                if warned:
+                    logger.info("vpn_guard: VPN up again; retrying {}", what)
+                return
+            except VpnRequiredError as exc:
+                if not warned:
+                    warned = True
+                    logger.warning(
+                        "vpn_guard: VPN down during {} ({}); waiting until vpn_guard passes "
+                        "(poll {:.0f}s)...",
+                        what,
+                        exc,
+                        poll,
+                    )
+                else:
+                    logger.debug(
+                        "vpn_guard: still waiting for VPN during {}: {}", what, exc
+                    )
+                _sleep(poll)
+    finally:
+        _wait_loop_state.active = prev_active
 
 
 def exit_if_vpn_off(func: F) -> F:
