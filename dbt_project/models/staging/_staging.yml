@@ -2411,6 +2411,17 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_proposition_validation
+        description: >
+          The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from
+          data/cache/proposition_validation/<topic>.json by llm.typesafe.proposition_validation_store (#1985), values
+          as written. Until the first load, stg_jev__proposition_validation builds empty.
+        columns:
+          - name: proposition_slug
+          - name: axis
+          - name: question_version
+          - name: generated_at
+          - name: validation_passed
       - name: bronze_transcript_proposition_jev
         description: >
           Jev (TypeSafe) v4 reading of one proposition in one item episode of a meeting, per axis (#1794, epic #1788;
