@@ -38,7 +38,14 @@ def test_load_steps_target_the_local_warehouse_not_prod(orch):
 
 
 def test_defaults_per_group(orch):
-    assert orch.DEFAULT_STEPS_BY_GROUP["load"] == ["dbt-staging", "promote-events", "load-analysis", "dbt-gold"]  # #827
+    assert orch.DEFAULT_STEPS_BY_GROUP["load"] == [
+        "dbt-staging",
+        "promote-events",
+        "load-analysis",
+        "dbt-gold",
+        "assign-questions",
+        "dbt-questions",
+    ]  # #827, #843, #885
     assert orch.DEFAULT_STEPS_BY_GROUP["deploy"] == ["database"]
     assert orch.DEFAULT_STEPS == ["database"]  # unchanged for existing callers
 
@@ -50,6 +57,8 @@ def test_available_steps_carry_their_group(orch):
         "promote-events": "load",
         "load-analysis": "load",
         "dbt-gold": "load",
+        "assign-questions": "load",
+        "dbt-questions": "load",
         "database": "deploy",
         "web": "deploy",
     }

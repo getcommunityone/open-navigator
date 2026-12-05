@@ -117,6 +117,30 @@ STEP_DEFS: Dict[str, Dict[str, Any]] = {
             "bronze_uncontested_items_from_ai",
         ],
     },
+    "assign-questions": {
+        "group": "load",
+        "label": "Assign to policy questions — embeddings",
+        "description": (
+            "Embed new decisions locally and attach each to the nearest stored policy question "
+            "(no LLM calls; below-threshold decisions stay unassigned for the next full re-cluster)."
+        ),
+        "target": "local-warehouse",
+        # --local-warehouse: same local database as promotion and the loader, never production (#885).
+        "argv": [
+            "{python}", "-m", "llm.policy_questions.assign_instances",
+            "--embed", "--local-warehouse", "--result-json", "{result}",
+        ],
+    },
+    "dbt-questions": {
+        "group": "load",
+        "label": "Rebuild question marts — dbt",
+        "description": (
+            "dbt run for stg_question_instance and its downstream question marts (question_instance, "
+            "policy_question rollups, browse counts), then refresh the public serving views."
+        ),
+        "target": "local-warehouse",
+        "argv": ["{dbt}", "run", "--project-dir", "dbt_project", "--select", "stg_question_instance+"],
+    },
     "database": {
         "group": "deploy",
         "label": "Database — serving copy (Neon prod)",
@@ -135,7 +159,14 @@ STEP_DEFS: Dict[str, Dict[str, Any]] = {
 # Default pipeline per group. For ``deploy`` it is the database serving copy only; ``web`` is
 # selectable in the panel but not run by default (it's a separate, flakier concern).
 DEFAULT_STEPS_BY_GROUP: Dict[str, List[str]] = {
-    "load": ["dbt-staging", "promote-events", "load-analysis", "dbt-gold"],
+    "load": [
+        "dbt-staging",
+        "promote-events",
+        "load-analysis",
+        "dbt-gold",
+        "assign-questions",
+        "dbt-questions",
+    ],
     "deploy": ["database"],
 }
 DEFAULT_STEPS: List[str] = DEFAULT_STEPS_BY_GROUP["deploy"]  # back-compat

@@ -12,6 +12,10 @@ work. LLM-free.
 from __future__ import annotations
 
 import argparse
+import json
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict
 
 from loguru import logger
@@ -141,7 +145,23 @@ def run(source: str = "decisions", state: str = "AL", limit: int | None = None,
     return n
 
 
-def main() -> None:
+def write_result_json(path: Path, embedded: int, *, dry_run: bool = False) -> None:
+    """Write embed count for a standalone or Load-tab run (#885)."""
+    payload = {
+        "schema": 1,
+        "kind": "embed-instances",
+        "dry_run": dry_run,
+        "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "counts": {"embedded": embedded},
+        "items": [],
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    tmp.replace(path)
+
+
+def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Embed instances for the policy-question registry.")
     ap.add_argument("--source", choices=["decisions", "bills"], default="decisions")
     ap.add_argument("--state", default="AL", help="State code for --source bills.")
@@ -149,15 +169,40 @@ def main() -> None:
     ap.add_argument("--full-refresh", action="store_true")
     ap.add_argument("--database-url", default=None)
     ap.add_argument(
+        "--local-warehouse",
+        action="store_true",
+        help="Write to the local warehouse (OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV); "
+             "never NEON_DATABASE_URL.",
+    )
+    ap.add_argument("--result-json", type=Path, default=None, help="Write the embed count to this JSON file.")
+    ap.add_argument(
         "--allow-model-change", action="store_true",
         help="Write vectors from a different encoder or dimension than the table holds. "
              "Only with --full-refresh, and re-cluster afterwards.",
     )
-    args = ap.parse_args()
-    run(source=args.source, state=args.state, limit=args.limit,
-        full_refresh=args.full_refresh, database_url=args.database_url,
-        allow_model_change=args.allow_model_change)
+    args = ap.parse_args(argv)
+    if args.local_warehouse and args.database_url:
+        ap.error("--local-warehouse and --database-url cannot be combined")
+    try:
+        db_url = db.local_warehouse_url() if args.local_warehouse else args.database_url
+    except RuntimeError as exc:
+        logger.error("{}", exc)
+        return 2
+    n = run(
+        source=args.source,
+        state=args.state,
+        limit=args.limit,
+        full_refresh=args.full_refresh,
+        database_url=db_url,
+        allow_model_change=args.allow_model_change,
+    )
+    if args.result_json:
+        try:
+            write_result_json(args.result_json, n)
+        except OSError as exc:
+            logger.warning("Could not write the result file {}: {}", args.result_json, exc)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

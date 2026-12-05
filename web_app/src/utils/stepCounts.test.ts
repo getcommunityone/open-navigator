@@ -22,4 +22,9 @@ describe('hasProblems', () => {
     expect(hasProblems({ models: 1, success: 0, error: 1 })).toBe(true)
     expect(hasProblems({ models: 1, success: 1, error: 0 })).toBe(false)
   })
+
+  it('is true for an assign-questions step with unassigned decisions (#885)', () => {
+    expect(hasProblems({ embedded: 4, assigned: 3, unassigned: 1 })).toBe(true)
+    expect(hasProblems({ embedded: 4, assigned: 4, unassigned: 0 })).toBe(false)
+  })
 })
