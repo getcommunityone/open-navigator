@@ -565,6 +565,11 @@ outputPorts:
   contractId: open-navigator-public-topic_place_meeting
   type: table
   description: 'One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates.'
+- name: meeting_video_jurisdiction
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_video_jurisdiction
+  type: table
+  description: 'One row per meeting video (video_id): the government its recording is attached to (event_youtube_with_jurisdiction), only when that government is in jurisdictions.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading
