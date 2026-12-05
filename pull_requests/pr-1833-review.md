@@ -5,8 +5,8 @@ title: "feat(llm): headline tier, a title, summary and decisions from a trimmed 
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: fff327165c98dbff75c4c965b95166d5f5319501
-verdict: request-changes
+head_sha: 3631e4ef3fee49a2599fb33cf1fa63333dcca8be
+verdict: approve
 ---
 
 # PR Review: feat(llm): headline tier, a title, summary and decisions from a trimmed transcript (#1832)
@@ -21,25 +21,26 @@ Automated review (#648) for PR #1833 on `feat/1832-meeting-headline`. Heuristic 
 - `packages/llm/src/llm/gemini/meeting_headline.py`
 - `packages/llm/tests/test_meeting_headline.py`
 - `prompts/meeting_headline.md`
+- `pull_requests/pr-1833-review.md`
 
 ## CI Status
 
-See the PR checks on `fff327165c98`.
+See the PR checks on `3631e4ef3fee`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
-- Secrets / credentials: **findings**
+- Secrets / credentials: clean (heuristic)
 - Fabricated data / personal / destructive: see findings
 
 ## Strengths
 
-- (blocked on scan findings below)
+- Automated scans found no secret/credential patterns in added lines.
 
 ## Findings
 
 ### 🔴 Blocking (Critical)
 
-- Possible secret or credential pattern matched: `(?i)(api[_-]?key|secret|password|token)\s*[=:]\s…`
+None.
 
 ### 🟡 Should fix (Important)
 
@@ -51,4 +52,4 @@ None from automated heuristics.
 
 ## Verdict
 
-**request-changes**
+**approve**
