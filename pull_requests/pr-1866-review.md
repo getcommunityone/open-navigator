@@ -3,51 +3,29 @@ pr: 1866
 branch: fix/1771-purge-child-tables
 title: "fix(ingestion): the gated-meeting cleanup removes rows in child tables first"
 author: jcbowyer
-reviewed_at: 2026-12-05
-reviewer: github-actions
-head_sha: f914549f1611cfee8d835fa57a5b6bd1788e8a99
+reviewed_at: 2026-12-04
+reviewer: coordinator (Claude Opus 5.5)
 verdict: approve
 ---
 
-# PR Review: fix(ingestion): the gated-meeting cleanup removes rows in child tables first
+# PR Review
 
-## Summary
+Refs #1771. The cleanup now removes child-table rows before their parents. It found its targets from the catalog and ran its dry run against the local warehouse without error.
 
-Automated review (#648) for PR #1866 on `fix/1771-purge-child-tables`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Checks
 
-## Scope of Change
+- 18 tests pass.
+- ruff clean.
+- The earlier failed apply changed nothing: it rolled back, and all 73 meetings were still present when checked afterwards.
 
-- `packages/ingestion/src/ingestion/youtube/purge_gated_meetings.py`
-- `packages/ingestion/tests/test_purge_gated_meetings.py`
+## Scans
 
-## CI Status
-
-See the PR checks on `f914549f1611`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+The command deletes data by design; the owner runs it, and it runs in one transaction. It touches only rows tied to the gated videos. No secrets, no personal data.
 
 ## Findings
 
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+Nit: the dry run counts a row once for each path that reaches it, so its total overstates what will be removed.
 
 ## Verdict
 
-**approve**
+approve. It ships a command that deletes data, so it waits for the owner's "merge".
