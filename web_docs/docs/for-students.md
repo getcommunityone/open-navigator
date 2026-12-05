@@ -391,7 +391,10 @@ checks block a merge until they pass.
   frontend build, docs build, backend tests, API types, and a Docker build that runs only when Docker files change;
 - [`pr-conventions.yml`](https://github.com/getcommunityone/open-navigator/blob/main/.github/workflows/pr-conventions.yml)
   with [`pr_conventions.py`](https://github.com/getcommunityone/open-navigator/blob/main/.github/scripts/pr_conventions.py):
-  a custom check that fails a PR whose linked issue lacks its four parts;
+  a custom check that fails a PR whose linked issue lacks its four parts, paired with an automated
+  `Write pull_requests/pr-N-review.md` job that pushes a heuristic rubric review with `REVIEW_BOT_TOKEN` (so required
+  checks still trigger on its commit) and exits cleanly if the PR author already pushed their own review while the job
+  was running (#833);
 - [`deploy-databricks.yml`](https://github.com/getcommunityone/open-navigator/blob/main/.github/workflows/deploy-databricks.yml):
   deploys the Databricks bundle on merge, and skips cleanly when the secrets aren't set;
 - [`gpu-diarize-modal.yml`](https://github.com/getcommunityone/open-navigator/blob/main/.github/workflows/gpu-diarize-modal.yml):

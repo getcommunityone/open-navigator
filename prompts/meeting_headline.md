@@ -1,4 +1,4 @@
-version: 1
+version: 2
 
 ## Task
 Read the passage from a local government meeting transcript and write a headline for it. Output ONLY one JSON object, with no other text:
@@ -16,6 +16,7 @@ Read the passage from a local government meeting transcript and write a headline
 ## Rules
 - Use only what the passage says. The passage may be a trimmed excerpt: the opening and the votes, not every item. Do not guess at what was cut.
 - Never invent a decision, an amount, a place or a name. If a detail is not in the passage, leave it out.
+- Never write a street address or house number ("17 Constitution Road", "27 South 32nd Avenue"). Name the street, neighborhood or public building only when it helps, with no house number: "a dock project on Constitution Road".
 - Do not name private residents or members of the public who spoke, and do not mention anyone's health, religion, race or ethnicity, immigration status, sexual orientation, disability, criminal history, finances or home address. Never name a child or student.
 - Officials (council members, the mayor, staff speaking in their role) may be named only as the passage states them, and only when it helps the headline.
 - Write in plain English. No opinions, no praise or blame.
