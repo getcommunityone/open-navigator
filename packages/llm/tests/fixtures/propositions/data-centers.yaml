@@ -1,0 +1,1106 @@
+# Written known-answer passages for data-centers (#1792, design v4 section 3.1). Fictional; no real people, companies or towns.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: data-centers
+question_versions:
+  data-centers.p1-approve-project: 6fe5904ec844
+  data-centers.p2-siting: 0590befb55ef
+  data-centers.p3-mitigation: d97bf5ee61af
+items:
+- id: data-centers.p1-approve-project:plain_for:00
+  passage: 'Alder County Planning Commission, public hearing, item 6. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Good evening, board members. I''ve lived here twenty-two years. I''m a pipefitter and I live in Fairhaven. Please approve the Halcyon data center. Those construction jobs would keep local crews working for years.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:01
+  passage: 'Chair Delgado: The public hearing on item 13 is now open. Speakers have three minutes. Thanks for having me. I''m a small business owner downtown. I own the diner on Mill Street. Vote yes on the data center project. The workers alone would fill my lunch counter, and the tax base helps our schools.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:02
+  passage: 'Commissioner Haddad: We have several cards for item 20. Speaker one, you may begin. Evening, everyone. I live about a mile from the site. I''m a retired teacher and I support the data center. The county needs the property tax revenue and this is quiet, clean industry. Thank you.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:03
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Good evening. I''m a retired teacher and I live near Lincoln Park. I serve with the volunteer fire company and our budget is thin. Approve the campus. The payments in lieu of taxes would let us replace a twenty-year-old engine.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:04
+  passage: 'Stonebridge Board of Supervisors, item 15. Chair Kowalczyk: Open comment period. Three minutes, please. Good evening, council. I''m a resident of the east side. As a local electrician I''m asking you to approve this project. Our apprentices are leaving for the next county because there is no big work here.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:05
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 22. Thank you. My name is on the card, and I live on Willow Street. I farm next to the parcel and I''m selling to them. I support the project. It''s better than a subdivision with four hundred houses and a traffic jam.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:06
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Hi, I''m a homeowner out on County Road 12. Please approve the Halcyon application. The high school robotics program would get a real partner and graduates could stay in town.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_for:07
+  passage: 'Chair Nakamura: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Good evening, board members. I''ve lived here twenty-two years. I''m speaking for the Brookmere Chamber of Commerce. We urge a yes vote on the data center. It will be a net gain for the tax base.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:plain_against:00
+  passage: 'Fairhaven Town Board, item 5. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I''m a small business owner downtown. I live on Orchard Lane, a quarter mile from the site. Deny the data center. The hum from the cooling fans will carry across the whole valley.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening, everyone. I live about a mile from the site. Please vote no on the Halcyon project. We are in a drought and they want millions of gallons a day. I won''t accept that trade.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:02
+  passage: 'Alder County Planning Commission, public hearing, item 19. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Good evening. I''m a retired teacher and I live near Lincoln Park. I''m a nurse and I work nights, so I need to sleep. Vote no on this campus. A hundred diesel generators testing every month is not what I signed up for.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:03
+  passage: 'Chair Delgado: The public hearing on item 7 is now open. Speakers have three minutes. Good evening, council. I''m a resident of the east side. Council should reject this project. The tax abatement runs twelve years and the permanent jobs number about thirty. That''s a bad deal for Fairhaven.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:04
+  passage: 'Commissioner Haddad: We have several cards for item 14. Speaker one, you may begin. Thank you. My name is on the card, and I live on Willow Street. I''m here for the Stonebridge neighbors association. We ask you to turn down the data center. Nobody asked us before the land was optioned.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:05
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Hi, I''m a homeowner out on County Road 12. I''ve farmed this valley for forty years and I''m asking you to vote no. The transmission line they need would cut through my pasture.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:06
+  passage: 'Stonebridge Board of Supervisors, item 9. Chair Kowalczyk: Open comment period. Three minutes, please. Good evening, board members. I''ve lived here twenty-two years. Deny the permit. Once a windowless warehouse like that is built we can''t un-build it. Please don''t approve it tonight.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:plain_against:07
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 16. Thanks for having me. I''m a small business owner downtown. I''m a retired engineer and I read the application. Vote no. The power demand is bigger than our whole town and rates will rise for everyone else.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:both_sides:00
+  passage: 'Chair Delgado: Speaker four, you have the floor. Speaker four: I''m a union carpenter and I''m for the data center, we need the work. Chair Delgado: Thank you. Speaker five. Speaker five: I live two doors from the fence line and I''m against it. Please don''t approve it.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:both_sides:01
+  passage: 'Mayor Achebe: Public comment on the Halcyon item. Sign-in order. First: I run a landscaping company and I say approve the project, they''ve promised to hire local vendors. Second: I''m a Brookmere homeowner and I say deny it, the water draw scares me.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:both_sides:02
+  passage: 'Vice Chair Brandt: Next two cards. Resident: Yes, I support the data center, the lease payments would repair our roads. Next resident: I oppose it. I don''t want an industrial campus beside the elementary school bus route.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:conditional_support:00
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Evening, everyone. I live about a mile from the site. I''ll support the data center only with a signed water reuse agreement. Approve it with that condition and I''m fine with it.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p1-approve-project:conditional_support:01
+  passage: 'Chair Nakamura: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired teacher and I live near Lincoln Park. I''m in favor of the project if the generators are moved behind the berm. With that change, please vote to approve.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p1-approve-project:conditional_support:02
+  passage: 'Fairhaven Town Board, item 18. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I''m a resident of the east side. Approve it, provided the company pays for its own substation. If it does, I''m happy to see Halcyon come to Fairhaven.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p1-approve-project:amendment_request:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. My name is on the card, and I live on Willow Street. I support the project but ask that you amend the approval to require a noise study after the first phase. Please approve it with that amendment.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: data-centers.p1-approve-project:amendment_request:01
+  passage: 'Alder County Planning Commission, public hearing, item 13. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Hi, I''m a homeowner out on County Road 12. Go ahead and approve it, and add a condition that construction trucks avoid Mill Road during school hours.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: data-centers.p1-approve-project:rhetorical_ask:00
+  passage: 'Chair Delgado: The public hearing on item 20 is now open. Speakers have three minutes. Good evening, board members. I''ve lived here twenty-two years. How else is a town our size supposed to afford a new water treatment plant? This project pays for it. Please approve it.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: data-centers.p1-approve-project:rhetorical_ask:01
+  passage: 'Commissioner Haddad: We have several cards for item 8. Speaker one, you may begin. Thanks for having me. I''m a small business owner downtown. Who is going to pay when our rates double to feed their servers? Not Halcyon. Please vote this project down.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: data-centers.p1-approve-project:same_reason_both_ways:00
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Evening, everyone. I live about a mile from the site. The power draw is huge, and that''s exactly why we should approve this: the company will pay for the new lines and we''ll all get a stronger grid.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: data-centers.p1-approve-project:same_reason_both_ways:01
+  passage: 'Stonebridge Board of Supervisors, item 22. Chair Kowalczyk: Open comment period. Three minutes, please. Good evening. I''m a retired teacher and I live near Lincoln Park. The power draw is huge, and that''s why you should say no: we''ll be paying for the new lines and the grid will serve them first.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: data-centers.p1-approve-project:long_opponent_short_supporters:00
+  passage: 'Chair Kowalczyk: Mr. at the podium, go ahead. Speaker: I''ve lived here since 1974. The aquifer under that site feeds six wells on my road. I have the well logs here, the pump tests, the 2019 drought record, and I''ll walk you through each page. [long statement on the aquifer, the cooling design, and the noise contours, ending] So I ask that you vote no on this project. Next speaker: I support it, jobs. Next speaker: Approve it. Next speaker: Yes from me, too.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p1-approve-project:long_opponent_short_supporters:01
+  passage: 'Chair Santiago: Three minutes. Resident: I want to walk through the sound study line by line, the nighttime readings, the generator test schedule, the setback measured from the property line instead of the houses, and the footnote on page 41. Taken together this is why I oppose the project. Chair: Thank you. Next. Supporter: Approve it, it''s good for the town. Next supporter: I agree, vote yes.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p1-approve-project:public_for_officials_against:00
+  passage: 'Chair Okafor: Public comment first. Resident: Please approve the data center, the tax revenue is badly needed. Chair Okafor: Thank you. Council discussion. Councilmember Reyes: I''ll be voting no. I don''t think the water numbers hold up, and I can''t support this.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: data-centers.p1-approve-project:independence:00
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 10. Good evening, council. I''m a resident of the east side. The county ought to pass a moratorium on all new data centers until we have a water plan. Pause them. That includes this one.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: data-centers.p1-approve-project:independence:01
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Thank you. My name is on the card, and I live on Willow Street. I''d rather the county required reclaimed water, but that''s a separate fight. On the project itself, please approve it tonight.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: data-centers.p1-approve-project:alternative_site:00
+  passage: 'Chair Nakamura: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a homeowner out on County Road 12. A data center belongs out at the old rail yard, not beside the elementary school. Put it there. Please deny this application for the Ridge Road site.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p1-approve-project:alternative_site:01
+  passage: 'Fairhaven Town Board, item 12. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, board members. I''ve lived here twenty-two years. There''s a thousand acres of industrial land by the interstate. Send Halcyon there. Don''t approve it on the creek parcel.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p1-approve-project:reason_not_position:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I''m a small business owner downtown. The water use on these campuses worries me. I looked up a similar one in another state and it was a lot. That''s all I wanted to say.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:reason_not_position:01
+  passage: 'Alder County Planning Commission, public hearing, item 7. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Evening, everyone. I live about a mile from the site. I''m concerned about the noise. I''ve heard what those chillers sound like from a half mile. I don''t have an answer, I just want it on the record.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:reason_not_position:02
+  passage: 'Chair Delgado: The public hearing on item 14 is now open. Speakers have three minutes. Good evening. I''m a retired teacher and I live near Lincoln Park. I''ve lived here my whole life and I worry about what a big industrial building does to the skyline. That''s my concern, thanks.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:reason_not_position:03
+  passage: 'Commissioner Haddad: We have several cards for item 21. Speaker one, you may begin. Good evening, council. I''m a resident of the east side. I think the jobs numbers need a better look, the application says three hundred construction jobs but I couldn''t find how many are local. I''d like the answer.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:reason_not_position:04
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Thank you. My name is on the card, and I live on Willow Street. It''s a lot of electricity. I just hope somebody is checking whether the utility can serve it.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:passing_mention:00
+  passage: 'Chair Whitfield: Public comment on the capital plan. Resident: Our road crews have been stretched thin since the storm, and the drainage on Cedar Street still floods. In the paper last week there was something about a data center, but I''m here about Cedar Street.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: data-centers.p1-approve-project:passing_mention:01
+  passage: 'Mayor Achebe: General comment. Resident: I want to thank the library staff for the summer reading program. We''ve also had a lot of new projects in town lately, apartments, a data center, the bypass, and it''s good to see Fairhaven growing. Anyway, thanks to the library.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: data-centers.p1-approve-project:unrelated_sense:00
+  passage: 'Chair Nakamura: Public comment, item 9. Resident: The school district''s data center, the little server room behind the office, has a failing air conditioner and the student records backups are at risk. Please fund the replacement.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p1-approve-project:unrelated_sense:01
+  passage: 'Vice Chair Brandt: Open comment. Resident: I work at the county call center and our phone data center was down for two days last week. Please look at the dispatch software contract.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p1-approve-project:unrelated_sense:02
+  passage: 'Mayor Pro Tem Lindqvist: Public comment. Resident: The project at the community garden is going well. We need approval to build a shed and a rain barrel system for the plots on Pine Street.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p1-approve-project:routine_update:00
+  passage: 'Staff report, item 6. Public Works Director Ibarra: The Halcyon data center campus is under construction under the permit approved last year, and the site grading is on schedule. No action is requested tonight. Chair: Thank you, any comment? None. We''ll move on.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: data-centers.p1-approve-project:routine_update:01
+  passage: 'Planning staff: Quarterly update. The data center project on the Ridge Road parcel completed its second inspection. This is for information only and requires no vote. Chair: Noted, we''ll receive the report.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: data-centers.p1-approve-project:wrong_topic:00
+  passage: 'Chair Delgado: Public comment on the leaf collection schedule. Resident: Please extend the pickup through December. My street has a lot of oaks and the leaves clog the storm drains.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p1-approve-project:wrong_topic:01
+  passage: 'Mayor Whitfield: Item 12, the senior center van. Resident: I rely on the senior van for dentist appointments. Please keep the Tuesday route.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p1-approve-project:wrong_topic:02
+  passage: 'Commissioner Haddad: Public hearing on the food truck ordinance. Resident: I run a taco truck and I''d like the permit fee reduced. Thank you.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p1-approve-project:staff_paraphrase:00
+  passage: 'Planning Director Osei: We''ve heard from a lot of neighbors that they are worried about noise from the Halcyon site, and the emails we received say the same thing. We''ve included them in the packet.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p1-approve-project:staff_paraphrase:01
+  passage: 'Mayor Achebe: As the previous speaker mentioned, there are strong feelings on both sides of the data center. I''ve received a number of calls supporting the project and a number against.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p1-approve-project:staff_paraphrase:02
+  passage: 'Clerk Fontaine: For the record, the town received forty-two written comments on the Halcyon application, thirty in opposition and twelve in support. Those are in the agenda packet.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p1-approve-project:staff_paraphrase:03
+  passage: 'City Manager Adeyemi: Residents have told our staff they want more information about the cooling design before a decision. We have posted a fact sheet and held two open houses.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p1-approve-project:council_question_to_staff:00
+  passage: 'Councilmember Reyes: How many permanent jobs does the application commit to? Planning Director Osei: Thirty-one at full build, according to the applicant. Councilmember Reyes: And are those local hires? Osei: The application doesn''t say.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: data-centers.p1-approve-project:council_question_to_staff:01
+  passage: 'Councilmember Park: Staff, what''s the tax abatement schedule on this project? Finance Director Lund: Ten years at seventy percent, then a step-down. Councilmember Park: Thank you.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: data-centers.p1-approve-project:officials_only:00
+  passage: 'Councilmember Reyes: I''ll move to approve the Halcyon data center with the staff conditions. Councilmember Park: Second. Councilmember Dubois: I''ll support it, the fiscal impact is positive. Councilmember Reyes: Call the question.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: data-centers.p1-approve-project:officials_only:01
+  passage: 'Chair Santiago: Commissioners, any discussion of the data center permit? Commissioner Haddad: I''m leaning against it because of the transmission corridor. Commissioner Brandt: I''m not there yet, I want to see the revised noise study.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: data-centers.p1-approve-project:consent_vote:00
+  passage: 'Mayor Whitfield: The consent agenda includes the minutes, the sidewalk repair bid and the data center building permit extension. Without objection, we''ll take it as a block. All in favor? Aye. Motion carries.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: data-centers.p1-approve-project:procedural_continuance:00
+  passage: 'Chair Delgado: Item 8, the Halcyon data center application. The applicant has asked to continue to the January 12 meeting so they can submit the revised plans. Is there a motion? Moved and seconded. Continued by voice vote.'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: data-centers.p1-approve-project:no_public_comment:00
+  passage: 'Mayor Achebe: Item 8, the data center application, public hearing. Is there anyone who wishes to speak on this item? Seeing none, I''ll close the public hearing. Council, discussion?'
+  proposition: data-centers.p1-approve-project
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: data-centers.p2-siting:plain_for:00
+  passage: 'Stonebridge Board of Supervisors, item 16. Chair Kowalczyk: Open comment period. Three minutes, please. Hi, I''m a homeowner out on County Road 12. I support rezoning parcel 14 to industrial so the data center can go there. It''s already next to the substation and nobody lives within half a mile.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:01
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 4. Good evening, board members. I''ve lived here twenty-two years. Please allow the data center on the Route 9 site. That land has been empty since the mill closed and it needs a use.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:02
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Thanks for having me. I''m a small business owner downtown. I''m a local contractor. The industrial district is exactly where a data center belongs. Approve the zoning change for the Ridge Road site.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:03
+  passage: 'Chair Nakamura: Next up is public comment on item 18. You''ll have three minutes. Go ahead when you''re ready. Evening, everyone. I live about a mile from the site. Vote yes on the conditional use permit for the east parcel. Putting it next to the transmission line makes sense to me.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:04
+  passage: 'Fairhaven Town Board, item 6. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired teacher and I live near Lincoln Park. I own a small shop in the business park. I''d welcome a data center on the Industrial Way site, it would bring daytime traffic and customers.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:05
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I''m a resident of the east side. That location is the right one. It''s buffered by the railroad and the quarry. Please rezone it as proposed.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:06
+  passage: 'Alder County Planning Commission, public hearing, item 20. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Thank you. My name is on the card, and I live on Willow Street. As a landowner two parcels over, I support the map amendment. The site is surrounded by industrial uses already and I''d rather see a campus than a gravel pit.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_for:07
+  passage: 'Chair Delgado: The public hearing on item 8 is now open. Speakers have three minutes. Hi, I''m a homeowner out on County Road 12. I''m asking the commission to recommend approval of the rezoning for the data center site. It''s consistent with the comprehensive plan.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:plain_against:00
+  passage: 'Commissioner Haddad: We have several cards for item 15. Speaker one, you may begin. Good evening, board members. I''ve lived here twenty-two years. Do not rezone the creek parcel for a data center. It''s a floodplain and there are houses on three sides. Vote no on the map change.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:01
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Thanks for having me. I''m a small business owner downtown. I live across from the proposed site on Orchard Lane. This is the wrong place for an industrial building. Please deny the rezoning.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:02
+  passage: 'Stonebridge Board of Supervisors, item 10. Chair Kowalczyk: Open comment period. Three minutes, please. Evening, everyone. I live about a mile from the site. The parcel is zoned agricultural for a reason. Don''t let a data center go on the east side of the valley. Vote against the conditional use permit.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:03
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 17. Good evening. I''m a retired teacher and I live near Lincoln Park. I''m a school bus driver and I use Mill Road every morning. A data center at that location will mean heavy trucks all through the school zone. Please say no to this site.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:04
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Good evening, council. I''m a resident of the east side. I speak for the Stonebridge historical society. The proposed site abuts the old schoolhouse and the battlefield overlook. We oppose the rezoning.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:05
+  passage: 'Chair Nakamura: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thank you. My name is on the card, and I live on Willow Street. That site is a quarter mile from a neighborhood. I ask you to reject the district change that would allow it.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:06
+  passage: 'Fairhaven Town Board, item 19. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a homeowner out on County Road 12. The rezoning is spot zoning, plain and simple. A data center doesn''t belong on the Ridge Road parcel. Please vote it down.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:plain_against:07
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, board members. I''ve lived here twenty-two years. There''s an eagle''s nest on that ridge. Please deny the land use change and keep the data center off of it.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:both_sides:00
+  passage: 'Chair Santiago: Next two speakers on the rezoning. First speaker: I own land beside the parcel and I support allowing the data center there. Second speaker: I live on the other side of the creek and I oppose the rezoning, it''s too close to homes.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:both_sides:01
+  passage: 'Vice Chair Brandt: Cards on the site plan. Resident one: The industrial park is fine for it, approve the location. Resident two: Not on Route 9. It''s a scenic corridor and I ask you to deny the siting.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:both_sides:02
+  passage: 'Mayor Achebe: Two comments on the map amendment. One: Please rezone it, the site is next to the substation. Two: I''m against the rezoning of that land, we''ve lost enough farmland.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:conditional_support:00
+  passage: 'Alder County Planning Commission, public hearing, item 14. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Thanks for having me. I''m a small business owner downtown. I''m fine with a data center at that site if they keep the building two hundred feet back from the property line. With that setback, rezone it.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p2-siting:conditional_support:01
+  passage: 'Chair Delgado: The public hearing on item 21 is now open. Speakers have three minutes. Evening, everyone. I live about a mile from the site. I support the location provided there''s a landscaped berm along Orchard Lane. If that''s in the permit, please approve the siting.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p2-siting:conditional_support:02
+  passage: 'Commissioner Haddad: We have several cards for item 9. Speaker one, you may begin. Good evening. I''m a retired teacher and I live near Lincoln Park. Allow it on the industrial parcel as long as the access road comes off the highway and not through the neighborhood.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p2-siting:amendment_request:00
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Good evening, council. I''m a resident of the east side. I support the zoning change but ask the commission to amend it to limit the building height to sixty feet. Please approve it with that change.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: data-centers.p2-siting:amendment_request:01
+  passage: 'Stonebridge Board of Supervisors, item 4. Chair Kowalczyk: Open comment period. Three minutes, please. Thank you. My name is on the card, and I live on Willow Street. Rezone the parcel, but add a condition prohibiting outdoor generator testing at night.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: data-centers.p2-siting:rhetorical_ask:00
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 11. Hi, I''m a homeowner out on County Road 12. If not an industrial district beside a substation, where on earth do you put a data center? Please approve this site.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: data-centers.p2-siting:rhetorical_ask:01
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Good evening, board members. I''ve lived here twenty-two years. Would any of you want a data center across from your own kitchen window? Please don''t rezone that parcel.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: data-centers.p2-siting:same_reason_both_ways:00
+  passage: 'Chair Nakamura: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I''m a small business owner downtown. It''s near the highway and the power lines, which is exactly why this site works. Please approve it.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: data-centers.p2-siting:same_reason_both_ways:01
+  passage: 'Fairhaven Town Board, item 13. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening, everyone. I live about a mile from the site. It''s near the highway and the power lines, and that''s the reason to keep it zoned the way it is, because the next ten projects will follow it. Vote no on the change.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: data-centers.p2-siting:long_opponent_short_supporters:00
+  passage: 'Chair Kowalczyk: Go ahead, sir. Speaker: I''ve got the plat maps. The parcel was subdivided in 1988, the easement on the north side is for a pipeline, and the flood map shows the southern third in the hundred-year zone, and the wetland delineation, which I''ll hand up, was done in a dry year, so I ask you not to rezone it. Next speaker: I support the site. Next: I support it too. Next: Yes, rezone it.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p2-siting:long_opponent_short_supporters:01
+  passage: 'Chair Delgado: Next. Resident: I will take my full three minutes and a bit of the next person''s. The viewshed, the lighting plan, the glare study, the setbacks versus the 2014 ordinance, the generator exhaust, all of it is wrong for that site. I oppose the rezoning. Chair: Thank you. Supporter: Rezone it. Supporter: Agree. Supporter: Fine by me, approve.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p2-siting:public_for_officials_against:00
+  passage: 'Mayor Whitfield: Public comment. Resident: I''m for the rezoning, that site is the best place for a data center in the county. Mayor Whitfield: Thank you. Councilmember Dubois: I''ll vote no on the zoning. I don''t think the infrastructure is there.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: data-centers.p2-siting:independence:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired teacher and I live near Lincoln Park. Allow data centers in the industrial district, absolutely, but deny the specific project from this applicant. The district is the right place for them.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: data-centers.p2-siting:independence:01
+  passage: 'Alder County Planning Commission, public hearing, item 8. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Good evening, council. I''m a resident of the east side. I''d like the council to adopt a countywide moratorium on data centers. No new sites for now, including this one on Ridge Road.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: data-centers.p2-siting:alternative_site:00
+  passage: 'Chair Delgado: The public hearing on item 15 is now open. Speakers have three minutes. Thank you. My name is on the card, and I live on Willow Street. Put it out by the landfill, not on Orchard Lane. I''m asking you to deny the rezoning for Orchard Lane and send them to the landfill road.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p2-siting:alternative_site:01
+  passage: 'Commissioner Haddad: We have several cards for item 22. Speaker one, you may begin. Hi, I''m a homeowner out on County Road 12. The old fairgrounds is an empty lot with three-phase power. Why not there? Please don''t rezone the ridge.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p2-siting:alternative_site:02
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Good evening, board members. I''ve lived here twenty-two years. I support data centers in Fairhaven, just not at this location. There''s a better parcel on the south bypass, and I ask that you deny this one.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p2-siting:reason_not_position:00
+  passage: 'Stonebridge Board of Supervisors, item 17. Chair Kowalczyk: Open comment period. Three minutes, please. Thanks for having me. I''m a small business owner downtown. I don''t know much about zoning. I just know the road floods at that corner. I wanted someone to look at the drainage.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:reason_not_position:01
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 5. Evening, everyone. I live about a mile from the site. The truck traffic on Mill Road is already bad. That''s my concern and I''d like the traffic study shared with residents.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:reason_not_position:02
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Good evening. I''m a retired teacher and I live near Lincoln Park. I''m worried about property values anywhere near a large industrial building. I''d like to see an analysis from someone neutral.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:reason_not_position:03
+  passage: 'Chair Nakamura: Next up is public comment on item 19. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I''m a resident of the east side. Nighttime lighting is something I notice, I''ve got a telescope. I hope any project looks at dark-sky standards.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:reason_not_position:04
+  passage: 'Fairhaven Town Board, item 7. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. My name is on the card, and I live on Willow Street. I''d like to know how far the closest well is from the site. That''s all, I don''t have a view yet.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:passing_mention:00
+  passage: 'Mayor Achebe: Public comment. Resident: I want to talk about the pothole on Elm and Fifth. It''s been there since spring. There''s also talk of a data center out by the highway but that''s not my thing. Please fix the pothole.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: data-centers.p2-siting:passing_mention:01
+  passage: 'Chair Okafor: Open comment. Resident: The farmers market is moving and the parking is tight. By the way, I saw the signs about a rezoning on Route 9. Anyway, can the market use the lot behind the library?'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: data-centers.p2-siting:unrelated_sense:00
+  passage: 'Chair Nakamura: Public hearing, item 5. Resident: The site for the new community garden should be the lot on Pine Street. It gets good sun. Please approve the garden location.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p2-siting:unrelated_sense:01
+  passage: 'Vice Chair Brandt: Public comment. Resident: The county''s data center that holds the property records should be backed up off-site. I work in IT and I''m concerned about flood risk to the servers in the basement.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p2-siting:unrelated_sense:02
+  passage: 'Mayor Pro Tem Lindqvist: Comment on the siting of the new cell tower. Resident: I''m fine with a tower on the water tank hill, it improves my signal.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p2-siting:routine_update:00
+  passage: 'Planning staff: This is an informational update on the zoning map. The map was republished with the parcel numbers updated, including the Ridge Road parcels. No action is needed. Chair: Thank you, received and filed.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: data-centers.p2-siting:routine_update:01
+  passage: 'Director Osei: Status of the land use applications. The data center site plan review is in its second round of comments. Applicant resubmittal is expected in March. No action requested tonight.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: data-centers.p2-siting:wrong_topic:00
+  passage: 'Chair Delgado: Public comment on item 7, the parking ordinance. Resident: Please allow overnight parking on Maple Street for people without driveways.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p2-siting:wrong_topic:01
+  passage: 'Mayor Whitfield: Public hearing on the short-term rental amendment. Resident: I rent out a room above my garage and I''m asking you to grandfather existing hosts.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p2-siting:wrong_topic:02
+  passage: 'Commissioner Haddad: Comment on the park budget. Resident: Please add a splash pad at Riverside Park. The kids have nowhere to cool off in July.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p2-siting:staff_paraphrase:00
+  passage: 'Planning Director Osei: We''ve heard from many neighbors that the Ridge Road site is too close to homes, and the emails in your packet say that. We''ve noted it in the staff report.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p2-siting:staff_paraphrase:01
+  passage: 'Chair Santiago: As the previous speaker mentioned, the site is next to the substation. I''ve also received several calls from residents who support using this location.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p2-siting:staff_paraphrase:02
+  passage: 'City Clerk Fontaine: The record includes a petition with sixty-one signatures from residents near the proposed site, received on Monday. It is in the packet as attachment C.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p2-siting:staff_paraphrase:03
+  passage: 'Mayor Achebe: Residents have told staff they would prefer the data center be in the industrial park rather than near Orchard Lane. Staff has relayed that to the applicant.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p2-siting:council_question_to_staff:00
+  passage: 'Councilmember Park: Staff, what is the current zoning on the east parcel, and what is it adjacent to? Planning Director Osei: Agricultural, adjacent to industrial on the north and residential on the west. Councilmember Park: And what is the distance to the nearest home? Osei: About nine hundred feet.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: data-centers.p2-siting:council_question_to_staff:01
+  passage: 'Commissioner Brandt: Staff, is the site inside the floodplain? Engineer Lund: Part of the southern edge is in the hundred-year zone. Commissioner Brandt: Thank you.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: data-centers.p2-siting:officials_only:00
+  passage: 'Councilmember Reyes: I move to adopt the zoning amendment for the data center site. Councilmember Dubois: Second. Councilmember Park: I think the location is reasonable given the substation. Councilmember Reyes: Call the roll.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: data-centers.p2-siting:officials_only:01
+  passage: 'Chair Delgado: Commissioners, thoughts on the siting? Commissioner Haddad: I have concerns about the setback from the creek. Commissioner Brandt: I''d want to see a revised site plan before I''d support this location.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: data-centers.p2-siting:consent_vote:00
+  passage: 'Mayor Whitfield: The consent agenda includes the map correction for the Ridge Road parcels and the street light bid. Without objection, we''ll take it together. All in favor? Aye. Carries.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: data-centers.p2-siting:procedural_continuance:00
+  passage: 'Chair Kowalczyk: The applicant has asked to table the rezoning hearing for the data center site until the traffic study is done. Motion to continue to March 9. Second. All in favor? Continued.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: data-centers.p2-siting:no_public_comment:00
+  passage: 'Mayor Achebe: Item 11, the zoning change for the east parcel. This is a public hearing. Is anyone here to speak on it? No one. I''ll close the hearing and bring it back to the board.'
+  proposition: data-centers.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: data-centers.p3-mitigation:plain_for:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a homeowner out on County Road 12. Require them to use closed-loop cooling. If a data center is going to be here, it has to pay for the water it uses and not drain the aquifer.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:01
+  passage: 'Alder County Planning Commission, public hearing, item 21. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Good evening, board members. I''ve lived here twenty-two years. I''m asking the council to adopt the industrial utility rate for large data centers. Residents shouldn''t subsidize their power.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:02
+  passage: 'Chair Delgado: The public hearing on item 9 is now open. Speakers have three minutes. Thanks for having me. I''m a small business owner downtown. Please put a water reuse requirement in the ordinance. Every campus should have to recycle its cooling water.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:03
+  passage: 'Commissioner Haddad: We have several cards for item 16. Speaker one, you may begin. Evening, everyone. I live about a mile from the site. I''m a retired utility lineman. Make them pay for the new substation and the lines, and make it a rule so every company gets the same one.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:04
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Good evening. I''m a retired teacher and I live near Lincoln Park. Vote yes on the mitigation standards. A noise limit and a water cap are only fair to the neighbors.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:05
+  passage: 'Stonebridge Board of Supervisors, item 11. Chair Kowalczyk: Open comment period. Three minutes, please. Good evening, council. I''m a resident of the east side. I support the large-load tariff. If a customer uses as much power as a small city, it should pay a different rate and cover its own infrastructure.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:06
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 18. Thank you. My name is on the card, and I live on Willow Street. I farm downstream. Require a water monitoring plan and a drought curtailment clause for any data center. That''s the minimum.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_for:07
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Hi, I''m a homeowner out on County Road 12. Adopt the requirement that backup generators meet the strictest air standard. Please make that part of the mitigation rules.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:plain_against:00
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Good evening, board members. I''ve lived here twenty-two years. Don''t pile on conditions. Mandatory water reuse and a special electric rate will send these companies to the next county. Vote no on the mitigation ordinance.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:01
+  passage: 'Fairhaven Town Board, item 20. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I''m a small business owner downtown. I''m a small business owner and I think the large-load rate is a bad idea. A new rate class is just a tax by another name. Please don''t adopt it.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening, everyone. I live about a mile from the site. The mitigation package is overkill. The state already regulates water withdrawals, and the town doesn''t need a second layer. Leave it out.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:03
+  passage: 'Alder County Planning Commission, public hearing, item 15. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Good evening. I''m a retired teacher and I live near Lincoln Park. Please reject the water cap. It''s unworkable, and it would kill the project that would fund our schools.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:04
+  passage: 'Chair Delgado: The public hearing on item 22 is now open. Speakers have three minutes. Good evening, council. I''m a resident of the east side. I''m with the building trades. Requiring the company to fund every grid upgrade makes the whole project too expensive. We oppose the utility rate requirement.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:05
+  passage: 'Commissioner Haddad: We have several cards for item 10. Speaker one, you may begin. Thank you. My name is on the card, and I live on Willow Street. Don''t tie our hands with a one-size noise rule. Let the permit process decide case by case, not a blanket mandate.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:06
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Hi, I''m a homeowner out on County Road 12. The ordinance requires them to pay for everything and gives nothing back. I ask the council to vote against the mitigation requirements.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:plain_against:07
+  passage: 'Stonebridge Board of Supervisors, item 5. Chair Kowalczyk: Open comment period. Three minutes, please. Good evening, board members. I''ve lived here twenty-two years. It''s an unfair rule aimed at one industry. Please table the requirement and let the market sort it out.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:both_sides:00
+  passage: 'Chair Nakamura: Two speakers on the mitigation rules. First: I support requiring closed-loop cooling, it''s common sense. Second: I oppose the ordinance, these requirements will scare off the investment.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:both_sides:01
+  passage: 'Mayor Whitfield: Comment on the utility rate item. Resident one: Yes, require the large-load rate so residents aren''t stuck with the bill. Resident two: No, don''t adopt it. A special rate is going to cost us the jobs.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:both_sides:02
+  passage: 'Vice Chair Brandt: Next cards. One: Adopt the water standards for data centers. Two: I''m against these standards, they''re heavy-handed and the state already covers it.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:conditional_support:00
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 12. Thanks for having me. I''m a small business owner downtown. Approve the data center only with water mitigation. If they won''t fund a reuse system, it shouldn''t go forward. I want that written in as a requirement.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p3-mitigation:conditional_support:01
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Evening, everyone. I live about a mile from the site. I''d support the campus if, and only if, the permit makes them pay an industrial rate. Put that in the conditions.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p3-mitigation:conditional_support:02
+  passage: 'Chair Nakamura: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired teacher and I live near Lincoln Park. Yes to the project, provided the council requires dry cooling or reclaimed water. Make it binding.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p3-mitigation:amendment_request:00
+  passage: 'Fairhaven Town Board, item 14. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I''m a resident of the east side. I support the ordinance, but strengthen it. Add a requirement that the company publish its monthly water use.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: data-centers.p3-mitigation:amendment_request:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. My name is on the card, and I live on Willow Street. Keep the mitigation rules and add a clause that the company covers the cost of any new transmission upgrade.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: data-centers.p3-mitigation:rhetorical_ask:00
+  passage: 'Alder County Planning Commission, public hearing, item 9. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Hi, I''m a homeowner out on County Road 12. Why should a family on a fixed income cover the power bill for a billion-dollar computer campus? Require the industrial rate.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: data-centers.p3-mitigation:rhetorical_ask:01
+  passage: 'Chair Delgado: The public hearing on item 16 is now open. Speakers have three minutes. Good evening, board members. I''ve lived here twenty-two years. Who''s going to build here if every project has to jump through these hoops? Please drop the mitigation mandate.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: data-centers.p3-mitigation:same_reason_both_ways:00
+  passage: 'Commissioner Haddad: We have several cards for item 4. Speaker one, you may begin. Thanks for having me. I''m a small business owner downtown. The campus will use enormous amounts of water, and that''s why we must require reuse and a cap in the ordinance.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: data-centers.p3-mitigation:same_reason_both_ways:01
+  passage: 'Mayor Pro Tem Lindqvist: Public comment is open. Please say your name and where you live. Evening, everyone. I live about a mile from the site. The campus will use enormous amounts of water, but the state permit already limits it, so the town shouldn''t add a second cap. Don''t adopt the ordinance.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: data-centers.p3-mitigation:long_opponent_short_supporters:00
+  passage: 'Chair Santiago: Next speaker, three minutes. Speaker: I want to go through the rate design, the cost allocation, the demand charge, the minimum contract term, the stranded asset risk, each of the twelve provisions, and why I think every one of them is a mistake. In short, I oppose the large-load requirement. Next speaker: I support it, require the rate. Next: Support. Next: Please adopt it.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p3-mitigation:long_opponent_short_supporters:01
+  passage: 'Chair Delgado: Go ahead. Resident: Let me read the cooling water section aloud, and then the generator section, and then the noise section, and then explain the compliance costs, the monitoring costs, the legal costs. For all those reasons I''m against the mitigation package. Chair: Thank you. Next: Adopt it. Next: Yes, require the mitigation. Next: I''m for it.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p3-mitigation:public_for_officials_against:00
+  passage: 'Mayor Achebe: Public comment. Resident: Please require water reuse for every data center. Mayor Achebe: Thank you. Council discussion. Councilmember Dubois: I won''t support the requirement. I think the state rules are enough and this puts us at a disadvantage.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: data-centers.p3-mitigation:independence:00
+  passage: 'Stonebridge Board of Supervisors, item 18. Chair Kowalczyk: Open comment period. Three minutes, please. Good evening. I''m a retired teacher and I live near Lincoln Park. Ban data centers entirely. I don''t care about conditions or rates. We shouldn''t have them here at all.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: independence
+- id: data-centers.p3-mitigation:independence:01
+  passage: 'Brookmere City Council, regular meeting. Mayor Achebe: We''ll hear from the public now on item 6. Good evening, council. I''m a resident of the east side. I trust the state water permit. Just approve the project and let them get to work.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: independence
+- id: data-centers.p3-mitigation:independence:02
+  passage: 'Chair Santiago: Okay, we''re at the public hearing portion. Please keep it to three minutes and state your name. Thank you. My name is on the card, and I live on Willow Street. I''m fine with the project going ahead, I''m not here about that. I''m here about the power bill. Require the industrial rate.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: data-centers.p3-mitigation:reason_not_position:00
+  passage: 'Fairhaven Town Board, item 8. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, board members. I''ve lived here twenty-two years. The water use worries me. I read that a big campus can use as much as a small town. I wanted to put that on the record.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:reason_not_position:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I''m a small business owner downtown. The diesel generators run on test days and the noise carries. I don''t have a recommendation, I''m just telling you what I heard at a nearby site.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:reason_not_position:02
+  passage: 'Alder County Planning Commission, public hearing, item 22. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Evening, everyone. I live about a mile from the site. I''m worried my electric bill will go up. I''m not sure what the answer is, I just want somebody to look at it.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:reason_not_position:03
+  passage: 'Chair Delgado: The public hearing on item 10 is now open. Speakers have three minutes. Good evening. I''m a retired teacher and I live near Lincoln Park. Power demand seems big. I''m not an expert, I just hope the utility planned for it.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:reason_not_position:04
+  passage: 'Commissioner Haddad: We have several cards for item 17. Speaker one, you may begin. Good evening, council. I''m a resident of the east side. I live downwind of a similar facility and the exhaust smell is noticeable. That''s my experience. Thank you.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:passing_mention:00
+  passage: 'Mayor Whitfield: Public comment. Resident: I''d like to thank the road crew for the fast response to the storm. On another matter, I saw that the council is looking at some data center rules, but I''m not here to speak on them.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: data-centers.p3-mitigation:passing_mention:01
+  passage: 'Chair Okafor: General comment. Resident: The pool needs a new filter and the hours should be extended. Also, I know water is a hot topic these days with the data center talk. Anyway, about the pool.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: data-centers.p3-mitigation:unrelated_sense:00
+  passage: 'Chair Nakamura: Public hearing on the stormwater item. Resident: The wetland mitigation for the new road project should be done on site. Please require the road department to restore the marsh near Cedar Creek.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p3-mitigation:unrelated_sense:01
+  passage: 'Vice Chair Brandt: Public comment. Resident: Please approve a lower utility rate for low-income seniors. The winter heating bills are too high for people on fixed incomes.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p3-mitigation:unrelated_sense:02
+  passage: 'Mayor Pro Tem Lindqvist: Open comment. Resident: The noise mitigation along the highway is long overdue. Please add a sound wall near the Elm Ridge subdivision.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: data-centers.p3-mitigation:routine_update:00
+  passage: 'Utilities Director Ibarra: Quarterly water report. System-wide production is 4.1 million gallons per day, within permit. The reservoir level is normal. No action is requested. Chair: Thank you, received.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: data-centers.p3-mitigation:routine_update:01
+  passage: 'Staff update, item 7. The utility''s rate study consultant has been hired and the first meeting is next month. This is informational only, no vote. Mayor: Noted.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: data-centers.p3-mitigation:wrong_topic:00
+  passage: 'Chair Delgado: Public comment on item 6, the new playground equipment. Resident: Please choose the shaded design, the slides get too hot in summer.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p3-mitigation:wrong_topic:01
+  passage: 'Mayor Whitfield: Item 9, the downtown parking study. Resident: I''m a barber on Main Street and my customers can''t find a spot. Please add two-hour spaces.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p3-mitigation:wrong_topic:02
+  passage: 'Commissioner Haddad: Public comment, item 3, the bike lane proposal. Resident: Please protect the lanes with bollards. I ride to work every day.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: data-centers.p3-mitigation:staff_paraphrase:00
+  passage: 'Planning Director Osei: We''ve heard from a lot of residents that water is their main concern with any data center, and the emails in your packet say that too. We drafted the mitigation section in response.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p3-mitigation:staff_paraphrase:01
+  passage: 'Mayor Achebe: As the previous speaker mentioned, the utility rate could affect household bills. I''ve received a number of calls asking whether residents will be covered from rate increases.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p3-mitigation:staff_paraphrase:02
+  passage: 'City Manager Adeyemi: Residents have told staff they want the company to pay for any grid upgrade. We''ve summarized the comments in section four of the report.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p3-mitigation:staff_paraphrase:03
+  passage: 'Clerk Fontaine: The town received twenty-six emails about the mitigation draft. Fifteen ask for stronger water rules and eleven ask for lighter rules. All are in the packet.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: data-centers.p3-mitigation:council_question_to_staff:00
+  passage: 'Councilmember Park: Staff, how many gallons per day would the reuse requirement save compared to the current design? Utilities Director Ibarra: About sixty percent, based on the applicant''s own figures. Councilmember Park: And what does the utility say about the substation cost? Ibarra: They estimate eleven million dollars.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: data-centers.p3-mitigation:council_question_to_staff:01
+  passage: 'Councilmember Reyes: Staff, does the draft include a cap on generator testing hours? Planning Director Osei: It limits testing to daytime hours, yes. Councilmember Reyes: Thank you.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: data-centers.p3-mitigation:officials_only:00
+  passage: 'Councilmember Dubois: I move to adopt the data center mitigation ordinance as drafted. Councilmember Park: Second. Councilmember Reyes: I''ll support it, water is our biggest risk. Councilmember Dubois: Call the vote.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: data-centers.p3-mitigation:officials_only:01
+  passage: 'Chair Santiago: Commissioners, the large-load tariff. Commissioner Haddad: I think it''s a good idea but I''d like an outside review. Commissioner Brandt: I''m not convinced the town has authority over rates.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: data-centers.p3-mitigation:consent_vote:00
+  passage: 'Mayor Whitfield: The consent agenda includes the water meter replacement contract and the second reading of the utility billing amendment. Without objection, we''ll vote on them together. All in favor? Aye. Carries.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: data-centers.p3-mitigation:procedural_continuance:00
+  passage: 'Chair Kowalczyk: Item 10, the data center mitigation ordinance. Staff asks that we continue to the next meeting so the utility can comment. Motion to continue to February 2. Second. All in favor? Continued.'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: data-centers.p3-mitigation:no_public_comment:00
+  passage: 'Mayor Achebe: Item 10, the proposed mitigation ordinance, public hearing. Is anyone here to speak for or against? Nobody has signed up. I''ll close the hearing. Council, discussion?'
+  proposition: data-centers.p3-mitigation
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment

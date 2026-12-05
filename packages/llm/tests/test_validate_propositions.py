@@ -126,3 +126,13 @@ def test_live_run_refuses_above_max_usd(monkeypatch, tmp_path) -> None:
     with pytest.raises(SystemExit, match="refusing to run"):
         vp.main(["--topic", "water-fluoridation", "--max-usd", "0.0001", "--out-dir", str(tmp_path)])
     assert list(tmp_path.iterdir()) == []
+
+
+def test_score_axis_lists_every_miss() -> None:
+    """#1991: the results file names each item the base run got wrong, with what Jev answered."""
+    items = [
+        vp.FixtureItem("a", "p", "x.p1", "public_presence", "for_only", "plain_for"),
+        vp.FixtureItem("b", "p", "x.p1", "public_presence", "did_not_speak", "officials_only"),
+    ]
+    sc = vp.score_axis(items, {"a": "for_only", "b": "no_stance"}, "public_presence")
+    assert sc["misses"] == [{"id": "b", "case": "officials_only", "expected": "did_not_speak", "got": "no_stance"}]
