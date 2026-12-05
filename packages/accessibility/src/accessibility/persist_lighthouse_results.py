@@ -10,7 +10,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-import os
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -30,7 +29,7 @@ except ModuleNotFoundError as exc:
     sys.exit(1)
 
 from accessibility._int_websites import BRONZE_LIGHTHOUSE_TABLE
-from core_lib.db import resolve_target_database_url
+from core_lib.db import dsn_host, resolve_target_database_url
 
 _DDL_PATH = Path(__file__).resolve().parent / "sql" / "bronze_jurisdiction_website_lighthouse.sql"
 
@@ -70,15 +69,9 @@ def _load_dotenv() -> None:
     load_dotenv(_ROOT / ".env")
 
 
-def _resolve_database_url() -> str:
+def _resolve_database_url(target: str = "dev") -> str:
     _load_dotenv()
-    url = (
-        os.getenv("OPEN_NAVIGATOR_DATABASE_URL", "").strip()
-        or os.getenv("NEON_DATABASE_URL_DEV", "").strip()
-        or os.getenv("NEON_DATABASE_URL", "").strip()
-        or os.getenv("DATABASE_URL", "").strip()
-    )
-    return url or resolve_target_database_url()
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
 def ensure_ddl(conn) -> None:
@@ -223,10 +216,12 @@ def enrich_meta(rec: Dict[str, Any], meta_by_url: Dict[str, Dict[str, Any]]) -> 
     return rec
 
 
-def persist_rows(rows: List[Dict[str, Any]], *, run_ddl: bool) -> int:
+def persist_rows(rows: List[Dict[str, Any]], *, run_ddl: bool, target: str = "dev") -> int:
     if not rows:
         return 0
-    conn = psycopg2.connect(_resolve_database_url())
+    url = _resolve_database_url(target=target)
+    print(f"Target database ({target}): {dsn_host(url)}", file=sys.stderr)
+    conn = psycopg2.connect(url)
     try:
         if run_ddl:
             ensure_ddl(conn)
@@ -243,6 +238,7 @@ def main() -> None:
     ap.add_argument("--input", type=Path, required=True, help="Lighthouse NDJSON (one object per line)")
     ap.add_argument("--batch-id", default="", help="Override batch_id from urls.meta.json sidecar")
     ap.add_argument("--ensure-ddl", action="store_true", help="Apply bronze table + merge view DDL")
+    ap.add_argument("--target", choices=("dev", "prod"), default="dev", help="Database target (default: dev)")
     args = ap.parse_args()
 
     batch_id, records, meta_by_url = _load_input(args.input)
@@ -257,7 +253,11 @@ def main() -> None:
         row = normalize_lighthouse_record(rec, batch_id=batch_id)
         if row["jurisdiction_id"] and row["website_url"]:
             rows.append(row)
-    n = persist_rows(rows, run_ddl=args.ensure_ddl)
+    try:
+        n = persist_rows(rows, run_ddl=args.ensure_ddl, target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        print(str(exc), file=sys.stderr)
+        sys.exit(2)
     print(f"Upserted {n:,} row(s) into {BRONZE_LIGHTHOUSE_TABLE} (batch_id={batch_id})")
 
 

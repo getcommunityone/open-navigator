@@ -241,7 +241,7 @@ export function voteSide(e: RecordedEvidence): 'for' | 'against' | null {
 
 /**
  * The side a caption claims for its own scope, or null when it claims none (a question, a count, "divided", "not enough")
- * or claims it for a broader scope (wider_*: that scope's votes are not this one's).
+ * or claims it for a broader scope (wider_*: that scope's votes are checked where the caption is built, #1807).
  */
 export function stanceSide(c: Pick<Caption, 'kind' | 'verdict'>): 'for' | 'against' | null {
   if (c.kind === 'sentiment') return 'against'

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import PlaceControl from './PlaceControl'
+import StoryShare from './StoryShare'
 
 interface Props {
   /** The crumb link back to where the reader came from. */
@@ -81,6 +82,7 @@ export default function ScopeBar(p: Props) {
         {p.current}
       </p>
       {p.extra}
+      {p.close && <StoryShare title={p.title} />}
       {p.close}
       {p.progress}
       {!p.heading && <PlaceControl stateCode={p.stateCode} city={p.city} open={p.placeOpen} onOpenChange={p.onPlaceOpenChange} onApply={p.onApply} />}

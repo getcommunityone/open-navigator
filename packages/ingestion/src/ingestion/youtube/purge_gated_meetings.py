@@ -239,6 +239,46 @@ def gated_channels(cur) -> tuple[int, list[tuple[str, str, int, int]]]:
     return total, [(r[0], r[1], r[2], r[3]) for r in cur.fetchall()]
 
 
+# --- child tables (#1771, found on the first --apply) -------------------------------------------------
+
+_CHILD_FK_SQL = f"""
+SELECT ck.relname, ca.attname, pa.attname
+FROM pg_constraint c
+JOIN pg_class ck ON ck.oid = c.conrelid
+JOIN pg_namespace cn ON cn.oid = ck.relnamespace AND cn.nspname = '{SCHEMA}'
+JOIN pg_class pk ON pk.oid = c.confrelid
+JOIN pg_namespace pn ON pn.oid = pk.relnamespace AND pn.nspname = '{SCHEMA}'
+JOIN pg_attribute ca ON ca.attrelid = c.conrelid AND ca.attnum = c.conkey[1]
+JOIN pg_attribute pa ON pa.attrelid = c.confrelid AND pa.attnum = c.confkey[1]
+WHERE c.contype = 'f' AND pk.relname = %s AND array_length(c.conkey, 1) = 1
+  AND ck.relkind IN ('r','p') AND NOT ck.relispartition
+ORDER BY 1, 2
+"""
+
+
+def child_rows_sql(child: str, child_col: str, parent: str, parent_col: str, parent_where: str) -> str:
+    """The rows of a child table that point at the parent rows about to go (a FK the target list does not cover)."""
+    return f"{child_col} IN (SELECT {parent_col} FROM {SCHEMA}.{parent} WHERE {parent_where})"
+
+
+def child_targets(cur, table: str, where: str, depth: int = 0, seen: frozenset[str] = frozenset()) -> list[tuple[str, str]]:
+    """(child table, WHERE) pairs, deepest first, for every table with a foreign key onto ``table``'s rows in ``where``.
+
+    The first --apply stopped on data_center_comment_place, which points at data_center_comment: a table the target
+    list removes by video, but whose own children it did not know. event_meeting's children are already targets."""
+    if depth > 3 or table == PARENT_TABLE:
+        return []
+    cur.execute(_CHILD_FK_SQL, (table,))
+    out: list[tuple[str, str]] = []
+    for child, child_col, parent_col in cur.fetchall():
+        if child in seen or child == table:
+            continue
+        child_where = child_rows_sql(child, child_col, table, parent_col, where)
+        out.extend(child_targets(cur, child, child_where, depth + 1, seen | {table}))
+        out.append((child, child_where))
+    return out
+
+
 # --- run ----------------------------------------------------------------------------------------
 
 
@@ -261,6 +301,17 @@ def run(url: str, *, apply: bool, skip: frozenset[str]) -> dict[str, int]:
             counts: dict[str, int] = {}
             verb = "removing" if apply else "would remove"
             for t in targets:
+                # Rows in other tables that point at this one's rows go first.
+                for child, child_where in child_targets(cur, t.table, t.where()):
+                    if apply:
+                        cur.execute(f"DELETE FROM {SCHEMA}.{child} WHERE {child_where}")
+                        n = cur.rowcount
+                    else:
+                        cur.execute(f"SELECT count(*) FROM {SCHEMA}.{child} WHERE {child_where}")
+                        n = cur.fetchone()[0]
+                    counts[f"{child}<-{t.table}"] = counts.get(f"{child}<-{t.table}", 0) + n
+                    if n:
+                        logger.info("{} {:>6} row(s) {} [child of {}]", verb, n, f"from {SCHEMA}.{child}", t.table)
                 if apply:
                     cur.execute(t.delete_sql())
                     n = cur.rowcount

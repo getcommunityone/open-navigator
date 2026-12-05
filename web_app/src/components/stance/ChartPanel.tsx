@@ -283,7 +283,8 @@ export default function ChartPanel({ chartKey, round, enabled, stateCode, stateN
           {chartKey === 'sites' && city && ' Sites are listed by state only: the source has no city.'} {about}
         </details>
       )}
-      {spec && chartForm && table}
+      {/* The unit matrix carries its own data table button (#1709): only the dot chart takes this one. */}
+      {spec && chartForm && !matrix && table}
     </figure>
   )
 }

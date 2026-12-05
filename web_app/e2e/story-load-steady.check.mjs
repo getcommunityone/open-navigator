@@ -144,7 +144,7 @@ for (const [name, profile, phone] of PROFILES) {
   check(`${name}: a screen dropped out while the page was watched`, end > 0 && end < most, `the story had ${rec.screens.join(', then ') || 'no'} screens: use a place whose story loses screens`)
   check(`${name}: no script error while the story loads`, errors.length === 0, [...new Set(errors)].join(' | '))
   if (phone) check(`${name}: the "${target}" screen is built once`, rec.builds === 1, `built ${rec.builds} times`)
-  else console.log(`note ${name}: the "${target}" screen was built ${rec.builds} time${rec.builds === 1 ? '' : 's'} (the pinned layout rebuilds the list when a screen drops out)`)
+  else check(`${name}: the "${target}" screen is built at most twice (#1757)`, rec.builds <= 2, `built ${rec.builds} times`)
   await ctx.close()
 }
 

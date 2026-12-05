@@ -36,22 +36,17 @@ Examples::
 from __future__ import annotations
 
 import argparse
-import os
 
 import psycopg2
 from dotenv import load_dotenv
 from loguru import logger
 
 
-def _database_url() -> str:
+def _database_url(target: str = "dev") -> str:
+    from core_lib.db import resolve_target_database_url
+
     load_dotenv()
-    return (
-        (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL") or "").strip()
-        or (os.getenv("DATABASE_URL") or "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
 def _mapping_table_exists(cur) -> bool:
@@ -157,14 +152,26 @@ def sync_from_localview(conn, *, states: list[str] | None, dry_run: bool) -> tup
 
 
 def main() -> int:
+    from core_lib.db import dsn_host
+
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--states", type=str, help="Comma-separated state codes (filter on LocalView state_code)")
     p.add_argument("--dry-run", action="store_true", help="Count eligible rows only; no UPDATE")
+    p.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in)",
+    )
     args = p.parse_args()
 
     states = [s.strip().upper() for s in args.states.split(",") if s.strip()] if args.states else None
-    url = _database_url()
-    logger.info("Database: {}", url.split("@")[-1] if "@" in url else url)
+    try:
+        url = _database_url(target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
+    logger.info("Target database ({}): {}", args.target, dsn_host(url))
 
     conn = psycopg2.connect(url)
     try:

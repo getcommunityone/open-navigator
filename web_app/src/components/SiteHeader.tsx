@@ -12,7 +12,8 @@ import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
-import { allTopicPills, pinFirst, rankByMeetings } from '../utils/hotTopics'
+import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
+import { useTopicStories } from '../hooks/useTopicStories'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
@@ -88,14 +89,14 @@ const HEADER_CSS = `
 .site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
 .site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
-.site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
+.site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; scroll-snap-type: x proximity; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
 .site-header .sh-trend-track { display: flex; align-items: center; gap: 8px; width: max-content; }
 .site-header .sh-trend-arrows { display: flex; align-items: center; gap: 2px; flex: none; }
 .site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: ${TEAL_DARK}; cursor: pointer; }
 .site-header .sh-trend-arrow:hover { background: ${TEAL_TINT}; }
 .site-header .sh-trend-arrow:disabled { visibility: hidden; }
-.site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.site-header .sh-pill { scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
@@ -189,19 +190,16 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   )
   // The row's topics and order are national and fixed (#1800, owner 2026-12-04): they do not change when the reader picks
   // a place, so the row does not reshuffle on a drill-down.
-  const { yoy: nationalYoy } = useHotTopics(homeTopics?.live ?? LIVE_STORIES, null, null)
+  // Every topic with a story (the data center story and the curated topic stories), not only the catalog's handful.
+  const topicStories = useTopicStories()
+  const storyList = homeTopics?.live ?? (topicStories.live.length ? topicStories.live : LIVE_STORIES)
+  const { yoy: nationalYoy } = useHotTopics(storyList, null, null)
   // Every topic, not only the rising or heated ones (#1800): the row ranks them all by national meetings.
-  const trendPills = useMemo(() => allTopicPills(homeTopics?.live ?? LIVE_STORIES, nationalYoy), [homeTopics?.live, nationalYoy])
+  // Stories only, so every chip opens a story; education is left for a section of its own.
+  const trendPills = useMemo(() => storyRow(allTopicPills(storyList, nationalYoy)), [storyList, nationalYoy])
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
-  const rowPills = useMemo(() => {
-    // The lead story is the first chip on every page, whatever the place's ranking says (#1800, owner 2026-12-04).
-    // Data centers first, then every topic by its meetings nationally, most first.
-    const ordered = pinFirst(rankByMeetings(trendPills), DEFAULT_STORY)
-    const ranked = ordered.slice(0, 14)
-    const selectedBeyondLimit = ordered.slice(14).find((pill) => pill.id === currentTopic)
-    return selectedBeyondLimit ? [...ranked.slice(0, 13), selectedBeyondLimit] : ranked
-  }, [trendPills, currentTopic])
+  const rowPills = useMemo(() => headerRowPills(trendPills, DEFAULT_STORY, currentTopic), [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
   const trendTrack = useRef<HTMLDivElement>(null)
   const [trendEdges, setTrendEdges] = useState({ back: false, next: false })

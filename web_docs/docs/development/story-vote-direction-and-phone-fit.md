@@ -230,8 +230,17 @@ with its own layout function; until it does, it is measured as it stands, as bef
 - **A phone keeps its list of screens.** The list was rebuilt whole each time a screen dropped out, up to five times in
   one load, because the pinned layout on a wide screen moves each screen into a wrapper of its own and React can't take
   one out. A phone's layout moves nothing, so there the list is kept and a dropped screen is removed (`actsKey` in
-  `useActs.ts`): the screens that stay, and their charts, are built once. A wide screen still rebuilds
-  ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)).
+  `useActs.ts`): the screens that stay, and their charts, are built once.
+- **A wide screen decides its screens once.**
+  ([#1757](https://github.com/getcommunityone/open-navigator/issues/1757)) The pinned layout can't release one screen,
+  so rather than change it, the set is decided in one step. `useSettledScreens` holds the full list (every screen not
+  absent) until every request that decides the set has answered (`ready` in `dataCenterStoryPlan`, no `loading`
+  availability in `TopicStory`), then drops the empty ones at once (#1002). After 2.5 seconds (`SETTLE_LIMIT_MS`) it
+  commits what is known and allows one more step when the rest answers, so a slow request never holds the story and a
+  screen that stays is built at most twice. The rule is the pure `settleScreens` in `utils/settleScreens.ts`. A phone
+  takes the live list, as before. The other option, un-pinning one screen so React could remove it, would build a
+  screen once, but it changes the layout every wide story depends on; the held list costs one extra build and touches
+  no layout. `story-load-steady.check.mjs` now fails when the linked screen is built more than twice at 1440 x 900.
 
 **What is left.** When the headline over the panel arrives after the chart and takes another line, the panel has less
 room and the fit follows, so the chart is drawn once more: from a frame to most of a second later (0.2 seconds in one

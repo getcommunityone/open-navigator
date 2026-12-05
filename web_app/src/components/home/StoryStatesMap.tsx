@@ -155,6 +155,8 @@ export const stateMapTopologyQuery = {
   queryKey: ['us-atlas-states-albers'],
   queryFn: () => fetchTopo(STATES_ALBERS_TOPO),
   staleTime: 1000 * 60 * 60,
+  retry: 1,
+  retryDelay: 1500,
 }
 
 export type StanceUnit = 'speakers' | 'meetings'
@@ -191,7 +193,9 @@ export const LEGEND_LABEL: Record<(typeof LEGEND_STANCES)[number], string> = {
 }
 /** The ramp entry's words where it means "meetings with no stance on record", the same on every map (#1674). */
 export const MEETINGS_NO_STANCE_LABEL = 'Came up at meetings, no side known (darker = more meetings)'
-export const NO_MEETINGS_LABEL = 'No meetings found'
+// Says what the empty colour means and what it does not (owner, 2026-12-04, "This is not helpful"): no meeting on the
+// topic in the recordings we hold, which is not the same as none held.
+export const NO_MEETINGS_LABEL = 'Not in the meetings we have recorded'
 
 /**
  * The key entries every stance map shares (#1674), so the same data gets the same entries and words on the home map, the
@@ -661,7 +665,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
     lean: split.length > 0 && !grid.zoomed ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
-  })
+  }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   const legend: LegendItem[] = [

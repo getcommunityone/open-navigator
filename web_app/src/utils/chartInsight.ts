@@ -155,8 +155,11 @@ function fit(title: string): string {
 const FINDERS = [heatFinding, officialsFinding, attentionFinding, leanFinding, volumeFinding] as const
 
 /** The most impactful finding the data supports; "none" (a plain description) when nothing clears its minimum. */
-export function pickInsight(input: InsightInput): Insight {
-  for (const f of FINDERS) {
+/** A map's title describes the map (owner, 2026-12-04): the public's lean, else how many meetings. */
+const MAP_FINDERS = [leanFinding, volumeFinding] as const
+
+export function pickInsight(input: InsightInput, opts: { map?: boolean } = {}): Insight {
+  for (const f of opts.map ? MAP_FINDERS : FINDERS) {
     const hit = f(input)
     if (hit) return { ...hit, title: fit(hit.title) }
   }

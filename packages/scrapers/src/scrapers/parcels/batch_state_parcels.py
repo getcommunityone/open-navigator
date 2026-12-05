@@ -37,7 +37,7 @@ from extract_parcel_attributes import extract_parcel_attributes  # noqa: E402
 # tool now covers FETCH/extract only; run it with --skip-load and land via
 # `python -m ingestion.arcgis.addresses`.
 
-from core_lib.db import resolve_target_database_url  # noqa: E402
+from core_lib.db import dsn_host, resolve_target_database_url  # noqa: E402
 
 OA_ROOT = _PROJECT_ROOT / "data/cache/openaddresses/openaddresses/sources/us"
 CACHE_STATE = _PROJECT_ROOT / "data/cache/parcels"
@@ -219,6 +219,7 @@ def main() -> int:
     parser.add_argument("--skip-load", action="store_true", help="Only extract to CSV")
     parser.add_argument("--no-validate", action="store_true", help="Skip pre-flight ?f=json check")
     parser.add_argument("--list-only", action="store_true", help="Print discovered jobs and exit")
+    parser.add_argument("--target", choices=("dev", "prod"), default="dev", help="Database target (default: dev)")
     args = parser.parse_args()
 
     jobs = discover_state_jobs(args.state)
@@ -252,6 +253,15 @@ def main() -> int:
         logger.error("No jobs to run.")
         return 1
 
+    db_url = ""
+    if not args.skip_load:
+        try:
+            db_url = resolve_target_database_url(args.target)
+        except (RuntimeError, ValueError) as exc:
+            logger.error("{}", exc)
+            return 2
+        logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
+
     summary = run_batch(
         args.state,
         jobs=jobs,
@@ -259,7 +269,7 @@ def main() -> int:
         skip_extract=args.skip_extract,
         skip_load=args.skip_load,
         validate=not args.no_validate,
-        db_url=resolve_target_database_url(),
+        db_url=db_url,
     )
     logger.info(
         "Done: {} ok, {} failed, {} skipped / {}",

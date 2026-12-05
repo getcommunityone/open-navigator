@@ -54,3 +54,10 @@ describe('SitesTimelinePanel record placement (#1699)', () => {
     expect(html).toContain('rel="noopener noreferrer"')
   })
 })
+
+describe('SitesTimelinePanel keyboard (#1726)', () => {
+  it('national: no site dot is a tab stop (the map svg is the one stop, see siteMapAttrs)', () => {
+    const html = render(false)
+    expect(html).not.toMatch(/data-site-id="[^"]*"[^>]*tabindex="0"/)
+  })
+})

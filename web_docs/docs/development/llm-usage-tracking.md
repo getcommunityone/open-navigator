@@ -20,7 +20,10 @@ code is `packages/llm/src/llm/usage/`.
 A failed call is recorded too, because its latency and attempts are what the retries cost. A count the API does not
 report is stored as null. It is never estimated.
 
-Rows are appended to JSON-lines files under `LLM_USAGE_LOG_DIR` (default `data/logs/llm_usage/`):
+Rows are appended and flushed + `fsync`ed on every call to JSON-lines files under `LLM_USAGE_LOG_DIR` (or its alias
+`LLM_USAGE_DIR`), defaulting to `<main_repo_root>/data/logs/llm_usage/` (#1403). When the package is imported from a
+linked git worktree, the default resolves through `.git` worktree metadata to the main checkout so worktree runs do not
+split logs across checkouts, and per-call `fsync` ensures rows survive an abrupt process exit or container restart:
 
 - `llm_calls_YYYYMMDD.jsonl`
 - `gpu_runs_YYYYMMDD.jsonl`

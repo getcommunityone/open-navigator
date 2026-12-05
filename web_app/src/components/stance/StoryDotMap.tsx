@@ -257,7 +257,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     place: 'the United States',
     totalMeetings: total,
     topPlaces: withMtgs.slice(0, 2).map((r) => stateNameOf(r.state_code)),
-  })
+  }, { map: true })
   const title = insight.kind === 'none' ? 'Meetings where a data center came up, by state · National' : insight.title
   const caption = `Meetings where a data center came up, by state · National${scopeStateCode ? ` (${stateNameOf(scopeStateCode)} highlighted${scopeCity ? `, which contains ${scopeCity}` : ''})` : ''}${unplaced > 0 ? `. ${fmt(unplaced)} ${unplaced === 1 ? 'meeting is' : 'meetings are'} not placed in a state, so ${unplaced === 1 ? 'it is' : 'they are'} not on the map` : ''}`
   const legend: LegendItem[] = [

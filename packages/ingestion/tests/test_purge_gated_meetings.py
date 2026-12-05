@@ -94,3 +94,29 @@ def test_a_url_with_a_host_parameter_is_not_local():
 
     assert not is_local_url("postgresql://u@localhost/db?host=remote.example.com")
     assert not is_local_url("postgresql://u@localhost/db?hostaddr=10.0.0.5")
+
+
+def test_child_rows_point_at_the_parent_rows_that_go():
+    from ingestion.youtube.purge_gated_meetings import child_rows_sql
+
+    sql = child_rows_sql("data_center_comment_place", "data_center_comment_id", "data_center_comment",
+                         "data_center_comment_id", "video_id IN (SELECT 1)")
+    assert sql == ("data_center_comment_id IN (SELECT data_center_comment_id FROM gold.data_center_comment "
+                   "WHERE video_id IN (SELECT 1))")
+
+
+def test_child_targets_walks_down_and_puts_the_deepest_first():
+    from ingestion.youtube.purge_gated_meetings import child_targets
+
+    class Cur:
+        def __init__(self):
+            self.rows = []
+
+        def execute(self, sql, params=None):
+            self.rows = {"a": [("b", "a_id", "id")], "b": [("c", "b_id", "id")]}.get(params[0], [])
+
+        def fetchall(self):
+            return self.rows
+
+    out = child_targets(Cur(), "a", "x = 1")
+    assert [t for t, _ in out] == ["c", "b"]

@@ -109,7 +109,8 @@ function mapState(page, sel, readoutSel) {
         litCount: lit.length,
         outline: !!svg?.querySelector('[data-active-outline]'),
         drillCue: svg?.querySelector('[data-hover-drill-cue]')?.textContent ?? null,
-        readout: scope.querySelector(readoutSel)?.textContent ?? '',
+        // The story page's readout sits outside the map's figure/stage since the national view lost its wrapper, so fall back to the document.
+        readout: (scope.querySelector(readoutSel) ?? document.querySelector(readoutSel))?.textContent ?? '',
         close: !!document.querySelector('.map-card-close'),
       }
     },
@@ -128,7 +129,12 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
   let r = await mapState(page, sel, 'p.mt-1')
   ok(r.readout.includes('Tap a state to open its story'), `the hint shows under the map ("${r.readout.slice(-40)}")`)
   await shot(page, `${label}-${path}-hint`)
-  for (const code of codes) {
+  for (const [n, code] of codes.entries()) {
+    // A tap narrows the story to that state's county map, which has no state boxes, so start each tap from the national page.
+    if (n > 0) {
+      await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
+      await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).catch(() => {})
+    }
     const pts = await statePoints(page, sel)
     if (!pts[code]) {
       ok(false, `${code} is on the map`)
@@ -222,6 +228,12 @@ async function dotMapPhone(ctx, label) {
 /** Desktop hover on any of the maps: bottom-left card with an autoplaying muted iframe, lit state, swap, leave. */
 async function hoverChecks(page, sel, readoutSel, a, b, name) {
   let pts = await statePoints(page, sel)
+  // Report an empty or short map as a FAIL with context, never crash on pts[a] (#1905).
+  const missing = [a, b].filter((c) => !pts[c])
+  if (missing.length) {
+    ok(false, `${name}: no hover points found for ${missing.join(', ')} (map has ${Object.keys(pts).length} states: ${Object.keys(pts).slice(0, 12).join(' ') || 'none'}; at ${here(page)})`)
+    return
+  }
   await page.mouse.move(pts[a].x, pts[a].y)
   await page.waitForTimeout(600)
   let r = await mapState(page, sel, readoutSel)
@@ -249,23 +261,69 @@ async function hoverChecks(page, sel, readoutSel, a, b, name) {
   ok(r.cards === 0 && r.iframes === 0 && !r.drillCue, 'leaving the map removes the card, its player and the drill-down pill')
 }
 
-async function desktop(ctx) {
+/** A story screen's state county map on desktop (#1707): town rings are buttons, labels hide on collision, a click narrows or lists places. */
+async function countyMapDesktop(ctx) {
   const page = await ctx.newPage()
   await page.goto(base + '/stories/guns?state=AL', { waitUntil: 'networkidle', timeout: 120_000 })
+  console.log('\nDesktop 1440x900 /stories/guns?state=AL (county map, #1707)')
+  const county = 'svg[data-map="county"]'
+  if (!(await page.waitForSelector(`${county}:visible .stance-map-place`, { timeout: 60_000 }).then(() => true, () => false))) {
+    const n = await page.locator('svg[data-map="county"]').count()
+    ok(false, `county map shows with town rings (county svgs: ${n}; at ${here(page)})`)
+    return page.close()
+  }
+  const rings = await page.evaluate(
+    ([county, visible]) => {
+      const svg = eval(visible)(county)
+      const els = [...svg.querySelectorAll('.stance-map-place')]
+      return {
+        n: els.length,
+        buttons: els.filter((e) => e.getAttribute('role') === 'button' && e.getAttribute('tabindex') === '0' && (e.getAttribute('aria-label') ?? '').length > 3).length,
+        circles: els.filter((e) => e.getAttribute('data-kind') === 'town').length,
+        squares: els.filter((e) => e.getAttribute('data-kind') === 'school-district').length,
+        labels: svg.querySelectorAll('.stance-map-labels text').length,
+        sample: els[0]?.getAttribute('aria-label') ?? '',
+      }
+    },
+    [county, VISIBLE],
+  )
+  ok(rings.n > 0 && rings.buttons === rings.n, `every place ring is a keyboard button named for the place (${rings.buttons} of ${rings.n}; "${rings.sample.slice(0, 60)}")`)
+  ok(rings.circles + rings.squares === rings.n, `towns are circles, school districts squares (${rings.circles} circles, ${rings.squares} squares)`)
+  ok(rings.labels > 0 && rings.labels <= rings.n, `labels hide where they would collide, never more than rings (${rings.labels} labels for ${rings.n} rings)`)
+  // Keyboard: focus the first ring, Enter narrows the story to that place through the URL.
+  const first = page.locator(`${county} .stance-map-place[role="button"]`).first()
+  await first.focus()
+  await page.waitForTimeout(400)
+  const name = ((await first.getAttribute('aria-label')) ?? '').split('.')[0]
+  ok(await first.evaluate((e) => e === document.activeElement), `a ring takes keyboard focus (${name})`)
+  await shot(page, 'desktop-guns-county-ring-focus')
+  await page.keyboard.press('Enter')
+  await page.waitForTimeout(1500)
+  ok(/[?&]city=/.test(page.url()), `Enter on a ring narrows the story to that place through the URL (${here(page)})`)
+  await page.close()
+}
+
+async function desktop(ctx) {
+  const page = await ctx.newPage()
+  // The state box map is the national view. With ?state=AL a story opens on that state's county map (the box map is
+  // gone), which is what #1905 hit: no TX or AZ to hover. So the box-map checks use /stories/guns; the county map has its own section.
+  await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-map-keys]'
   await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
-  console.log('\nDesktop 1440x900 /stories/guns?state=AL')
+  console.log('\nDesktop 1440x900 /stories/guns')
   await hoverChecks(page, sel, 'p.mt-1', 'TX', 'AZ', 'guns')
   // Keyboard: same card and highlight, but never autoplay from focus.
   await page.locator(sel).first().focus()
   await page.waitForTimeout(400)
   let r = await mapState(page, sel, 'p.mt-1')
-  ok(r.readout.startsWith('Alabama:') && r.lit[0] === 'AL', `keyboard focus starts on the page's state (${r.readout.slice(0, 30)})`)
+  // National view has no page state, so focus starts on the first state (useMapKeyboard `initial` falls back to keys[0]).
+  const firstState = r.lit[0]
+  ok(Boolean(firstState) && r.readout.length > 0, `keyboard focus starts on a state with its readout (${firstState}: ${r.readout.slice(0, 30)})`)
   ok(r.iframes === 0, `  no autoplay from keyboard focus (${r.playBtn ? 'still image with a play button' : 'no player'})`)
   await page.keyboard.press('ArrowRight')
   await page.waitForTimeout(300)
   r = await mapState(page, sel, 'p.mt-1')
-  ok(!r.readout.startsWith('Alabama:') && r.iframes === 0, `ArrowRight moves on, still no autoplay (${r.readout.slice(0, 30)})`)
+  ok(r.lit[0] !== firstState && r.iframes === 0, `ArrowRight moves on, still no autoplay (${r.readout.slice(0, 30)})`)
   await shot(page, 'desktop-guns-keyboard')
   await page.keyboard.press('Escape')
   await page.waitForTimeout(300)
@@ -276,8 +334,18 @@ async function desktop(ctx) {
   await page.keyboard.press('Enter')
   await page.waitForTimeout(1500)
   ok(here(page).includes(`state=${target}`), `Enter opens ${target}'s story (${here(page)})`)
+  // Enter opened a state's county map, so go back to the national box map for the click check.
+  await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
+  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
   const pts = await statePoints(page, sel)
-  await page.mouse.click(pts.OR.x, pts.OR.y)
+  if (!pts.OR) ok(false, `no click point for OR (map has ${Object.keys(pts).length} states)`)
+  else {
+    // Approach and settle on the state like a real pointer (as the home check does) so the hover target is set before the click.
+    await page.mouse.move(pts.OR.x - 40, pts.OR.y, { steps: 4 })
+    await page.mouse.move(pts.OR.x, pts.OR.y, { steps: 4 })
+    await page.waitForTimeout(600)
+    await page.mouse.click(pts.OR.x, pts.OR.y)
+  }
   await page.waitForTimeout(1200)
   ok(here(page).includes('state=OR'), `a click on Oregon opens its story (${here(page)})`)
   await page.close()
@@ -504,7 +572,7 @@ for (const [label, desc] of [
   // Both on chromium; the descriptors give the viewport, touch and the no-hover / coarse-pointer media.
   const { defaultBrowserType: _engine, ...opts } = desc
   const ctx = await browser.newContext(opts)
-  if (run('box')) await boxMapPhone(ctx, label, '/stories/guns?state=AL', (c) => `/stories/guns?state=${c}`, ['TX', 'OR'])
+  if (run('box')) await boxMapPhone(ctx, label, '/stories/guns', (c) => `/stories/guns?state=${c}`, ['TX', 'OR'])
   if (run('box')) await boxMapPhone(ctx, label, '/', (c) => `/stories/data-centers?state=${c}`, ['TX'])
   if (run('dot')) await dotMapPhone(ctx, label)
   await ctx.close()
@@ -513,6 +581,7 @@ if (run('phone1690')) await home1690()
 if (run('desktop')) {
   const desk = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   await desktop(desk)
+  await countyMapDesktop(desk)
   await desk.close()
 }
 await browser.close()

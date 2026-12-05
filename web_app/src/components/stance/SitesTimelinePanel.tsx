@@ -1,5 +1,5 @@
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useScreenActive } from './ActiveScreen'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useQuery } from '@tanstack/react-query'
@@ -22,6 +22,9 @@ import {
   restYear as restYearOf,
   operatingText,
   sitesInYear,
+  nextSiteInDirection,
+  siteMapAttrs,
+  siteDomId,
   pointerInViewBox,
   tapOutcome,
   stripColumns,
@@ -151,7 +154,9 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     if (!feats.length) return null
     const bbox = fips ? bboxOf(feats) : NATIONAL_BBOX
     const pad = (bbox[2] - bbox[0]) * 0.04
-    return { feats, vb: [bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad] as const }
+    // A band above the map holds the year (#1709): at a corner of the map itself it covered New England's sites.
+    const band = (bbox[2] - bbox[0]) * 0.1
+    return { feats, vb: [bbox[0] - pad, bbox[1] - pad - band, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad + band] as const }
   }, [topo.data, stateCode])
   useEffect(() => {
     if (!mapSvg || !phone || typeof ResizeObserver === 'undefined') {
@@ -196,6 +201,43 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
   }, [inYear, placed])
   const columns = useMemo(() => stripColumns(res), [res])
 
+  // Nationally the map is one tab stop and the arrow keys move between sites (#1726); this is the site they are on.
+  const national = !stateCode
+  const hintId = useId()
+  const [kbdId, setKbdId] = useState<string | null>(null)
+  const [said, setSaid] = useState('')
+  const kbdSite = kbdId ? atYear.find((d) => d.site.data_center_site_id === kbdId) ?? null : null
+  const describeSite = (d: (typeof atYear)[number]) => `${d.site.site_name}: ${PHASE_LABEL[d.phase]}${d.undated ? ', start date not on record' : ''}`
+  const moveKbd = (id: string | null) => {
+    setKbdId(id)
+    const d = id ? atYear.find((x) => x.site.data_center_site_id === id) : null
+    setSaid(d ? describeSite(d) : '')
+  }
+  const onMapKeyDown = (e: KeyboardEvent<SVGSVGElement>) => {
+    if (!national) return
+    if (e.key === 'Escape') {
+      if (picked || choices) {
+        e.preventDefault()
+        e.stopPropagation()
+        closeOverlay()
+      } else if (kbdId) {
+        e.preventDefault()
+        e.stopPropagation()
+        moveKbd(null)
+      }
+      return
+    }
+    if ((e.key === 'Enter' || e.key === ' ') && kbdSite) {
+      e.preventDefault()
+      openSite(kbdSite.site, kbdSite.site.data_center_site_id)
+      return
+    }
+    const next = nextSiteInDirection(atYear.map((d) => ({ id: d.site.data_center_site_id, x: d.x, y: d.y })), kbdId, e.key)
+    if (next != null) {
+      e.preventDefault()
+      moveKbd(next)
+    }
+  }
   const openSite = (site: TimelineSite, from: string | null) => {
     const at = placed.find((p) => p.site.data_center_site_id === site.data_center_site_id)
     setAnchor(at ? { x: at.x, y: at.y } : null)
@@ -212,6 +254,10 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     setChoices(null)
     const id = openerId.current
     if (returnFocus && id) {
+      if (!stateCode) {
+        mapRef.current?.querySelector<SVGElement>('svg[data-map-keys]')?.focus({ preventScroll: true })
+        return
+      }
       const dot = [...(mapRef.current?.querySelectorAll<SVGElement>('[data-site-id]') ?? [])].find((el) => el.getAttribute('data-site-id') === id && el.getAttribute('role') === 'button')
       dot?.focus({ preventScroll: true })
     }
@@ -316,13 +362,14 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
       <ChartFrame title={mapTitle} caption={`Mapped data center sites on record by ${year}, ${scopeLabel === 'National' ? 'nationwide' : scopeLabel}`} legend={keyItems}>
       <div className="dc-tl-map" ref={mapRef}>
         {geo ? (
-          <svg ref={setMapSvg} viewBox={geo.vb.join(' ')} data-fit-flex={MAP_MIN_PX} role="img" onClick={onMapClick} aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
-            {/* The year on the map itself, so the map and its year are one block. */}
-            <text className="dc-tl-year" x={geo.vb[0] + geo.vb[2] * 0.98} y={geo.vb[1] + geo.vb[2] * 0.1} textAnchor="end" fontSize={geo.vb[2] * 0.1} aria-hidden="true">
+          <svg ref={setMapSvg} viewBox={geo.vb.join(' ')} data-fit-flex={MAP_MIN_PX} {...siteMapAttrs(national, kbdSite ? siteDomId(kbdSite.site.data_center_site_id) : null, hintId)} data-map-keys={national ? '' : undefined} onKeyDown={onMapKeyDown} onFocus={() => { if (national && !kbdId && !picked) moveKbd(nextSiteInDirection(atYear.map((d) => ({ id: d.site.data_center_site_id, x: d.x, y: d.y })), null, 'Home')) }} onClick={onMapClick} aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
+            {/* The year on the map itself, so the map and its year are one block: in a band above the states, where it covers
+                no site (#1709). */}
+            <text className="dc-tl-year" x={geo.vb[0] + geo.vb[2] * 0.02} y={geo.vb[1] + geo.vb[2] * 0.085} textAnchor="start" fontSize={geo.vb[2] * 0.07} aria-hidden="true">
               {year}
             </text>
             {isFuture && (
-              <text className="dc-tl-projected" x={geo.vb[0] + geo.vb[2] * 0.98} y={geo.vb[1] + geo.vb[2] * 0.15} textAnchor="end" fontSize={geo.vb[2] * 0.035} aria-hidden="true">
+              <text className="dc-tl-projected" x={geo.vb[0] + geo.vb[2] * 0.19} y={geo.vb[1] + geo.vb[2] * 0.085} textAnchor="start" fontSize={geo.vb[2] * 0.035} aria-hidden="true">
                 PROJECTED
               </text>
             )}
@@ -348,7 +395,8 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                   return (
                     <rect
                       key={d.site.data_center_site_id}
-                      className={`dc-tl-dot dc-tl-sq${dotEnters({ isNew: d.isNew, reduced, moved }) ? ' is-fade' : ''}${isPicked ? ' is-picked' : ''}`}
+                      className={`dc-tl-dot dc-tl-sq${dotEnters({ isNew: d.isNew, reduced, moved }) ? ' is-fade' : ''}${isPicked ? ' is-picked' : ''}${kbdId === d.site.data_center_site_id ? ' is-kbd' : ''}`}
+                      id={siteDomId(d.site.data_center_site_id)}
                       x={d.x - side / 2}
                       y={d.y - side / 2}
                       width={side}
@@ -368,7 +416,8 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
                 return (
                   <circle
                     key={d.site.data_center_site_id}
-                    className={`dc-tl-dot${dotEnters({ isNew: d.isNew, reduced, moved }) ? ' is-new' : ''}${isPicked ? ' is-picked' : ''}`}
+                    className={`dc-tl-dot${dotEnters({ isNew: d.isNew, reduced, moved }) ? ' is-new' : ''}${isPicked ? ' is-picked' : ''}${kbdId === d.site.data_center_site_id ? ' is-kbd' : ''}`}
+                    id={siteDomId(d.site.data_center_site_id)}
                     cx={d.x}
                     cy={d.y}
                     r={isPicked ? r * 1.6 : r}
@@ -390,6 +439,16 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
           <p className="dc-tl-status">The map could not be loaded right now.</p>
         ) : (
           <div className="dc-tl-map-skeleton" data-fit-flex={MAP_MIN_PX} aria-label="Loading the map" />
+        )}
+        {national && (
+          <>
+            <span id={hintId} className="sr-only">
+              Use the arrow keys to move between sites, Enter to open a site's record, Escape to leave.
+            </span>
+            <span className="sr-only" aria-live="polite" aria-atomic="true">
+              {said}
+            </span>
+          </>
         )}
         {(picked || choices) && (() => {
           const fx = geo && anchor ? (anchor.x - geo.vb[0]) / geo.vb[2] : 0.5

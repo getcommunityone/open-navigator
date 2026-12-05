@@ -65,7 +65,8 @@ models:
         data_tests:
           - dbt_utils.expression_is_true:
               arguments:
-                expression: "lower(title) like '%' || lower(match_text) || '%'"
+                # A column-level test puts the column first: "match_text <expression>".
+                expression: "is not null and lower(title) like '%' || lower(match_text) || '%'"
       - name: url
         description: "The publisher's link."
         data_type: text

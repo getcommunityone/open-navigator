@@ -595,3 +595,27 @@ addresses, NCCS, platform meetings, the scraped-jurisdiction tables, geocode cac
 - `trending_term`
 - `trending_term_evidence`
 </details>
+
+## Revision 2026-12-05: views lost to CASCADE, and how to put them back (#1884)
+
+On December 4, 2026, 102 of the 119 dbt `view` models were missing from the local warehouse, while the tables built from
+them were intact. Any `dbt run` that read one failed (`topic_place_meeting` failed on
+`gold.event_youtube_with_jurisdiction`). The cause: when dbt replaces a view, it drops the old one with `CASCADE`, which
+also drops every view built on it that isn't in the same run. Dropping or recreating a bronze table with `CASCADE` does
+the same. On December 5 the same view vanished again, mid-run, while another session's run replaced it.
+
+**Rule.** After any run that replaces views, or any bronze drop or recreate:
+
+1. List the enabled `view` models in `dbt_project/target/manifest.json` (`config.materialized == 'view'`) as
+   `schema name`, and the warehouse's views (`select table_schema||' '||table_name from information_schema.views`), then
+   compare the two lists.
+2. Recreate **only the missing ones**: `dbt run --select <the missing view names>`. Never select views that exist: a
+   replace drops their children again.
+3. Hold back `stg_jev__*` while `bronze_transcript_screen_jev` is short of the rows behind the gold Jev marts (60 rows
+   on December 5). Otherwise a later normal run can rebuild `data_center_meeting_lean`, `meeting_video_kind` and
+   `meeting_policy_question_jev` smaller.
+4. A view that fails because its bronze source is missing waits for that source's load (Group 3). Recreating a view never
+   changes data, so it needs no backup.
+
+The December 5 run recreated 83 views. Nineteen are still missing: the 4 Jev views held back, and 15 whose sources are
+missing or have changed (the list is in #1884).

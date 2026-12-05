@@ -14,13 +14,13 @@ describe('the state map key in a reader’s words (#1769)', () => {
 
   it('names the officials-only color and the circle', () => {
     expect(OFFICIALS_ONLY_LABEL).toBe('Only officials’ position is known (see the table)')
-    expect(RING_LABEL).toBe('Circle: a city, town or school district with meetings')
+    expect(RING_LABEL).toBe('Circle: a city or town with meetings')
   })
 
   it('names the entries every map shares', () => {
     expect(PUBLIC_AGAINST_LABEL).toBe('The public was mostly against at a meeting')
     expect(MEETINGS_NO_STANCE_LABEL).toBe('Came up at meetings, no side known (darker = more meetings)')
-    expect(NO_MEETINGS_LABEL).toBe('No meetings found')
+    expect(NO_MEETINGS_LABEL).toBe('Not in the meetings we have recorded')
   })
 
   it('uses none of our own terms in the key or the notes', () => {

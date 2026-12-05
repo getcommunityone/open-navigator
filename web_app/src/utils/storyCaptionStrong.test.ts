@@ -7,6 +7,7 @@ import { recordedEvidence, voteMajoritySide, voteSide } from './stanceEvidence'
 // "hates" / "loves" only for a strong lean (#1711, owner 2026-12-03). Test stand-ins, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
 const tx: StoryScope = { stateCode: 'TX', stateName: 'Texas', city: null }
+const al: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: null }
 const tus: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' }
 
 function facts(lean: { against: number; for: number; split: number; silent: number }, scope: StoryScope = nat, over: Partial<TopicCaptionFacts> = {}): TopicCaptionFacts {
@@ -77,14 +78,34 @@ describe('national and broader scope (#1711)', () => {
   it('283 against, 14 for, 44 split (341 spoke): unchanged "America hates data centers."', () => {
     expect(title('data-centers', facts({ against: 283, for: 14, split: 44, silent: 1487 }), nat)).toBe('America hates data centers.')
   })
-  // #1781 (review): a broader scope's title shown for a thin place never takes a strong verb. The facts carry the
-  // state's meetings but not its recorded votes, so the test that could turn "hates" into "is divided on" cannot be run
-  // from the town's page, and the state's own page might read "is divided on".
-  it('a thin city shows the state headline on the state\'s own counts, never with a strong verb', () => {
-    const wider = (against: number, forN: number) => ({ level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 100, public_against_meetings: against, public_against_states: 1, public_for_meetings: forN, public_split_meetings: 1, public_silent_meetings: 50, disagreement_meetings: 0 })
-    const thin = (w: ReturnType<typeof wider>) => facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [w] })
+  // #1807: a broader scope's recorded votes come with it, so the town shows exactly the title the state's page shows.
+  const wider = (against: number, forN: number, votes?: { decisions_for: number; decisions_against: number } | null) => ({
+    level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 100, public_against_meetings: against, public_against_states: 1,
+    public_for_meetings: forN, public_split_meetings: 1, public_silent_meetings: 50, disagreement_meetings: 0,
+    ...(votes === undefined ? {} : { votes: votes ? { decisions: votes.decisions_for + votes.decisions_against, for: 0, against: 0, ...votes } : null }),
+  })
+  const thin = (w: ReturnType<typeof wider>) => facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [w] })
+  it('a thin city and its state with the same facts show the same title (#1807)', () => {
+    const stateLean = { against: 30, for: 2, split: 1, silent: 50 }
+    for (const v of [null, { decisions_for: 0, decisions_against: 4 }, { decisions_for: 3, decisions_against: 2 }, { decisions_for: 1, decisions_against: 4 }]) {
+      const votes = v ? { votes: { decisions: v.decisions_for + v.decisions_against, for: 0, against: 0, ...v } } : {}
+      const own = title('data-centers', facts(stateLean, al, { meetings: 100, ...votes }), al)
+      const town = title('data-centers', thin(wider(30, 2, v)), tus)
+      expect(town).toBe(own)
+    }
+  })
+  it('the town shows the strong verb when the state\'s votes do not point the other way', () => {
+    expect(title('data-centers', thin(wider(30, 2, { decisions_for: 0, decisions_against: 4 })), tus)).toBe('Alabama hates data centers.')
+  })
+  it('the town shows "is divided on" when most of the state\'s decisions went the other way, with the state\'s votes in the basis', () => {
+    const c = pickCaption('data-centers', thin(wider(30, 2, { decisions_for: 3, decisions_against: 2 })), tus)
+    expect(captionText(c, 'data centers')).toBe('Alabama is divided on data centers.')
+    expect(c.kind).toBe('wider_position')
+    expect(c.basis).toMatch(/Recorded votes went the other way: 3 of 5 decisions with a recorded vote went for data centers\.$/)
+  })
+  it('a smaller majority stays "mostly opposes", and without the state\'s votes (older server) there is no strong verb', () => {
+    expect(title('data-centers', thin(wider(12, 2, { decisions_for: 0, decisions_against: 4 })), tus)).toBe('Alabama mostly opposes data centers.')
     expect(title('data-centers', thin(wider(30, 2)), tus)).toBe('Alabama mostly opposes data centers.')
-    expect(title('data-centers', thin(wider(12, 2)), tus)).toBe('Alabama mostly opposes data centers.')
   })
 })
 

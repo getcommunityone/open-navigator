@@ -94,6 +94,16 @@
 .dc-tl-dot:focus-visible {
   outline: 2px solid var(--ink, #121116);
 }
+.dc-tl-dot.is-kbd {
+  stroke: var(--ink, #121116);
+  stroke-width: 2px;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 0 var(--paper, #fff)) drop-shadow(0 0 2px var(--ink, #121116));
+}
+svg[data-map-keys]:focus-visible {
+  outline: 2px solid var(--ink, #121116);
+  outline-offset: 2px;
+}
 .dc-tl-dot.is-picked {
   stroke: var(--ink, #121116);
 }

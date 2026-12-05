@@ -335,6 +335,11 @@ outputPorts:
   contractId: open-navigator-public-topic_transcript_link
   type: table
   description: 'One row per (topic_id, video_id): a curated topic (civicsearch_topic.source = ''curated'', e.g. "Data centers") whose keyword phrase(s) matched a real meeting transcript, with a verbatim ts_headline passage marking the matched words.'
+- name: viral_meeting_signal
+  version: 1.0.0
+  contractId: open-navigator-public-viral_meeting_signal
+  type: table
+  description: 'Government meeting videos with statistically significant YouTube view spikes relative to their channel''s baseline, ranked by standard deviations (1-5 stars) and enriched with clustered comment timestamps (privacy-safe: timestamps and counts only) (#1887).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
@@ -544,7 +549,7 @@ outputPorts:
   version: 1.0.0
   contractId: open-navigator-public-data_center_meeting_lean
   type: table
-  description: One row per data center meeting video (in data_center_meeting_mention) with a Jev screen under the current question version.
+  description: 'One row per data center meeting video in a US state (in data_center_meeting_mention; #1772 leaves out recordings with no state, so the nation''s counts are the states'' sum) with a Jev screen under the current question version.'
 - name: topic_meeting_lean
   version: 1.0.0
   contractId: open-navigator-public-topic_meeting_lean

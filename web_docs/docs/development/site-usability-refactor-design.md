@@ -176,6 +176,8 @@ and the count of speakers is a detail on "Who spoke up".
 - A total is served once and reused. Where two numbers must differ, each names its filter beside it.
 - "Who spoke up" leads with one count. The other counting methods sit behind "How we counted".
 
+**Names changed 5 Dec 2026 ([#1696](https://github.com/getcommunityone/open-navigator/issues/1696)):** Coming up is now Hearings coming up, Proposals Projects, Promises Jobs promised, Meetings Said in meetings, Agendas On the agenda and Gatherings Company meetings, the names `/data-centers` uses; see [Data stories](../guides/data-stories.md#one-name-per-record-1696).
+
 **The story follows one arc.** The screens are reordered into chapters, and the progress bar names them. Today's order
 is Overview, Coming up, Nonprofits, What happened, Who spoke up, Sites, Over time, Proposals, Promises, Concerns,
 Meetings, Agendas, Decisions, Gatherings, Your answer. The new order:
@@ -345,6 +347,10 @@ motion line, the screen order and the home page.
 - `e2e/story-nav.check.mjs` and `e2e/map-taps.check.mjs` keep passing: landing on `?screen=`, paging, focus, the
   hover card.
 - A check that the Over time screen shows no moving dots until Play is pressed.
+- `e2e/home-cold.check.mjs` ([#1886](https://github.com/getcommunityone/open-navigator/issues/1886)): a fresh,
+  national load of the home page fails on any "could not be loaded" card, and on a "No … activity" card whose lens has
+  cards at `window=all` (the #1877 rule: widen, then say it failed only after one retry).
+  `node e2e/home-cold.check.mjs --base http://localhost:5173`.
 - For a pointer or layout change, the by-hand browser checks in three engines (see "Check in three engines").
 - Each pull request re-walks the page it changed and attaches before and after screenshots.
 

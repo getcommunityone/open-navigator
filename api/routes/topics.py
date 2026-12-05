@@ -287,6 +287,17 @@ class TopicMeeting(BaseModel):
     in_passing: bool = False
     # The meeting's page in the app (/meetings/{event_meeting_id}) when the recording has one; None otherwise.
     meeting_url: Optional[str] = None
+    # Viral signal fields (#1887; populated for topic_id = 100902 from public.viral_meeting_signal).
+    viral_level: Optional[int] = None
+    viral_stars: Optional[str] = None
+    view_z_score: Optional[float] = None
+    view_count: Optional[int] = None
+    channel_mean_views: Optional[float] = None
+    view_delta: Optional[int] = None
+    peak_timestamp_seconds: Optional[int] = None
+    peak_timestamp_label: Optional[str] = None
+    peak_timestamp_mentions: Optional[int] = None
+    peak_timestamp_url: Optional[str] = None
 
 
 class TopicSaidCounts(BaseModel):
@@ -339,6 +350,30 @@ _TOPIC_MEETINGS_SQL = f"""
 _TOPIC_MEETINGS_COUNT_SQL = f"""
     SELECT count(*) FROM topic_transcript_link l
     {_TOPIC_MEETINGS_WHERE}
+"""
+
+VIRAL_TOPIC_ID = 100902
+
+_VIRAL_MEETINGS_WHERE = """
+    WHERE ($1::text IS NULL OR v.state_code = $1::text)
+      AND ($2::text IS NULL OR """ + place_name_sql("v.city", "$2::text") + """ OR """ + place_name_sql("v.jurisdiction_name", "$2::text") + """)
+"""
+
+_VIRAL_MEETINGS_SQL = f"""
+    SELECT v.video_id, v.event_title, v.event_date, v.state_code, v.state, v.city,
+           v.jurisdiction_name, v.video_url, v.evidence_summary,
+           v.viral_level, v.viral_stars, v.view_z_score, v.view_count,
+           v.channel_mean_views, v.view_delta, v.peak_timestamp_seconds,
+           v.peak_timestamp_label, v.peak_timestamp_mentions, v.peak_timestamp_url
+    FROM viral_meeting_signal v
+    {_VIRAL_MEETINGS_WHERE}
+    ORDER BY v.viral_level DESC, v.view_z_score DESC, v.event_date DESC NULLS LAST, v.video_id
+    LIMIT $3 OFFSET $4
+"""
+
+_VIRAL_MEETINGS_COUNT_SQL = f"""
+    SELECT count(*) FROM viral_meeting_signal v
+    {_VIRAL_MEETINGS_WHERE}
 """
 
 
@@ -584,6 +619,41 @@ async def list_topic_meetings(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                if topic_id == VIRAL_TOPIC_ID:
+                    total = await conn.fetchval(_VIRAL_MEETINGS_COUNT_SQL, state_code, city_like)
+                    vrows = await conn.fetch(_VIRAL_MEETINGS_SQL, state_code, city_like, limit, offset)
+                    urls = await said_meeting_urls(conn, [r["video_id"] for r in vrows])
+                    vitems = [
+                        TopicMeeting(
+                            video_id=r["video_id"],
+                            title=r["event_title"],
+                            date=r["event_date"].isoformat() if r["event_date"] else None,
+                            state_code=r["state_code"],
+                            state=r["state"],
+                            city=r["city"],
+                            jurisdiction_name=r["jurisdiction_name"],
+                            video_url=r["video_url"],
+                            excerpt=r["evidence_summary"],
+                            n_keyword_hits=0,
+                            meeting_url=urls.get(r["video_id"]),
+                            viral_level=int(r["viral_level"]) if r["viral_level"] is not None else None,
+                            viral_stars=r["viral_stars"],
+                            view_z_score=float(r["view_z_score"]) if r["view_z_score"] is not None else None,
+                            view_count=int(r["view_count"]) if r["view_count"] is not None else None,
+                            channel_mean_views=float(r["channel_mean_views"]) if r["channel_mean_views"] is not None else None,
+                            view_delta=int(r["view_delta"]) if r["view_delta"] is not None else None,
+                            peak_timestamp_seconds=int(r["peak_timestamp_seconds"]) if r["peak_timestamp_seconds"] is not None else None,
+                            peak_timestamp_label=r["peak_timestamp_label"],
+                            peak_timestamp_mentions=int(r["peak_timestamp_mentions"]) if r["peak_timestamp_mentions"] is not None else None,
+                            peak_timestamp_url=r["peak_timestamp_url"],
+                        )
+                        for r in vrows
+                    ]
+                    span.set_attribute("topics.meetings_total", int(total or 0))
+                    return await redact_response(
+                        TopicMeetingList(topic_id=topic_id, total=int(total or 0), items=vitems),
+                        TEXT_FIELDS,
+                    )
                 try:
                     with tracer.start_as_current_span("topic-meetings.said"):
                         # The counts (and the total) are the scope's: read with the first page; later pages count only.

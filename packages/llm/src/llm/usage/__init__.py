@@ -6,7 +6,8 @@
     llm.usage.report       python -m llm.usage.report: totals by day and model
     llm.usage.load_bronze  python -m llm.usage.load_bronze: the logs, into Postgres
 
-Rows are appended to JSON-lines files under ``LLM_USAGE_LOG_DIR`` (default
-``data/logs/llm_usage/``). Recording never raises into the caller, and
-``LLM_USAGE_LOG=0`` turns it off.
+Rows are appended and flushed + fsynced per call to JSON-lines files under
+``LLM_USAGE_LOG_DIR`` / ``LLM_USAGE_DIR`` (default ``data/logs/llm_usage/`` in
+the main repository checkout, even when invoked from a git worktree; #1403).
+Recording never raises into the caller, and ``LLM_USAGE_LOG=0`` turns it off.
 """

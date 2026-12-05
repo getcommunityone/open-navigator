@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { nextSiteInDirection, siteMapAttrs } from './siteTimeline'
 import type { SitesTimelineResponse, TimelineSite } from '../api/sitesTimeline'
 import {
   appearText,
@@ -444,5 +445,41 @@ describe('squareSide: the square for a site with no start date keeps the same fl
 
   it('is 1.3 of the radius when the drawn size is not known', () => {
     expect(squareSide(10, { ...vb, drawnWidth: null, drawnHeight: null, minPx: 6 })).toBeCloseTo(13, 6)
+  })
+})
+
+describe('nextSiteInDirection (#1726)', () => {
+  const pts = [
+    { id: 'a', x: 0, y: 0 },
+    { id: 'b', x: 10, y: 1 },
+    { id: 'c', x: 10, y: 30 },
+    { id: 'd', x: 40, y: 0 },
+  ]
+  it('moves to the nearest site in the arrow direction', () => {
+    expect(nextSiteInDirection(pts, 'a', 'ArrowRight')).toBe('b')
+    expect(nextSiteInDirection(pts, 'b', 'ArrowDown')).toBe('c')
+    expect(nextSiteInDirection(pts, 'c', 'ArrowUp')).toBe('b')
+    expect(nextSiteInDirection(pts, 'd', 'ArrowLeft')).toBe('b')
+  })
+  it('stays put when nothing lies that way, and ignores other keys', () => {
+    expect(nextSiteInDirection(pts, 'a', 'ArrowLeft')).toBe('a')
+    expect(nextSiteInDirection(pts, 'a', 'x')).toBeNull()
+    expect(nextSiteInDirection([], null, 'ArrowRight')).toBeNull()
+  })
+  it('starts at the westmost and has Home and End', () => {
+    expect(nextSiteInDirection(pts, null, 'ArrowDown')).toBe('a')
+    expect(nextSiteInDirection(pts, 'b', 'Home')).toBe('a')
+    expect(nextSiteInDirection(pts, 'b', 'End')).toBe('d')
+  })
+})
+
+describe('siteMapAttrs (#1726)', () => {
+  it('makes the national map one tab stop naming the current site', () => {
+    const a = siteMapAttrs(true, 'dc-site-x', 'hint')
+    expect(a.tabIndex).toBe(0)
+    expect(a['aria-activedescendant']).toBe('dc-site-x')
+  })
+  it('leaves a state or city map as it was', () => {
+    expect(siteMapAttrs(false, null, 'hint')).toEqual({ role: 'img' })
   })
 })

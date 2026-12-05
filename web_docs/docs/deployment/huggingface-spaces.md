@@ -99,8 +99,8 @@ Dockerfile.huggingface # Multi-stage Docker build
 # Install huggingface-hub
 pip install huggingface-hub
 
-# Login with your token
-huggingface-cli login
+# Login with your token (`hf auth whoami` checks the current session)
+hf auth login
 
 # Create the Space
 huggingface-cli repo create open-navigator-for-engagement --type space --space-sdk docker

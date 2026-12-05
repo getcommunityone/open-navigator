@@ -189,3 +189,26 @@ export function allTopicPills(live: LiveChip[], yoy: YoyResponse | null | undefi
   }
   return [...byId.values()]
 }
+
+/** Topics the header's row leaves out: education is large enough for a section of its own (owner, 2026-12-04). */
+export const ROW_EXCLUDED_TOPICS = new Set(['education-schools-students'])
+
+/** The header's row (owner, 2026-12-04, "these links should go to stories not search"): topics with a story only. */
+export function storyRow<T extends { id: string; live: boolean }>(pills: readonly T[]): T[] {
+  return pills.filter((p) => p.live && !ROW_EXCLUDED_TOPICS.has(p.id))
+}
+
+/** How many topics the header's row (and the headline's topic menu) shows. */
+export const ROW_LIMIT = 14
+
+/**
+ * The header's row, one list for every place that shows it (#1709): the chip bar and the headline's topic menu. Stories
+ * only, the lead story first, then the rest by national meetings; the topic being viewed takes the last place when it
+ * would fall past the limit.
+ */
+export function headerRowPills<T extends HotPill>(pills: readonly T[], lead: string, current?: string | null): T[] {
+  const ordered = pinFirst(rankByMeetings(storyRow(pills)), lead)
+  const ranked = ordered.slice(0, ROW_LIMIT)
+  const beyond = ordered.slice(ROW_LIMIT).find((p) => p.id === current)
+  return beyond ? [...ranked.slice(0, ROW_LIMIT - 1), beyond] : ranked
+}
