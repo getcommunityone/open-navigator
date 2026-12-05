@@ -40,6 +40,7 @@ import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
+import { lensRuleLine } from '../utils/lensRule'
 import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
@@ -1892,8 +1893,8 @@ export default function HomeV9() {
                 </div>
 
                 <div style={{ marginTop: 16 }}>
-                  {note && cards.length > 0 && (
-                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{note}</p>
+                  {cards.length > 0 && (
+                    <p style={{ margin: '0 0 10px', fontSize: 13, color: '#78716c' }} data-testid="window-note">{lensRuleLine(id, note)}</p>
                   )}
                   {id === 'flags' && cards.length > 0 && (
                     <div
