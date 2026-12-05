@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 from core_lib.db import dsn_host, resolve_target_database_url
 
@@ -107,6 +109,8 @@ def test_youtube_writer_loaders_refuse_prod_fallback(monkeypatch: pytest.MonkeyP
 
 def test_accessibility_writers_refuse_prod_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     """#1627: accessibility DB helpers delegate to resolve_target_database_url and never fall back to prod."""
+    accessibility_src = Path(__file__).resolve().parents[2] / "accessibility" / "src"
+    monkeypatch.syspath_prepend(str(accessibility_src))
     from accessibility import (
         export_urls,
         persist_lighthouse_results,
