@@ -158,6 +158,11 @@ seeds:
         description: "Pipe-delimited keyword phrases matched against transcripts and decisions (e.g. 'data center|data centre|hyperscale')."
         tests:
           - not_null
+      - name: replaces_civicsearch_id
+        description: >
+          CivicSearch theme id(s) this curated topic replaces, pipe-delimited when it
+          merges several themes (e.g. '110|97|109'). Empty for topics with no CivicSearch
+          counterpart. Lets old theme links and pages redirect to the curated topic (#1850).
 
   - name: curated_policy_questions
     description: >
