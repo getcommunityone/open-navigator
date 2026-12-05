@@ -5,7 +5,7 @@ title: "feat(data): proposition_place_summary reads the #1792 validation results
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: ee14fe32248bbe48e89bdb6743b53f0c93c31342
+head_sha: 36878356f585801cf3155a70cce1d513b1e985ee
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #1986 on `feat/1985-proposition-validation-gate`.
 
 ## Scope of Change
 
+- `dbt_project/contracts/proposition_place_summary.odcs.yaml`
 - `dbt_project/models/marts/_schema_proposition_place_summary.yml`
 - `dbt_project/models/marts/proposition_place_summary.sql`
 - `dbt_project/models/staging/_schema_stg_jev__proposition_validation.yml`
@@ -25,11 +26,12 @@ Automated review (#648) for PR #1986 on `feat/1985-proposition-validation-gate`.
 - `dbt_project/models/staging/stg_jev__proposition_validation.sql`
 - `packages/llm/src/llm/typesafe/proposition_validation_store.py`
 - `packages/llm/tests/test_proposition_validation_store.py`
+- `pull_requests/pr-1986-review.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 
 ## CI Status
 
-See the PR checks on `ee14fe32248b`.
+See the PR checks on `36878356f585`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
