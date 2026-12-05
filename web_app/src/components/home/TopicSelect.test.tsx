@@ -9,7 +9,7 @@ describe('TopicSelect', () => {
     <TopicSelect word="Flock and license plate readers" control={{ value: 'flock', options: [{ value: 'flock', label: 'Flock' }, { value: 'data-centers', label: 'Data centers' }], onPick: () => {} }} />,
   )
   it('draws the word as wrapping text', () => {
-    expect(html).toMatch(/<span class="home-topic-word"[^>]*>Flock and license plate readers/)
+    expect(html).toMatch(/<span class="home-topic-word"[^>]*>Flock and license plate <span class="home-topic-last">readers<span class="stance-blank-caret">/)
   })
   it('keeps a labelled select for the keyboard and screen readers', () => {
     expect(html).toContain('aria-label="Topic"')

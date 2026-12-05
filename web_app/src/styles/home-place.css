@@ -91,6 +91,9 @@
   text-underline-offset: 0.12em;
   overflow-wrap: anywhere;
 }
+.home-topic-last {
+  white-space: nowrap;
+}
 .home-topic-blank .stance-blank-caret {
   font-size: 0.45em;
   margin-left: 0.2em;
