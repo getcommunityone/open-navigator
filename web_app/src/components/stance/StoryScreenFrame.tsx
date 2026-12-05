@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { useScreenActive } from './ActiveScreen'
 import { useScreenFit } from './useScreenFit'
@@ -37,6 +38,8 @@ interface Props {
   figureFirst?: boolean
   /** Phones (#1380): the Overview drops its boxed word and fills the screen with the map; the headline stays for screen readers. */
   glance?: boolean
+  /** The same records on /data-centers (#1696): the screen's name and the link to its section, keeping the place. */
+  record?: { to: string; name: string } | null
 }
 
 /**
@@ -104,6 +107,13 @@ export default function StoryScreenFrame(props: Props) {
           {/* Outside the head, the phone fit treats it as an extra: hidden until "More on this screen" (#1724). */}
           {p.figureFirst && phone && <p className="stance-lede stance-lede--more">{p.context}</p>}
           {p.children}
+          {p.record && (
+            <p className="stance-note stance-record-link">
+              <Link to={p.record.to} data-testid="record-link">
+                {p.record.name}: every record <span aria-hidden="true">→</span>
+              </Link>
+            </p>
+          )}
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>
         <MapCardSlotProvider value={phone ? null : cardSlot}>

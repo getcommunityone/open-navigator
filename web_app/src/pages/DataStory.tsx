@@ -13,6 +13,7 @@ import ScopeNote from '../components/stance/ScopeNote'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import StoryScreenView from '../components/stance/StoryScreenView'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
+import { recordFor } from '../utils/recordNames'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
@@ -693,6 +694,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                   id={s.id}
                   index={i}
                   eyebrow={s.eyebrow}
+                  record={recordFor(s.id, scope)}
                   headline={
                     upcomingQ.isPending
                       ? "Loading what's coming up…"

@@ -10,6 +10,7 @@ import ChartPanel from './ChartPanel'
 import PayrollJobsPanel from './PayrollJobsPanel'
 import PositionsBlock from './PositionsBlock'
 import StoryScreenFrame from './StoryScreenFrame'
+import { recordFor } from '../../utils/recordNames'
 import StatRow from './StatRow'
 import StoryDotMap from './StoryDotMap'
 import DumbbellChart from './DumbbellChart'
@@ -185,6 +186,7 @@ export default function StoryScreenView(p: Props) {
       index={p.index}
       active={p.active}
       eyebrow={screen.eyebrow}
+      record={recordFor(screen.id, scope)}
       kicker={screen.kicker ? `${screen.kicker} · source: ${contextSourceFor(screen.chart)}` : undefined}
       headline={text.headline}
       context={summary ? '' : text.context}
