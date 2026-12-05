@@ -1268,3 +1268,5 @@ word, 5 for a school topic, 1 for capitals, 0 for initials or links; some fail t
 (default 10, at most 50) and returns `items` (`news_item_id`, `title`, `title_marked`, `url`, `publisher`, `story_at`,
 `state_code`), `total` (stories served in scope, before the limit) and `checked_through` (the newest story date held). See the
 [news design](../development/news-podcast-linking-design.md).
+
+Changed 5 Dec 2026 (#1697): the story bar has one Share control, left of Close, on the data center story and the topic stories. It opens the device's share sheet where there is one and otherwise copies the address and says "Link copied". The address is the story's path with `?state=&city=&screen=` and nothing else: tracking parameters and any other parameter are dropped (`buildStoryShareUrl`, tested). Nothing about the reader is sent anywhere; the click is not logged. It is a real button named "Share this story", 44px wide and tall.
