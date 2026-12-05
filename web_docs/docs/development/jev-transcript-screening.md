@@ -73,7 +73,7 @@ when the questions' wording changes (`question_version`). Meeting-kind skip deta
 |---|---|---|
 | Client | `llm.typesafe.client` (`JevClient`, `choice`, `score`, `noul`) | `POST https://api.typesafe.ai/v1/systemone` with `Authorization: Bearer $TYPESAFE_API_KEY` (or `$JEV_API_KEY` when that is unset). Retries 429 and 529 with backoff. Writes one usage row per call (`provider = "typesafe"`) |
 | Screen | `python -m llm.typesafe.screen_transcripts` | Reads captioned videos from `bronze.bronze_event_youtube_transcript`, newest first, and asks the three questions |
-| Table | `bronze.bronze_transcript_screen_jev` | One row per video. PK `video_id`. `meeting_kind` and its probabilities, `has_decisions_p`, `mentions_data_center_p`, chunk counts, input tokens, the raw answers, `question_version`, `screened_at` |
+| Table | `bronze.bronze_transcript_screen_jev` | One row per (video, question version). PK `(video_id, question_version)` since #1973, so a meeting screened under two wordings keeps both readings. Readers that want one reading per meeting take the latest `screened_at`; `meeting_policy_question_jev` takes, per question, the latest reading that asked it. `meeting_kind` and its probabilities, `has_decisions_p`, `mentions_data_center_p`, chunk counts, input tokens, the raw answers, `question_version`, `screened_at` |
 | Gate | `llm.gemini.batch_backlog submit --skip-jev-below P` | Leaves out videos whose current screen has `has_decisions_p < P` |
 | Gate | `… submit --skip-jev-meeting-below T` | Leaves out videos whose keep-score `P(government_meeting)+P(town_hall) < T` |
 | Calibrate | `llm.typesafe.screen_transcripts --calibrate` | Keep/skip rates at candidate T on already-analyzed videos |
