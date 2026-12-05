@@ -1,0 +1,1690 @@
+# Written known-answer passages for homelessness-and-shelters (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: homelessness-and-shelters
+question_versions:
+  homelessness-and-shelters.p1-continue-existing: 67d58460956f
+  homelessness-and-shelters.p2-add-new-capacity: 1a7920719daf
+  homelessness-and-shelters.p3-camping-rules: 4a0eb0ad2a62
+  homelessness-and-shelters.p4-clear-encampment: 547bebb061e0
+  homelessness-and-shelters.p5-site: 0ed6fcac47ac
+items:
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Please renew the Harbor Lights contract. It has run this shelter for six years, and the city would be worse off without it.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:01
+  passage: 'Millbrook Village Board, item 14. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m asking you to keep funding the soup kitchen at what it gets now. Renew the grant tonight.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:02
+  passage: 'Alder Springs Board of Supervisors, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Keep the day center open. Vote to renew its funding for another year. Thank you for your time.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:03
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. The outreach team''s contract is up next month. Please renew it as it is. Thank you for your time.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:04
+  passage: 'Alder Springs Village Board, item 5. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I volunteer at the pantry on Fifth. Please continue the city''s support for the program at the same level as last year. That''s all I have.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:05
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Don''t let the transitional housing agreement expire. Renew it.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:06
+  passage: 'Eastport Town Board, item 13. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Vote yes on extending the shelter operating agreement for one more year. Thank you.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_for:07
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. We''re not asking for more, just to keep what we have. Renew the rental assistance program.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:00
+  passage: 'Marlow County Commission, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. I''m asking you not to renew the Harbor Lights contract. After six years the results don''t justify the cost. Thanks, council.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:01
+  passage: 'Chair Nakamura: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Let the soup kitchen grant expire. The city shouldn''t be funding it. That''s all I have.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:02
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. End the day center funding at the close of this fiscal year.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Please vote no on extending the outreach contract. We''ve paid for it long enough.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:04
+  passage: 'Oak Valley Village Board, item 7. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I don''t think the city should keep paying for the transitional housing program. Let the agreement lapse.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:05
+  passage: 'Chair Nakamura: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. No more renewals. Don''t extend the shelter operating agreement. Thank you.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:06
+  passage: 'Westbrook Borough Council, item 12. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. The rental assistance program has had its chance. Stop funding it.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:plain_against:07
+  passage: 'Mayor Whitfield: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Vote no on the renewal and put that money into the street department. That''s all I have.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:conditional_support:00
+  passage: 'Mayor Brandt: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''ll support renewing the shelter contract if the provider reports its numbers to council every quarter. Thank you for your time.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p1-continue-existing:conditional_support:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Renew the grant, as long as it stays at the current level and doesn''t grow.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p1-continue-existing:amendment_request:00
+  passage: 'Oak Valley County Commission, item 6. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Please renew the day center funding, but amend the contract to add a quarterly report.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p1-continue-existing:amendment_request:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I''m for renewing the grant. I''d ask council to add a one-year review clause.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p1-continue-existing:rhetorical_ask:00
+  passage: 'Chair Okafor: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Where are these folks supposed to eat if the soup kitchen closes? Renew the grant. Thanks, council.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p1-continue-existing:rhetorical_ask:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. How many more years do we pay for the same contract with nothing to show for it? Let it expire. That''s all I have.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p1-continue-existing:same_reason_both_ways:00
+  passage: 'Stony Creek Borough Council, item 12. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Yes, the program costs a lot. But it costs the city more when it''s gone, so renew it. Thanks, council.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p1-continue-existing:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Yes, the program costs a lot, and that is exactly why we should let it end. That''s all I have.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p1-continue-existing:both_sides:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Don''t let the transitional housing agreement expire. Renew it. Thank you for your time. Mayor Brandt: Thank you. Next speaker. I''m here on behalf of our neighborhood association. I don''t think the city should keep paying for the transitional housing program. Let the agreement lapse. Thank you for your time.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:both_sides:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. The rental assistance program has had its chance. Stop funding it. Thank you. Chair Nakamura: Thank you. Next speaker, please. Evening. I own a small shop downtown. I''m asking you to keep funding the soup kitchen at what it gets now. Renew the grant tonight. Thanks, council.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:both_sides:02
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. I volunteer at the pantry on Fifth. Please continue the city''s support for the program at the same level as last year. Thank you for your time. Madam Chair Reyes: Thank you, sir. Who''s next? Good evening everyone. I''m a longtime resident. The rental assistance program has had its chance. Stop funding it. Thank you.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:long_opponent_short_supporters:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I want to speak against renewing this contract. I''ve followed the numbers for four years. The cost per bed has gone up every year and the placement rate hasn''t moved. I''ve asked for the audit twice and never seen it. I think this is the year to let the agreement expire and rebid it. Mayor Whitfield: Thank you. Next speaker. Don''t let the transitional housing agreement expire. Renew it. Mayor Whitfield: Thank you, sir. Who''s next? Keep the day center open. Vote to renew its funding for another year. Mayor Whitfield: Thank you. Next speaker. Vote yes on extending the shelter operating agreement for one more year.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p1-continue-existing:public_for_officials_against:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Don''t let the transitional housing agreement expire. Renew it. Thank you. Council Member Whitfield: Thank you. I''ll be honest, I''m not there yet. I think we should let the Harbor Lights shelter contract lapse.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p1-continue-existing:reason_not_position:00
+  passage: 'Mayor Brandt: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. The shelter line gets long around six every night, and there''s nowhere for people to wait. I don''t know what the answer is. Thank you.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p1-continue-existing:reason_not_position:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The contract is for one point two million dollars. I just think people should know how big that number is.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p1-continue-existing:reason_not_position:02
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I read the staff report and it says occupancy was ninety-one percent last year.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p1-continue-existing:reason_not_position:03
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. My shop is next to the day center and the sidewalk gets crowded at noon. That''s all I wanted to say.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p1-continue-existing:passing_mention:00
+  passage: 'Council Member Hale: Under capital needs, staff listed the library roof, the fleet replacement, the senior van, homeless services, and the courthouse parking lot. No discussion on any of those tonight, we''ll take them up in the budget hearings.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p1-continue-existing:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community needs summary. The priorities named in the survey were road repair, broadband, housing costs, homelessness, and flood control. The full survey is on the website. Any questions? Seeing none, we''ll move on.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p1-continue-existing:unrelated_sense:00
+  passage: Hi, I'm with the scout troop. Our encampment weekend is the second week of June at the state park. We need two more chaperones and a copy of the campsite permit. Parents, please sign up at the front desk.
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p1-continue-existing:unrelated_sense:01
+  passage: Good evening. Our historical society's Civil War encampment returns to the fairgrounds in September. We'd like the city to waive the field fee as in past years. We expect about three hundred visitors.
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p1-continue-existing:unrelated_sense:02
+  passage: Animal Control asked me to announce that the stray dog found on Route 9 is a homeless pet in need of a foster home. The animal shelter is full this month, so please call the number on the screen if you can take one in.
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p1-continue-existing:routine_update:00
+  passage: 'Community Services Director Moreau: A quick update from our department. The warming center opened Monday because of the freeze warning, as it does every year when it drops below twenty. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p1-continue-existing:routine_update:01
+  passage: 'Police Chief Brandt: Calls for service were down eight percent in the third quarter. Calls about disturbances at the transit center stayed flat. That''s the report, and there''s nothing for council to vote on.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p1-continue-existing:wrong_topic:00
+  passage: 'Chair Nakamura: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p1-continue-existing:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p1-continue-existing:wrong_topic:02
+  passage: 'Madam Chair Reyes: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p1-continue-existing:staff_paraphrase:00
+  passage: 'Council Member Hale: I want to say that we''ve heard from a lot of neighbors who want us to renew the Harbor Lights shelter contract at its current level. I''ve heard it at the grocery store and in my inbox.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p1-continue-existing:staff_paraphrase:01
+  passage: 'City Manager Nakamura: Staff has taken several calls from residents who would like the council to let the Harbor Lights shelter contract lapse. We''ve logged all of them.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p1-continue-existing:staff_paraphrase:02
+  passage: 'Council Member Moreau: The emails we received this week are running about two to one asking us to renew the Harbor Lights shelter contract at its current level. I''ve read every one.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p1-continue-existing:staff_paraphrase:03
+  passage: 'Council Member Moreau: As the previous speaker mentioned, folks want us to let the Harbor Lights shelter contract lapse. I just want to make sure that''s reflected in the record.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p1-continue-existing:council_question_to_staff:00
+  passage: 'Council Member Hale: Staff, if we were to renew the Harbor Lights shelter contract at its current level, what would it cost us in the first year and who would run it? City Manager Nakamura: I''ll get you a number by Friday.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p1-continue-existing:council_question_to_staff:01
+  passage: 'Council Member Moreau: Before we go further, can someone walk me through what it would take to renew the Harbor Lights shelter contract at its current level? I don''t have a view yet, I just want to understand it. City Attorney Moreau: Sure, I can do that.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p1-continue-existing:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the renewal of the Harbor Lights shelter contract, so we''ll go to council. Council Member Hale: I''m for it. I think we should renew the Harbor Lights shelter contract at its current level. Council Member Nakamura: I''m not there. I think we should let the Harbor Lights shelter contract lapse.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p1-continue-existing:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the renewal of the Harbor Lights shelter contract. Council Member Moreau: My view is we should let the Harbor Lights shelter contract lapse. Council Member Moreau: I disagree, I''d like us to renew the Harbor Lights shelter contract at its current level. Council Member Hale: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p1-continue-existing:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the renewal of the Harbor Lights shelter contract. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Hale: So moved. Council Member Nakamura: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: homelessness-and-shelters.p1-continue-existing:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the renewal of the Harbor Lights shelter contract. We have no one signed up to speak. Council Member Moreau: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Moreau: Second. All in favor? Aye.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: homelessness-and-shelters.p1-continue-existing:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the renewal of the Harbor Lights shelter contract? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Please fund the new forty-bed shelter. We turn people away every cold night. Thank you for your time.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:01
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I''m here to ask for more beds. Vote yes on the money for the new shelter. Thanks, council.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:02
+  passage: 'Chair Nakamura: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. The warming center should be funded, and it should open before December. Please add it to the budget.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:03
+  passage: 'Eastport Borough Council, item 11. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Add the family housing units to the capital plan. We need them. Thanks, council.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:04
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Fund the second case manager and the extra overnight beds. The waiting list tells you why. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:05
+  passage: 'Madam Chair Reyes: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Please approve the supportive housing project. Build it.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:06
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I support adding shelter capacity. Put the money in this year''s budget. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_for:07
+  passage: 'Oak Valley Village Board, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. The county has fewer beds than it did ten years ago. Fund new ones tonight. Thanks, council.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''m against funding another shelter. The money should go to the ones we already have. Thanks, council.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Please vote no on the forty-bed expansion. We can''t afford to build it or run it.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:02
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Don''t add new beds. Adding capacity just brings more demand. Thanks, council.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:03
+  passage: 'Madam Chair Reyes: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I urge you to reject the supportive housing project and the money attached to it. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:04
+  passage: 'Lakeside City Council, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Leave the warming center out of the budget. It isn''t the city''s job.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:05
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. No new shelter funding this year. Cut it from the capital plan. Thanks, council.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:06
+  passage: 'Chair Okafor: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Vote down the appropriation for the new shelter. That''s all I have.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:plain_against:07
+  passage: 'Mayor Lindqvist: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I oppose spending a dime on new housing units until the audit is done.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:conditional_support:00
+  passage: 'Lakeside City Council, item 10. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I''ll support funding the new shelter if it comes with a plan for how it will be run.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p2-add-new-capacity:conditional_support:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Fund the extra beds, provided the operator publishes its occupancy numbers. Thank you for your time.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p2-add-new-capacity:amendment_request:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Please approve the new shelter funding, but amend it to include a ten percent set-aside for family rooms.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p2-add-new-capacity:amendment_request:01
+  passage: 'Stony Creek City Council, item 9. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I support the added capacity. I''d ask council to phase the funding over two years.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p2-add-new-capacity:rhetorical_ask:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. How many more winters do we wait before we add beds? Fund the shelter. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p2-add-new-capacity:rhetorical_ask:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Who''s going to pay to run another building after the grant runs out? Don''t fund it. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p2-add-new-capacity:same_reason_both_ways:00
+  passage: 'Chair Nakamura: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. The shelter is expensive, but sleeping outside costs the city more in the end. Fund it.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p2-add-new-capacity:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. The shelter is expensive, and that''s why we shouldn''t fund it. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p2-add-new-capacity:both_sides:00
+  passage: 'Harmon Village Board, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Fund the second case manager and the extra overnight beds. The waiting list tells you why. Thank you. Mayor Whitfield: Thank you, sir. Who''s next? I live on Cedar Court and I wanted to say something tonight. Vote down the appropriation for the new shelter. That''s all I have.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:both_sides:01
+  passage: 'Chair Nakamura: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Leave the warming center out of the budget. It isn''t the city''s job. Thank you for your time. Chair Nakamura: Thank you, sir. Who''s next? Good evening, council. I live on Maple Street. Please approve the supportive housing project. Build it. Thank you for your time.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:both_sides:02
+  passage: 'Brookfield Town Board, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. The warming center should be funded, and it should open before December. Please add it to the budget. That''s all I have. Mayor Whitfield: Thank you. Next speaker, please. Good evening, council. I live on Maple Street. No new shelter funding this year. Cut it from the capital plan. Thank you for your time.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:long_opponent_short_supporters:00
+  passage: 'Mayor Brandt: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m speaking against the new shelter funding. The first problem is operating cost, because the grant only covers two years. The second is where the money comes from, which is the same fund that pays for street repair. I''ve seen three other towns build and then close. Please don''t commit us to this. Mayor Brandt: Thank you, sir. Who''s next? Please approve the supportive housing project. Build it. Mayor Brandt: Thank you. Next speaker, please. The warming center should be funded, and it should open before December. Please add it to the budget. Mayor Brandt: Thank you. Next speaker. I''m here to ask for more beds. Vote yes on the money for the new shelter.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p2-add-new-capacity:public_for_officials_against:00
+  passage: 'Chair Okafor: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m here to ask for more beds. Vote yes on the money for the new shelter. That''s all I have. Council Member Moreau: Thank you. I''ll be honest, I''m not there yet. I think we should not fund the new forty-bed shelter.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p2-add-new-capacity:reason_not_position:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. There were forty-one people in line at the church last Tuesday and they were out of cots by eight.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p2-add-new-capacity:reason_not_position:01
+  passage: 'Mayor Brandt: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''ve heard the new building would cost eleven million dollars. I haven''t seen the plan. Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p2-add-new-capacity:reason_not_position:02
+  passage: 'Harmon County Commission, item 9. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. The county count says the number is up this year. I just wanted that on the record. Thank you for your time.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p2-add-new-capacity:reason_not_position:03
+  passage: 'Madam Chair Reyes: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. The bus stop outside the old motel is where a lot of people wait at night. It''s cold out there.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p2-add-new-capacity:passing_mention:00
+  passage: 'Council Member Hale: Under capital needs, staff listed the library roof, the fleet replacement, the senior van, homeless services, and the courthouse parking lot. No discussion on any of those tonight, we''ll take them up in the budget hearings.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p2-add-new-capacity:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community needs summary. The priorities named in the survey were road repair, broadband, housing costs, homelessness, and flood control. The full survey is on the website. Any questions? Seeing none, we''ll move on.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p2-add-new-capacity:unrelated_sense:00
+  passage: Hi, I'm with the scout troop. Our encampment weekend is the second week of June at the state park. We need two more chaperones and a copy of the campsite permit. Parents, please sign up at the front desk.
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p2-add-new-capacity:unrelated_sense:01
+  passage: Good evening. Our historical society's Civil War encampment returns to the fairgrounds in September. We'd like the city to waive the field fee as in past years. We expect about three hundred visitors.
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p2-add-new-capacity:unrelated_sense:02
+  passage: Animal Control asked me to announce that the stray dog found on Route 9 is a homeless pet in need of a foster home. The animal shelter is full this month, so please call the number on the screen if you can take one in.
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p2-add-new-capacity:routine_update:00
+  passage: 'Community Services Director Moreau: A quick update from our department. The warming center opened Monday because of the freeze warning, as it does every year when it drops below twenty. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p2-add-new-capacity:routine_update:01
+  passage: 'Police Chief Brandt: Calls for service were down eight percent in the third quarter. Calls about disturbances at the transit center stayed flat. That''s the report, and there''s nothing for council to vote on.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p2-add-new-capacity:wrong_topic:00
+  passage: 'Chair Okafor: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p2-add-new-capacity:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p2-add-new-capacity:wrong_topic:02
+  passage: 'Chair Nakamura: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p2-add-new-capacity:staff_paraphrase:00
+  passage: 'Council Member Nakamura: I want to say that we''ve heard from a lot of neighbors who want us to fund the new forty-bed shelter. I''ve heard it at the grocery store and in my inbox.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p2-add-new-capacity:staff_paraphrase:01
+  passage: 'City Manager Diaz: Staff has taken several calls from residents who would like the council to not fund the new forty-bed shelter. We''ve logged all of them.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p2-add-new-capacity:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to fund the new forty-bed shelter. I''ve read every one.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p2-add-new-capacity:staff_paraphrase:03
+  passage: 'Council Member Okafor: As the previous speaker mentioned, folks want us to not fund the new forty-bed shelter. I just want to make sure that''s reflected in the record.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p2-add-new-capacity:council_question_to_staff:00
+  passage: 'Council Member Nakamura: Staff, if we were to fund the new forty-bed shelter, what would it cost us in the first year and who would run it? City Manager Diaz: I''ll get you a number by Friday.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p2-add-new-capacity:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to fund the new forty-bed shelter? I don''t have a view yet, I just want to understand it. City Attorney Okafor: Sure, I can do that.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p2-add-new-capacity:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the proposed forty-bed shelter, so we''ll go to council. Council Member Nakamura: I''m for it. I think we should fund the new forty-bed shelter. Council Member Diaz: I''m not there. I think we should not fund the new forty-bed shelter.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p2-add-new-capacity:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the proposed forty-bed shelter. Council Member Diaz: My view is we should not fund the new forty-bed shelter. Council Member Okafor: I disagree, I''d like us to fund the new forty-bed shelter. Council Member Nakamura: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p2-add-new-capacity:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the proposed forty-bed shelter. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Nakamura: So moved. Council Member Diaz: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: homelessness-and-shelters.p2-add-new-capacity:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the proposed forty-bed shelter. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Okafor: Second. All in favor? Aye.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: homelessness-and-shelters.p2-add-new-capacity:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the proposed forty-bed shelter? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Please pass the camping ordinance. Our parks and sidewalks need to stay open to everyone. Thank you.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:01
+  passage: 'Brookfield Town Board, item 13. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Adopt the camping rules. We need a clear rule so police and outreach know what to do.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I support tightening the camping rules, including no tents on the library lawn.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:03
+  passage: 'Chair Okafor: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Vote yes on the ordinance banning camping on public property. It''s overdue.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:04
+  passage: 'Chair Okafor: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I run a business on Main and I''m asking you to adopt the camping ban.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:05
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Strengthen the ordinance. Right now it has no teeth.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:06
+  passage: 'Mayor Whitfield: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I support the rule limiting overnight camping near schools and parks.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_for:07
+  passage: 'Ridgemont Village Board, item 10. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Pass it tonight. Residents have waited long enough for a camping rule. Thank you.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:00
+  passage: 'Mayor Brandt: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I oppose the camping ordinance. Punishing people for sleeping outside doesn''t solve anything.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:01
+  passage: 'Stony Creek County Commission, item 3. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Please vote no on the camping ban. There aren''t enough beds to enforce it fairly. Thank you for your time.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Don''t adopt the rule. It will cost us in court and do nothing for the problem. Thank you.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:03
+  passage: 'Mayor Whitfield: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I''m against tightening the camping rules. We should be building housing, not writing tickets. Thanks, council.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:04
+  passage: 'Mayor Brandt: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Reject the ordinance. It targets people with nowhere to go.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:05
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Vote down the camping ban.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:06
+  passage: 'Marlow City Council, item 11. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I urge council to drop the camping rules. They won''t work. Thanks, council.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:plain_against:07
+  passage: 'Clearwater Borough Council, item 6. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. We shouldn''t make sleeping outside a crime. Say no to this ordinance.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:conditional_support:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''d support the camping ordinance if it only takes effect once there are shelter beds available. That''s all I have.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p3-camping-rules:conditional_support:01
+  passage: 'Chair Nakamura: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Pass the rule, but only if outreach goes first.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p3-camping-rules:amendment_request:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Please adopt the camping ordinance, but amend it to exclude the riverside trail.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p3-camping-rules:amendment_request:01
+  passage: 'Marlow City Council, item 7. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I''m for the rules. I''d ask council to add a thirty-day notice period.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p3-camping-rules:rhetorical_ask:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. How long do we let tents stay in front of the elementary school? Adopt the rule. Thank you for your time.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p3-camping-rules:rhetorical_ask:01
+  passage: 'Clearwater Borough Council, item 11. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Where exactly are people supposed to go once you ban camping? Don''t pass this.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p3-camping-rules:same_reason_both_ways:00
+  passage: 'Chair Okafor: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. The ordinance is going to be expensive to enforce. We should pass it anyway, because not having a rule costs more.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p3-camping-rules:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. The ordinance will be expensive to enforce, and for that reason I ask you not to pass it. Thanks, council.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p3-camping-rules:both_sides:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I support the rule limiting overnight camping near schools and parks. Thank you. Mayor Brandt: Thank you, sir. Who''s next? Thank you. I''ve lived in this town for twenty years. I oppose the camping ordinance. Punishing people for sleeping outside doesn''t solve anything. Thank you for your time.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:both_sides:01
+  passage: 'Stony Creek Village Board, item 6. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Reject the ordinance. It targets people with nowhere to go. Thank you. Mayor Whitfield: Thank you. Next speaker, please. Thank you, council. I''m a parent and a homeowner here. Adopt the camping rules. We need a clear rule so police and outreach know what to do. Thank you.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:both_sides:02
+  passage: 'Oak Valley County Commission, item 8. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I support tightening the camping rules, including no tents on the library lawn. Thank you. Mayor Lindqvist: Thank you. Next speaker, please. Good evening. I''m a retired schoolteacher and I live nearby. We shouldn''t make sleeping outside a crime. Say no to this ordinance. That''s all I have.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:long_opponent_short_supporters:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m here to speak against the camping ordinance. I read all forty pages. It defines camping so broadly that a blanket in the park could count. It sets fines people can''t pay and sends them to a court date they won''t make. Please don''t adopt it as written. Mayor Whitfield: Thank you. Next speaker, please. Please pass the camping ordinance. Our parks and sidewalks need to stay open to everyone. Mayor Whitfield: Thank you. Next speaker. I support tightening the camping rules, including no tents on the library lawn. Mayor Whitfield: Thank you. Next speaker, please. Vote yes on the ordinance banning camping on public property. It''s overdue.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p3-camping-rules:public_for_officials_against:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Strengthen the ordinance. Right now it has no teeth. Council Member Moreau: Thank you. I''ll be honest, I''m not there yet. I think we should reject the proposed public camping ordinance.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p3-camping-rules:reason_not_position:00
+  passage: 'Chair Nakamura: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Last month there were tents along the creek trail. I''m not sure who to call about it. Thank you for your time.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p3-camping-rules:reason_not_position:01
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Two of the tents near the courthouse were gone when I walked by Friday. Thanks, council.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p3-camping-rules:reason_not_position:02
+  passage: 'Fairhaven Board of Supervisors, item 12. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I read in the staff report that the city got two hundred and twelve complaints about camping last year. Thanks, council.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p3-camping-rules:reason_not_position:03
+  passage: 'Mayor Lindqvist: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I walk the trail every morning and it has changed a lot in the last year. Thanks, council.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p3-camping-rules:passing_mention:00
+  passage: 'Council Member Hale: Under capital needs, staff listed the library roof, the fleet replacement, the senior van, homeless services, and the courthouse parking lot. No discussion on any of those tonight, we''ll take them up in the budget hearings.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p3-camping-rules:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community needs summary. The priorities named in the survey were road repair, broadband, housing costs, homelessness, and flood control. The full survey is on the website. Any questions? Seeing none, we''ll move on.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p3-camping-rules:unrelated_sense:00
+  passage: Hi, I'm with the scout troop. Our encampment weekend is the second week of June at the state park. We need two more chaperones and a copy of the campsite permit. Parents, please sign up at the front desk.
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p3-camping-rules:unrelated_sense:01
+  passage: Good evening. Our historical society's Civil War encampment returns to the fairgrounds in September. We'd like the city to waive the field fee as in past years. We expect about three hundred visitors.
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p3-camping-rules:unrelated_sense:02
+  passage: Animal Control asked me to announce that the stray dog found on Route 9 is a homeless pet in need of a foster home. The animal shelter is full this month, so please call the number on the screen if you can take one in.
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p3-camping-rules:routine_update:00
+  passage: 'Community Services Director Moreau: A quick update from our department. The warming center opened Monday because of the freeze warning, as it does every year when it drops below twenty. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p3-camping-rules:routine_update:01
+  passage: 'Police Chief Brandt: Calls for service were down eight percent in the third quarter. Calls about disturbances at the transit center stayed flat. That''s the report, and there''s nothing for council to vote on.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p3-camping-rules:wrong_topic:00
+  passage: My name is on the card for the farmers market. I'm asking you to approve the Saturday market permit for another season. It brings people downtown.
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p3-camping-rules:wrong_topic:01
+  passage: 'Chair Okafor: Item 12 is the annual audit report. Auditor: The city received an unmodified opinion with no findings. Council Member Reyes: Any change in the reserve? Auditor: It rose slightly.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p3-camping-rules:wrong_topic:02
+  passage: I want to speak against the proposed cell tower on Ridge Road. It's too tall and too close to the houses. Please deny the permit.
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p3-camping-rules:staff_paraphrase:00
+  passage: 'Council Member Petrov: I want to say that we''ve heard from a lot of neighbors who want us to adopt the proposed public camping ordinance. I''ve heard it at the grocery store and in my inbox.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p3-camping-rules:staff_paraphrase:01
+  passage: 'City Manager Hale: Staff has taken several calls from residents who would like the council to reject the proposed public camping ordinance. We''ve logged all of them.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p3-camping-rules:staff_paraphrase:02
+  passage: 'Council Member Petrov: The emails we received this week are running about two to one asking us to adopt the proposed public camping ordinance. I''ve read every one.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p3-camping-rules:staff_paraphrase:03
+  passage: 'Council Member Lindqvist: As the previous speaker mentioned, folks want us to reject the proposed public camping ordinance. I just want to make sure that''s reflected in the record.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p3-camping-rules:council_question_to_staff:00
+  passage: 'Council Member Petrov: Staff, if we were to adopt the proposed public camping ordinance, what would it cost us in the first year and who would run it? City Manager Hale: I''ll get you a number by Friday.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p3-camping-rules:council_question_to_staff:01
+  passage: 'Council Member Petrov: Before we go further, can someone walk me through what it would take to adopt the proposed public camping ordinance? I don''t have a view yet, I just want to understand it. City Attorney Lindqvist: Sure, I can do that.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p3-camping-rules:officials_only:00
+  passage: 'Mayor Brandt: No one has signed up to speak on the proposed public camping ordinance, so we''ll go to council. Council Member Petrov: I''m for it. I think we should adopt the proposed public camping ordinance. Council Member Hale: I''m not there. I think we should reject the proposed public camping ordinance.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p3-camping-rules:officials_only:01
+  passage: 'Mayor Brandt: Council, discussion on the proposed public camping ordinance. Council Member Petrov: My view is we should reject the proposed public camping ordinance. Council Member Lindqvist: I disagree, I''d like us to adopt the proposed public camping ordinance. Council Member Petrov: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p3-camping-rules:consent_vote:00
+  passage: 'Mayor Brandt: Items 5 through 11 are on the consent agenda, including the proposed public camping ordinance. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Petrov: So moved. Council Member Hale: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: homelessness-and-shelters.p3-camping-rules:procedural_continuance:00
+  passage: 'Mayor Brandt: Item 9, the proposed public camping ordinance. We have no one signed up to speak. Council Member Petrov: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Lindqvist: Second. All in favor? Aye.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: homelessness-and-shelters.p3-camping-rules:no_public_comment:00
+  passage: 'Mayor Brandt: Is there anyone who would like to speak on the proposed public camping ordinance? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Please clear the camp under the Pine Street overpass. It''s been there since spring and the fire marshal has flagged it.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:01
+  passage: 'Mayor Brandt: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I support closing the encampment at the school entrance, after placements are offered. That''s all I have.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:02
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Move the camp off the creek trail. It''s a safety issue and the city has the authority.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:03
+  passage: 'Westbrook City Council, item 14. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Clear the lot behind the grocery store. We''ve asked for months. Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:04
+  passage: 'Madam Chair Reyes: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Close the encampment on Quarry Road before the rains start. Thank you for your time.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:05
+  passage: 'Mayor Brandt: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m asking council to approve the sweep of the riverside camp next week.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:06
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Please act on the camp by the transit center. Clear it, with notice.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_for:07
+  passage: 'Oak Valley Borough Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. That encampment at the library needs to be closed. I support the city doing it.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Please don''t clear the camp under the Pine Street overpass. Those people have nowhere else to go.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I oppose the sweep of the riverside camp. It will scatter people and lose their belongings.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:02
+  passage: 'Mayor Lindqvist: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Leave the Quarry Road encampment alone until there are beds for everyone in it. That''s all I have.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:03
+  passage: 'Millbrook City Council, item 12. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Don''t close the camp by the transit center. Hold off on the sweep. Thanks, council.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:04
+  passage: 'Marlow Board of Supervisors, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Stop the planned clearing of the lot behind the grocery store. Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:05
+  passage: 'Oak Valley City Council, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I''m against closing the library encampment. Pause it. Thanks, council.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:06
+  passage: 'Mayor Whitfield: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. No sweep. Vote against clearing the creek trail camp. Thank you for your time.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:plain_against:07
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Cancel the clearing and send outreach workers instead. Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:conditional_support:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I support clearing the camp at the school entrance if everyone there is offered a placement first. Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p4-clear-encampment:conditional_support:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Close it, provided storage is available for people''s belongings.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p4-clear-encampment:amendment_request:00
+  passage: 'Westbrook County Commission, item 14. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please approve clearing the Quarry Road camp, but change the date to after the first of the month. Thanks, council.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p4-clear-encampment:amendment_request:01
+  passage: 'Ridgemont Village Board, item 9. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m for closing the encampment. I''d ask council to add a thirty-day notice.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p4-clear-encampment:rhetorical_ask:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. How many fires does it take before the city clears that camp? Please close it.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p4-clear-encampment:rhetorical_ask:01
+  passage: 'Mayor Brandt: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Where do you think they''ll go when you sweep the camp? Don''t clear it.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p4-clear-encampment:same_reason_both_ways:00
+  passage: 'Chair Nakamura: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Clearing the camp will cost staff time and money. It still has to be done, because leaving it costs more. Thanks, council.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p4-clear-encampment:same_reason_both_ways:01
+  passage: 'Chair Okafor: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Clearing the camp will cost staff time and money, and I don''t think it''s worth it. Leave it. Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p4-clear-encampment:both_sides:00
+  passage: 'Chair Nakamura: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Please act on the camp by the transit center. Clear it, with notice. Thank you. Chair Nakamura: Thank you. Next speaker. Thank you, council. I''m a parent and a homeowner here. Stop the planned clearing of the lot behind the grocery store. Thank you for your time.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:both_sides:01
+  passage: 'Marlow Borough Council, item 4. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Stop the planned clearing of the lot behind the grocery store. Thank you. Madam Chair Reyes: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. Move the camp off the creek trail. It''s a safety issue and the city has the authority. Thank you for your time.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:both_sides:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I support closing the encampment at the school entrance, after placements are offered. Thanks, council. Mayor Whitfield: Thank you, sir. Who''s next? Evening. I own a small shop downtown. I oppose the sweep of the riverside camp. It will scatter people and lose their belongings. That''s all I have.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:long_opponent_short_supporters:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I''m speaking against clearing the Pine Street camp. I''ve been down there three times with the outreach van. Most of the people there are on a housing list. If you sweep it they lose their place on the list and we lose track of them. The last sweep cost twenty thousand dollars and the camp was back in two weeks. Please call this off. Madam Chair Reyes: Thank you, sir. Who''s next? I''m asking council to approve the sweep of the riverside camp next week. Madam Chair Reyes: Thank you. Next speaker, please. Close the encampment on Quarry Road before the rains start. Madam Chair Reyes: Thank you, sir. Who''s next? That encampment at the library needs to be closed. I support the city doing it.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p4-clear-encampment:public_for_officials_against:00
+  passage: 'Brookfield Town Board, item 11. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Move the camp off the creek trail. It''s a safety issue and the city has the authority. Council Member Brandt: Thank you. I''ll be honest, I''m not there yet. I think we should leave the Pine Street underpass encampment in place.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p4-clear-encampment:reason_not_position:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. There were around fifteen tents by the underpass this morning. I counted them walking to work. Thanks, council.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p4-clear-encampment:reason_not_position:01
+  passage: 'Mayor Brandt: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. The camp at Pine Street has been there since March, I think. That''s all I have.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p4-clear-encampment:reason_not_position:02
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. The fire marshal''s letter says there are propane tanks near the fence. Thank you for your time.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p4-clear-encampment:reason_not_position:03
+  passage: 'Stony Creek County Commission, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I came tonight because I didn''t know who to ask about the camp near my building. Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p4-clear-encampment:passing_mention:00
+  passage: 'Council Member Hale: Under capital needs, staff listed the library roof, the fleet replacement, the senior van, homeless services, and the courthouse parking lot. No discussion on any of those tonight, we''ll take them up in the budget hearings.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p4-clear-encampment:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community needs summary. The priorities named in the survey were road repair, broadband, housing costs, homelessness, and flood control. The full survey is on the website. Any questions? Seeing none, we''ll move on.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p4-clear-encampment:unrelated_sense:00
+  passage: Hi, I'm with the scout troop. Our encampment weekend is the second week of June at the state park. We need two more chaperones and a copy of the campsite permit. Parents, please sign up at the front desk.
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p4-clear-encampment:unrelated_sense:01
+  passage: Good evening. Our historical society's Civil War encampment returns to the fairgrounds in September. We'd like the city to waive the field fee as in past years. We expect about three hundred visitors.
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p4-clear-encampment:unrelated_sense:02
+  passage: Animal Control asked me to announce that the stray dog found on Route 9 is a homeless pet in need of a foster home. The animal shelter is full this month, so please call the number on the screen if you can take one in.
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p4-clear-encampment:routine_update:00
+  passage: 'Community Services Director Moreau: A quick update from our department. The warming center opened Monday because of the freeze warning, as it does every year when it drops below twenty. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p4-clear-encampment:routine_update:01
+  passage: 'Police Chief Brandt: Calls for service were down eight percent in the third quarter. Calls about disturbances at the transit center stayed flat. That''s the report, and there''s nothing for council to vote on.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p4-clear-encampment:wrong_topic:00
+  passage: Hi. I'm asking you to extend the hours at the transfer station. Most of us work until five and can't get there before it closes.
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p4-clear-encampment:wrong_topic:01
+  passage: 'Madam Chair Reyes: Public comment on the water main replacement. No one has signed up. Council Member Diaz: Then I''ll move the project as presented. Second? Aye. It carries.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p4-clear-encampment:wrong_topic:02
+  passage: Thank you. I'm here to ask you to adopt the budget as proposed. The raises for the clerk's office are fair and the reserve is healthy.
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p4-clear-encampment:staff_paraphrase:00
+  passage: 'Council Member Moreau: I want to say that we''ve heard from a lot of neighbors who want us to clear the encampment at the Pine Street underpass. I''ve heard it at the grocery store and in my inbox.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p4-clear-encampment:staff_paraphrase:01
+  passage: 'City Manager Reyes: Staff has taken several calls from residents who would like the council to leave the Pine Street underpass encampment in place. We''ve logged all of them.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p4-clear-encampment:staff_paraphrase:02
+  passage: 'Council Member Reyes: The emails we received this week are running about two to one asking us to clear the encampment at the Pine Street underpass. I''ve read every one.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p4-clear-encampment:staff_paraphrase:03
+  passage: 'Council Member Moreau: As the previous speaker mentioned, folks want us to leave the Pine Street underpass encampment in place. I just want to make sure that''s reflected in the record.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p4-clear-encampment:council_question_to_staff:00
+  passage: 'Council Member Moreau: Staff, if we were to clear the encampment at the Pine Street underpass, what would it cost us in the first year and who would run it? City Manager Reyes: I''ll get you a number by Friday.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p4-clear-encampment:council_question_to_staff:01
+  passage: 'Council Member Reyes: Before we go further, can someone walk me through what it would take to clear the encampment at the Pine Street underpass? I don''t have a view yet, I just want to understand it. City Attorney Moreau: Sure, I can do that.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p4-clear-encampment:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the Pine Street underpass encampment, so we''ll go to council. Council Member Moreau: I''m for it. I think we should clear the encampment at the Pine Street underpass. Council Member Reyes: I''m not there. I think we should leave the Pine Street underpass encampment in place.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p4-clear-encampment:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the Pine Street underpass encampment. Council Member Reyes: My view is we should leave the Pine Street underpass encampment in place. Council Member Moreau: I disagree, I''d like us to clear the encampment at the Pine Street underpass. Council Member Moreau: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p4-clear-encampment:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the Pine Street underpass encampment. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Moreau: So moved. Council Member Reyes: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: homelessness-and-shelters.p4-clear-encampment:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the Pine Street underpass encampment. We have no one signed up to speak. Council Member Reyes: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Moreau: Second. All in favor? Aye.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: homelessness-and-shelters.p4-clear-encampment:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the Pine Street underpass encampment? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: homelessness-and-shelters.p5-site:plain_for:00
+  passage: 'Chair Nakamura: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. I support the shelter at 410 Mill Street. It''s near the bus line and the clinic.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:01
+  passage: 'Stony Creek County Commission, item 13. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Please approve the Mill Street location. It''s the best site we''ve seen.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:02
+  passage: 'Chair Okafor: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. I live four blocks from Mill Street and I''m fine with the shelter going there. Approve it.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:03
+  passage: 'Mayor Whitfield: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. The old warehouse on Mill is a good fit. Vote yes on the site.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Approve the site. Mill Street is zoned for it and it''s close to services.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:05
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I''m a business owner on Mill Street and I welcome the shelter. Please approve the location. That''s all I have.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:06
+  passage: 'Eastport City Council, item 12. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Put it on Mill Street. I''m for the site.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_for:07
+  passage: 'Mayor Brandt: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. That location works, and I''d ask council to approve it tonight.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:plain_against:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I oppose the Mill Street site. It''s next to a daycare and a school bus stop. Thanks, council.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:01
+  passage: 'Alder Springs City Council, item 8. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Please don''t approve the shelter at 410 Mill Street. It''s the wrong location. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:02
+  passage: 'Chair Okafor: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''m not against a shelter, but not on Mill Street. Put it somewhere else, like the industrial park. Thanks, council.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:03
+  passage: 'Mayor Whitfield: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Vote no on the Mill Street site. It''s too close to homes.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:04
+  passage: 'Madam Chair Reyes: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. The warehouse on Mill is the wrong place. Reject the site and look again.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:05
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Don''t put it on Mill. Use the vacant clinic on Fourth instead.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:06
+  passage: 'Chair Okafor: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I''m a neighbor on Mill and I ask you to deny the location. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:plain_against:07
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Reject the Mill Street location. The parking lot there floods. Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:conditional_support:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I''d support the Mill Street site if the operator signs a good-neighbor agreement. Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p5-site:conditional_support:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Approve the location, as long as there''s a fence and lighting on the alley side. Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p5-site:amendment_request:00
+  passage: 'Eastport County Commission, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Please approve the Mill Street site, but amend the plan to move the entrance off the alley.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p5-site:amendment_request:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I''m for the location. I''d ask council to cap it at sixty beds.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: homelessness-and-shelters.p5-site:rhetorical_ask:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Where else is there a building that''s empty, near transit, and zoned for this? Approve Mill Street. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p5-site:rhetorical_ask:01
+  passage: 'Alder Springs Borough Council, item 12. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Who thought a shelter next to a daycare was a good idea? Vote no on this site. That''s all I have.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p5-site:same_reason_both_ways:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. The Mill Street site is cheap, and that is a good reason to approve it. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p5-site:same_reason_both_ways:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. The Mill Street site is cheap, and that''s the only thing going for it. Reject it. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p5-site:alternative_site:00
+  passage: 'Brookfield Town Board, item 11. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I''d rather see the shelter go in the vacant clinic on Fourth Street than on Mill. Please look at that site instead. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: homelessness-and-shelters.p5-site:alternative_site:01
+  passage: 'Lakeside Borough Council, item 4. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Don''t approve Mill Street. The old county annex on Route 9 has the room and it''s by the bus line. That''s all I have.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: homelessness-and-shelters.p5-site:both_sides:00
+  passage: 'Westbrook City Council, item 9. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Put it on Mill Street. I''m for the site. Thank you. Madam Chair Reyes: Thank you. Next speaker, please. I''m here on behalf of our neighborhood association. I''m a neighbor on Mill and I ask you to deny the location. Thank you for your time.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:both_sides:01
+  passage: 'Chair Nakamura: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Vote no on the Mill Street site. It''s too close to homes. Thanks, council. Chair Nakamura: Thank you. Next speaker. Good evening, council. I live on Maple Street. The old warehouse on Mill is a good fit. Vote yes on the site. Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:both_sides:02
+  passage: 'Chair Nakamura: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. That location works, and I''d ask council to approve it tonight. Thanks, council. Chair Nakamura: Thank you, sir. Who''s next? I''m here on behalf of our neighborhood association. I''m not against a shelter, but not on Mill Street. Put it somewhere else, like the industrial park. Thanks, council.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:long_opponent_short_supporters:00
+  passage: 'Oak Valley Village Board, item 10. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I live on Mill Street and I want to speak against the site. We found out about this from a flyer three days ago. The alley fills with trucks at six, the lot floods every spring, and there''s a daycare on the corner. I''m asking you to find another site. Chair Okafor: Thank you. Next speaker. I support the shelter at 410 Mill Street. It''s near the bus line and the clinic. Chair Okafor: Thank you. Next speaker, please. Approve the site. Mill Street is zoned for it and it''s close to services. Chair Okafor: Thank you. Next speaker, please. That location works, and I''d ask council to approve it tonight.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p5-site:public_for_officials_against:00
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. I live four blocks from Mill Street and I''m fine with the shelter going there. Approve it. That''s all I have. Council Member Hale: Thank you. I''ll be honest, I''m not there yet. I think we should reject the proposed shelter site at 410 Mill Street.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p5-site:reason_not_position:00
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. The warehouse at 410 Mill has been empty since 2019. I walked past it today.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p5-site:reason_not_position:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Mill Street gets about nine thousand cars a day. That''s what the traffic count said. Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p5-site:reason_not_position:02
+  passage: 'Pinecrest Town Board, item 5. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. I didn''t get a notice in the mail about this hearing, and I live right there. Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p5-site:reason_not_position:03
+  passage: 'Mayor Brandt: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. There''s a bus stop and a pharmacy on that block. I know because I use both.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p5-site:passing_mention:00
+  passage: 'Council Member Hale: Under capital needs, staff listed the library roof, the fleet replacement, the senior van, homeless services, and the courthouse parking lot. No discussion on any of those tonight, we''ll take them up in the budget hearings.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p5-site:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community needs summary. The priorities named in the survey were road repair, broadband, housing costs, homelessness, and flood control. The full survey is on the website. Any questions? Seeing none, we''ll move on.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: homelessness-and-shelters.p5-site:unrelated_sense:00
+  passage: Hi, I'm with the scout troop. Our encampment weekend is the second week of June at the state park. We need two more chaperones and a copy of the campsite permit. Parents, please sign up at the front desk.
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p5-site:unrelated_sense:01
+  passage: Good evening. Our historical society's Civil War encampment returns to the fairgrounds in September. We'd like the city to waive the field fee as in past years. We expect about three hundred visitors.
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p5-site:unrelated_sense:02
+  passage: Animal Control asked me to announce that the stray dog found on Route 9 is a homeless pet in need of a foster home. The animal shelter is full this month, so please call the number on the screen if you can take one in.
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: homelessness-and-shelters.p5-site:routine_update:00
+  passage: 'Community Services Director Moreau: A quick update from our department. The warming center opened Monday because of the freeze warning, as it does every year when it drops below twenty. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p5-site:routine_update:01
+  passage: 'Police Chief Brandt: Calls for service were down eight percent in the third quarter. Calls about disturbances at the transit center stayed flat. That''s the report, and there''s nothing for council to vote on.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: homelessness-and-shelters.p5-site:wrong_topic:00
+  passage: I'd like to urge council to reject the proposed fee increase for building permits. It will hurt small contractors like me.
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p5-site:wrong_topic:01
+  passage: 'Madam Chair Reyes: Next on the agenda, the street sweeping schedule. Public Works Director: We''ll move to a biweekly cycle starting in April, and notices go out next month. No questions? Thank you.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p5-site:wrong_topic:02
+  passage: I'm with the historical society. We're asking you to approve the grant match for repairing the old depot clock. It's been stopped for ten years.
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: homelessness-and-shelters.p5-site:staff_paraphrase:00
+  passage: 'Council Member Whitfield: I want to say that we''ve heard from a lot of neighbors who want us to approve the proposed shelter site at 410 Mill Street. I''ve heard it at the grocery store and in my inbox.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p5-site:staff_paraphrase:01
+  passage: 'City Manager Whitfield: Staff has taken several calls from residents who would like the council to reject the proposed shelter site at 410 Mill Street. We''ve logged all of them.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p5-site:staff_paraphrase:02
+  passage: 'Council Member Reyes: The emails we received this week are running about two to one asking us to approve the proposed shelter site at 410 Mill Street. I''ve read every one.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p5-site:staff_paraphrase:03
+  passage: 'Council Member Okafor: As the previous speaker mentioned, folks want us to reject the proposed shelter site at 410 Mill Street. I just want to make sure that''s reflected in the record.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p5-site:council_question_to_staff:00
+  passage: 'Council Member Whitfield: Staff, if we were to approve the proposed shelter site at 410 Mill Street, what would it cost us in the first year and who would run it? City Manager Whitfield: I''ll get you a number by Friday.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p5-site:council_question_to_staff:01
+  passage: 'Council Member Reyes: Before we go further, can someone walk me through what it would take to approve the proposed shelter site at 410 Mill Street? I don''t have a view yet, I just want to understand it. City Attorney Okafor: Sure, I can do that.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p5-site:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the proposed shelter at 410 Mill Street, so we''ll go to council. Council Member Whitfield: I''m for it. I think we should approve the proposed shelter site at 410 Mill Street. Council Member Whitfield: I''m not there. I think we should reject the proposed shelter site at 410 Mill Street.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p5-site:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the proposed shelter at 410 Mill Street. Council Member Reyes: My view is we should reject the proposed shelter site at 410 Mill Street. Council Member Okafor: I disagree, I''d like us to approve the proposed shelter site at 410 Mill Street. Council Member Whitfield: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: homelessness-and-shelters.p5-site:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the proposed shelter at 410 Mill Street. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Whitfield: So moved. Council Member Whitfield: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: homelessness-and-shelters.p5-site:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the proposed shelter at 410 Mill Street. We have no one signed up to speak. Council Member Reyes: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Okafor: Second. All in favor? Aye.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: homelessness-and-shelters.p5-site:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the proposed shelter at 410 Mill Street? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: homelessness-and-shelters.p1-continue-existing:independence:00
+  passage: 'Pinecrest Village Board, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Please renew the soup kitchen grant, but don''t add new overnight beds. We can''t staff the ones we already have.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p2-add-new-capacity:independence:00
+  passage: 'Pinecrest Village Board, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Please renew the soup kitchen grant, but don''t add new overnight beds. We can''t staff the ones we already have.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p4-clear-encampment:independence:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I''d close the camp at the school entrance after placements are offered, but I oppose a citywide camping ban. Those are two different things.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p3-camping-rules:independence:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I''d close the camp at the school entrance after placements are offered, but I oppose a citywide camping ban. Those are two different things.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p2-add-new-capacity:independence:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Fund the new shelter, but use the vacant clinic on Fourth Street, not the warehouse on Mill. That''s all I have.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p5-site:independence:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Fund the new shelter, but use the vacant clinic on Fourth Street, not the warehouse on Mill. That''s all I have.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p3-camping-rules:independence:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I support the camping ordinance. But please don''t sweep the Pine Street camp this month, the weather''s turning.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p4-clear-encampment:independence:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I support the camping ordinance. But please don''t sweep the Pine Street camp this month, the weather''s turning.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: public_presence
+  expected_label: against_only
+  case: independence

@@ -391,8 +391,7 @@ v4 readings are per video, episode, proposition and axis, so they do not fit `br
 | gold, `public` | `proposition_meeting_reading` | video_id, episode_no, proposition_slug, axis (current question version) | PK `proposition_meeting_reading_id` = md5 of the grain. FK (topic_id, video_id) to `topic_transcript_link`, FK topic_id to `civicsearch_topic`, FK jurisdiction_id to `jurisdictions` |
 | gold, `public` | `proposition_place_summary` | jurisdiction_id, proposition_slug, axis | PK `proposition_place_summary_id` = md5 of the grain. FKs topic_id, jurisdiction_id |
 
-The video FK points at the meeting-to-topic link rather than a video table because `topic_meeting_lean` (v1) has no
-video FK and no video table holds every screened meeting as a single-column key.
+The model keeps only readings whose (topic_id, video_id) is in `topic_transcript_link`. That pair is not a declared foreign key: `topic_transcript_link` has no unique key on it, and the protected table isn't rebuilt to add one (found on the first build, December 5, 2026).
 
 `proposition_place_summary` carries the denominators of 3.8 (`meetings_tagged`, `meetings_read`,
 `meetings_enough_evidence`), per-side meeting counts, the regime split and `label_counts`. `publishable` is
@@ -418,6 +417,25 @@ invented in SQL; the harness's results, applied with the numbers above, will set
 - **`--dry-run`:** counts meetings, episodes, requests and estimated input tokens, prices them at Jev's listed rate (`llm/usage/prices.yaml`) and prints a table. It sends nothing and writes nothing (no DDL).
 - **Paid run:** needs `--max-usd`, refuses when the estimate is over it, reads Jev usage before and after, stops at the first 402 or 429 and keeps what is stored. It starts only on the owner's yes for that run (AGENTS.md).
 - **Estimate is a ceiling:** the cheap pre-filter of 1.9 is not built yet, so every applicable episode gets the full questions.
+
+## 3.13 Running the known-answer harness
+
+*Added 2026-12-05 (#1792).* The written passages of item 1 live in `packages/llm/tests/fixtures/propositions/<topic_slug>.yaml`, one file per topic.
+Each item has `id`, `passage`, `proposition` (a registry slug), `axis`, `expected_label` and `case` (the section 3.1 case it covers).
+Each file records the `question_version` of every proposition it covers, so rewording a question marks the fixtures stale.
+The passages are fictional and written for this purpose. The first fixtures cover the public presence axis of the nine pilot topics of #1797. Balance, officials and outcome fixtures are still to be written.
+
+```bash
+# free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing
+python -m llm.typesafe.validate_propositions --topic <topic-slug>[,<topic-slug>] --dry-run
+
+# paid: needs the owner's yes for the run, and refuses above the cap
+python -m llm.typesafe.validate_propositions --topic <topic-slug> --max-usd <cap>
+```
+
+A live run sends four requests per passage (the question, the same again, the label options reversed, the question reworded) and writes `data/cache/proposition_validation/<topic_slug>.json`.
+The file holds, per proposition and axis, the accuracy and the number of directional labels among the negatives (the 3.5 bars), the four consistency rates, and `validation_passed`.
+The publish rule reads that flag. The schema is in the module docstring of `llm.typesafe.validate_propositions`.
 
 ---
 

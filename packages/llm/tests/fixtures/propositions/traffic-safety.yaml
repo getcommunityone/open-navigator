@@ -1,0 +1,1317 @@
+# Written known-answer passages for traffic-safety (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: traffic-safety
+question_versions:
+  traffic-safety.p1-install-measure: 785001729b02
+  traffic-safety.p2-lower-speed-limit: b0504a956725
+  traffic-safety.p3-safety-plan: c23a8de70bf6
+  traffic-safety.p4-location-design: 39dd54996d21
+items:
+- id: traffic-safety.p1-install-measure:plain_for:00
+  passage: 'Millbrook County Commission, item 6. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please install the crosswalk at Oak and Fifth. Kids cross there every morning to get to the bus.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_for:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m asking for a stop sign at Linden and Cedar. We''ve had three near misses this year. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_for:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Vote yes on the signal at Main and Third. It''s long overdue. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_for:03
+  passage: 'Ridgemont Board of Supervisors, item 8. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. How are seniors supposed to cross four lanes in twelve seconds? Please add the signal. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_for:04
+  passage: 'Lakeside Board of Supervisors, item 8. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Put speed humps on Maple Court. I support the traffic calming plan. Thank you.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_for:05
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Approve the school zone flashing beacons. They cost very little compared with what they protect. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_for:06
+  passage: 'Chair Okafor: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I support the new crossing on Route 9. Please fund it this year.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:plain_against:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I oppose the crosswalk at Oak and Fifth. It will back up traffic for no real reason. Thank you.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:plain_against:01
+  passage: 'Mayor Brandt: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Please don''t put a stop sign at Linden and Cedar. Nobody''s going to obey it anyway. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:plain_against:02
+  passage: 'Chair Okafor: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Vote no on the signal at Main and Third. It''s a waste of money. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:plain_against:03
+  passage: 'Mayor Brandt: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m against the speed humps on Maple Court. They''re hard on cars and on the ambulance. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:plain_against:04
+  passage: 'Mayor Lindqvist: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Reject the school zone beacons. The city has bigger things to fix. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:plain_against:05
+  passage: 'Mayor Lindqvist: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. No new crossing on Route 9. Leave it as it is. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:plain_against:06
+  passage: 'Mayor Brandt: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Don''t install the signal. Traffic already moves fine through there. Thanks, council.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:conditional_support:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I''ll support the crosswalk at Oak and Fifth if it has a flashing beacon.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p1-install-measure:conditional_support:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Put in the stop sign, as long as the city trims the hedge so people can see it. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p1-install-measure:amendment_request:00
+  passage: 'Chair Nakamura: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Please install the signal at Main and Third, but amend the plan to add a walk countdown timer.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p1-install-measure:amendment_request:01
+  passage: 'Harmon Board of Supervisors, item 11. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I''m for the crosswalk. I''d ask council to add lighting on both sides. Thanks, council.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p1-install-measure:rhetorical_ask:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. How many more near misses before somebody installs a crossing at Oak and Fifth? Please approve it. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p1-install-measure:rhetorical_ask:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Who''s going to pay to maintain another signal on Main? Vote it down.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p1-install-measure:same_reason_both_ways:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. The signal is expensive, but a crash costs the city much more. Install it. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p1-install-measure:same_reason_both_ways:01
+  passage: 'Mayor Brandt: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. The signal is expensive, and that''s why I''m asking you not to install it.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p1-install-measure:both_sides:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I support the new crossing on Route 9. Please fund it this year. Thank you. Mayor Lindqvist: Thank you. Next speaker. Thank you. I''ve lived in this town for twenty years. No new crossing on Route 9. Leave it as it is. Thanks, council.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:both_sides:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I oppose the crosswalk at Oak and Fifth. It will back up traffic for no real reason. Thank you. Mayor Lindqvist: Thank you, sir. Who''s next? I''m here on behalf of our neighborhood association. Put speed humps on Maple Court. I support the traffic calming plan. Thanks, council.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:both_sides:02
+  passage: 'Chair Okafor: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Approve the school zone flashing beacons. They cost very little compared with what they protect. Thank you for your time. Chair Okafor: Thank you. Next speaker, please. Thank you. I''ve lived in this town for twenty years. Don''t install the signal. Traffic already moves fine through there. Thanks, council.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:long_opponent_short_supporters:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I''m speaking against the signal at Main and Third. I''ve driven that block for thirty years. Adding a light will put cars in a line back to the bridge every afternoon. The crash numbers are small and the cost is not. A flashing sign would do. Please vote no. Mayor Lindqvist: Thank you, sir. Who''s next? Please install the crosswalk at Oak and Fifth. Kids cross there every morning to get to the bus. Mayor Lindqvist: Thank you. Next speaker, please. Put speed humps on Maple Court. I support the traffic calming plan. Mayor Lindqvist: Thank you, sir. Who''s next? How are seniors supposed to cross four lanes in twelve seconds? Please add the signal.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p1-install-measure:public_for_officials_against:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I''m asking for a stop sign at Linden and Cedar. We''ve had three near misses this year. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should not install the crosswalk at Oak and Fifth.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p1-install-measure:reason_not_position:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Cars fly past my house every morning on Linden.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p1-install-measure:reason_not_position:01
+  passage: 'Westbrook Village Board, item 4. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. My daughter''s school lets out at three and the street gets very crowded. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p1-install-measure:reason_not_position:02
+  passage: 'Mayor Whitfield: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. The staff report says there were eleven crashes at that corner in five years. That''s all I have.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p1-install-measure:reason_not_position:03
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. There''s no sidewalk on the east side of Route 9, and I walk it to work.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p1-install-measure:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, a crosswalk study, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p1-install-measure:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, traffic safety, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p1-install-measure:unrelated_sense:00
+  passage: Good evening. I'm with the school's safety patrol club. We're selling tickets for the spring fundraiser on the twelfth. Please stop by the table in the lobby on your way out.
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p1-install-measure:unrelated_sense:01
+  passage: Hi. I'm here about the signal at the old rail yard museum. I mean the signal tower they're restoring, the railroad one. We're raising money and we'd like the city to display a plaque.
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p1-install-measure:unrelated_sense:02
+  passage: Our bank's drive-through is adding a second lane starting next month. I wanted the council to know, since the permit was approved in June. There's nothing we need from you tonight.
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p1-install-measure:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We finished restriping Ninth Street and resurfaced two blocks of Alder. Crews will be on Elm next week. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p1-install-measure:routine_update:01
+  passage: 'Police Chief Brandt: Reported crashes were down six percent compared with last year. The full table is in your packet. There''s nothing for council to vote on, that''s just the report.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p1-install-measure:wrong_topic:00
+  passage: 'Mayor Brandt: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p1-install-measure:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p1-install-measure:wrong_topic:02
+  passage: 'Madam Chair Reyes: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p1-install-measure:staff_paraphrase:00
+  passage: 'Council Member Moreau: I want to say that we''ve heard from a lot of neighbors who want us to install the crosswalk at Oak and Fifth. I''ve heard it at the grocery store and in my inbox.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p1-install-measure:staff_paraphrase:01
+  passage: 'City Manager Nakamura: Staff has taken several calls from residents who would like the council to not install the crosswalk at Oak and Fifth. We''ve logged all of them.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p1-install-measure:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to install the crosswalk at Oak and Fifth. I''ve read every one.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p1-install-measure:staff_paraphrase:03
+  passage: 'Council Member Hale: As the previous speaker mentioned, folks want us to not install the crosswalk at Oak and Fifth. I just want to make sure that''s reflected in the record.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p1-install-measure:council_question_to_staff:00
+  passage: 'Council Member Moreau: Staff, if we were to install the crosswalk at Oak and Fifth, what would it cost us in the first year and who would run it? City Manager Nakamura: I''ll get you a number by Friday.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p1-install-measure:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to install the crosswalk at Oak and Fifth? I don''t have a view yet, I just want to understand it. City Attorney Hale: Sure, I can do that.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p1-install-measure:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the proposed crosswalk at Oak and Fifth, so we''ll go to council. Council Member Moreau: I''m for it. I think we should install the crosswalk at Oak and Fifth. Council Member Nakamura: I''m not there. I think we should not install the crosswalk at Oak and Fifth.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p1-install-measure:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the proposed crosswalk at Oak and Fifth. Council Member Diaz: My view is we should not install the crosswalk at Oak and Fifth. Council Member Hale: I disagree, I''d like us to install the crosswalk at Oak and Fifth. Council Member Moreau: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p1-install-measure:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the proposed crosswalk at Oak and Fifth. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Moreau: So moved. Council Member Nakamura: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: traffic-safety.p1-install-measure:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the proposed crosswalk at Oak and Fifth. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Hale: Second. All in favor? Aye.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: traffic-safety.p1-install-measure:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the proposed crosswalk at Oak and Fifth? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: traffic-safety.p2-lower-speed-limit:plain_for:00
+  passage: 'Stony Creek Village Board, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Please lower the speed limit on Ridge Road to twenty-five. It''s a residential street with kids. That''s all I have.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_for:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I support cutting the limit near the school from thirty-five to twenty. Thanks, council.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_for:02
+  passage: 'Mayor Lindqvist: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Vote yes on the lower speed limit. Slower cars make everyone safer.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_for:03
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. How fast does a car have to go before you take it seriously? Lower the limit on Ridge. Thank you.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_for:04
+  passage: 'Mayor Lindqvist: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Drop the limit on Route 9 through the village. I''m asking for it tonight.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_for:05
+  passage: 'Mayor Whitfield: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I support the new twenty-five mile an hour zone downtown.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_for:06
+  passage: 'Chair Okafor: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Approve the speed limit reduction. Posting it costs almost nothing.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:plain_against:00
+  passage: 'Chair Nakamura: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I oppose lowering the speed limit on Ridge Road. Thirty-five is fine. Thanks, council.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:plain_against:01
+  passage: 'Ridgemont City Council, item 9. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Please keep the limit where it is. A lower number won''t change how people drive.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:plain_against:02
+  passage: 'Mayor Lindqvist: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Vote no on the new twenty-five mile an hour zone. It just creates speed traps. Thank you for your time.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:plain_against:03
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I''m against cutting the limit near the school. The real problem is the missing crossing. Thank you for your time.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:plain_against:04
+  passage: 'Chair Nakamura: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Don''t drop the limit on Route 9. It''s a through road and people need to get across town. That''s all I have.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:plain_against:05
+  passage: 'Mayor Brandt: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Reject the speed limit reduction. Leave it at thirty-five. Thanks, council.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:plain_against:06
+  passage: 'Oak Valley Borough Council, item 6. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Why slow everyone down on Ridge? Keep the limit as it is. Thank you for your time.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:conditional_support:00
+  passage: 'Clearwater Village Board, item 6. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''d support a lower limit on Ridge Road if there are signs on both ends.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p2-lower-speed-limit:conditional_support:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Drop it to twenty-five, but only during school hours. That''s all I have.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p2-lower-speed-limit:amendment_request:00
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Please approve the lower limit on Ridge Road, but amend it to stop at the creek bridge.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p2-lower-speed-limit:amendment_request:01
+  passage: 'Alder Springs County Commission, item 8. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m for the reduction. I''d ask council to review it again in a year.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p2-lower-speed-limit:rhetorical_ask:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. How many more kids have to be nearly hit on Ridge Road before the limit comes down? Lower it. That''s all I have.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p2-lower-speed-limit:rhetorical_ask:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Do you really think a new sign will slow anyone down? Keep the limit.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p2-lower-speed-limit:same_reason_both_ways:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Enforcement is costly, but a crash is costlier. Lower the limit. Thank you.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p2-lower-speed-limit:same_reason_both_ways:01
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Enforcement would be costly, and that is why we shouldn''t lower the limit.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p2-lower-speed-limit:both_sides:00
+  passage: 'Mayor Brandt: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Vote yes on the lower speed limit. Slower cars make everyone safer. Thank you for your time. Mayor Brandt: Thank you. Next speaker, please. Evening. I own a small shop downtown. Why slow everyone down on Ridge? Keep the limit as it is. Thanks, council.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:both_sides:01
+  passage: 'Chair Okafor: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. Don''t drop the limit on Route 9. It''s a through road and people need to get across town. Thank you. Chair Okafor: Thank you. Next speaker, please. I live on Cedar Court and I wanted to say something tonight. Approve the speed limit reduction. Posting it costs almost nothing. That''s all I have.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:both_sides:02
+  passage: 'Mayor Lindqvist: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I support the new twenty-five mile an hour zone downtown. That''s all I have. Mayor Lindqvist: Thank you. Next speaker, please. Thank you. I''ve lived in this town for twenty years. Don''t drop the limit on Route 9. It''s a through road and people need to get across town. Thank you.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m speaking against the lower limit on Ridge Road. I looked at the engineering study. It says most drivers travel at thirty-three and the road was built for thirty-five. A sign at twenty-five makes most people lawbreakers overnight. It will also make the police the answer to a design problem. I ask you to leave the limit alone. Chair Nakamura: Thank you. Next speaker. How fast does a car have to go before you take it seriously? Lower the limit on Ridge. Chair Nakamura: Thank you, sir. Who''s next? Drop the limit on Route 9 through the village. I''m asking for it tonight. Chair Nakamura: Thank you. Next speaker, please. Please lower the speed limit on Ridge Road to twenty-five. It''s a residential street with kids.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p2-lower-speed-limit:public_for_officials_against:00
+  passage: 'Brookfield Board of Supervisors, item 14. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Vote yes on the lower speed limit. Slower cars make everyone safer. Thanks, council. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should keep the speed limit on Ridge Road as it is.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p2-lower-speed-limit:reason_not_position:00
+  passage: 'Oak Valley Village Board, item 5. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Trucks come down Ridge Road really fast in the morning. Thanks, council.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p2-lower-speed-limit:reason_not_position:01
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I counted the cars on Ridge Road for an hour last Saturday. It was a lot of cars.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p2-lower-speed-limit:reason_not_position:02
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. The posted limit on Route 9 changes three times in a mile. It confuses me.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p2-lower-speed-limit:reason_not_position:03
+  passage: 'Mayor Brandt: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. My neighbor''s dog got hit on Ridge last spring. That''s all I have.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p2-lower-speed-limit:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, a crosswalk study, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p2-lower-speed-limit:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, traffic safety, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p2-lower-speed-limit:unrelated_sense:00
+  passage: Good evening. I'm with the school's safety patrol club. We're selling tickets for the spring fundraiser on the twelfth. Please stop by the table in the lobby on your way out.
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p2-lower-speed-limit:unrelated_sense:01
+  passage: Hi. I'm here about the signal at the old rail yard museum. I mean the signal tower they're restoring, the railroad one. We're raising money and we'd like the city to display a plaque.
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p2-lower-speed-limit:unrelated_sense:02
+  passage: Our bank's drive-through is adding a second lane starting next month. I wanted the council to know, since the permit was approved in June. There's nothing we need from you tonight.
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p2-lower-speed-limit:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We finished restriping Ninth Street and resurfaced two blocks of Alder. Crews will be on Elm next week. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p2-lower-speed-limit:routine_update:01
+  passage: 'Police Chief Brandt: Reported crashes were down six percent compared with last year. The full table is in your packet. There''s nothing for council to vote on, that''s just the report.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p2-lower-speed-limit:wrong_topic:00
+  passage: 'Mayor Whitfield: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p2-lower-speed-limit:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p2-lower-speed-limit:wrong_topic:02
+  passage: 'Chair Nakamura: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p2-lower-speed-limit:staff_paraphrase:00
+  passage: 'Council Member Lindqvist: I want to say that we''ve heard from a lot of neighbors who want us to lower the speed limit on Ridge Road to twenty-five. I''ve heard it at the grocery store and in my inbox.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p2-lower-speed-limit:staff_paraphrase:01
+  passage: 'City Manager Diaz: Staff has taken several calls from residents who would like the council to keep the speed limit on Ridge Road as it is. We''ve logged all of them.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p2-lower-speed-limit:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to lower the speed limit on Ridge Road to twenty-five. I''ve read every one.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p2-lower-speed-limit:staff_paraphrase:03
+  passage: 'Council Member Hale: As the previous speaker mentioned, folks want us to keep the speed limit on Ridge Road as it is. I just want to make sure that''s reflected in the record.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p2-lower-speed-limit:council_question_to_staff:00
+  passage: 'Council Member Lindqvist: Staff, if we were to lower the speed limit on Ridge Road to twenty-five, what would it cost us in the first year and who would run it? City Manager Diaz: I''ll get you a number by Friday.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p2-lower-speed-limit:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to lower the speed limit on Ridge Road to twenty-five? I don''t have a view yet, I just want to understand it. City Attorney Hale: Sure, I can do that.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p2-lower-speed-limit:officials_only:00
+  passage: 'Mayor Brandt: No one has signed up to speak on the proposed speed limit reduction on Ridge Road, so we''ll go to council. Council Member Lindqvist: I''m for it. I think we should lower the speed limit on Ridge Road to twenty-five. Council Member Diaz: I''m not there. I think we should keep the speed limit on Ridge Road as it is.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p2-lower-speed-limit:officials_only:01
+  passage: 'Mayor Brandt: Council, discussion on the proposed speed limit reduction on Ridge Road. Council Member Diaz: My view is we should keep the speed limit on Ridge Road as it is. Council Member Hale: I disagree, I''d like us to lower the speed limit on Ridge Road to twenty-five. Council Member Lindqvist: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p2-lower-speed-limit:consent_vote:00
+  passage: 'Mayor Brandt: Items 5 through 11 are on the consent agenda, including the proposed speed limit reduction on Ridge Road. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Lindqvist: So moved. Council Member Diaz: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: traffic-safety.p2-lower-speed-limit:procedural_continuance:00
+  passage: 'Mayor Brandt: Item 9, the proposed speed limit reduction on Ridge Road. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Hale: Second. All in favor? Aye.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: traffic-safety.p2-lower-speed-limit:no_public_comment:00
+  passage: 'Mayor Brandt: Is there anyone who would like to speak on the proposed speed limit reduction on Ridge Road? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: traffic-safety.p3-safety-plan:plain_for:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Please adopt the Vision Zero plan. Setting a goal of zero deaths is the right thing for this city.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_for:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I support the safety action plan. It lays out the corridors in order, which is what we need. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_for:02
+  passage: 'Mayor Lindqvist: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Vote yes on the plan tonight. It also unlocks the federal grant. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_for:03
+  passage: 'Lakeside County Commission, item 8. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Adopt the plan. Why wait for another crash to act? That''s all I have.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_for:04
+  passage: 'Mayor Brandt: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m here for the Vision Zero plan. Please approve it.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_for:05
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I support the traffic safety program, and I hope council will adopt it. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_for:06
+  passage: 'Mayor Brandt: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Pass the safety action plan. Our neighbors in Eastport did, and their numbers improved. Thank you for your time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:plain_against:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I oppose the Vision Zero plan. Zero deaths is a slogan, not a plan. Thanks, council.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:plain_against:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Please vote no on the safety action plan. It will mean lane closures all over town.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:plain_against:02
+  passage: 'Chair Okafor: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Don''t adopt the plan. It commits the city to spending we can''t predict. That''s all I have.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:plain_against:03
+  passage: 'Chair Okafor: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m against the Vision Zero resolution. Handle the dangerous intersections one at a time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:plain_against:04
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Reject the plan. Consultants wrote it and nobody here asked for it. That''s all I have.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:plain_against:05
+  passage: 'Oak Valley Borough Council, item 8. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. No on the traffic safety program. We have other priorities.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:plain_against:06
+  passage: 'Millbrook Village Board, item 7. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Table and kill the plan. It''s too much. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:conditional_support:00
+  passage: 'Clearwater Board of Supervisors, item 7. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I''ll support the safety action plan if the first-year projects are named in it.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p3-safety-plan:conditional_support:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Adopt the plan, as long as it doesn''t take away any parking on Main. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p3-safety-plan:amendment_request:00
+  passage: 'Mayor Brandt: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Please adopt the Vision Zero plan, but amend it to add the school routes to the first phase.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p3-safety-plan:amendment_request:01
+  passage: 'Mayor Brandt: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I''m for the plan. I''d ask council to add a yearly progress report. Thank you for your time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p3-safety-plan:rhetorical_ask:00
+  passage: 'Ridgemont City Council, item 13. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. How many more people have to die on our roads before we adopt a plan? Please vote yes. Thank you for your time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p3-safety-plan:rhetorical_ask:01
+  passage: 'Chair Nakamura: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Who is going to hold the city to a zero goal it can''t reach? Don''t adopt this. Thank you for your time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p3-safety-plan:same_reason_both_ways:00
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. The plan is expensive, but doing nothing costs lives and lawsuits. Adopt it. Thanks, council.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p3-safety-plan:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. The plan is expensive, and that''s the reason to reject it.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p3-safety-plan:both_sides:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Vote yes on the plan tonight. It also unlocks the federal grant. Thanks, council. Mayor Brandt: Thank you. Next speaker. Good evening, council. I live on Maple Street. Table and kill the plan. It''s too much. Thanks, council.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:both_sides:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Reject the plan. Consultants wrote it and nobody here asked for it. That''s all I have. Chair Nakamura: Thank you. Next speaker, please. I''m here on behalf of our neighborhood association. Adopt the plan. Why wait for another crash to act? Thank you for your time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:both_sides:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I support the safety action plan. It lays out the corridors in order, which is what we need. Thank you for your time. Chair Okafor: Thank you. Next speaker. I''m here on behalf of our neighborhood association. Table and kill the plan. It''s too much. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:long_opponent_short_supporters:00
+  passage: 'Marlow Board of Supervisors, item 9. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I want to speak against the Vision Zero plan. It''s a long document with goals and no budget. It promises the city will remove lanes and add islands, and it never says where the money comes from. The grant it unlocks is one hundred fifty thousand dollars against a plan that costs millions. Please don''t adopt it. Mayor Lindqvist: Thank you. Next speaker, please. Vote yes on the plan tonight. It also unlocks the federal grant. Mayor Lindqvist: Thank you. Next speaker, please. Please adopt the Vision Zero plan. Setting a goal of zero deaths is the right thing for this city. Mayor Lindqvist: Thank you. Next speaker. I support the safety action plan. It lays out the corridors in order, which is what we need.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p3-safety-plan:public_for_officials_against:00
+  passage: 'Marlow Town Board, item 3. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Adopt the plan. Why wait for another crash to act? Thank you. Council Member Reyes: Thank you. I''ll be honest, I''m not there yet. I think we should reject the Vision Zero action plan.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p3-safety-plan:reason_not_position:00
+  passage: 'Mayor Brandt: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Last year the county had eleven traffic deaths. I read that in the paper. Thanks, council.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p3-safety-plan:reason_not_position:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. The plan is about ninety pages. I didn''t get through all of it.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p3-safety-plan:reason_not_position:02
+  passage: 'Alder Springs County Commission, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. My neighbor said the plan has something about lanes on Fifth. I don''t know what. Thanks, council.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p3-safety-plan:reason_not_position:03
+  passage: 'Mayor Lindqvist: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I walk to work and some of those corners scare me. Thank you for your time.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p3-safety-plan:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, a crosswalk study, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p3-safety-plan:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, traffic safety, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p3-safety-plan:unrelated_sense:00
+  passage: Good evening. I'm with the school's safety patrol club. We're selling tickets for the spring fundraiser on the twelfth. Please stop by the table in the lobby on your way out.
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p3-safety-plan:unrelated_sense:01
+  passage: Hi. I'm here about the signal at the old rail yard museum. I mean the signal tower they're restoring, the railroad one. We're raising money and we'd like the city to display a plaque.
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p3-safety-plan:unrelated_sense:02
+  passage: Our bank's drive-through is adding a second lane starting next month. I wanted the council to know, since the permit was approved in June. There's nothing we need from you tonight.
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p3-safety-plan:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We finished restriping Ninth Street and resurfaced two blocks of Alder. Crews will be on Elm next week. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p3-safety-plan:routine_update:01
+  passage: 'Police Chief Brandt: Reported crashes were down six percent compared with last year. The full table is in your packet. There''s nothing for council to vote on, that''s just the report.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p3-safety-plan:wrong_topic:00
+  passage: My name is on the card for the farmers market. I'm asking you to approve the Saturday market permit for another season. It brings people downtown.
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p3-safety-plan:wrong_topic:01
+  passage: 'Chair Okafor: Item 12 is the annual audit report. Auditor: The city received an unmodified opinion with no findings. Council Member Reyes: Any change in the reserve? Auditor: It rose slightly.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p3-safety-plan:wrong_topic:02
+  passage: I want to speak against the proposed cell tower on Ridge Road. It's too tall and too close to the houses. Please deny the permit.
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p3-safety-plan:staff_paraphrase:00
+  passage: 'Council Member Moreau: I want to say that we''ve heard from a lot of neighbors who want us to adopt the Vision Zero action plan. I''ve heard it at the grocery store and in my inbox.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p3-safety-plan:staff_paraphrase:01
+  passage: 'City Manager Diaz: Staff has taken several calls from residents who would like the council to reject the Vision Zero action plan. We''ve logged all of them.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p3-safety-plan:staff_paraphrase:02
+  passage: 'Council Member Lindqvist: The emails we received this week are running about two to one asking us to adopt the Vision Zero action plan. I''ve read every one.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p3-safety-plan:staff_paraphrase:03
+  passage: 'Council Member Diaz: As the previous speaker mentioned, folks want us to reject the Vision Zero action plan. I just want to make sure that''s reflected in the record.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p3-safety-plan:council_question_to_staff:00
+  passage: 'Council Member Moreau: Staff, if we were to adopt the Vision Zero action plan, what would it cost us in the first year and who would run it? City Manager Diaz: I''ll get you a number by Friday.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p3-safety-plan:council_question_to_staff:01
+  passage: 'Council Member Lindqvist: Before we go further, can someone walk me through what it would take to adopt the Vision Zero action plan? I don''t have a view yet, I just want to understand it. City Attorney Diaz: Sure, I can do that.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p3-safety-plan:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposed Vision Zero action plan, so we''ll go to council. Council Member Moreau: I''m for it. I think we should adopt the Vision Zero action plan. Council Member Diaz: I''m not there. I think we should reject the Vision Zero action plan.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p3-safety-plan:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposed Vision Zero action plan. Council Member Lindqvist: My view is we should reject the Vision Zero action plan. Council Member Diaz: I disagree, I''d like us to adopt the Vision Zero action plan. Council Member Moreau: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p3-safety-plan:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposed Vision Zero action plan. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Moreau: So moved. Council Member Diaz: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: traffic-safety.p3-safety-plan:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposed Vision Zero action plan. We have no one signed up to speak. Council Member Lindqvist: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Diaz: Second. All in favor? Aye.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: traffic-safety.p3-safety-plan:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposed Vision Zero action plan? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: traffic-safety.p4-location-design:plain_for:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I support the location at Elm and Sixth. That''s where the kids actually cross. Thanks, council.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_for:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Approve the crossing where staff drew it. It''s by the bus stop and the pharmacy.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_for:02
+  passage: 'Ridgemont City Council, item 9. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. The raised design is right for this corner. Vote yes on the design.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_for:03
+  passage: 'Fairhaven Borough Council, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Please approve the placement at Elm. It''s the best of the three options.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_for:04
+  passage: 'Chair Nakamura: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. I''m for the site at Sixth. It lines up with the sidewalk on the north side.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_for:05
+  passage: 'Mayor Brandt: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Staff picked the right corner. Approve it as drawn. That''s all I have.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_for:06
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. The signal location works for me. Approve it. Thank you for your time.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:plain_against:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I oppose the location at Elm and Sixth. It''s too close to the driveway of the fire station.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:plain_against:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Please don''t approve the crossing there. It''s the wrong spot.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:plain_against:02
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. The raised design will block my driveway. Reject it. That''s all I have.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:plain_against:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Vote no on the Elm placement. Look at the other corner.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:plain_against:04
+  passage: 'Eastport Borough Council, item 12. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m against the site at Sixth. It''s mid-block and nobody will use it. Thanks, council.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:plain_against:05
+  passage: 'Mayor Brandt: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Staff picked the wrong corner. Don''t approve it as drawn.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:plain_against:06
+  passage: 'Pinecrest City Council, item 8. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Deny the signal location. It lines up with nothing.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:conditional_support:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I''d support the Elm and Sixth location if the driveway on the corner is kept open.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p4-location-design:conditional_support:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Approve the placement, as long as the utility pole gets moved.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p4-location-design:amendment_request:00
+  passage: 'Chair Okafor: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please approve the location, but amend the design to include a median refuge. That''s all I have.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p4-location-design:amendment_request:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''m for the placement. I''d ask council to shift it ten feet east. Thank you.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: traffic-safety.p4-location-design:rhetorical_ask:00
+  passage: 'Chair Nakamura: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Where else would a crossing go on this block, when everything else is a driveway? Approve the spot at Elm. Thanks, council.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p4-location-design:rhetorical_ask:01
+  passage: 'Stony Creek Village Board, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Who looked at this corner and thought this was the right place? Reject the location.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p4-location-design:same_reason_both_ways:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. The Elm location is the cheapest to build, and that''s a good reason to approve it. Thank you.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p4-location-design:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. The Elm location is the cheapest to build, and that''s all it has going for it. Reject it. Thank you for your time.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p4-location-design:alternative_site:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Put the crosswalk at Oak, not Elm. Oak is where the bus stop is.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: traffic-safety.p4-location-design:alternative_site:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I''d rather the crossing go at the Fifth Street corner. Please look at that spot instead of Elm.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: traffic-safety.p4-location-design:both_sides:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I support the location at Elm and Sixth. That''s where the kids actually cross. That''s all I have. Mayor Whitfield: Thank you. Next speaker. Thank you. I''ve lived in this town for twenty years. Please don''t approve the crossing there. It''s the wrong spot. Thanks, council.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:both_sides:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m against the site at Sixth. It''s mid-block and nobody will use it. Thank you. Mayor Lindqvist: Thank you. Next speaker, please. Good evening everyone. I''m a longtime resident. Please approve the placement at Elm. It''s the best of the three options. Thank you.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:both_sides:02
+  passage: 'Madam Chair Reyes: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. The raised design is right for this corner. Vote yes on the design. That''s all I have. Madam Chair Reyes: Thank you. Next speaker, please. Hi, I''m a resident of the east side. Deny the signal location. It lines up with nothing. That''s all I have.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I''m speaking against the location at Elm and Sixth. I live next to it. The driveway of the fire station is thirty feet away, and the trucks come out fast. Cars will stop in the intersection to let people cross. The pole is in the way too. Please pick another corner. Chair Nakamura: Thank you. Next speaker, please. The raised design is right for this corner. Vote yes on the design. Chair Nakamura: Thank you. Next speaker. I''m for the site at Sixth. It lines up with the sidewalk on the north side. Chair Nakamura: Thank you, sir. Who''s next? The signal location works for me. Approve it.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p4-location-design:public_for_officials_against:00
+  passage: 'Eastport County Commission, item 8. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Please approve the placement at Elm. It''s the best of the three options. Council Member Whitfield: Thank you. I''ll be honest, I''m not there yet. I think we should reject the crosswalk location at Elm and Sixth.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p4-location-design:reason_not_position:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. The corner at Elm and Sixth has a bench and a mailbox right on it. That''s all I have.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p4-location-design:reason_not_position:01
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. The drawing in the packet shows the crossing on the north side. I couldn''t tell how wide it is. Thank you.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p4-location-design:reason_not_position:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I got the notice in the mail, and I wasn''t sure what it was about. Thank you.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p4-location-design:reason_not_position:03
+  passage: 'Chair Nakamura: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I''ve lived across from that corner for fifteen years.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p4-location-design:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, a crosswalk study, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p4-location-design:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, traffic safety, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: traffic-safety.p4-location-design:unrelated_sense:00
+  passage: Good evening. I'm with the school's safety patrol club. We're selling tickets for the spring fundraiser on the twelfth. Please stop by the table in the lobby on your way out.
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p4-location-design:unrelated_sense:01
+  passage: Hi. I'm here about the signal at the old rail yard museum. I mean the signal tower they're restoring, the railroad one. We're raising money and we'd like the city to display a plaque.
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p4-location-design:unrelated_sense:02
+  passage: Our bank's drive-through is adding a second lane starting next month. I wanted the council to know, since the permit was approved in June. There's nothing we need from you tonight.
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: traffic-safety.p4-location-design:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We finished restriping Ninth Street and resurfaced two blocks of Alder. Crews will be on Elm next week. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p4-location-design:routine_update:01
+  passage: 'Police Chief Brandt: Reported crashes were down six percent compared with last year. The full table is in your packet. There''s nothing for council to vote on, that''s just the report.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: traffic-safety.p4-location-design:wrong_topic:00
+  passage: Hi. I'm asking you to extend the hours at the transfer station. Most of us work until five and can't get there before it closes.
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p4-location-design:wrong_topic:01
+  passage: 'Mayor Whitfield: Public comment on the water main replacement. No one has signed up. Council Member Diaz: Then I''ll move the project as presented. Second? Aye. It carries.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p4-location-design:wrong_topic:02
+  passage: Thank you. I'm here to ask you to adopt the budget as proposed. The raises for the clerk's office are fair and the reserve is healthy.
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: traffic-safety.p4-location-design:staff_paraphrase:00
+  passage: 'Council Member Hale: I want to say that we''ve heard from a lot of neighbors who want us to approve the crosswalk location at Elm and Sixth. I''ve heard it at the grocery store and in my inbox.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p4-location-design:staff_paraphrase:01
+  passage: 'City Manager Reyes: Staff has taken several calls from residents who would like the council to reject the crosswalk location at Elm and Sixth. We''ve logged all of them.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p4-location-design:staff_paraphrase:02
+  passage: 'Council Member Petrov: The emails we received this week are running about two to one asking us to approve the crosswalk location at Elm and Sixth. I''ve read every one.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p4-location-design:staff_paraphrase:03
+  passage: 'Council Member Moreau: As the previous speaker mentioned, folks want us to reject the crosswalk location at Elm and Sixth. I just want to make sure that''s reflected in the record.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: traffic-safety.p4-location-design:council_question_to_staff:00
+  passage: 'Council Member Hale: Staff, if we were to approve the crosswalk location at Elm and Sixth, what would it cost us in the first year and who would run it? City Manager Reyes: I''ll get you a number by Friday.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p4-location-design:council_question_to_staff:01
+  passage: 'Council Member Petrov: Before we go further, can someone walk me through what it would take to approve the crosswalk location at Elm and Sixth? I don''t have a view yet, I just want to understand it. City Attorney Moreau: Sure, I can do that.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: traffic-safety.p4-location-design:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposed crosswalk location at Elm and Sixth, so we''ll go to council. Council Member Hale: I''m for it. I think we should approve the crosswalk location at Elm and Sixth. Council Member Reyes: I''m not there. I think we should reject the crosswalk location at Elm and Sixth.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p4-location-design:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposed crosswalk location at Elm and Sixth. Council Member Petrov: My view is we should reject the crosswalk location at Elm and Sixth. Council Member Moreau: I disagree, I''d like us to approve the crosswalk location at Elm and Sixth. Council Member Hale: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: traffic-safety.p4-location-design:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposed crosswalk location at Elm and Sixth. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Hale: So moved. Council Member Reyes: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: traffic-safety.p4-location-design:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposed crosswalk location at Elm and Sixth. We have no one signed up to speak. Council Member Petrov: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Moreau: Second. All in favor? Aye.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: traffic-safety.p4-location-design:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposed crosswalk location at Elm and Sixth? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: traffic-safety.p1-install-measure:independence:00
+  passage: 'Stony Creek City Council, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please add the crossing at Oak and Fifth, but keep the speed limit where it is. The limit isn''t the problem, the missing crossing is.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p2-lower-speed-limit:independence:00
+  passage: 'Stony Creek City Council, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please add the crossing at Oak and Fifth, but keep the speed limit where it is. The limit isn''t the problem, the missing crossing is.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p1-install-measure:independence:01
+  passage: 'Alder Springs City Council, item 11. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Add the crosswalk, but at Oak, not Elm. Elm is too far from the bus stop. Thank you for your time.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p4-location-design:independence:00
+  passage: 'Alder Springs City Council, item 11. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Add the crosswalk, but at Oak, not Elm. Elm is too far from the bus stop. Thank you for your time.'
+  proposition: traffic-safety.p4-location-design
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p2-lower-speed-limit:independence:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I support dropping the limit on Ridge Road to twenty-five, but I don''t want us adopting a whole Vision Zero plan. That''s too much paper. Thank you.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p3-safety-plan:independence:00
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I support dropping the limit on Ridge Road to twenty-five, but I don''t want us adopting a whole Vision Zero plan. That''s too much paper. Thank you.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p3-safety-plan:independence:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Adopt the safety action plan, but don''t install the signal at Main and Third. Put that money in the plan''s school routes.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p1-install-measure:independence:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Adopt the safety action plan, but don''t install the signal at Main and Third. Put that money in the plan''s school routes.'
+  proposition: traffic-safety.p1-install-measure
+  axis: public_presence
+  expected_label: against_only
+  case: independence

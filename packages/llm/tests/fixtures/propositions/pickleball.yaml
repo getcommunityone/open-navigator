@@ -1,0 +1,673 @@
+# Written known-answer passages for pickleball (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: pickleball
+question_versions:
+  pickleball.p1-build-courts: 269c3afb41cd
+  pickleball.p2-operating-limits: f826ab966ea8
+items:
+- id: pickleball.p1-build-courts:plain_for:00
+  passage: 'Chair Nakamura: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please build the pickleball courts at Lincoln Park. We have forty people waiting for a court. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:01
+  passage: 'Lakeside Town Board, item 13. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I support the new courts. Pickleball is the one sport my whole family plays together.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Vote yes on converting the tennis court to pickleball.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:03
+  passage: 'Alder Springs Town Board, item 4. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Build the courts. How many other things bring seniors and teenagers together?'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:04
+  passage: 'Chair Okafor: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I''m here for the courts at Lincoln. Approve the design tonight. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:05
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m a longtime player. Please approve the six new courts. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:06
+  passage: 'Madam Chair Reyes: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Approve the project. The courts will be used every day. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_against:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I oppose the pickleball courts at Lincoln Park. They''re too close to the houses on Elm.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Please don''t build the courts. The park is already crowded. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Vote no on converting the tennis court. We lose a court for a fad.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:03
+  passage: 'Millbrook Town Board, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I''m against the project. The money would be better spent on the playground. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:04
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Don''t approve the six new courts. It''s the wrong site. That''s all I have.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:05
+  passage: 'Mayor Brandt: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I live on Elm and I''m asking you to reject the courts.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:06
+  passage: 'Lakeside Board of Supervisors, item 3. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Reject the project. Use the old tennis court as it is. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:conditional_support:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I''d support the courts at Lincoln Park if they''re set back from the Elm Street fence.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p1-build-courts:conditional_support:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Build them, as long as the old tennis court stays.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p1-build-courts:amendment_request:00
+  passage: 'Chair Okafor: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Please approve the courts, but amend the plan to add a sound barrier on the Elm side. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p1-build-courts:amendment_request:01
+  passage: 'Mayor Brandt: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. I''m for the project. I''d ask council to add four more parking spaces. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p1-build-courts:rhetorical_ask:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Where else in this town can a seventy-year-old get exercise and a game for free? Build the courts.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: pickleball.p1-build-courts:rhetorical_ask:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Who thought it was a good idea to put a noisy sport next to people''s bedrooms? Vote no. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: pickleball.p1-build-courts:same_reason_both_ways:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. The courts cost money, but the health benefits repay it. Build them.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: pickleball.p1-build-courts:same_reason_both_ways:01
+  passage: 'Harmon Borough Council, item 7. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. The courts cost money, and that''s a reason to say no. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: pickleball.p1-build-courts:alternative_site:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Build the pickleball courts at the community center, not at Lincoln Park. The houses there are farther away. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: pickleball.p1-build-courts:alternative_site:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m for new courts, just not at Lincoln. Put them at the fairgrounds. That''s all I have.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: pickleball.p1-build-courts:both_sides:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m here for the courts at Lincoln. Approve the design tonight. Thank you. Mayor Lindqvist: Thank you. Next speaker, please. Evening. I own a small shop downtown. Vote no on converting the tennis court. We lose a court for a fad. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:both_sides:01
+  passage: 'Westbrook Borough Council, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I live on Elm and I''m asking you to reject the courts. Thanks, council. Chair Nakamura: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. I''m here for the courts at Lincoln. Approve the design tonight. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:both_sides:02
+  passage: 'Chair Okafor: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Please build the pickleball courts at Lincoln Park. We have forty people waiting for a court. Thank you for your time. Chair Okafor: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. Reject the project. Use the old tennis court as it is. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:long_opponent_short_supporters:00
+  passage: 'Marlow County Commission, item 3. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I live on Elm Street and I''m speaking against the courts at Lincoln. I sat in my yard while the existing courts were in use. It sounded like a gunfire range from eight in the morning. Six courts is six times that. The park has other sites. Please don''t build them here. Mayor Brandt: Thank you, sir. Who''s next? I support the new courts. Pickleball is the one sport my whole family plays together. Mayor Brandt: Thank you. Next speaker. I''m a longtime player. Please approve the six new courts. Mayor Brandt: Thank you. Next speaker. I''m here for the courts at Lincoln. Approve the design tonight.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: pickleball.p1-build-courts:public_for_officials_against:00
+  passage: 'Chair Okafor: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m a longtime player. Please approve the six new courts. Council Member Moreau: Thank you. I''ll be honest, I''m not there yet. I think we should not build the pickleball courts at Lincoln Park.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: pickleball.p1-build-courts:reason_not_position:00
+  passage: 'Chair Nakamura: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. The courts at Lincoln are full on weekend mornings.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:reason_not_position:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. The plan in the packet shows six courts and a small shelter. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:reason_not_position:02
+  passage: 'Chair Okafor: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I can hear the existing courts from my porch around nine. That''s all I have.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:reason_not_position:03
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. I didn''t know about the hearing until the sign went up on the fence. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:passing_mention:00
+  passage: 'Council Member Hale: Under the recreation items this year staff listed the library annex, the senior van, pickleball striping, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p1-build-courts:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, pickleball courts, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p1-build-courts:unrelated_sense:00
+  passage: Good evening. I'm with the garden club. Our pickle festival is in September and we're making about two hundred jars of dill pickles for the town sale. We need volunteers to help with the cucumbers.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:unrelated_sense:01
+  passage: Hi. I coach youth tennis. We're hosting a clinic on the east courts on Saturday for beginners. Everyone's welcome, and the racket loan is free.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:unrelated_sense:02
+  passage: Our rec league volleyball season starts in January. We're asking for the gym on Tuesday nights as in past years. It's a simple renewal and there's nothing new.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:routine_update:00
+  passage: 'Recreation Director Moreau: A quick update. The courts at Lincoln Park were resurfaced and the nets are back up. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p1-build-courts:routine_update:01
+  passage: 'Parks Supervisor Brandt: The pickleball league has fifty-two players this season and play runs through October. That''s the report, and there''s nothing for council to vote on.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p1-build-courts:wrong_topic:00
+  passage: 'Mayor Whitfield: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p1-build-courts:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p1-build-courts:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p1-build-courts:staff_paraphrase:00
+  passage: 'Council Member Moreau: I want to say that we''ve heard from a lot of neighbors who want us to build the pickleball courts at Lincoln Park. I''ve heard it at the grocery store and in my inbox.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:staff_paraphrase:01
+  passage: 'City Manager Whitfield: Staff has taken several calls from residents who would like the council to not build the pickleball courts at Lincoln Park. We''ve logged all of them.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:staff_paraphrase:02
+  passage: 'Council Member Hale: The emails we received this week are running about two to one asking us to build the pickleball courts at Lincoln Park. I''ve read every one.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:staff_paraphrase:03
+  passage: 'Council Member Reyes: As the previous speaker mentioned, folks want us to not build the pickleball courts at Lincoln Park. I just want to make sure that''s reflected in the record.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:council_question_to_staff:00
+  passage: 'Council Member Moreau: Staff, if we were to build the pickleball courts at Lincoln Park, what would it cost us in the first year and who would run it? City Manager Whitfield: I''ll get you a number by Friday.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:council_question_to_staff:01
+  passage: 'Council Member Hale: Before we go further, can someone walk me through what it would take to build the pickleball courts at Lincoln Park? I don''t have a view yet, I just want to understand it. City Attorney Reyes: Sure, I can do that.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:officials_only:00
+  passage: 'Chair Okafor: No one has signed up to speak on the proposed pickleball courts at Lincoln Park, so we''ll go to council. Council Member Moreau: I''m for it. I think we should build the pickleball courts at Lincoln Park. Council Member Whitfield: I''m not there. I think we should not build the pickleball courts at Lincoln Park.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p1-build-courts:officials_only:01
+  passage: 'Chair Okafor: Council, discussion on the proposed pickleball courts at Lincoln Park. Council Member Hale: My view is we should not build the pickleball courts at Lincoln Park. Council Member Reyes: I disagree, I''d like us to build the pickleball courts at Lincoln Park. Council Member Moreau: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p1-build-courts:consent_vote:00
+  passage: 'Chair Okafor: Items 5 through 11 are on the consent agenda, including the proposed pickleball courts at Lincoln Park. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Moreau: So moved. Council Member Whitfield: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: pickleball.p1-build-courts:procedural_continuance:00
+  passage: 'Chair Okafor: Item 9, the proposed pickleball courts at Lincoln Park. We have no one signed up to speak. Council Member Hale: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Reyes: Second. All in favor? Aye.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: pickleball.p1-build-courts:no_public_comment:00
+  passage: 'Chair Okafor: Is there anyone who would like to speak on the proposed pickleball courts at Lincoln Park? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: pickleball.p2-operating-limits:plain_for:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Please adopt the hours limit. Closing the courts at nine would let the neighbors sleep.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:01
+  passage: 'Marlow Town Board, item 14. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I support turning the lights off at eight-thirty. It''s a fair limit.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Vote yes on the court rules. A quiet-hours rule is common sense. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:03
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Pass the limits tonight. The noise is real.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m for the hours limit and the sound rules.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:05
+  passage: 'Chair Okafor: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Adopt the ordinance. Shorter hours is the least the city can do.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:06
+  passage: 'Alder Springs Borough Council, item 13. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I support a ten p.m. closing time and no lights after that. Thank you for your time.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_against:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I oppose the limits on court hours. Lots of us work during the day and play at night.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please don''t turn off the lights early. Players need the evenings. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Vote no on the court rules. They punish everybody.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I''m against the hours limit. Leave the courts open. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Reject the limits. Players are respectful and don''t need new rules. Thanks, council.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:05
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. No on the closing time. Don''t limit the lights.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:06
+  passage: 'Mayor Lindqvist: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I urge council to drop the rules. They aren''t necessary. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:conditional_support:00
+  passage: 'Harmon Borough Council, item 4. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I''d support the hours limit if the courts stay open until nine on weeknights.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p2-operating-limits:conditional_support:01
+  passage: 'Mayor Brandt: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Pass the limits, as long as the lights are on a timer rather than shut off by hand. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p2-operating-limits:amendment_request:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Please adopt the hours limit, but amend it to start an hour later on weekends. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p2-operating-limits:amendment_request:01
+  passage: 'Alder Springs Board of Supervisors, item 14. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m for the limits. I''d ask council to add a yearly review. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p2-operating-limits:rhetorical_ask:00
+  passage: 'Chair Nakamura: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. How many more nights do neighbors have to hear this until midnight? Adopt the limits. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: pickleball.p2-operating-limits:rhetorical_ask:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Who''s going to enforce a nine o''clock closing time on a public court? Don''t adopt it.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: pickleball.p2-operating-limits:same_reason_both_ways:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Limits will be a hassle to enforce, but the noise is worse. Adopt them.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: pickleball.p2-operating-limits:same_reason_both_ways:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Limits will be a hassle to enforce, and that''s why we shouldn''t adopt them.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: pickleball.p2-operating-limits:both_sides:00
+  passage: 'Brookfield Town Board, item 8. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I support a ten p.m. closing time and no lights after that. Thanks, council. Mayor Brandt: Thank you. Next speaker. I live on Cedar Court and I wanted to say something tonight. I''m against the hours limit. Leave the courts open. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:both_sides:01
+  passage: 'Pinecrest Village Board, item 6. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please don''t turn off the lights early. Players need the evenings. Thanks, council. Madam Chair Reyes: Thank you. Next speaker, please. Thank you, council. I''m a parent and a homeowner here. Vote yes on the court rules. A quiet-hours rule is common sense. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:both_sides:02
+  passage: 'Westbrook County Commission, item 12. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I''m for the hours limit and the sound rules. Thanks, council. Mayor Lindqvist: Thank you. Next speaker. Evening. I own a small shop downtown. Vote no on the court rules. They punish everybody. Thanks, council.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:long_opponent_short_supporters:00
+  passage: 'Mayor Brandt: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m speaking against the hours limit. I play three nights a week after work, and most of us do. The courts are at the far end of the park. The sound study found the noise is under the city limit at the property line. A nine o''clock closing time would end the evening season for forty people. Please vote no. Mayor Brandt: Thank you. Next speaker, please. Vote yes on the court rules. A quiet-hours rule is common sense. Mayor Brandt: Thank you. Next speaker. I support a ten p.m. closing time and no lights after that. Mayor Brandt: Thank you. Next speaker, please. Please adopt the hours limit. Closing the courts at nine would let the neighbors sleep.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: pickleball.p2-operating-limits:public_for_officials_against:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I support turning the lights off at eight-thirty. It''s a fair limit. Thank you. Council Member Hale: Thank you. I''ll be honest, I''m not there yet. I think we should reject operating limits on the pickleball courts.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: pickleball.p2-operating-limits:reason_not_position:00
+  passage: 'Chair Okafor: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. The lights at the courts stay on until eleven most nights. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:reason_not_position:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I live across the street and I can hear the paddles.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:reason_not_position:02
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. The staff report says the lights are on a timer. Thanks, council.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:reason_not_position:03
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''ve lived on Elm for twenty-two years.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:passing_mention:00
+  passage: 'Council Member Hale: Under the recreation items this year staff listed the library annex, the senior van, pickleball striping, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p2-operating-limits:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, pickleball courts, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p2-operating-limits:unrelated_sense:00
+  passage: Good evening. I'm with the garden club. Our pickle festival is in September and we're making about two hundred jars of dill pickles for the town sale. We need volunteers to help with the cucumbers.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:unrelated_sense:01
+  passage: Hi. I coach youth tennis. We're hosting a clinic on the east courts on Saturday for beginners. Everyone's welcome, and the racket loan is free.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:unrelated_sense:02
+  passage: Our rec league volleyball season starts in January. We're asking for the gym on Tuesday nights as in past years. It's a simple renewal and there's nothing new.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:routine_update:00
+  passage: 'Recreation Director Moreau: A quick update. The courts at Lincoln Park were resurfaced and the nets are back up. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p2-operating-limits:routine_update:01
+  passage: 'Parks Supervisor Brandt: The pickleball league has fifty-two players this season and play runs through October. That''s the report, and there''s nothing for council to vote on.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p2-operating-limits:wrong_topic:00
+  passage: 'Chair Nakamura: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:wrong_topic:02
+  passage: 'Mayor Brandt: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:staff_paraphrase:00
+  passage: 'Council Member Okafor: I want to say that we''ve heard from a lot of neighbors who want us to adopt operating limits on the pickleball courts. I''ve heard it at the grocery store and in my inbox.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:staff_paraphrase:01
+  passage: 'City Manager Okafor: Staff has taken several calls from residents who would like the council to reject operating limits on the pickleball courts. We''ve logged all of them.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to adopt operating limits on the pickleball courts. I''ve read every one.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:staff_paraphrase:03
+  passage: 'Council Member Lindqvist: As the previous speaker mentioned, folks want us to reject operating limits on the pickleball courts. I just want to make sure that''s reflected in the record.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:council_question_to_staff:00
+  passage: 'Council Member Okafor: Staff, if we were to adopt operating limits on the pickleball courts, what would it cost us in the first year and who would run it? City Manager Okafor: I''ll get you a number by Friday.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to adopt operating limits on the pickleball courts? I don''t have a view yet, I just want to understand it. City Attorney Lindqvist: Sure, I can do that.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposed operating hours and lighting limits for the pickleball courts, so we''ll go to council. Council Member Okafor: I''m for it. I think we should adopt operating limits on the pickleball courts. Council Member Okafor: I''m not there. I think we should reject operating limits on the pickleball courts.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p2-operating-limits:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposed operating hours and lighting limits for the pickleball courts. Council Member Diaz: My view is we should reject operating limits on the pickleball courts. Council Member Lindqvist: I disagree, I''d like us to adopt operating limits on the pickleball courts. Council Member Okafor: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p2-operating-limits:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposed operating hours and lighting limits for the pickleball courts. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Okafor: So moved. Council Member Okafor: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: pickleball.p2-operating-limits:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposed operating hours and lighting limits for the pickleball courts. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Lindqvist: Second. All in favor? Aye.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: pickleball.p2-operating-limits:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposed operating hours and lighting limits for the pickleball courts? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: pickleball.p1-build-courts:independence:00
+  passage: 'Alder Springs Board of Supervisors, item 8. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Build the pickleball courts at the community center, not at Lincoln Park. I''m all for pickleball, just not at Lincoln.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: pickleball.p1-build-courts:independence:01
+  passage: 'Pinecrest Borough Council, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Build the courts at Lincoln Park, but I''d limit the hours to nine in the evening. Those paddles are loud. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: pickleball.p2-operating-limits:independence:00
+  passage: 'Pinecrest Borough Council, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Build the courts at Lincoln Park, but I''d limit the hours to nine in the evening. Those paddles are loud. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: pickleball.p2-operating-limits:independence:01
+  passage: 'Chair Nakamura: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I don''t want limits on hours or lights. Just let the courts run, and I''d also like the new courts at Lincoln.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: pickleball.p1-build-courts:independence:02
+  passage: 'Chair Nakamura: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I don''t want limits on hours or lights. Just let the courts run, and I''d also like the new courts at Lincoln.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: independence
