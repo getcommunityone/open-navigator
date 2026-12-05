@@ -44,7 +44,12 @@ def _default_db_url() -> str:
         os.getenv("DATABASE_URL")
         or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
+        or "host={h} port={p} dbname=open_navigator user={u} password={pw}".format(
+            h=os.getenv("POSTGRES_HOST", "localhost"),
+            p=os.getenv("POSTGRES_PORT", "5433"),
+            u=os.getenv("POSTGRES_USER", "postgres"),
+            pw=os.getenv("POSTGRES_PASSWORD", ""),
+        )
     )
 
 
