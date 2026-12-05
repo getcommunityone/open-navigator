@@ -31,7 +31,9 @@ Python, not dbt):
 * Everything in between is left UNDECIDED (``is_government``/``is_junk`` NULL) —
   deliberately, because some zero-civic channels are legit municipal ones that
   post non-meeting content (police PR, public works, city events). Better NULL
-  than a wrong purge; an optional ``--llm`` pass adjudicates the middle.
+  than a wrong purge; an optional ``--llm`` pass adjudicates the middle. A Jev
+  answer that is itself in the middle band is stored as a ``jev`` row with both
+  flags NULL (#1641), so a later ``--llm`` run does not pay for it again.
 
 Seeds (``classification_method = 'seed'``) are never downgraded by a weaker
 heuristic verdict, so curated known-junk rows survive re-runs.
@@ -493,6 +495,15 @@ def verdict_from_probability(
     return None
 
 
+def undecided_jev_verdict(p: float) -> Verdict:
+    """The row stored for a Jev answer between the thresholds (#1641).
+
+    Neither government nor junk (both flags NULL), with ``classification_method='jev'`` so ``load_paid_verdicts``
+    finds it and the next ``--llm`` run does not pay to ask again. ``confidence`` holds P(government).
+    """
+    return Verdict(None, None, "jev", round(p, 4), f"jev: undecided, p_gov={p:.3f}")
+
+
 def jev_probability(stats: ChannelStats, client) -> Optional[float]:
     """Ask Jev for P(government) for one channel; None on any error (stays undecided)."""
     from llm.typesafe.client import noul  # type: ignore
@@ -574,11 +585,16 @@ def _adjudicate(
 
     with JevClient() as client:
         for i, c in enumerate(undecided, 1):
+            p = jev_probability(c, client)
             v = verdict_from_probability(
-                jev_probability(c, client),
+                p,
                 gov_threshold=gov_threshold,
                 nongov_threshold=nongov_threshold,
             )
+            if v is None and p is not None:
+                # Jev answered, in the middle band: keep the answer so it is not bought again (#1641).
+                # A failed call (p is None) stores nothing and is asked again next run.
+                v = undecided_jev_verdict(p)
             if v is not None:
                 out[c.channel_id] = v
             if i % 100 == 0:
@@ -697,6 +713,10 @@ def classify(
         )
         for cid, lv in adjudicated.items():
             verdicts[cid] = lv
+            if not lv.decided:
+                # Asked and still undecided (#1641): stays in the undecided count.
+                counts[f"{llm_provider}_undecided"] += 1
+                continue
             counts["undecided"] -= 1
             counts[f"{llm_provider}_gov" if lv.is_government else f"{llm_provider}_junk"] += 1
 
