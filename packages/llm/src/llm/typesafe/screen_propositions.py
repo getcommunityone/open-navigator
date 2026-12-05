@@ -469,6 +469,27 @@ def send_plan(
 # --- CLI -------------------------------------------------------------------------------------------------------------
 
 
+def request_previews(plan: Plan, n: int) -> list[dict[str, Any]]:
+    """The first ``n`` requests exactly as a paid run would send them (--show): the passage after the privacy
+    pre-screen, the propositions asked, and the questions. For checking a dry run by eye; nothing is sent."""
+    out: list[dict[str, Any]] = []
+    for r in plan.requests[: max(n, 0)]:
+        out.append(
+            {
+                "video_id": r.video_id,
+                "episode_no": r.episode.episode_no,
+                "chunk_no": r.chunk_no,
+                "item_name": r.episode.item_name,
+                "start_s": r.episode.start_s,
+                "propositions": [x.slug for x in r.props],
+                "passage_sent": r.state,
+                "questions": r.questions,
+                "est_tokens": r.est_tokens,
+            }
+        )
+    return out
+
+
 def run(args: argparse.Namespace) -> int:
     import psycopg2
 
@@ -491,6 +512,19 @@ def run(args: argparse.Namespace) -> int:
             )  # a dry run writes nothing, no DDL
         plan = build_plan(conn, topics, limit=args.limit)
         print(format_plan(plan, rate))
+        if args.show:
+            previews = request_previews(plan, args.show)
+            if args.show_file:
+                with open(args.show_file, "w", encoding="utf-8") as fh:
+                    json.dump(previews, fh, indent=2, ensure_ascii=False)
+                logger.info("Wrote {} request preview(s) to {}", len(previews), args.show_file)
+            else:
+                for pv in previews:
+                    print(f"\n--- {pv['video_id']} item {pv['episode_no']} ({pv['item_name'] or 'no item name'}), "
+                          f"chunk {pv['chunk_no']}, ~{pv['est_tokens']:,} tokens")
+                    print("Propositions:", ", ".join(pv["propositions"]))
+                    print("Passage sent:\n" + pv["passage_sent"])
+                    print("Questions:\n" + json.dumps(pv["questions"], indent=2, ensure_ascii=False))
         estimate = plan.tokens * (rate or 0.0) / 1_000_000
         if args.dry_run:
             logger.success(
@@ -547,6 +581,10 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="required for a paid run; refused if the estimate is over",
     )
+    p.add_argument(
+        "--show", type=int, default=0, help="print the first N requests in full (passage after the privacy step, questions)"
+    )
+    p.add_argument("--show-file", default="", help="write the --show previews to this JSON file instead of printing")
     p.add_argument("--model", default="", help="Jev model (default: client default)")
     p.add_argument(
         "--database-url", default="", help="default: the analysis pipeline's resolution"

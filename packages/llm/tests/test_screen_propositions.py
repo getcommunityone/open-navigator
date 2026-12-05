@@ -212,3 +212,21 @@ def test_stops_at_first_402_or_429():
 def test_args_defaults():
     ns = sp.build_parser().parse_args(["--topic", "a,b", "--dry-run"])
     assert isinstance(ns, argparse.Namespace) and ns.dry_run and ns.max_usd is None
+
+
+def test_preview_shows_exactly_what_a_request_would_send():
+    """--show: the passage after the privacy pre-screen, the propositions and the questions, nothing else."""
+    plan = plan_for(DB())
+    previews = sp.request_previews(plan, 2)
+    assert 1 <= len(previews) <= 2
+    p = previews[0]
+    assert set(p) >= {"video_id", "episode_no", "chunk_no", "item_name", "propositions", "passage_sent", "questions", "est_tokens"}
+    assert p["passage_sent"] == plan.requests[0].state
+    assert "14 Elm Street" not in p["passage_sent"]
+    assert p["propositions"] == [x.slug for x in plan.requests[0].props]
+    assert p["questions"] == plan.requests[0].questions
+
+
+def test_show_flag_parses():
+    ns = sp.build_parser().parse_args(["--topic", "a", "--dry-run", "--show", "3", "--show-file", "x.json"])
+    assert ns.show == 3 and ns.show_file == "x.json"
