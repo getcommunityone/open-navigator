@@ -246,6 +246,8 @@ export interface RenderCard {
   excerpt?: React.ReactNode
   /** What the excerpt matched, shown as a "Mentions …" caption above it. */
   excerptLabel?: string
+  /** AI headline block (#1846): label, summary, decisions. Rendered after the excerpt, never instead of it. */
+  headline?: React.ReactNode
   /** Small status pill next to the lens pill (e.g. "Not yet analyzed"). */
   badge?: string
   /** Parsed speakers/voices who testified on this decision. When non-empty, the
@@ -426,6 +428,7 @@ export function StoryCard({ card: c, lens, saved, onToggleSave, onOpen }: StoryC
             {c.excerpt}
           </p>
         )}
+        {c.headline && <div className="mb-3">{c.headline}</div>}
 
         <div className="mb-3 flex flex-wrap gap-2">
           {c.stats.map((s) => {

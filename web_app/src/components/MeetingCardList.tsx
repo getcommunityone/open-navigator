@@ -8,6 +8,7 @@ import {
   MapPinIcon,
 } from '@heroicons/react/24/outline'
 import { fetchMeetings, type MeetingSort, type MeetingCard } from '../api/meetings'
+import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import DecisionCardList from './DecisionCardList'
 import MeetingThumbnail from './MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
@@ -61,6 +62,8 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
   const [open, setOpen] = useState(false)
   const canDrill = meeting.has_decisions && meeting.decision_count > 0
   const date = fmtDate(meeting.date)
+  // An analyzed meeting keeps its own title; the AI headline only fills a gap (#1846).
+  const headline = pickHeadline(meeting.analyzed, meeting)
 
   return (
     <div className="rounded-lg border border-gray-200 bg-white shadow-sm transition hover:border-indigo-200">
@@ -96,7 +99,7 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-gray-900">{meeting.title || 'Untitled meeting'}</h3>
+          <h3 className="font-semibold text-gray-900">{headline?.title || meeting.title || 'Untitled meeting'}</h3>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
             {placeLabel(meeting) && (
               <span className="inline-flex items-center gap-1">
@@ -106,6 +109,7 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
             )}
             {date && <span>{date}</span>}
           </div>
+          <HeadlineSummary hasAnalysis={meeting.analyzed} headline={meeting} />
           {/* Real counts — 0 is honest, not hidden. */}
           <div className="mt-2 flex flex-wrap gap-2">
             <span

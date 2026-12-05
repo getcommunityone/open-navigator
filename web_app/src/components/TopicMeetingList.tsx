@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { fetchTopicMeetings, type TopicMeeting, type TopicMeetingList as TopicMeetingListData } from '../api/topics'
 import { StoryCard, TRANSCRIPT_LENS, type Lens, type RenderCard } from './StoryLenses'
+import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 
@@ -37,7 +38,7 @@ interface TopicMeetingListProps {
   placeLabel?: string
 }
 
-function toCard(m: TopicMeeting): RenderCard {
+export function toCard(m: TopicMeeting): RenderCard {
   let when = ''
   if (m.date) {
     const d = new Date(`${m.date}T00:00:00`)
@@ -69,8 +70,13 @@ function toCard(m: TopicMeeting): RenderCard {
       })
     }
   }
+  // A topic meeting carries no analysis summary, only a recording title, so an AI
+  // headline (when present) supplies the line and summary. The matched passage
+  // (excerpt) stays: the headline is extra context, never a replacement (#1846).
+  const hl = pickHeadline(false, m)
   return {
-    h: m.title || 'Meeting recording',
+    h: hl?.title || m.title || 'Meeting recording',
+    headline: hl ? <HeadlineSummary hasAnalysis={false} headline={m} /> : undefined,
     stats,
     juris: place,
     when,
