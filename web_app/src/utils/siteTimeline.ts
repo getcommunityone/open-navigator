@@ -420,3 +420,59 @@ export function sourceLinkText(url: string | null | undefined, noLink: ReadonlyS
   const host = sourceHost(url)
   return host && !noLink.has(host) ? `Open on ${host} ↗` : null
 }
+
+/** A mapped site's place on the map, for the arrow keys (#1726). */
+export interface KeyPoint {
+  id: string
+  x: number
+  y: number
+}
+
+/**
+ * The site the arrow keys move to on the national map (#1726): the nearest one in that direction (a cone-weighted
+ * distance, so a site straight ahead beats one off to the side). Home and End go to the westmost and eastmost. With no
+ * current site, any of these keys starts at the westmost. An arrow with no site that way stays where it is; a key that
+ * isn't a move returns null. Screen y grows downward, so Up is toward smaller y.
+ */
+export function nextSiteInDirection(points: readonly KeyPoint[], currentId: string | null, key: string): string | null {
+  if (!points.length) return null
+  const west = [...points].sort((a, b) => a.x - b.x || a.y - b.y || a.id.localeCompare(b.id))
+  const dirs: Record<string, [number, number]> = { ArrowRight: [1, 0], ArrowLeft: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
+  if (key === 'Home') return west[0]!.id
+  if (key === 'End') return west[west.length - 1]!.id
+  const dir = dirs[key]
+  if (!dir) return null
+  const cur = currentId == null ? null : points.find((p) => p.id === currentId)
+  if (!cur) return west[0]!.id
+  let best: { id: string; cost: number } | null = null
+  for (const p of points) {
+    if (p.id === cur.id) continue
+    const dx = p.x - cur.x
+    const dy = p.y - cur.y
+    const along = dx * dir[0] + dy * dir[1]
+    if (along <= 0) continue
+    const across = Math.abs(dx * dir[1] - dy * dir[0])
+    const cost = along + 2 * across
+    if (!best || cost < best.cost || (cost === best.cost && p.id < best.id)) best = { id: p.id, cost }
+  }
+  return best ? best.id : cur.id
+}
+
+/**
+ * The attributes the map's svg carries (#1726). A state or city story keeps its dots in the tab order. Nationally the map
+ * is one tab stop with the current site named by aria-activedescendant, and the dots are reached by the arrow keys.
+ */
+export function siteMapAttrs(national: boolean, activeDomId: string | null, hintId: string) {
+  return national
+    ? ({
+        tabIndex: 0,
+        role: 'group' as const,
+        'aria-roledescription': 'map',
+        'aria-describedby': hintId,
+        'aria-activedescendant': activeDomId ?? undefined,
+      })
+    : ({ role: 'img' as const })
+}
+
+/** The id a site's dot carries, for aria-activedescendant. */
+export const siteDomId = (id: string) => `dc-site-${id}`

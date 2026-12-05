@@ -570,8 +570,12 @@ FK `data_center_site_id`).
   fifth of the map away. One site opens its record. Several open a list, "N sites here", nearest first, with each site's name
   and status; the reader picks one, and the map never opens the top dot for them. A tap with no site in reach closes an
   open record. In a state or city story the keyboard reaches each dot in turn, as before, and Enter opens that dot's own
-  record; in the national story the dots are not in the tab order
-  ([#1726](https://github.com/getcommunityone/open-navigator/issues/1726)). A screen reader's click on a dot opens that dot.
+  record. In the national story the dots are not in the tab order: the map is one tab stop, the arrow keys move to the
+  nearest site in that direction (Home and End go to the westmost and eastmost), Enter or Space opens the site's record,
+  and Escape closes the record, then leaves the site. The current site gets a focus ring and a screen reader hears its name
+  and status (`aria-activedescendant` and a polite live region). Closing a record returns focus to the map. A screen reader's
+  click on a dot opens that dot. *Changed 5 Dec 2026
+  ([#1726](https://github.com/getcommunityone/open-navigator/issues/1726)): the national keyboard path above.*
   - *Where it shows.* On a desktop the record (or the list) sits inside the map's box, in the corner farthest from the
     tapped point, so nothing shifts and it is in view with the map. On a phone the map is too small to hold it, so it
     covers the whole figure, map and year controls, at reading size, with rows 44 px tall; a long list scrolls inside it.
