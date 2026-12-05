@@ -5,7 +5,7 @@ title: "fix(youtube): move 10 county channels and 181 county-titled videos off s
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: d51575e5c2f0e172a3bf73f70746ec355128ac1a
+head_sha: d78d6605968f252a5aa92d8673df435ed01219b3
 verdict: approve
 ---
 
@@ -19,10 +19,11 @@ Automated review (#648) for PR #1853 on `fix/526-county-channels`. Heuristic rub
 ## Scope of Change
 
 - `dbt_project/seeds/youtube_channel_attribution_override.csv`
+- `pull_requests/pr-1853-review.md`
 
 ## CI Status
 
-See the PR checks on `d51575e5c2f0`.
+See the PR checks on `d78d6605968f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
