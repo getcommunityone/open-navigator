@@ -46,7 +46,6 @@ from loguru import logger
 from llm.prompt_version import prompt_file_sha256, prompt_version_label
 
 _REPO_ROOT = Path(__file__).resolve().parents[5]
-LOCAL_DATABASE_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
 DB_TRANSCRIPT_PREFIX = "database:"
 
 DATA_CENTER_SQL = """
@@ -69,8 +68,14 @@ VIDEO_GEO_SQL = """
 
 # ------------------------------------------------------------------------------------------------- plain helpers
 def resolve_database_url(explicit: str | None = None) -> str:
-    """``explicit``, else ``OPEN_NAVIGATOR_DATABASE_URL``, else the local warehouse. Never a Neon variable."""
-    return (explicit or os.environ.get("OPEN_NAVIGATOR_DATABASE_URL") or LOCAL_DATABASE_URL).strip()
+    """``explicit``, else ``OPEN_NAVIGATOR_DATABASE_URL``. Never a Neon variable."""
+    url = (explicit or os.environ.get("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: pass --database-url or set OPEN_NAVIGATOR_DATABASE_URL "
+            "(Neon variables are never read)."
+        )
+    return url
 
 
 def database_label(url: str) -> str:

@@ -36,11 +36,14 @@ from dotenv import load_dotenv
 
 load_dotenv(".env")
 url = (
-    os.environ.get("DATABASE_URL")
+    os.environ.get("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.environ.get("DATABASE_URL")
     or os.getenv("NEON_DATABASE_URL_DEV")
     or os.getenv("NEON_DATABASE_URL")
-    or "postgresql://postgres:password@localhost:5433/open_navigator"
+    or ""
 )
+if not url:
+    raise SystemExit("ERROR: Set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV.")
 with psycopg2.connect(url) as conn, conn.cursor() as cur:
     cur.execute(
         """

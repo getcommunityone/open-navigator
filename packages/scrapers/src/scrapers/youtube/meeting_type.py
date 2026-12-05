@@ -68,12 +68,15 @@ def meeting_type_from_title(title: str | None) -> str:
 
 
 def local_warehouse_url() -> str:
-    """``NEON_DATABASE_URL_DEV``, else the local warehouse. Never ``NEON_DATABASE_URL`` (production)."""
-    dev = (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-    if dev:
-        return dev
-    password = os.getenv("POSTGRES_PASSWORD", "password")
-    return f"postgresql://postgres:{password}@localhost:5433/open_navigator"
+    """``OPEN_NAVIGATOR_DATABASE_URL`` or ``NEON_DATABASE_URL_DEV``. Never ``NEON_DATABASE_URL`` (production)."""
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        dev = (os.getenv(var) or "").strip()
+        if dev:
+            return dev
+    raise RuntimeError(
+        "No dev database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV "
+        "(NEON_DATABASE_URL is never read)."
+    )
 
 
 def plan_retype(rows: list[tuple[str, str | None, str | None]]) -> list[tuple[str, str, str]]:

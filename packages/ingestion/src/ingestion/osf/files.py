@@ -24,8 +24,7 @@ Usage:
     python scripts/datasources/osf/files_pipeline.py --truncate --limit 100
 
 Configuration:
-    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db
-    (replaces hardcoded postgresql://postgres:password@localhost:5433).
+    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db.
 """
 from __future__ import annotations
 

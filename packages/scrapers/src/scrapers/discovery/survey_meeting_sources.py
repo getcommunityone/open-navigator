@@ -243,11 +243,14 @@ class Warehouse(Protocol):
 
 def warehouse_dsn() -> str:
     """Local warehouse DSN (``SURVEY_DATABASE_URL`` overrides). Never a Neon URL by default."""
-    explicit = (os.getenv("SURVEY_DATABASE_URL") or "").strip()
-    if explicit:
-        return explicit
-    pwd = os.getenv("POSTGRES_PASSWORD") or "password"
-    return f"postgresql://postgres:{pwd}@localhost:5433/open_navigator"
+    for var in ("SURVEY_DATABASE_URL", "OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        explicit = (os.getenv(var) or "").strip()
+        if explicit:
+            return explicit
+    raise RuntimeError(
+        "No database URL configured: set SURVEY_DATABASE_URL, "
+        "OPEN_NAVIGATOR_DATABASE_URL, or NEON_DATABASE_URL_DEV."
+    )
 
 
 _JURISDICTION_COLS = "jurisdiction_id, geoid, name, jurisdiction_type, state_code, state, lsad"

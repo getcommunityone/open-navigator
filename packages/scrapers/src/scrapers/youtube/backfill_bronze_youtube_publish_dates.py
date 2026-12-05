@@ -56,19 +56,24 @@ from scrapers.youtube.vpn_guard import exit_if_vpn_off, require_vpn
 
 load_dotenv()
 
-_LOCAL_DEV = "postgresql://postgres:password@localhost:5433/open_navigator"
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _DEFAULT_COOKIES_FILE = _PROJECT_ROOT / "youtube_cookies.txt"
 
 
 def _database_url() -> str:
-    return (
+    url = (
         os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
         or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
         or os.getenv("DATABASE_URL")
-        or _LOCAL_DEV
-    )
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, or DATABASE_URL."
+        )
+    return url
 
 
 def _ejs_opts() -> Dict[str, Any]:

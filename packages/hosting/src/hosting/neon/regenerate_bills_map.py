@@ -24,7 +24,9 @@ def _resolve_openstates_db_url() -> str:
     url = os.getenv("OPENSTATES_DATABASE_URL", "").strip()
     if url:
         return _normalize_pg_url(url)
-    return "postgresql://postgres:password@localhost:5433/openstates"
+    raise RuntimeError(
+        "OPENSTATES_DATABASE_URL is not set; configure it in the environment or pass openstates_db_url."
+    )
 
 
 # Local warehouse / dev targets, in priority order. ``NEON_DATABASE_URL`` is the
@@ -36,14 +38,13 @@ _DEV_NAVIGATOR_ENV_VARS = (
     "DATABASE_URL",
 )
 _PROD_NAVIGATOR_ENV_VAR = "NEON_DATABASE_URL"
-_LOCAL_NAVIGATOR_DB_URL = "postgresql://postgres:password@localhost:5433/open_navigator"
 
 
 def _resolve_open_navigator_db_url(target: str = "dev") -> str:
     """Resolve the open_navigator DSN to write to.
 
-    ``target="dev"`` (the default) only ever resolves to the local warehouse or a
-    dev database; it never falls back to production. ``target="prod"`` reads
+    ``target="dev"`` (the default) only ever resolves to an explicit dev/local
+    database URL; it never falls back to production. ``target="prod"`` reads
     ``NEON_DATABASE_URL`` and fails if it is unset.
     """
     if target == "prod":
@@ -58,7 +59,10 @@ def _resolve_open_navigator_db_url(target: str = "dev") -> str:
         # DATABASE_URL may point at the legacy SQLite user DB; only accept Postgres.
         if val and val.startswith(("postgres://", "postgresql://")):
             return _normalize_pg_url(val)
-    return _LOCAL_NAVIGATOR_DB_URL
+    raise RuntimeError(
+        "No dev database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+        "NEON_DATABASE_URL_DEV, or a Postgres DATABASE_URL."
+    )
 
 
 def _dsn_host(dsn: str) -> str:

@@ -61,7 +61,25 @@ from scrapers.youtube.transcript_api_client import (
 load_dotenv()
 
 # Database connection
-DATABASE_URL = os.getenv('NEON_DATABASE_URL_DEV', 'postgresql://postgres:password@localhost:5433/open_navigator')
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
+
+
+def _resolve_database_url() -> str:
+    url = (
+        DATABASE_URL
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 YOUTUBE_API_KEY = os.getenv('YOUTUBE_API_KEY')
 
 
@@ -750,7 +768,7 @@ def main():
     # Run backfill
     cohort = (args.cohort or '').strip() or None
     backfill_transcripts(
-        database_url=DATABASE_URL,
+        database_url=_resolve_database_url(),
         youtube_api_key=YOUTUBE_API_KEY,
         states=states,
         limit=args.limit,

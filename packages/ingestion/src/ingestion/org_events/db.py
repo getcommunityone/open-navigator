@@ -38,10 +38,17 @@ alter table {EVENT_TABLE} add column if not exists start_time text;
 
 
 def dsn(explicit: str | None = None) -> str:
-    """``--dsn``, else the local warehouse (localhost:5433). A Neon URL is refused: loads target dev only."""
-    url = (explicit or "").strip() or (
-        f"postgresql://postgres:{os.environ.get('POSTGRES_PASSWORD') or 'password'}@localhost:5433/open_navigator"
+    """``--dsn``, else ``OPEN_NAVIGATOR_DATABASE_URL`` / ``NEON_DATABASE_URL_DEV``. A Neon URL is refused: loads target dev only."""
+    url = (
+        (explicit or "").strip()
+        or (os.environ.get("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
+        or (os.environ.get("NEON_DATABASE_URL_DEV") or "").strip()
     )
+    if not url:
+        raise RuntimeError(
+            "No local database URL configured: pass --dsn or set "
+            "OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
     if "neon.tech" in url:
         raise SystemExit("Refusing to write organization events to Neon; use the local warehouse.")
     return url

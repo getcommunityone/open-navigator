@@ -29,10 +29,7 @@ drive.mount('/content/drive')
 # ================================================================================
 import os
 
-# Set your database URL (or use Colab secrets)
-os.environ['NEON_DATABASE_URL_DEV'] = 'postgresql://user:pass@host:5432/open_navigator'
-
-# Or use Colab secrets:
+# Set your database URL from Colab secrets (never hardcode credentials):
 # from google.colab import userdata
 # os.environ['NEON_DATABASE_URL_DEV'] = userdata.get('DATABASE_URL')
 

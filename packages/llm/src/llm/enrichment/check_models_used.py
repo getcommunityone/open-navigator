@@ -18,7 +18,25 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.getenv('NEON_DATABASE_URL_DEV', 'postgresql://postgres:password@localhost:5433/open_navigator')
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
+
+
+def _resolve_database_url() -> str:
+    url = (
+        DATABASE_URL
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 
 def check_models_used():
@@ -37,7 +55,7 @@ def check_models_used():
     ORDER BY total_analyses DESC
     """
     
-    with psycopg2.connect(DATABASE_URL) as conn:
+    with psycopg2.connect(_resolve_database_url()) as conn:
         with conn.cursor() as cur:
             cur.execute(query)
             results = cur.fetchall()
@@ -72,7 +90,7 @@ def check_models_used():
     ORDER BY count DESC
     """
     
-    with psycopg2.connect(DATABASE_URL) as conn:
+    with psycopg2.connect(_resolve_database_url()) as conn:
         with conn.cursor() as cur:
             cur.execute(today_query)
             today_results = cur.fetchall()

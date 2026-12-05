@@ -85,8 +85,9 @@ def test_default_is_local_and_explicit_env_name_may_point_elsewhere():
         pg.resolve_target_url(env, "MISSING")
 
 
-def test_unset_default_falls_back_to_local_warehouse():
-    assert pg.is_local_url(pg.resolve_target_url({}, None))
+def test_unset_default_exits_with_clear_error():
+    with pytest.raises(SystemExit, match="NEON_DATABASE_URL_DEV"):
+        pg.resolve_target_url({}, None)
 
 
 def test_a_url_with_a_host_parameter_is_not_local():

@@ -193,9 +193,10 @@ def test_resolve_target_dsn_none_when_unset(monkeypatch):
     assert ob.resolve_target_dsn() is None
 
 
-def test_resolve_source_dsn_default(monkeypatch):
+def test_resolve_source_dsn_requires_env(monkeypatch):
     monkeypatch.delenv("OPENSTATES_DATABASE_URL", raising=False)
-    assert ob.resolve_source_dsn() == ob._DEFAULT_SOURCE_DSN
+    with pytest.raises(RuntimeError, match="OPENSTATES_DATABASE_URL"):
+        ob.resolve_source_dsn()
 
 
 # ---------------------------------------------------------------------------

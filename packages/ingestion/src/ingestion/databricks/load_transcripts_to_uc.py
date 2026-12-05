@@ -64,9 +64,22 @@ for _k in ("DATABRICKS_HOST", "DATABRICKS_TOKEN", "DATABRICKS_WAREHOUSE_ID"):
 if not os.environ.get("DATABRICKS_HOST"):
     os.environ.pop("DATABRICKS_TOKEN", None)
 
-LOCAL_DB_URL = os.getenv(
-    "LOCAL_DATABASE_URL",
-    "postgresql://postgres:password@localhost:5433/open_navigator",
+def _resolve_local_db_url() -> str:
+    for var in ("LOCAL_DATABASE_URL", "OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        val = (os.getenv(var) or "").strip()
+        if val:
+            return val
+    raise RuntimeError(
+        "No local database URL configured: set LOCAL_DATABASE_URL, "
+        "OPEN_NAVIGATOR_DATABASE_URL, or NEON_DATABASE_URL_DEV."
+    )
+
+
+LOCAL_DB_URL = (
+    os.getenv("LOCAL_DATABASE_URL")
+    or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
 )
 DEFAULT_PROFILE = os.getenv("DATABRICKS_CONFIG_PROFILE", "opennav-prod")
 DEFAULT_WAREHOUSE = os.getenv("DATABRICKS_WAREHOUSE_ID", "89382a58d0c1c6aa")
@@ -142,7 +155,7 @@ def main(argv: List[str] | None = None) -> int:
     launch_scope = not args.no_launch_scope
 
     logger.info("📡 Reading unanalyzed transcripts from local gold...")
-    conn = psycopg2.connect(LOCAL_DB_URL)
+    conn = psycopg2.connect(LOCAL_DB_URL or _resolve_local_db_url())
     df = pd.read_sql(_select_sql(launch_scope, args.limit), conn)
     conn.close()
     logger.info("   {} transcripts ({} scope)", f"{len(df):,}",

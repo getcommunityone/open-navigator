@@ -205,9 +205,11 @@ def test_apply_is_local_only() -> None:
 
 def test_local_url_ignores_a_cloud_open_navigator_url(monkeypatch) -> None:
     monkeypatch.delenv("OPEN_NAVIGATOR_LOCAL_DATABASE_URL", raising=False)
+    monkeypatch.delenv("NEON_DATABASE_URL_DEV", raising=False)
     monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://u:p@ep-x.neon.tech/db")
-    monkeypatch.setenv("POSTGRES_PASSWORD", "pw")
-    monkeypatch.setenv("POSTGRES_PORT", "5433")
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_LOCAL_DATABASE_URL"):
+        local_database_url()
+    monkeypatch.setenv("OPEN_NAVIGATOR_LOCAL_DATABASE_URL", "postgresql://u:pw@localhost:5433/open_navigator")
     url = local_database_url()
     assert is_local_database(url)
     assert "pw" not in redact_url(url)

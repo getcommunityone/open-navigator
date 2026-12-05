@@ -638,7 +638,18 @@ _MEETING_ID_RE = re.compile(r"^(?P<jid>.+)_(?P<date>\d{4}-\d{2}-\d{2})$")
 
 def _local_dsn() -> str:
     import os
-    return os.getenv("LOCAL_DATABASE_URL", "postgresql://postgres:password@localhost:5433/open_navigator")
+    url = (
+        os.getenv("LOCAL_DATABASE_URL")
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No local database URL configured: set LOCAL_DATABASE_URL, "
+            "OPEN_NAVIGATOR_DATABASE_URL, or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 
 def load_to_warehouse(jurisdiction: Optional[str] = None) -> int:

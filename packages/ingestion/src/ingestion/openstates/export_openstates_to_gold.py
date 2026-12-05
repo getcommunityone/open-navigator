@@ -16,6 +16,7 @@ Usage:
     python scripts/export_openstates_to_gold.py
 """
 
+import os
 import psycopg2
 import pandas as pd
 import json
@@ -28,7 +29,14 @@ from typing import List, Dict, Any
 DEV_STATES = ['WA', 'MA', 'AL', 'GA', 'WI', 'IN']
 
 # Database connection
-DB_URL = "postgresql://postgres:password@localhost:5433/openstates"
+DB_URL = (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+
+
+def _resolve_db_url() -> str:
+    url = DB_URL or (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+    if not url:
+        raise RuntimeError("OPENSTATES_DATABASE_URL is not set.")
+    return url
 
 # Output directory
 GOLD_DIR = Path("data/gold")
@@ -470,7 +478,7 @@ def main():
     
     # Connect to database
     logger.info("Connecting to PostgreSQL...")
-    conn = psycopg2.connect(DB_URL)
+    conn = psycopg2.connect(_resolve_db_url())
     
     try:
         # Export each state separately
