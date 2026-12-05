@@ -4208,6 +4208,28 @@ export interface components {
             quarter: string;
         };
         /** RecordedCoverageResponse */
+        RecordedGovernment: {
+            /**
+             * Jurisdiction Id
+             * @description The government's id; its meetings page is /jurisdiction/{jurisdiction_id}/meetings.
+             */
+            jurisdiction_id: string;
+            /**
+             * Last Meeting Year
+             * @description Latest year with a recorded meeting, as a 4-digit string.
+             */
+            last_meeting_year?: string | null;
+            /**
+             * Meetings
+             * @description Recorded meetings of this government in scope, all years.
+             */
+            meetings: number;
+            /**
+             * Name
+             * @description The government's name as in recorded_meeting_year.
+             */
+            name: string;
+        };
         RecordedCoverageResponse: {
             /**
              * Available
@@ -4219,6 +4241,11 @@ export interface components {
              * @description Local governments with at least one recorded meeting in scope.
              */
             governments?: number | null;
+            /**
+             * Governments Top
+             * @description The governments behind `governments`, top 10 by recorded meetings (one row per government, #1916). Null when unavailable; `governments` stays the full count.
+             */
+            governments_top?: components["schemas"]["RecordedGovernment"][] | null;
             /**
              * Includes Dc
              * @description True when 'DC' is one of the distinct state codes counted in `states`, so a page can say 'N-1 states and DC'. Null when unavailable. Territories (PR, GU, VI, ...) are not separated out: none had recorded meetings when this was added (#1705).

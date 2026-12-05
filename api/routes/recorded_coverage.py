@@ -27,6 +27,16 @@ router = APIRouter(prefix="/coverage", tags=["coverage"])
 tracer = trace.get_tracer(__name__)
 
 
+GOVERNMENTS_TOP = 10
+
+
+class RecordedGovernment(BaseModel):
+    jurisdiction_id: str = Field(..., description="The government's id; its meetings page is /jurisdiction/{jurisdiction_id}/meetings.")
+    name: str = Field(..., description="The government's name as in recorded_meeting_year.")
+    meetings: int = Field(..., description="Recorded meetings of this government in scope, all years.")
+    last_meeting_year: str | None = Field(None, description="Latest year with a recorded meeting, as a 4-digit string.")
+
+
 class RecordedCoverageResponse(BaseModel):
     scope: JobClaimScope
     available: bool = Field(..., description="False when recorded_meeting_year can't be read: every count is null.")
@@ -36,6 +46,11 @@ class RecordedCoverageResponse(BaseModel):
         None,
         description="Distinct state codes those governments are in. This counts the District of Columbia as one when it "
         "is present (see includes_dc), so 51 means 50 states and DC.",
+    )
+    governments_top: list[RecordedGovernment] | None = Field(
+        None,
+        description="The governments behind `governments`, top 10 by recorded meetings (one row per government, #1916). "
+        "Null when unavailable; `governments` stays the full count.",
     )
     includes_dc: bool | None = Field(
         None,
@@ -64,6 +79,19 @@ def build_coverage_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
     return sql, params
 
 
+def build_top_governments_sql(scope: JobClaimScope) -> tuple[str, list[Any]]:
+    """The governments in scope, most recorded meetings first (the same scope filter as the counts)."""
+    sql, params = build_coverage_sql(scope)
+    where = sql.split(" WHERE ", 1)[1]
+    sql_top = (
+        "SELECT jurisdiction_id, max(jurisdiction_name) AS name, sum(recorded_meetings)::int AS meetings, "
+        "max(meeting_year)::text AS last_meeting_year FROM recorded_meeting_year "
+        f"WHERE jurisdiction_id IS NOT NULL AND {where} GROUP BY jurisdiction_id "
+        f"ORDER BY meetings DESC, name LIMIT {GOVERNMENTS_TOP}"
+    )
+    return sql_top, params
+
+
 @router.get("/recorded-meetings", response_model=RecordedCoverageResponse)
 async def recorded_meetings_coverage(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
@@ -89,6 +117,8 @@ async def recorded_meetings_coverage(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 row = await conn.fetchrow(sql, *params)
+                top_sql, top_params = build_top_governments_sql(scope)
+                top_rows = await conn.fetch(top_sql, *top_params)
         except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
             span.set_attribute("coverage.relation_missing", True)
             logger.warning("coverage: 'recorded_meeting_year' isn't here yet ({}); unavailable", e)
@@ -104,6 +134,7 @@ async def recorded_meetings_coverage(
             meetings=row["meetings"] if row else None,
             states=row["states"] if row else None,
             includes_dc=bool(row["includes_dc"]) if row else None,
+            governments_top=[RecordedGovernment(**dict(r)) for r in top_rows if r["name"]] if row else None,
         )
 
 
