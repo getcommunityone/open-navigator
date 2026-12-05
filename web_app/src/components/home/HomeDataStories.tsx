@@ -310,7 +310,11 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           </div>
 
           <div className="home-story-map">
-            {scope.stateCode && (statePlaces.isPending || (byPlace && byPlace.length > 0)) ? (
+            {/* A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
+                that note would be false when the places exist and the request only timed out. */}
+            {scope.stateCode && statePlaces.isError ? (
+              <MapSkeleton aspect={stateAspect} label={`Loading the map of ${label}`} error onRetry={() => void statePlaces.refetch()} />
+            ) : scope.stateCode && (statePlaces.isPending || (byPlace && byPlace.length > 0)) ? (
               byPlace && byPlace.length > 0 ? (
                 <StoryCountyMap
                   stateCode={scope.stateCode}
