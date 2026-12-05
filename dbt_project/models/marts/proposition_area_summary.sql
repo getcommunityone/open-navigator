@@ -18,7 +18,7 @@
     adds to no denominator either. proposition_place_summary does not do this yet (#1983 follow-up).
 
     publishable = meets_floor AND validation_passed. meets_floor is live (at least 5 meetings with enough evidence IN
-    THE AREA, 3.7). validation_passed is false for every row, as in proposition_place_summary, until the known-answer
+    THE AREA, 3.7). validation_passed comes from stg_jev__proposition_validation (#1985), as in proposition_place_summary: false until the known-answer
     harness (#1792, #1793, #1986) produces the pass-bar results. No threshold is invented here.
 
     Every reading is an AI reading of the transcript, never tied to a person (AGENTS.md, Privacy).
@@ -160,13 +160,16 @@ flagged as (
         c.turn_balance_meetings::integer                                     as turn_balance_meetings,
         coalesce(lj.label_counts, '{}'::jsonb)::jsonb                        as label_counts,
         (c.meetings_enough_evidence >= 5)::boolean                           as meets_floor,
-        false::boolean                                                       as validation_passed
+        coalesce(v.validation_passed, false)::boolean                        as validation_passed
     from counts as c
     join area_names as n on n.area_level = c.area_level and n.area_id = c.area_id
     left join tagged as t on t.area_level = c.area_level and t.area_id = c.area_id and t.topic_id = c.topic_id
     left join label_json as lj
         on lj.area_level = c.area_level and lj.area_id = c.area_id
        and lj.proposition_slug = c.proposition_slug and lj.axis = c.axis
+    -- The #1792 harness result for this proposition and axis on its current wording (#1985), as proposition_place_summary.
+    left join {{ ref('stg_jev__proposition_validation') }} as v
+        on v.proposition_slug = c.proposition_slug and v.axis = c.axis
 )
 
 select
