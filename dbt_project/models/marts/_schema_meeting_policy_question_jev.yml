@@ -9,6 +9,8 @@ models:
       is the verbatim passage (matched words in <mark>) that put the meeting in the cohort.
     config:
       materialized: table
+      post_hook:
+        - "{{ guard_no_shrink() }}"
       on_schema_change: fail
       contract:
         enforced: true
