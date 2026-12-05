@@ -575,7 +575,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   passages={mapPassages}
                   labelledBy="story-h-overview"
                   onPickState={(code) => applyPlace(code, null)}
-                  onDrill={(c) => {
+                  // #1978 (owner: "like data explorer"): a county click lists the county's meetings on the topic, as on the
+                  // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
+                  onTown={(c) => {
                     const p = new URLSearchParams({ state: stateCode, screen: 'overview' })
                     if (c) p.set('city', c)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
