@@ -21,6 +21,8 @@ import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
 import { layoutHoverBadge } from '../../utils/mapHoverBadge'
+import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
+import { useStateCoverage } from '../../hooks/useStateCoverage'
 import { BOX_COLORS, MEETINGS_NO_STANCE_LABEL, MEETING_GREYS, featPath, stanceMapKey, stanceLine, type StateStance } from '../home/StoryStatesMap'
 import { cardCountsLine, stateCountsLine } from '../home/stateCountsLine'
 import { dotSides, speakersOf, type Stance } from '../../utils/boxSplit'
@@ -162,6 +164,15 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     return out
   }, [grid, banded, stanceBy])
   const codeOf = (fips: string) => STATE_FIPS_TO_CODE[fips] ?? null
+  // #1693: recorded meetings for the states with no meeting on the topic, to tell a quiet state from one we don't record.
+  const quietCodes = useMemo(() => {
+    if (!grid || byState == null) return []
+    return [...new Set(grid.feats.map((f) => STATE_FIPS_TO_CODE[f.id]).filter((c): c is string => !!c && (counts.get(c)?.meetings ?? 0) <= 0))]
+  }, [grid, byState, counts])
+  const recorded = useStateCoverage(quietCodes, quietCodes.length > 0)
+  const caseOf = (code: string | null) => (code ? coverageCase(counts.get(code)?.meetings ?? 0, recorded.get(code)) : 'unknown')
+  const anyQuiet = quietCodes.some((c) => caseOf(c) === 'quiet')
+  const anyNone = quietCodes.some((c) => caseOf(c) === 'none')
   const stateNameOf = (code: string) => byState?.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
   const nameOf = (fips: string) => grid?.feats.find((f) => f.id === fips)?.name ?? fips
   const countsOf = (fips: string) => {
@@ -170,7 +181,10 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
     const sideLine = code ? stanceLine(stanceBy.get(code)) : null
     return { name: nameOf(fips), meetings: n, subject: 'a data center', sides: sideLine }
   }
-  const readout = (fips: string) => stateCountsLine(countsOf(fips))
+  const readout = (fips: string) => {
+    const code = codeOf(fips)
+    return coverageCaseLine(nameOf(fips), caseOf(code), code ? recorded.get(code) : undefined, 'a data center') ?? stateCountsLine(countsOf(fips))
+  }
   const pick = (fips: string) => {
     const code = codeOf(fips)
     if (!code) return
@@ -267,7 +281,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
         ? { key: 'ramp', label: banded ? MEETINGS_NO_STANCE_LABEL : `${fmt(min)} to ${fmt(max)} meetings (darker = more meetings)`, color: ramp[ramp.length - 1] ?? colorFor(max), shape: 'ramp', ramp }
         : { key: 'ramp', label: `${fmt(max)} ${max === 1 ? 'meeting' : 'meetings'}`, color: colorFor(max) }
       : { key: 'ramp', label: 'Meetings (darker = more meetings)', color: ramp[ramp.length - 1] ?? HOUSE_THEME.neutral, shape: 'ramp', ramp },
-    stanceMapKey.empty(),
+    ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
 
   const cardEl =
@@ -388,6 +402,7 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
               y={d.y - s / 2}
               size={s}
               fill={sides?.[i] ? BOX_COLORS[sides[i]!] : colorFor(n)}
+              hollow={!n && caseOf(code) === 'none'}
               opacity={(hover && hover !== d.id) || (!hover && !mine) ? 0.3 : 1}
               active={hover === d.id}
               pointer={Boolean(code)}

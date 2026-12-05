@@ -33,6 +33,9 @@ export const RING_LABEL = 'Circle: a city or town with meetings'
 /** The square drawn on a school district that has meetings (#1707). */
 export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
 
+/** #1693: the county map can't yet tell a county we record from one we don't, so its empty color says so, not "calm". */
+export const COVERAGE_NOTE =
+  'A county with no color may be one where this never came up, or one we have no recordings from. We can’t yet tell them apart by county.'
 /** Under the key, where a county is colored by its public comments. */
 export const COMMENT_NOTE =
   'How to read the colors: each public comment is sorted by its words, such as “support” or “oppose”. A comment can be about a project, a limit on data centers or another proposal, so a color shows the comment’s tone, not a count of who is for or against data centers.'

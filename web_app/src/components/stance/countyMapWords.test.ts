@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { COMMENT_KEY, COMMENT_NOTE, OFFICIALS_ONLY_LABEL, READING_NOTE, RING_LABEL, commentsLine, officialsLine, placeWords } from './countyMapWords'
-import { MEETINGS_NO_STANCE_LABEL, NO_MEETINGS_LABEL, PUBLIC_AGAINST_LABEL } from '../home/StoryStatesMap'
+import { COMMENT_KEY, COMMENT_NOTE, COVERAGE_NOTE, OFFICIALS_ONLY_LABEL, READING_NOTE, RING_LABEL, commentsLine, officialsLine, placeWords } from './countyMapWords'
+import { MEETINGS_NO_STANCE_LABEL, NO_MEETINGS_LABEL, NO_RECORDINGS_LABEL, QUIET_LABEL, PUBLIC_AGAINST_LABEL } from '../home/StoryStatesMap'
 
 // Our own terms for how the data is made. A reader's key, hover line and note never use them (#1769).
 const OUR_TERMS = /\bcues?\b|caption|classif|stance|on record|eligible|\bbands?\b|wording/i
@@ -21,10 +21,12 @@ describe('the state map key in a reader’s words (#1769)', () => {
     expect(PUBLIC_AGAINST_LABEL).toBe('The public was mostly against at a meeting')
     expect(MEETINGS_NO_STANCE_LABEL).toBe('Came up at meetings, no side known (darker = more meetings)')
     expect(NO_MEETINGS_LABEL).toBe('Not in the meetings we have recorded')
+    expect(QUIET_LABEL).toBe('We record meetings here; this didn’t come up')
+    expect(NO_RECORDINGS_LABEL).toBe('No recordings from here yet (empty outline)')
   })
 
   it('uses none of our own terms in the key or the notes', () => {
-    for (const s of [...Object.values(COMMENT_KEY), OFFICIALS_ONLY_LABEL, RING_LABEL, PUBLIC_AGAINST_LABEL, MEETINGS_NO_STANCE_LABEL, NO_MEETINGS_LABEL, COMMENT_NOTE, READING_NOTE]) {
+    for (const s of [...Object.values(COMMENT_KEY), OFFICIALS_ONLY_LABEL, RING_LABEL, PUBLIC_AGAINST_LABEL, MEETINGS_NO_STANCE_LABEL, NO_MEETINGS_LABEL, QUIET_LABEL, NO_RECORDINGS_LABEL, COVERAGE_NOTE, COMMENT_NOTE, READING_NOTE]) {
       expect(s).not.toMatch(OUR_TERMS)
     }
   })

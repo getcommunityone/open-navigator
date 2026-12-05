@@ -10,6 +10,8 @@ interface Props {
   y: number
   size: number
   fill: string
+  /** #1693: no recordings from this place: an empty outline instead of a fill. */
+  hollow?: boolean
   opacity: number
   active: boolean
   pointer: boolean
@@ -35,7 +37,10 @@ const MapBox = memo(function MapBox(p: Props) {
       width={p.size}
       height={p.size}
       rx={p.size * 0.14}
-      fill={p.fill}
+      fill={p.hollow ? 'none' : p.fill}
+      stroke={p.hollow ? '#78716c' : undefined}
+      strokeWidth={p.hollow ? 0.6 : undefined}
+      pointerEvents={p.hollow ? 'all' : undefined}
       opacity={p.opacity}
       style={{ cursor: p.pointer ? 'pointer' : 'default' }}
       onMouseEnter={p.hoverable ? () => p.onEnter(p.id, p.i) : undefined}

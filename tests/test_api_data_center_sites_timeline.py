@@ -170,6 +170,20 @@ def test_coverage_missing_table_is_null_not_zero(monkeypatch):
     assert r.json()["available"] is False and r.json()["governments"] is None and r.json()["meetings"] is None
 
 
+
+def test_coverage_by_state_one_request(monkeypatch):
+    """#1693: every state's recorded coverage in one request, so the maps don't ask once per state."""
+    conn = _Conn(sites=[{"state_code": "AL", "governments": 30, "meetings": 900}, {"state_code": "DC", "governments": 1, "meetings": 3}])
+    r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings/by-state", conn)
+    assert r.json() == {"available": True, "states": [
+        {"state_code": "AL", "governments": 30, "meetings": 900}, {"state_code": "DC", "governments": 1, "meetings": 3}]}
+    assert len(conn.calls) == 1 and "GROUP BY state_code" in conn.calls[0][0]
+
+
+def test_coverage_by_state_missing_table_is_unknown_not_none(monkeypatch):
+    r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings/by-state", _Conn(error=asyncpg.exceptions.UndefinedTableError("x")))
+    assert r.status_code == 200 and r.json() == {"available": False, "states": []}
+
 # --- the per-year SQL, against a real Postgres ------------------------------------------------------------------------
 
 # The local warehouse by its parts (no connection string in the source); TEST_WAREHOUSE_HOST etc. override.

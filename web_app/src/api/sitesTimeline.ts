@@ -35,3 +35,16 @@ export async function fetchRecordedCoverage(stateCode?: string, city?: string | 
     { 'coverage.scope_level': stateCode ? (city ? 'city' : 'state') : 'national' },
   )
 }
+
+export interface RecordedCoverageByStateResponse {
+  available: boolean
+  states: { state_code: string; governments: number; meetings: number }[]
+}
+
+/** Every state's recorded coverage in one request (#1693): GET /api/coverage/recorded-meetings/by-state. */
+export async function fetchRecordedCoverageByState(): Promise<RecordedCoverageByStateResponse> {
+  return withSpan(
+    'coverage.recorded-meetings.by-state.load',
+    async () => (await api.get<RecordedCoverageByStateResponse>('/coverage/recorded-meetings/by-state')).data,
+  )
+}

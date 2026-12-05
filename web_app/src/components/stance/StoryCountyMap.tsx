@@ -19,7 +19,7 @@ import {
 } from '../home/storyColors'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
-import { COMMENT_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
+import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
 import { isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
 import { pickLabelSlots, type LabelBox } from './labelCollision'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
@@ -834,6 +834,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             ))}
           </ul>
         )}
+      <p className="stance-note" data-testid="coverage-note">{COVERAGE_NOTE}</p>
       {max > 0 && (
         <>
           <p className="stance-note">
