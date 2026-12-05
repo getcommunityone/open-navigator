@@ -380,6 +380,25 @@ can publish its outcomes and official votes while holding back its public-commen
     It helps, but nothing waits on it.
 12. **The six existing readings are re-read** under this design before new readings are published beside them (Part D).
 
+## 3.13 Running the known-answer harness
+
+*Added 2026-12-05 (#1792).* The written passages of item 1 live in `packages/llm/tests/fixtures/propositions/<topic_slug>.yaml`, one file per topic.
+Each item has `id`, `passage`, `proposition` (a registry slug), `axis`, `expected_label` and `case` (the section 3.1 case it covers).
+Each file records the `question_version` of every proposition it covers, so rewording a question marks the fixtures stale.
+The passages are fictional and written for this purpose. The first fixtures cover the public presence axis of the nine pilot topics of #1797. Balance, officials and outcome fixtures are still to be written.
+
+```bash
+# free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing
+python -m llm.typesafe.validate_propositions --topic <topic-slug>[,<topic-slug>] --dry-run
+
+# paid: needs the owner's yes for the run, and refuses above the cap
+python -m llm.typesafe.validate_propositions --topic <topic-slug> --max-usd <cap>
+```
+
+A live run sends four requests per passage (the question, the same again, the label options reversed, the question reworded) and writes `data/cache/proposition_validation/<topic_slug>.json`.
+The file holds, per proposition and axis, the accuracy and the number of directional labels among the negatives (the 3.5 bars), the four consistency rates, and `validation_passed`.
+The publish rule reads that flag. The schema is in the module docstring of `llm.typesafe.validate_propositions`.
+
 ---
 
 # 4. Scope: all 107 topics

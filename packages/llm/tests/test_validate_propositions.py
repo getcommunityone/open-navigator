@@ -1,0 +1,128 @@
+"""#1792: the known-answer harness and the written fixtures for the nine pilot topics. Jev is never called."""
+
+import pytest
+from llm.typesafe import validate_propositions as vp
+from llm.typesafe.propositions import PROPOSITIONS
+
+PILOT = [
+    "homelessness-and-shelters", "traffic-safety", "parks-funding", "bike-lanes", "guns",
+    "short-term-rentals", "pickleball", "license-plate-readers", "water-fluoridation",
+]  # fmt: skip
+
+
+@pytest.fixture(scope="module")
+def files():
+    return {t: vp.load_topic(t) for t in PILOT}
+
+
+@pytest.mark.parametrize("topic", PILOT)
+def test_fixtures_load_and_pass_every_check(files, topic) -> None:
+    ff = files[topic]
+    assert ff.topic == topic
+    assert vp.check_fixtures(ff) == []
+
+
+@pytest.mark.parametrize("topic", PILOT)
+def test_every_proposition_has_the_minimums_and_cases(files, topic) -> None:
+    rows = vp.group(files[topic].items)
+    for prop in PROPOSITIONS[topic]:
+        group = rows[(prop.slug, "public_presence")]
+        assert sum(r.expected_label in vp.DIRECTIONAL["public_presence"] for r in group) >= 25
+        assert sum(r.expected_label in vp.NEGATIVE["public_presence"] for r in group) >= 20
+        assert vp.required_cases(prop) <= {r.case for r in group}
+
+
+def test_check_fixtures_flags_bad_label_unknown_proposition_and_stale_version(files) -> None:
+    ff = files["guns"]
+    bad = vp.FixtureFile(
+        ff.topic,
+        {**ff.question_versions, "guns.p1-gun-measure": "000000000000"},
+        [
+            vp.FixtureItem("a", "x", "guns.p1-gun-measure", "public_presence", "mostly_for", "plain_for"),
+            vp.FixtureItem("b", "x", "guns.nope", "public_presence", "for_only", "plain_for"),
+        ],
+    )
+    text = "\n".join(vp.check_fixtures(bad))
+    assert "not a public_presence label" in text
+    assert "unknown proposition guns.nope" in text
+    assert "question_version" in text
+
+
+def test_requests_carry_the_state_and_only_the_axis_question(files) -> None:
+    item = files["guns"].items[0]
+    state, q = vp.build_request(item)
+    assert item.passage in state and list(q) == [f"1.{item.axis}"]
+    _, shuffled = vp.build_request(item, "shuffle")
+    assert list(shuffled["1.public_presence"]["criteria"]) == list(reversed(list(q["1.public_presence"]["criteria"])))
+    _, para = vp.build_request(item, "paraphrase")
+    assert para["1.public_presence"]["instructions"] != q["1.public_presence"]["instructions"]
+    assert para["1.public_presence"]["criteria"] == q["1.public_presence"]["criteria"]
+
+
+def test_estimate_counts_four_requests_per_item(files) -> None:
+    est = vp.estimate(files["pickleball"].items, 0.042)
+    assert est["requests"] == 4 * len(files["pickleball"].items)
+    assert est["usd"] == pytest.approx(est["input_tokens"] * 0.042 / 1_000_000)
+
+
+def _items(labels: list[tuple[str, str]]) -> list[vp.FixtureItem]:
+    return [
+        vp.FixtureItem(f"i{n}", "p", "guns.p1-gun-measure", "public_presence", exp, case)
+        for n, (exp, case) in enumerate(labels)
+    ]
+
+
+def test_score_bars() -> None:
+    labels = [("for_only", "plain_for")] * 25 + [("did_not_speak", "wrong_topic")] * 20
+    items = _items(labels)
+    perfect = {i.id: i.expected_label for i in items}
+    assert vp.score_axis(items, perfect, "public_presence")["written_passed"]
+    one_false = {**perfect, items[-1].id: "for_only"}
+    assert vp.score_axis(items, one_false, "public_presence")["written_passed"]
+    two_false = {**one_false, items[-2].id: "against_only"}
+    s = vp.score_axis(items, two_false, "public_presence")
+    assert not s["written_passed"] and s["false_directional"] == 2
+    low = {i.id: "unclear" for i in items[:6]} | {i.id: i.expected_label for i in items[6:]}
+    assert not vp.score_axis(items, low, "public_presence")["written_passed"]  # 39/45 = 0.867
+    assert not vp.score_axis(items[:30], perfect, "public_presence")["written_passed"]  # too few
+
+
+def test_consistency_checks() -> None:
+    items = _items([("did_not_speak", "wrong_topic")] * 4 + [("for_only", "plain_for")] * 16)
+    base = {i.id: i.expected_label for i in items}
+    assert vp.stability(base, dict(base)) == 1.0
+    flipped = {**base, items[5].id: "against_only"}
+    assert vp.stability(base, flipped) == pytest.approx(19 / 20)
+    assert vp.wrong_topic_rate(items, base) == 1.0
+    assert vp.wrong_topic_rate(items, {**base, items[0].id: "for_only"}) == 0.75
+    runs = {"base": base, "rerun": base, "shuffle": flipped, "paraphrase": base}
+    assert vp.score_consistency(items, runs)["shuffle"] == pytest.approx(0.95)
+
+
+def test_report_marks_validation_passed(files) -> None:
+    ff = files["guns"]
+    runs = {v: {i.id: i.expected_label for i in ff.items} for v in vp.VARIANTS}
+    doc = vp.report(ff, runs)
+    ax = doc["propositions"]["guns.p1-gun-measure"]["axes"]["public_presence"]
+    assert ax["validation_passed"] and doc["schema_version"] == 1
+    runs["base"][ff.items[0].id] = "unclear"
+    ax = vp.report(ff, runs)["propositions"]["guns.p1-gun-measure"]["axes"]["public_presence"]
+    assert ax["consistency"]["rerun"] < 1.0
+
+
+def test_dry_run_sends_nothing_and_live_run_needs_max_usd(monkeypatch, capsys) -> None:
+    def boom(*a, **k):
+        raise AssertionError("Jev must not be called")
+
+    monkeypatch.setattr(vp, "run_live", boom)
+    assert vp.main(["--topic", "water-fluoridation", "--dry-run"]) == 0
+    with pytest.raises(SystemExit) as exc:
+        vp.main(["--topic", "water-fluoridation"])
+    assert exc.value.code == 2  # argparse error: --max-usd missing
+
+
+def test_live_run_refuses_above_max_usd(monkeypatch, tmp_path) -> None:
+    monkeypatch.setattr(vp, "run_live", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")))
+    with pytest.raises(SystemExit, match="refusing to run"):
+        vp.main(["--topic", "water-fluoridation", "--max-usd", "0.0001", "--out-dir", str(tmp_path)])
+    assert list(tmp_path.iterdir()) == []
