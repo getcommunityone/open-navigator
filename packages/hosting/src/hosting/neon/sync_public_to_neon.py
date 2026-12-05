@@ -335,6 +335,9 @@ CIVIC_SERVING = frozenset(
         # The state bills each meeting names by number, with the verbatim excerpt (#1072, #1314): the meeting and
         # decision pages' "Bills mentioned" and the bill page's "Discussed at meetings"; ~14k rows, ~14 MB.
         "meeting_bill_link",
+        # News stories that pass the screen and topic-word gates (#1834): headlines only, ~200 rows; the API
+        # applies the private-name gate when it serves.
+        "news_story",
         # NOTE: meeting_topic_link (60 MB) still deferred (budget headroom).
     }
 )

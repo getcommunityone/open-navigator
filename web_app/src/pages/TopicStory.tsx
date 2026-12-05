@@ -67,6 +67,7 @@ import LocalActionsTracker from '../components/stance/LocalActionsTracker'
 import PositionBreakdown from '../components/stance/PositionBreakdown'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolicy'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
 import { nonprofitsHeadline } from '../utils/topicOrganizations'
@@ -508,6 +509,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 statesMap
               )}
               {!stateCode && <p className="stance-note">Drawn by state: choose a state to narrow the story to it.</p>}
+              {/* #1834: topic stories are counted by state, so the news is the state's (or the nation's), never a city's. */}
+              <NewsBlock topic={def.slug} stateCode={stateCode} scopeLabel={label} />
             </>
           ),
         }

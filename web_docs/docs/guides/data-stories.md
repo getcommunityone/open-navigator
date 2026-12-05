@@ -1184,3 +1184,28 @@ Each count has one unit and one number wherever it is printed.
 - **Sites.** At the Over time strip's resting year (the latest real year, where the screen opens) each site's served `status` sets its phase, so the strip and map equal the Sites screen counts. The other years follow one rule (`phaseInYear`, `web_app/src/utils/siteTimeline.ts`), so a site never steps backwards from one year to the next: before the resting year it is never shown further along than its status today; after it, it moves on only at a dated step that is still ahead; a cancelled or no-longer-listed site stays so. A site with no status, or a status the chart doesn't know, follows its dates. The strip above the map counts the same phases (`restingCounts`).
 - **The public's lean.** Against, for and split are defined once, in `PUBLIC_STANCE_SQL` (`api/routes/topic_caption_facts.py`), and both `caption-facts` and `/api/topics/{id}/outcomes` read it, so the headline and the "What happened" screen can't count the public two ways ([#1705](https://github.com/getcommunityone/open-navigator/issues/1705)). Before, `/outcomes` applied no certainty threshold and left out meetings with no item, so it said 249 against where the headline said 283.
 - **States.** The recording-coverage count of state codes includes the District. `GET /api/coverage/recorded-meetings` returns `includes_dc`, and the page then says "50 states and DC", not "51 states".
+
+## In the news on the Overview ([#1834](https://github.com/getcommunityone/open-navigator/issues/1834))
+
+The Overview of the data center story and of every topic story ends with **In the news · <scope>**: up to five
+local-government news headlines for the story's topic and place, newest first. Each shows the outlet and date, then the
+headline as a link to the publisher (it opens in a new tab), with the topic's own word marked. The scope label is the
+page's own (`National`, a state, or a city on the data center story) and reads `?state=&city=` like the rest of the
+story. A topic story is counted by state, so its news is the state's or the nation's, never a city's. With none, the
+block says "No local-government news found for <scope> yet." On a phone the block waits behind "More on this screen"
+(`data-fit-extra`) so the figure keeps the room.
+
+Only headlines are held, and a headline is served only when all three tests pass:
+
+1. **Jev's headline screen says a local government body acted** (`is_local_government_action`).
+2. **The headline contains a word of its topic** (`curated_topics.keywords`, a whole word or phrase, any case). That word
+   is what the card marks, so a result always shows why it matched.
+3. **`NameRedactor` finds no private name in the headline.** A name that matches an official of the story's place or
+   state is kept; any other name withholds the whole headline (it is never shown shortened). No person's name is stored
+   or shown from news.
+
+Tests 1 and 2 are in the `news_story` mart (one row per news item and topic, served as `public.news_story`); test 3 runs in
+`GET /api/news` when it serves. The route takes `topic`, `state`, `city` and `limit` (default 10, at most 50) and returns
+`items` (`news_item_id`, `title`, `title_marked`, `url`, `publisher`, `story_at`, `state_code`), `total` (stories served
+in scope, before the limit) and `checked_through` (the newest story date held). See the
+[news design](../development/news-podcast-linking-design.md).

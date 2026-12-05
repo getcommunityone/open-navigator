@@ -16,6 +16,7 @@ import UpcomingPanel from '../components/stance/UpcomingPanel'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
 import { nonprofitsBoxes, sitesTimelineBoxes } from '../utils/screenBoxes'
+import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
 import { nonprofitsHeadline } from '../utils/topicOrganizations'
@@ -742,6 +743,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 question={pendingHere ? null : questionLine}
                 said={pendingHere ? null : saidLine}
                 lead={overview && !placePending ? overviewLead : null}
+                // #1834: local-government news for this story's topic and place, after the figure.
+                after={overview && !placePending ? <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} /> : null}
                 pending={pendingHere}
               />
             ))

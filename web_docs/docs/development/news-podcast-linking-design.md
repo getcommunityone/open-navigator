@@ -436,6 +436,12 @@ Each step is its own issue and pull request.
 5. The bill, official, meeting and decision links, with the bill rule moved from `meeting_bill_link` into a shared
    macro.
 6. `GET /api/news` and the "In the news" block on topic and decision pages, then bill and official pages.
+   Served so far (#1834): headlines only, on the topic stories' and the data center story's Overview. `news_story`
+   (gold, served as `public.news_story`; one row per news item and topic, key `news_story_id`) holds a headline only
+   when two gates pass in SQL: Jev's screen says a local government body acted, and the headline contains a word of its
+   topic, which the card marks. `GET /api/news?topic=&state=&city=&limit=` applies the third gate when it serves:
+   `NameRedactor` must find no private name in the headline (an official of the story's place is allowed), or the
+   headline is withheld whole. The passage, bill, official and decision parts of this design are not served yet.
 7. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
    (its User-Agent needs a contact email, read from `OPEN_NAVIGATOR_CONTACT_EMAIL` in the environment and never
    committed or logged).

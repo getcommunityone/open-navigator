@@ -312,7 +312,8 @@
     'topic_place_ranking',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
-    'trending_term', 'trending_term_evidence'
+    'trending_term', 'trending_term_evidence',
+    'news_story'
 ] -%}
 
 {#- Per-relation column projections. Anything not listed here is published as a

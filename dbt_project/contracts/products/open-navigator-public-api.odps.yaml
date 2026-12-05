@@ -650,3 +650,8 @@ outputPorts:
   contractId: open-navigator-public-trending_term_evidence
   type: table
   description: 'One row per (term_key, video_id) for served terms: a verbatim, highlighted excerpt of a recent meeting that says the term, with the public commenter''s "First L." when the excerpt is their own segment (never for a sensitive term).'
+- name: news_story
+  version: 1.0.0
+  contractId: open-navigator-public-news_story
+  type: table
+  description: The news stories the "In the news" block may show (#1834), one row per news item and curated topic.

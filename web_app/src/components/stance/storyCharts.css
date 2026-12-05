@@ -282,3 +282,9 @@ line.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
 @keyframes sb-pop { from { opacity: 0; transform: translateY(6px) scale(0.5); } to { opacity: 1; transform: none; } }
 .stance-panel[data-live] .sb-box { animation: sb-pop 360ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
 @media (prefers-reduced-motion: reduce) { .stance-panel[data-live] .sb-box { animation: none; } }
+
+/* In the news (#1834) */
+.news-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.news-meta { display: block; font-size: var(--t-label, 13px); color: var(--ink-2); margin-bottom: 2px; }
+.news-link { color: var(--ink); font-size: 14px; line-height: 1.35; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.news-link:hover { color: var(--accent, var(--ink)); }
