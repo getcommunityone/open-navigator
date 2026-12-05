@@ -672,6 +672,21 @@ def is_gemini_api_key_invalid(exc: BaseException) -> bool:
     )
 
 
+#: Exit code of ``python -m llm.gemini.meeting_transcript_policy`` when the key check fails because the prepaid
+#: credits are gone (#773). The crawl script stops its analyze stage on it instead of trying every jurisdiction.
+BILLING_EXHAUSTED_EXIT_CODE = 4
+#: The one line that run prints. The dashboard's Billing banner reads it ("prepaid credits depleted", #765).
+BILLING_EXHAUSTED_MESSAGE = "Gemini prepaid credits depleted (402); add credits in AI Studio"
+
+
+class GeminiBillingExhausted(SystemExit):
+    """The key check failed on prepaid billing exhaustion (402), not on a bad key (#773).
+
+    A ``SystemExit``, so callers that catch that around the key check keep working; a command-line entry point can
+    catch this class to exit with ``BILLING_EXHAUSTED_EXIT_CODE``.
+    """
+
+
 def check_gemini_api_key(api_key: str, *, model: Optional[str] = None) -> None:
     """Fail fast with a clear message when the key is missing or rejected."""
     if not api_key:
@@ -709,7 +724,7 @@ def check_gemini_api_key(api_key: str, *, model: Optional[str] = None) -> None:
             )
             return
         if is_genai_billing_error(exc):
-            raise SystemExit(
+            raise GeminiBillingExhausted(
                 "Gemini prepaid credits are depleted (402 RESOURCE_EXHAUSTED). "
                 "Top up at https://ai.studio/projects (AI Studio billing / prepay) "
                 "or switch GEMINI_USE_TIER to a pool that still has balance. "
@@ -775,7 +790,7 @@ def ensure_valid_gemini_api_key(
 
     tier = _gemini_use_tier()
     if billing_fails and billing_fails >= len(keys):
-        raise SystemExit(
+        raise GeminiBillingExhausted(
             f"Gemini prepaid credits depleted on all {billing_fails} key(s) in the "
             f"GEMINI_USE_TIER={tier!r} pool (402). Top up at https://ai.studio/projects "
             "or retag / switch tiers. This is billing exhaustion, not a free-tier daily wall."

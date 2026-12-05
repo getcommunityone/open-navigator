@@ -176,6 +176,27 @@ a light run. The Jev gate (`--skip-jev-meeting-below`) still applies where it al
 Needs `DEEPSEEK_API_KEY` in `.env`. To put light back on Gemini, set `LIGHT_MODEL=` (empty) or a
 `gemini-*` id in the environment that launches the job.
 
+## Update 2026-12-04 — a Gemini 402 stops the analyze stage (#773)
+
+When a stage does call Gemini (the full tier, or light with `LIGHT_MODEL` set to a `gemini-*` id) and the prepaid
+credits are gone, the stage stops at the first jurisdiction instead of trying every one:
+
+| Where | What happens |
+|---|---|
+| `python -m llm.gemini.meeting_transcript_policy` | The key check raises `GeminiBillingExhausted` (`llm.gemini.genai_text_client`). `main` prints one line, `Gemini prepaid credits depleted (402); add credits in AI Studio`, and exits with code `4`. No traceback. |
+| `analyze_one` in `youtube_run_priority_states_last_n.sh` | On exit `4` it writes the stop file and prints `STOP: Gemini billing exhausted (402); skipping the remaining jurisdictions` once. Exit `1` still prints the "skipped" warning, and any other code "failed". |
+| `run_analyze` | Starts no new jurisdiction once the stop file exists, `PARALLEL` workers included (workers already running finish). It removes a stop file left by an earlier run before it starts. |
+| `each` | Captions go on for the remaining jurisdictions; their analysis and reports are skipped. |
+| Batch Job Status | The Billing banner (#765) matches both lines (`_BILLING_EXHAUSTED_RE` in `api/routes/batch_jobs.py`). |
+
+The stop file is `$RUN_DIR/analyze_billing_stop` when `RUN_DIR` is set, else
+`${TMPDIR:-/tmp}/analyze_billing_stop.<pid of the run>`, so the analyze and reports stages of one Run all, which are
+two processes, do not stop each other. Exit `4` covers the key check only: a 402 that first appears in the middle of a
+jurisdiction is still reported by that run's own error handling.
+
+Tests: `tests/test_analyze_billing_stop_773.py` runs the two shell functions with a stand-in interpreter;
+`packages/llm/tests/test_billing_exhausted_exit_773.py` covers the exit code and the line.
+
 ## Update 2026-11-29 — Discover kept stopping with an empty log (#1569)
 
 Three things made step 1 · Discover look dead:

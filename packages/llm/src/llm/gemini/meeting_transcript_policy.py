@@ -180,6 +180,9 @@ from llm.gemini.diarize_postprocess import (
     merge_caption_speakers,
 )
 from llm.gemini.genai_text_client import (
+    BILLING_EXHAUSTED_EXIT_CODE,
+    BILLING_EXHAUSTED_MESSAGE,
+    GeminiBillingExhausted,
     GenAIDailyQuotaGiveUp,
     GenAIModelUnavailableGiveUp,
     GenAIServerOverloadGiveUp,
@@ -2299,7 +2302,12 @@ def main() -> None:
     install_log_redaction()  # no credential in any log line of this run (#882)
     parser = build_parser()
     args = parser.parse_args()
-    run_pipeline(args)
+    try:
+        run_pipeline(args)
+    except GeminiBillingExhausted:
+        # One line and exit 4, so the crawl script stops the stage instead of trying every jurisdiction (#773).
+        print(BILLING_EXHAUSTED_MESSAGE, file=sys.stderr)
+        raise SystemExit(BILLING_EXHAUSTED_EXIT_CODE) from None
 
 
 if __name__ == "__main__":
