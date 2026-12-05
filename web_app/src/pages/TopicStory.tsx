@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
+import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
 import { decisionsSummary, saidSummary } from '../utils/saidCards'
 import { DecisionPanel, SaidQuoteCard } from '../components/stance/TopicRecordCards'
 import { companySearchTerm } from '../utils/companySearchTerm'
@@ -129,8 +129,63 @@ const avail = (q: { isPending: boolean; isError: boolean }, has: () => boolean):
 /** Resolves the story from the topic catalog, then tells it; keyed by the topic so another topic starts fresh. */
 export default function TopicStory({ slug: slugProp }: { slug?: string }) {
   const params = useParams<{ storyId?: string }>()
+  const [sp] = useSearchParams()
+  const ref = slugProp ?? params.storyId ?? ''
+  // #1851: the registry decides first. The data routes serve any id they are given, so a merged or retired theme is
+  // handled here before anything loads.
+  const statusQ = useQuery({
+    queryKey: ['topic-status', ref],
+    queryFn: () => fetchTopicStatus(ref),
+    enabled: ref !== '',
+    staleTime: 30 * 60_000,
+    retry: (n, err) => (err as { response?: { status?: number } })?.response?.status !== 404 && n < 1,
+  })
   const topicStories = useTopicStories()
-  const def = topicStories.stories[slugProp ?? params.storyId ?? '']
+  const def = topicStories.stories[ref]
+  const search = sp.toString() ? `?${sp.toString()}` : ''
+  const status = statusQ.data
+  if (status?.status === 'merged' && status.merged_into) {
+    // Every current param (state, city, screen...) travels with the redirect.
+    return <Navigate to={`/stories/${encodeURIComponent(status.merged_into)}${search}`} replace />
+  }
+  if (status?.status === 'retired') {
+    const q = new URLSearchParams()
+    const term = status.name ?? status.query_id ?? ref
+    q.set('q', term.replace(/-/g, ' '))
+    for (const key of ['state', 'city']) {
+      const v = sp.get(key)
+      if (v) q.set(key, v)
+    }
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16" data-testid="topic-retired">
+        <p className="text-stone-700">This topic was retired: it covered routine procedure rather than decisions.</p>
+        <Link to={`/search?${q.toString()}`} className="text-teal-700 underline">
+          Search for {term.replace(/-/g, ' ')}
+        </Link>
+      </div>
+    )
+  }
+  if (statusQ.isPending && ref !== '') {
+    const raw = (sp.get('state') ?? '').trim().toUpperCase()
+    const where = STATE_CODES.includes(raw) ? (STATE_CODE_TO_NAME[raw] ?? raw) : 'the United States'
+    return (
+      <div className="folio stance-game stance-story" aria-busy="true">
+        <div className="stance-story-loading">
+          <MapSkeleton aspect={1.4} label={`Loading the story for ${where}`} />
+        </div>
+      </div>
+    )
+  }
+  if (statusQ.isError && (statusQ.error as { response?: { status?: number } })?.response?.status === 404) {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16">
+        <p className="text-stone-700">That story isn't available.</p>
+        <Link to="/stories" className="text-teal-700 underline">
+          See all data stories
+        </Link>
+      </div>
+    )
+  }
   if (!def && topicStories.pending) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16" aria-busy="true">
