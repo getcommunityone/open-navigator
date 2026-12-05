@@ -27,10 +27,29 @@
     Every reading is an AI reading of the transcript, never tied to a person (AGENTS.md, Privacy).
 */
 
-with readings as (
+with readings_all as (
     select *
     from {{ ref('proposition_meeting_reading') }}
     where jurisdiction_id is not null
+),
+
+-- #1983: a balance reading means something only where the public spoke. Keep a public_balance row only when the same
+-- (video, item, proposition) has a public_presence reading of for_only, against_only or both_heard; the pilot sample had
+-- 1,329 "about_even" balance rows where nobody spoke. Dropped rows leave the counts and the denominators alike.
+public_spoke as (
+    select distinct video_id, episode_no, proposition_slug
+    from readings_all
+    where axis = 'public_presence' and label in ('for_only', 'against_only', 'both_heard')
+),
+
+readings as (
+    select r.*
+    from readings_all as r
+    where r.axis <> 'public_balance'
+       or exists (
+           select 1 from public_spoke as s
+           where s.video_id = r.video_id and s.episode_no = r.episode_no and s.proposition_slug = r.proposition_slug
+       )
 ),
 
 -- One row per (place, proposition, axis, meeting).
