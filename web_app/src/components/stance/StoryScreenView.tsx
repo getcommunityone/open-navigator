@@ -59,14 +59,16 @@ interface Props {
 }
 
 /**
- * The box strip of a chart screen whose own figure is a list or a sentence (a few records, #1289): the same cached dataset, one
- * box per record by its group. Screens that already draw boxes (the unit matrix, the box waffle) get none, so there is one visual.
+ * The box strip of a chart screen whose own figure is a list, a sentence or bars for a few records (#1289): the same cached
+ * dataset, one box per record by its group. A screen with large bars has no strip since the grid of 100 squares went (#1770).
  */
 function ChartScreenBoxes({ chartKey, scope }: { chartKey: string; scope: StoryScope }) {
   const q = useChartData(chartKey, true, scope.stateCode, scope.city)
   const spec = q.data ? chartSpec(chartKey, q.data, scope.stateName, undefined) : null
   if (!spec) return null
   const kind = specDisplay(spec).display.kind
+  // Only small counts get the strip, as before the grid of 100 squares went (#1770): on a phone the strip above large bars
+  // pushed the Sites and Meetings screens past the bottom bar.
   const small = specDisplay(spec).rows.reduce((n, r) => n + r.count, 0) < 20
   if (kind !== 'list' && kind !== 'sentence' && kind !== 'line' && !((kind === 'bars' || kind === 'top-bars') && small)) return null
   const place = storyScopeLabel(scope)

@@ -1,7 +1,6 @@
 import { BOX_COLORS } from '../home/storyColors'
-import { countsSentence, pickDisplay } from '../../utils/displayFit'
+import { barShare, countsSentence, pickDisplay } from '../../utils/displayFit'
 import { SPLIT_NOTE, type PositionCounts, type TopicPositions } from '../../utils/topicPositions'
-import BoxWaffleChart from './BoxWaffleChart'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0)
@@ -32,6 +31,7 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
   const kept = rows.filter((r) => r.n > 0)
   const shown = [...kept].sort((a, b) => b.n - a.n)
   const max = Math.max(1, ...shown.map((r) => r.n))
+  const total = shown.reduce((a, r) => a + r.n, 0)
   const asSentence = display.kind === 'list' || display.kind === 'sentence'
   const unread = counts.meetings != null ? Math.max(0, counts.meetings - counts.read) : null
   return (
@@ -46,12 +46,6 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
         </p>
       ) : (
       <>
-        <BoxWaffleChart
-          categories={shown.map((r) => ({ key: r.key, label: r.label, count: r.n, color: r.color }))}
-          title={`Who spoke on record · ${scopeLabel}`}
-          unitLabel="meetings read"
-          replayKey={`${scopeLabel}|${counts.read}`}
-        />
         <ul className="topic-positions-rows" data-display={display.kind}>
           {shown.map((r) => (
             <li key={r.key} className="topic-positions-row">
@@ -61,6 +55,7 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
               </span>
               <span className="topic-positions-n">
                 {fmt(r.n)}
+                {total > 0 && <span className="topic-positions-pct"> · {barShare(r.n, total)}</span>}
               </span>
             </li>
           ))}

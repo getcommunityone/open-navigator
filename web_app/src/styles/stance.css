@@ -3528,6 +3528,13 @@ html.stance-snap .stance-intro {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
 }
+/* Phones (#1770): the bars replaced a compact grid of squares; rows this tight keep seven bars and their key above the
+   bottom bar. */
+@media (max-width: 767px) {
+  .stance-fit-bars { gap: 3px; margin-bottom: 6px; }
+  .stance-fit-bars li { grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr) auto; gap: 6px; font-size: 12.5px; line-height: 1.2; }
+  .stance-fit-bar-track { height: 9px; }
+}
 
 /* Why a story speaks for a wider place than the one asked (#1285, #1337): one short muted line under the headline, in its
    column, with the full reason behind "Why?". Never beside or over the headline. */
