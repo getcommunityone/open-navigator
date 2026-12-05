@@ -17,6 +17,8 @@ models:
       block the subject (outcome_group <> blocked). The same thresholds as data_center_meeting_lean.
     config:
       materialized: table
+      post_hook:
+        - "{{ guard_no_shrink() }}"
       on_schema_change: fail
       contract:
         enforced: true

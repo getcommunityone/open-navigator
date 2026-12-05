@@ -403,6 +403,14 @@ The publish rule reads that flag. The schema is in the module docstring of `llm.
 
 # 4. Scope: all 107 topics
 
+:::note Scope decision, 2026-12-05
+The owner narrowed for/against readings to **14 topics**:
+- **Pilot (9):** homelessness and shelters, traffic safety, parks funding, bike lanes, guns, short-term rentals, pickleball, license plate readers, water fluoridation.
+- **After a passing pilot (5):** budget, local taxation, zoning regulations, affordable housing, water/sewer/stormwater.
+
+Every other topic shows meeting counts and quoted passages only, with no for/against reading. The propositions for the rest stay defined in `llm.typesafe.propositions` but aren't screened or published. Since 2026-12-05 the CivicSearch themes are merged into 64 curated topics ([#1850](https://github.com/getcommunityone/open-navigator/issues/1850), [#1851](https://github.com/getcommunityone/open-navigator/issues/1851)). The tables below describe the full design for reference.
+:::
+
 | Group | Topics | Treatment |
 |---|---|---|
 | Already read (v1 design) | 6 | Re-read under v4 (Part D) |

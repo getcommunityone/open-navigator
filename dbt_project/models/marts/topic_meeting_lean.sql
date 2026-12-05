@@ -36,8 +36,13 @@ with screen as (
 ),
 
 link as (
-    select topic_id, video_id, state_code, state, jurisdiction_name, event_date
+    select topic_id, video_id, state_code, state, jurisdiction_name, event_date, event_title
     from {{ ref('topic_transcript_link') }}
+),
+
+video_kind as (
+    select video_id, meeting_kind
+    from {{ ref('stg_jev__video_meeting_kind') }}
 ),
 
 video as (
@@ -110,17 +115,42 @@ with_p as (
         end as {{ who }}_lean_p{{ ',' if not loop.last }}
         {%- endfor %}
     from rolled as r
+),
+
+-- #1305: videos that are not public meetings (screened as government_other /
+-- not_government in stg_jev__video_meeting_kind, or unscreened videos whose
+-- title names a virtual/plant/facility tour, media/press briefing, state of
+-- the city/county address, ribbon cutting, or podcast without a meeting word)
+-- hold no vote and must not carry a council/board outcome_group.
+with_meeting_gate as (
+    select
+        w.*,
+        l.state_code,
+        l.state,
+        l.jurisdiction_name,
+        l.event_date,
+        (
+            (k.meeting_kind is not null and k.meeting_kind not in ('government_meeting', 'town_hall'))
+            or (
+                k.meeting_kind is null
+                and coalesce(l.event_title, '') ~* '\m(virtual\s+tour|facility\s+tour|plant\s+tour|media\s+briefing|press\s+briefing|press\s+conference|state\s+of\s+the\s+(?:city|county|community|town)|ribbon\s+cutting|podcast)\M'
+                and coalesce(l.event_title, '') !~* '\m(meeting|hearing|session|council|commission|board|committee)\M'
+            )
+        ) as is_non_meeting
+    from with_p as w
+    inner join link as l on l.topic_id = w.topic_id and l.video_id = w.video_id
+    left join video_kind as k on k.video_id = w.video_id
 )
 
 select
     w.video_id::text                                                       as video_id,
     w.topic_id::integer                                                    as topic_id,
     w.topic_slug::text                                                     as topic_slug,
-    l.state_code::text                                                     as state_code,
-    l.state::text                                                          as state,
+    w.state_code::text                                                     as state_code,
+    w.state::text                                                          as state,
     j.jurisdiction_id::text                                                as jurisdiction_id,
-    l.jurisdiction_name::text                                              as jurisdiction_name,
-    (case when l.event_date > current_date then null else l.event_date end)::date as meeting_date,
+    w.jurisdiction_name::text                                              as jurisdiction_name,
+    (case when w.event_date > current_date then null else w.event_date end)::date as meeting_date,
     w.public_lean::text                                                    as public_lean,
     round(w.public_lean_p, 4)::numeric                                     as public_lean_p,
     w.official_lean::text                                                  as official_lean,
@@ -130,20 +160,22 @@ select
     (case when w.uses_positions then w.official_lean_label end)::text      as official_position,
     (case when w.uses_positions then w.official_lean_probabilities end)::jsonb as official_position_probabilities,
     w.outcome::text                                                        as outcome,
-    w.outcome_group::text                                                  as outcome_group,
+    (case when w.is_non_meeting then null else w.outcome_group end)::text  as outcome_group,
     w.outcome_p::numeric                                                   as outcome_p,
     (w.public_lean = 'mostly_opposed' and coalesce(w.public_lean_p, 0) >= 0.7)::boolean    as public_against,
     (w.public_lean = 'mostly_supportive' and coalesce(w.public_lean_p, 0) >= 0.7)::boolean as public_for,
     (
-        w.public_lean = 'mostly_opposed'
+        not w.is_non_meeting
+        and w.public_lean = 'mostly_opposed'
         and w.official_lean = 'mostly_supportive'
         and coalesce(w.outcome_group, '') <> 'blocked'
     )::boolean                                                             as officials_sided_against_public,
     -- #1136: a confident "no item on this topic" means the keyword link was a false hit; maps and counts drop it.
-    (w.outcome_group = 'no_item' and coalesce(w.outcome_p, 0) >= 0.7)::boolean as excluded_no_item,
+    (not w.is_non_meeting and w.outcome_group = 'no_item' and coalesce(w.outcome_p, 0) >= 0.7)::boolean as excluded_no_item,
     -- #1136: what the body did, read from the outcome, only where the public did not speak. advanced / blocked are
     -- defined per topic in the subject's direction (fluoridation: keep or start -> for, end -> against).
     (case
+        when w.is_non_meeting then 'none'
         when coalesce(w.public_lean, 'did_not_speak') <> 'did_not_speak' then 'none'
         when w.outcome_group = 'advanced' then 'for'
         when w.outcome_group in ('blocked', 'tabled_or_deferred') then 'against'
@@ -151,7 +183,6 @@ select
     end)::text                                                             as official_action,
     w.question_version::text                                               as question_version,
     w.screened_at::timestamptz                                             as screened_at
-from with_p as w
-inner join link as l on l.topic_id = w.topic_id and l.video_id = w.video_id
+from with_meeting_gate as w
 left join video as v on v.video_id = w.video_id
 left join known_jurisdictions as j on j.jurisdiction_id = v.jurisdiction_id

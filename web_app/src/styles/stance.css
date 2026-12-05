@@ -4120,3 +4120,12 @@ html.stance-snap .stance-intro {
   pointer-events: none;
 }
 .folio .story-share-note:empty { display: none; }
+
+/* #1940: on a short desktop window the text column folds its lowest blocks behind "More on this screen" (useColumnFit). */
+.stance-panel .fit-folded { display: none !important; }
+.stance-left-more { display: none; }
+@media (min-width: 768px) {
+  .stance-left-more[data-on] { display: inline-flex; align-self: flex-start; padding: 4px 0; min-height: 32px; font-size: 14px; }
+  /* The headline gives way to the window's height too: a tall headline on a short window is what pushed the rest out. */
+  .stance-story .stance-headline { font-size: clamp(22px, min(2.8vw, 4.4vh), 42px); }
+}
