@@ -24,7 +24,7 @@ import hashlib
 import json
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from llm.typesafe.client import choice
@@ -1643,6 +1643,27 @@ _theme(
         ),
     ],
 )
+
+# --- Curated topics built from C3 themes (#1844) ------------------------------------------------------------------
+# Five themes became curated topics with their own keyword links. They read the same propositions as the theme(s) they
+# come from, under the curated topic's own id and slugs, so the two never drift apart.
+def _curated_from_themes(topic_slug: str, topic_id: int, themes: Sequence[str]) -> None:
+    props: list[Proposition] = []
+    for theme in themes:
+        for prop in _ROWS[theme_key(theme)]:
+            key = prop.slug.split(".", 1)[1].split("-", 1)[-1]  # "p2-rate-change" -> "rate-change"
+            n = len(props) + 1
+            props.append(replace(prop, slug=f"{topic_slug}.p{n}-{key}", topic_slug=topic_slug, topic_id=topic_id))
+    _add(tuple(props))
+
+
+_curated_from_themes("budget", 100112, ["Budget discussions"])
+_curated_from_themes("debt-and-bonds", 100113, ["Debt management", "Municipal bonds"])
+_curated_from_themes(
+    "water-sewer-stormwater", 100114, ["Water management", "Sewer infrastructure", "Stormwater management"]
+)
+_curated_from_themes("alcohol-licensing", 100115, ["Alcohol licensing"])
+_curated_from_themes("parking", 100116, ["Parking issues"])
 
 PROPOSITIONS: dict[str, tuple[Proposition, ...]] = dict(_ROWS)
 
