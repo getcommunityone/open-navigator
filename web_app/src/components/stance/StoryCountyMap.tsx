@@ -525,7 +525,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
     lean: speakersOf(leanSum) > 0 ? { unit: positions ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
-  })
+  }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
   const caption = `${subjectCap} meetings by county · ${stateName}`
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
