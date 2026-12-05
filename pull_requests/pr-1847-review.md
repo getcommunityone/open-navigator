@@ -5,7 +5,7 @@ title: "feat(data): five new curated topics: budget, debt and bonds, water/sewer
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 455929ccd0980fef42ce76f373cf5b0fc3a5e841
+head_sha: a1351a2a2db943ff71029bae1d281405a77d0983
 verdict: approve
 ---
 
@@ -19,10 +19,12 @@ Automated review (#648) for PR #1847 on `feat/1844-five-curated-topics`. Heurist
 ## Scope of Change
 
 - `dbt_project/seeds/curated_topics.csv`
+- `packages/llm/src/llm/typesafe/propositions.py`
+- `pull_requests/pr-1847-review.md`
 
 ## CI Status
 
-See the PR checks on `455929ccd098`.
+See the PR checks on `a1351a2a2db9`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
