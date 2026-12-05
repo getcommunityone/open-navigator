@@ -1459,10 +1459,29 @@ _DC_PLACE_MEETINGS_SQL = """
     LIMIT $3
 """
 
-# topic_transcript_link has no jurisdiction_id: the government comes from topic_place_meeting (the map's own rows) by
-# the link's own state and government name. A name two of the topic's governments share in the state is left out
-# rather than guessed (a meeting is never shown under the wrong town).
+# The government comes from meeting_video_jurisdiction (#1925): the same video -> government attribution
+# topic_place_meeting counts, so a place's total equals the map's. _TOPIC_PLACE_MEETINGS_NAME_SQL is the fallback for a
+# serving copy that has not published that table yet: topic_place_meeting's governments by the link's own state and
+# government name (a name two of the topic's governments share in the state is left out rather than guessed).
 _TOPIC_PLACE_MEETINGS_SQL = """
+    WITH hits AS (
+        SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
+               v.jurisdiction_id, j.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+        FROM topic_transcript_link l
+        JOIN meeting_video_jurisdiction v ON v.video_id = l.video_id
+        LEFT JOIN LATERAL (
+            SELECT p.jurisdiction_name FROM topic_place_meeting p
+            WHERE p.topic_id = l.topic_id AND p.jurisdiction_id = v.jurisdiction_id LIMIT 1
+        ) j ON TRUE
+        WHERE l.topic_id = $1 AND l.state_code = $2 AND v.jurisdiction_id = ANY($3::text[])
+    )
+    SELECT h.*, count(*) OVER ()::int AS total_meetings
+    FROM hits h
+    ORDER BY h.meeting_date DESC NULLS LAST, h.video_id
+    LIMIT $4
+"""
+
+_TOPIC_PLACE_MEETINGS_NAME_SQL = """
     WITH ids AS (
         SELECT p.jurisdiction_id, p.jurisdiction_name, lower(btrim(p.jurisdiction_name)) AS name_key
         FROM topic_place_meeting p
@@ -1538,7 +1557,11 @@ async def topic_meetings_by_place(
                     if is_dc:
                         rows = await conn.fetch(_DC_PLACE_MEETINGS_SQL, state_code, ids, limit)
                     else:
-                        rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_SQL, int(key), state_code, ids, limit)
+                        try:
+                            rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_SQL, int(key), state_code, ids, limit)
+                        except asyncpg.exceptions.UndefinedTableError as e:
+                            logger.warning("topic meetings by place: meeting_video_jurisdiction missing, name match ({})", e)
+                            rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_NAME_SQL, int(key), state_code, ids, limit)
                 except asyncpg.exceptions.UndefinedTableError as e:
                     logger.warning("topic meetings by place: source mart unavailable ({})", e)
                     return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)

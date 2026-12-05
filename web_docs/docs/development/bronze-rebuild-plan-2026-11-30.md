@@ -635,3 +635,5 @@ It runs inside the build's transaction and raises if the new table has fewer tha
 (for tables of 50 rows or more). The raise rolls back the swap, so the old table stays. A deliberate shrink passes
 `--vars '{allow_shrink: true}'`. The rule above still stands: don't select the Jev views or these marts while their bronze
 input is short.
+
+**2026-12-05 (#1925):** `meeting_video_jurisdiction` (one row per `video_id`, with `jurisdiction_id` and `state_code`, built from `event_youtube_with_jurisdiction`) is a new, small projection and is **not** on the protected list: it is safe to rebuild at any time, and nothing else is built from it. `topic_transcript_link` is left as it was, so no protected table is rebuilt for this change.
