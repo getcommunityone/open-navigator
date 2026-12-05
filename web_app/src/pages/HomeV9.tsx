@@ -79,6 +79,8 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-headline.is-long { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.12; }
 .v9 .home-story-subhead { margin: 0; font-size: clamp(15px, 1.3vw, 17px); line-height: 1.5; color: #44403c; max-width: 34em; }
 .v9 .home-story-basis { margin: 8px 0 0; font-size: 13px; color: #78716c; }
+.v9 .story-basis-more { margin-top: 6px; font-size: 13px; color: #78716c; }
+.v9 .story-basis-more > summary { cursor: pointer; color: #0f766e; font-weight: 600; }
 /* Always reachable (owner, 2026-11-26): when the card pushes the buttons below the fold, they stick to the bottom of
    the screen until their own place scrolls into view, then sit there. */
 .v9 .home-story-actions { position: sticky; bottom: 0; z-index: 5; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px));

@@ -4060,3 +4060,7 @@ html.stance-snap .stance-intro {
     --map-chrome: 340px;
   }
 }
+
+/* "How we counted" (owner, 2026-12-04): the counts behind a story's title, one tap away. */
+.story-basis-more { margin-top: 4px; font-size: 13px; color: var(--ink-2); }
+.story-basis-more > summary { cursor: pointer; color: var(--teal, #0f766e); font-weight: 600; }

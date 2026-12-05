@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import BasisLine from '../stance/BasisLine'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStanceMap, fetchTopicStates } from '../../api/topics'
@@ -166,9 +167,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             (caption.kind === 'wider_position' || caption.kind === 'wider_sentiment' ? captionSubhead(caption, def.slug, scope) : def.lede)
           }
         />
-        <p className="home-story-basis">
-          {caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'}
-        </p>
+        <BasisLine text={caption.basis ?? 'Counted from local meeting recordings and transcripts that mention the topic.'} className="home-story-basis" />
         <div className="home-story-actions">
           <Link
             to={href}

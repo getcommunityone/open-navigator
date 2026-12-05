@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import BasisLine from '../components/stance/BasisLine'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import '../styles/folio.css'
@@ -461,9 +462,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           )}
         </div>
       )}
-      {title.basis && <p className="stance-title-basis">{title.basis}</p>}
-      {/* #1348: the counts above are counts of our recordings; say how many governments and meetings that is. */}
-      <CoverageLine scope={scope} />
+      {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
+      <BasisLine text={title.basis} className="stance-title-basis">
+        <CoverageLine scope={scope} />
+      </BasisLine>
       {/* #1330: where officials sided against the public, with a tap through to those meetings. */}
       {storyId === 'data-centers' && <PositionsSummary scope={scope} only="disagreement" />}
       {/* #1708: a state's list holds only the state's numbers; a point that fell back to the country is set apart. */}
