@@ -135,19 +135,27 @@ class TopicOutcomes(BaseModel):
     steps: Steps = Steps()
 
 
-# $1 topic, $2 state, $3 city -- every query below takes these three.
+# $1 topic, $2 state, $3 normalized city -- every city-scoped query below takes these three (#1719).
 _TOPIC_FILTER = "(t.query_id = $1::text OR t.topic_id::text = $1::text)"
-_PLACE = "($2::text IS NULL OR {a}.state_code = $2::text) AND ($3::text IS NULL OR lower({a}.jurisdiction_name) = lower($3::text))"
+
+
+def _place_filter(alias: str) -> str:
+    """Match state ($2) and whole normalized place name ($3 = normalize_place_name(city)), as caption-facts does (#1719)."""
+    return (
+        f"($2::text IS NULL OR {alias}.state_code = $2::text)"
+        f" AND ($3::text IS NULL OR {place_name_sql(f'{alias}.jurisdiction_name', '$3::text')})"
+    )
+
 
 _MEETINGS_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM topic_transcript_link k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
-    WHERE {_TOPIC_FILTER} AND {_PLACE.format(a='k')}
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')}
 """
 _MEETINGS_EX_SQL = f"""
     SELECT k.video_id, k.event_title, k.event_date, k.state_code, k.jurisdiction_name, k.video_url, k.evidence_passage
     FROM topic_transcript_link k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
-    WHERE {_TOPIC_FILTER} AND {_PLACE.format(a='k')} AND k.evidence_passage LIKE '%<mark>%'
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND k.evidence_passage LIKE '%<mark>%'
     ORDER BY k.event_date DESC NULLS LAST, k.video_id
     LIMIT {EXAMPLES}
 """
@@ -156,13 +164,13 @@ _MEETINGS_EX_SQL = f"""
 _MEETINGS_DC_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM data_center_meeting_mention k
-    WHERE $1::text IS NOT NULL AND {_PLACE.format(a='k')}
+    WHERE $1::text IS NOT NULL AND {_place_filter('k')}
 """
 _MEETINGS_DC_EX_SQL = f"""
     SELECT DISTINCT ON (k.meeting_date, k.video_id) k.video_id, k.meeting_title AS event_title,
            k.meeting_date AS event_date, k.state_code, k.jurisdiction_name, k.video_url, k.evidence AS evidence_passage
     FROM data_center_meeting_mention k
-    WHERE $1::text IS NOT NULL AND {_PLACE.format(a='k')} AND k.evidence LIKE '%<mark>%'
+    WHERE $1::text IS NOT NULL AND {_place_filter('k')} AND k.evidence LIKE '%<mark>%'
     ORDER BY k.meeting_date DESC NULLS LAST, k.video_id, k.passage_index
     LIMIT {EXAMPLES}
 """
@@ -185,8 +193,8 @@ _READING_DC = """
 
 # The public's reading, one row per meeting, on caption-facts' definition (#1705): every meeting the AI read (keyword
 # false hits included, as its lean_meetings), the stance from the shared PUBLIC_STANCE_SQL. Place is matched like
-# caption-facts too (the whole normalized name), so $3 here is normalize_place_name(city).
-_PUBLIC_PLACE = "($2::text IS NULL OR l.state_code = $2::text) AND ($3::text IS NULL OR " + place_name_sql("l.jurisdiction_name", "$3::text") + ")"
+# caption-facts across every step (#1719), so $3 is normalize_place_name(city).
+_PUBLIC_PLACE = _place_filter("l")
 _PUBLIC_READING_GENERIC = f"""
     SELECT l.video_id, l.state_code, l.jurisdiction_name, l.meeting_date, {PUBLIC_STANCE_SQL} AS stance
     FROM topic_meeting_lean l JOIN civicsearch_topic t ON t.topic_id = l.topic_id
@@ -212,14 +220,14 @@ def public_counts_sql(dc: bool) -> str:
 def _action_counts_sql(dc: bool) -> str:
     return f"""
         WITH r AS ({_reading_sql(dc)})
-        SELECT r.outcome, count(*)::int AS n FROM r WHERE {_PLACE.format(a='r')} GROUP BY r.outcome
+        SELECT r.outcome, count(*)::int AS n FROM r WHERE {_place_filter('r')} GROUP BY r.outcome
     """
 
 
 def _examples_sql(dc: bool, column: str, values: tuple[str, ...], public: bool = False) -> str:
     vals = ", ".join(f"'{v}'" for v in values)
     reading = (_PUBLIC_READING_DC if dc else _PUBLIC_READING_GENERIC) if public else _reading_sql(dc)
-    place = "TRUE" if public else _PLACE.format(a="r")
+    place = "TRUE" if public else _place_filter("r")
     # The newest few first, then their titles and links: the lookup runs for three rows, not the whole reading.
     return f"""
         WITH r AS ({reading}),
@@ -265,7 +273,7 @@ _LINKS_CTE = f"""
     ),
     l AS (
         SELECT m.* FROM meeting_bill_link m JOIN tb ON tb.bill_id = m.bill_uid
-        WHERE {_PLACE.format(a='m')}
+        WHERE {_place_filter('m')}
     )
 """
 _LINKS_SQL = _LINKS_CTE + """
@@ -285,13 +293,13 @@ _LINKS_EX_SQL = _LINKS_CTE + f"""
 _UPCOMING_SQL = f"""
     SELECT count(*)::int AS n FROM topic_upcoming u
     WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text) AND u.item_date >= current_date
-      AND {_PLACE.format(a='u')}
+      AND {_place_filter('u')}
 """
 _UPCOMING_EX_SQL = f"""
     SELECT u.topic_upcoming_id, u.title, u.item_date, u.state_code, u.jurisdiction_name, u.source_url, u.kind
     FROM topic_upcoming u
     WHERE (u.topic_slug = $1::text OR u.topic_id::text = $1::text) AND u.item_date >= current_date
-      AND {_PLACE.format(a='u')}
+      AND {_place_filter('u')}
     ORDER BY u.item_date, u.topic_upcoming_id
     LIMIT {EXAMPLES}
 """
@@ -365,8 +373,10 @@ async def topic_outcomes(
     key = _topic_key(topic)
     state_code = _state_code(state)
     city_name = city.strip() if city and city.strip() and state_code else None
+    city_norm = normalize_place_name(city_name) or None if city_name else None
     dc = key == DATA_CENTERS
-    args = (key, state_code, city_name)
+    # Every city-scoped step uses the normalized whole place name, matching caption-facts (#1719).
+    args = (key, state_code, city_norm)
     with tracer.start_as_current_span("topics.outcomes") as span:
         span.set_attribute("topics.topic", key)
         span.set_attribute("topics.state", state_code or "")
@@ -376,10 +386,8 @@ async def topic_outcomes(
             async with pool.acquire() as conn:
                 m_rows = await _try(conn, _MEETINGS_DC_SQL if dc else _MEETINGS_SQL, *args)
                 m_ex = await _try(conn, _MEETINGS_DC_EX_SQL if dc else _MEETINGS_EX_SQL, *args) or []
-                # The public's lean reads caption-facts' definition and place match (#1705).
-                pub_args = (key, state_code, normalize_place_name(city_name) or None if city_name else None)
-                lean_rows = await _try(conn, public_counts_sql(dc), *pub_args)
-                lean_ex = await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *pub_args)
+                lean_rows = await _try(conn, public_counts_sql(dc), *args)
+                lean_ex = await _try(conn, _examples_sql(dc, "stance", tuple(STANCE), public=True), *args)
                 act_rows = await _try(conn, _action_counts_sql(dc), *args)
                 act_ex = await _try(conn, _examples_sql(dc, "outcome", tuple(ACTION)), *args)
                 bill_rows = await _try(conn, _BILLS_SQL, key, state_code)
