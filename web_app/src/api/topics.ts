@@ -1,6 +1,7 @@
 // API client for the policy-topic taxonomy (browse of topics + their keyword
 // clusters). Backs the Browse Topics page.
 import api from '../lib/api'
+import type { HeadlineFields } from '../components/HeadlineSummary'
 
 export interface TopicSummary {
   topic_id: number
@@ -82,7 +83,7 @@ export async function fetchTopics(state?: string, city?: string): Promise<TopicS
 }
 
 /** A meeting whose transcript matched a curated topic's keywords. */
-export interface TopicMeeting {
+export interface TopicMeeting extends HeadlineFields {
   video_id: string
   title: string | null
   /** ISO yyyy-mm-dd or null. */
