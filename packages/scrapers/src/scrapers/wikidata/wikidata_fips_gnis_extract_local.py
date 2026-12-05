@@ -297,10 +297,16 @@ def save_to_postgres(records: list[dict]) -> None:
     from psycopg2.extras import execute_values
 
     db_url = (
-        os.getenv("NEON_DATABASE_URL_DEV")
+        os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("DATABASE_URL")
-        or "postgresql://postgres:postgres@localhost:5432/open_navigator_stats"
-    )
+        or ""
+    ).strip()
+    if not db_url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or DATABASE_URL."
+        )
     logger.info(f"Writing {len(records):,} rows to Postgres (bronze.bronze_jurisdiction_wikidata_fips_gnis_map)…")
 
     conn = psycopg2.connect(db_url)

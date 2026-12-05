@@ -110,12 +110,19 @@ TOMBSTONE_SOURCE_PREFIX = "tombstone:"
 
 
 def _database_url(explicit: Optional[str]) -> str:
-    return (
+    url = (
         explicit
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
         or os.getenv("NEON_DATABASE_URL_DEV")
         or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or NEON_DATABASE_URL."
+        )
+    return url
 
 
 _PENDING_ORDER_CLAUSES = {

@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicsYoy, type YoyResponse } from '../api/topicsYoy'
+import { dropInactive } from '../api/topics'
+import { useInactiveTopics } from './useInactiveTopics'
 import { buildHotPills, type LiveChip } from '../utils/hotTopics'
 
 /** The yoy query the hero pills and Browse all topics share (one cache entry per place). */
@@ -18,6 +20,9 @@ export function useHotTopics(live: LiveChip[], stateCode?: string | null, city?:
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const pills = useMemo(() => buildHotPills(live, q.data), [live, q.data])
-  return { pills, yoy: q.data, pending: q.isPending, failed: q.isError }
+  // #1851: merged and retired themes are not pills; the registry says which.
+  const inactive = useInactiveTopics()
+  const yoy = useMemo(() => (q.data ? { ...q.data, topics: dropInactive(q.data.topics, inactive) } : q.data), [q.data, inactive])
+  const pills = useMemo(() => buildHotPills(live, yoy), [live, yoy])
+  return { pills, yoy, pending: q.isPending, failed: q.isError }
 }

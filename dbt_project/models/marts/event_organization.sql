@@ -29,9 +29,14 @@ with src as (
     {% endif %}
 ),
 
+-- Junk-channel gate (#1771): an analysis of a gated video is not in event_meeting, and
+-- first/last_seen_analysis_id are foreign keys into it. The organization is an entity,
+-- not a meeting, so it stays; only the pointer to the gated meeting is left null.
 analysis as (
-    select id as analysis_id, event_id as legacy_event_id
-    from {{ source('bronze', 'bronze_events_analysis_ai') }}
+    select a.id as analysis_id, a.event_id as legacy_event_id,
+           (gv.video_id is not null) as is_gated
+    from {{ source('bronze', 'bronze_events_analysis_ai') }} a
+    left join {{ ref('int_youtube_gated_video') }} gv on gv.video_id = a.video_id
 ),
 
 events as (
@@ -62,8 +67,8 @@ select
     s.financial_interest,
 
     -- first/last seen event resolution (aggregated grain)
-    s.first_seen_event_id                       as first_seen_analysis_id,
-    s.last_seen_event_id                        as last_seen_analysis_id,
+    case when fa.is_gated then null else s.first_seen_event_id end as first_seen_analysis_id,
+    case when la.is_gated then null else s.last_seen_event_id end  as last_seen_analysis_id,
     fe.c1_event_id                              as first_c1_event_id,
     le.c1_event_id                              as last_c1_event_id,
 
@@ -72,6 +77,6 @@ select
 
 from src s
 left join analysis fa on fa.analysis_id = s.first_seen_event_id
-left join events   fe on fe.legacy_id   = fa.legacy_event_id
+left join events   fe on fe.legacy_id   = fa.legacy_event_id and not fa.is_gated
 left join analysis la on la.analysis_id = s.last_seen_event_id
-left join events   le on le.legacy_id   = la.legacy_event_id
+left join events   le on le.legacy_id   = la.legacy_event_id and not la.is_gated

@@ -1,0 +1,19 @@
+version: 2
+
+models:
+  - name: stg_news_item
+    description: >
+      News and podcast items from bronze.bronze_news_item (#1784), one row per news_item_id, with the
+      feed's own fields (places, organizations, topic_query_ids) read out of raw. No person names are read.
+    columns:
+      - name: news_item_id
+        description: "md5(source | url). Primary key."
+        tests: [unique, not_null]
+      - name: url
+        tests: [not_null]
+      - name: places
+        description: "jsonb array of GDELT places: name, type, adm1, adm2, feature_id."
+      - name: topic_query_ids
+        description: "curated_topics.query_id values the story was fetched for."
+      - name: story_at
+        description: "published_at, else first_seen_at."

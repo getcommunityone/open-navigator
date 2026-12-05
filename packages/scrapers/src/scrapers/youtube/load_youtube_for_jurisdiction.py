@@ -118,17 +118,30 @@ def main() -> None:
     parser.add_argument(
         "--database-url",
         default=None,
-        help="Postgres URL (default NEON_DATABASE_URL_DEV / NEON_DATABASE_URL)",
+        help="Postgres URL override (default from OPEN_NAVIGATOR_DATABASE_URL / NEON_DATABASE_URL_DEV)",
+    )
+    parser.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in)",
     )
     args = parser.parse_args()
     require_vpn()  # channel listing and captions reach YouTube (#488)
 
-    db_url = (
-        args.database_url
-        or os.getenv("NEON_DATABASE_URL_DEV")
-        or os.getenv("NEON_DATABASE_URL")
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+    from core_lib.db import dsn_host, resolve_target_database_url
+
+    if args.database_url:
+        db_url = args.database_url.strip()
+        target_label = "override"
+    else:
+        try:
+            db_url = resolve_target_database_url(args.target)
+        except (RuntimeError, ValueError) as exc:
+            logger.error("{}", exc)
+            raise SystemExit(2) from exc
+        target_label = args.target
+    logger.info("Target database ({}): {}", target_label, dsn_host(db_url))
     channel_id = args.channel_id.strip()
     channel_title = (args.channel_title or args.jurisdiction_name).strip()
     channel_url = (

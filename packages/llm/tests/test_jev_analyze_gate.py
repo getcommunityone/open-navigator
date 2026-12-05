@@ -23,7 +23,7 @@ def test_iter_videos_skips_jev_gated_ids(monkeypatch, tmp_path):
         ensure_local_from_bronze=False,
         _jev_skip_video_ids={"skip1"},
         output_dir=str(tmp_path),
-        database_url="",
+        database_url="postgresql://test@localhost/nav",
     )
     out = list(mtp.iter_videos_to_analyze(videos, args, "jid", "AL"))
     assert [v.video_id for v in out] == ["keep1"]

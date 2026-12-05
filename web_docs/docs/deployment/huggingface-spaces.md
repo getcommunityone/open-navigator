@@ -99,7 +99,7 @@ Dockerfile.huggingface # Multi-stage Docker build
 # Install huggingface-hub
 pip install huggingface-hub
 
-# Login with your token
+# Login with your token (`hf auth whoami` checks the current session)
 hf auth login
 
 # Create the Space (replace your_hf_username)

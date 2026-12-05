@@ -9,6 +9,8 @@ models:
       is the verbatim passage (matched words in <mark>) that put the meeting in the cohort.
     config:
       materialized: table
+      post_hook:
+        - "{{ guard_no_shrink() }}"
       on_schema_change: fail
       contract:
         enforced: true
@@ -81,3 +83,41 @@ models:
         data_type: text
       - name: screened_at
         data_type: timestamp with time zone
+
+unit_tests:
+  - name: mpq_jev_two_question_versions_one_row_each
+    description: >
+      #1973: a meeting screened under two question versions gives ONE row per question: the latest reading that
+      asked that question (v1's data-centers slug beats v2's newer reading without it), else the latest reading.
+    model: meeting_policy_question_jev
+    given:
+      - input: ref('stg_jev__transcript_screen')
+        rows:
+          - {video_id: v1, question_version: old, meeting_kind: government_meeting, dc_outcome: moratorium, dc_outcome_p: 0.99, str_outcome: null, str_outcome_p: null, question_probabilities: '{"allow_data_centers": 0.72}', screened_at: '2026-11-25 10:00:00+00'}
+          - {video_id: v1, question_version: new, meeting_kind: government_meeting, dc_outcome: approved, dc_outcome_p: 0.9, str_outcome: null, str_outcome_p: null, question_probabilities: '{}', screened_at: '2026-11-27 10:00:00+00'}
+          - {video_id: v2, question_version: old, meeting_kind: town_hall, dc_outcome: null, dc_outcome_p: null, str_outcome: denied, str_outcome_p: 0.8, question_probabilities: '{"allow_short_term_rentals": 0.6}', screened_at: '2026-11-25 10:00:00+00'}
+          - {video_id: v2, question_version: new, meeting_kind: town_hall, dc_outcome: null, dc_outcome_p: null, str_outcome: approved, str_outcome_p: 0.7, question_probabilities: '{"allow_short_term_rentals": 0.9}', screened_at: '2026-11-27 10:00:00+00'}
+      # policy_question and data_center_meeting_mention have array columns dbt can't null-fill: given as SQL with
+      # only the columns the model reads.
+      - input: ref('policy_question')
+        format: sql
+        rows: |
+          select 'q-dc'::text as question_id, 'Should we allow new data centers?'::text as canonical_text
+          union all
+          select 'q-str', 'Should we allow short-term rentals?'
+      - input: ref('data_center_meeting_mention')
+        format: sql
+        rows: |
+          select 'v1'::text as video_id, 'a <mark>data center</mark>'::text as evidence,
+                 10::numeric as start_seconds, 1 as passage_index
+      - input: ref('topic_transcript_link')
+        rows:
+          - {video_id: v2, topic_id: 100003, evidence_passage: '<mark>short-term rental</mark>', n_keyword_hits: 3}
+      - input: ref('event_documents')
+        rows:
+          - {event_document_id: 1, video_id: v1, event_title: Council, event_date: '2026-11-20', jurisdiction_name: Town A, state_code: AL, state: Alabama, city: Town A, video_url: 'https://youtu.be/v1'}
+          - {event_document_id: 2, video_id: v2, event_title: Council, event_date: '2026-11-20', jurisdiction_name: Town B, state_code: AL, state: Alabama, city: Town B, video_url: 'https://youtu.be/v2'}
+    expect:
+      rows:
+        - {video_id: v1, question_id: q-dc, question_version: old, outcome: moratorium}
+        - {video_id: v2, question_id: q-str, question_version: new, outcome: approved}

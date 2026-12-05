@@ -480,3 +480,18 @@ Yes Sorted by video count (largest first)
 ---
 
 **Thank you for catching this!** Your hometown helped improve the discovery system for ALL 3,000+ cities we'll be scraping!
+
+## Channels whose own words disagree (#1914)
+
+`python -m scrapers.discovery.channel_government_mismatch --channel-disagrees` also lists channels whose video
+titles look fine but whose own description or website names a *different* government. These rows have
+`flagged_by: "channel_says"`, and each needs a resolved suggestion with another name or another state.
+
+Rules that keep it from crying wolf:
+- **A place phrase counts only as an ownership claim**: "City of", "channel for", "official", "news from",
+  "covering", "used by". "Chatham is a village in Sangamon County, Illinois" and "located in Runnels County" are
+  mentions, not claims.
+- **A host carrying the filed place's own name agrees** (`boston.gov` for Boston), unless it carries another state
+  code (`pasadenatx.gov` is not Pasadena, CA).
+- **State agency hosts are ignored**: `oregon.gov`, `mass.gov`, `ny.gov`.
+- **Suggestions are reviewed by a person** before they go into the `youtube_channel_attribution_override` seed (#526).

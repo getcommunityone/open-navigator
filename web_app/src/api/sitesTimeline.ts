@@ -10,6 +10,7 @@ type Schemas = components['schemas']
 export type SitesTimelineResponse = Schemas['SitesTimelineResponse']
 export type TimelineSite = Schemas['TimelineSite']
 export type TimelineYear = Schemas['TimelineYear']
+export type RecordedGovernment = Schemas['RecordedGovernment']
 export type RecordedCoverageResponse = Schemas['RecordedCoverageResponse']
 
 /** Sites narrow by state only (the source places sites by state), so a city is never sent. */
@@ -33,5 +34,18 @@ export async function fetchRecordedCoverage(stateCode?: string, city?: string | 
     'coverage.recorded-meetings.load',
     async () => (await api.get<RecordedCoverageResponse>('/coverage/recorded-meetings', { params })).data,
     { 'coverage.scope_level': stateCode ? (city ? 'city' : 'state') : 'national' },
+  )
+}
+
+export interface RecordedCoverageByStateResponse {
+  available: boolean
+  states: { state_code: string; governments: number; meetings: number }[]
+}
+
+/** Every state's recorded coverage in one request (#1693): GET /api/coverage/recorded-meetings/by-state. */
+export async function fetchRecordedCoverageByState(): Promise<RecordedCoverageByStateResponse> {
+  return withSpan(
+    'coverage.recorded-meetings.by-state.load',
+    async () => (await api.get<RecordedCoverageByStateResponse>('/coverage/recorded-meetings/by-state')).data,
   )
 }

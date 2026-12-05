@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts, TopicSummary } from '../api/topics'
 import { STORIES } from './dataStory'
-import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from './storyIndex'
+import { buildTiles } from './homeTopicTiles'
+import { liveStoryOrder, storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } from './storyIndex'
+import { nextStoryLink } from './storyNav'
+import { deriveTopicStories } from './topicStories'
 
 // Test stand-ins shaped like GET /api/topics rows, not warehouse figures.
 const topic = (topic_id: number, query_id: string, name: string, meeting_count: number | null, source = 'curated'): TopicSummary => ({
@@ -107,5 +110,45 @@ describe('card title and meetings', () => {
 
   it('titles a scoped card with its place', () => {
     expect(storyCardTitle(dc, facts({}), ALABAMA)).toMatch(/Alabama/)
+  })
+})
+
+describe('one order for every story list (#1220)', () => {
+  const liveCards = () => storyIndexCards(CATALOG).filter((c) => c.status === 'live')
+
+  it('the live stories follow the /stories cards and the home strip, not the meeting counts', () => {
+    const order = liveStoryOrder(CATALOG).map((s) => s.id)
+    expect(order).toEqual(liveCards().map((c) => c.story))
+    expect(order).toEqual(buildTiles(CATALOG).filter((t) => t.status === 'live' && t.story).map((t) => t.story))
+    // Guns has the most meetings but is the strip's fourth tile; Short-term rentals is second.
+    expect(order.slice(0, 4)).toEqual(['data-centers', 'short-term-rentals', 'license-plate-readers', 'guns'])
+  })
+
+  it.each([
+    ['national', ''],
+    ['a state', '?state=AL'],
+  ])('Next story from story N is the (N+1)th card on /stories, at %s scope', (_label, query) => {
+    const cards = liveCards()
+    const live = liveStoryOrder(CATALOG)
+    cards.forEach((card, n) => {
+      const link = nextStoryLink(card.story!, query, live)
+      if (n === cards.length - 1) {
+        expect(link).toMatchObject({ href: `/stories${query}`, next: null })
+      } else {
+        expect(link.next?.id).toBe(cards[n + 1]!.story)
+        expect(link.href).toBe(`/stories/${cards[n + 1]!.story}${query}`)
+      }
+    })
+  })
+
+  it('keeps the story names the story pages use', () => {
+    const titles = Object.fromEntries(liveStoryOrder(CATALOG).map((s) => [s.id, s.title]))
+    const defs = deriveTopicStories(CATALOG)
+    expect(titles.guns).toBe(defs.guns!.title)
+    expect(titles['data-centers']).toBe(STORIES['data-centers']!.topic.charAt(0).toUpperCase() + STORIES['data-centers']!.topic.slice(1))
+  })
+
+  it('with no catalog lists the registry stories only', () => {
+    expect(liveStoryOrder(null).map((s) => s.id)).toEqual(Object.keys(STORIES))
   })
 })

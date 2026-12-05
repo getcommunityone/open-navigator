@@ -103,12 +103,23 @@ def main(argv: Optional[list[str]] = None) -> int:
         action="store_true",
         help="Write the UPDATE (default is dry-run count only).",
     )
+    parser.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in).",
+    )
     args = parser.parse_args(argv)
 
-    from core_lib.db import resolve_target_database_url
+    from core_lib.db import dsn_host, resolve_target_database_url
     import psycopg2
 
-    url = resolve_target_database_url()
+    try:
+        url = resolve_target_database_url(args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
+    logger.info("Target database ({}): {}", args.target, dsn_host(url))
     conn = psycopg2.connect(url)
     try:
         n = count_mismatched_rows(conn)

@@ -1,0 +1,14 @@
+version: 2
+
+models:
+  - name: stg_meeting_headline_ai
+    description: >
+      bronze.bronze_meeting_headline_ai typed, latest prompt_version per video_id, with house-number
+      street addresses stripped from title, summary and each decision headline (#1846).
+    columns:
+      - name: video_id
+        data_tests: [unique, not_null]
+      - name: prompt_version
+        data_tests: [not_null]
+      - name: created_at
+        data_tests: [not_null]

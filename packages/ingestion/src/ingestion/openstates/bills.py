@@ -54,10 +54,6 @@ _TARGET_ENV_CHAIN = (
     "DATABASE_URL",
 )
 
-_DEFAULT_SOURCE_DSN = "postgresql://postgres:password@localhost:5433/openstates"
-
-# Pull the 2-letter state code out of an OCD jurisdiction id:
-#   ocd-jurisdiction/country:us/state:al/government
 _STATE_FROM_OCD = re.compile(r"/state:([a-z]{2})(?:/|$)", re.IGNORECASE)
 
 
@@ -66,7 +62,12 @@ _STATE_FROM_OCD = re.compile(r"/state:([a-z]{2})(?:/|$)", re.IGNORECASE)
 # ---------------------------------------------------------------------------
 def resolve_source_dsn() -> str:
     """OpenStates source DSN, defaulting to the documented local instance."""
-    return os.getenv("OPENSTATES_DATABASE_URL", "").strip() or _DEFAULT_SOURCE_DSN
+    dsn = os.getenv("OPENSTATES_DATABASE_URL", "").strip()
+    if not dsn:
+        raise RuntimeError(
+            "OPENSTATES_DATABASE_URL is not set; configure it in .env or the environment."
+        )
+    return dsn
 
 
 def resolve_target_dsn() -> str | None:

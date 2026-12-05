@@ -94,6 +94,16 @@
 .dc-tl-dot:focus-visible {
   outline: 2px solid var(--ink, #121116);
 }
+.dc-tl-dot.is-kbd {
+  stroke: var(--ink, #121116);
+  stroke-width: 2px;
+  paint-order: stroke;
+  filter: drop-shadow(0 0 0 var(--paper, #fff)) drop-shadow(0 0 2px var(--ink, #121116));
+}
+svg[data-map-keys]:focus-visible {
+  outline: 2px solid var(--ink, #121116);
+  outline-offset: 2px;
+}
 .dc-tl-dot.is-picked {
   stroke: var(--ink, #121116);
 }
@@ -191,10 +201,8 @@
   .dc-tl {
     gap: 4px;
   }
-  .dc-tl-map svg,
-  .dc-tl-map-skeleton {
-    max-height: 17vh;
-  }
+  /* The map is no longer capped at 17vh here (#1724): it was 62 to 118px tall on a phone. It keeps the 42vh cap above, and
+     the phone fit draws it as tall as the room allows (`data-fit-flex`), before it zooms anything. */
   .dc-tl-counts {
     font-size: 11px;
   }
@@ -251,5 +259,14 @@
     border-radius: 50%;
     border: 0;
     background: var(--ink, #121116);
+  }
+}
+
+/* The line under the map's title says the title again ("Mapped data center sites on record by 2026, Oregon" under
+   "55 mapped sites in Oregon by 2026, 13 planned"). Under 768px, where the phone layout fits the figure above the bottom
+   bar, its line goes to the map (#1724). */
+@media (max-width: 767px) {
+  .dc-tl-stage .chart-frame-caption {
+    display: none;
   }
 }

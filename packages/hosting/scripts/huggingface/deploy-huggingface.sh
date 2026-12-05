@@ -154,7 +154,7 @@ fi
 
 # Authenticate with HuggingFace
 echo "🔐 Checking Hugging Face authentication..."
-if ! hf whoami &> /dev/null; then
+if ! hf auth whoami &> /dev/null; then
     # Not logged in - try to login with token from .env
     if [ -n "$HF_TOKEN" ]; then
         echo "🔑 Logging in with HF_TOKEN from .env..."
@@ -178,7 +178,7 @@ if ! hf whoami &> /dev/null; then
         exit 1
     fi
 else
-    echo "✅ Already authenticated as: $(hf whoami)"
+    echo "✅ Already authenticated as: $(hf auth whoami)"
 fi
 echo ""
 

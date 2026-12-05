@@ -11,6 +11,30 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (4 Dec 2026, #1774): a screen's headline says what there is first
+
+[#1774](https://github.com/getcommunityone/open-navigator/issues/1774). The owner, on the Alabama story's Agendas screen:
+"This is very hard to read and understand". The headline read "None of the 1 meeting agenda that names a data center in
+Alabama is for an upcoming meeting." It opened with a negative, counted one thing as "the 1" and kept its point for the
+last words. Four sentences had that form. Each now says what there is, then what is missing, and reads right for one and
+for many. A headline still never starts with a figure, so the place comes first, and no sentence states a count of 0.
+
+| Screen | Before | Now |
+|---|---|---|
+| Agendas, none upcoming, one agenda | None of the 1 meeting agenda that names a data center in Alabama is for an upcoming meeting. | In Alabama, 1 meeting agenda names a data center. Its meeting date has passed. |
+| Agendas, none upcoming, many | None of the 12 meeting agendas that name a data center in Alabama is for an upcoming meeting. | In Alabama, 12 meeting agendas name a data center. All are for meetings whose date has passed. |
+| Agendas, some upcoming | Of 12 meeting agendas that name a data center in Alabama, 3 are for upcoming meetings and 9 for past ones. | In Alabama, 12 meeting agendas name a data center: 3 for upcoming meetings, 9 for past ones. |
+| Sites, none operating | None of the 3 data center sites in Alabama are listed as operating; 2 are planned or under construction. | In Alabama, 3 data center sites are listed: none as operating yet, 2 as planned or under construction. |
+| Who spoke, no speaker | None of the 9 meetings reviewed in Alabama had a public speaker on a data center item. | The 9 meetings reviewed in Alabama had no public speaker on a data center item. |
+| How readers answered, nobody chose it | None of the 50 readers across the country answered disagree so far. | No reader across the country has answered disagree so far (50 answers). |
+
+The old Agendas and Sites sentences could also state a 0 ("and 0 for past ones", "0 are planned or under construction")
+when one side was empty. The new forms leave the empty side out, and say that a past agenda's meeting date has passed,
+not that the meeting was held (the record has the date, not whether it met): "In Alabama, 4 meeting agendas name a data center, all
+for upcoming meetings." The forms are `agendasHeadline`, `sitesNoneOperatingHeadline` and `speakersNoneFound` in
+`web_app/src/utils/dataStory.ts` and `noneChoseSentence` in `stanceContinuum.ts`, with tests in
+`headlineForms.test.ts`.
+
 ## Decision (3 Dec 2026, #1711): "hates" and "loves" only for a strong lean
 
 The owner, answering the outside review in [#1689](https://github.com/getcommunityone/open-navigator/issues/1689):
@@ -43,6 +67,63 @@ and [#1234](https://github.com/getcommunityone/open-navigator/issues/1234) ("hat
 [#989](https://github.com/getcommunityone/open-navigator/issues/989) / [#1190](https://github.com/getcommunityone/open-navigator/issues/1190),
 and the p2 wording of #1316 ("Alabama hates data centers." now needs 20 meetings and 70% in Alabama). The earlier sections
 stay as the history; the thresholds table below lists the new constants.
+
+## Decision (4 Dec 2026, #1781): one rule for the strong verb at every level
+
+This extends the decision of December 3 above. The owner, on the home page: "we should be consistent in our wording rules
+we should not use hate at the national level if it is not true use the nuance of the state level"
+([#1781](https://github.com/getcommunityone/open-navigator/issues/1781)).
+
+The home page read "America hates data centers." beside a map on which a third of the states leaned the other way, while
+Alabama, with the same kind of record, read "Alabama is divided on data centers." The figures on December 4, 2026:
+
+| | The nation | Alabama |
+|---|---|---|
+| Meetings read where the public spoke | 341 of 1,828 | 8 of 71 |
+| Of those, the public mostly against | 283 (83%) | 6 |
+| Decisions with a recorded vote, by which way they went | 7 for data centers, 5 against | 1 for |
+| Title before | America hates data centers. | Alabama is divided on data centers. |
+
+Both titles came from one check (#1289, #1290): a title that takes a side gives way to "is divided on" when the recorded
+votes went the other way, and votes lean a way only with two thirds of the decisions. One decision is all of Alabama's,
+so Alabama was divided. Seven of twelve is 58%, so the nation kept the strongest verb we have.
+
+- **The rule.** A strong verb ("hates", "loves") is for a record with nothing pointing the other way. It needs the
+  December 3 thresholds (the public spoke in at least 20 meetings, at least 70% leaned that way) **and** recorded
+  decisions that did not go the other way more often than the public's way. When more of the scope's decisions went the
+  other way than went the public's way, the title is "[Place] is divided on [topic]." and its basis ends with the votes
+  ("Recorded votes went the other way: 7 of 12 decisions with a recorded vote went for data centers."). The same test
+  runs for the nation, a state and a city on its own page (`voteMajoritySide` in `stanceEvidence.ts`, used by
+  `checkAgainstRecord` in `storyCaption.ts`).
+- **What is counted.** A decision counts by which way its vote went for the topic (`decisions_for`,
+  `decisions_against`: a passed moratorium is against, a passed approval is for). A decision that went neither way is in
+  neither count, so "7 of 12" is 7 of the 12 that went one way or the other. There is no minimum number of decisions:
+  one is enough, as it already was for a title without a strong verb (Alabama's one decision). An even split changes
+  nothing. A minimum is a choice still open to the owner.
+- **A place shown a broader title shows exactly that scope's title** ([#1807](https://github.com/getcommunityone/open-navigator/issues/1807)).
+  A town with too few meetings of its own is shown its state's conclusion (#1200, #1316). Each `wider` item of
+  `GET /api/topics/{topic}/caption-facts` now carries `votes` (`decisions`, `decisions_for`, `decisions_against`: the same
+  meaning and the same query as the top-level `votes`, scoped to the state), so the town's page runs the same test as the
+  state's own page: the strong verb when nothing points the other way, "[State] is divided on [topic]." when more of the
+  state's decisions went the other way, with the state's votes ending the basis line. A town and its state with the same
+  facts read the same title. Between #1787 and #1807 such a title never took a strong verb; that rule is gone. An older
+  server that sends no `votes` on a `wider` item still gets a title without a strong verb, since the test cannot be run.
+- **A title without a strong verb is unchanged.** "Mostly opposes" and "mostly supports" still give way only when two
+  thirds of the decisions went the other way (#1290). An even split of decisions changes nothing.
+- **Today** the nation reads "America is divided on data centers." Alabama's title is unchanged.
+- **The story's own line** under the national title ("our nation is clearly at a fever pitch of data center opposition")
+  is shown only under a title that says "hates". Under "is divided on" the line is the one every divided place has, and
+  under "mostly opposes" it is a plain line (on the method, or "the public has mostly spoken against ..." for the older
+  rule that an older server's facts fall back to).
+- **The page says so.** The note behind "How to read this map" (`strongVerbNote`) now states the whole rule: "The title
+  says "hates" or "loves" only when the public spoke in at least 20 meetings, at least 70% of them leaned that way, and
+  no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or
+  "mostly supports". Where more recorded decisions went the other way, it reads "is divided on"."
+
+This supersedes the last sentence of the #1290 section below ("nationally the votes are mixed (7 for, 5 against), so the
+title is "America hates data centers." again") and the "unchanged" national title in the December 3 section. Not settled
+here: the map beside the title colors each state by its own speakers, a different measure from the meetings the title
+counts ([#1677](https://github.com/getcommunityone/open-navigator/issues/1677)).
 
 ## Decision (27 Nov 2026, #1316): a place never borrows America's title
 

@@ -13,7 +13,7 @@ Rule from the owner (#1409): "We always need a colour legend to indicate what th
 - **A takeaway title.** It says the most interesting, impactful thing the real data supports for the scope and topic, not a description.
   Descriptions ("Short-term rental meetings by county · Florida") go in the one-line caption under the title.
 - **A compact colour legend**, directly under or beside the visual, for every colour and shape drawn: stance colours in the topic's own
-  position words, grey for "meetings, no stance on record", darker meaning more meetings, a ring for a town on record, hatched for proposed.
+  position words, grey for "came up at meetings, no side known", darker meaning more meetings, a ring for a city, town or school district with meetings, hatched for proposed.
   It wraps to one or two lines on a phone and is never behind a "More" control.
 - Legend colours come from the same palette constants the visual draws with (`BOX_COLORS`, `MEETING_GREYS`, `PHASE_COLOR`, `TONE_COLOR`,
   the CSS variables of `storyCharts.css`), so the two cannot drift.

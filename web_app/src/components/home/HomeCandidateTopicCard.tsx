@@ -1,3 +1,4 @@
+import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -45,7 +46,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
     queryKey: ['topic-story', topic.topic_id, 'states', 3],
     queryFn: () => fetchTopicStates(topic.topic_id, { quotes_per_state: 3 }),
     staleTime: 5 * 60_000,
-    retry: 1,
+    ...HOME_CARD_QUERY,
   })
   const quotes = useMemo(() => {
     const out = new Map<string, StateQuote[]>()
@@ -147,7 +148,12 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       </div>
       <div className="home-story-map">
         {states.isError ? (
-          <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
+          <p className="text-sm text-stone-500">
+            The map could not be loaded right now.{' '}
+            <button type="button" className="underline font-semibold" onClick={() => void states.refetch()}>
+              Try again
+            </button>
+          </p>
         ) : stateCode ? (
           <TopicCountyMap
             topicId={topic.topic_id}

@@ -62,9 +62,12 @@ from llm.enrichment.entity_resolution import (
 )
 
 # Database URLs
-POSTGRES_PASSWORD = os.getenv('POSTGRES_PASSWORD', 'password')
-BRONZE_DB_URL = os.getenv('LOCAL_BRONZE_DATABASE_URL', f'postgresql://postgres:{POSTGRES_PASSWORD}@localhost:5433/open_navigator_bronze')
-NEON_DB_URL = os.getenv('NEON_DATABASE_URL_DEV', f'postgresql://postgres:{POSTGRES_PASSWORD}@localhost:5433/open_navigator')
+BRONZE_DB_URL = (os.getenv("LOCAL_BRONZE_DATABASE_URL") or "").strip()
+NEON_DB_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
 
 
 class BronzeToProductionMerger:
@@ -772,6 +775,12 @@ def main():
     )
     
     args = parser.parse_args()
+    if not args.bronze_db:
+        raise RuntimeError("LOCAL_BRONZE_DATABASE_URL is not set and --bronze-db was not provided.")
+    if not args.production_db:
+        raise RuntimeError(
+            "OPEN_NAVIGATOR_DATABASE_URL / NEON_DATABASE_URL_DEV is not set and --production-db was not provided."
+        )
     
     logger.info("=" * 70)
     logger.info("BRONZE → PRODUCTION MERGE")

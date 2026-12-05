@@ -8,8 +8,14 @@ import asyncio
 import pytest
 
 from scrapers.discovery.channel_government_mismatch import (
+    DescriptionPlaceClaim,
+    JurisdictionRef,
+    build_jurisdiction_index,
     channel_videos_name_other_government,
+    evaluate_channel_says,
+    extract_description_place_claims,
     handle_text,
+    match_host_to_jurisdictions,
     named_governments,
     real_channel_title,
     title_names_other_government,
@@ -196,3 +202,141 @@ def test_api_name_search_drops_hits_naming_another_government(monkeypatch: pytes
 
     found = asyncio.run(run())
     assert [c["channel_id"] for c in found] == ["UCcounty0000000000000"]
+
+
+# ── #1854: Channel description place-phrase & website host signals ───────────
+
+
+def _sample_index():
+    return build_jurisdiction_index(
+        [
+            JurisdictionRef("covington_1320064", "Covington", "city", "GA", "http://www.cityofcovington.org/"),
+            JurisdictionRef("covington_5315290", "Covington", "city", "WA", "https://covingtonwa.gov"),
+            JurisdictionRef("bartow_13015", "Bartow County", "county", "GA", "http://www.bartowga.org"),
+            JurisdictionRef("bartow_1203675", "Bartow", "city", "FL", "https://www.cityofbartow.net"),
+            JurisdictionRef("cobb_13067", "Cobb County", "county", "GA", "https://www.cobbcounty.org"),
+            JurisdictionRef("cary_3710740", "Cary", "town", "NC", "https://www.carync.gov"),
+        ]
+    )
+
+
+def test_extract_description_place_claims_city_town_county() -> None:
+    assert extract_description_place_claims("News from the City of Covington, WA") == [
+        DescriptionPlaceClaim(kind="city", place="covington", state_code="WA", evidence="City of Covington, WA")
+    ]
+    assert extract_description_place_claims("Official channel for the Town of Cary, North Carolina.") == [
+        DescriptionPlaceClaim(kind="town", place="cary", state_code="NC", evidence="Town of Cary, North Carolina")
+    ]
+    assert extract_description_place_claims("Bartow County, GA Board of Commissioners") == [
+        DescriptionPlaceClaim(kind="county", place="bartow", state_code="GA", evidence="Bartow County, GA")
+    ]
+    assert extract_description_place_claims("County of Cobb, GA") == [
+        DescriptionPlaceClaim(kind="county", place="cobb", state_code="GA", evidence="County of Cobb, GA")
+    ]
+    assert extract_description_place_claims("City of Bartow meetings") == [
+        DescriptionPlaceClaim(kind="city", place="bartow", state_code="", evidence="City of Bartow")
+    ]
+    assert extract_description_place_claims("City of Pharr's official channel") == [
+        DescriptionPlaceClaim(kind="city", place="pharr", state_code="", evidence="City of Pharr's")
+    ]
+    assert extract_description_place_claims("meetings of Lawrence County") == [
+        DescriptionPlaceClaim(kind="county", place="lawrence", state_code="", evidence="Lawrence County")
+    ]
+
+
+def test_evaluate_channel_says_covington_wa_filed_under_ga_disagrees_and_suggests_wa() -> None:
+    idx = _sample_index()
+    res = evaluate_channel_says(
+        filed_jurisdiction_id="covington_1320064",
+        jurisdiction_name="Covington",
+        jurisdiction_type="city",
+        state_code="GA",
+        channel_description="News from the City of Covington, WA",
+        channel_external_links=[{"title": "Website", "url": "https://covingtonwa.gov"}],
+        jurisdiction_index=idx,
+    )
+    assert res["channel_says"] == "disagrees"
+    assert res["channel_says_jurisdiction_id"] == "covington_5315290"
+    assert "covingtonwa.gov" in (res["channel_says_evidence"] or "")
+
+
+def test_evaluate_channel_says_agrees_on_matching_description_or_subdomain_host() -> None:
+    idx = _sample_index()
+    res_desc = evaluate_channel_says(
+        filed_jurisdiction_id="covington_5315290",
+        jurisdiction_name="Covington",
+        jurisdiction_type="city",
+        state_code="WA",
+        channel_description="News from the City of Covington, WA",
+        jurisdiction_index=idx,
+    )
+    assert res_desc == {
+        "channel_says": "agrees",
+        "channel_says_jurisdiction_id": "covington_5315290",
+        "channel_says_evidence": "City of Covington, WA",
+    }
+
+    res_sub = evaluate_channel_says(
+        filed_jurisdiction_id="cobb_13067",
+        jurisdiction_name="Cobb County",
+        jurisdiction_type="county",
+        state_code="GA",
+        channel_external_links=[{"title": "Meetings", "url": "https://meetings.cobbcounty.org"}],
+        jurisdiction_index=idx,
+    )
+    assert res_sub == {
+        "channel_says": "agrees",
+        "channel_says_jurisdiction_id": "cobb_13067",
+        "channel_says_evidence": "https://meetings.cobbcounty.org",
+    }
+
+
+def test_evaluate_channel_says_gov_host_without_website_url_in_index() -> None:
+    idx = build_jurisdiction_index(
+        [
+            JurisdictionRef("covington_1320064", "Covington", "city", "GA", None),
+            JurisdictionRef("covington_5315290", "Covington", "city", "WA", None),
+        ]
+    )
+    assert [j.jurisdiction_id for j in match_host_to_jurisdictions("covingtonwa.gov", idx)] == ["covington_5315290"]
+    res = evaluate_channel_says(
+        filed_jurisdiction_id="covington_1320064",
+        jurisdiction_name="Covington",
+        jurisdiction_type="city",
+        state_code="GA",
+        channel_description="Visit covingtonwa.gov for agendas",
+        jurisdiction_index=idx,
+    )
+    assert res["channel_says"] == "disagrees"
+    assert res["channel_says_jurisdiction_id"] == "covington_5315290"
+    assert res["channel_says_evidence"] == "covingtonwa.gov"
+
+
+def test_evaluate_channel_says_silent_and_ambiguous_cases() -> None:
+    idx = _sample_index()
+    assert evaluate_channel_says(
+        filed_jurisdiction_id="covington_1320064",
+        jurisdiction_name="Covington",
+        jurisdiction_type="city",
+        state_code="GA",
+        channel_description="Regular council meetings every Tuesday.",
+        channel_external_links=[{"title": "FB", "url": "https://facebook.com/covington"}],
+        jurisdiction_index=idx,
+    ) == {
+        "channel_says": "silent",
+        "channel_says_jurisdiction_id": None,
+        "channel_says_evidence": None,
+    }
+
+    ambiguous = evaluate_channel_says(
+        filed_jurisdiction_id="bartow_13015",
+        jurisdiction_name="Bartow County",
+        jurisdiction_type="county",
+        state_code="GA",
+        channel_description="Official channel for the City of Bartow",
+        jurisdiction_index=idx,
+    )
+    assert ambiguous["channel_says"] == "disagrees"
+    assert ambiguous["channel_says_jurisdiction_id"] is None
+    assert ambiguous["channel_says_evidence"] == "City of Bartow"
+

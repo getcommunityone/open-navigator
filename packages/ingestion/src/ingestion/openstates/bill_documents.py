@@ -49,8 +49,6 @@ from loguru import logger
 CACHE_DIR = Path("data/cache/bills")
 
 # OpenStates source DB (read-only here). Mirrors export_committee_reports.py.
-DEFAULT_OPENSTATES_DSN = "postgresql://postgres:postgres@localhost:5433/openstates"
-
 USER_AGENT = (
     "OpenNavigatorBillDocs/1.0 (+https://github.com/getcommunityone/open-navigator; "
     "legislative bill version/document PDF archive for civic analysis)"
@@ -60,14 +58,19 @@ VALID_KINDS = ("version", "document")
 
 
 def resolve_openstates_dsn() -> str:
-    """Source DSN for the OpenStates Postgres (env override, else local default)."""
+    """Source DSN for the OpenStates Postgres (from ``OPENSTATES_DATABASE_URL``)."""
     try:
         from dotenv import load_dotenv
 
         load_dotenv()
     except ImportError:
         pass
-    return os.getenv("OPENSTATES_DATABASE_URL", DEFAULT_OPENSTATES_DSN)
+    dsn = (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+    if not dsn:
+        raise RuntimeError(
+            "OPENSTATES_DATABASE_URL is not set; configure it in .env or the environment."
+        )
+    return dsn
 
 
 def normalize_states(states: list[str] | None) -> list[str] | None:

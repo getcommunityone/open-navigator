@@ -20,6 +20,11 @@ what changes. This page covers the patterns the app uses and how to run the chec
 - **Icon-only controls have a name.** Give the button an `aria-label` and put `aria-hidden` on the icon. When a
   control also shows text, its `aria-label` must include that text (for example `"Tuscaloosa, location level"`),
   or leave the label off.
+- **A control inside a heading is phrasing content, and its name is part of the heading's.** The place blank in the
+  story and home titles ("What did [Alabama ▾] say?", `PlaceControl` with `variant="blank"`) is wrapped in a `<span>`,
+  never a `<div>`, and has no `aria-label`: its name is the place it shows, so the heading reads as the sentence, not
+  "Place, Alabama …". What it does comes from `aria-haspopup="dialog"` and a hidden hint ("Choose a place") referenced
+  by `aria-describedby`, which a heading's name leaves out ([#1216](https://github.com/getcommunityone/open-navigator/issues/1216)).
 - **Contrast.** Text is at least 4.5:1 against its background. The old light greys (`#8a958f`, `#a8a29e`) and the
   bright accents (`#0d9488`, `#059669`, `#ea580c`, `#2563eb`) fail as text colours. Use `#5f6b66`, `#78716c`,
   `#0f766e`, `#047857`, `#c2410c` and `#1d4ed8` instead. A lens pill darkens its accent for its text with

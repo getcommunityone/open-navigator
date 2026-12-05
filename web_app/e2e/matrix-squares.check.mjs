@@ -9,24 +9,28 @@
 //   - no two squares overlap;
 //   - every square is inside the chart's box;
 //   - the same holds after the grouping is changed (when the chart has a grouping toggle).
-// On the two phone profiles it also records the chart on every animation frame from the moment its squares first exist
-// (#1731) and fails unless: it is never drawn at a width the page does not have (never the 540 fallback on a phone), and
-// no square is seen sliding without a regrouping. It prints how many widths the chart was laid out at and when it was
-// last placed; with --strict it also fails on more than two widths or a last placement later than two seconds after the
-// first draw. Those two are what #1731 still has open: the phone layout can choose its zoom more than once as late
-// content arrives.
+// On the two phone profiles it also records the chart after every painted frame, from the first one that shows squares
+// (#1731), and fails unless:
+//   - it is never drawn at a width the page does not have (never the 540 fallback on a phone);
+//   - it is painted at one width: the phone layout's zoom is on it in the first frame that shows it. A second width is
+//     accepted only when the headline above the chart changed height in the same frame or one of the three before it
+//     (a headline that arrives after the chart changes the room, and the layout has to follow), one width for one
+//     change. Any other new width fails;
+//   - no square is seen sliding without a regrouping;
+//   - the squares are at rest within two seconds of the first frame that shows them.
+// A frame is read at the last step before it is painted: the recorder resizes a hidden probe in each animation callback
+// and reads the chart in the probe's ResizeObserver callback, which the browser runs after every animation callback and
+// layout of that frame. What is read is what the reader saw, not a state the page passed through on the way.
 // It also prints how far apart the squares are, and whether they were seen moving after a regrouping (a note: the
 // slide is an effect, the places are the fact).
 //
-//   node e2e/matrix-squares.check.mjs [--base http://localhost:5173] [--link "/stories/data-centers?state=OR&screen=sites"] [--strict]
+//   node e2e/matrix-squares.check.mjs [--base http://localhost:5173] [--link "/stories/data-centers?state=OR&screen=sites"]
 //                                     [--browser chromium|firefox|webkit]
 //
 // Run by hand: no CI job runs the e2e checks. Exits 1 on a failure. Needs the app (and its API) running; it reads the
 // page, it changes nothing. Firefox has no phone emulation, so there the phone profiles are a phone-sized touch window.
 import { chromium, firefox, webkit, devices } from 'playwright'
 
-/** --strict also fails on what #1731 still has open: more than two layouts, or squares not at rest within two seconds. */
-const strict = process.argv.includes('--strict')
 const arg = (name, dflt) => {
   const i = process.argv.indexOf(`--${name}`)
   return i > 0 ? process.argv[i + 1] : dflt
@@ -82,12 +86,31 @@ const measure = (page) =>
     return { n: sq.length, overlaps, worst, outside, width: Math.round(sq[0].width * 10) / 10, step: step == null ? null : Math.round(step * 10) / 10, first: [Math.round(sq[0].left * 10) / 10, Math.round(sq[0].top * 10) / 10] }
   }, SCREEN)
 
-/** Installed before the page runs: waits for the first square, then reads a few numbers per frame (never the chart's text or a clone). */
+/**
+ * Installed before the page runs: waits for the first square, then reads a few numbers per frame (never the chart's text
+ * or a clone). Each frame is read just before it is painted. Two simpler places to read were both wrong:
+ *   - inside an animation callback, the chart is as it stood before the page's own callbacks (the phone layout's among
+ *     them) had run for that frame;
+ *   - in a message handled after the frame, another task may already have changed the page for the next one.
+ * So each animation callback resizes a hidden probe, and the read is the probe's ResizeObserver callback: the browser
+ * runs it after every animation callback and the layout of that same frame, and paints next.
+ */
 const RECORDER = (SCREEN) => {
   const rec = { t0: null, frames: [], done: false }
   window.__rec = rec
   let prev = null
-  const tick = (now) => {
+  const probe = document.createElement('div')
+  probe.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden;pointer-events:none'
+  new ResizeObserver(() => read(performance.now())).observe(probe)
+  let tall = false
+  const tick = () => {
+    if (rec.done) return
+    if (!probe.isConnected && document.documentElement) document.documentElement.appendChild(probe)
+    tall = !tall
+    probe.style.height = tall ? '2px' : '1px'
+    requestAnimationFrame(tick)
+  }
+  const read = (now) => {
     if (rec.done) return
     const first = rec.t0 == null ? document.querySelector(`${SCREEN} rect.sc-sq`) : null
     if (rec.t0 == null && first) rec.t0 = now
@@ -104,6 +127,8 @@ const RECORDER = (SCREEN) => {
           vb: Number((svg.getAttribute('viewBox') || '').split(' ')[2]),
           host: host ? host.clientWidth : 0,
           zoom: svg.closest('[data-fit-zoom]')?.style.zoom || '',
+          // The headline over the panel: when it grows a line, the panel has less room.
+          head: Math.round(svg.closest('[data-screen]')?.querySelector('.stance-head')?.getBoundingClientRect().height ?? 0),
           w: Math.round(box.width * 10) / 10,
           // Offsets from the chart's own corner, so a page scroll is not a slide.
           o: [a.left - box.left, a.top - box.top, b.left - box.left, b.top - box.top].map((v) => Math.round(v * 10) / 10),
@@ -115,7 +140,6 @@ const RECORDER = (SCREEN) => {
         prev = f
       }
     }
-    requestAnimationFrame(tick)
   }
   requestAnimationFrame(tick)
 }
@@ -170,15 +194,39 @@ for (const [name, profile] of PROFILES) {
       const stray = widths.filter((w) => !real.has(w))
       const lastMove = fr.reduce((t, f) => (f.moved ? f.t : t), 0)
       const slides = fr.filter((f) => f.slide)
-      console.log(`      ${name}: ${fr.length} frames; chart widths ${widths.join(' then ')}; page widths ${[...real].join(', ')}; last movement at ${Math.round(lastMove)}ms; ${slides.length} frames sliding`)
+      // The frames in which the headline over the panel changed height, after the chart was first drawn.
+      const headAt = fr.map((f, i) => (i > 0 && f.head !== fr[i - 1].head ? i : -1)).filter((i) => i >= 0)
+      const headChanges = headAt.length
+      // Every later width has to be explained: the headline changed height in that frame or one of the three before it,
+      // and a change of the headline explains one width, not two.
+      const spent = new Set()
+      const unexplained = []
+      fr.forEach((f, i) => {
+        if (i === 0 || f.vb === fr[i - 1].vb) return
+        const by = headAt.find((h) => !spent.has(h) && h <= i && i - h <= 3)
+        if (by == null) unexplained.push(f)
+        else spent.add(by)
+      })
+      console.log(
+        `      ${name}: ${fr.length} frames; chart widths ${widths.join(' then ')}; page widths ${[...real].join(', ')}; headline height changed ${headChanges} time${headChanges === 1 ? '' : 's'} after the first draw; last movement at ${Math.round(lastMove)}ms; ${slides.length} frames sliding`,
+      )
       check(`${name}: the chart is only drawn at a width the page has`, stray.length === 0, `drawn at ${stray.join(', ')}, the page was ${[...real].join(', ')} wide`)
-      // The phone layout may still choose its zoom more than once as late content arrives (the headline, the caption),
-      // and each choice lays the chart out again, at once. That is the rest of #1731; with --strict it fails here.
-      if (strict) check(`${name}: the chart has at most two widths after its first draw`, widths.length <= 2, `${widths.length}: ${widths.join(' then ')}`)
-      else console.log(`      ${name}: widths after the first draw: ${widths.join(' then ')}${widths.length > 2 ? ' (more than two: the phone layout chose its zoom more than once, #1731)' : ''}`)
+      // The phone layout's zoom is on the chart in the first frame that shows it, so it is painted at one width. When the
+      // headline above arrives a frame later and takes another line, the panel has less room and the layout follows:
+      // that width is accepted, and no other.
+      check(
+        `${name}: the chart is painted at one width; a new width only follows a change of the headline above it`,
+        unexplained.length === 0,
+        `${unexplained.length} new width${unexplained.length === 1 ? '' : 's'} with no change of the headline just before (widths ${widths.join(' then ')}; ${headChanges} headline change${headChanges === 1 ? '' : 's'})`,
+      )
+      // What was painted, frame by frame, when that fails: time since the first draw, the chart's own width, its box's
+      // width, the zoom and the headline's height.
+      if (unexplained.length) {
+        const steps = fr.filter((f, i) => i === 0 || f.vb !== fr[i - 1].vb || f.zoom !== fr[i - 1].zoom || f.head !== fr[i - 1].head || f.host !== fr[i - 1].host)
+        for (const f of steps.slice(0, 8)) console.log(`        ${String(Math.round(f.t)).padStart(5)}ms drawn for ${f.vb}, box ${f.host}, zoom ${f.zoom || 'none'}, headline ${f.head}px`)
+      }
       check(`${name}: no square slides without a regrouping`, slides.length === 0, `${slides.length} frames, first at ${slides[0] && Math.round(slides[0].t)}ms`)
-      if (strict) check(`${name}: the squares are at rest within 2s of the first draw`, lastMove <= 2000, `still moving at ${Math.round(lastMove)}ms`)
-      else console.log(`      ${name}: the squares were last placed ${Math.round(lastMove)}ms after the first draw${lastMove > 2000 ? ' (over 2s: #1731)' : ''}`)
+      check(`${name}: the squares are at rest within 2s of the first draw`, lastMove <= 2000, `still moving at ${Math.round(lastMove)}ms`)
     }
   }
 

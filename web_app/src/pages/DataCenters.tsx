@@ -1,5 +1,6 @@
+import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import CitationLink from '../components/CitationLink'
 import { meetingMomentPath } from '../lib/timestamp'
 import {
@@ -35,6 +36,7 @@ import {
   siteStatusLabel,
   verifiedLabel,
 } from '../lib/dataCenterJobs'
+import { recordName, RECORD_NAMES } from '../utils/recordNames'
 import { expandStateName } from '../utils/formatters'
 import { highlightSnippet } from '../lib/highlight'
 
@@ -59,6 +61,29 @@ export default function DataCenters() {
   // so the label and the data always name the same place.
   const stateCode = data?.scope?.state_code ?? rawState?.toUpperCase()
   const scope = placeScope(stateCode, cityName)
+
+  // A link from the story ends in a section's anchor (#1696). The sections render when their data arrives, so the target may
+  // not exist at first paint: watch the page and scroll once, as soon as it does (or give up after a while).
+  const { hash } = useLocation()
+  useEffect(() => {
+    const id = decodeURIComponent(hash.replace(/^#/, ''))
+    if (!id) return
+    const go = () => {
+      const el = document.getElementById(id)
+      if (el) el.scrollIntoView({ block: 'start' })
+      return !!el
+    }
+    if (go()) return
+    const mo = new MutationObserver(() => {
+      if (go()) mo.disconnect()
+    })
+    mo.observe(document.body, { childList: true, subtree: true })
+    const stop = window.setTimeout(() => mo.disconnect(), 15000)
+    return () => {
+      mo.disconnect()
+      window.clearTimeout(stop)
+    }
+  }, [hash])
 
   const setScope = (next: { state?: string; city?: string }) => {
     const params = new URLSearchParams(searchParams)
@@ -101,8 +126,8 @@ export default function DataCenters() {
         />
 
         <section aria-labelledby="jobs-promised-heading" className="mt-4">
-          <h2 id="jobs-promised-heading" className="mb-1 text-xl font-semibold text-gray-900">
-            Jobs promised
+          <h2 id={RECORD_NAMES.jobs.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+            {recordName('jobs')}
           </h2>
           <p className="mb-4 text-sm text-gray-600">
             What was said in public meetings about data-center jobs, quoted from the record.
@@ -176,8 +201,8 @@ function HearingsSection({ rawState, cityName, scopeLabel }: { rawState?: string
   if (isLoading || data?.available === false || (!isError && (data?.items ?? []).length === 0)) return null
   return (
     <section aria-labelledby="hearings-heading" className="mt-6">
-      <h2 id="hearings-heading" className="mb-1 text-xl font-semibold text-gray-900">
-        Hearings coming up{data?.counts?.upcoming != null ? ` (${data.counts.upcoming})` : ''}
+      <h2 id={RECORD_NAMES.upcoming.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('upcoming')}{data?.counts?.upcoming != null ? ` (${data.counts.upcoming})` : ''}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Upcoming data center hearings in {scopeLabel}, each listed on the government&apos;s own page, which is quoted and
@@ -257,8 +282,8 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
   const past = items.filter((i) => !i.is_upcoming)
   return (
     <section aria-labelledby="agenda-heading" className="mt-6">
-      <h2 id="agenda-heading" className="mb-1 text-xl font-semibold text-gray-900">
-        On the agenda
+      <h2 id={RECORD_NAMES.agendas.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('agendas')}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Meeting agendas in {scopeLabel} that mention a data center, quoted from the agenda. Upcoming meetings come first,
@@ -425,8 +450,8 @@ function MeetingMentionsSection({ rawState, cityName, scopeLabel }: { rawState?:
   const counts = data?.counts
   return (
     <section aria-labelledby="mentions-heading" className="mt-6">
-      <h2 id="mentions-heading" className="mb-1 text-xl font-semibold text-gray-900">
-        Said in meetings
+      <h2 id={RECORD_NAMES.meetings.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('meetings')}
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Where data centers came up in recorded meetings in {scopeLabel}, quoted from the meeting transcript.
@@ -533,8 +558,8 @@ function SitesSection({ rawState, cityName }: { rawState?: string; cityName?: st
   const counts = data?.counts
   return (
     <section aria-labelledby="sites-heading" className="mt-6">
-      <h2 id="sites-heading" className="mb-1 text-xl font-semibold text-gray-900">
-        Sites <span className="font-normal text-gray-400">· {sitesScope}</span>
+      <h2 id={RECORD_NAMES.sites.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('sites')} <span className="font-normal text-gray-400">· {sitesScope}</span>
       </h2>
       <p className="mb-2 text-sm text-gray-600">
         Data center sites from open inventories: Epoch AI (the largest AI sites) and the US Data Center Registry. Each
@@ -832,8 +857,8 @@ function CommunityEventsSection({ rawState, cityName, scopeLabel }: { rawState?:
   const events = data?.items ?? []
   return (
     <section aria-labelledby="community-events-heading" className="mt-6">
-      <h2 id="community-events-heading" className="mb-1 text-xl font-semibold text-gray-900">
-        Company meetings <span className="font-normal text-gray-400">· {scopeLabel}</span>
+      <h2 id={RECORD_NAMES.gatherings.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('gatherings')} <span className="font-normal text-gray-400">· {scopeLabel}</span>
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Town halls, open houses and information sessions held by data center companies, as local news and the
@@ -947,8 +972,8 @@ function ProjectsSection({ rawState, cityName, scopeLabel }: { rawState?: string
   const projects = data?.items ?? []
   return (
     <section aria-labelledby="projects-heading" className="mt-6">
-      <h2 id="projects-heading" className="mb-1 text-xl font-semibold text-gray-900">
-        Projects <span className="font-normal text-gray-400">· {scopeLabel}</span>
+      <h2 id={RECORD_NAMES.projects.anchor} className="mb-1 text-xl font-semibold text-gray-900">
+        {recordName('projects')} <span className="font-normal text-gray-400">· {scopeLabel}</span>
       </h2>
       <p className="mb-3 text-sm text-gray-600">
         Data center projects named in company announcements and news, with who is building them and each figure

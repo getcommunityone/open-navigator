@@ -15,12 +15,13 @@ import argparse
 from pathlib import Path
 
 import pandas as pd
-from loguru import logger
-from sqlalchemy import text
-
-from core_lib.db import async_session, resolve_target_database_url
+from core_lib.db import dsn_host, resolve_target_database_url
+from core_lib.db.engine import _async_url
 from core_lib.logging import setup_logging
 from core_lib.paths import repo_root
+from loguru import logger
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
 CACHE = repo_root(__file__) / "data" / "cache" / "census" / "tiger_funcstat"
 COUNTY_CSV = CACHE / "county_funcstat_2024.csv"
@@ -94,24 +95,31 @@ async def _apply_csv(
     return updated
 
 
-async def run(*, dry_run: bool = False) -> None:
+async def run(*, dry_run: bool = False, target: str = "dev") -> None:
     setup_logging()
-    logger.info("target={}", resolve_target_database_url().split("@")[-1])
-    async with async_session() as session:
-        if not dry_run:
-            await _ensure_columns(session)
-        await _apply_csv(
-            session,
-            table="bronze.bronze_jurisdictions_counties",
-            csv_path=COUNTY_CSV,
-            dry_run=dry_run,
-        )
-        await _apply_csv(
-            session,
-            table="bronze.bronze_jurisdictions_school_districts",
-            csv_path=SCHOOL_CSV,
-            dry_run=dry_run,
-        )
+    url = resolve_target_database_url(target)  # type: ignore[arg-type]
+    logger.info("Target database ({}): {}", target, dsn_host(url))
+    normalized = url.replace("postgres://", "postgresql://", 1) if url.startswith("postgres://") else url
+    engine = create_async_engine(_async_url(normalized), pool_pre_ping=True)
+    factory = async_sessionmaker(engine, expire_on_commit=False)
+    try:
+        async with factory() as session:
+            if not dry_run:
+                await _ensure_columns(session)
+            await _apply_csv(
+                session,
+                table="bronze.bronze_jurisdictions_counties",
+                csv_path=COUNTY_CSV,
+                dry_run=dry_run,
+            )
+            await _apply_csv(
+                session,
+                table="bronze.bronze_jurisdictions_school_districts",
+                csv_path=SCHOOL_CSV,
+                dry_run=dry_run,
+            )
+    finally:
+        await engine.dispose()
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -121,10 +129,20 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Count CSV rows only; do not ALTER/UPDATE.",
     )
+    parser.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in).",
+    )
     args = parser.parse_args(argv)
     import asyncio
 
-    asyncio.run(run(dry_run=args.dry_run))
+    try:
+        asyncio.run(run(dry_run=args.dry_run, target=args.target))
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
     return 0
 
 

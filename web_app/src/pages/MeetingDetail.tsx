@@ -4,6 +4,7 @@ import api from '../lib/api'
 import { expandStateName } from '../utils/formatters'
 import MeetingPlayer from '../components/MeetingPlayer'
 import { BillsMentioned } from '../components/bills/MeetingBillLinks'
+import HeadlineSummary, { pickHeadline, type HeadlineFields } from '../components/HeadlineSummary'
 import AnalysisProvenance, { type Provenance } from '../components/AnalysisProvenance'
 import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
@@ -41,7 +42,7 @@ interface MeetingDocument {
   body_name?: string | null
 }
 
-interface MeetingDetailData {
+interface MeetingDetailData extends HeadlineFields {
   event_meeting_id: number
   c1_event_id?: string | null
   body_name?: string | null
@@ -239,6 +240,13 @@ function MeetingDetailBody() {
             )}
           </div>
         </div>
+
+        {/* AI headline (#1846): only where the meeting has no analysed decisions, labelled as AI-written. */}
+        {pickHeadline(data.decisions.length > 0, data) && (
+          <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
+            <HeadlineSummary hasAnalysis={data.decisions.length > 0} headline={data} showTitle clamp={false} />
+          </div>
+        )}
 
         {/* Recording + transcript */}
         {data.video_id && (

@@ -10,12 +10,15 @@ import { usePlacePick } from '../hooks/usePlacePick'
 import { DATABRICKS_APP_URL, DATABRICKS_WORKSPACE_URL } from '../utils/adminPaths'
 import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
-import { headerPlace, headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
+import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
+import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
+import { useTopicStories } from '../hooks/useTopicStories'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
+import { OPEN_FIND_TOWN_EVENT } from '../utils/nextSteps'
 
 const DATA_EXPLORER_ENTRY = `${DATA_EXPLORER_MAP_BASE}/us/2024/median_household_income`
 /** Between PHONE_BREAKPOINT and this width the place toggle takes its own row under the brand, links and account (#1566). */
@@ -87,14 +90,14 @@ const HEADER_CSS = `
 .site-header .sh-profile-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border: 2px solid ${TEAL}; border-radius: 50%; object-fit: cover; background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-trend { display: flex; align-items: center; gap: 10px; max-width: 1280px; margin: 0 auto; padding: 8px 20px 10px; border-top: 1px solid ${HEADER_LINE}; overflow: hidden; }
 .site-header .sh-trend-icon { flex: none; color: ${TEAL_DARK}; font-size: 14px; line-height: 1; }
-.site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; }
+.site-header .sh-trend-scroll { flex: 1; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; min-width: 0; padding-bottom: 2px; scroll-snap-type: x proximity; }
 .site-header .sh-trend-scroll::-webkit-scrollbar { display: none; }
 .site-header .sh-trend-track { display: flex; align-items: center; gap: 8px; width: max-content; }
 .site-header .sh-trend-arrows { display: flex; align-items: center; gap: 2px; flex: none; }
 .site-header .sh-trend-arrow { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: ${TEAL_DARK}; cursor: pointer; }
 .site-header .sh-trend-arrow:hover { background: ${TEAL_TINT}; }
 .site-header .sh-trend-arrow:disabled { visibility: hidden; }
-.site-header .sh-pill { display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.site-header .sh-pill { scroll-snap-align: start; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 32px; padding: 0 12px; border-radius: 999px; border: none; background: ${TEAL_TINT}; color: ${TEAL_DARK}; font: inherit; font-size: 13px; font-weight: 600; text-decoration: none; white-space: nowrap; cursor: pointer; }
 .site-header .sh-pill:hover { background: rgba(13,148,136,0.16); color: ${TEAL_DARK}; }
 .site-header .sh-pill[aria-current="true"] { background: ${TEAL_DARK}; color: #fff; font-weight: 700; }
 .site-header .sh-pill-plus { font-size: 14px; font-weight: 500; color: ${TEAL_DARK}; }
@@ -119,6 +122,13 @@ const HEADER_CSS = `
   .site-header .sh-trend { padding-left: 12px; padding-right: 12px; }
   .site-header .sh-nav { gap: 14px; }
   .site-header .sh-place-slot { order: 10; flex: 1 0 100%; max-width: none; padding-bottom: 2px; }
+}
+/* A story on a phone (#1764): while the story's own bar is in the page (ScopeBar marks itself data-story-bar when it
+   carries the place and topic controls), the row of topic chips is not drawn. The two bars took 158px before a screen of
+   the story started. The rule follows the bar, not the address: a story's address with no story (still loading, failed,
+   or mistyped) has no bar, and keeps the chips. 767px is where the story's phone layout starts. */
+@media (max-width: 767px) {
+  body:has([data-story-bar]) .site-header .sh-trend { display: none; }
 }
 @media (max-width: 760px) {
   .site-header .sh-brand-sub { display: none; }
@@ -179,26 +189,18 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const placeLabel = headerPlaceLabel(
     placeState.kind === 'scoped' || placeState.kind === 'town' ? placeState.place : placeState.kind === 'national-saved' ? placeState.saved : null,
   )
-  const trendScope =
-    placeState.kind === 'scoped'
-      ? placeState.place
-      : placeState.kind === 'town'
-        ? placeState.place
-        : placeState.kind === 'national-saved'
-          ? placeState.saved
-          : headerPlace(searchParams, savedLocation)
-  const { pills: trendPills } = useHotTopics(
-    homeTopics?.live ?? LIVE_STORIES,
-    homeTopics ? homeTopics.stateCode : trendScope?.stateCode,
-    homeTopics ? homeTopics.city : trendScope?.city,
-  )
+  // The row's topics and order are national and fixed (#1800, owner 2026-12-04): they do not change when the reader picks
+  // a place, so the row does not reshuffle on a drill-down.
+  // Every topic with a story (the data center story and the curated topic stories), not only the catalog's handful.
+  const topicStories = useTopicStories()
+  const storyList = homeTopics?.live ?? (topicStories.live.length ? topicStories.live : LIVE_STORIES)
+  const { yoy: nationalYoy } = useHotTopics(storyList, null, null)
+  // Every topic, not only the rising or heated ones (#1800): the row ranks them all by national meetings.
+  // Stories only, so every chip opens a story; education is left for a section of its own.
+  const trendPills = useMemo(() => storyRow(allTopicPills(storyList, nationalYoy)), [storyList, nationalYoy])
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
-  const rowPills = useMemo(() => {
-    const ranked = trendPills.slice(0, 14)
-    const selectedBeyondLimit = trendPills.slice(14).find((pill) => pill.id === currentTopic)
-    return selectedBeyondLimit ? [...ranked.slice(0, 13), selectedBeyondLimit] : ranked
-  }, [trendPills, currentTopic])
+  const rowPills = useMemo(() => headerRowPills(trendPills, DEFAULT_STORY, currentTopic), [trendPills, currentTopic])
   const trendScroll = useRef<HTMLDivElement>(null)
   const trendTrack = useRef<HTMLDivElement>(null)
   const [trendEdges, setTrendEdges] = useState({ back: false, next: false })
@@ -247,6 +249,15 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     setPickerOpen(true)
   }
   const closePicker = useCallback(() => setPickerOpen(false), [])
+  // A story's "What you can do" screen asks the header to open the same "Find your town" picker (#1692).
+  useEffect(() => {
+    const open = () => {
+      setShowLoginMenu(false)
+      setPickerOpen(true)
+    }
+    window.addEventListener(OPEN_FIND_TOWN_EVENT, open)
+    return () => window.removeEventListener(OPEN_FIND_TOWN_EVENT, open)
+  }, [])
   // Publish the header's real height (it grows a row on phones, #1566) so in-page jumps land just below it.
   const headerRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {

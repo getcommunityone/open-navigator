@@ -10,6 +10,8 @@ models:
       GET /api/data-centers/meeting-mentions?quotes_per_state=.
     config:
       materialized: table
+      post_hook:
+        - "{{ guard_no_shrink() }}"
       on_schema_change: fail
       contract:
         enforced: true

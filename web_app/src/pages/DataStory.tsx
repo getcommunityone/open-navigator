@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import BasisLine from '../components/stance/BasisLine'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import '../styles/folio.css'
@@ -12,10 +13,13 @@ import ScopeNote from '../components/stance/ScopeNote'
 import SentenceHeading from '../components/stance/SentenceHeading'
 import StoryScreenView from '../components/stance/StoryScreenView'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
+import { recordFor } from '../utils/recordNames'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import NextStepsPanel from '../components/stance/NextStepsPanel'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
 import { nonprofitsBoxes, sitesTimelineBoxes } from '../utils/screenBoxes'
+import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
 import { nonprofitsHeadline } from '../utils/topicOrganizations'
@@ -36,6 +40,9 @@ import { useStoryBoxTransition } from '../components/stance/useStoryBoxTransitio
 import { useStoryStatements } from '../components/stance/useStoryStatements'
 import { QuestionScreen, VerdictScreen, type VoteState } from '../components/stance/StoryVoteScreens'
 import { useStoryScreens } from '../components/stance/useStoryScreens'
+import { useMediaQuery } from '../hooks/useMediaQuery'
+import { useSettledScreens } from '../hooks/useSettledScreens'
+import { actsKey } from '../components/stance/useActs'
 import { useStoryData } from '../components/stance/useStoryData'
 import { useIdleNudge } from '../hooks/useIdleNudge'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -57,6 +64,8 @@ import { placeLoadingText } from '../utils/placePhase'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
+import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
+import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { captionSubhead, captionText, pickCaption, strongVerbNote, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
@@ -66,7 +75,7 @@ import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { SOUND_EVENT, createSoundBoard } from '../utils/stanceSound'
 import { getStancePlayerId } from '../utils/stancePlayer'
 import { nextStoryLink, storyCloseHref, storyStartHref, storyTopicOptions } from '../utils/storyNav'
-import { optionLabel, questionText } from '../utils/storyQuestion'
+import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
@@ -214,8 +223,18 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     outcomes: { load: loadOf(outcomesQ), data: outcomesQ.data },
     timeline: { load: loadOf(timelineQ), data: timelineQ.data },
   })
-  const keep = gate.keep
-  const keepKey = keep.join()
+  // On a wide screen the set is decided once (#1757): the full list is held until every request that decides it has
+  // answered (or 2.5 s), then the empty ones drop in one step. A phone takes the live gate (nothing rebuilds there).
+  const wideScreen = useMediaQuery('(min-width: 768px)')
+  const settledIds = useSettledScreens({
+    settle: wideScreen && !reduced,
+    resetKey: `${storyId}|${scopeKey}`,
+    holdIds: allScreens.map((s) => s.id),
+    keptIds: allScreens.filter((_, i) => gate.keep[i]).map((s) => s.id),
+    ready: gate.ready,
+  })
+  const keep = allScreens.map((s) => settledIds.includes(s.id))
+  const keepKey = settledIds.join()
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const screens = useMemo(() => allScreens.filter((_, i) => keep[i]), [allScreens, keepKey])
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -275,8 +294,26 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const boxFlight = useBoxFlight()
   // The screen in view, read by each panel's frame without redrawing the story (#1411); set before paint so data-live is in step.
   const activeStore = useMemo(createActiveScreenStore, [])
-  useLayoutEffect(() => activeStore.set(active), [activeStore, active])
+  useLayoutEffect(() => activeStore.set(screens[active]?.id ?? null), [activeStore, screens, active])
   useStoryBoxTransition(rootRef, active, reduced)
+  // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the page's caption title
+  // and basis (the Overview always speaks with the caption).
+  const shareCopy = (() => {
+    const topic = story?.topic ?? storyId
+    if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
+    const c = pickCaption(storyId, captionQ.data, scope)
+    const cur = screens[active]
+    const t = texts[active]
+    let heading: string | undefined = t && !t.empty && !t.failed ? t.headline : undefined
+    let context: string | undefined = t && !t.empty && !t.failed ? t.context : undefined
+    // The three data screens write their own headline from their own request, as the screen draws it.
+    if (cur?.kind === 'outcomes') [heading, context] = [outcomesQ.data ? outcomesHeadline(outcomesQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    if (cur?.kind === 'nonprofits') [heading, context] = [nonprofitsQ.data ? nonprofitsHeadline(nonprofitsQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    if (cur?.kind === 'upcoming') [heading, context] = [upcomingQ.data ? upcomingHeadline(upcomingQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    const own = cur && ['question', 'scope', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
+    return composeShareCopy({ ...own, headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.city), facts: [c.basis] })
+  })()
+  useExactDocumentTitle(shareCopy.title)
   // A reader who has stopped gets a calm cue on the screen's next step; first idle nudge plays a soft sound when sound is on (#966).
   useIdleNudge({
     rootRef,
@@ -459,9 +496,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           )}
         </div>
       )}
-      {title.basis && <p className="stance-title-basis">{title.basis}</p>}
-      {/* #1348: the counts above are counts of our recordings; say how many governments and meetings that is. */}
-      <CoverageLine scope={scope} />
+      {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
+      <BasisLine text={title.basis} className="stance-title-basis">
+        <CoverageLine scope={scope} />
+      </BasisLine>
       {/* #1330: where officials sided against the public, with a tap through to those meetings. */}
       {storyId === 'data-centers' && <PositionsSummary scope={scope} only="disagreement" />}
       {/* #1708: a state's list holds only the state's numbers; a point that fell back to the country is set apart. */}
@@ -518,6 +556,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         }
         close={<StoryClose to={storyCloseHref(storyId, askedQuery)} escape={!dialogOpen} />}
         title={story.title}
+        shareTitle={shareCopy.title}
+        shareText={shareCopy.text}
         label={label}
         heading={
           <>
@@ -573,9 +613,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         {screens[active] ? `${screens[active]!.eyebrow}. ${texts[active]!.headline}` : ''}
       </p>
       <div className="stance-body">
-        {/* Keyed by which screens are in the story: when empty screens drop out (#1002) the list is rebuilt whole, because
-            the pinned layout has moved the old screens into its own wrappers and React can't remove them one by one. */}
-        <div className="stance-acts" key={keepKey}>
+        {/* Wide screens: keyed by which screens are in the story. When empty screens drop out (#1002) the list is rebuilt
+            whole, because the pinned layout has moved the old screens into its own wrappers and React can't remove them
+            one by one. A phone's layout moves nothing, so there the list is kept and a screen that drops out is simply
+            removed (#1731): the screens that stay, and their charts, are built once. */}
+        <div className="stance-acts" key={actsKey(mode, keepKey)}>
           <ActiveScreenContext.Provider value={activeStore}>
           {screens.map((s, i) => {
             const common = {
@@ -646,7 +688,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                   onPrev={common.onPrev}
                   figureFirst
                   boxes={<ScreenBoxes spec={sitesTimelineBoxes(timelineQ.data?.years, sitesLabel, restingCounts(timelineQ.data))} />}
-                  right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenIndex={i} reduced={reduced} />}
+                  right={<SitesTimelinePanel res={timelineQ.data} scopeLabel={sitesLabel} stateCode={stateCode} screenId={s.id} reduced={reduced} />}
                 />
               ))
             }
@@ -687,6 +729,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                   id={s.id}
                   index={i}
                   eyebrow={s.eyebrow}
+                  record={recordFor(s.id, scope)}
                   headline={
                     upcomingQ.isPending
                       ? "Loading what's coming up…"
@@ -712,20 +755,43 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 />
               ))
             }
+            if (s.kind === 'next-steps') {
+              return panel([story.topic, label, storyId, stateCode, city], () => (
+                <StoryScreenFrame
+                  id={s.id}
+                  index={i}
+                  eyebrow={s.eyebrow}
+                  headline="What you can do next"
+                  context="Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so."
+                  nextLabel={common.nextLabel}
+                  onNext={common.onNext}
+                  onPrev={common.onPrev}
+                  right={
+                    <NextStepsPanel
+                      topic={storyId}
+                      stateCode={stateCode}
+                      city={city}
+                      scopeLabel={label}
+                      subject={story.topic}
+                      basePath={`/stories/${storyId}`}
+                    />
+                  }
+                />
+              ))
+            }
             if (s.kind === 'verdict') {
               return panel([...voteDeps, choiceQ.data, choiceQ.isError, fresh, links.dataCenters, links.decisions], () => (
                 <VerdictScreen {...common} vote={vote} results={choiceQ.data} resultsFailed={choiceQ.isError} fresh={fresh} links={links} />
               ))
             }
             const overview = s.kind === 'overview'
-            const questionLine = overview && question ? questionText(question, scope) : null
             const saidLine = overview ? optionLabel(question, before) : null
             // The overview's lead is built each render; it is drawn again only when what it says changes.
             const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), questionLine, saidLine, leadKey, pendingHere?.label], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, pendingHere?.label], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId)}
@@ -733,12 +799,14 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 status={status}
                 onBroaden={applyPlaceStable}
                 onRetry={() => s.chart && refetchStable(s.chart)}
-                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not its
-                // question ("Should Alabama allow…"), not what was said there, not its statement.
+                // #1708: while a new place is pending, nothing worded for the last place stands on the Overview: not
+                // what was said there, not its statement. The question is not asked here (#1709): its answer buttons live
+                // on the vote screen, so the Overview does not show a question it cannot answer.
                 stance={pendingHere ? undefined : statements.get(s.id)}
-                question={pendingHere ? null : questionLine}
                 said={pendingHere ? null : saidLine}
                 lead={overview && !placePending ? overviewLead : null}
+                // #1834: local-government news for this story's topic and place, after the figure.
+                after={overview && !placePending ? <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} /> : null}
                 pending={pendingHere}
               />
             ))

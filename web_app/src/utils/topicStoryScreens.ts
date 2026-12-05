@@ -3,7 +3,7 @@
 // story (no segment, not reached by Next). Those rows are listed on the story quality report, not on the Overview.
 // Overview and the closing Recap always stay.
 
-export type TopicScreenId = 'overview' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'actions' | 'companies' | 'said' | 'decided' | 'recap'
+export type TopicScreenId = 'overview' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
 
 export interface TopicScreen {
   id: TopicScreenId
@@ -28,6 +28,8 @@ export const TOPIC_STORY_SCREENS: TopicScreen[] = [
   { id: 'companies', eyebrow: 'Companies' },
   { id: 'said', eyebrow: 'What was said' },
   { id: 'decided', eyebrow: 'Decisions' },
+  // What you can do (#1692): always in the story, whatever the data; it says what is missing instead of dropping.
+  { id: 'next-steps', eyebrow: 'What you can do' },
   { id: 'recap', eyebrow: 'Recap' },
 ]
 
@@ -51,6 +53,7 @@ const EMPTY_WHY: Record<TopicScreenId, string> = {
   companies: 'companies named (none named in the meetings)',
   said: 'what was said (no quoted passages)',
   decided: 'decisions (none on record)',
+  'next-steps': '',
   recap: '',
 }
 
@@ -67,6 +70,7 @@ const UNIFORM_WHY: Record<TopicScreenId, string> = {
   companies: '',
   said: '',
   decided: '',
+  'next-steps': '',
   recap: '',
 }
 
@@ -87,7 +91,7 @@ export function planTopicScreens(avail: Partial<Record<TopicScreenId, ScreenAvai
   const screens: TopicScreen[] = []
   const dropped: TopicScreenPlan['dropped'] = []
   for (const s of TOPIC_STORY_SCREENS) {
-    const a = s.id === 'overview' || s.id === 'recap' ? 'ready' : (avail[s.id] ?? 'loading')
+    const a = s.id === 'overview' || s.id === 'next-steps' || s.id === 'recap' ? 'ready' : (avail[s.id] ?? 'loading')
     if (a === 'absent') continue
     if (a === 'empty' || a === 'uniform') {
       const why = a === 'uniform' ? UNIFORM_WHY[s.id] : EMPTY_WHY[s.id]

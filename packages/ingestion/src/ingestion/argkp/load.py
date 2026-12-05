@@ -22,7 +22,7 @@ from typing import Iterable, List, Sequence
 from loguru import logger
 from sqlalchemy import create_engine, text
 
-from core_lib.db import resolve_target_database_url
+from core_lib.db import dsn_host, resolve_target_database_url
 
 DATASET = "NLP-Debater-Project/IBM-Debater-ArgKP"
 SPLIT = "train"
@@ -68,7 +68,7 @@ def _batched(rows: Sequence[dict], size: int) -> Iterable[List[dict]]:
 
 
 def load(limit: int | None = None, dataset: str = DATASET, database_url: str | None = None,
-         batch_size: int = 1000) -> int:
+         batch_size: int = 1000, target: str = "dev") -> int:
     from datasets import load_dataset
 
     logger.info("Loading HF dataset {} (split={})", dataset, SPLIT)
@@ -94,7 +94,9 @@ def load(limit: int | None = None, dataset: str = DATASET, database_url: str | N
             "dataset": dataset,
         })
 
-    engine = create_engine(database_url or resolve_target_database_url())
+    url = database_url or resolve_target_database_url(target)
+    logger.info("Target database ({}): {}", target, dsn_host(url))
+    engine = create_engine(url)
     written = 0
     with engine.begin() as conn:
         for stmt in _DDL.strip().split(";\n"):
@@ -114,10 +116,15 @@ def main() -> None:
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--dataset", default=DATASET)
     ap.add_argument("--database-url", default=None)
+    ap.add_argument("--target", choices=("dev", "prod"), default="dev", help="Database target (default: dev)")
     ap.add_argument("--batch-size", type=int, default=1000)
     args = ap.parse_args()
-    load(limit=args.limit, dataset=args.dataset, database_url=args.database_url,
-         batch_size=args.batch_size)
+    try:
+        load(limit=args.limit, dataset=args.dataset, database_url=args.database_url,
+             batch_size=args.batch_size, target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        raise SystemExit(2) from exc
 
 
 if __name__ == "__main__":

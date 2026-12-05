@@ -91,3 +91,41 @@ def test_verified_cross_provider_link_allowed(db):
     )
     assert linked.oauth_provider == "github"
     assert linked.oauth_id == "h2"
+
+
+def test_oauth_state_expiration_and_naive_timestamps(db):
+    """#1586: replacing datetime.utcnow() preserves naive DB timestamps and expiration checks."""
+    from datetime import UTC, datetime, timedelta
+
+    from api.models import OAuthState
+    from api.routes.auth import _is_expired, _utcnow_naive
+
+    now_naive = _utcnow_naive()
+    assert now_naive.tzinfo is None
+
+    expired_state = OAuthState(
+        state_token="expired-tok",
+        provider="google",
+        expires_at=now_naive - timedelta(seconds=1),
+    )
+    fresh_state = OAuthState(
+        state_token="fresh-tok",
+        provider="google",
+        expires_at=now_naive + timedelta(minutes=10),
+    )
+    db.add_all([expired_state, fresh_state])
+    db.commit()
+
+    stored_expired = db.query(OAuthState).filter(OAuthState.state_token == "expired-tok").one()
+    stored_fresh = db.query(OAuthState).filter(OAuthState.state_token == "fresh-tok").one()
+    assert _is_expired(stored_expired.expires_at) is True
+    assert _is_expired(stored_fresh.expires_at) is False
+    # Also safe against timezone-aware datetimes.
+    assert _is_expired(datetime.now(UTC) - timedelta(seconds=5)) is True
+    assert _is_expired(datetime.now(UTC) + timedelta(minutes=5)) is False
+
+    user = get_or_create_user(
+        db, email="ts@x.com", provider="google", oauth_id="g-ts", email_verified=True
+    )
+    assert user.last_login is not None
+    assert user.last_login.tzinfo is None

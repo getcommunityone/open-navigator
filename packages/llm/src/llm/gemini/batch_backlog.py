@@ -240,6 +240,43 @@ def refresh_state(client: Any, manifest: dict[str, Any]) -> Any:
 # --------------------------------------------------------------------------- #
 # submit
 # --------------------------------------------------------------------------- #
+def read_video_ids_file(path: str | os.PathLike[str]) -> list[str]:
+    """Video ids from a file, one per line; blank lines and ``#`` comments are ignored, order and first
+    occurrence kept (#1821)."""
+    seen: set[str] = set()
+    ids: list[str] = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        vid = raw.split("#", 1)[0].strip()
+        if vid and vid not in seen:
+            seen.add(vid)
+            ids.append(vid)
+    return ids
+
+
+VIDEO_JURISDICTIONS_SQL = """
+    SELECT DISTINCT ON (jurisdiction_id) jurisdiction_id, COALESCE(state_code, '') AS state_code
+    FROM bronze.bronze_event_youtube
+    WHERE video_id = ANY(%s) AND COALESCE(jurisdiction_id, '') <> ''
+    ORDER BY jurisdiction_id
+"""
+
+
+def _plans_for_video_ids(database_url: str, video_ids: list[str]) -> list[Any]:
+    """One plan per jurisdiction that a listed video belongs to (read-only)."""
+    import psycopg2
+
+    from llm.gemini.analyze_backlog import JurisdictionPlan
+
+    conn = psycopg2.connect(database_url)
+    try:
+        with conn.cursor() as cur:
+            cur.execute(VIDEO_JURISDICTIONS_SQL, [video_ids])
+            rows = cur.fetchall()
+    finally:
+        conn.close()
+    return [JurisdictionPlan(jurisdiction_id=j, state_code=s, pending=0, newest_pending=None) for j, s in rows]
+
+
 def _plans(args: argparse.Namespace, database_url: str) -> list[Any]:
     from llm.gemini.analyze_backlog import (
         JurisdictionPlan,
@@ -249,6 +286,8 @@ def _plans(args: argparse.Namespace, database_url: str) -> list[Any]:
     )
 
     states = parse_states(getattr(args, "state", None))
+    if getattr(args, "video_ids", None):
+        return _plans_for_video_ids(database_url, list(args.video_ids))
     if (args.jurisdiction_id or "").strip():
         return [
             JurisdictionPlan(
@@ -272,7 +311,8 @@ def _pipeline_namespace(args: argparse.Namespace, plan: Any, database_url: str) 
         plan,
         model=args.model,
         database_url=database_url,
-        limit=args.limit_per_jurisdiction,
+        # An exact video list reads every video of the jurisdiction and filters to the list (#1821).
+        limit=None if getattr(args, "video_ids", None) else args.limit_per_jurisdiction,
         prompt_file=args.prompt_file or "",
     )
     ns.output_dir = Path(args.output_dir)
@@ -302,6 +342,8 @@ def prepare_requests(
     from llm.gemini.transcript_cache_paths import resolve_canonical_jurisdiction_id
 
     requests: list[Any] = []
+    listed = getattr(args, "video_ids", None)
+    allowed: set[str] | None = set(listed) if listed else None
     for plan in _plans(args, database_url):
         if args.limit is not None and len(requests) >= args.limit:
             break
@@ -313,6 +355,12 @@ def prepare_requests(
         except SystemExit as exc:  # "No bronze videos for <id>": nothing to do there
             logger.warning("{}", exc)
             continue
+        if allowed is not None:
+            # Filter before iter_videos_to_analyze: it syncs each video's transcript to the local cache, so
+            # filtering after it touched every video of the jurisdiction, not just the listed ones (#1821).
+            videos = [v for v in videos if v.video_id in allowed]
+            if not videos:
+                continue
         speaker_hints, known = load_speaker_context(ns, jurisdiction_id)
         for video in iter_videos_to_analyze(videos, ns, jurisdiction_id, state_code):
             if args.limit is not None and len(requests) >= args.limit:
@@ -396,7 +444,19 @@ def run_submit(args: argparse.Namespace) -> list[dict[str, Any]]:
         )
         jev_skip |= meeting_skip
 
+    if getattr(args, "video_ids_file", None):
+        args.video_ids = read_video_ids_file(args.video_ids_file)
+        logger.info("{:,} video id(s) listed in {}", len(args.video_ids), args.video_ids_file)
     requests = prepare_requests(args, database_url, skip, jev_skip)
+    if getattr(args, "video_ids", None):
+        built = {r.video.video_id for r in requests}
+        logger.info(
+            "Listed {:,}: {:,} request(s) built, {:,} not built (already analyzed, in a pending job, Jev skip, "
+            "no transcript, or not found)",
+            len(args.video_ids),
+            len(built),
+            len(set(args.video_ids) - built),
+        )
     if not requests:
         logger.success("Nothing to submit — no pending transcript outside the jobs already running.")
         return []
@@ -663,6 +723,11 @@ def build_parser() -> argparse.ArgumentParser:
     submit.add_argument("--max-jurisdictions", type=int, default=None)
     submit.add_argument("--limit", type=int, default=None, help="Most requests to submit in this run")
     submit.add_argument("--limit-per-jurisdiction", type=int, default=None)
+    submit.add_argument(
+        "--video-ids-file",
+        default=None,
+        help="Only these video ids (one per line, # comments allowed); ignores --limit-per-jurisdiction (#1821)",
+    )
     submit.add_argument("--max-requests-per-job", type=int, default=DEFAULT_MAX_REQUESTS_PER_JOB,
                         help="Requests per job file; more than this are split across jobs")  # fmt: skip
     submit.add_argument("--model", default="", help="Model (default: GEMINI_FLASH_LITE_MODEL or gemini-2.5-flash-lite)")

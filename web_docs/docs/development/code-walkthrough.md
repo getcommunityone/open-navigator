@@ -146,6 +146,14 @@ Moving Fast, Watch Next) are views over that score.
   decisions for the place, and its chip is highlighted. A place whose newest analysed decision is months old, such as
   Alabama (newest 2026-06-10), opens on **Past year**, not an empty **Past month**
   ([#1045](https://github.com/getcommunityone/open-navigator/issues/1045)).
+- A card with nothing in its window widens on its own (past month, 3 months, year, all time) and says which window
+  it shows; a failed request retries once, then says it failed, with Try again
+  ([#1877](https://github.com/getcommunityone/open-navigator/issues/1877)).
+- Each Contested, Money Moves and Watch Next card carries one sentence under its headline: with no search filter,
+  the first sentence of the decision's summary (`lead_in` in `lenses.py`, cut at 200 characters); under a filter, only
+  the matched passage. The home page states how cards are picked: Contested "Most opposing views first" (`conflict`,
+  then `interestingness_score`), Raised Eyebrows "Most unusual first" (`anomaly_score`)
+  ([#1879](https://github.com/getcommunityone/open-navigator/issues/1879)).
 
 ## 9. Publish to Neon
 

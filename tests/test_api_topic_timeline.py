@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+import pytest
 import yaml
 from fastapi import FastAPI
 
@@ -148,7 +149,7 @@ def test_other_topic_reads_topic_links_and_bills_when_present(monkeypatch) -> No
             "FROM topic_transcript_link l": [{"y": 2025, "meetings": 10, "passages": None}],
             "FROM recorded_meeting_year r": [{"y": 2025, "recorded": 100}],
             "FROM topic_meeting_lean l": [
-                {"meeting_date": date(2025, 5, 1), "outcome": "denied", "jurisdiction_name": "Calgary", "state_code": "UT",
+                {"meeting_date": date(2025, 5, 1), "outcome": "blocked", "jurisdiction_name": "Calgary", "state_code": "UT",
                  "video_id": "f1", "title": "Council", "video_url": None},
             ],
             "FROM topic_legislation_bill b": [
@@ -251,6 +252,69 @@ def test_lean_table_of_another_shape_drops_milestones_not_the_line(monkeypatch) 
     assert body["milestones"] == []
     lean_sql, lean_params = next((s, p) for s, p in conn.calls if "FROM topic_meeting_lean l" in s)
     assert "l.topic_id = $1" in lean_sql and lean_params[0] == 100002
+
+
+def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -> None:
+    """#1278: topic_meeting_lean.outcome holds the topic's own labels (advanced / blocked, and for water fluoridation
+    voted_to_keep_or_start / voted_to_end_fluoridation), so filtering it on the data-center words left only the
+    tabled lane. The track reads outcome_group, which rolls every topic's labels up to the shared ones."""
+    sql, params = tt.milestones_sql("water-fluoridation", tt.build_scope(None, None), 100002)
+    assert params == [100002]
+    assert "l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')" in sql
+    assert "l.outcome_group AS outcome" in sql
+    assert "l.outcome IN" not in sql and "'approved'" not in sql
+    # The data-center branch keeps its own column and words.
+    dc_sql, _ = tt.milestones_sql("data-centers", tt.build_scope(None, None))
+    assert "l.dc_outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')" in dc_sql
+
+    # A fluoridation meeting that voted to keep or start it (outcome_group advanced), one that voted to end it
+    # (blocked) and one tabled; the two that decided nothing are not milestones.
+    conn = _Conn(
+        {
+            "FROM topic_transcript_link l": [{"y": 2025, "meetings": 5, "passages": None}],
+            "FROM topic_meeting_lean l": [
+                {"meeting_date": date(2025, 2, 3), "outcome": "advanced", "jurisdiction_name": "Ogden", "state_code": "UT",
+                 "video_id": "k1", "title": "Council", "video_url": None},
+                {"meeting_date": date(2025, 4, 7), "outcome": "blocked", "jurisdiction_name": "Lehi", "state_code": "UT",
+                 "video_id": "e1", "title": "Council", "video_url": None},
+                {"meeting_date": date(2025, 6, 2), "outcome": "tabled_or_deferred", "jurisdiction_name": "Provo",
+                 "state_code": "UT", "video_id": "t1", "title": "Council", "video_url": None},
+                {"meeting_date": date(2025, 7, 1), "outcome": "discussed_no_action", "jurisdiction_name": "Orem",
+                 "state_code": "UT", "video_id": "d1", "title": "Council", "video_url": None},
+                {"meeting_date": date(2025, 8, 1), "outcome": "no_item", "jurisdiction_name": "Sandy", "state_code": "UT",
+                 "video_id": "n1", "title": "Council", "video_url": None},
+            ],
+        },
+        {"topic_id": 100002, "name": "Water fluoridation"},
+        {"topic_meeting_lean"},
+    )
+    body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/timeline").json()
+    assert [(m["kind"], m["place"], m["source"]) for m in body["milestones"]] == [
+        ("approved", "Ogden", "ai_reading"),
+        ("denied", "Lehi", "ai_reading"),
+        ("tabled", "Provo", "ai_reading"),
+    ]
+    lean_sql = next(s for s, _ in conn.calls if "FROM topic_meeting_lean l" in s)
+    assert "l.outcome_group IN" in lean_sql
+
+
+@pytest.mark.parametrize(
+    ("group", "kind"),
+    [("advanced", "approved"), ("blocked", "denied"), ("tabled_or_deferred", "tabled"),
+     ("discussed_no_action", None), ("no_item", None)],
+)
+def test_every_outcome_group_in_the_model_maps_to_a_lane_or_to_none(group: str, kind: str | None) -> None:
+    """Each value topic_meeting_lean.outcome_group may hold (its accepted_values test) is either a lane or not a
+    milestone."""
+    schema = Path(__file__).resolve().parents[1] / "dbt_project/models/marts/_schema_topic_meeting_lean.yml"
+    column = next(
+        c for m in yaml.safe_load(schema.read_text())["models"] for c in m["columns"] if c["name"] == "outcome_group"
+    )
+    accepted = next(t["accepted_values"]["values"] for t in column["tests"] if "accepted_values" in t)
+    assert group in accepted and len(accepted) == 5
+    row = {"meeting_date": date(2025, 1, 6), "outcome": group, "jurisdiction_name": "Mesa", "state_code": "AZ",
+           "video_id": "m1", "title": None, "video_url": None}
+    assert [m.kind for m in tt.shape_milestones("pickleball", [row], [])] == ([kind] if kind else [])
 
 
 def _model_columns(schema_file: str) -> set[str]:

@@ -64,6 +64,7 @@ databricks-sdk==0.18.0
 pandas==2.2.3
 pyreadr>=0.5.0
 polars==0.20.2
+numpy>=2.0  # pyarrow 26 refuses to import beside NumPy 1 but does not declare it (#1632)
 pyarrow==26.0.1
 duckdb>=0.9.0
 

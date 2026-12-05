@@ -185,6 +185,7 @@
     'question_instance':                   "_s.state_code in {{states}}",
     'question_transcript_link':            "_s.state_code in {{states}}",
     'topic_transcript_link':               "_s.state_code in {{states}}",
+    'viral_meeting_signal':                "_s.state_code in {{states}}",
     'grant':                               "(_s.grantee_state_code in {{states}} or _s.grantor_state_code in {{states}})",
     'mdm_organization':                    "_s.state_code in {{states}}",
     'bills':                               "_s.state_code in {{states}}",
@@ -207,6 +208,9 @@
     'data_center_meeting_lean':            "_s.state_code in {{states}}",
     'topic_meeting_lean':                  "_s.state_code in {{states}}",
     'topic_place_meeting':                 "_s.state_code in {{states}}",
+    'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
+    'proposition_meeting_reading':         "_s.state_code in {{states}}",
+    'proposition_place_summary':           "_s.state_code in {{states}}",
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
@@ -223,6 +227,8 @@
         "_s.event_decision_id in (select event_decision_id from gold.event_decision "
         "where state_code in {{states}})",
     'recent_transcribed_meeting':          "_s.state_code in {{states}}",
+    'meeting_headline':
+        "_s.video_id in (select video_id from gold.event_youtube_with_jurisdiction where state_code in {{states}})",
     'meeting_passage_speaker':
         "_s.video_id in (select video_id from gold.meeting_speaker_intro where state_code in {{states}})",
     'data_center_project':                 "(_s.state_code in {{states}} or _s.state_code is null)",
@@ -281,6 +287,8 @@
     'policy_question_relation', 'policy_question_trend', 'question_transcript_link',
     'meeting_browse', 'meeting_topic_link', 'meeting_question_link',
     'topic_transcript_link',
+    'meeting_headline',
+    'viral_meeting_signal',
     'job_claim', 'data_center_site', 'data_center_site_timeline', 'data_center_agenda_item', 'area_concern',
     'data_center_meeting_mention',
     'data_center_meeting_position', 'data_center_public_comment', 'data_center_decision',
@@ -304,6 +312,8 @@
     'data_center_meeting_lean',
     'topic_meeting_lean',
     'topic_place_meeting',
+    'meeting_video_jurisdiction',
+    'proposition_meeting_reading', 'proposition_place_summary',
     'meeting_video_kind',
     'recorded_meeting_year',
     'topic_meeting_year',
@@ -312,7 +322,8 @@
     'topic_place_ranking',
     'topic_heat_year', 'topic_top_concern',
     'governing_body', 'meeting_body', 'body_membership', 'body_recent_speaker',
-    'trending_term', 'trending_term_evidence'
+    'trending_term', 'trending_term_evidence',
+    'news_story'
 ] -%}
 
 {#- Per-relation column projections. Anything not listed here is published as a

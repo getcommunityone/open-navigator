@@ -1,0 +1,101 @@
+---
+title: YouTube junk-channel gate
+description: The one rule that keeps channels flagged as junk or as not a government's out of served meetings, where it is applied, the one-time cleanup of rows already served, and the rebuild steps.
+---
+
+# YouTube junk-channel gate
+
+Issue: [#1771](https://github.com/getcommunityone/open-navigator/issues/1771).
+
+## The rule
+
+A channel is **gated** when `bronze.bronze_youtube_channel_classification` flags it positively:
+`is_junk is true` or `is_government is false`. A channel with no verdict, or with both flags null, is
+**not** gated. We never drop a channel because it has not been scored yet.
+
+The rule is written once, in two dbt views in the `intermediate` schema:
+
+| Model | Grain | Use |
+|---|---|---|
+| `int_youtube_gated_channel` | one row per gated `channel_id` | the rule itself |
+| `int_youtube_gated_video` | one row per `video_id` of a gated channel (from `bronze.bronze_event_youtube`) | anti-join from any mart keyed by `video_id` |
+
+Both are views, not tables. The source is about 1,000 verdict rows, a view is never older than the
+verdicts (a table would need a rebuild before every mart that reads it), and `bronze_event_youtube`
+has a unique index on `video_id`, so an anti-join is an index probe.
+
+## Where it is applied
+
+- `int_event_youtube__jurisdiction_resolved` and `event_youtube_with_jurisdiction` read
+  `int_youtube_gated_channel` (they used to carry their own copy of the rule).
+- `event_meeting` leaves out a video in `int_youtube_gated_video`. Every child mart reaches the AI
+  analysis through `event_meeting`, so they inherit the gate.
+- `event_analysis_provenance` leaves out analyses of gated videos. `event_organization` keeps the
+  organization (an entity, not a meeting) and leaves its first/last-seen meeting pointer null when that
+  meeting is gated.
+- The analyze step already skips `is_junk` channels (`llm.gemini.analyze_backlog`,
+  `llm.gemini.browser_policy_analysis`, `llm.enrichment.analysis_load_gate`), but it tests `is_junk`
+  only, not `is_government is false`. The promote step
+  (`ingestion.youtube.promote_to_c1_event.load_youtube_rows`) has no channel gate.
+- The test `assert_event_meeting_excludes_gated_youtube_channels` fails while any served meeting
+  belongs to a gated channel.
+
+## Why a gate is not enough
+
+`event_meeting` is incremental, append-only and `full_refresh=false`, and its child marts keep rows
+that are no longer selected. A gate stops new rows. The rows already served stay until they are removed.
+
+## One-time cleanup of rows already served
+
+```bash
+# Take a backup first. Dry run (SELECTs only; the session is read-only):
+python -m ingestion.youtube.purge_gated_meetings
+# Remove the rows, in ONE transaction, children before the parent:
+python -m ingestion.youtube.purge_gated_meetings --apply
+```
+
+The command is in `packages/ingestion` (`ingestion.youtube`), next to the YouTube promotion code that
+creates the meetings. It works on schema `gold` only and never touches `bronze`: the raw analysis
+stays. It finds its tables from the catalog:
+
+1. tables with an `event_decision_id`, for the decisions of the gated meetings;
+2. every foreign key onto `gold.event_meeting` plus every other table with an `event_meeting_id`;
+3. every other base table with a `video_id`;
+4. `gold.event_meeting` last.
+
+It refuses a target that is not `localhost` / `127.0.0.1` unless `--target-url-env NAME` names another
+environment variable, and it never prints a URL. `--skip-table TABLE` leaves a table alone.
+
+It removes rows instead of refreshing the marts because the bronze inputs of most of them are lossy
+since the November 30 bronze drop (see [Bronze schema rebuild plan](bronze-rebuild-plan-2026-11-30.md)),
+and a refresh could shrink them.
+
+## After the cleanup
+
+Every model downstream of `event_youtube_with_jurisdiction` or `int_youtube_gated_video` is on the
+protected list of the bronze rebuild plan, so no `--full-refresh` is proposed. The steps:
+
+1. Run the cleanup (above), then check: the test's query returns 0 rows.
+2. Create the two views and nothing else: `dbt run --select int_youtube_gated_channel int_youtube_gated_video`.
+   Two views over about 1,000 and 6,000 rows; no data moves. The on-run hooks run (partition checks,
+   indexes, declared foreign keys, republishing the `public` views); they are create-if-missing and
+   `create or replace view`, which takes a brief lock on each `public` view.
+3. `event_youtube_with_jurisdiction` does not exist as a relation after November 30. Models that read
+   it fail until it is created. `dbt run --select event_youtube_with_jurisdiction` creates the view
+   (it carries the gate); it is a view, so no rows move.
+4. The gate in `event_meeting`, `event_analysis_provenance` and `event_organization` takes effect on
+   their next normal (incremental) build. Do not full-refresh them.
+5. Check that channel attribution is intact: `dbt run-operation repair_youtube_channel_attribution` in
+   its dry-run form must still report 0.
+
+`intermediate.int_event_youtube__jurisdiction_resolved` is a table built before the verdicts and still
+holds rows of gated videos. `event_youtube_with_jurisdiction` filters them out, so nothing served
+reads them; rebuilding the table clears them.
+
+## Changes from the review (December 4, 2026)
+
+- `events_text_search` (the transcript search table) is gated too. It is rebuilt in full from the transcripts on every run, so without the gate the cleanup's removals there came back on the next build.
+- The cleanup runs on one snapshot (`REPEATABLE READ`), so every statement sees the same verdicts even if a crawl writes one mid-run.
+- A URL carrying `?host=` or `?hostaddr=` is not trusted as local.
+- The data test is a warning, not an error, until the cleanup has run, so a nightly build does not fail on it. Raise it to error afterwards.
+- `event_organization` has no rows today. If it has rows by the time the cleanup runs, the command would remove an organization whose first or last meeting is gated rather than clear the pointer; pass `--skip-table event_organization` and say so on #1771.

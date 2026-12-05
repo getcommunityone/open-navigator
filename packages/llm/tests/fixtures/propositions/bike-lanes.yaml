@@ -1,0 +1,992 @@
+# Written known-answer passages for bike-lanes (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: bike-lanes
+question_versions:
+  bike-lanes.p1-add-lane: 2f483fd3b900
+  bike-lanes.p2-remove-lane: 45aedc72a0b7
+  bike-lanes.p3-bike-plan: 391dcb2a5762
+items:
+- id: bike-lanes.p1-add-lane:plain_for:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please add the protected bike lane on Main Street. I''d ride to work if it were safe.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_for:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I support the bike lane on Main. It connects the schools to downtown.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_for:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Vote yes on extending the lane to the river trail. Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_for:03
+  passage: 'Millbrook Board of Supervisors, item 5. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Build the Main Street lane. Why wait until somebody gets hit?'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_for:04
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m here for the new lane. Please approve it and put it in this year''s project.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_for:05
+  passage: 'Mayor Brandt: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Add the bicycle facility on Alder. It''s the missing link. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_for:06
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I support the protected lane. Please fund the first block this summer. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p1-add-lane:plain_against:00
+  passage: 'Fairhaven Town Board, item 5. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I oppose the bike lane on Main Street. It takes away parking my customers need.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:plain_against:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Please don''t add the lane on Main. It''s too narrow for it. Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:plain_against:02
+  passage: 'Lakeside City Council, item 13. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Vote no on extending the lane to the trail. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:plain_against:03
+  passage: 'Madam Chair Reyes: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Don''t build the Main Street lane. Nobody rides in the winter. Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:plain_against:04
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m against the new lane. Please drop it from the project.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:plain_against:05
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Don''t put a bicycle facility on Alder. The street is already tight.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:plain_against:06
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I oppose the protected lane. Keep Main the way it is.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p1-add-lane:conditional_support:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I''ll support the Main Street lane if the city keeps at least half of the parking. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: bike-lanes.p1-add-lane:conditional_support:01
+  passage: 'Westbrook Borough Council, item 4. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Add the lane, as long as the trucks have a loading zone.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: bike-lanes.p1-add-lane:amendment_request:00
+  passage: 'Oak Valley City Council, item 14. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Please approve the Main Street lane, but amend the design to add a buffer by the driveways.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: bike-lanes.p1-add-lane:amendment_request:01
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I''m for the lane. I''d ask council to add snow removal in the contract. Thank you for your time.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: bike-lanes.p1-add-lane:rhetorical_ask:00
+  passage: 'Brookfield Village Board, item 5. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. How many people need to get hurt on Main before somebody builds a protected lane? Approve it.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: bike-lanes.p1-add-lane:rhetorical_ask:01
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Who is going to ride a bike in the snow on Main? Don''t add the lane. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: bike-lanes.p1-add-lane:same_reason_both_ways:00
+  passage: 'Chair Nakamura: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. The lane costs a lot, but a crash costs more. Build it.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: bike-lanes.p1-add-lane:same_reason_both_ways:01
+  passage: 'Ridgemont County Commission, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. The lane costs a lot, and that''s why we shouldn''t build it. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: bike-lanes.p1-add-lane:alternative_site:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Put the protected lane on Pine instead of Main. Main is too narrow and Pine has the room. That''s all I have.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: bike-lanes.p1-add-lane:alternative_site:01
+  passage: 'Alder Springs Town Board, item 12. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I''m for bike lanes, just not on Main. Use Cedar instead, it already has a wide shoulder. Thank you for your time.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: bike-lanes.p1-add-lane:both_sides:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Vote yes on extending the lane to the river trail. That''s all I have. Mayor Whitfield: Thank you. Next speaker, please. Thank you. I''ve lived in this town for twenty years. I oppose the bike lane on Main Street. It takes away parking my customers need. Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p1-add-lane:both_sides:01
+  passage: 'Chair Okafor: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I oppose the bike lane on Main Street. It takes away parking my customers need. That''s all I have. Chair Okafor: Thank you. Next speaker, please. Good evening. I''m a retired schoolteacher and I live nearby. Please add the protected bike lane on Main Street. I''d ride to work if it were safe. Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p1-add-lane:both_sides:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Add the bicycle facility on Alder. It''s the missing link. Thank you. Chair Okafor: Thank you. Next speaker. Evening. I own a small shop downtown. Please don''t add the lane on Main. It''s too narrow for it. That''s all I have.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p1-add-lane:long_opponent_short_supporters:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''m speaking against the Main Street lane. I own a hardware store there. Half my customers park in front and load in the back. The lane takes eleven spaces. The deliveries have nowhere to stop. I counted bikes for two weeks and saw an average of six a day. Please don''t add it. Madam Chair Reyes: Thank you. Next speaker, please. Build the Main Street lane. Why wait until somebody gets hit? Madam Chair Reyes: Thank you. Next speaker. I support the protected lane. Please fund the first block this summer. Madam Chair Reyes: Thank you, sir. Who''s next? I''m here for the new lane. Please approve it and put it in this year''s project.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: bike-lanes.p1-add-lane:public_for_officials_against:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. I support the bike lane on Main. It connects the schools to downtown. Council Member Diaz: Thank you. I''ll be honest, I''m not there yet. I think we should not add the protected bike lane on Main Street.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: bike-lanes.p1-add-lane:reason_not_position:00
+  passage: 'Chair Okafor: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. There were eight bicycles at the school rack this morning and the bus lane was full. That''s all I have.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:reason_not_position:01
+  passage: 'Chair Okafor: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. The staff report says the lane would be five feet wide.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:reason_not_position:02
+  passage: 'Westbrook Borough Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I ride on Main sometimes and the cars are close.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:reason_not_position:03
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. There are eleven parking spaces on the north side of the block. Thanks, council.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p1-add-lane:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, bike lane striping, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: bike-lanes.p1-add-lane:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, bike lanes, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: bike-lanes.p1-add-lane:unrelated_sense:00
+  passage: Good evening. I'm with the bike shop on Main. We're hosting a rummage sale for used bikes on Saturday, and the proceeds go to the library. Please stop by if you need a bike for your kids.
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p1-add-lane:unrelated_sense:01
+  passage: Hi. The motorcycle club's charity ride is June fourteenth. We'd like the council to waive the parade permit fee as in past years. We'll finish at the fairgrounds.
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p1-add-lane:unrelated_sense:02
+  passage: I'm here about the city's bike share contract. Actually, I'm asking about the e-scooter rental company that left the racks outside the library. Could someone from the city call them to pick them up? Thank you.
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p1-add-lane:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We restriped Ninth Street and the existing bike lanes on Alder were repainted along with it. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: bike-lanes.p1-add-lane:routine_update:01
+  passage: 'Police Chief Brandt: We took two reports of stolen bicycles last month, both recovered. That''s the report, and there''s nothing for council to vote on.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: bike-lanes.p1-add-lane:wrong_topic:00
+  passage: 'Chair Okafor: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p1-add-lane:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p1-add-lane:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p1-add-lane:staff_paraphrase:00
+  passage: 'Council Member Diaz: I want to say that we''ve heard from a lot of neighbors who want us to add the protected bike lane on Main Street. I''ve heard it at the grocery store and in my inbox.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:staff_paraphrase:01
+  passage: 'City Manager Brandt: Staff has taken several calls from residents who would like the council to not add the protected bike lane on Main Street. We''ve logged all of them.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:staff_paraphrase:02
+  passage: 'Council Member Okafor: The emails we received this week are running about two to one asking us to add the protected bike lane on Main Street. I''ve read every one.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:staff_paraphrase:03
+  passage: 'Council Member Petrov: As the previous speaker mentioned, folks want us to not add the protected bike lane on Main Street. I just want to make sure that''s reflected in the record.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p1-add-lane:council_question_to_staff:00
+  passage: 'Council Member Diaz: Staff, if we were to add the protected bike lane on Main Street, what would it cost us in the first year and who would run it? City Manager Brandt: I''ll get you a number by Friday.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: bike-lanes.p1-add-lane:council_question_to_staff:01
+  passage: 'Council Member Okafor: Before we go further, can someone walk me through what it would take to add the protected bike lane on Main Street? I don''t have a view yet, I just want to understand it. City Attorney Petrov: Sure, I can do that.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: bike-lanes.p1-add-lane:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the proposed protected bike lane on Main Street, so we''ll go to council. Council Member Diaz: I''m for it. I think we should add the protected bike lane on Main Street. Council Member Brandt: I''m not there. I think we should not add the protected bike lane on Main Street.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: bike-lanes.p1-add-lane:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the proposed protected bike lane on Main Street. Council Member Okafor: My view is we should not add the protected bike lane on Main Street. Council Member Petrov: I disagree, I''d like us to add the protected bike lane on Main Street. Council Member Diaz: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: bike-lanes.p1-add-lane:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the proposed protected bike lane on Main Street. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Diaz: So moved. Council Member Brandt: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: bike-lanes.p1-add-lane:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the proposed protected bike lane on Main Street. We have no one signed up to speak. Council Member Okafor: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Petrov: Second. All in favor? Aye.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: bike-lanes.p1-add-lane:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the proposed protected bike lane on Main Street? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: bike-lanes.p2-remove-lane:plain_for:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Please remove the bike lane on Alder Street. We need the lane for turns.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_for:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I support taking out the painted lane. It has caused more near misses than it prevents. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_for:02
+  passage: 'Mayor Lindqvist: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Vote yes on removing the bike lane and restoring the parking. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_for:03
+  passage: 'Madam Chair Reyes: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Take the lane out. Nobody uses it. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_for:04
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I''m asking for the lane on Alder to be narrowed back to one lane and a shoulder.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_for:05
+  passage: 'Mayor Brandt: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Pause the bike lane until the study is finished. I support pulling it for now.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_for:06
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Remove the lane. The sidewalk is wide enough for riders. Thanks, council.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p2-remove-lane:plain_against:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Please keep the bike lane on Alder Street. I use it every day. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:plain_against:01
+  passage: 'Eastport Borough Council, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I oppose taking out the painted lane. It''s the safest way to get to the school.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:plain_against:02
+  passage: 'Brookfield Borough Council, item 3. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Vote no on removing the bike lane.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:plain_against:03
+  passage: 'Brookfield County Commission, item 3. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Don''t take the lane out. I ride it to work every day. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:plain_against:04
+  passage: 'Stony Creek Board of Supervisors, item 14. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I''m asking for the lane on Alder to stay as it is. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:plain_against:05
+  passage: 'Millbrook City Council, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Don''t pause the bike lane. Leave it in place. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:plain_against:06
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Leave the lane. If anything, make it wider.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p2-remove-lane:conditional_support:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''d support removing the lane if the city puts a shared path on the other side. Thank you.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: bike-lanes.p2-remove-lane:conditional_support:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Take it out, but only after the new Pine Street lane is built. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: bike-lanes.p2-remove-lane:amendment_request:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Please remove the Alder lane, but amend the plan to keep the section by the school. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: bike-lanes.p2-remove-lane:amendment_request:01
+  passage: 'Chair Nakamura: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m for taking it out. I''d ask council to restore the curb parking first. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: bike-lanes.p2-remove-lane:rhetorical_ask:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. How many people do you see on that lane in a day? Take it out.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: bike-lanes.p2-remove-lane:rhetorical_ask:01
+  passage: 'Alder Springs Village Board, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Where are bicycles supposed to go if you take the lane away? Keep it. Thank you.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: bike-lanes.p2-remove-lane:same_reason_both_ways:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Keeping the lane costs money to repaint, but taking it out costs more. Keep it. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: bike-lanes.p2-remove-lane:same_reason_both_ways:01
+  passage: 'Oak Valley Board of Supervisors, item 9. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Keeping the lane costs money to repaint, and that''s a good reason to remove it.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: bike-lanes.p2-remove-lane:both_sides:00
+  passage: 'Pinecrest City Council, item 13. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Remove the lane. The sidewalk is wide enough for riders. Thank you for your time. Chair Nakamura: Thank you. Next speaker, please. Thank you, council. I''m a parent and a homeowner here. Don''t pause the bike lane. Leave it in place. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p2-remove-lane:both_sides:01
+  passage: 'Mayor Brandt: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Don''t pause the bike lane. Leave it in place. That''s all I have. Mayor Brandt: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. Take the lane out. Nobody uses it. Thank you.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p2-remove-lane:both_sides:02
+  passage: 'Madam Chair Reyes: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m asking for the lane on Alder to be narrowed back to one lane and a shoulder. That''s all I have. Madam Chair Reyes: Thank you, sir. Who''s next? Evening. I own a small shop downtown. Please keep the bike lane on Alder Street. I use it every day. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p2-remove-lane:long_opponent_short_supporters:00
+  passage: 'Clearwater Board of Supervisors, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m here to speak against removing the Alder lane. I''ve ridden it for six years. When the lane was added the crashes dropped. If you take it out the riders will be in the car lane, or on the sidewalk, with pedestrians. The school routes use it. Please leave it exactly as it is. Chair Nakamura: Thank you, sir. Who''s next? Please remove the bike lane on Alder Street. We need the lane for turns. Chair Nakamura: Thank you. Next speaker. Remove the lane. The sidewalk is wide enough for riders. Chair Nakamura: Thank you, sir. Who''s next? Vote yes on removing the bike lane and restoring the parking.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: bike-lanes.p2-remove-lane:public_for_officials_against:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I support taking out the painted lane. It has caused more near misses than it prevents. That''s all I have. Council Member Diaz: Thank you. I''ll be honest, I''m not there yet. I think we should keep the existing bike lane on Alder Street.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: bike-lanes.p2-remove-lane:reason_not_position:00
+  passage: 'Lakeside Village Board, item 5. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I walk on Alder every day and the lane has faded paint. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:reason_not_position:01
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. The staff report says the lane was installed in 2019. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:reason_not_position:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I saw two riders on the lane this morning around eight.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:reason_not_position:03
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. The street is thirty-six feet wide, curb to curb. Thank you for your time.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p2-remove-lane:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, bike lane striping, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: bike-lanes.p2-remove-lane:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, bike lanes, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: bike-lanes.p2-remove-lane:unrelated_sense:00
+  passage: Good evening. I'm with the bike shop on Main. We're hosting a rummage sale for used bikes on Saturday, and the proceeds go to the library. Please stop by if you need a bike for your kids.
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p2-remove-lane:unrelated_sense:01
+  passage: Hi. The motorcycle club's charity ride is June fourteenth. We'd like the council to waive the parade permit fee as in past years. We'll finish at the fairgrounds.
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p2-remove-lane:unrelated_sense:02
+  passage: I'm here about the city's bike share contract. Actually, I'm asking about the e-scooter rental company that left the racks outside the library. Could someone from the city call them to pick them up? Thank you.
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p2-remove-lane:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We restriped Ninth Street and the existing bike lanes on Alder were repainted along with it. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: bike-lanes.p2-remove-lane:routine_update:01
+  passage: 'Police Chief Brandt: We took two reports of stolen bicycles last month, both recovered. That''s the report, and there''s nothing for council to vote on.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: bike-lanes.p2-remove-lane:wrong_topic:00
+  passage: 'Mayor Lindqvist: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p2-remove-lane:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p2-remove-lane:wrong_topic:02
+  passage: 'Madam Chair Reyes: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p2-remove-lane:staff_paraphrase:00
+  passage: 'Council Member Petrov: I want to say that we''ve heard from a lot of neighbors who want us to remove the existing bike lane on Alder Street. I''ve heard it at the grocery store and in my inbox.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:staff_paraphrase:01
+  passage: 'City Manager Moreau: Staff has taken several calls from residents who would like the council to keep the existing bike lane on Alder Street. We''ve logged all of them.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to remove the existing bike lane on Alder Street. I''ve read every one.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:staff_paraphrase:03
+  passage: 'Council Member Nakamura: As the previous speaker mentioned, folks want us to keep the existing bike lane on Alder Street. I just want to make sure that''s reflected in the record.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p2-remove-lane:council_question_to_staff:00
+  passage: 'Council Member Petrov: Staff, if we were to remove the existing bike lane on Alder Street, what would it cost us in the first year and who would run it? City Manager Moreau: I''ll get you a number by Friday.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: bike-lanes.p2-remove-lane:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to remove the existing bike lane on Alder Street? I don''t have a view yet, I just want to understand it. City Attorney Nakamura: Sure, I can do that.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: bike-lanes.p2-remove-lane:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the proposed removal of the Alder Street bike lane, so we''ll go to council. Council Member Petrov: I''m for it. I think we should remove the existing bike lane on Alder Street. Council Member Moreau: I''m not there. I think we should keep the existing bike lane on Alder Street.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: bike-lanes.p2-remove-lane:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the proposed removal of the Alder Street bike lane. Council Member Diaz: My view is we should keep the existing bike lane on Alder Street. Council Member Nakamura: I disagree, I''d like us to remove the existing bike lane on Alder Street. Council Member Petrov: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: bike-lanes.p2-remove-lane:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the proposed removal of the Alder Street bike lane. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Petrov: So moved. Council Member Moreau: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: bike-lanes.p2-remove-lane:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the proposed removal of the Alder Street bike lane. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Nakamura: Second. All in favor? Aye.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: bike-lanes.p2-remove-lane:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the proposed removal of the Alder Street bike lane? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: bike-lanes.p3-bike-plan:plain_for:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please adopt the bicycle master plan. It''s a map for the next ten years of lanes and trails.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_for:01
+  passage: 'Lakeside Board of Supervisors, item 13. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I support the Complete Streets plan. Streets should work for everyone.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_for:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Vote yes on the plan tonight. It qualifies us for the state grant. Thank you for your time.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_for:03
+  passage: 'Lakeside Board of Supervisors, item 13. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Adopt the plan. It''s carefully done and the survey backs it up. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_for:04
+  passage: 'Chair Nakamura: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. I''m here for the bike plan. Please approve it. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_for:05
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I support the bicycle plan, and I hope council will adopt it.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_for:06
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Pass the plan. Our neighbors in Eastport did and they''ve built three miles already. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: bike-lanes.p3-bike-plan:plain_against:00
+  passage: 'Millbrook County Commission, item 4. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I oppose the bicycle master plan. It''s a lot of money for a small group of riders. Thank you for your time.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:plain_against:01
+  passage: 'Chair Nakamura: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Please vote no on the Complete Streets plan. It will mean lane closures all over town.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:plain_against:02
+  passage: 'Mayor Lindqvist: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Don''t adopt the plan. It commits the city to spending we can''t predict. That''s all I have.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:plain_against:03
+  passage: 'Harmon Board of Supervisors, item 14. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m against the bike plan. Fix the potholes first.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:plain_against:04
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Reject the plan. Consultants wrote it and nobody here asked for it.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:plain_against:05
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. No on the bicycle plan. We have other priorities.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:plain_against:06
+  passage: 'Chair Nakamura: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Kill the plan. It''s too much. Thank you.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: bike-lanes.p3-bike-plan:conditional_support:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''ll support the bicycle plan if it names the first-year projects.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: bike-lanes.p3-bike-plan:conditional_support:01
+  passage: 'Clearwater Borough Council, item 8. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Adopt the plan, as long as it doesn''t remove any parking on Main. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: bike-lanes.p3-bike-plan:amendment_request:00
+  passage: 'Marlow County Commission, item 7. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Please adopt the bicycle plan, but amend it to add the school routes to the first phase. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: bike-lanes.p3-bike-plan:amendment_request:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m for the plan. I''d ask council to add a yearly progress report. That''s all I have.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: bike-lanes.p3-bike-plan:rhetorical_ask:00
+  passage: 'Pinecrest Board of Supervisors, item 12. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. How are we supposed to qualify for state money without a plan? Please adopt it. Thank you.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: bike-lanes.p3-bike-plan:rhetorical_ask:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Who asked for another plan sitting on a shelf? Don''t adopt this one. Thank you.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: bike-lanes.p3-bike-plan:same_reason_both_ways:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. The plan is expensive, but the grants it unlocks pay for it many times over. Adopt it.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: bike-lanes.p3-bike-plan:same_reason_both_ways:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. The plan is expensive, and that''s the reason to reject it. That''s all I have.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: bike-lanes.p3-bike-plan:both_sides:00
+  passage: 'Chair Nakamura: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I''m here for the bike plan. Please approve it. That''s all I have. Chair Nakamura: Thank you. Next speaker. Evening. I own a small shop downtown. I''m against the bike plan. Fix the potholes first. Thank you for your time.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p3-bike-plan:both_sides:01
+  passage: 'Eastport County Commission, item 13. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Kill the plan. It''s too much. Thank you. Mayor Whitfield: Thank you. Next speaker, please. I live on Cedar Court and I wanted to say something tonight. I support the Complete Streets plan. Streets should work for everyone. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p3-bike-plan:both_sides:02
+  passage: 'Chair Nakamura: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Please adopt the bicycle master plan. It''s a map for the next ten years of lanes and trails. Thanks, council. Chair Nakamura: Thank you. Next speaker. Good evening everyone. I''m a longtime resident. I oppose the bicycle master plan. It''s a lot of money for a small group of riders. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: bike-lanes.p3-bike-plan:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I want to speak against the bicycle master plan. It''s a long document with maps and no budget. It promises the city will add lanes on twelve streets and never says where the money comes from. The state grant is one hundred thousand dollars against a plan that costs millions. Please don''t adopt it. Chair Nakamura: Thank you, sir. Who''s next? Adopt the plan. It''s carefully done and the survey backs it up. Chair Nakamura: Thank you, sir. Who''s next? Please adopt the bicycle master plan. It''s a map for the next ten years of lanes and trails. Chair Nakamura: Thank you. Next speaker, please. Pass the plan. Our neighbors in Eastport did and they''ve built three miles already.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: bike-lanes.p3-bike-plan:public_for_officials_against:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I support the bicycle plan, and I hope council will adopt it. Council Member Lindqvist: Thank you. I''ll be honest, I''m not there yet. I think we should reject the bicycle master plan.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: bike-lanes.p3-bike-plan:reason_not_position:00
+  passage: 'Brookfield Village Board, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. The plan is about eighty pages. I didn''t get through all of it. Thank you for your time.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:reason_not_position:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. My neighbor says the plan has something about Fifth Street. I don''t know what. Thank you.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:reason_not_position:02
+  passage: 'Madam Chair Reyes: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. The survey for the plan had about four hundred responses. That''s all I have.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:reason_not_position:03
+  passage: 'Mayor Brandt: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I ride to work on the trail most days, rain or shine. Thanks, council.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: bike-lanes.p3-bike-plan:passing_mention:00
+  passage: 'Council Member Hale: Under the capital list this year staff has the library roof, the fleet replacement, the senior van, bike lane striping, and the courthouse parking lot. No discussion tonight, we''ll take them up at the budget hearings.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: bike-lanes.p3-bike-plan:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, bike lanes, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: bike-lanes.p3-bike-plan:unrelated_sense:00
+  passage: Good evening. I'm with the bike shop on Main. We're hosting a rummage sale for used bikes on Saturday, and the proceeds go to the library. Please stop by if you need a bike for your kids.
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p3-bike-plan:unrelated_sense:01
+  passage: Hi. The motorcycle club's charity ride is June fourteenth. We'd like the council to waive the parade permit fee as in past years. We'll finish at the fairgrounds.
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p3-bike-plan:unrelated_sense:02
+  passage: I'm here about the city's bike share contract. Actually, I'm asking about the e-scooter rental company that left the racks outside the library. Could someone from the city call them to pick them up? Thank you.
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: bike-lanes.p3-bike-plan:routine_update:00
+  passage: 'Public Works Director Moreau: A quick update. We restriped Ninth Street and the existing bike lanes on Alder were repainted along with it. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: bike-lanes.p3-bike-plan:routine_update:01
+  passage: 'Police Chief Brandt: We took two reports of stolen bicycles last month, both recovered. That''s the report, and there''s nothing for council to vote on.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: bike-lanes.p3-bike-plan:wrong_topic:00
+  passage: My name is on the card for the farmers market. I'm asking you to approve the Saturday market permit for another season. It brings people downtown.
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p3-bike-plan:wrong_topic:01
+  passage: 'Mayor Whitfield: Item 12 is the annual audit report. Auditor: The city received an unmodified opinion with no findings. Council Member Reyes: Any change in the reserve? Auditor: It rose slightly.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p3-bike-plan:wrong_topic:02
+  passage: I want to speak against the proposed cell tower on Ridge Road. It's too tall and too close to the houses. Please deny the permit.
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: bike-lanes.p3-bike-plan:staff_paraphrase:00
+  passage: 'Council Member Nakamura: I want to say that we''ve heard from a lot of neighbors who want us to adopt the bicycle master plan. I''ve heard it at the grocery store and in my inbox.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:staff_paraphrase:01
+  passage: 'City Manager Moreau: Staff has taken several calls from residents who would like the council to reject the bicycle master plan. We''ve logged all of them.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:staff_paraphrase:02
+  passage: 'Council Member Moreau: The emails we received this week are running about two to one asking us to adopt the bicycle master plan. I''ve read every one.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:staff_paraphrase:03
+  passage: 'Council Member Whitfield: As the previous speaker mentioned, folks want us to reject the bicycle master plan. I just want to make sure that''s reflected in the record.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: bike-lanes.p3-bike-plan:council_question_to_staff:00
+  passage: 'Council Member Nakamura: Staff, if we were to adopt the bicycle master plan, what would it cost us in the first year and who would run it? City Manager Moreau: I''ll get you a number by Friday.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: bike-lanes.p3-bike-plan:council_question_to_staff:01
+  passage: 'Council Member Moreau: Before we go further, can someone walk me through what it would take to adopt the bicycle master plan? I don''t have a view yet, I just want to understand it. City Attorney Whitfield: Sure, I can do that.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: bike-lanes.p3-bike-plan:officials_only:00
+  passage: 'Chair Nakamura: No one has signed up to speak on the proposed bicycle master plan, so we''ll go to council. Council Member Nakamura: I''m for it. I think we should adopt the bicycle master plan. Council Member Moreau: I''m not there. I think we should reject the bicycle master plan.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: bike-lanes.p3-bike-plan:officials_only:01
+  passage: 'Chair Nakamura: Council, discussion on the proposed bicycle master plan. Council Member Moreau: My view is we should reject the bicycle master plan. Council Member Whitfield: I disagree, I''d like us to adopt the bicycle master plan. Council Member Nakamura: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: bike-lanes.p3-bike-plan:consent_vote:00
+  passage: 'Chair Nakamura: Items 5 through 11 are on the consent agenda, including the proposed bicycle master plan. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Nakamura: So moved. Council Member Moreau: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: bike-lanes.p3-bike-plan:procedural_continuance:00
+  passage: 'Chair Nakamura: Item 9, the proposed bicycle master plan. We have no one signed up to speak. Council Member Moreau: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Whitfield: Second. All in favor? Aye.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: bike-lanes.p3-bike-plan:no_public_comment:00
+  passage: 'Chair Nakamura: Is there anyone who would like to speak on the proposed bicycle master plan? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: bike-lanes.p2-remove-lane:independence:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Please keep the existing bike lane on Pine and don''t remove it. I''m not asking you to add anything new, just leave what''s there. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: bike-lanes.p1-add-lane:independence:00
+  passage: 'Clearwater County Commission, item 10. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Put the protected lane on Pine instead of Main. Main is too narrow for it, and Pine has the room.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: bike-lanes.p3-bike-plan:independence:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Adopt the bicycle plan, but don''t build the lane on Main. Take Main out of the first phase. That''s all I have.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: bike-lanes.p1-add-lane:independence:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Adopt the bicycle plan, but don''t build the lane on Main. Take Main out of the first phase. That''s all I have.'
+  proposition: bike-lanes.p1-add-lane
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: bike-lanes.p2-remove-lane:independence:01
+  passage: 'Pinecrest City Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Remove the painted lane on Fifth, it''s never used. I do support the new bicycle plan, though. That''s all I have.'
+  proposition: bike-lanes.p2-remove-lane
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: bike-lanes.p3-bike-plan:independence:01
+  passage: 'Pinecrest City Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. Remove the painted lane on Fifth, it''s never used. I do support the new bicycle plan, though. That''s all I have.'
+  proposition: bike-lanes.p3-bike-plan
+  axis: public_presence
+  expected_label: for_only
+  case: independence

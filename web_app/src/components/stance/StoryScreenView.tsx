@@ -10,6 +10,7 @@ import ChartPanel from './ChartPanel'
 import PayrollJobsPanel from './PayrollJobsPanel'
 import PositionsBlock from './PositionsBlock'
 import StoryScreenFrame from './StoryScreenFrame'
+import { recordFor } from '../../utils/recordNames'
 import StatRow from './StatRow'
 import StoryDotMap from './StoryDotMap'
 import DumbbellChart from './DumbbellChart'
@@ -51,6 +52,8 @@ interface Props {
   said?: string | null
   /** Overview only (#1282): the opening's subhead, basis and points, under the headline in the left column. */
   lead?: ReactNode
+  /** Overview only (#1834): a block set after the figure (the "In the news" list). */
+  after?: ReactNode
   /**
    * Overview only (#1708): the place the address asks for while the story is still settling on it. The map area is a skeleton
    * for it and no figure of the place the story last showed stays under the new place's address.
@@ -59,14 +62,16 @@ interface Props {
 }
 
 /**
- * The box strip of a chart screen whose own figure is a list or a sentence (a few records, #1289): the same cached dataset, one
- * box per record by its group. Screens that already draw boxes (the unit matrix, the box waffle) get none, so there is one visual.
+ * The box strip of a chart screen whose own figure is a list, a sentence or bars for a few records (#1289): the same cached
+ * dataset, one box per record by its group. A screen with large bars has no strip since the grid of 100 squares went (#1770).
  */
 function ChartScreenBoxes({ chartKey, scope }: { chartKey: string; scope: StoryScope }) {
   const q = useChartData(chartKey, true, scope.stateCode, scope.city)
   const spec = q.data ? chartSpec(chartKey, q.data, scope.stateName, undefined) : null
   if (!spec) return null
   const kind = specDisplay(spec).display.kind
+  // Only small counts get the strip, as before the grid of 100 squares went (#1770): on a phone the strip above large bars
+  // pushed the Sites and Meetings screens past the bottom bar.
   const small = specDisplay(spec).rows.reduce((n, r) => n + r.count, 0) < 20
   if (kind !== 'list' && kind !== 'sentence' && kind !== 'line' && !((kind === 'bars' || kind === 'top-bars') && small)) return null
   const place = storyScopeLabel(scope)
@@ -150,7 +155,11 @@ export default function StoryScreenView(p: Props) {
     Boolean(pending) ||
     mentionsState === 'loading' ||
     (mentionsState === 'ready' && (scope.stateCode ? byPlace == null : byState == null)) ||
-    (isOverview && shapes.isPending)
+    (isOverview && shapes.isPending) ||
+    // The national map's colors come from the speakers' counts (#1554). Until that request has answered or failed, the
+    // map is not drawn: with no counts yet it would be drawn in the teal of "meetings only" and then recolored (#1801).
+    // A request that fails ends the wait, and the map is then drawn with meetings only.
+    (overviewNational && nationalStance.isLoading)
   const jobsData = p.data['job-claims'] as JobClaimsResponse | null | undefined
   // Phones (#1337): the Overview opens as a one-glance summary (real facts, a map thumbnail); the full map is one tap on.
   const summary = phone && screen.kind === 'overview' && !text.empty && !text.failed && stats.length > 0 && !mapOpen
@@ -177,6 +186,7 @@ export default function StoryScreenView(p: Props) {
       index={p.index}
       active={p.active}
       eyebrow={screen.eyebrow}
+      record={recordFor(screen.id, scope)}
       kicker={screen.kicker ? `${screen.kicker} · source: ${contextSourceFor(screen.chart)}` : undefined}
       headline={text.headline}
       context={summary ? '' : text.context}
@@ -231,6 +241,8 @@ export default function StoryScreenView(p: Props) {
                         onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
                         labelledBy={`story-h-${screen.id}`}
                         passages={mentions?.items}
+                        onTown={(city) => p.onBroaden(scope.stateCode ?? null, city)}
+                        meetingsTopic="data-centers"
                       />
                     ) : stats.some((s) => s.key === 'meetings') && byState ? (
                       <StoryDotMap
@@ -272,7 +284,7 @@ export default function StoryScreenView(p: Props) {
                     ) : (
                       <DumbbellChart topic="data-centers" stateCode={scope.stateCode} scopeLabel={storyScopeLabel(scope)} subject="data centers" idBase={`story-${screen.id}`} />
                     )}
-                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenIndex={p.index} />
+                    <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} />
                     <p className="stance-note">{statsScopeNote(stats, scope)}</p>
                     </>)}
                   </div>
@@ -302,6 +314,7 @@ export default function StoryScreenView(p: Props) {
               {screen.chart === 'job-claims' && jobsData && <PayrollJobsPanel data={jobsData} />}
             </>
           )}
+          {!summary && p.after}
         </>
       }
     >

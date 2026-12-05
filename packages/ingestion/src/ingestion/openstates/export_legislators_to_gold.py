@@ -15,6 +15,7 @@ Usage:
 """
 
 import argparse
+import os
 import psycopg2
 import pandas as pd
 from pathlib import Path
@@ -35,7 +36,7 @@ ALL_STATES = [
 ]
 
 # Database connection
-DB_URL = "postgresql://postgres:password@localhost:5433/openstates"
+DB_URL = (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
 
 # Output directory
 GOLD_DIR = Path("data/gold")
@@ -141,11 +142,14 @@ def main():
     )
     parser.add_argument(
         "--db-url",
-        default=DB_URL,
-        help="PostgreSQL connection URL"
+        default=None,
+        help="PostgreSQL connection URL (default: OPENSTATES_DATABASE_URL)",
     )
     
     args = parser.parse_args()
+    args.db_url = args.db_url or DB_URL or (os.getenv("OPENSTATES_DATABASE_URL") or "").strip()
+    if not args.db_url:
+        raise RuntimeError("OPENSTATES_DATABASE_URL is not set and --db-url was not provided.")
     
     # Determine which states to export
     if args.all:

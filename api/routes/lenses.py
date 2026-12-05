@@ -20,6 +20,8 @@ real DATE column -> serialized as an ISO "YYYY-MM-DD" string.
 """
 from __future__ import annotations
 
+import re
+
 import json
 from typing import Any, Dict, List, Optional
 
@@ -248,6 +250,37 @@ def _headline(row: Any) -> str:
     if summary:
         return summary[:120]
     return "Untitled decision"
+
+
+_SENTENCE_END = re.compile(r"[.!?](?=\s+[A-Z\"\u201c(])")
+_ABBREVIATIONS = {"st", "mr", "mrs", "ms", "dr", "no", "inc", "co", "jr", "sr", "vs", "ave", "rd", "blvd", "mt", "ft"}
+_LEAD_IN_MAX = 200
+
+
+def lead_in(row: Any, q: Optional[str]) -> Optional[str]:
+    """The line under a lens card's headline (#1879).
+
+    Under a content filter it is the match snippet only (CLAUDE.md, match evidence): no snippet, no line. In plain
+    browse it is the first sentence of the decision's served summary, cut at a word with an ellipsis past 200
+    characters, so a reader sees what happened without clicking in. Never written by us: no summary, no line."""
+    if q:
+        return row.get("snippet") or None
+    if row.get("snippet"):
+        return row["snippet"]
+    summary = " ".join((row.get("summary") or "").split())
+    if not summary:
+        return None
+    end = len(summary)
+    for m in _SENTENCE_END.finditer(summary):
+        word = summary[: m.start()].rsplit(" ", 1)[-1].lower()
+        if word in _ABBREVIATIONS:
+            continue
+        end = m.end()
+        break
+    sentence = summary[:end]
+    if len(sentence) > _LEAD_IN_MAX:
+        sentence = sentence[:_LEAD_IN_MAX].rsplit(" ", 1)[0].rstrip(",;:") + "\u2026"
+    return sentence
 
 
 # --- per-lens stat builders -------------------------------------------------
@@ -634,7 +667,11 @@ async def get_lenses(
                         """
                         rows = await conn.fetch(sql, *scope_params, limit_per_lens)
                         builder = _STAT_BUILDERS[lens_id]
-                        cards = [_build_card(r, label, builder(r)) for r in rows]
+                        # #1879: plain browse adds the summary's first sentence; a filter keeps its match only.
+                        cards = [
+                            _build_card(r, label, builder(r)).model_copy(update={"description": lead_in(r, q)})
+                            for r in rows
+                        ]
                         lenses.append(Lens(
                             id=lens_id,
                             label=label,

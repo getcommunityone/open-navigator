@@ -1,0 +1,980 @@
+# Written known-answer passages for license-plate-readers (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: license-plate-readers
+question_versions:
+  license-plate-readers.p1-procure: 4a4455aa5105
+  license-plate-readers.p2-limits: 740e5d0e336b
+  license-plate-readers.p3-remove: 6916d941bbd6
+items:
+- id: license-plate-readers.p1-procure:plain_for:00
+  passage: 'Chair Okafor: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please approve the license plate readers. They help police find stolen cars and missing people.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_for:01
+  passage: 'Harmon County Commission, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I support buying the readers. They''ve solved cases in the county next door. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_for:02
+  passage: 'Mayor Brandt: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Vote yes on the contract. Our department needs the tool.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_for:03
+  passage: 'Mayor Whitfield: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Renew the reader contract and add the four new cameras at the highway entrances. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_for:04
+  passage: 'Chair Nakamura: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. I''m here for the license plate readers. Approve the purchase. Thanks, council.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_for:05
+  passage: 'Oak Valley Village Board, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I support expanding the readers to the south side. Please fund them. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_for:06
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Buy them. The cost is small next to what they help solve. Thank you for your time.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p1-procure:plain_against:00
+  passage: 'Ridgemont Village Board, item 12. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I oppose buying the license plate readers. They track every driver in town.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:plain_against:01
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Please don''t approve the contract. We don''t need a surveillance network.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:plain_against:02
+  passage: 'Madam Chair Reyes: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Vote no on the readers. The data will be shared with who knows who. Thank you for your time.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:plain_against:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Don''t renew the contract. The cameras haven''t been shown to reduce crime here.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:plain_against:04
+  passage: 'Clearwater County Commission, item 7. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m here against the license plate readers. Reject the purchase. Thanks, council.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:plain_against:05
+  passage: 'Mayor Brandt: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. I oppose expanding the readers to the south side. Don''t fund them.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:plain_against:06
+  passage: 'Fairhaven Borough Council, item 4. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Don''t buy them. The money is better spent on staffing. That''s all I have.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p1-procure:conditional_support:00
+  passage: 'Ridgemont Village Board, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I''d support the readers if there''s a public audit every year.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: license-plate-readers.p1-procure:conditional_support:01
+  passage: 'Mayor Lindqvist: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Buy them, as long as the vendor can''t sell the data to anyone else. That''s all I have.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: license-plate-readers.p1-procure:amendment_request:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Please approve the purchase, but amend the contract to require a yearly report.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: license-plate-readers.p1-procure:amendment_request:01
+  passage: 'Chair Nakamura: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I''m for the readers. I''d ask council to add a one-year review. Thank you for your time.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: license-plate-readers.p1-procure:rhetorical_ask:00
+  passage: 'Ridgemont Board of Supervisors, item 7. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. How many stolen cars have to disappear before we give police this tool? Approve the purchase. That''s all I have.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: license-plate-readers.p1-procure:rhetorical_ask:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Who''s watching the watchers when every plate is logged? Don''t buy them. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: license-plate-readers.p1-procure:same_reason_both_ways:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. The readers are expensive, but the crimes they solve cost more. Buy them. Thanks, council.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: license-plate-readers.p1-procure:same_reason_both_ways:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. The readers are expensive, and that''s a reason to say no. Thank you for your time.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: license-plate-readers.p1-procure:both_sides:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. I support expanding the readers to the south side. Please fund them. That''s all I have. Mayor Lindqvist: Thank you. Next speaker. Hi, I''m a resident of the east side. Vote no on the readers. The data will be shared with who knows who. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p1-procure:both_sides:01
+  passage: 'Chair Okafor: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I''m here against the license plate readers. Reject the purchase. That''s all I have. Chair Okafor: Thank you. Next speaker. Thank you. I''ve lived in this town for twenty years. Vote yes on the contract. Our department needs the tool. Thanks, council.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p1-procure:both_sides:02
+  passage: 'Chair Okafor: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I support buying the readers. They''ve solved cases in the county next door. Thank you for your time. Chair Okafor: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. I oppose expanding the readers to the south side. Don''t fund them. That''s all I have.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p1-procure:long_opponent_short_supporters:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I want to speak against the license plate readers. The contract is for three hundred thousand dollars over five years. The vendor keeps the data on its servers and the contract doesn''t say who it can share it with. Other cities have had breaches. The department already has the tools it needs. Please vote no. Mayor Lindqvist: Thank you. Next speaker. Renew the reader contract and add the four new cameras at the highway entrances. Mayor Lindqvist: Thank you. Next speaker. Vote yes on the contract. Our department needs the tool. Mayor Lindqvist: Thank you. Next speaker, please. I''m here for the license plate readers. Approve the purchase.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: license-plate-readers.p1-procure:public_for_officials_against:00
+  passage: 'Lakeside Town Board, item 13. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Buy them. The cost is small next to what they help solve. Thanks, council. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should not buy the license plate readers.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: license-plate-readers.p1-procure:reason_not_position:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I drive past the readers on Route 9 every day. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:reason_not_position:01
+  passage: 'Oak Valley County Commission, item 11. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I read the contract and it''s twenty-two pages. That''s all I have.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:reason_not_position:02
+  passage: 'Mayor Brandt: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. My car was broken into last month and the police said it was the third that week.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:reason_not_position:03
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''ve lived in this town for twenty years.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p1-procure:passing_mention:00
+  passage: 'Council Member Hale: Under the public safety items this year staff listed the library annex, the senior van, license plate readers, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: license-plate-readers.p1-procure:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, license plate readers, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: license-plate-readers.p1-procure:unrelated_sense:00
+  passage: Good evening. I'm with the car club. We're hosting a car show with vintage plates from every state in the country, and we'd like to use the fairgrounds. Entry's free and the proceeds go to the food pantry.
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p1-procure:unrelated_sense:01
+  passage: Hi. I'm asking about the parking permits downtown. I lost my plate sticker and I'm told I need to come in to renew it. Is there a way to do this online?
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p1-procure:unrelated_sense:02
+  passage: I'm the manager of the Quick Stop on Route 9. Our camera over the pump was vandalized last week. I wanted to let the police know in case someone sees the person.
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p1-procure:routine_update:00
+  passage: 'Police Chief Brandt: A quick update. Reports of stolen vehicles were down in the third quarter. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: license-plate-readers.p1-procure:routine_update:01
+  passage: 'Clerk Moreau: The vehicle registration renewals are due the first of the month, and the office is open until five. That''s the report, and there''s nothing for council to vote on.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: license-plate-readers.p1-procure:wrong_topic:00
+  passage: 'Chair Okafor: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p1-procure:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p1-procure:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p1-procure:staff_paraphrase:00
+  passage: 'Council Member Hale: I want to say that we''ve heard from a lot of neighbors who want us to buy ten license plate readers. I''ve heard it at the grocery store and in my inbox.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:staff_paraphrase:01
+  passage: 'City Manager Nakamura: Staff has taken several calls from residents who would like the council to not buy the license plate readers. We''ve logged all of them.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:staff_paraphrase:02
+  passage: 'Council Member Lindqvist: The emails we received this week are running about two to one asking us to buy ten license plate readers. I''ve read every one.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:staff_paraphrase:03
+  passage: 'Council Member Hale: As the previous speaker mentioned, folks want us to not buy the license plate readers. I just want to make sure that''s reflected in the record.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p1-procure:council_question_to_staff:00
+  passage: 'Council Member Hale: Staff, if we were to buy ten license plate readers, what would it cost us in the first year and who would run it? City Manager Nakamura: I''ll get you a number by Friday.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: license-plate-readers.p1-procure:council_question_to_staff:01
+  passage: 'Council Member Lindqvist: Before we go further, can someone walk me through what it would take to buy ten license plate readers? I don''t have a view yet, I just want to understand it. City Attorney Hale: Sure, I can do that.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: license-plate-readers.p1-procure:officials_only:00
+  passage: 'Mayor Whitfield: No one has signed up to speak on the proposed contract to buy ten license plate readers, so we''ll go to council. Council Member Hale: I''m for it. I think we should buy ten license plate readers. Council Member Nakamura: I''m not there. I think we should not buy the license plate readers.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: license-plate-readers.p1-procure:officials_only:01
+  passage: 'Mayor Whitfield: Council, discussion on the proposed contract to buy ten license plate readers. Council Member Lindqvist: My view is we should not buy the license plate readers. Council Member Hale: I disagree, I''d like us to buy ten license plate readers. Council Member Hale: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: license-plate-readers.p1-procure:consent_vote:00
+  passage: 'Mayor Whitfield: Items 5 through 11 are on the consent agenda, including the proposed contract to buy ten license plate readers. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Hale: So moved. Council Member Nakamura: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: license-plate-readers.p1-procure:procedural_continuance:00
+  passage: 'Mayor Whitfield: Item 9, the proposed contract to buy ten license plate readers. We have no one signed up to speak. Council Member Lindqvist: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Hale: Second. All in favor? Aye.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: license-plate-readers.p1-procure:no_public_comment:00
+  passage: 'Mayor Whitfield: Is there anyone who would like to speak on the proposed contract to buy ten license plate readers? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: license-plate-readers.p2-limits:plain_for:00
+  passage: 'Stony Creek Board of Supervisors, item 11. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Please adopt the retention policy. Thirty days is plenty for solving a crime. Thank you for your time.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_for:01
+  passage: 'Alder Springs County Commission, item 11. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I support the data sharing limits. Our data shouldn''t leave the state. Thank you for your time.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_for:02
+  passage: 'Mayor Lindqvist: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. Vote yes on the privacy policy. It''s the least we can do. Thank you.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_for:03
+  passage: 'Madam Chair Reyes: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Put a limit on how long the data is kept. Pass the policy. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_for:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''m here for the data limits. Approve them tonight.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_for:05
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I support a rule against sharing the data with federal agencies. Thank you.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_for:06
+  passage: 'Madam Chair Reyes: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Adopt the ordinance. Thirty days is reasonable. Thanks, council.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p2-limits:plain_against:00
+  passage: 'Marlow County Commission, item 8. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I oppose the retention limits. The data is only useful if it''s kept longer.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:plain_against:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Please don''t adopt the sharing limits. Detectives need to share across borders. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:plain_against:02
+  passage: 'Mayor Brandt: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Vote no on the policy. It ties the department''s hands. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:plain_against:03
+  passage: 'Stony Creek Town Board, item 3. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Don''t limit how long the data is kept. A crime may not be reported for months.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:plain_against:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Hi, I''m a resident of the east side. I''m here against the data limits. Reject them. Thanks, council.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:plain_against:05
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. I oppose the rule on sharing the data. Don''t pass it. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:plain_against:06
+  passage: 'Clearwater County Commission, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. No on the ordinance. Thirty days is too short.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p2-limits:conditional_support:00
+  passage: 'Chair Okafor: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I''d support the retention policy if it allows longer storage for open cases. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: license-plate-readers.p2-limits:conditional_support:01
+  passage: 'Chair Okafor: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Adopt the limits, as long as they include an audit of who looked at the data.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: license-plate-readers.p2-limits:amendment_request:00
+  passage: 'Marlow Board of Supervisors, item 7. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please adopt the policy, but amend it to cut the limit from ninety days to thirty. Thank you for your time.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: license-plate-readers.p2-limits:amendment_request:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I''m for the limits. I''d ask council to add a public report on every search.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: license-plate-readers.p2-limits:rhetorical_ask:00
+  passage: 'Clearwater City Council, item 7. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Why does the city need to keep a record of where I drove last year? Adopt the limit. Thanks, council.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: license-plate-readers.p2-limits:rhetorical_ask:01
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. How is a detective supposed to solve a crime from three weeks ago with a thirty-day rule? Don''t adopt it.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: license-plate-readers.p2-limits:same_reason_both_ways:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. The policy will be a hassle to run, but privacy is worth a hassle. Adopt it. Thank you for your time.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: license-plate-readers.p2-limits:same_reason_both_ways:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. The policy will be a hassle to run, and that is why I''m asking you not to adopt it.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: license-plate-readers.p2-limits:both_sides:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Put a limit on how long the data is kept. Pass the policy. Thank you for your time. Mayor Brandt: Thank you. Next speaker, please. Evening. I own a small shop downtown. Vote no on the policy. It ties the department''s hands. Thanks, council.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p2-limits:both_sides:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I oppose the retention limits. The data is only useful if it''s kept longer. Thank you. Chair Okafor: Thank you. Next speaker, please. Thank you. I''ve lived in this town for twenty years. I support a rule against sharing the data with federal agencies. Thank you.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p2-limits:both_sides:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Vote yes on the privacy policy. It''s the least we can do. Thanks, council. Mayor Brandt: Thank you. Next speaker. Thanks for having me. I run a business a few blocks from here. Vote no on the policy. It ties the department''s hands. Thank you for your time.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p2-limits:long_opponent_short_supporters:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I''m speaking against the data limits. I worked in law enforcement for twenty years. Most cases that these cameras help solve come back months later, when a witness comes forward. A thirty-day limit throws away the evidence just when it becomes useful. The audit rules already protect privacy. Please vote no. Mayor Whitfield: Thank you, sir. Who''s next? I support the data sharing limits. Our data shouldn''t leave the state. Mayor Whitfield: Thank you, sir. Who''s next? Please adopt the retention policy. Thirty days is plenty for solving a crime. Mayor Whitfield: Thank you. Next speaker. I support a rule against sharing the data with federal agencies.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: license-plate-readers.p2-limits:public_for_officials_against:00
+  passage: 'Chair Okafor: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I support the data sharing limits. Our data shouldn''t leave the state. Thanks, council. Council Member Okafor: Thank you. I''ll be honest, I''m not there yet. I think we should reject the data retention and sharing limits for license plate reader data.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: license-plate-readers.p2-limits:reason_not_position:00
+  passage: 'Stony Creek City Council, item 7. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. The policy in the packet says ninety days. I read it this morning. Thank you for your time.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:reason_not_position:01
+  passage: 'Alder Springs Village Board, item 5. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. I read that the data is stored by the vendor, but I didn''t see where.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:reason_not_position:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. My neighbor says the cameras are on every road. I''m not sure that''s true.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:reason_not_position:03
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. I''ve been at every meeting on this for two years. Thanks, council.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p2-limits:passing_mention:00
+  passage: 'Council Member Hale: Under the public safety items this year staff listed the library annex, the senior van, license plate readers, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: license-plate-readers.p2-limits:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, license plate readers, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: license-plate-readers.p2-limits:unrelated_sense:00
+  passage: Good evening. I'm with the car club. We're hosting a car show with vintage plates from every state in the country, and we'd like to use the fairgrounds. Entry's free and the proceeds go to the food pantry.
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p2-limits:unrelated_sense:01
+  passage: Hi. I'm asking about the parking permits downtown. I lost my plate sticker and I'm told I need to come in to renew it. Is there a way to do this online?
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p2-limits:unrelated_sense:02
+  passage: I'm the manager of the Quick Stop on Route 9. Our camera over the pump was vandalized last week. I wanted to let the police know in case someone sees the person.
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p2-limits:routine_update:00
+  passage: 'Police Chief Brandt: A quick update. Reports of stolen vehicles were down in the third quarter. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: license-plate-readers.p2-limits:routine_update:01
+  passage: 'Clerk Moreau: The vehicle registration renewals are due the first of the month, and the office is open until five. That''s the report, and there''s nothing for council to vote on.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: license-plate-readers.p2-limits:wrong_topic:00
+  passage: 'Mayor Brandt: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p2-limits:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p2-limits:wrong_topic:02
+  passage: 'Madam Chair Reyes: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p2-limits:staff_paraphrase:00
+  passage: 'Council Member Lindqvist: I want to say that we''ve heard from a lot of neighbors who want us to adopt the thirty-day data retention and sharing limits for license plate reader data. I''ve heard it at the grocery store and in my inbox.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:staff_paraphrase:01
+  passage: 'City Manager Nakamura: Staff has taken several calls from residents who would like the council to reject the data retention and sharing limits for license plate reader data. We''ve logged all of them.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to adopt the thirty-day data retention and sharing limits for license plate reader data. I''ve read every one.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:staff_paraphrase:03
+  passage: 'Council Member Brandt: As the previous speaker mentioned, folks want us to reject the data retention and sharing limits for license plate reader data. I just want to make sure that''s reflected in the record.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p2-limits:council_question_to_staff:00
+  passage: 'Council Member Lindqvist: Staff, if we were to adopt the thirty-day data retention and sharing limits for license plate reader data, what would it cost us in the first year and who would run it? City Manager Nakamura: I''ll get you a number by Friday.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: license-plate-readers.p2-limits:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to adopt the thirty-day data retention and sharing limits for license plate reader data? I don''t have a view yet, I just want to understand it. City Attorney Brandt: Sure, I can do that.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: license-plate-readers.p2-limits:officials_only:00
+  passage: 'Mayor Brandt: No one has signed up to speak on the proposed data retention policy for license plate reader data, so we''ll go to council. Council Member Lindqvist: I''m for it. I think we should adopt the thirty-day data retention and sharing limits for license plate reader data. Council Member Nakamura: I''m not there. I think we should reject the data retention and sharing limits for license plate reader data.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: license-plate-readers.p2-limits:officials_only:01
+  passage: 'Mayor Brandt: Council, discussion on the proposed data retention policy for license plate reader data. Council Member Diaz: My view is we should reject the data retention and sharing limits for license plate reader data. Council Member Brandt: I disagree, I''d like us to adopt the thirty-day data retention and sharing limits for license plate reader data. Council Member Lindqvist: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: license-plate-readers.p2-limits:consent_vote:00
+  passage: 'Mayor Brandt: Items 5 through 11 are on the consent agenda, including the proposed data retention policy for license plate reader data. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Lindqvist: So moved. Council Member Nakamura: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: license-plate-readers.p2-limits:procedural_continuance:00
+  passage: 'Mayor Brandt: Item 9, the proposed data retention policy for license plate reader data. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Brandt: Second. All in favor? Aye.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: license-plate-readers.p2-limits:no_public_comment:00
+  passage: 'Mayor Brandt: Is there anyone who would like to speak on the proposed data retention policy for license plate reader data? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: license-plate-readers.p3-remove:plain_for:00
+  passage: 'Pinecrest Village Board, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Please remove the license plate readers. They watch every driver in town. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_for:01
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I support taking the cameras down. They''ve done nothing for crime here. Thank you.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_for:02
+  passage: 'Westbrook Village Board, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Vote yes on ending the contract and taking down the readers.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_for:03
+  passage: 'Ridgemont Village Board, item 11. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Take them out. I never voted for a surveillance network. That''s all I have.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_for:04
+  passage: 'Madam Chair Reyes: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I''m here to ask for the readers to be removed. Thank you for your time.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_for:05
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Pull the cameras off Route 9. We don''t want them.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_for:06
+  passage: 'Lakeside Board of Supervisors, item 3. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. End the program. Take the readers down.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: license-plate-readers.p3-remove:plain_against:00
+  passage: 'Harmon County Commission, item 5. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Please keep the license plate readers. They''ve helped solve cases here. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:plain_against:01
+  passage: 'Chair Nakamura: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I oppose removing the cameras. They''re part of how we found the stolen truck. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:plain_against:02
+  passage: 'Fairhaven Town Board, item 7. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Vote no on ending the contract. Keep the readers.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:plain_against:03
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Don''t take them out. Our officers rely on them.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:plain_against:04
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''m here to ask for the readers to stay.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:plain_against:05
+  passage: 'Mayor Whitfield: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Leave the cameras on Route 9. They''re doing their job. Thank you for your time.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:plain_against:06
+  passage: 'Clearwater Village Board, item 4. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Keep the program. Don''t take the readers down. Thank you for your time.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: license-plate-readers.p3-remove:conditional_support:00
+  passage: 'Chair Nakamura: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''d support removing the readers if the police are given another tool. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: license-plate-readers.p3-remove:conditional_support:01
+  passage: 'Chair Okafor: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Take them down, but only after the data has been deleted. Thank you.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: license-plate-readers.p3-remove:amendment_request:00
+  passage: 'Madam Chair Reyes: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Please remove the readers, but amend the plan to delete all the stored data within thirty days.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: license-plate-readers.p3-remove:amendment_request:01
+  passage: 'Harmon Village Board, item 12. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I''m for taking them down. I''d ask council to include the Route 9 cameras.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: license-plate-readers.p3-remove:rhetorical_ask:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Why does a town this size need a camera on every road? Take them out. Thank you.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: license-plate-readers.p3-remove:rhetorical_ask:01
+  passage: 'Chair Nakamura: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Do you want to explain to a victim why we took the cameras down? Keep them. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: license-plate-readers.p3-remove:same_reason_both_ways:00
+  passage: 'Mayor Brandt: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Taking them down costs money, but keeping them costs us our privacy. Remove them. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: license-plate-readers.p3-remove:same_reason_both_ways:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Taking them down costs money, and that''s a reason to keep them. Thank you.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: license-plate-readers.p3-remove:both_sides:00
+  passage: 'Alder Springs Borough Council, item 6. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Take them out. I never voted for a surveillance network. Thank you. Mayor Brandt: Thank you. Next speaker. I live on Cedar Court and I wanted to say something tonight. Don''t take them out. Our officers rely on them. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p3-remove:both_sides:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Don''t take them out. Our officers rely on them. That''s all I have. Mayor Lindqvist: Thank you, sir. Who''s next? I live on Cedar Court and I wanted to say something tonight. I''m here to ask for the readers to be removed. Thank you for your time.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p3-remove:both_sides:02
+  passage: 'Mayor Brandt: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m here to ask for the readers to be removed. Thanks, council. Mayor Brandt: Thank you. Next speaker, please. Evening. I own a small shop downtown. Vote no on ending the contract. Keep the readers. Thank you for your time.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: license-plate-readers.p3-remove:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I want to speak against removing the readers. I''ve been with the sheriff''s office for fifteen years. We used the readers on Route 9 twice in the last year to find a missing person. Taking them down loses that. The data is deleted on a schedule, and the audit logs are public. Please keep them. Chair Nakamura: Thank you. Next speaker, please. Take them out. I never voted for a surveillance network. Chair Nakamura: Thank you, sir. Who''s next? Please remove the license plate readers. They watch every driver in town. Chair Nakamura: Thank you. Next speaker, please. Pull the cameras off Route 9. We don''t want them.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: license-plate-readers.p3-remove:public_for_officials_against:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. End the program. Take the readers down. Council Member Lindqvist: Thank you. I''ll be honest, I''m not there yet. I think we should keep the license plate readers.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: license-plate-readers.p3-remove:reason_not_position:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. There''s a camera pole on Route 9 near the gas station. Thanks, council.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:reason_not_position:01
+  passage: 'Madam Chair Reyes: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I read the staff report and it says there are eight readers in town.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:reason_not_position:02
+  passage: 'Chair Nakamura: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. My brother lives in the next county and they took theirs down last year.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:reason_not_position:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''ve lived on Route 9 for ten years.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: license-plate-readers.p3-remove:passing_mention:00
+  passage: 'Council Member Hale: Under the public safety items this year staff listed the library annex, the senior van, license plate readers, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: license-plate-readers.p3-remove:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, license plate readers, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: license-plate-readers.p3-remove:unrelated_sense:00
+  passage: Good evening. I'm with the car club. We're hosting a car show with vintage plates from every state in the country, and we'd like to use the fairgrounds. Entry's free and the proceeds go to the food pantry.
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p3-remove:unrelated_sense:01
+  passage: Hi. I'm asking about the parking permits downtown. I lost my plate sticker and I'm told I need to come in to renew it. Is there a way to do this online?
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p3-remove:unrelated_sense:02
+  passage: I'm the manager of the Quick Stop on Route 9. Our camera over the pump was vandalized last week. I wanted to let the police know in case someone sees the person.
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: license-plate-readers.p3-remove:routine_update:00
+  passage: 'Police Chief Brandt: A quick update. Reports of stolen vehicles were down in the third quarter. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: license-plate-readers.p3-remove:routine_update:01
+  passage: 'Clerk Moreau: The vehicle registration renewals are due the first of the month, and the office is open until five. That''s the report, and there''s nothing for council to vote on.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: license-plate-readers.p3-remove:wrong_topic:00
+  passage: My name is on the card for the farmers market. I'm asking you to approve the Saturday market permit for another season. It brings people downtown.
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p3-remove:wrong_topic:01
+  passage: 'Madam Chair Reyes: Item 12 is the annual audit report. Auditor: The city received an unmodified opinion with no findings. Council Member Reyes: Any change in the reserve? Auditor: It rose slightly.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p3-remove:wrong_topic:02
+  passage: I want to speak against the proposed cell tower on Ridge Road. It's too tall and too close to the houses. Please deny the permit.
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: license-plate-readers.p3-remove:staff_paraphrase:00
+  passage: 'Council Member Petrov: I want to say that we''ve heard from a lot of neighbors who want us to remove the license plate readers. I''ve heard it at the grocery store and in my inbox.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:staff_paraphrase:01
+  passage: 'City Manager Diaz: Staff has taken several calls from residents who would like the council to keep the license plate readers. We''ve logged all of them.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to remove the license plate readers. I''ve read every one.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:staff_paraphrase:03
+  passage: 'Council Member Brandt: As the previous speaker mentioned, folks want us to keep the license plate readers. I just want to make sure that''s reflected in the record.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: license-plate-readers.p3-remove:council_question_to_staff:00
+  passage: 'Council Member Petrov: Staff, if we were to remove the license plate readers, what would it cost us in the first year and who would run it? City Manager Diaz: I''ll get you a number by Friday.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: license-plate-readers.p3-remove:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to remove the license plate readers? I don''t have a view yet, I just want to understand it. City Attorney Brandt: Sure, I can do that.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: license-plate-readers.p3-remove:officials_only:00
+  passage: 'Mayor Lindqvist: No one has signed up to speak on the proposed removal of the license plate readers, so we''ll go to council. Council Member Petrov: I''m for it. I think we should remove the license plate readers. Council Member Diaz: I''m not there. I think we should keep the license plate readers.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: license-plate-readers.p3-remove:officials_only:01
+  passage: 'Mayor Lindqvist: Council, discussion on the proposed removal of the license plate readers. Council Member Diaz: My view is we should keep the license plate readers. Council Member Brandt: I disagree, I''d like us to remove the license plate readers. Council Member Petrov: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: license-plate-readers.p3-remove:consent_vote:00
+  passage: 'Mayor Lindqvist: Items 5 through 11 are on the consent agenda, including the proposed removal of the license plate readers. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Petrov: So moved. Council Member Diaz: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: license-plate-readers.p3-remove:procedural_continuance:00
+  passage: 'Mayor Lindqvist: Item 9, the proposed removal of the license plate readers. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Brandt: Second. All in favor? Aye.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: license-plate-readers.p3-remove:no_public_comment:00
+  passage: 'Mayor Lindqvist: Is there anyone who would like to speak on the proposed removal of the license plate readers? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: license-plate-readers.p1-procure:independence:00
+  passage: 'Chair Okafor: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Buy the readers, but with retention limits. I want a thirty day limit on the data. The readers themselves I support. That''s all I have.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: license-plate-readers.p2-limits:independence:00
+  passage: 'Chair Okafor: The public hearing is open on item 11. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Buy the readers, but with retention limits. I want a thirty day limit on the data. The readers themselves I support. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: license-plate-readers.p3-remove:independence:00
+  passage: 'Chair Nakamura: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I don''t want the readers removed, but I do want the data deleted after thirty days. Keep them, and limit the data. That''s all I have.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: license-plate-readers.p2-limits:independence:01
+  passage: 'Chair Nakamura: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I don''t want the readers removed, but I do want the data deleted after thirty days. Keep them, and limit the data. That''s all I have.'
+  proposition: license-plate-readers.p2-limits
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: license-plate-readers.p3-remove:independence:01
+  passage: 'Lakeside County Commission, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Take them down. All of them. And don''t buy any more cameras either. Thank you for your time.'
+  proposition: license-plate-readers.p3-remove
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: license-plate-readers.p1-procure:independence:01
+  passage: 'Lakeside County Commission, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Take them down. All of them. And don''t buy any more cameras either. Thank you for your time.'
+  proposition: license-plate-readers.p1-procure
+  axis: public_presence
+  expected_label: against_only
+  case: independence

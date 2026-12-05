@@ -89,9 +89,11 @@ function officialsFinding(i: InsightInput): Insight | null {
   if (!o || o.meetings < MIN_MEETINGS) return null
   const read = o.read != null && o.read >= o.meetings ? o.read : null
   if (read != null && o.meetings / read < 0.25) return null
+  // The nation's place is "the United States", which does not start this sentence: "U.S. officials" does (#1760).
+  const who = i.place === 'the United States' ? 'U.S. officials' : `${i.place} officials`
   const title = read
-    ? `${i.place} officials sided against the public in ${fmt(o.meetings)} of ${fmt(read)} ${i.subject} meetings`
-    : `${i.place} officials sided against the public in ${meetingsWord(o.meetings)} on ${i.subject}`
+    ? `${who} sided against the public in ${fmt(o.meetings)} of ${fmt(read)} ${i.subject} meetings`
+    : `${who} sided against the public in ${meetingsWord(o.meetings)} on ${i.subject}`
   return { kind: 'officials', title, support: `${meetingsWord(o.meetings)} where officials sided against the public${read ? `, of ${fmt(read)} read` : ''}.` }
 }
 
@@ -153,8 +155,11 @@ function fit(title: string): string {
 const FINDERS = [heatFinding, officialsFinding, attentionFinding, leanFinding, volumeFinding] as const
 
 /** The most impactful finding the data supports; "none" (a plain description) when nothing clears its minimum. */
-export function pickInsight(input: InsightInput): Insight {
-  for (const f of FINDERS) {
+/** A map's title describes the map (owner, 2026-12-04): the public's lean, else how many meetings. */
+const MAP_FINDERS = [leanFinding, volumeFinding] as const
+
+export function pickInsight(input: InsightInput, opts: { map?: boolean } = {}): Insight {
+  for (const f of opts.map ? MAP_FINDERS : FINDERS) {
     const hit = f(input)
     if (hit) return { ...hit, title: fit(hit.title) }
   }

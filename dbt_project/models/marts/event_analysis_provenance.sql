@@ -49,5 +49,9 @@ left join {{ ref('int_preferred_event_analysis') }} p
     on p.analysis_id = a.id
 left join {{ source('civic_core', 'civic_event') }} e
     on e.legacy_id = a.event_id
-where a.structured_analysis is not null
+-- Junk-channel gate (#1771): no provenance for analyses of gated channels' videos.
+left join {{ ref('int_youtube_gated_video') }} gv
+    on gv.video_id = a.video_id::text
+where gv.video_id is null
+  and a.structured_analysis is not null
   and {{ is_publishable_governance_analysis('a.structured_analysis') }}

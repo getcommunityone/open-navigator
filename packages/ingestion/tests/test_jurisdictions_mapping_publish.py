@@ -42,7 +42,8 @@ def test_publish_hf_db_url_and_default_repo_id(monkeypatch: pytest.MonkeyPatch):
     ):
         monkeypatch.delenv(k, raising=False)
 
-    assert publish_hf._db_url() == "postgresql://postgres:password@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        publish_hf._db_url()
 
     monkeypatch.setenv("NEON_DATABASE_URL", "postgres://neon:pass@neon.example.com:5432/db")
     assert publish_hf._db_url() == "postgresql://neon:pass@neon.example.com:5432/db"
@@ -83,6 +84,7 @@ def test_fetch_dataframe_coerces_decimals_and_timestamps(monkeypatch: pytest.Mon
         def close(self) -> None:
             return None
 
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://test@localhost/nav")
     monkeypatch.setattr(publish_hf.psycopg2, "connect", lambda url: _FakeConn())
     df = publish_hf._fetch_dataframe()
     assert len(df) == 1

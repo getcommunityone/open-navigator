@@ -69,9 +69,22 @@ from loguru import logger
 
 load_dotenv()
 
-LOCAL_DB_URL = os.getenv(
-    "LOCAL_DATABASE_URL",
-    "postgresql://postgres:password@localhost:5433/open_navigator",
+def _resolve_local_db_url() -> str:
+    for var in ("LOCAL_DATABASE_URL", "OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        val = (os.getenv(var) or "").strip()
+        if val:
+            return val
+    raise RuntimeError(
+        "No local database URL configured: set LOCAL_DATABASE_URL, "
+        "OPEN_NAVIGATOR_DATABASE_URL, or NEON_DATABASE_URL_DEV."
+    )
+
+
+LOCAL_DB_URL = (
+    os.getenv("LOCAL_DATABASE_URL")
+    or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
 )
 
 # Runtime / app-owned tables that live in public but are NOT serving data. The
@@ -92,6 +105,8 @@ RUNTIME_OWNED = frozenset(
         "contact_submission",
         # "Where Do You Stand?" answers, written by the running prod app; a deploy must never overwrite them (#851)
         "stance_response",
+        # the story's before and after question (#915), written the same way; it was left unclassified until #1775
+        "stance_choice_response",
     }
 )
 
@@ -333,6 +348,9 @@ CIVIC_SERVING = frozenset(
         # The state bills each meeting names by number, with the verbatim excerpt (#1072, #1314): the meeting and
         # decision pages' "Bills mentioned" and the bill page's "Discussed at meetings"; ~14k rows, ~14 MB.
         "meeting_bill_link",
+        # News stories that pass the screen and topic-word gates (#1834): headlines only, ~200 rows; the API
+        # applies the private-name gate when it serves.
+        "news_story",
         # NOTE: meeting_topic_link (60 MB) still deferred (budget headroom).
     }
 )
@@ -672,7 +690,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = parser.parse_args(argv)
 
     logger.info("📡 Connecting to local warehouse...")
-    local_conn = psycopg2.connect(LOCAL_DB_URL)
+    local_url = LOCAL_DB_URL or _resolve_local_db_url()
+    local_conn = psycopg2.connect(local_url)
     # Reads must not hold AccessShareLocks across the whole run, or a concurrent
     # dbt rebuild of local public (DROP VIEW … AccessExclusiveLock) blocks behind
     # us. Autocommit releases each COPY's lock as soon as it finishes.
@@ -720,7 +739,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         local_conn.close()
         return 1
 
-    if _same_database(neon_url, LOCAL_DB_URL):
+    if _same_database(neon_url, local_url):
         logger.error(
             "🛑 Target ({}) resolves to the LOCAL warehouse — refusing. Copying "
             "public onto itself would drop the local serving views. Point "

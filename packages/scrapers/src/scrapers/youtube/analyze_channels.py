@@ -19,7 +19,25 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-DATABASE_URL = os.getenv('NEON_DATABASE_URL_DEV', 'postgresql://postgres:password@localhost:5433/open_navigator')
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or ""
+).strip()
+
+
+def _resolve_database_url() -> str:
+    url = (
+        DATABASE_URL
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+        )
+    return url
 
 # Patterns that indicate non-government channels
 JUNK_PATTERNS = [
@@ -135,8 +153,9 @@ def main():
     args = parser.parse_args()
     
     # Connect to database
-    conn = psycopg2.connect(DATABASE_URL)
-    logger.info(f"Connected to database: {DATABASE_URL.split('@')[1]}")
+    db_url = _resolve_database_url()
+    conn = psycopg2.connect(db_url)
+    logger.info(f"Connected to database: {db_url.split('@')[-1]}")
     
     # Get statistics
     stats = get_channel_statistics(conn)

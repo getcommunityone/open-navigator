@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { CAPTION_COPY, STRONG_MIN_MEETINGS, STRONG_MIN_SHARE, captionText, isStrongLean, pickCaption, strongVerbNote } from './storyCaption'
+import { CAPTION_COPY, STRONG_MIN_MEETINGS, STRONG_MIN_SHARE, captionSubhead, captionText, isStrongLean, pickCaption, strongVerbNote } from './storyCaption'
+import { recordedEvidence, voteMajoritySide, voteSide } from './stanceEvidence'
 
 // "hates" / "loves" only for a strong lean (#1711, owner 2026-12-03). Test stand-ins, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
 const tx: StoryScope = { stateCode: 'TX', stateName: 'Texas', city: null }
+const al: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: null }
 const tus: StoryScope = { stateCode: 'AL', stateName: 'Alabama', city: 'Tuscaloosa' }
 
 function facts(lean: { against: number; for: number; split: number; silent: number }, scope: StoryScope = nat, over: Partial<TopicCaptionFacts> = {}): TopicCaptionFacts {
@@ -76,11 +78,34 @@ describe('national and broader scope (#1711)', () => {
   it('283 against, 14 for, 44 split (341 spoke): unchanged "America hates data centers."', () => {
     expect(title('data-centers', facts({ against: 283, for: 14, split: 44, silent: 1487 }), nat)).toBe('America hates data centers.')
   })
-  it('a thin city shows the state headline on the state\'s own counts: strong "hates", weak "mostly opposes"', () => {
-    const wider = (against: number, forN: number) => ({ level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 100, public_against_meetings: against, public_against_states: 1, public_for_meetings: forN, public_split_meetings: 1, public_silent_meetings: 50, disagreement_meetings: 0 })
-    const thin = (w: ReturnType<typeof wider>) => facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [w] })
-    expect(title('data-centers', thin(wider(30, 2)), tus)).toBe('Alabama hates data centers.')
-    expect(title('data-centers', thin(wider(12, 2)), tus)).toBe('Alabama mostly opposes data centers.')
+  // #1807: a broader scope's recorded votes come with it, so the town shows exactly the title the state's page shows.
+  const wider = (against: number, forN: number, votes?: { decisions_for: number; decisions_against: number } | null) => ({
+    level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 100, public_against_meetings: against, public_against_states: 1,
+    public_for_meetings: forN, public_split_meetings: 1, public_silent_meetings: 50, disagreement_meetings: 0,
+    ...(votes === undefined ? {} : { votes: votes ? { decisions: votes.decisions_for + votes.decisions_against, for: 0, against: 0, ...votes } : null }),
+  })
+  const thin = (w: ReturnType<typeof wider>) => facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [w] })
+  it('a thin city and its state with the same facts show the same title (#1807)', () => {
+    const stateLean = { against: 30, for: 2, split: 1, silent: 50 }
+    for (const v of [null, { decisions_for: 0, decisions_against: 4 }, { decisions_for: 3, decisions_against: 2 }, { decisions_for: 1, decisions_against: 4 }]) {
+      const votes = v ? { votes: { decisions: v.decisions_for + v.decisions_against, for: 0, against: 0, ...v } } : {}
+      const own = title('data-centers', facts(stateLean, al, { meetings: 100, ...votes }), al)
+      const town = title('data-centers', thin(wider(30, 2, v)), tus)
+      expect(town).toBe(own)
+    }
+  })
+  it('the town shows the strong verb when the state\'s votes do not point the other way', () => {
+    expect(title('data-centers', thin(wider(30, 2, { decisions_for: 0, decisions_against: 4 })), tus)).toBe('Alabama hates data centers.')
+  })
+  it('the town shows "is divided on" when most of the state\'s decisions went the other way, with the state\'s votes in the basis', () => {
+    const c = pickCaption('data-centers', thin(wider(30, 2, { decisions_for: 3, decisions_against: 2 })), tus)
+    expect(captionText(c, 'data centers')).toBe('Alabama is divided on data centers.')
+    expect(c.kind).toBe('wider_position')
+    expect(c.basis).toMatch(/Recorded votes went the other way: 3 of 5 decisions with a recorded vote went for data centers\.$/)
+  })
+  it('a smaller majority stays "mostly opposes", and without the state\'s votes (older server) there is no strong verb', () => {
+    expect(title('data-centers', thin(wider(12, 2, { decisions_for: 0, decisions_against: 4 })), tus)).toBe('Alabama mostly opposes data centers.')
+    expect(title('data-centers', thin(wider(30, 2)), tus)).toBe('Alabama mostly opposes data centers.')
   })
 })
 
@@ -112,7 +137,7 @@ describe('legacy rules never say "hates" (#1711)', () => {
 describe('strongVerbNote (#1711)', () => {
   it('states the rule from the constants for a topic with the verbs; null otherwise', () => {
     expect(strongVerbNote('data-centers')).toBe(
-      'The title says "hates" or "loves" only when the public spoke in at least 20 meetings and at least 70% of them leaned that way. A smaller majority reads "mostly opposes" or "mostly supports".',
+      'The title says "hates" or "loves" only when the public spoke in at least 20 meetings, at least 70% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, it reads "is divided on".',
     )
     expect(strongVerbNote('water-fluoridation')).toBeNull()
     expect(strongVerbNote(undefined)).toBeNull()
@@ -137,5 +162,73 @@ describe('the national floor of 50 holds for both strong verbs (#1711)', () => {
   })
   it('says "loves" nationally from 50 meetings with 70% for', () => {
     expect(title('data-centers', facts({ against: 5, for: 40, split: 5, silent: 100 }), nat)).toMatch(/loves/)
+  })
+})
+
+// One rule for every level (#1781, owner 2026-12-04: "we should not use hate at the national level if it is not true use the
+// nuance of the state level"). A strong verb is for a record with nothing pointing the other way: when most of the scope's
+// decisions with a recorded vote went the other way, the title is "is divided on", for the nation as for a state.
+describe('a strong verb gives way when most recorded votes went the other way (#1781)', () => {
+  const votes = (decisions_for: number, decisions_against: number) => ({
+    votes: { decisions: decisions_for + decisions_against, for: 0, against: 0, decisions_for, decisions_against },
+  })
+  const nation = { against: 283, for: 14, split: 44, silent: 1487 }
+
+  it('voteMajoritySide: more than half, where voteSide needs two thirds', () => {
+    const e = (f: number, a: number) => recordedEvidence(facts(nation, nat, votes(f, a)))
+    expect(voteSide(e(7, 5))).toBeNull()
+    expect(voteMajoritySide(e(7, 5))).toBe('for')
+    expect(voteMajoritySide(e(5, 7))).toBe('against')
+    expect(voteMajoritySide(e(6, 6))).toBeNull()
+    expect(voteMajoritySide(recordedEvidence(facts(nation, nat)))).toBeNull()
+  })
+
+  it('the nation: 283 of 341 against, 7 of 12 decisions for: "America is divided on data centers."', () => {
+    const c = pickCaption('data-centers', facts(nation, nat, votes(7, 5)), nat)
+    expect(captionText(c, 'data centers')).toBe('America is divided on data centers.')
+    expect(c.kind).toBe('disagreement')
+    expect(c.basis).toContain('The public was against data centers in 283 of 341 meetings where it spoke.')
+    expect(c.basis).toMatch(/Recorded votes went the other way: 7 of 12 decisions with a recorded vote went for data centers\.$/)
+  })
+
+  it('the nation: votes that went with the public leave "hates"', () => {
+    expect(title('data-centers', facts(nation, nat, votes(5, 7)), nat)).toBe('America hates data centers.')
+  })
+
+  it('the nation: an even split of decisions leaves "hates"', () => {
+    expect(title('data-centers', facts(nation, nat, votes(6, 6)), nat)).toBe('America hates data centers.')
+  })
+
+  it('a state: 16 of 20 against, 3 of 5 decisions for: "Texas is divided on data centers."', () => {
+    expect(title('data-centers', facts({ against: 16, for: 2, split: 2, silent: 50 }, tx, votes(3, 2)), tx)).toBe('Texas is divided on data centers.')
+  })
+
+  it('"loves" gives way the same way: 16 of 20 for, 3 of 5 decisions against', () => {
+    expect(title('data-centers', facts({ against: 2, for: 16, split: 2, silent: 50 }, tx, votes(2, 3)), tx)).toBe('Texas is divided on data centers.')
+  })
+
+  it('a title without a strong verb still needs two thirds of the decisions (#1290)', () => {
+    // 13 of 20 against is "mostly opposes"; 3 of 5 decisions for is under two thirds, so the title stands.
+    expect(title('data-centers', facts({ against: 13, for: 4, split: 3, silent: 50 }, tx, votes(3, 2)), tx)).toBe('Texas mostly opposes data centers.')
+    // 4 of 5 is over two thirds: divided, as before.
+    expect(title('data-centers', facts({ against: 13, for: 4, split: 3, silent: 50 }, tx, votes(4, 1)), tx)).toBe('Texas is divided on data centers.')
+  })
+
+  it('the "fever pitch" line stands only under a title that says "hates"', () => {
+    const hates = pickCaption('data-centers', facts(nation, nat, votes(5, 7)), nat)
+    expect(captionSubhead(hates, 'data-centers', nat)).toContain('fever pitch')
+    const divided = pickCaption('data-centers', facts(nation, nat, votes(7, 5)), nat)
+    expect(captionSubhead(divided, 'data-centers', nat)).not.toContain('fever pitch')
+    // The older rule (a), for a server that sends no split: its title is "mostly opposes", so no "fever pitch" either.
+    const legacy = facts({ against: 0, for: 0, split: 0, silent: 0 }, nat, { lean_meetings: 1828, public_against_meetings: 283, public_against_states: 32 })
+    delete (legacy as Partial<TopicCaptionFacts>).public_split_meetings
+    const older = pickCaption('data-centers', legacy, nat)
+    expect(older.kind).toBe('sentiment')
+    expect(captionText(older, 'data centers')).toBe('America mostly opposes data centers.')
+    expect(captionSubhead(older, 'data-centers', nat)).not.toContain('fever pitch')
+    // A national majority under 70% reads "mostly opposes": no "fever pitch" there either.
+    const mostly = pickCaption('data-centers', facts({ against: 60, for: 25, split: 15, silent: 400 }, nat), nat)
+    expect(captionText(mostly, 'data centers')).toBe('America mostly opposes data centers.')
+    expect(captionSubhead(mostly, 'data-centers', nat)).not.toContain('fever pitch')
   })
 })

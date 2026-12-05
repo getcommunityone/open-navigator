@@ -334,3 +334,59 @@ def test_dc_sql_one_passage_per_meeting_real_meetings_against_first() -> None:
 
     rows = asyncio.run(_with_fixtures(run))
     assert [(r["video_id"], r["passage_index"]) for r in rows] == [("opposed", 1), ("newer", 1)]
+
+
+class _ThemeConn(_TopicConn):
+    """A CivicSearch theme: no topic_transcript_link rows, counts only in the browse mart (#1837)."""
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append(sql)
+        if "browse_entity_state_transcript_count" in sql:
+            return [{"state_code": "AL", "state": "Alabama", "meetings": 1179}]
+        return []
+
+
+def test_topic_states_falls_back_to_the_browse_mart_for_themes(monkeypatch) -> None:
+    conn = _ThemeConn()
+    monkeypatch.setattr(topics, "get_db_pool", _pool_for(conn))
+    r = _get(topics.router, "/api/topics/82/states")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 1179}]
+    assert body["total_meetings"] == 1179
+    assert any("browse_entity_state_transcript_count" in c for c in conn.calls)
+
+
+def test_curated_topics_do_not_query_the_browse_mart(monkeypatch) -> None:
+    conn = _TopicConn()
+    monkeypatch.setattr(topics, "get_db_pool", _pool_for(conn))
+    r = _get(topics.router, "/api/topics/100005/states")
+    assert r.status_code == 200
+    assert not any("browse_entity_state_transcript_count" in c for c in conn.calls)
+
+
+class _ThemeConn(_TopicConn):
+    """A CivicSearch theme: no topic_transcript_link rows, counts only in the browse mart (#1837)."""
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append(sql)
+        if "browse_entity_state_transcript_count" in sql:
+            return [{"state_code": "AL", "state": "Alabama", "meetings": 1179}]
+        return []
+
+
+def test_topic_states_falls_back_to_the_browse_mart_for_themes(monkeypatch) -> None:
+    conn = _ThemeConn()
+    r = _call(monkeypatch, topics, conn, "/api/topics/82/states")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["states"] == [{"state_code": "AL", "state": "Alabama", "meetings": 1179}]
+    assert body["total_meetings"] == 1179
+    assert any("browse_entity_state_transcript_count" in c for c in conn.calls)
+
+
+def test_curated_topics_do_not_query_the_browse_mart(monkeypatch) -> None:
+    conn = _TopicConn()
+    r = _call(monkeypatch, topics, conn, "/api/topics/100005/states")
+    assert r.status_code == 200
+    assert not any("browse_entity_state_transcript_count" in c for c in conn.calls)

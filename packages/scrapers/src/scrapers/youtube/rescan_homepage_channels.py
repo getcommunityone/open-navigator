@@ -52,9 +52,10 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from typing import Any, Sequence
+from typing import Any
 
 from loguru import logger
 
@@ -250,6 +251,7 @@ def select_sql(
     jtype: str = "municipality",
     source: str = "scraped",
     methods: Sequence[str] = (),
+    jurisdiction_id: str = "",
 ) -> tuple[str, list[Any]]:
     """Rows to scan for one jurisdiction type.
 
@@ -259,6 +261,7 @@ def select_sql(
     those whose scraped row has no homepage; the homepage is filled in on write.
     ``methods``: only rows whose current ``youtube_channel_selection_method`` is one
     of these (for example ``pattern_match``, #535).
+    ``jurisdiction_id``: only that jurisdiction (the news-lead hand-off scans one place, #1803).
     """
     table = TABLES[jtype]
     yt_cols = (
@@ -290,6 +293,9 @@ def select_sql(
     if states:
         where.append("s.usps = ANY(%s)")
         params.append([st.upper() for st in states])
+    if jurisdiction_id:
+        where.append("j.jurisdiction_id = %s")
+        params.append(jurisdiction_id)
     if methods:
         if table not in CHANNEL_COLUMN_TABLES:
             raise ValueError(f"{table} has no channel columns to filter on")
@@ -511,7 +517,9 @@ def _database_url(explicit: str) -> str:
     ).strip()
     if url:
         return url
-    return f"postgresql://postgres:{os.getenv('POSTGRES_PASSWORD') or 'password'}@localhost:5433/open_navigator"
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+    )
 
 
 @exit_if_vpn_off
@@ -565,6 +573,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Only mark pattern_match guesses on rows with no website as unverified "
         "(no fetching), then exit",
     )
+    p.add_argument(
+        "--jurisdiction-id",
+        default="",
+        help="Only this jurisdiction (int_jurisdictions id); use with --types for its type",
+    )
     p.add_argument("--database-url", default="")
     args = p.parse_args(argv)
 
@@ -606,6 +619,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 jtype=jtype,
                 source=args.source,
                 methods=methods,
+                jurisdiction_id=args.jurisdiction_id.strip(),
             )
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(sql, [*params, args.limit])

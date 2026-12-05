@@ -1,6 +1,8 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { dropInactive } from '../api/topics'
+import { useInactiveTopics } from '../hooks/useInactiveTopics'
 import { fetchTopicsYoy, type YoyResponse } from '../api/topicsYoy'
 import { fetchRankingTopics, type RankingTopicSummary } from '../api/rankings'
 import DumbbellRows, { type DumbbellRow } from '../components/stance/DumbbellRows'
@@ -61,7 +63,9 @@ export default function BrowseAllTopics() {
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const d = q.data
+  // #1851: merged and retired themes are not browse tiles; the registry says which.
+  const inactive = useInactiveTopics()
+  const d = useMemo(() => (q.data ? { ...q.data, topics: dropInactive(q.data.topics, inactive) } : q.data), [q.data, inactive])
 
   // #1438: one-line "Where towns stand" summary per topic with ranked places. A failed fetch renders nothing.
   const rankQ = useQuery<RankingTopicSummary[]>({ queryKey: ['rankings-topics'], queryFn: fetchRankingTopics, staleTime: 5 * 60_000, retry: 0 })

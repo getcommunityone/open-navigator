@@ -1,8 +1,19 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { fetchTopicMeetings, type TopicMeeting, type TopicMeetingList as TopicMeetingListData } from '../api/topics'
-import { StoryCard, TRANSCRIPT_LENS, type RenderCard } from './StoryLenses'
+import { StoryCard, TRANSCRIPT_LENS, type Lens, type RenderCard } from './StoryLenses'
+import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
+
+const VIRAL_TOPIC_ID = 100902
+
+const VIRAL_LENS: Lens = {
+  id: 'viral',
+  em: '📈',
+  label: 'Viral',
+  desc: 'Unusual view spikes compared to channel baseline',
+  clr: '#c0432a',
+}
 
 /**
  * TopicMeetingList — meetings whose transcript matched a curated topic's
@@ -27,7 +38,7 @@ interface TopicMeetingListProps {
   placeLabel?: string
 }
 
-function toCard(m: TopicMeeting): RenderCard {
+export function toCard(m: TopicMeeting): RenderCard {
   let when = ''
   if (m.date) {
     const d = new Date(`${m.date}T00:00:00`)
@@ -36,19 +47,47 @@ function toCard(m: TopicMeeting): RenderCard {
     }
   }
   const place = m.city || m.jurisdiction_name || ''
+  const isViral = m.viral_level != null
+  const stats: RenderCard['stats'] = []
+  if (isViral) {
+    stats.push({
+      v: m.viral_stars || `${m.viral_level}★`,
+      l: m.view_z_score != null ? `${m.view_z_score}σ` : 'spike',
+      tone: (m.viral_level ?? 0) >= 4 ? 'red' : 'amber',
+    })
+    if (m.view_count != null) {
+      stats.push({
+        v: m.view_count.toLocaleString(),
+        l: m.channel_mean_views != null ? `vs ${Math.round(m.channel_mean_views).toLocaleString()} avg` : 'views',
+        tone: 'plain',
+      })
+    }
+    if (m.peak_timestamp_label) {
+      stats.push({
+        v: m.peak_timestamp_label,
+        l: m.peak_timestamp_mentions != null ? `${m.peak_timestamp_mentions} mentions` : 'peak moment',
+        tone: 'purple',
+      })
+    }
+  }
+  // A topic meeting carries no analysis summary, only a recording title, so an AI
+  // headline (when present) supplies the line and summary. The matched passage
+  // (excerpt) stays: the headline is extra context, never a replacement (#1846).
+  const hl = pickHeadline(false, m)
   return {
-    h: m.title || 'Meeting recording',
-    stats: [],
+    h: hl?.title || m.title || 'Meeting recording',
+    headline: hl ? <HeadlineSummary hasAnalysis={false} headline={m} /> : undefined,
+    stats,
     juris: place,
     when,
-    url: m.video_url || undefined,
+    url: m.peak_timestamp_url || m.video_url || undefined,
     stateCode: m.state_code || undefined,
     videoId: m.video_id || undefined,
     date: m.date || undefined,
     // Icon for the "no video preview" cover, from the meeting's own title and
     // matched passage (the <mark> tags are stripped first).
     kind: inferThumbnailKind(`${m.title ?? ''} ${(m.excerpt ?? '').replace(/<\/?mark>/g, '')}`),
-    excerpt: m.excerpt ? highlightSnippet(m.excerpt) : undefined,
+    excerpt: m.excerpt ? (isViral ? m.excerpt : highlightSnippet(m.excerpt)) : undefined,
   }
 }
 
@@ -68,12 +107,13 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
   const items = data?.pages.flatMap((p) => p.items) ?? []
   const total = data?.pages[0]?.total ?? 0
   const scope = placeLabel || 'National'
+  const isViralTopic = topicId === VIRAL_TOPIC_ID
 
   return (
     <section className="mb-6 rounded-lg bg-white p-4 shadow-sm">
       <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-lg font-semibold text-gray-900">
-          Meetings that discuss {topicName}
+          {isViralTopic ? 'Viral meetings' : `Meetings that discuss ${topicName}`}
           <span className="font-normal text-gray-500"> · {scope}</span>
         </h2>
         {!isLoading && !isError && (
@@ -83,8 +123,9 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
         )}
       </div>
       <p className="mb-4 text-xs text-gray-500">
-        Transcripts that mention the topic&apos;s keywords. Each tile quotes the passage, with the
-        matched words highlighted.
+        {isViralTopic
+          ? 'Meeting videos with unusual YouTube view spikes compared to their channel baseline, ranked by standard deviations (σ) and paired with clustered comment timestamps when available.'
+          : "Transcripts that mention the topic's keywords. Each tile quotes the passage, with the matched words highlighted."}
       </p>
 
       {isLoading ? (
@@ -104,11 +145,12 @@ export default function TopicMeetingList({ topicId, topicName, state, city, plac
               <StoryCard
                 key={m.video_id}
                 card={toCard(m)}
-                lens={TRANSCRIPT_LENS}
+                lens={m.viral_level != null ? VIRAL_LENS : TRANSCRIPT_LENS}
                 saved={false}
                 onToggleSave={() => {}}
                 onOpen={() => {
-                  if (m.video_url) window.open(m.video_url, '_blank', 'noopener,noreferrer')
+                  const target = m.peak_timestamp_url || m.video_url
+                  if (target) window.open(target, '_blank', 'noopener,noreferrer')
                 }}
               />
             ))}

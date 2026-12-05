@@ -15,8 +15,7 @@ Usage:
         --file data/cache/gsa/dotgov_domains_20260507.csv --limit 100
 
 Configuration:
-    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db
-    (replaces hardcoded postgresql://postgres:password@localhost:5433).
+    NEON_DATABASE_URL_DEV / NEON_DATABASE_URL / DATABASE_URL via core_lib.db.
 """
 from __future__ import annotations
 

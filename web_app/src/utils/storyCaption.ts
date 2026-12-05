@@ -30,7 +30,7 @@
 import type { TopicCaptionFacts } from '../api/topics'
 import { countClauses } from './clauses'
 import { STORIES, storyScopeLabel, type StoryScope, type StoryTitlePart } from './dataStory'
-import { belowStanceMinimum, evidenceFacts, recordedEvidence, stanceSide, voteSide, voteSideClause } from './stanceEvidence'
+import { belowStanceMinimum, evidenceFacts, recordedEvidence, stanceSide, voteMajoritySide, voteSide, voteSideClause } from './stanceEvidence'
 import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, type PositionCounts, type TopicPositions } from './topicPositions'
 
 // --- thresholds (story-captions.md says why) -----------------------------------------------------------------------
@@ -61,7 +61,14 @@ export function isStrongLean(v: { kind: string; count?: number; of?: number }): 
 export function strongVerbNote(topicKey: string | null | undefined): string | null {
   const c = topicKey ? CAPTION_COPY[topicKey] : undefined
   if (!c?.hates) return null
-  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings and at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way. A smaller majority reads "mostly opposes" or "mostly supports".`
+  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, it reads "is divided on".`
+}
+
+/** True when the title uses the topic's strong verb ("America hates data centers.", "Texas loves data centers."). */
+export function hasStrongVerb(c: Pick<Caption, 'template'>, topicKey: string): boolean {
+  const copy = CAPTION_COPY[topicKey]
+  const verbs = [copy?.hates, copy?.loves].filter((v): v is string => Boolean(v))
+  return c.template.some((part) => typeof part === 'string' && verbs.includes(part.trim()))
 }
 /** (b) Meetings where officials sided against the public (AI reading) before "[Place] is divided on [topic]." leads. */
 export const DISAGREEMENT_MIN_MEETINGS = 10
@@ -353,14 +360,18 @@ function checkAgainstRecord(c: Caption, topicKey: string, facts: TopicCaptionFac
     const reading = own ? readingLine(own, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), topicPositions(topicKey)) : ''
     return { kind: 'insufficient', template: NOT_ENOUGH_TEMPLATE, place, basis: [evidenceFacts(e), reading].filter(Boolean).join(' '), ai: Boolean(reading) }
   }
-  const votes = voteSide(e)
+  // One rule for every level (#1781, owner 2026-12-04). A title without a strong verb gives way to "divided" when two
+  // thirds of the decisions with a recorded vote went the other way (#1290). A strong verb ("hates", "loves") is for a
+  // record with nothing pointing the other way, so more than half is enough: the nation's 7 of 12 as a state's 1 of 1.
+  const sideOf = voteSide(e) == null && hasStrongVerb(c, topicKey) ? voteMajoritySide : voteSide
+  const votes = sideOf(e)
   const side = stanceSide(c)
   if (votes && side && votes !== side) {
     return {
       kind: 'disagreement',
       template: [P, ' is divided on ', T, '.'],
       place,
-      basis: [c.basis, voteSideClause(e, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '))].filter(Boolean).join(' '),
+      basis: [c.basis, voteSideClause(e, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), sideOf)].filter(Boolean).join(' '),
       ai: c.ai,
     }
   }
@@ -687,15 +698,28 @@ function widerPosition(
       : spoke === 0
         ? `Of its ${meetingsWord(own.read)} read, the public spoke on it in none.`
         : `Of its ${meetingsWord(own.read)} read, the public spoke in ${fmt(spoke)}, under the ${fmt(HATES_MIN_MEETINGS[level])} a conclusion of its own needs.`
+    // #1807: the broader scope's recorded votes come with it, so the town runs the same record check the scope's own page
+    // does and shows exactly its title, strong verb or "is divided on" included. An older server sends no `votes` key:
+    // then the check cannot be run and the title stays without a strong verb, as before.
+    const hasVotes = 'votes' in w
+    const e = recordedEvidence({ votes: w.votes ?? null } as TopicCaptionFacts)
+    const template = positionTemplate(hasVotes ? copy : { ...copy, hates: undefined, loves: undefined }, words, v, name)
+    const strong = template.some((part) => typeof part === 'string' && [copy.hates, copy.loves].some((verb) => verb && part.trim() === verb))
+    const sideOf = voteSide(e) == null && strong ? voteMajoritySide : voteSide
+    const votes = sideOf(e)
+    const claim = v.kind === 'majority' ? v.side : null
+    const divided = hasVotes && votes != null && claim != null && votes !== claim
+    const basis = [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic)]
+    if (divided) basis.push(voteSideClause(e, copy.topic, sideOf))
     return {
       kind: 'wider_position',
       // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis.
-      template: positionTemplate(copy, words, v, name),
+      template: divided ? [name, ' is divided on ', T, '.'] : template,
       place: label,
       widerPlace: name,
-      basis: [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic)].filter(Boolean).join(' '),
+      basis: basis.filter(Boolean).join(' '),
       ai: true,
-      verdict: v.kind === 'majority' ? v.side : 'split',
+      verdict: divided ? 'split' : v.kind === 'majority' ? v.side : 'split',
     }
   }
   return null
@@ -772,14 +796,16 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
   }
 
   if (!scope.stateCode) {
+    // National scope: the nation is the subject and the leading state comes second, so the headline's place blank (the
+    // scope selector) reads America, never the top state (#1935, CLAUDE.md scope label rule).
     const [top, next] = states
-    if (!top || !next || top.meetings < STATE_GAP_MIN_MEETINGS) return null
+    if (!top || !next || top.meetings < STATE_GAP_MIN_MEETINGS || total <= 0) return null
     if (top.meetings >= STATE_GAP_MIN_RATIO * next.meetings) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(top.meetings)}, ${lead(top.meetings, next.meetings)}.`],
-        place: name(top),
-        basis: `Then ${name(next)}, ${meetingsWord(next.meetings)}. Of ${meetingsWord(total)} nationwide. ${COVERAGE}`,
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} led with ${fmt(top.meetings)}, ${lead(top.meetings, next.meetings)}.`],
+        place: 'America',
+        basis: `Then ${name(next)}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
         ai: false,
       }
     }
@@ -789,9 +815,9 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
       const counts = top.meetings === next.meetings ? `${meetingsWord(top.meetings)} each` : `${fmt(top.meetings)} and ${meetingsWord(next.meetings)}`
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` most: ${counts}.`],
-        place: `${name(top)} and ${name(next)}`,
-        basis: `${third ? `Then ${name(third)}, ${meetingsWord(third.meetings)}. ` : ''}Of ${meetingsWord(total)} nationwide. ${COVERAGE}`,
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led: ${counts}.`],
+        place: 'America',
+        basis: `${third ? `Then ${name(third)}, ${meetingsWord(third.meetings)}. ` : ''}${COVERAGE}`,
         ai: false,
       }
     }
@@ -865,7 +891,8 @@ export function captionSubhead(caption: Caption, topicKey: string, scope: StoryS
   switch (caption.kind) {
     case 'position':
       // The national "hates" conclusion keeps the story's own subhead (data centers); otherwise a plain line on the method.
-      if (national && caption.verdict === 'against' && CAPTION_COPY[topicKey]?.hates && STORIES[topicKey]?.conclusion?.subhead) {
+      // Only under a title that says "hates" (#1781): "mostly opposes" does not earn the story's own line.
+      if (national && caption.verdict === 'against' && hasStrongVerb(caption, topicKey) && STORIES[topicKey]?.conclusion?.subhead) {
         return STORIES[topicKey]!.conclusion!.subhead
       }
       return `How the public leaned on ${topic} at local meetings${where}, read from each meeting's transcript.`
@@ -876,9 +903,9 @@ export function captionSubhead(caption: Caption, topicKey: string, scope: StoryS
       // Plain words (owner, #1285): "Tuscaloosa hasn't had enough public comment on data centers to call. Showing America."
       return `${storyScopeLabel(scope)} hasn't had enough public comment on ${topic} to call. Showing ${caption.widerPlace ?? 'the whole country'}.`
     case 'sentiment':
-      return national
-        ? (STORIES[topicKey]?.conclusion?.subhead ?? null)
-        : `At local meetings${where}, the public has mostly spoken against ${topic}.`
+      // This title reads "mostly opposes" (#1711), so the story's own line, written for "hates", does not stand under it
+      // (#1781).
+      return `At local meetings${where || ' across the country'}, the public has mostly spoken against ${topic}.`
     case 'disagreement':
       return `At local meetings${where || ' across the country'}, the public and officials don't always land on the same side of ${topic}.`
     case 'insufficient':

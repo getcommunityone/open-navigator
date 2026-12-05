@@ -98,7 +98,10 @@
 .sc-ride { transition: opacity var(--d-2, 240ms) var(--ease-out), transform var(--d-3, 600ms) var(--ease-out); }
 .sc-fade { transition: opacity var(--d-2, 240ms) var(--ease-out); }
 
-.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
+/* The dumbbell rows' thin line. On the line only: TimelineChart also puts `sc-track` on its milestone track's whole <svg>
+   (for the entrance rule above), and a stroke set there is inherited by the track's row labels, which then drew with a pale
+   2px outline over 11px letters (#1777). */
+line.sc-track { stroke: var(--rule); stroke-width: 2; stroke-linecap: round; }
 /* #1264 compact (phone) dumbbell: each value printed over its dot, muted for the earlier one and accent for the later. */
 .sc-dumbbell-compact .sc-bar { stroke-width: 2.5; stroke-linecap: round; }
 .sc-val-b { fill: var(--violet-ink); font-weight: 600; }
@@ -116,10 +119,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .sc-sq, .sc-row, .sc-bar, .sc-ms rect.sc-ms-sq, .sc-pop, .sc-ride, .sc-fade, .sc-pt, .sc-ms-pop, .sc-end, .wf-cell { transition: none !important; }
+  .sc-sq, .sc-row, .sc-bar, .sc-ms rect.sc-ms-sq, .sc-pop, .sc-ride, .sc-fade, .sc-pt, .sc-ms-pop, .sc-end { transition: none !important; }
   .sc-line.is-drawing { animation: none; }
   .sc-line--thin { animation: none; }
-  .sc-matrix:not(.is-revealed) .sc-sq, .wf-svg:not(.is-revealed) .wf-cell { opacity: 1; transform: none; }
+  .sc-matrix:not(.is-revealed) .sc-sq { opacity: 1; transform: none; }
 }
 
 /* Cross-page & cross-screen particle flight stage (#1400) */
@@ -153,113 +156,6 @@
   }
 }
 
-/* 10x10 Box Waffle Chart (#1400, vizjb12 §4.8A) */
-.wf-wrap {
-  margin: 12px 0 14px;
-  padding: 12px 14px;
-  border: 1px solid var(--rule);
-  border-radius: 10px;
-  background: var(--paper-raised);
-}
-.wf-main {
-  display: grid;
-  grid-template-columns: minmax(110px, 1fr) minmax(150px, 210px);
-  gap: 14px;
-  align-items: center;
-}
-/* Phones (#1415): the stat sits beside the boxes and the boxes take their size from the viewport height, so the chart and its
-   legend fit above the bottom bar instead of stacking. */
-@media (max-width: 480px) {
-  .wf-wrap { padding: 8px 10px; margin: 6px 0 8px; }
-  .wf-main { grid-template-columns: minmax(0, 1fr) clamp(104px, 27svh, 190px); gap: 10px; }
-  .wf-svg { max-width: clamp(104px, 27svh, 190px); }
-  .wf-legend { gap: 4px; margin-top: 6px; }
-}
-.wf-stat {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.wf-stat-num {
-  font-size: clamp(28px, 4vw, 38px);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  color: var(--ink);
-  font-variant-numeric: tabular-nums;
-}
-.wf-stat-label {
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--ink);
-  margin-top: 4px;
-}
-.wf-stat-sub {
-  font-family: var(--font-mono);
-  font-size: 12px;
-  color: var(--ink-3);
-}
-.wf-svg {
-  width: 100%;
-  max-width: 210px;
-  height: auto;
-  display: block;
-}
-.wf-cell {
-  transform-box: fill-box;
-  transform-origin: center;
-  cursor: pointer;
-  transition: opacity 220ms var(--ease-out), fill 180ms var(--ease-std), transform 240ms var(--ease-out);
-}
-.wf-svg:not(.is-revealed) .wf-cell {
-  opacity: 0;
-  transform: scale(0.5);
-}
-.wf-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 10px;
-}
-.wf-leg-btn {
-  appearance: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 9px;
-  border: 1px solid var(--rule);
-  border-radius: 999px;
-  background: var(--paper);
-  color: var(--ink-2);
-  font-size: 12px;
-  cursor: pointer;
-  transition: border-color 140ms var(--ease-std), background 140ms var(--ease-std), color 140ms var(--ease-std);
-}
-.wf-leg-btn:hover,
-.wf-leg-btn.is-active {
-  border-color: var(--ink);
-  color: var(--ink);
-}
-.wf-leg-btn.is-pinned {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
-}
-.wf-leg-btn:focus-visible {
-  outline: 2px solid var(--violet-ink);
-  outline-offset: 2px;
-}
-.wf-leg-swatch {
-  width: 9px;
-  height: 9px;
-  border-radius: 2px;
-  flex: none;
-}
-.wf-leg-n {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  opacity: 0.8;
-}
 .sc-label-btn {
   cursor: pointer;
   transition: opacity 150ms var(--ease-std);
@@ -372,7 +268,8 @@
 .sb-grid { display: flex; flex-wrap: wrap; gap: 3px; }
 .sb-box { display: inline-block; width: 14px; height: 14px; border-radius: 3px; flex: none; }
 .sb-box--empty { background: transparent; border: 1.5px dashed var(--ink-3); }
-.sb-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; color: var(--ink-2); }
+/* The key's text stays above the flying squares (#1709), which cross the screen over everything else (z-index 90). */
+.sb-legend { position: relative; z-index: 91; display: flex; flex-wrap: wrap; gap: 4px 12px; list-style: none; margin: 8px 0 0; padding: 0; font-size: 12px; color: var(--ink-2); }
 .sb-legend li { display: inline-flex; align-items: center; gap: 5px; }
 .sb-legend b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .sb-swatch { width: 10px; height: 10px; border-radius: 2px; display: inline-block; }
@@ -386,3 +283,9 @@
 @keyframes sb-pop { from { opacity: 0; transform: translateY(6px) scale(0.5); } to { opacity: 1; transform: none; } }
 .stance-panel[data-live] .sb-box { animation: sb-pop 360ms var(--ease-out, ease-out) both; animation-delay: calc(var(--i, 0) * 22ms); }
 @media (prefers-reduced-motion: reduce) { .stance-panel[data-live] .sb-box { animation: none; } }
+
+/* In the news (#1834) */
+.news-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.news-meta { display: block; font-size: var(--t-label, 13px); color: var(--ink-2); margin-bottom: 2px; }
+.news-link { color: var(--ink); font-size: 14px; line-height: 1.35; text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.news-link:hover { color: var(--accent, var(--ink)); }

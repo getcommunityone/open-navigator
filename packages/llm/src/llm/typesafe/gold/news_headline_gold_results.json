@@ -1,0 +1,287 @@
+{
+ "question_version": "6f12995a063b",
+ "model": "jev-1.14.0",
+ "run_date": "2026-12-04",
+ "items": [
+  {
+   "news_item_id": "0771b9a1febb60cb93d1c8b7521287ae",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "0790be07110b1449ef33f25cd1e6d77d",
+   "p": 0.06
+  },
+  {
+   "news_item_id": "0aeb03d3617079e2077eef5cbd71e2d8",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "0b812b46bbf36e6cc4ce9b7b12960faa",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "0e05d8d7ecd4921d49171e928534865c",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "11ce048ee107b302b7b4daa50329d312",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "14af5a1245d8fcd7d1918ee6a79725ce",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "1846d47c9fcbea7ee033a7d8ae1791e5",
+   "p": 0.93
+  },
+  {
+   "news_item_id": "1dc0f0df78c0b66ac0f08af208401598",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "26632bf8d0de7a1cedbd7d6002e21cad",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "266df4e7c8e9c534a4f4e3eeb2a559b6",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "2d67dcf58134becb3c4dbc03c034a793",
+   "p": 0.04
+  },
+  {
+   "news_item_id": "31f325f0a5f03f7fe7ea55fdedbed4de",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "326fd6cf91ec0d0b06f57b98bab0c7fe",
+   "p": 0.12
+  },
+  {
+   "news_item_id": "32e438f98c1e361e6691efbde7279309",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "37a54613372cab089a9d10df78ea5e80",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "3cb19ad9c61ab14508dde98b9dbc5856",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "46dea0dc0defa0765ef8baab11e8c60c",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "534b727b9ce82293cc40ebd08bd47a14",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "53f8c8a7af7b156c1076e77ee3dcedf8",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "542069ce13ba88a6f549f0920ffdc423",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "56b21722f9b0f5aae9dc4555fb59e991",
+   "p": 0.95
+  },
+  {
+   "news_item_id": "599f84fb3289791a272702344b4bb5e7",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "5b03d27b55b94d1e08a41fb3bde4e326",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "60d2ae1794651affbdfaf323cd7a1daf",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "642972000079d666fc03d65b64080786",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "659298a41798194d24c361d8f2f43de8",
+   "p": 0.85
+  },
+  {
+   "news_item_id": "6847c4d0d2d2f7e826b58068c88ca26e",
+   "p": 0.06
+  },
+  {
+   "news_item_id": "6978428308bca96cc1e2f48bbb56a114",
+   "p": 0.26
+  },
+  {
+   "news_item_id": "6f471cc52d01d9092acde675cb7d028d",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "70d494b907b36dddc44c89f888e7e6d1",
+   "p": 0.95
+  },
+  {
+   "news_item_id": "745e8520301fcfcfcf3cd4d26bccf881",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "7ac9e83df2d6d2f4ede0f63cf13d4e3c",
+   "p": 0.95
+  },
+  {
+   "news_item_id": "7c9c6dfc8d97305f73571f63a36033fe",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "7d31d94ce8fec055696eb117aa2cf34d",
+   "p": 0.95
+  },
+  {
+   "news_item_id": "80abc691455c460f6679771dc1921c11",
+   "p": 0.94
+  },
+  {
+   "news_item_id": "847a199f1d62fa36c537b3db516e15a0",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "87a7fa953afd7d2a511f656d915fe5ad",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "8e881b1c685ce7bbd715bb4e43f5660f",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "945954ecbeee03e0b3ace980b6b4cae6",
+   "p": 0.12
+  },
+  {
+   "news_item_id": "94ba8b81919c0515b0c5c0bd4d82e4ce",
+   "p": 0.96
+  },
+  {
+   "news_item_id": "980f5ec4b9cbd0b8ceb0abdfa795486c",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "9889930b2cfb0f43ad37df411fd2a9db",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "9b5db0232e06bd2d06dba520d8258c75",
+   "p": 0.18
+  },
+  {
+   "news_item_id": "a081c51ba79e0988ae869df804d35240",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "a5ba82f74d6ad29947fbb5c9cf24aba5",
+   "p": 0.98
+  },
+  {
+   "news_item_id": "b20134891d01630082757688d7f1dfe8",
+   "p": 0.98
+  },
+  {
+   "news_item_id": "b6543c91b7d2ef2765865e60cf4676ce",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "b7c4292804150a3a1709eaded4b1611f",
+   "p": 0.68
+  },
+  {
+   "news_item_id": "bb683918a8afebb6d47fd4e7dd04040b",
+   "p": 0.94
+  },
+  {
+   "news_item_id": "c8c864e6f52f1e10369149cc6abfc0aa",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "cc9b5265042ccbdc3040efca27e8e213",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "ce7820da80cb851d17d3fef04c586362",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "cecea09c40de8615c82af6a3d5a604ca",
+   "p": 0.98
+  },
+  {
+   "news_item_id": "cfc4bedf24716ff6b31e782679997406",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "d2903385ab4cc4a6bd89f77a1bfc7834",
+   "p": 0.05
+  },
+  {
+   "news_item_id": "d33166fd5db854be7c5d94d768e367b8",
+   "p": 0.17
+  },
+  {
+   "news_item_id": "d88b27d147e84bfc3c136e8fa8b9d692",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "da319a5d8add54098f8b1a334a2a30de",
+   "p": 0.03
+  },
+  {
+   "news_item_id": "dadc5450f46b364d4f3e0b24feb5e778",
+   "p": 0.9
+  },
+  {
+   "news_item_id": "dfc8a4ef888ef60d733ef0bcab00f918",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "e05b076000038b0c27b79368fb3f414d",
+   "p": 0.08
+  },
+  {
+   "news_item_id": "e1c47d31f457f6d7a353edd5a05934fd",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "e47a88b3ecd2a61a6736ad0a56041e9b",
+   "p": 0.95
+  },
+  {
+   "news_item_id": "e49806bc83e6d02742b0661c30b70c3e",
+   "p": 0.02
+  },
+  {
+   "news_item_id": "e512ae8bc0781539e7a59f13f8c70c37",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "f2cebb452be021dbde0cd9967464e0be",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "f3d814478aaf13b7af307c18904b29cf",
+   "p": 0.97
+  },
+  {
+   "news_item_id": "fadf991f1d28ae1addea5ae2e98443a1",
+   "p": 0.01
+  },
+  {
+   "news_item_id": "fdf4d6b644c593de1f01d5bd87e08ba8",
+   "p": 0.84
+  }
+ ]
+}

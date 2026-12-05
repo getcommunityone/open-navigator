@@ -4,7 +4,6 @@
 import type { TopicSummary } from '../api/topics'
 import { STORIES } from './dataStory'
 import STORY_COPY from '../data/seo/story-copy.json'
-import type { LiveStory } from './storyNav'
 
 export interface TopicStoryDef {
   slug: string
@@ -56,11 +55,4 @@ export function storyRoute(storyId: string): 'data' | 'topic' {
   return STORIES[storyId] ? 'data' : 'topic'
 }
 
-/** The live stories in order: the registry first, then topic stories by national meetings (most first). */
-export function liveStories(topicStories: Record<string, TopicStoryDef>): LiveStory[] {
-  const topics = Object.values(topicStories).sort((a, b) => b.meetings - a.meetings || a.title.localeCompare(b.title))
-  return [
-    ...Object.entries(STORIES).map(([id, s]) => ({ id, title: s.topic.charAt(0).toUpperCase() + s.topic.slice(1) })),
-    ...topics.map((t) => ({ id: t.slug, title: t.title })),
-  ]
-}
+// The live stories' order (the home strip's, #1220) is `liveStoryOrder` in utils/storyIndex.ts.

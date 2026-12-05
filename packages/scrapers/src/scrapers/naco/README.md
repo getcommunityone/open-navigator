@@ -41,12 +41,12 @@ Scripts will **automatically re-run using `./.venv/bin/python`** once if your `p
 
 ### Database URL (same as other loaders)
 
-Connection strings are resolved by `core_lib.db.resolve_target_database_url`, in order:
+Connection strings are resolved by `core_lib.db.resolve_target_database_url(target="dev")`, in order:
 
-1. **`OPEN_NAVIGATOR_DATABASE_URL`** — explicit override (any host/port)
+1. **`OPEN_NAVIGATOR_DATABASE_URL`** — explicit dev/local override (any host/port)
 2. **`NEON_DATABASE_URL_DEV`** — typical local / cloud dev (team convention)
-3. **`NEON_DATABASE_URL`**
-4. **Default** — `localhost:5433/open_navigator` (password `POSTGRES_PASSWORD` or `password`)
+
+Writers never fall back to `NEON_DATABASE_URL` (production) or a hardcoded localhost DSN; pass `--target prod` explicitly when writing to production (`NEON_DATABASE_URL_PROD` / `NEON_DATABASE_URL`).
 
 If your log shows **5432** but you expected the Docker mapping on **5433**, check whether `OPEN_NAVIGATOR_DATABASE_URL` or a Neon URL in `.env` points at `:5432`, or fix the URL you use for local dev.
 

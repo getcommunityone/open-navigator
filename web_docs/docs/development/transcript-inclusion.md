@@ -34,6 +34,13 @@ center passages already used (#445). The flag still passes through as a column.
 fill in titles and places, so 156 junk transcripts (gameplay, vlogs, music videos, a land-sale ad) were searchable.
 They are now excluded. Videos with no classification are kept: an unscored channel is never dropped.
 
+**An undecided answer is kept too (#1641).** `classify_channel_purpose.py --llm` asks Jev for the probability that a
+channel belongs to a government. At 0.85 or above the channel is government and at 0.15 or below it is junk. An answer in
+between is stored as `classification_method = 'jev'` with `is_government` and `is_junk` both NULL, `confidence` = that
+probability, and `flag_reason = 'jev: undecided, p_gov=…'`. The gate reads it as unscored, so the channel's videos are
+kept, and the next `--llm` run does not pay to ask about that channel again. `--readjudicate` asks every channel
+again. A call that failed stores nothing and is retried on the next run.
+
 **Canadian meetings stay out.** CivicSearch also indexes Canadian municipal meetings (Toronto, Ottawa, Halifax and
 others). The jurisdiction model is US-only, so they would appear in national search and in topic and question counts
 with no place. They are identified by a CivicSearch `location` that ends in a Canadian province or territory

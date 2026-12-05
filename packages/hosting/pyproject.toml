@@ -11,6 +11,7 @@ dependencies = [
     "huggingface-hub>=0.23",
     "datasets>=2.18",
     "pandas>=2.1",
+    "numpy>=2",  # pyarrow 26 refuses to import beside NumPy 1 but does not declare it (#1632)
     "pyarrow>=26.0.1",
     "loguru>=0.7",
     "python-dotenv>=1.0",

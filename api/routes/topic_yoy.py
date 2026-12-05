@@ -43,6 +43,7 @@ from api.routes.topic_timeline import (
     _where,
     build_scope,
 )
+from api.topic_registry import topic_status
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -193,6 +194,10 @@ def shape(rows: list[dict[str, Any]], scope: TimelineScope, ya: int, yb: int) ->
     through = rows[0]["through"] if rows else None
     topics: list[YoyTopic] = []
     for r in rows:
+        # One topic system (#1851): merged and retired CivicSearch themes never appear as a hot-topic pill or a
+        # Browse-all tile; their meetings show under the curated topic they merged into.
+        if topic_status(int(r["topic_id"])).status != "active":
+            continue
         ma, mb = int(r["meetings_a"]), int(r["meetings_b"])
         ok = (
             ma >= MIN_MEETINGS and mb >= MIN_MEETINGS

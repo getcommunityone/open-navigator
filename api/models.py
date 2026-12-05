@@ -153,6 +153,9 @@ class SocialFollow(Base):
 
     # Allowed target_type values. target_id keys user; target_uid keys
     # organization (mdm_organization.master_org_id) and tag (tag.tag_id).
+    # The database CHECK social_follows_target_type_check allows these plus
+    # 'official' (migration 117, #1629; 085's CHECK had no 'tag', so every tag
+    # follow was rejected). See web_docs/docs/development/social-follows.md.
     TARGET_TYPES = ("user", "organization", "tag")
     UID_TARGET_TYPES = ("organization", "tag")
 

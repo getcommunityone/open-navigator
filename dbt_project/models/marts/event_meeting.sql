@@ -92,3 +92,10 @@ select
 from src s
 inner join analysis a on a.analysis_id = s.source_event_id
 left join events   e on e.legacy_id   = a.legacy_event_id
+-- Junk-channel gate (#1771): a video of a channel the classifier positively flags
+-- (junk / non-government) is never a served meeting. Every child mart reaches the
+-- AI-read path through this table, so gating here gates them. APPEND-only: this
+-- stops new rows only; rows already present are removed by
+-- `python -m ingestion.youtube.purge_gated_meetings --apply`.
+left join {{ ref('int_youtube_gated_video') }} gv on gv.video_id = s.video_id
+where gv.video_id is null

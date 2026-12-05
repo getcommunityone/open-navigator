@@ -77,26 +77,52 @@
   }
 }
 
-/* The topic word in the home title (#1350): the place blank's look, sized to the word shown where the browser can. */
-.home-topic-blank .stance-blank-wrap {
+/* The topic word in the home title (#1350, #1825): text that wraps within the title's column, with the place blank's
+   dotted underline; the real select lies over it, unseen, and takes the click and the keyboard. */
+.home-topic-blank {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
   vertical-align: baseline;
 }
-.home-topic-blank select.stance-blank {
-  field-sizing: content;
-  max-width: 100%;
-  font-weight: inherit;
-  border-bottom: 0.06em dotted #0f766e;
-  color: inherit;
-  padding-right: 0.7em;
+.home-topic-word {
+  text-decoration: underline dotted #0f766e;
+  text-decoration-thickness: 0.06em;
+  text-underline-offset: 0.12em;
+  overflow-wrap: anywhere;
 }
-.home-topic-blank select.stance-blank:hover {
-  background: #f0fdfa;
+.home-topic-last {
+  white-space: nowrap;
 }
-.home-topic-blank select.stance-blank:focus-visible {
-  outline: 3px solid #0f766e;
-  outline-offset: 2px;
+/* An inline-block, so the topic's dotted underline doesn't run under the period. */
+.home-topic-tail {
+  display: inline-block;
+  text-decoration: none;
 }
 .home-topic-blank .stance-blank-caret {
   font-size: 0.45em;
+  margin-left: 0.2em;
   color: #0f766e;
+  vertical-align: middle;
+  text-decoration: none;
+  display: inline-block;
+}
+.home-topic-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 16px;
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+}
+.home-topic-blank:hover .home-topic-word {
+  background: #f0fdfa;
+}
+.home-topic-blank:has(.home-topic-select:focus-visible) {
+  outline: 3px solid #0f766e;
+  outline-offset: 2px;
 }

@@ -235,7 +235,10 @@ Percentages are rounded by largest remainder, so they add up to 100. Hovering or
 the list; the legend chips still switch segments off.
 
 **Pivot** has heavy rules above and below the header, hairline row rules and sort arrows (`↕` unsorted, `↓` / `↑` sorted). When the
-selected metric is a count it adds a **Share** column: each row's share of that metric's total across all rows, with a thin bar.
+selected metric is a count it adds a **Share** column: each row's share of that metric's U.S. total (the 50 states and DC),
+with a thin bar. It is the same whole as the Share section's, so a state shows one share on the page; Puerto Rico is outside
+it and its Share reads `—` ([#863](https://github.com/getcommunityone/open-navigator/issues/863); before, the column divided by
+every row, Puerto Rico included). The Total row's share counts the shown rows inside that whole.
 The **Total** row adds up count columns over the rows shown (per region when grouped); a metric that cannot be summed, such as a
 rate, reads `—`. Hovering or focusing a Pivot row picks out that geography's tile in Tiles (section 01) and dims the others.
 
@@ -264,7 +267,8 @@ comparable with the national view. The Heatmap ranks each column on its own.
 - **Share and Columns work only on counts** (population, housing units, labor force and similar). In Columns, a metric that is a
   rate, median or percentage shows a "can't be stacked" message with a button to switch to a count; in Share the first count
   metric is used and the text says so. The Share whole is the 50 states plus the District of Columbia; Puerto Rico is left out,
-  as in the ACS definition of the United States.
+  as in the ACS definition of the United States. The Pivot's Share column uses the same whole; one helper decides it
+  (`usWholeTotal` / `shareOfUsWhole` in `web_app/src/components/matrix/data.ts`).
 - **Columns sum only what exists.** A region with no value in a vintage is left out of that column and is never counted as
   zero. The number of states behind each segment is in the tooltip. A vintage whose file is missing leaves an empty slot.
 - **Compare needs two vintages.** The base is the earliest vintage in the bundle, the other end is the selected vintage. With only

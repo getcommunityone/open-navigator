@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import BasisLine from '../stance/BasisLine'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
@@ -12,7 +13,7 @@ import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
 import { useHotTopics } from '../../hooks/useHotTopics'
-import { parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
+import { allTopicPills, headerRowPills, parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
 import { useTopicStories } from '../../hooks/useTopicStories'
@@ -122,6 +123,12 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           ]
     return sortHotPills(base, pillSort)
   }, [hot.pills, candidate, story, pillSort])
+  // The headline's topic menu lists the header chip bar's topics in its order (#1709): national, stories only.
+  const nationalHot = useHotTopics(topicStories.live, null, null)
+  const menuPills = useMemo(
+    () => headerRowPills(allTopicPills(topicStories.live, nationalHot.yoy), 'data-centers', story),
+    [topicStories.live, nationalHot.yoy, story],
+  )
   const scopeLevel = scope.city ? 'city' : scope.stateCode ? 'state' : 'national'
   const [pendingId, setPendingId] = useState<string | null>(null)
   const switchSeq = useRef(0)
@@ -170,7 +177,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     : undefined
   // The topic word in the headline opens the scoped topic picker.
   const topicWord = topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : candidate ? candidate.name : dcTopic
-  const topicControl = { value: story, options: storyTopicOptions(pills, story, topicWord), onPick: selectStory }
+  const topicControl = { value: story, options: storyTopicOptions(menuPills, story, topicWord), onPick: selectStory }
   // National: every state's own count, and each state's passages to quote (#1230): real public meetings only, meetings
   // where the public mostly opposed first, then newest first (the API's map-quote pick).
   const national = useQuery({
@@ -283,13 +290,10 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </h1>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
-            {dcCaption.basis && (
-              <p className="home-story-basis">
-                {dcCaption.basis}
-              </p>
-            )}
-            {/* #1348: how many governments and meetings our recordings hold for the scope the counts speak for. */}
-            {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
+            {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
+            <BasisLine text={dcCaption.basis} className="home-story-basis">
+              {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
+            </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}
             <div className="home-story-actions">
               <Link
@@ -329,10 +333,15 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             ) : (
               <StoryStatesMap
                 revealFullGrid
+                phoneStateRow
                 insightExtras={{ years: dcYears, ...dcHeatConcern }}
                 byState={national.data?.counts?.by_state}
                 quotes={quotes}
                 stance={speakers.data?.available ? (speakers.data.by_state ?? []) : undefined}
+                stanceLoading={speakers.isLoading}
+                // The count for the scope in effect, the one the paragraph above prints (#1760): the map's title states it
+                // too, for the nation and for a state. The facts are fetched for the same scope the map is drawn for.
+                officialsTotal={dcFacts.data?.disagreement_meetings ?? null}
                 highlight={scope.stateCode ?? null}
                 zoom={zoom}
                 href={(code) => `/stories/data-centers?state=${encodeURIComponent(code)}&screen=overview`}

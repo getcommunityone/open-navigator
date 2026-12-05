@@ -14,24 +14,35 @@ from __future__ import annotations
 import argparse
 import asyncio
 import csv
-import os
 import subprocess
 import sys
+import threading
+from collections.abc import Awaitable, Callable
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, TypeVar
 
 import psycopg2
+from core_lib.paths import repo_root
 from dotenv import load_dotenv
 from loguru import logger
 
-from core_lib.paths import repo_root
 _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scrapers.youtube.discover_progress import ensure_channel_checked_column, stamp_channel_checked
-from scrapers.youtube.vpn_guard import VpnRequiredError, exit_if_vpn_off, require_vpn
+from scrapers.youtube.discover_progress import (
+    ensure_channel_checked_column,
+    stamp_channel_checked,
+)
+from scrapers.youtube.vpn_guard import (
+    VpnRequiredError,
+    exit_if_vpn_off,
+    wait_until_vpn_up,
+)
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
+
+_T = TypeVar("_T")
+_DEFAULT_WAIT_UNTIL_VPN_UP = wait_until_vpn_up
 
 _LOAD_SCRIPT = (
     _REPO_ROOT
@@ -39,16 +50,14 @@ _LOAD_SCRIPT = (
 )
 
 
-def resolve_database_url(explicit: str | None) -> str:
+def resolve_database_url(explicit: str | None, *, target: str = "dev") -> str:
+    from core_lib.db import resolve_target_database_url
+
     load_dotenv(_REPO_ROOT / ".env")
-    return (
-        (explicit or "").strip()
-        or (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
-        or (os.getenv("NEON_DATABASE_URL") or "").strip()
-        or (os.getenv("DATABASE_URL") or "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
-    )
+    cleaned = (explicit or "").strip()
+    if cleaned:
+        return cleaned
+    return resolve_target_database_url(target)  # type: ignore[arg-type]
 
 
 DEFAULT_RECHECK_AFTER_DAYS = 7
@@ -164,6 +173,26 @@ def choose_scraped_channel(channels: Any) -> dict[str, Any]:
     return usable[0]
 
 
+async def _run_with_vpn_wait(
+    what: str,
+    work: Callable[[], Awaitable[_T]],
+) -> _T:
+    """Run an async discovery call; on VpnRequiredError wait for VPN and retry (#700)."""
+    while True:
+        try:
+            return await work()
+        except VpnRequiredError:
+            stop_event = threading.Event()
+            try:
+                if wait_until_vpn_up is _DEFAULT_WAIT_UNTIL_VPN_UP:
+                    await asyncio.to_thread(wait_until_vpn_up, what, stop_event=stop_event)
+                else:
+                    await asyncio.to_thread(wait_until_vpn_up, what)
+            except BaseException:
+                stop_event.set()
+                raise
+
+
 async def discover_channels(
     rows: list[dict[str, Any]],
     state_code: str,
@@ -249,9 +278,13 @@ async def discover_channels(
 
             scraped_top = choose_scraped_channel(row.get("scraped_youtube_channels"))
             if scraped_top:
-                scraped_top = await resolve_channel_identity(
-                    scraped_top,
-                    fallback_method=str(scraped_top.get("discovery_method") or "").strip() or "website_scrape",
+                scraped_top = await _run_with_vpn_wait(
+                    f"discover {county_name}, {state_code}",
+                    lambda st=scraped_top: resolve_channel_identity(
+                        st,
+                        fallback_method=str(st.get("discovery_method") or "").strip()
+                        or "website_scrape",
+                    ),
                 )
                 out.append(
                     {
@@ -279,30 +312,28 @@ async def discover_channels(
                 continue
 
             try:
-                channels = await discovery.discover_channels(
-                    city_name=None,
-                    county_name=county_name,
-                    state_code=state_code,
-                    homepage_url=website,
+                channels = await _run_with_vpn_wait(
+                    f"discover {county_name}, {state_code}",
+                    lambda cn=county_name, ws=website: discovery.discover_channels(
+                        city_name=None,
+                        county_name=cn,
+                        state_code=state_code,
+                        homepage_url=ws,
+                    ),
                 )
-            except VpnRequiredError:
-                # Do not keep grinding counties while Surfshark is down — abort so
-                # the launch log ends with a clear error the dashboard can surface (#750).
-                logger.error(
-                    "VPN required — aborting discover for {} (Surfshark off). "
-                    "Connect the VPN and re-run.",
-                    state_code,
-                )
-                raise
             except Exception as exc:
                 logger.warning("Discovery failed for {}: {}", county_name, exc)
                 channels = []
 
             top = channels[0] if channels else {}
             if top:
-                top = await resolve_channel_identity(
-                    top,
-                    fallback_method=str(top.get("discovery_method") or "").strip() or "fallback_discovery",
+                top = await _run_with_vpn_wait(
+                    f"discover {county_name}, {state_code}",
+                    lambda t=top: resolve_channel_identity(
+                        t,
+                        fallback_method=str(t.get("discovery_method") or "").strip()
+                        or "fallback_discovery",
+                    ),
                 )
             out.append(
                 {
@@ -506,6 +537,12 @@ def main() -> int:
     )
     p.add_argument("--database-url", default="", help="Postgres URL override")
     p.add_argument(
+        "--target",
+        choices=("dev", "prod"),
+        default="dev",
+        help="Database target: dev (default) or prod (explicit opt-in)",
+    )
+    p.add_argument(
         "--cohort",
         default="",
         help="Launch cohort (e.g. data_centers restricts to data-center jurisdictions)",
@@ -541,14 +578,23 @@ def main() -> int:
     )
     args = p.parse_args()
 
-    require_vpn()
+    wait_until_vpn_up("discover startup")
+
+    from core_lib.db import dsn_host
+
+    try:
+        db_url = resolve_database_url(args.database_url, target=args.target)
+    except (RuntimeError, ValueError) as exc:
+        logger.error("{}", exc)
+        return 2
+    logger.info("Target database ({}): {}", args.target, dsn_host(db_url))
 
     cohort = (args.cohort or "").strip().lower()
     data_center_jids: frozenset[str] | None = None
     if cohort == "data_centers":
         from api.batch_jobs.cohorts import data_center_jurisdiction_ids
 
-        with psycopg2.connect(resolve_database_url(args.database_url)) as conn:
+        with psycopg2.connect(db_url) as conn:
             data_center_jids = frozenset(data_center_jurisdiction_ids(conn))
         if not data_center_jids:
             logger.warning("data_centers cohort: no jurisdiction ids in warehouse")
@@ -558,11 +604,10 @@ def main() -> int:
         states = [s.strip().upper() for s in args.states.split(",") if s.strip()]
     else:
         states = [args.state.strip().upper()]
-    db_url = resolve_database_url(args.database_url)
 
     multi = len(states) > 1
     for state_code in states:
-        require_vpn()
+        wait_until_vpn_up(f"discover {state_code}")
         discover_one_state(
             state_code,
             db_url,

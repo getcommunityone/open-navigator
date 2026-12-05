@@ -2,10 +2,10 @@ import { useEffect, useMemo, useRef } from 'react'
 import { Link } from 'react-router-dom'
 import { CENSUS_REGION_LABEL, type CensusRegionId } from '../../utils/censusRegions'
 import { rowDelayMs } from '../../utils/folioMotion'
-import { pivotStory } from '../../utils/matrixStory'
+import { nameList, pivotStory } from '../../utils/matrixStory'
 import { barFraction } from '../../utils/matrixTable'
 import { useFlip, useIntro } from '../../hooks/useFlip'
-import { cellStyle, itemsOf, sortByKey } from './data'
+import { US_WHOLE_LABEL, cellStyle, inUsWhole, itemsOf, shareOfUsWhole, sortByKey, usWholeTotal } from './data'
 import { useSection } from './hooks'
 import { Empty, GROUP_OPTIONS, InlineBar, ScaleLegend, Seg, SortTh } from './parts'
 import SectionShell from './SectionShell'
@@ -72,12 +72,15 @@ export default function PivotSection({ ctx }: { ctx: MatrixCtx }) {
   // The Share column belongs to the selected metric when it is a count; a rate has no total to take a share of.
   const shareSlug = ctx.countMetrics.some((m) => m.slug === ctx.metricSlug) ? ctx.metricSlug : null
   const isCount = (slug: string) => ctx.countMetrics.some((m) => m.slug === slug)
+  // A share of the U.S. total (50 states + DC), the same whole as the Share section's (#863); Puerto Rico reads "—".
   const share = useMemo(() => {
     if (!shareSlug) return null
-    const vals = ctx.rows.map((r) => r.vals[shareSlug]).filter((v): v is number => v != null)
-    const total = vals.reduce((a, v) => a + v, 0)
-    return vals.length && total > 0 ? { slug: shareSlug, total, maxPct: (Math.max(...vals) / total) * 100 } : null
+    const total = usWholeTotal(ctx.rows, shareSlug)
+    if (total == null) return null
+    const pcts = ctx.rows.map((r) => shareOfUsWhole(r, shareSlug, total)).filter((v): v is number => v != null)
+    return { slug: shareSlug, total, maxPct: Math.max(...pcts) }
   }, [ctx.rows, shareSlug])
+  const outsideWhole = ctx.rows.filter((r) => !inUsWhole(r)).map((r) => r.name)
   const showTotal = !!share || cols.some(isCount)
   return (
     <SectionShell
@@ -93,7 +96,9 @@ export default function PivotSection({ ctx }: { ctx: MatrixCtx }) {
           </p>
           <p>
             {share
-              ? `The Share column is each row's part of the ${ctx.labelOf(share.slug)} total across all ${ctx.rows.length} rows. `
+              ? `The Share column is each row's part of the ${ctx.labelOf(share.slug)} ${US_WHOLE_LABEL}, the same whole as the Share section's${
+                  outsideWhole.length ? `; ${nameList(outsideWhole)} ${outsideWhole.length === 1 ? 'is' : 'are'} outside it, so ${outsideWhole.length === 1 ? 'its' : 'their'} Share reads “—”` : ''
+                }. `
               : `Share needs a count metric; ${ctx.metricLabel} is not one, so there is no Share column. `}
             The Total row adds up count columns only; a rate has no total, so it reads “—”.
           </p>
@@ -156,7 +161,7 @@ export default function PivotSection({ ctx }: { ctx: MatrixCtx }) {
           g.items.map((r) => [
             r.name,
             ...cols.map((c) => ctx.fmt(c, r.vals[c] ?? null)),
-            ...(share ? [sharePct(r.vals[share.slug] ?? null, share.total) ?? '—'] : []),
+            ...(share ? [sharePct(shareOfUsWhole(r, share.slug, share.total)) ?? '—'] : []),
           ]),
         ),
       })}
@@ -184,7 +189,7 @@ export default function PivotSection({ ctx }: { ctx: MatrixCtx }) {
   )
 }
 
-const sharePct = (v: number | null, total: number): string | null => (v == null ? null : `${((v / total) * 100).toFixed(1)} %`)
+const sharePct = (pct: number | null): string | null => (pct == null ? null : `${pct.toFixed(1)} %`)
 
 interface ShareModel {
   slug: string
@@ -221,7 +226,10 @@ function PivotTable({
     const xs = items.map((r) => r.vals[slug]).filter((v): v is number => v != null)
     return xs.length ? xs.reduce((a, v) => a + v, 0) : null
   }
-  const totalShare = share ? sum(share.slug) : null
+  // The Total row's share: the shown rows that are inside the U.S. total, over that total.
+  const totalShare = share
+    ? items.filter(inUsWhole).reduce<number | null>((a, r) => (r.vals[share.slug] == null ? a : (a ?? 0) + r.vals[share.slug]!), null)
+    : null
   return (
     <div className="folio-heat-scroll">
       <table className="folio-table folio-dtable">
@@ -245,7 +253,7 @@ function PivotTable({
         <tbody ref={ref}>
           {items.map((r, i) => {
             const sv = share ? (r.vals[share.slug] ?? null) : null
-            const pct = share && sv != null ? (sv / share.total) * 100 : null
+            const pct = share && sv != null ? shareOfUsWhole(r, share.slug, share.total) : null
             return (
               <tr
                 key={r.fips}

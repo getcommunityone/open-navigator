@@ -74,7 +74,7 @@ type_specificity AS (
 ),
 
 -- ── Junk gate: channels the ingestion-track classifier positively flags ───────
--- bronze_youtube_channel_classification carries per-channel is_junk / is_government.
+-- The rule lives in int_youtube_gated_channel (#1771); it carries per-channel is_junk / is_government.
 -- We EXCLUDE only channels POSITIVELY classified as junk (is_junk = TRUE) or
 -- positively non-government (is_government = FALSE). Unclassified channels (no row,
 -- or NULL flags) are left in deliberately — never drop a channel merely because it
@@ -82,10 +82,8 @@ type_specificity AS (
 -- The Hunting Public, The Breakfast Club) out of the served feed and every
 -- downstream policy/trending mart that builds on it.
 junk_channels AS (
-    SELECT DISTINCT NULLIF(TRIM(channel_id), '') AS channel_id
-    FROM {{ source('bronze', 'bronze_youtube_channel_classification') }}
-    WHERE NULLIF(TRIM(channel_id), '') IS NOT NULL
-      AND (is_junk IS TRUE OR is_government IS FALSE)
+    SELECT channel_id
+    FROM {{ ref('int_youtube_gated_channel') }}
 ),
 
 -- The blank target set: channel-discovered youtube rows with no jurisdiction_id.

@@ -8,7 +8,7 @@ session started in WSL from the repo root, often driven from the owner's phone t
 (`claude remote-control --name "open-navigator WSL"`; see `web_docs/docs/development/nightly-crawl.md`). Argument:
 `$ARGUMENTS`.
 
-- `skip-youtube`: run everything except step 3.
+- `skip-youtube`: run everything except steps 3 and 3b.
 - `publish-only`: run step 0, then steps 5 and 6.
 
 Follow `AGENTS.md` and `CLAUDE.md`. Rules for the whole run:
@@ -62,6 +62,40 @@ Report the documents found and the texts extracted.
 Exit 3 means Epoch renamed a column: don't load, report the headers it printed (issue #249). Otherwise run it again
 without `--dry-run`.
 
+## 2b. News items (GDELT bulk files)
+
+```bash
+.venv/bin/python -m ingestion.news.gdelt_gkg --resume
+```
+
+It reads every 15-minute GDELT file not landed yet, up to one hour behind the newest, and lands the stories that match
+a curated topic in `bronze.bronze_news_item` (#1682). A night is about 96 files and 5 to 10 minutes: run it in the
+background with a log, like the other long steps. Nothing on the site reads these tables yet, so they are not part of
+the rebuild or the publish.
+
+This step never stops the crawl. Whatever it does, go on to step 3.
+
+- **Exit 2 with an error line that names GDELT:** it refused, answered an error or could not be reached. Don't retry
+  tonight. The files already read stay landed and the next run reads the rest. Report "GDELT unavailable: nothing
+  more read, the next run continues". (Exit 2 with a `usage:` line instead means the command above is wrong: that is
+  a bug in this file, so report it as one.)
+- **Any other failure:** report the error line and open a `bug` issue (AGENTS.md).
+- A line saying "N file(s) left unread by --max-files" means it is catching up after missed nights, at most four days
+  of files a run. Say how many are left.
+
+Report the files read and the stories kept.
+
+Then let Jev read the new headlines (#1803). This is a paid call, about 2 cents for a day's stories; the owner
+approved a ceiling of $1.00 a night for the news steps on December 4, 2026, and this command stops itself at 25 cents:
+
+```bash
+.venv/bin/python -m llm.typesafe.screen_news_headlines --max-usd 0.25
+```
+
+Each story is read once. Never add `--apply-new-wording` or `--yes` here: applying a reworded question to old
+stories is the owner's decision. If it fails or stops at the cap, report the line it printed and go on. Report the
+number screened and the cost.
+
 ## 3. YouTube crawl and analysis
 
 ```bash
@@ -77,6 +111,33 @@ without `--dry-run`.
   aren't marked done, so the next run retries them.
 - Report the videos captioned and analyzed, and the Gemini cost if `packages/llm` usage reporting shows it.
 
+## 3b. News leads to the crawl (#1803)
+
+```bash
+.venv/bin/python -m ingestion.news.crawl_leads --max-places 10 --max-videos 10 --max-usd 1.00
+```
+
+It takes the top places of `gold.news_place_lead` from the last rebuild (step 4 refreshes the list, so tonight's
+places come from last night's build), skips any handed off in the last 7 days, searches the website of each place
+with no known channel, and for each runs the catalog, Jev's
+title screen, captions and Jev's transcript screen as the existing CLIs. No Gemini call is made, and only the Jev
+screens cost anything (the cap is `--max-usd`, $1.00 a night, stopping itself). Same VPN rules as step 3: run it after
+step 3, skip it if step 3 stopped on exit 5 or `vpn_guard` fails (the step checks `vpn_guard` itself and skips its
+YouTube steps), never set `YOUTUBE_REQUIRE_VPN=0`, never retry a block. Skip it with `skip-youtube`. Run it in the
+background with a log like the other long steps.
+
+This step never stops the crawl. Read each outcome in `bronze.bronze_news_crawl_lead_run` (today's `run_date`):
+
+- `done`: the steps ran. `no_channel_found`: a `find_channel` place still has no channel or video; nothing to do.
+- `stopped_vpn` / `stopped_blocked`: YouTube stopped for the night; say "Surfshark is off" or give the block line.
+  The place is tried again tomorrow.
+- `stopped_cap`: Jev spend reached `--max-usd`. Report it; don't raise the cap.
+- `failed`: a child exited non-zero. Report the place and the line the log shows; open a `bug` issue unless it is
+  plainly tonight's network.
+
+Report the places handed off, the videos kept by Jev's title screen, the transcripts fetched, and the Jev calls and
+cost the step prints at the end (from `bronze.bronze_llm_call`).
+
 ## 4. Rebuild
 
 ```bash
@@ -87,6 +148,29 @@ cd dbt_project && .venv_dbt/bin/dbt build --select +meeting_browse +event_decisi
 If a model or an error-severity test fails, **stop before publishing**. Report the failing node and its error line,
 and open a `bug` issue (AGENTS.md) unless tonight's data obviously caused it. Warn-severity tests are fine; give
 their count.
+
+Check the trending-terms privacy guards before publishing (`trending_term` and `trending_term_evidence` are not rebuilt
+in the selector above, so if `int_trending_term__candidate` moved ahead of them, they must not be published stale; #1751):
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt test --select \
+  assert_trending_term_sensitive_matches_candidate \
+  assert_trending_term_evidence_no_speaker_on_sensitive
+```
+
+If either fails, **stop before step 5 (Publish to Neon)** until you rebuild `int_trending_term__candidate`,
+`trending_term`, and `trending_term_evidence` together in order (`sync_public_to_neon` includes both tables in
+`CIVIC_SERVING` and has no `--exclude` flag, so leaving them out requires an explicit `--only` list without them).
+
+Then rebuild the list of places the news names (#1784). It selects its five models by name, so it rebuilds nothing
+else, and nothing published reads them: if it fails, report the failing node and go on to publish.
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt build --select stg_news_item int_news_item__place news_item \
+  news_item_jurisdiction news_place_lead
+```
+
+Report how many places are `find_channel` and `crawl` in `gold.news_place_lead`. Don't start a crawl from the list.
 
 Then check freshness (see `web_docs/docs/development/data-freshness.md`):
 
@@ -128,6 +212,7 @@ Then say whether https://www.communityone.com/data-centers?state=AL&city=Tuscalo
 A few lines, plain words, full links:
 
 - one line per step: what ran and the counts;
+- news: the GDELT files read and the stories kept, or why it read none;
 - YouTube blocks, and what to fix (cookies, VPN, Webshare);
 - Gemini cost or the count of videos analyzed;
 - the dbt result;

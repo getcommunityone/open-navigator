@@ -11,7 +11,8 @@ and approved by the owner the same day, with two additions
 ([#1670](https://github.com/getcommunityone/open-navigator/issues/1670)): we transcribe high-value podcast episodes
 ourselves ([Podcast transcripts](#podcast-transcripts)), and we keep the YouTube and government links found inside
 items ([Links as leads](#links-as-leads)). Built so far: the GDELT bulk loader of step 1
-([#1672](https://github.com/getcommunityone/open-navigator/issues/1672)). Nothing on this page is served yet.
+([#1672](https://github.com/getcommunityone/open-navigator/issues/1672)), which now runs every night
+([#1682](https://github.com/getcommunityone/open-navigator/issues/1682)). Nothing on this page is served yet.
 
 Local news and podcasts say which civic questions matter in a place, and they name the meetings, companies, bills
 and officials involved. Today only the data center pages read news, through a loader and tables built for that one
@@ -86,6 +87,20 @@ outlet, US places and organization names. We do not read its person names, quota
 
 A dropped connection is tried once more after a pause (#1684). A 403 or 429 stops the run at once. Either way the
 files already read stay landed, and the next run reads the rest.
+
+The loader runs every night as step 2b of the [nightly crawl](./nightly-crawl.md), with `--resume` (#1682):
+
+- It reads every file that is not in its file log yet, oldest first. It starts one day before the newest file
+  landed, not just after it, so a file that an earlier run could not read is asked for again. Files already
+  landed are skipped without a request. With an empty log it reads the last day. A file that cannot be read
+  (a broken zip, broken compressed data) is skipped and never stops the run: a run reads oldest first, so a file
+  that stopped it would stop every later run at the same place.
+- It stops one hour (four files) behind the newest file GDELT lists. GDELT lists a file before the file can be
+  fetched, and an early request gets a "not found" that Google's servers then repeat for up to an hour. `--last`
+  and `--since` stop there too; `--lag-files 0` turns it off.
+- One run reads at most four days of files (`--max-files`, 384) and says how many it left, so a long gap is caught
+  up over a few nights and never in one long run.
+- A failure of this step is reported and does not stop the meeting crawl.
 
 When a loader reads a feed summary, show notes or a matched article page, it also keeps the links to YouTube,
 government sites and court records that the item contains ([Links as leads](#links-as-leads)).
@@ -230,6 +245,80 @@ discovery, meeting documents, [application links](./data-center-application-link
 meeting until that crawl confirms it, as with recording candidates today, and a channel is never tied to a
 government by its name alone.
 
+## News leads for the crawls
+
+`news_place_lead` (#1784) lists the places that news headlines name and that our crawls may not cover. It is built
+in `gold` only, not served from `public`. A nightly step hands the top of it to the crawl steps that already exist
+(#1803, `python -m ingestion.news.crawl_leads`, step 3b of `nightly-crawl.md`):
+
+- It takes at most `--max-places` places (default 10) with `meeting_stories > 0` and `lead_kind` `crawl` or
+  `find_channel`: most meeting headlines first, `crawl` before `find_channel`, then most stories. A place handed off in
+  the last 7 days is left out.
+- For a `find_channel` place it first searches the place's own website for a YouTube channel
+  (`rescan_homepage_channels --jurisdiction-id`, no YouTube request). A channel the site links becomes the place's
+  primary; a guess from the name never does. Townships have no table to search and skip this.
+- Then, as subprocesses, the catalog of the newest `--max-videos` videos (default 10), Jev's title screen, captions
+  for the newest videos, and Jev's transcript screen. It adds no attachment rule of its own: the website search, the
+  catalog's channel gate and Jev's title screen decide what belongs to a place. A `find_channel` place where no
+  channel turns up ends `no_channel_found`.
+- **It makes no Gemini call.** Only the two Jev screens spend money (about $0.042 per million input tokens), and the
+  step stops when the night's Jev cost in `bronze.bronze_llm_call` reaches `--max-usd` (default 1.00).
+- YouTube is reached only through the VPN, with the runner's 10 second caption delay. If `vpn_guard` fails, a child
+  exits 5 or a block is reported, the YouTube steps stop for the night and nothing is retried.
+- Each place gets one row in `bronze.bronze_news_crawl_lead_run` (`done`, `no_channel_found`, `stopped_vpn`,
+  `stopped_blocked`, `stopped_cap` or `failed`). `done`, `no_channel_found` and `failed` keep a place out for 7 days; a
+  `stopped_*` place is tried again the next night.
+
+It is made from `news_item_jurisdiction` (rule `gdelt_place`, above) and counts only stories whose headline names
+the place (`named_in_title`) from the last 30 days.
+
+**Which headlines are about a meeting.** Jev reads each headline once and answers one question: does it report a
+local government body considering, voting on or holding a meeting about something (#1803)? A crime report, a
+lawsuit between private parties, state or federal action and a company announcement are a no.
+
+- Jev is sent the headline and the outlet's name. Never the link, never the article.
+- Before the first run the question was checked against 70 headlines labelled by hand (31 yes, 39 no; 10 more that
+  a careful reader could take either way were left out). Jev agreed on all 70. The labels are in
+  `packages/llm/src/llm/typesafe/gold/news_headline_gold.json`, with title hashes and no headline text; a test
+  recomputes the result.
+- A headline costs about 390 input tokens, so 1,000 headlines cost under 2 cents at $0.042 per million tokens.
+- A story is read once. Rewording the question does not resend anything: applying a new wording to stories
+  already read is `python -m llm.typesafe.screen_news_headlines --apply-new-wording`, which prints the count and
+  the cost and sends nothing without `--yes`.
+- For a story Jev has not read yet, the list falls back to a word list (seed `news_meeting_term`).
+  `screened_stories` says how many of a place's stories Jev has read.
+
+**Grain:** one row per `jurisdiction_id` (primary key, foreign key to `jurisdictions`).
+
+**Columns:** `jurisdiction_name`, `state_code`, `state`, `stories` (headlines naming the place), `meeting_stories`
+(of those, about a local government body acting), `screened_stories` (of those, read by Jev), `topic_query_ids`, `latest_story_title`, `latest_story_url`,
+`latest_story_at`, `youtube_channels` (channels we know for the place), `videos_held`, `newest_video_date`
+(never a future date) and `lead_kind`.
+
+| `lead_kind` | Means | What a person does |
+|---|---|---|
+| `covered` | A video dated in the last 60 days | Nothing; the story may match a meeting we hold |
+| `crawl` | We know a channel or hold older videos, but none dated in the last 60 days | Run the YouTube crawl for that place |
+| `find_channel` | No channel known and no video held | Look for the government's channel and add it by hand to channel discovery |
+
+A place can have videos but no known channel, because some videos landed without a channel id. Such a place is
+`covered` or `crawl` by the date of its newest video, never `find_channel`.
+
+How much the place rule reaches, on the first two days landed (December 3 and 4, 2026): 680 of 1,855 stories are
+tied to at least one place, and 139 name it in the headline. Every county GDELT tagged matched by id. Of 1,459
+city tags, 424 name something that is no city or town in that state (a neighbourhood, a campus, a region), and a
+name that fits two governments in one county is dropped.
+
+To read the list, newest meeting talk first:
+
+```sql
+select jurisdiction_name, state_code, stories, meeting_stories, lead_kind,
+       latest_story_title, latest_story_url
+from gold.news_place_lead
+where lead_kind <> 'covered'
+order by meeting_stories desc, stories desc;
+```
+
 ## Podcast transcripts
 
 **Decision (owner, December 3, 2026):** we transcribe high-value podcast episodes ourselves, where that is legal.
@@ -347,6 +436,16 @@ Each step is its own issue and pull request.
 5. The bill, official, meeting and decision links, with the bill rule moved from `meeting_bill_link` into a shared
    macro.
 6. `GET /api/news` and the "In the news" block on topic and decision pages, then bill and official pages.
+   Served so far (#1834): headlines only, on the topic stories' and the data center story's Overview. `news_story`
+   (gold, served as `public.news_story`; one row per news item and topic, key `news_story_id`) holds a headline only
+   when three gates pass in SQL, so a failing headline never reaches the published table: Jev's screen says a local
+   government body acted; the headline contains a word of its topic, which the card marks; and the name gate (macro
+   `news_gate`) fires no rule. The gate withholds a headline with an incident or person word (seed
+   `news_withhold_terms`), a given name (seed `news_given_names`) that is not an official of the story's state or a
+   public figure, an initial before a space, mostly capitals, a school topic, or a non-http link. It is conservative and does not
+   look for bare surnames, so a surname with no other cue can pass. `GET /api/news?topic=&state=&city=&limit=` runs the
+   same rules again with the place's own officials, plus `NameRedactor`. On the 178 candidates of December 4, 2026, 135
+   rows (119 distinct headlines) are served. The passage, bill, official and decision parts of this design are not served yet.
 7. Later: Media Cloud; lawsuits confirmed in CourtListener; company facts confirmed in SEC EDGAR full-text search
    (its User-Agent needs a contact email, read from `OPEN_NAVIGATOR_CONTACT_EMAIL` in the environment and never
    committed or logged).

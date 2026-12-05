@@ -42,8 +42,23 @@ from shapely.strtree import STRtree
 from shapely.wkt import loads as wkt_loads
 from tqdm import tqdm
 
-POSTGRES_PASSWORD = os.getenv("POSTGRES_PASSWORD", "password")
-DATABASE_URL = f"postgresql://postgres:{POSTGRES_PASSWORD}@localhost:5433/open_navigator"
+def _resolve_db_url() -> str:
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV", "DATABASE_URL"):
+        val = (os.getenv(var) or "").strip()
+        if val:
+            return val
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV, "
+        "or pass --db-url."
+    )
+
+
+DATABASE_URL = (
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("NEON_DATABASE_URL_DEV")
+    or os.getenv("DATABASE_URL")
+    or ""
+)
 
 DDL = """
 CREATE TABLE IF NOT EXISTS bronze.bronze_jurisdictions_county_fips_enriched (
@@ -296,7 +311,7 @@ Examples:
   python enrich_jurisdictions_county_fips.py --types municipalities
   python enrich_jurisdictions_county_fips.py --types school_districts
   python enrich_jurisdictions_county_fips.py --state CA
-  python enrich_jurisdictions_county_fips.py --db-url postgresql://user:pass@host:5433/db
+  python enrich_jurisdictions_county_fips.py --db-url "$OPEN_NAVIGATOR_DATABASE_URL"
         """,
     )
     parser.add_argument(
@@ -320,11 +335,12 @@ Examples:
     parser.add_argument(
         "--db-url",
         type=str,
-        default=DATABASE_URL,
-        help="PostgreSQL connection string",
+        default=None,
+        help="PostgreSQL connection string (default: OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV)",
     )
 
     args = parser.parse_args()
+    db_url = args.db_url or DATABASE_URL or _resolve_db_url()
 
     logger.remove()
     logger.add(
@@ -341,7 +357,7 @@ Examples:
         jurisdiction_types=args.types,
         state=args.state,
         batch_size=args.batch_size,
-        db_url=args.db_url,
+        db_url=db_url,
     )
 
     logger.info("=" * 60)

@@ -27,8 +27,7 @@ Per-state counts: jurisdictions, YouTube catalog, bronze transcripts, on-disk
 
 ```bash
 pip install -r requirements-gemini-api.txt
-# Optional diarization:
-# pip install -r requirements-transcript-diarize.txt
+# Optional diarization: not in the main .venv (see "WhisperX on this machine" below)
 # export HF_TOKEN=...   # Hugging Face — pyannote diarization
 
 export GEMINI_API_KEY=...   # https://aistudio.google.com/apikey
@@ -151,13 +150,12 @@ Single video:
 It reads audio from the Databricks landing volume and writes `crawl/diarized/<run_date>/`. Steps, secrets and cost:
 `web_docs/docs/deployment/colab-gpu-diarize.md` (#297). Each run needs the owner's yes (`AGENTS.md`, "GPU and paid compute").
 
-**WhisperX** (`HF_TOKEN` + `.venv/bin/pip install -r requirements-transcript-diarize.txt`):
+**WhisperX on this machine** (`HF_TOKEN` + `requirements-transcript-diarize.txt`):
 
-If enrich skips with `numpy.core.multiarray failed to import`, WhisperX pulled NumPy 2.x into `.venv`. Pin 1.x:
-
-```bash
-.venv/bin/pip install 'numpy>=1.26.0,<2.0.0'
-```
+Don't install that file into the main `.venv`, and don't pin NumPy 1 there. It pins `numpy<2`, and `pyarrow` 26
+refuses to import beside NumPy 1, so every parquet read in the main venv would fail (#1632; see "NumPy 2" in
+`web_docs/docs/development/python-packaging.md`). Use the Colab path above. A local recipe in a venv of its own is
+not written yet: #1742.
 
 Tuscaloosa meeting Opus is usually already under:
 
