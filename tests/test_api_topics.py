@@ -96,7 +96,7 @@ def test_topic_list_carries_source_and_scoped_meeting_count(get):
              keyword_stats='["data center", "hyperscale"]', transcript_occurrences=0,
              source="curated", meeting_count=81),
     ])
-    r = get(conn, "/api/topics", {"state": "ga"})
+    r = get(conn, "/api/topics", {"state": "ga", "include_inactive": "true"})
     assert r.status_code == 200
     body = r.json()
     assert body[1]["source"] == "curated"
@@ -115,7 +115,7 @@ def test_every_topic_gets_the_scoped_count_not_only_curated_ones(get):
         dict(topic_id=51, name="Education, schools, students", query_id="education",
              keyword_stats="[]", transcript_occurrences=63046, source="civicsearch", meeting_count=193),
     ])
-    body = get(conn, "/api/topics", {"state": "al"}).json()
+    body = get(conn, "/api/topics", {"state": "al", "include_inactive": "true"}).json()
     assert body[0]["source"] == "civicsearch" and body[0]["meeting_count"] == 193
     sql, params = conn.calls[0]
     assert params == (None, "AL", None, None)
@@ -131,7 +131,7 @@ def test_topic_list_city_grain_uses_place_transcript_counts(get):
         dict(topic_id=46, name="Budget & finance", query_id="budget",
              keyword_stats="[]", transcript_occurrences=100, source="civicsearch", meeting_count=101),
     ])
-    body = get(conn, "/api/topics", {"state": "ga", "city": "Atlanta"}).json()
+    body = get(conn, "/api/topics", {"state": "ga", "city": "Atlanta", "include_inactive": "true"}).json()
     assert body[0]["meeting_count"] == 101
     sql, params = conn.calls[0]
     assert params == (None, "GA", "atlanta", "Atlanta")
