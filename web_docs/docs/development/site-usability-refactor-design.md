@@ -345,6 +345,10 @@ motion line, the screen order and the home page.
 - `e2e/story-nav.check.mjs` and `e2e/map-taps.check.mjs` keep passing: landing on `?screen=`, paging, focus, the
   hover card.
 - A check that the Over time screen shows no moving dots until Play is pressed.
+- `e2e/home-cold.check.mjs` ([#1886](https://github.com/getcommunityone/open-navigator/issues/1886)): a fresh,
+  national load of the home page fails on any "could not be loaded" card, and on a "No … activity" card whose lens has
+  cards at `window=all` (the #1877 rule: widen, then say it failed only after one retry).
+  `node e2e/home-cold.check.mjs --base http://localhost:5173`.
 - For a pointer or layout change, the by-hand browser checks in three engines (see "Check in three engines").
 - Each pull request re-walks the page it changed and attaches before and after screenshots.
 
