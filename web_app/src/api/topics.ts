@@ -17,6 +17,56 @@ export interface TopicSummary {
    *  (national, state, or city when both `state` and `city` are passed).
    *  null/undefined = no count available. */
   meeting_count?: number | null
+  /** One topic system (#1851). Absent on older API builds = active. */
+  status?: TopicStatus
+  /** Merged themes: the curated slug they map to. */
+  merged_into?: string | null
+}
+
+export type TopicStatus = 'active' | 'merged' | 'retired'
+
+/** `GET /api/topics/{ref}/status` (#1851). `name` is null for merged and retired themes. */
+export interface TopicDetail {
+  topic_id: number | null
+  name: string | null
+  query_id: string | null
+  source: string | null
+  status: TopicStatus
+  merged_into: string | null
+}
+
+/** A topic's status by id or slug. Unknown topics reject with a 404 (the caller shows its not-found page). */
+export async function fetchTopicStatus(ref: string): Promise<TopicDetail> {
+  const res = await api.get<TopicDetail>(`/topics/${encodeURIComponent(ref)}/status`)
+  return res.data
+}
+
+export interface InactiveTopics {
+  ids: Set<number>
+  slugs: Set<string>
+}
+
+export function inactiveTopics(topics: TopicSummary[]): InactiveTopics {
+  const out: InactiveTopics = { ids: new Set(), slugs: new Set() }
+  for (const t of topics) {
+    if (t.status && t.status !== 'active') {
+      out.ids.add(t.topic_id)
+      if (t.query_id) out.slugs.add(t.query_id)
+    }
+  }
+  return out
+}
+
+/** The merged and retired themes (ids and slugs), for lists that do not come from `/api/topics` (yoy, rankings). */
+export async function fetchInactiveTopics(): Promise<InactiveTopics> {
+  const res = await api.get<TopicSummary[]>('/topics', { params: { include_inactive: true } })
+  return inactiveTopics(res.data)
+}
+
+/** Drop merged and retired themes from any list keyed by topic id or slug. */
+export function dropInactive<T extends { topic_id: number; slug?: string | null }>(rows: T[], inactive: InactiveTopics | undefined): T[] {
+  if (!inactive) return rows
+  return rows.filter((r) => !inactive.ids.has(r.topic_id) && !(r.slug && inactive.slugs.has(r.slug)))
 }
 
 /** Fetch the topic catalog. Pass a 2-letter `state` (and optional `city`) to
