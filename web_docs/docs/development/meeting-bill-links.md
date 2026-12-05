@@ -40,8 +40,13 @@ few hits it could give. Both can come back with their own evidence rule.
   Bare one-letter forms ("H 12") are skipped as too ambiguous in speech.
 - **Kinds:** each reference and each OpenStates identifier becomes (kind, number): H, S, A, HF, SF, LB. "House Bill 12"
   finds "H 12" in Massachusetts and "HF 12" in Minnesota; "House File 12" only finds HF bills.
-- **Session:** the bill in the meeting year's session, else the year before (two-year sessions); a regular session beats
-  a special one. No bill, no row.
+- **Session:** if a four-digit year (1990 through the meeting year) or "last year" / "this year" appears within a few
+  words of the bill reference ([#1598](https://github.com/getcommunityone/open-navigator/issues/1598)) — up to 80
+  characters before the reference in the same clause (ignoring other bill numbers, dollar amounts and fiscal-year
+  mentions) or immediately qualifying it after (e.g. "HB 445 (2025)", "HB 445 of 2025") — match only a session covering
+  that year (annual session of that year, or biennial session whose span includes it) and drop the link if `bills` has
+  no match for that year. Otherwise fall back to the meeting year's session, else the year before (two-year sessions);
+  a regular session beats a special one. No bill, no row.
 - **Evidence:** `match_text` is a verbatim excerpt of that record with the reference in `<mark>`. A row without one is
   dropped. `start_seconds` is the caption cue where it was said, and `url` opens the recording at that moment, the
   decision page or the document.
@@ -95,10 +100,12 @@ Spot check by eye, Alabama, 2026 meetings:
 
 - Montgomery (6 April) on SB 310, "City of Montgomery; municipal occupational tax": right bill.
 - Clay (15 April) on SB 197, statewide food truck health and fire inspections, said in a fire service update: right bill.
-- Auburn (20 May) on HB 445: **wrong session**. The speaker says "in 2025, the Alabama legislature passed House Bill
-  445, which authorized the ABC board" (hemp retail), but the 2026 session also has an HB 445 (an income tax bill), so the
-  session-year rule picks it. The excerpt on the page shows the speaker's words, so a reader can tell; the fix (read a
-  year said next to the number) is [#1598](https://github.com/getcommunityone/open-navigator/issues/1598).
+- Auburn (20 May) on HB 445: fixed by [#1598](https://github.com/getcommunityone/open-navigator/issues/1598). The
+  speaker says "in 2025, the Alabama legislature passed House Bill 445, which authorized the ABC board" (hemp retail).
+  The cited-year rule picks the 2025 regular session's HB 445 (`29a76a8811b4db7ab...`, cannabinoids/hemp) instead of the
+  2026 session's HB 445 (income tax). Across the 14,248 links in the local warehouse on 5 Dec 2026, 1,049 carried a
+  cited year: 536 stayed on the same bill, 301 switched to the cited session's bill, and 212 were dropped because that
+  session's bill was absent from `bills`.
 
 **Neon:** `meeting_bill_link` (~14 MB) is on the Neon allow-list (`CIVIC_SERVING`), so the meeting and decision pages
 show the bills in production. The raw `bills` table is not mirrored (`NON_SERVING`, ~0.6 GB), so the bill page itself
@@ -106,8 +113,9 @@ does not open on Neon yet ([#1599](https://github.com/getcommunityone/open-navig
 
 ## Known limits
 
-- The session-year rule can pick the wrong session when a speaker names an old bill ("the 2017 SB4"). The excerpt shows
-  the words, so a reader can tell.
+- When a speaker discusses an older bill **without** naming a year within a few words of the bill number (for example
+  naming the year in an earlier sentence), the meeting-year fallback can still pick the current session's bill. The
+  excerpt shows the speaker's words, so a reader can tell.
+- `analysis` links (`event_policy_bill`) carry only the bill number and title without transcript context, so they rely
+  on the meeting-year rule.
 - The build reads every transcript that mentions a bill form; it took about 17 minutes on the local warehouse.
-- The Auburn example shows the session-year limit: a 2026 meeting saying "in 2025 … passed House Bill 445" is
-  matched to the 2026 session's HB 445 when that session has one.
