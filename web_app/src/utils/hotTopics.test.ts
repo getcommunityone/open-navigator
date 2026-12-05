@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
-import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, sortHotPills, topicHeated, topicRise } from './hotTopics'
+import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, storyRow, sortHotPills, topicHeated, topicRise } from './hotTopics'
 
 const topic = (o: Partial<YoyTopic> & { slug: string }): YoyTopic => ({
   topic_id: 1, name: o.slug, source: 'civicsearch', has_story: false, year_a: '2025', year_b: '2026',
@@ -132,5 +132,16 @@ describe('allTopicPills', () => {
   })
   it('is just the live stories with no yoy data', () => {
     expect(allTopicPills(live, undefined).map((x) => x.id)).toEqual(['data-centers', 'guns'])
+  })
+})
+
+// The header's row links to stories only, and education waits for a section of its own (owner, 2026-12-04).
+describe('storyRow', () => {
+  it('keeps topics with a story and leaves out education', () => {
+    const row = [
+      { id: 'data-centers', live: true }, { id: 'property-ownership', live: false },
+      { id: 'education-schools-students', live: true }, { id: 'traffic-safety', live: true },
+    ]
+    expect(storyRow(row).map((p) => p.id)).toEqual(['data-centers', 'traffic-safety'])
   })
 })

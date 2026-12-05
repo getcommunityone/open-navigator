@@ -12,7 +12,8 @@ import { DATA_EXPLORER_MAP_BASE } from '../utils/dataExplorerPaths'
 import { DOCS_INTRO } from '../utils/docsLinks'
 import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
-import { allTopicPills, pinFirst, rankByMeetings } from '../utils/hotTopics'
+import { allTopicPills, pinFirst, rankByMeetings, storyRow } from '../utils/hotTopics'
+import { useTopicStories } from '../hooks/useTopicStories'
 import { activeNavKey, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
@@ -189,9 +190,13 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   )
   // The row's topics and order are national and fixed (#1800, owner 2026-12-04): they do not change when the reader picks
   // a place, so the row does not reshuffle on a drill-down.
-  const { yoy: nationalYoy } = useHotTopics(homeTopics?.live ?? LIVE_STORIES, null, null)
+  // Every topic with a story (the data center story and the curated topic stories), not only the catalog's handful.
+  const topicStories = useTopicStories()
+  const storyList = homeTopics?.live ?? (topicStories.live.length ? topicStories.live : LIVE_STORIES)
+  const { yoy: nationalYoy } = useHotTopics(storyList, null, null)
   // Every topic, not only the rising or heated ones (#1800): the row ranks them all by national meetings.
-  const trendPills = useMemo(() => allTopicPills(homeTopics?.live ?? LIVE_STORIES, nationalYoy), [homeTopics?.live, nationalYoy])
+  // Stories only, so every chip opens a story; education is left for a section of its own.
+  const trendPills = useMemo(() => storyRow(allTopicPills(storyList, nationalYoy)), [storyList, nationalYoy])
   const storyRoute = useMatch('/stories/:storyId')
   const currentTopic = homeTopics ? askedStory(searchParams) || DEFAULT_STORY : storyRoute?.params.storyId
   const rowPills = useMemo(() => {
