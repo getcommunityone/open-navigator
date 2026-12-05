@@ -20,7 +20,10 @@
 
     VOTES: event_decision.vote_tally is JSONB {"yes": n, "no": n}; either value may be a
     number, a numeric string or null. A decision has a recorded tally only when BOTH parse
-    as whole numbers. decisions_with_tally counts those among the meeting's data center
+    as whole numbers. dc_decisions reads only the recording's preferred analysis
+    (int_preferred_event_analysis, the same rule as data_center_decision, #1299) so
+    superseded analyses in append-only event_decision never drift the vote tiles from the
+    drill-down list. decisions_with_tally counts those among the meeting's data center
     decisions; votes_for / votes_against sum them and are NULL (not 0) when there is none.
     Votes on uncontested (consent) items are not in event_decision and are not counted.
     Design: web_docs/docs/development/data-center-who-spoke-up.md
@@ -29,7 +32,11 @@
 {%- set dc_regex = data_center_regex() %}
 {%- set whole_number = "'^[0-9]+(\\.0+)?$'" %}
 
-with meetings as (
+with preferred as (
+    select analysis_id from {{ ref('int_preferred_event_analysis') }}
+),
+
+meetings as (
     select event_meeting_id, video_id, meeting_date, event_date, jurisdiction_name, state_code, state
     from (
         select
@@ -60,6 +67,7 @@ dc_decisions as (
         from {{ ref('event_decision') }}
         order by event_decision_id, extracted_at desc
     ) as d
+    inner join preferred as pa on pa.analysis_id = d.analysis_id
     where coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '') ~* '{{ dc_regex }}'
 ),
 
