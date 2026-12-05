@@ -134,3 +134,11 @@ after #661; do not assume “90% pass.”
 - `packages/llm/src/llm/typesafe/screen_transcripts.py`
 - `packages/llm/src/llm/gemini/batch_backlog.py`
 - `packages/llm/src/llm/usage/prices.yaml` (`jev-`, `gemini-2.5-flash-lite`)
+
+## Screening a chosen set (#1950)
+
+`python -m llm.typesafe.screen_transcripts --video-ids-file PATH` screens only the YouTube ids in `PATH`, one per
+line; blank lines and `#` comments are ignored. Use it to give a place light data without paying for its whole
+history. On 2026-12-05 the 5 newest transcribed meetings of each Alabama place (485 meetings) cost about $0.15,
+against $2.44 for all 7,288 Alabama transcripts. Videos already screened with the current `QUESTION_VERSION` are
+still skipped, and `--dry-run` prints the token and cost estimate.
