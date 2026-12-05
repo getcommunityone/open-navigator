@@ -94,6 +94,11 @@
 .home-topic-last {
   white-space: nowrap;
 }
+/* An inline-block, so the topic's dotted underline doesn't run under the period. */
+.home-topic-tail {
+  display: inline-block;
+  text-decoration: none;
+}
 .home-topic-blank .stance-blank-caret {
   font-size: 0.45em;
   margin-left: 0.2em;
