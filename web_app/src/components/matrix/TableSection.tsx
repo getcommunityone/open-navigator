@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react'
+import { useCallback, useMemo, useRef } from 'react'
 import { censusMetricRankDirection } from '../../utils/censusDataDictionary'
 import { CENSUS_REGION_LABEL } from '../../utils/censusRegions'
 import { rowDelayMs } from '../../utils/folioMotion'
@@ -7,7 +7,7 @@ import { useFlip } from '../../hooks/useFlip'
 import { tableStory } from '../../utils/matrixStory'
 import ActionBlock from './ActionBlock'
 import { metricOf, sortByKey } from './data'
-import { useSection } from './hooks'
+import { useDebouncedQueryParam, useSection } from './hooks'
 import { Empty, InlineBar, SortTh } from './parts'
 import SectionShell from './SectionShell'
 import type { MatrixCtx, Row } from './types'
@@ -67,7 +67,9 @@ function Sparkline({ ctx, row, vIdx }: { ctx: MatrixCtx; row: TRow; vIdx: number
 
 /** All geographies in scope with all metrics: search (`?q=`), sortable columns, bars, change and trend, and a CSV of the rows as filtered and sorted. */
 export default function TableSection({ ctx }: { ctx: MatrixCtx }) {
-  const q = ctx.sp.get('q') ?? ''
+  const urlQ = ctx.sp.get('q') ?? ''
+  const commitQ = useCallback((next: string) => ctx.setQP('q', next), [ctx.setQP])
+  const { value: q, onChange: setQ, flush: flushQ } = useDebouncedQueryParam(urlQ, commitQ)
   const { vintage, vintages, metricSlug: slug } = ctx
   const base = vintages[0] ?? ''
   const hasPair = !!base && base !== vintage
@@ -208,7 +210,14 @@ export default function TableSection({ ctx }: { ctx: MatrixCtx }) {
       <div className="folio-controls">
         <label className="folio-field">
           Search
-          <input type="search" className="folio-select" value={q} placeholder="Name, code or region" onChange={(e) => ctx.setQP('q', e.target.value)} />
+          <input
+            type="search"
+            className="folio-select"
+            value={q}
+            placeholder="Name, code or region"
+            onChange={(e) => setQ(e.target.value)}
+            onBlur={flushQ}
+          />
         </label>
         <button type="button" className="folio-btn" onClick={download} disabled={!rows.length}>
           Download CSV
