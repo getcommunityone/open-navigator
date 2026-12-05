@@ -31,7 +31,7 @@ import {
 } from '../utils/storyScreenOmit'
 import type { TopicStoryDef } from '../utils/topicStories'
 import type { StoryScope } from '../utils/dataStory'
-import { composeShareCopy, sharePlaceLabel } from '../utils/storyShareCopy'
+import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
 import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { useIdleNudge } from '../hooks/useIdleNudge'
@@ -463,14 +463,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
   const lead = overviewLead(subhead, def.lede)
   const basis = caption.basis
-  // What Share sends and the tab says (#1938): the title sentence as plain text plus the site, and the real basis line.
-  const shareCopy = composeShareCopy({
-    headline: titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join(''),
-    topic: topicWord,
-    placeLabel: sharePlaceLabel(stateName),
-    facts: [noMeetings ? null : basis],
-  })
-  useExactDocumentTitle(shareCopy.title)
   // Close and the last screen's Done go home, keeping the scope (owner 2026-11-27: readers pick the next story there).
   const homeHref = storyCloseHref(def.slug, scopeQ)
   const labels = screens.map((s) => s.eyebrow)
@@ -895,6 +887,19 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       }
     }
   }
+
+  // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the title sentence as
+  // plain text and the real basis line (the Overview always speaks with the title).
+  const activeId = screens[active]?.id
+  const cur = activeId ? screen(activeId) : null
+  const shareCopy = composeShareCopy({
+    ...screenShareParts({ overview: !activeId || activeId === 'overview', heading: cur?.headline, context: cur?.context }),
+    headline: titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join(''),
+    topic: topicWord,
+    placeLabel: sharePlaceLabel(stateName),
+    facts: [noMeetings ? null : basis],
+  })
+  useExactDocumentTitle(shareCopy.title)
 
   return (
     <div
