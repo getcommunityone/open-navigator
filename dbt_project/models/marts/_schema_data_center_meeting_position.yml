@@ -20,8 +20,9 @@ models:
       meeting is never counted. Known misses: a comment that never says the words and is
       not linked to such a decision; comments on uncontested items; meetings not analysed.
       A speaker of unknown stance is in none of the four counts. votes_for / votes_against
-      sum event_decision.vote_tally (yes / no) over the meeting's data center decisions that
-      recorded both; they are null, not 0, when decisions_with_tally is 0.
+      sum event_decision.vote_tally (yes / no) over the preferred analysis's
+      (int_preferred_event_analysis) data center decisions that recorded both (#1299);
+      they are null, not 0, when decisions_with_tally is 0.
     config:
       materialized: table
       on_schema_change: fail
@@ -246,3 +247,54 @@ models:
       - name: state
         description: "Full state name of the meeting."
         data_type: text
+
+unit_tests:
+  # #1299: dc_decisions reads only the recording's preferred analysis (int_preferred_event_analysis),
+  # matching data_center_decision so superseded analyses in append-only event_decision cannot drift
+  # vote tiles away from /api/data-centers/vote-decisions.
+  - name: dc_meeting_position_excludes_superseded_analysis_votes
+    model: data_center_meeting_position
+    given:
+      - input: ref('int_preferred_event_analysis')
+        format: sql
+        rows: |
+          select 101::integer as analysis_id
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 101::integer as event_meeting_id, 'vid1'::text as video_id,
+                 '2026-06-01'::text as meeting_date, '2026-06-01'::text as event_date,
+                 'Test City'::text as jurisdiction_name, 'AL'::text as state_code,
+                 'Alabama'::text as state, '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 102::integer, 'vid1'::text,
+                 '2026-06-01'::text, '2026-06-01'::text,
+                 'Test City'::text, 'AL'::text,
+                 'Alabama'::text, '2026-06-02 00:00:00'::timestamp
+      - input: ref('data_center_meeting_mention')
+        format: sql
+        rows: |
+          select 'vid1'::text as video_id, '2026-06-01'::date as meeting_date
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select 'd-pref'::text as event_decision_id, 101::integer as analysis_id,
+                 'Approve data center rezoning'::text as headline,
+                 'Rezone parcel for data center'::text as decision_statement,
+                 '{"yes": 5, "no": 2}'::jsonb as vote_tally,
+                 '2026-06-02 00:00:00'::timestamp as extracted_at
+          union all
+          select 'd-sup'::text, 102::integer,
+                 'Approve data center rezoning'::text,
+                 'Rezone parcel for data center'::text,
+                 '{"yes": 7, "no": 0}'::jsonb,
+                 '2026-06-02 00:00:00'::timestamp
+      - input: ref('int_data_center__public_comment')
+        format: sql
+        rows: |
+          select null::integer as event_meeting_id, null::text as stance_bucket,
+                 null::boolean as is_counted where false
+    expect:
+      rows:
+        - {event_meeting_id: 101, decisions_with_tally: 1, votes_for: 5, votes_against: 2}
+        - {event_meeting_id: 102, decisions_with_tally: 0, votes_for: null, votes_against: null}

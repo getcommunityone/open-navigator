@@ -79,7 +79,7 @@ Rules that were considered and left out:
 `event_decision.vote_tally` is JSONB with two keys, `yes` and `no`. Either value may be a number, a numeric string or null.
 The analysis prompt sets both to null when a decision was made by consensus or without a recorded vote.
 
-- A decision is a **data center decision** when its `headline` or `decision_statement` says a data center word (the same test as above, on the latest extraction of the decision).
+- A decision is a **data center decision** when its `headline` or `decision_statement` says a data center word (the same test as above, on the latest extraction of the recording's preferred analysis in `int_preferred_event_analysis`, matching `data_center_decision`, [#1299](https://github.com/getcommunityone/open-navigator/issues/1299)).
 - A decision has a **recorded tally** only when both `yes` and `no` are whole numbers. A tally with a yes count and no "no" count is not used, because writing 0 for the missing side would invent a number.
 - `decisions_with_tally` counts those decisions. `votes_for` and `votes_against` are the sums of `yes` and `no` over them, and are null when there are none.
 
