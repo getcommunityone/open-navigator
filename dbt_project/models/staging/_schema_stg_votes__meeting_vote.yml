@@ -1,0 +1,40 @@
+version: 2
+
+models:
+  - name: stg_votes__meeting_vote
+    description: >
+      One vote spoken in a meeting transcript (#1999), typed, found without AI by llm.votes.extract_votes. One row per
+      (video_id, vote_no), from each video's latest extractor run. Empty until the extractor has run.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, vote_no]
+    columns:
+      - name: video_id
+        description: "Meeting video."
+      - name: vote_no
+        description: "Position of the vote in the transcript, from 1."
+      - name: start_seconds
+        description: "Seconds into the video, from timed captions; null when untimed."
+      - name: motion_text
+        description: "Verbatim nearest preceding motion (at most 600 characters); null when none."
+      - name: result
+        description: "carried, failed or not_stated. Never guessed."
+        tests:
+          - accepted_values:
+              values: ['carried', 'failed', 'not_stated']
+      - name: ayes
+        description: "Ayes, when a tally is spoken."
+      - name: nays
+        description: "Nays, when a tally is spoken."
+      - name: abstentions
+        description: "Abstentions, when spoken."
+      - name: unanimous
+        description: "True only when 'unanimous' is said."
+      - name: call_text
+        description: "Verbatim call and result words (at most 400 characters)."
+      - name: passage
+        description: "Verbatim window around the vote (at most 1,500 characters)."
+      - name: extractor_version
+        description: "Extractor version that wrote the row."
+      - name: extracted_at
+        description: "When the row was written."
