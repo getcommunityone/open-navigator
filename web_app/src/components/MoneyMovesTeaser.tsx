@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import FollowTheMoney from './FollowTheMoney'
+import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 
 // Money Moves — compact home-page teaser. Shows a single honest one-line
 // summary (real headline figure from GET /api/money-flow) and drills down into
@@ -46,7 +47,7 @@ export default function MoneyMovesTeaser({
   const w = win && win !== 'auto' && win !== 'all' ? win : undefined
 
   // Same queryKey shape as FollowTheMoney → shared cache, no extra request.
-  const { data, isLoading } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['money-flow', national, scopedState, scopedCity, scopedCounty, undefined, w],
     queryFn: () =>
       api
@@ -55,13 +56,42 @@ export default function MoneyMovesTeaser({
         })
         .then((r) => r.data as MoneyFlowResp),
     staleTime: 5 * 60 * 1000,
+    ...HOME_CARD_QUERY,
   })
 
   // Lead with the lens FollowTheMoney opens on: the resident's own tax dollars
   // (Government budget) when a location is known, else Public spending.
   const leadKey = stateCode && !national ? 'government' : 'spending'
   const lens = data?.lenses[leadKey]
-  const hasData = !!lens && !lens.placeholder
+  const baseHasData = !!lens && !lens.placeholder
+
+  // A picked window with nothing in it widens on its own (#1877); the default (all time) has nowhere wider to go.
+  const widen = useQuery({
+    queryKey: ['money-flow-widened', national, scopedState, scopedCity, scopedCounty, w],
+    enabled: !!w && !!data && !baseHasData,
+    queryFn: () =>
+      fetchWidening<MoneyFlowResp>(
+        w as string,
+        (window) =>
+          api
+            .get('/money-flow', { params: { state: scopedState, city: scopedCity, county: scopedCounty, window } })
+            .then((r) => r.data as MoneyFlowResp),
+        (d) => !d.lenses[leadKey] || d.lenses[leadKey].placeholder,
+      ),
+    staleTime: 5 * 60 * 1000,
+    ...HOME_CARD_QUERY,
+  })
+  const shown = baseHasData ? data : widen.data?.data
+  const lead = shown?.lenses[leadKey]
+  const hasData = !!lead && !lead.placeholder
+  const note = baseHasData ? null : widenedNote(w ?? '', widen.data?.window, !!widen.data?.widened)
+  const state = cardState({
+    isPending: isPending || (!!w && !!data && !baseHasData && widen.isPending),
+    isError: isError,
+    hasData: !!data,
+    empty: !hasData,
+  })
+  const isLoading = state === 'loading'
 
   // Close on Escape while the drill-down is open.
   useEffect(() => {
@@ -96,12 +126,20 @@ export default function MoneyMovesTeaser({
           ) : hasData ? (
             <>
               {' · '}
-              <b style={{ color: '#0f2b2b' }}>{lens!.head_amount}</b> {lens!.head_label}
-              <span style={{ color: '#78716c' }}> · {lens!.count_label}</span>
+              <b style={{ color: '#0f2b2b' }}>{lead!.head_amount}</b> {lead!.head_label}
+              <span style={{ color: '#78716c' }}> · {lead!.count_label}</span>
               <span style={{ color: '#78716c' }}> · 📍 {placeLabel}</span>
+              {note && <span style={{ color: '#78716c' }}> · {note}</span>}
             </>
+          ) : state === 'error' ? (
+            <span style={{ color: '#78716c' }}>
+              {' · '}Money flows could not be loaded right now.{' '}
+              <button type="button" onClick={() => void refetch()} style={{ fontWeight: 600, color: '#047857', textDecoration: 'underline', background: 'none', border: 0, cursor: 'pointer', font: 'inherit' }}>
+                Try again
+              </button>
+            </span>
           ) : (
-            <span style={{ color: '#78716c' }}> · No money flows traced for {placeLabel} yet</span>
+            <span style={{ color: '#78716c' }}> · No money flows traced for {placeLabel} in any time window yet</span>
           )}
         </div>
         {hasData && (

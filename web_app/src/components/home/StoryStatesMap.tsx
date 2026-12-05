@@ -155,6 +155,8 @@ export const stateMapTopologyQuery = {
   queryKey: ['us-atlas-states-albers'],
   queryFn: () => fetchTopo(STATES_ALBERS_TOPO),
   staleTime: 1000 * 60 * 60,
+  retry: 1,
+  retryDelay: 1500,
 }
 
 export type StanceUnit = 'speakers' | 'meetings'

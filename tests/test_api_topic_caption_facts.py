@@ -460,3 +460,11 @@ def test_wider_votes_null_for_topics_without_recorded_votes(get):
          "disagreement_states": 0}]})
     d = get(conn, "short-term-rentals", {"state": "FL"}).json()
     assert d["wider"] and all(w["votes"] is None for w in d["wider"])
+
+
+def test_the_nation_counts_only_meetings_in_a_state() -> None:
+    """#1772: a meeting with no state (a Canadian council, a CBC newscast) is on no state's map, so the nation's
+    counts leave it out too and equal the states' sum."""
+    for topic_id in (tcf.DATA_CENTERS_TOPIC_ID, 100005):
+        sql, _ = tcf.build_lean_sql(topic_id, None, None)
+        assert "l.state_code IS NOT NULL" in sql

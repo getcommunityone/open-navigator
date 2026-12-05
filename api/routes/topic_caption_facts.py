@@ -371,7 +371,8 @@ def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None)
     (#1126, one row per meeting x topic). Both carry ``public_lean`` and ``public_lean_p``, which the for and silent
     counts read (#1200)."""
     params: list[Any] = []
-    where: list[str] = []
+    # #1772: only meetings in a state, as on the maps, so the nation's counts are the states' sum.
+    where: list[str] = ["l.state_code IS NOT NULL"]
     if topic_id == DATA_CENTERS_TOPIC_ID:
         table = "data_center_meeting_lean"
     else:
