@@ -5,7 +5,7 @@ title: "feat(data): promote 27 CivicSearch decision themes to curated topics 100
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 9cc1b1486185f6de1b69c8e7a457011b6ba21a4b
+head_sha: 0809f6fea194cadfdd4c4c990fe87f43ae32045d
 verdict: approve
 ---
 
@@ -22,10 +22,11 @@ Automated review (#648) for PR #1852 on `feat/1850-promote-themes`. Heuristic ru
 - `dbt_project/seeds/curated_topics.csv`
 - `dbt_project/seeds/schema.yml`
 - `packages/llm/src/llm/typesafe/propositions.py`
+- `pull_requests/pr-1852-review.md`
 
 ## CI Status
 
-See the PR checks on `9cc1b1486185`.
+See the PR checks on `0809f6fea194`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
