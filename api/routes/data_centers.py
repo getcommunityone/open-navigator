@@ -2403,10 +2403,11 @@ LEAN_TOTALS_SQL = (
     f"{OFFICIAL_ACTION_COUNTS_SQL}, "
     "count(*) FILTER (WHERE coalesce((to_jsonb(l) ->> 'excluded_no_item')::boolean, false))::int "
     "AS excluded_no_item_meetings "
-    "FROM data_center_meeting_lean l"
+    "FROM data_center_meeting_lean l WHERE l.state_code IS NOT NULL"
 )
 """National totals of Jev's readings for the home hero (#1122): no scope parameters. The mart only holds screens
-under the current Jev question version."""
+under the current Jev question version. Only meetings in a state (#1772), like ``LEAN_BY_STATE_SQL``, so the nation's
+counts are the states' sum."""
 
 
 def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]:
@@ -2421,7 +2422,7 @@ def build_scope_lean_totals_query(scope: JobClaimScope) -> tuple[str, list[Any]]
         where.append(place_match("l.jurisdiction_name", scope.city, params))
     if not where:
         return LEAN_TOTALS_SQL, []
-    return f"{LEAN_TOTALS_SQL} WHERE {' AND '.join(where)}", params
+    return f"{LEAN_TOTALS_SQL} AND {' AND '.join(where)}", params
 
 
 async def _fetch_lean_totals(conn: Any, sql: str = LEAN_TOTALS_SQL, params: list[Any] | None = None) -> LeanTotals | None:

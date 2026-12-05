@@ -365,3 +365,17 @@ def test_lean_by_state_and_totals_drop_no_item_meetings_and_count_officials_acti
     assert "AS excluded_no_item_meetings" in LEAN_TOTALS_SQL
     assert LEAN_TOTALS_SQL.count("NOT coalesce((to_jsonb(l) ->> 'excluded_no_item')::boolean, false)") == 3
     assert "l.excluded_no_item" not in LEAN_BY_STATE_SQL + LEAN_TOTALS_SQL
+
+
+def test_lean_totals_count_only_meetings_in_a_state() -> None:
+    """#1772: the nation's lean totals leave out a meeting with no state, like the states' rows, so they agree."""
+    from api.routes.data_centers import (
+        LEAN_TOTALS_SQL,
+        JobClaimScope,
+        build_scope_lean_totals_query,
+    )
+
+    assert LEAN_TOTALS_SQL.rstrip().endswith("WHERE l.state_code IS NOT NULL")
+    sql, params = build_scope_lean_totals_query(JobClaimScope(level="state", state_code="GA"))
+    assert "l.state_code IS NOT NULL AND l.state_code = $1" in sql and params == ["GA"]
+    assert sql.count("FROM data_center_meeting_lean l WHERE") == 1
