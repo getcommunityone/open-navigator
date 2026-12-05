@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchRecordedCoverage } from '../../api/sitesTimeline'
 import { useTopicOrganizations } from '../../hooks/useTopicOrganizations'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
-import { governmentsHref, governmentsLine, nextStepsPlan, noMeetingsLine, OPEN_FIND_TOWN_EVENT, type NextStepsLoad } from '../../utils/nextSteps'
+import { allGovernmentsLabel, governmentsHref, governmentsLine, governmentsList, PHONE_GOVERNMENTS, nextStepsPlan, noMeetingsLine, OPEN_FIND_TOWN_EVENT, type NextStepsLoad } from '../../utils/nextSteps'
 import { noNonprofits, placeOf } from '../../utils/topicOrganizations'
 import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topicUpcoming'
 import './storyCharts.css'
@@ -54,6 +54,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
     return `${basePath}?${p.toString()}`
   }
   const govLine = governmentsLine(plan.governments, coverageQ.data, scopeLabel)
+  const govs = governmentsList(coverageQ.data)
   const meetings = upcomingQ.data?.items.slice(0, FIRST_MEETINGS) ?? []
   const orgs = nonprofitsQ.data?.items.slice(0, FIRST_NONPROFITS) ?? []
 
@@ -88,12 +89,26 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
       {govLine && (
         <p className="sc-note">
           {govLine}
-          {plan.governments === 'count' && (
-            <>
-              {' '}
-              <Link to={governmentsHref(stateCode, cityScope)}>Find the governments we record →</Link>
-            </>
-          )}
+        </p>
+      )}
+      {plan.governments === 'count' && govs.length > 0 && (
+        <ul className="np-list" data-testid="next-steps-governments">
+          {govs.map((g, i) => (
+            <li key={g.id} className="np-item" data-fit-extra={i >= PHONE_GOVERNMENTS ? '' : undefined}>
+              <p className="np-name">
+                <Link to={g.href}>{g.name}</Link>
+              </p>
+              <p className="up-meta">
+                {g.meetings.toLocaleString('en-US')} {g.meetings === 1 ? 'meeting' : 'meetings'}
+                {g.last ? ` · latest ${g.last}` : ''}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {plan.governments === 'count' && (
+        <p className="sc-note">
+          <Link to={governmentsHref(stateCode, cityScope)}>{allGovernmentsLabel(coverageQ.data)}</Link>
         </p>
       )}
       {plan.governments === 'unavailable' && <p className="sc-note">How many governments we record here could not be loaded right now.</p>}

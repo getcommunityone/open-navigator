@@ -10,6 +10,7 @@ type Schemas = components['schemas']
 export type SitesTimelineResponse = Schemas['SitesTimelineResponse']
 export type TimelineSite = Schemas['TimelineSite']
 export type TimelineYear = Schemas['TimelineYear']
+export type RecordedGovernment = Schemas['RecordedGovernment']
 export type RecordedCoverageResponse = Schemas['RecordedCoverageResponse']
 
 /** Sites narrow by state only (the source places sites by state), so a city is never sent. */

@@ -75,3 +75,21 @@ export function governmentsHref(stateCode?: string | null, city?: string | null)
 
 /** The window event the site header listens to, to open its "Find your town" picker. */
 export const OPEN_FIND_TOWN_EVENT = 'open-navigator:find-town'
+
+/** A government's meetings page (the route MeetingDocuments serves). */
+export function governmentMeetingsHref(jurisdictionId: string): string {
+  return `/jurisdiction/${encodeURIComponent(jurisdictionId)}/meetings`
+}
+
+/** Governments shown on a phone before the rest wait behind "More on this screen". */
+export const PHONE_GOVERNMENTS = 3
+
+/** The listed governments (#1916), most meetings first as the API gives them: a real list or nothing, never a stand-in. */
+export function governmentsList(cov: RecordedCoverageResponse | null | undefined): { id: string; name: string; meetings: number; last: string | null; href: string }[] {
+  return (cov?.governments_top ?? []).map((g) => ({ id: g.jurisdiction_id, name: g.name, meetings: g.meetings, last: g.last_meeting_year ?? null, href: governmentMeetingsHref(g.jurisdiction_id) }))
+}
+
+/** "All 97 governments →" when the list is shorter than the count; the plain search link text otherwise. */
+export function allGovernmentsLabel(cov: RecordedCoverageResponse | null | undefined): string {
+  return cov?.governments != null ? `All ${fmt(cov.governments)} ${cov.governments === 1 ? 'government' : 'governments'} →` : 'Find the governments we record →'
+}

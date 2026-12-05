@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { governmentsHref, governmentsLine, nextStepsPlan, noMeetingsLine } from './nextSteps'
+import { allGovernmentsLabel, governmentMeetingsHref, governmentsHref, governmentsList, governmentsLine, nextStepsPlan, noMeetingsLine } from './nextSteps'
 import { DATA_CENTER_STORY } from './dataStory'
 import { TOPIC_STORY_SCREENS, planTopicScreens } from './topicStoryScreens'
 import { dataCenterStoryPlan } from './storyScreenOmit'
@@ -65,5 +65,24 @@ describe('the next-steps screen is in both story lists and never dropped (#1692)
     expect(ids.indexOf('next-steps')).toBe(ids.indexOf('recap') - 1)
     const all = Object.fromEntries(ids.map((id) => [id, 'empty' as const]))
     expect(planTopicScreens(all).screens.map((s) => s.id)).toContain('next-steps')
+  })
+})
+
+describe('governments list (#1916)', () => {
+  const data = { available: true, governments: 97, meetings: 4909, states: 1, scope: {}, governments_top: [{ jurisdiction_id: 'j 1', name: 'Austin', meetings: 40, last_meeting_year: '2026' }, { jurisdiction_id: 'j2', name: 'Waco', meetings: 1, last_meeting_year: null }] } as never
+  it('links each government to its meetings page and keeps the API order', () => {
+    const l = governmentsList(data)
+    expect(l.map((g) => g.name)).toEqual(['Austin', 'Waco'])
+    expect(l[0].href).toBe('/jurisdiction/j%201/meetings')
+    expect(governmentMeetingsHref('j2')).toBe('/jurisdiction/j2/meetings')
+    expect(l[1].last).toBeNull()
+  })
+  it('invents nothing when the list is missing', () => {
+    expect(governmentsList(null)).toEqual([])
+    expect(governmentsList({ available: true, governments: 3 } as never)).toEqual([])
+  })
+  it('labels the all-governments link with the real count', () => {
+    expect(allGovernmentsLabel(data)).toBe('All 97 governments →')
+    expect(allGovernmentsLabel(null)).toBe('Find the governments we record →')
   })
 })

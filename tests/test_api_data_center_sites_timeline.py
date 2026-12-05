@@ -151,6 +151,7 @@ def test_coverage_counts_and_scope(monkeypatch):
         "scope": {"level": "state", "state_code": "FL", "state": "Florida", "city": None, "jurisdiction_id": None,
                         "jurisdiction_type": None},
         "available": True, "governments": 29, "meetings": 1035, "states": 1, "includes_dc": False,
+        "governments_top": [],
     }
     conn = _Conn(row={"governments": 2, "meetings": 300, "states": 1, "includes_dc": False})
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "AL", "city": "Tuscaloosa"})
@@ -165,9 +166,28 @@ def test_coverage_counts_and_scope(monkeypatch):
     assert "bool_or(state_code = 'DC')" in conn.calls[0][0]
 
 
+def test_coverage_governments_top(monkeypatch):
+    """#1916: the governments behind the count, top 10 by meetings, from recorded_meeting_year."""
+    tops = [{"jurisdiction_id": "j1", "name": "Austin", "meetings": 40, "last_meeting_year": "2026"},
+            {"jurisdiction_id": "j2", "name": "Waco", "meetings": 9, "last_meeting_year": None}]
+    conn = _Conn(sites=tops, row={"governments": 97, "meetings": 4909, "states": 1, "includes_dc": False})
+    r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "TX"})
+    body = r.json()
+    assert body["governments"] == 97  # the count is unchanged
+    assert body["governments_top"] == tops
+    sql, params = conn.calls[1]
+    assert "GROUP BY jurisdiction_id" in sql and "ORDER BY meetings DESC" in sql and "LIMIT 10" in sql
+    assert params == ("TX",)
+    # city scope narrows the list like the counts
+    conn = _Conn(row={"governments": 0, "meetings": 0, "states": 0, "includes_dc": False})
+    r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", conn, {"state": "AL", "city": "Tuscaloosa"})
+    assert conn.calls[1][1] == ("AL", "%Tuscaloosa%") and r.json()["governments_top"] == []
+
+
 def test_coverage_missing_table_is_null_not_zero(monkeypatch):
     r = _call(monkeypatch, cov, "/api/coverage/recorded-meetings", _Conn(error=asyncpg.exceptions.UndefinedTableError("x")))
     assert r.json()["available"] is False and r.json()["governments"] is None and r.json()["meetings"] is None
+    assert r.json()["governments_top"] is None
 
 
 
