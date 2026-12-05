@@ -741,7 +741,6 @@ becomes the saved location and the home level follows it (City or State), so the
 highlight and the Browse topics captions move together; **The United States** sets the home level to National and keeps
 the saved place (as the level menu's National does), so the header still names your place. On a phone the control stays
 inline; its tap target is at least 44px tall, drawn outside the text so the title's line height does not change.
-Inside a heading the control is a `<span>`, not a `<div>`, so the heading holds only phrasing content, and its button's name is the place it shows: a screen reader reads the title as the sentence ("What did Alabama say?"), not "Place, Alabama …". The button still announces that it opens a dialog (`aria-haspopup="dialog"`) and carries a hidden hint, "Choose a place", through `aria-describedby` ([#1216](https://github.com/getcommunityone/open-navigator/issues/1216)). The **Your place** button variant keeps its `<div>`.
 The map is capped at 60% of the screen height so it never pushes the card below the fold. At 1366×768 the buttons and
 the scope line are in view for the national and a city scope, and on a phone the buttons stack full width.
 
