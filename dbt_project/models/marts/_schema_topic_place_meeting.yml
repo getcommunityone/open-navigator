@@ -12,7 +12,11 @@ models:
       unplaced (state total minus the sum here). The lean counts are the AI reading (topic_meeting_lean) of those
       meetings, with the same thresholds as /api/topics/{id}/state-map.
     config:
-      materialized: table
+      # Incremental append (#1776): a build adds the topics that have no rows yet and keeps the rows already here.
+      # The table is on the protected list of the November 30 bronze rebuild: rebuilding it from scratch would shrink
+      # the topics already placed, so check that list before any rebuild from scratch.
+      materialized: incremental
+      incremental_strategy: append
       on_schema_change: fail
       contract:
         enforced: true
