@@ -5,7 +5,7 @@ title: "test(llm): known-answer harness and written fixtures for the nine v4 pil
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: 711e9469beba7114aa5f44958142d35d330344e6
+head_sha: 5f007b144daba713f7969b826bd9937086b6723f
 verdict: approve
 ---
 
@@ -29,11 +29,12 @@ Automated review (#648) for PR #1979 on `test/1792-known-answer-harness`. Heuris
 - `packages/llm/tests/fixtures/propositions/traffic-safety.yaml`
 - `packages/llm/tests/fixtures/propositions/water-fluoridation.yaml`
 - `packages/llm/tests/test_validate_propositions.py`
+- `pull_requests/pr-1979-review.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 
 ## CI Status
 
-See the PR checks on `711e9469beba`.
+See the PR checks on `5f007b144dab`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
