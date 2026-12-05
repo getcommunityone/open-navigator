@@ -140,9 +140,10 @@ YouTube link from `video_id`. Each government's newest meeting is taken from the
 A city in the URL is answered for its state, and the chip row says so ("counted per state, not per city").
 
 Until `public.trending_term` and `public.trending_term_evidence` are published to Neon production, `GET /api/trends/*`
-on production returns HTTP 503 ("Trending terms are unavailable right now."). That 503 is expected while trending terms
-are not released in production; publishing them requires the two `error`-severity privacy tests below to pass first
-(#1751).
+on production returns HTTP 503 (`"Trending terms are unavailable right now."` on `/api/trends/terms` and
+`"Evidence is unavailable right now."` on `/api/trends/terms/{term_id}/evidence`). That 503 is expected while trending
+terms are not released in production; publishing them requires the two `error`-severity privacy tests below to pass
+first (#1751).
 
 ## Privacy (blocking)
 

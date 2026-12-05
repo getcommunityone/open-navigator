@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 from datetime import date
+from pathlib import Path
 from typing import Any
 
 import asyncpg
@@ -159,8 +160,6 @@ def test_evidence_rejects_a_malformed_id(monkeypatch) -> None:
 
 def test_dbt_privacy_guards_are_error_severity() -> None:
     """#1751: both dbt privacy guards for sensitive trending terms exist and fail builds at error severity."""
-    from pathlib import Path
-
     tests_dir = Path(__file__).resolve().parent.parent / "dbt_project" / "tests"
     flag_test = (tests_dir / "assert_trending_term_sensitive_matches_candidate.sql").read_text(encoding="utf-8")
     ev_test = (tests_dir / "assert_trending_term_evidence_no_speaker_on_sensitive.sql").read_text(encoding="utf-8")
