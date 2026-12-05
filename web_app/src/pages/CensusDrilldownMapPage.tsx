@@ -366,9 +366,11 @@ export default function CensusDrilldownMapPage() {
   const metricFullHelp = censusMetricFullHelp(metricSlug, metricLabel)
   const vintages = useMemo(() => {
     const v = manifest?.vintages
-    if (Array.isArray(v) && v.length) return v.slice().sort()
-    return manifest?.vintage ? [manifest.vintage] : []
-  }, [manifest])
+    const list = Array.isArray(v) && v.length ? v.slice() : manifest?.vintage ? [manifest.vintage] : []
+    // The year in the address is a year the page shows, even when an older manifest misses it (#1842).
+    if (vintageParam && /^\d{4}$/.test(vintageParam) && !list.includes(vintageParam)) list.push(vintageParam)
+    return list.sort()
+  }, [manifest, vintageParam])
   const displayVintage = vintageParam || manifest?.vintage || vintages[vintages.length - 1] || '2024'
   // Title and key (#1409): what the map shows and the colour ramp it is drawn with (the same colorFromT as the shading).
   const censusFrameTitle = `${metricLabel}: ${view === 'nation' ? 'every state' : view === 'zip' ? 'ZIP codes' : view === 'place' ? 'places' : 'counties'} · ${vintageParam ?? manifest?.vintage ?? ''}`.trim()
@@ -874,6 +876,9 @@ export default function CensusDrilldownMapPage() {
   // ── display drawer / left rail state ──────────────────────────────────────
   const [advancedMapOptionsOpen, setAdvancedMapOptionsOpen] = useState(false)
   const [advancedFocusSection, setAdvancedFocusSection] = useState<CensusMapRailSection | null>(null)
+  // The section the rail opened (#1842). It stays set while the panel is open, so the rail button stays pressed and a
+  // second click closes the panel; advancedFocusSection is the one-shot scroll request the panel clears.
+  const [railSection, setRailSection] = useState<CensusMapRailSection | null>(null)
   // Persistent metric browser beside the rail (desktop). Mobile keeps the
   // header dropdown, so this only governs the xl+ sidebar.
   const [metricPanelOpen, setMetricPanelOpen] = useState(true)
@@ -1313,9 +1318,11 @@ export default function CensusDrilldownMapPage() {
         open={advancedMapOptionsOpen}
         focusSection={advancedFocusSection}
         onConsumedFocusSection={() => setAdvancedFocusSection(null)}
+        highlightSection={railSection}
         onClose={() => {
           setAdvancedMapOptionsOpen(false)
           setAdvancedFocusSection(null)
+          setRailSection(null)
         }}
         viz={viz}
         setViz={setViz}
@@ -1402,16 +1409,18 @@ export default function CensusDrilldownMapPage() {
         {/* left unit: display rail + persistent metric browser */}
         <div className="hidden xl:flex xl:sticky xl:top-4 xl:h-[calc(100vh-2rem)] xl:gap-2">
           <CensusMapLeftRail
-            activeSection={advancedMapOptionsOpen ? advancedFocusSection : null}
+            activeSection={advancedMapOptionsOpen ? railSection : null}
             yearBadge={displayVintage}
             onOpen={(section) => {
               // Toggle: clicking the same rail icon while the drawer is open
               // dismisses it; clicking a different icon re-focuses that section.
-              if (advancedMapOptionsOpen && advancedFocusSection === section) {
+              if (advancedMapOptionsOpen && railSection === section) {
                 setAdvancedMapOptionsOpen(false)
                 setAdvancedFocusSection(null)
+                setRailSection(null)
               } else {
                 setAdvancedFocusSection(section)
+                setRailSection(section)
                 setAdvancedMapOptionsOpen(true)
               }
             }}
@@ -2387,6 +2396,7 @@ function CensusMapOptionsFlyout({
   onClose,
   focusSection,
   onConsumedFocusSection,
+  highlightSection = null,
   viz,
   setViz,
   scale,
@@ -2404,6 +2414,8 @@ function CensusMapOptionsFlyout({
   open: boolean
   onClose: () => void
   focusSection: CensusMapRailSection | null
+  /** The section the rail opened: drawn with a ring so the click visibly lands somewhere (#1842). */
+  highlightSection?: CensusMapRailSection | null
   onConsumedFocusSection: () => void
   viz: 'filled' | 'bubble'
   setViz: (v: 'filled' | 'bubble') => void
@@ -2432,7 +2444,7 @@ function CensusMapOptionsFlyout({
     if (!open || !focusSection) return
     const id = `drilldown-section-${focusSection}`
     const t = window.setTimeout(() => {
-      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
       onConsumedFocusSection()
     }, 40)
     return () => window.clearTimeout(t)
@@ -2461,7 +2473,7 @@ function CensusMapOptionsFlyout({
           </button>
         </div>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain p-3">
-          <div id="drilldown-section-year" className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+          <div id="drilldown-section-year" data-highlighted={highlightSection === 'year' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'year' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
                 Year
@@ -2516,7 +2528,7 @@ function CensusMapOptionsFlyout({
               {yearHelp}
             </p>
           </div>
-          <div id="drilldown-section-view" className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+          <div id="drilldown-section-view" data-highlighted={highlightSection === 'view' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'view' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Map view
             </div>
@@ -2541,7 +2553,7 @@ function CensusMapOptionsFlyout({
               </button>
             </div>
           </div>
-          <div id="drilldown-section-scale" className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+          <div id="drilldown-section-scale" data-highlighted={highlightSection === 'scale' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'scale' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               Color spread
             </div>
@@ -2557,7 +2569,7 @@ function CensusMapOptionsFlyout({
               ))}
             </select>
           </div>
-          <div id="drilldown-section-values" className="rounded-lg border border-slate-200 bg-slate-50/50 p-3">
+          <div id="drilldown-section-values" data-highlighted={highlightSection === 'values' ? '' : undefined} className={`rounded-lg border p-3 transition-colors ${highlightSection === 'values' ? 'border-[#354F52] bg-white ring-2 ring-[#354F52]/40' : 'border-slate-200 bg-slate-50/50'}`}>
             <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
               What numbers are on the map
             </div>
