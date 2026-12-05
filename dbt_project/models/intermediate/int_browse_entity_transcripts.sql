@@ -160,6 +160,20 @@ cause_keyword as (
         ck.jurisdiction_name::text          as jurisdiction_name,
         ck.video_id::text                   as video_id
     from {{ ref('int_transcript_keyword_cause') }} ck
+),
+
+-- Viral signal TOPIC leg (#1887): meetings flagged by YouTube view-spike
+-- z-score in viral_meeting_signal, mapped to curated topic_id 100902 ('Viral').
+topic_viral as (
+    select distinct
+        'topic'::text                       as entity_type,
+        '100902'::text                      as entity_id,
+        'Viral'::text                       as entity_name,
+        v.state_code::text                  as state_code,
+        v.jurisdiction_name::text           as jurisdiction_name,
+        v.video_id::text                    as video_id
+    from {{ ref('viral_meeting_signal') }} v
+    where v.state_code is not null
 )
 
 select * from place
@@ -167,6 +181,8 @@ union all
 select * from topic
 union all
 select * from topic_keyword
+union all
+select * from topic_viral
 union all
 select * from cause_keyword
 union all
