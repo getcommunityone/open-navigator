@@ -15,6 +15,8 @@ models:
       contract:
         enforced: true
       tags: ['marts', 'topics', 'serving', 'proposition']
+      post_hook:
+        - "{{ guard_no_shrink() }}"
       indexes:
         - columns: [topic_id, state_code]
         - columns: [jurisdiction_id]
