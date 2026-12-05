@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { isRecordDot, type DotsSpec } from '../../utils/stanceGame'
 import { HOUSE_STYLE } from '../../utils/houseTheme'
 import { groupColor } from '../../utils/groupColor'
+import { GROUP_COLORS } from '../../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { availableGroupings, groupRecords, layoutMatrix, matrixHeightAt, overlayContentFor, sideLabelsFor, type GroupingKey, type MatrixRecord, type OverlayPick } from '../../utils/unitMatrix'
 import { DataTable } from '../matrix/SectionShell'
@@ -216,9 +217,11 @@ export default function UnitMatrixChart({ spec, chartKey, placeGrain, idBase, sc
     svgRef.current?.querySelector<SVGElement>(`[data-sq="${idx}"]`)?.focus()
   }
 
-  // Years and places are told apart by their block labels, so one colour; the chart's own groups keep the house palette.
+  // Places are told apart by their block labels, so one colour; the chart's own groups keep the house palette. Years get
+  // one colour each (#1709) while there are few enough for the palette, so 2025 and 2026 do not read as one group.
+  const yearsApart = active === 'year' && groups.length <= GROUP_COLORS.length
   const colour = (gi: number, tone?: string, key?: string, label?: string) =>
-    tone ? undefined : active === 'all' ? 'var(--ink-3)' : active === 'native' ? groupColor(key, gi, label) : 'var(--violet)'
+    tone ? undefined : active === 'all' ? 'var(--ink-3)' : active === 'native' ? groupColor(key, gi, label) : yearsApart ? GROUP_COLORS[gi]! : 'var(--violet)'
   const groupingName = (k: GroupingKey) =>
     k === 'all' ? 'All' : k === 'native' ? nativeName : k === 'year' ? 'By year' : k === 'place' ? (placeGrain === 'town' ? 'By town' : 'By state') : k === 'outcome' ? 'By outcome (AI reading)' : 'By who spoke (AI reading)'
   const aiGrouping = active === 'outcome' || active === 'side'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
-import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, storyRow, sortHotPills, topicHeated, topicRise } from './hotTopics'
+import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, storyRow, headerRowPills, sortHotPills, topicHeated, topicRise } from './hotTopics'
 
 const topic = (o: Partial<YoyTopic> & { slug: string }): YoyTopic => ({
   topic_id: 1, name: o.slug, source: 'civicsearch', has_story: false, year_a: '2025', year_b: '2026',
@@ -143,5 +143,19 @@ describe('storyRow', () => {
       { id: 'education-schools-students', live: true }, { id: 'traffic-safety', live: true },
     ]
     expect(storyRow(row).map((p) => p.id)).toEqual(['data-centers', 'traffic-safety'])
+  })
+})
+
+describe('headerRowPills (#1709: chip bar and headline menu share one list)', () => {
+  const l = [{ id: 'data-centers', title: 'Data centers' }, { id: 'guns', title: 'Gun control' }, { id: 'rent', title: 'Rent' }]
+  const y = yoy([topic({ slug: 'guns', meetings_b: 40 }), topic({ slug: 'rent', meetings_b: 90 }), topic({ slug: 'data-centers', meetings_b: 5 }), topic({ slug: 'no-story', meetings_b: 500 })])
+  it('lists stories only, lead first, then by meetings', () => {
+    expect(headerRowPills(allTopicPills(l, y), 'data-centers').map((p) => p.id)).toEqual(['data-centers', 'rent', 'guns'])
+  })
+  it('keeps the viewed topic when it falls past the limit', () => {
+    const many = Array.from({ length: 16 }, (_, i) => ({ id: `t${i}`, title: `T${i}`, live: true, meetings: 100 - i }))
+    const row = headerRowPills(many as never, 'none', 't15')
+    expect(row).toHaveLength(14)
+    expect(row[13]!.id).toBe('t15')
   })
 })

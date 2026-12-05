@@ -151,7 +151,9 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
     if (!feats.length) return null
     const bbox = fips ? bboxOf(feats) : NATIONAL_BBOX
     const pad = (bbox[2] - bbox[0]) * 0.04
-    return { feats, vb: [bbox[0] - pad, bbox[1] - pad, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad] as const }
+    // A band above the map holds the year (#1709): at a corner of the map itself it covered New England's sites.
+    const band = (bbox[2] - bbox[0]) * 0.08
+    return { feats, vb: [bbox[0] - pad, bbox[1] - pad - band, bbox[2] - bbox[0] + 2 * pad, bbox[3] - bbox[1] + 2 * pad + band] as const }
   }, [topo.data, stateCode])
   useEffect(() => {
     if (!mapSvg || !phone || typeof ResizeObserver === 'undefined') {
@@ -317,12 +319,13 @@ export default function SitesTimelinePanel({ res, scopeLabel, stateCode, active:
       <div className="dc-tl-map" ref={mapRef}>
         {geo ? (
           <svg ref={setMapSvg} viewBox={geo.vb.join(' ')} data-fit-flex={MAP_MIN_PX} role="img" onClick={onMapClick} aria-label={`Map of ${fmt(atYear.length)} mapped data center sites on record in ${scopeLabel === 'National' ? 'the country' : scopeLabel} by ${year}`}>
-            {/* The year on the map itself, so the map and its year are one block. */}
-            <text className="dc-tl-year" x={geo.vb[0] + geo.vb[2] * 0.98} y={geo.vb[1] + geo.vb[2] * 0.1} textAnchor="end" fontSize={geo.vb[2] * 0.1} aria-hidden="true">
+            {/* The year on the map itself, so the map and its year are one block: in a band above the states, where it covers
+                no site (#1709). */}
+            <text className="dc-tl-year" x={geo.vb[0] + geo.vb[2] * 0.02} y={geo.vb[1] + geo.vb[2] * 0.075} textAnchor="start" fontSize={geo.vb[2] * 0.08} aria-hidden="true">
               {year}
             </text>
             {isFuture && (
-              <text className="dc-tl-projected" x={geo.vb[0] + geo.vb[2] * 0.98} y={geo.vb[1] + geo.vb[2] * 0.15} textAnchor="end" fontSize={geo.vb[2] * 0.035} aria-hidden="true">
+              <text className="dc-tl-projected" x={geo.vb[0] + geo.vb[2] * 0.2} y={geo.vb[1] + geo.vb[2] * 0.075} textAnchor="start" fontSize={geo.vb[2] * 0.035} aria-hidden="true">
                 PROJECTED
               </text>
             )}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  namesDataCenter,
   DATA_CENTER_STORY,
   POSITIONS_NOT_LOADED,
   SPEAKERS_NOT_RECORDED,
@@ -178,7 +179,7 @@ describe('screenText on a full fixture', () => {
     expect(by.agendas!.headline).toContain('In Alabama, 11 meeting agendas name a data center: 2 for upcoming meetings, 9 for past ones.')
     expect(by.decisions!.headline).toBe('Of 7 decisions on a data center item in Alabama, 4 were debated and 3 were taken up without debate.')
     expect(by.decisions!.headline).not.toContain('passed')
-    expect(by.gatherings!.headline).toContain('Company-hosted data center meetings listed in Alabama number 3: 2 town halls and 1 open house.')
+    expect(by.gatherings!.headline).toContain('In Alabama, 3 company-hosted data center meetings are listed: 2 town halls and 1 open house.')
   })
 
   it('does not state a share or a change over time from a capped list', () => {
@@ -561,5 +562,13 @@ describe('keptScreenIndex: the screen in view keeps its place when the list of s
   it('keeps the old position when there was no list yet, or the position is past its end', () => {
     expect(keptScreenIndex([], before, 0)).toBe(0)
     expect(keptScreenIndex(before, before, 9)).toBe(9)
+  })
+})
+
+describe('namesDataCenter (#1709)', () => {
+  it('makes the count the subject, with the place first', () => {
+    expect(namesDataCenter(84, 'agenda', null, 'name')).toBe('Nationally, 84 meeting agendas name a data center.')
+    expect(namesDataCenter(1, 'agenda', 'Alabama', 'name')).toBe('In Alabama, 1 meeting agenda names a data center.')
+    expect(namesDataCenter(1204, 'passage', 'Alabama', 'mention')).toBe('In Alabama, 1,204 meeting passages mention a data center.')
   })
 })
