@@ -5,7 +5,7 @@ title: "feat(stories): share links carry the screen's headline, a description an
 author: jcbowyer
 reviewed_at: 2026-12-05
 reviewer: github-actions
-head_sha: ca2795b7c8dfc20ce51dbe07ad19a797588af463
+head_sha: 16845bed27fd7b2a4151c78ede2d4db4b732d0e2
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #1943 on `feat/1938-share-link-detail`. Heuristic
 
 ## Scope of Change
 
+- `pull_requests/pr-1943-review.md`
 - `web_app/src/components/stance/ScopeBar.tsx`
 - `web_app/src/components/stance/StoryShare.tsx`
 - `web_app/src/pages/DataStory.tsx`
@@ -28,7 +29,7 @@ Automated review (#648) for PR #1943 on `feat/1938-share-link-detail`. Heuristic
 
 ## CI Status
 
-See the PR checks on `ca2795b7c8df`.
+See the PR checks on `16845bed27fd`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
