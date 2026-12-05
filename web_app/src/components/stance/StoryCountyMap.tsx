@@ -775,10 +775,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       {onTown && picked && byCounty.has(picked) && (() => {
         const { towns, governments } = placesInCounty(byCounty.get(picked))
         if (!towns.length && !governments.length) return <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
+        // Only the county government on record: one line, no list of one (the hover line already gives the count).
+        if (!towns.length) {
+          return (
+            <p className="stance-note" data-testid="county-places" role="status">
+              All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
+            </p>
+          )
+        }
         return (
           <div className="stance-county-places" data-testid="county-places">
             <p className="stance-note">
-              {countyLabel(picked)}: {towns.length ? 'choose a place to narrow the story to it.' : 'only the county government has meetings on record; it names no town to narrow to.'}
+              {countyLabel(picked)}: choose a place to narrow the story to it.
             </p>
             <ul>
               {towns.map((t) => (
