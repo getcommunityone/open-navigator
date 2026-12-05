@@ -78,8 +78,20 @@ function clearStates(screens: HTMLElement[]): void {
   }
 }
 
+/**
+ * What the scroller is set up for (#1759). The effect collects the screens' elements once per run, so it must run again
+ * whenever the set of screens changes, not only their number: one screen dropping out as another comes in keeps the count
+ * and would leave the scroller holding detached elements. The elements are collected again and observed again; no screen
+ * is remounted (that is `actsKey`'s business, and only in the pinned layout).
+ */
+export function actsRunKey(mode: ActsMode, count: number, endPanel: boolean | undefined, screensKey = ''): string {
+  return [mode, count, endPanel !== false, screensKey].join('|')
+}
+
 interface Options {
   mode: ActsMode
+  /** The screens' ids joined, in order (#1759): the scroller is set up again when this changes, even if `count` does not. */
+  screensKey?: string
   gameRef: RefObject<HTMLElement>
   /** Number of timed screens (game rounds, or story screens). */
   count: number
@@ -170,6 +182,7 @@ export function useActs(opts: Options): ActsApi {
   const api = useRef<ActsApi>({ holds: () => [], goToRound: () => {}, goToReveal: () => {}, goToStop: () => {}, lock: () => {} })
 
   const { mode, count, gameRef } = opts
+  const runKey = actsRunKey(mode, count, opts.endPanel, opts.screensKey)
   useEffect(() => {
     const game = gameRef.current
     if (!game || count === 0) return
@@ -675,7 +688,8 @@ export function useActs(opts: Options): ActsApi {
       lenis.destroy()
       api.current = { holds: () => [], goToRound: () => {}, goToReveal: () => {}, goToStop: () => {}, lock: () => {} }
     }
-  }, [mode, count, gameRef, opts.endPanel])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [runKey, gameRef])
 
   const holds = useCallback(() => api.current.holds(), [])
   const goToRound = useCallback((r: number, d?: number) => api.current.goToRound(r, d), [])

@@ -199,6 +199,7 @@ export function useStoryScreens(opts: Options): StoryScreensApi {
     gameRef: rootRef,
     // The last screen is the untimed end panel, like the challenge's end screen.
     count: Math.max(0, n - 1),
+    screensKey: screens.map((s) => s.id).join(),
     isAnswered: () => false,
     onActive,
     onSettled,
