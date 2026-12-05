@@ -323,6 +323,17 @@ order by meeting_stories desc, stories desc;
 
 **Decision (owner, December 3, 2026):** we transcribe high-value podcast episodes ourselves, where that is legal.
 
+### Picking the shows
+
+Shows are picked from the weekly Podcast Index database download, read locally and read-only, never by crawling
+their API ([#1830](https://github.com/getcommunityone/open-navigator/issues/1830)). `python -m ingestion.news.podcasts
+candidates` keeps live, English, non-duplicate shows with an episode in the last 90 days and gives each a `show_kind` by
+fixed patterns (no model): `government` (a public meeting platform host, or a Government category with a council,
+commission, board or "City/Town/County of" name), `local_news` (News category with a station call sign, paper or public
+radio name) and `civic` (politics, local or civic terms, and state associations). Religion, spirituality and weather
+shows are dropped. Priority runs government, then local news, then civic, newest episode first. A dry run is the
+default; `--apply` upserts `bronze.bronze_podcast_show`. Jurisdiction matching is a later dbt step.
+
 ### Which shows, by rights
 
 Each show on the outlet seed carries `transcript_rights`, with the date and URL of the check that set it.
