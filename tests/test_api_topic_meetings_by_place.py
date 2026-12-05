@@ -121,6 +121,21 @@ def test_curated_topic_reads_topic_transcript_link(get):
     assert r.status_code == 200
     sql, params = conn.calls[0]
     assert "topic_transcript_link" in sql and params == (100018, "VA", ["town_1"], 20)
+    assert "JOIN meeting_video_jurisdiction v ON v.video_id = l.video_id" in sql
+
+
+def test_curated_topic_falls_back_to_name_match_when_the_join_table_is_unpublished(get):
+    class _Once(_Conn):
+        async def fetch(self, sql, *params):
+            if "meeting_video_jurisdiction" in sql:
+                self.calls.append((sql, params))
+                raise asyncpg.exceptions.UndefinedTableError("no meeting_video_jurisdiction")
+            return await super().fetch(sql, *params)
+
+    conn = _Once([_row("v1", total_meetings=1)])
+    r = get(conn, "100018", {"state": "VA", "jurisdiction_ids": "town_1"})
+    assert r.status_code == 200 and r.json()["available"] is True and r.json()["total"] == 1
+    assert len(conn.calls) == 2 and "meeting_video_jurisdiction" not in conn.calls[1][0]
 
 
 def test_unknown_topic_is_404(get):

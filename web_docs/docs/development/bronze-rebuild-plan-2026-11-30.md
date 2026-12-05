@@ -619,3 +619,5 @@ the same. On December 5 the same view vanished again, mid-run, while another ses
 
 The December 5 run recreated 83 views. Nineteen are still missing: the 4 Jev views held back, and 15 whose sources are
 missing or have changed (the list is in #1884).
+
+**2026-12-05 (#1925):** `meeting_video_jurisdiction` (one row per `video_id`, with `jurisdiction_id` and `state_code`, built from `event_youtube_with_jurisdiction`) is a new, small projection and is **not** on the protected list: it is safe to rebuild at any time, and nothing else is built from it. `topic_transcript_link` is left as it was, so no protected table is rebuilt for this change.

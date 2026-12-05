@@ -571,11 +571,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   passages={mapPassages}
                   labelledBy="story-h-overview"
                   onPickState={(code) => applyPlace(code, null)}
-                  onDrill={(city) => {
-                    const p = new URLSearchParams({ state: stateCode, screen: 'overview' })
-                    if (city) p.set('city', city)
-                    navigate(`/stories/${def.slug}?${p.toString()}`)
-                  }}
+                  // #1925: a county click lists its meetings on the topic; its towns narrow the story, as on the Data Center Story.
+                  onTown={(city) => applyPlace(stateCode, city)}
                   fallback={statesMap}
                 />
               ) : (
