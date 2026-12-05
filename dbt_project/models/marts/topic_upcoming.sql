@@ -57,7 +57,9 @@ topic_query as (
     select
         t.topic_id,
         t.topic_slug,
-        string_agg(distinct nullif(phraseto_tsquery('english', kw.elem)::text, ''), ' | ') as tsq
+        -- Parenthesize each already-stemmed phrase and cast ::tsquery below
+        -- (never to_tsquery('english', ...), which double-stems lexemes, #1962).
+        string_agg(distinct '(' || nullif(phraseto_tsquery('english', kw.elem)::text, '') || ')', ' | ') as tsq
     from curated_topic as t
     cross join lateral jsonb_array_elements_text(t.keyword_stats) as kw(elem)
     group by t.topic_id, t.topic_slug
@@ -77,10 +79,10 @@ agenda_match as (
         d.doc_date,
         d.document_url,
         d.created_at,
-        nullif(trim(ts_headline('english', d.content, to_tsquery('english', q.tsq), {{ hl_opts }})), '') as passage
+        nullif(trim(ts_headline('english', d.content, q.tsq::tsquery, {{ hl_opts }})), '') as passage
     from {{ ref('event_meeting_document') }} as d
     inner join topic_query as q
-        on d.content_tsv @@ to_tsquery('english', q.tsq)
+        on d.content_tsv @@ q.tsq::tsquery
     where d.doc_date >= current_date
       and d.document_type = 'agenda'
       and q.tsq is not null
