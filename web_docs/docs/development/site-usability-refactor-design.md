@@ -176,6 +176,8 @@ and the count of speakers is a detail on "Who spoke up".
 - A total is served once and reused. Where two numbers must differ, each names its filter beside it.
 - "Who spoke up" leads with one count. The other counting methods sit behind "How we counted".
 
+**Names changed 5 Dec 2026 ([#1696](https://github.com/getcommunityone/open-navigator/issues/1696)):** Coming up is now Hearings coming up, Proposals Projects, Promises Jobs promised, Meetings Said in meetings, Agendas On the agenda and Gatherings Company meetings, the names `/data-centers` uses; see [Data stories](../guides/data-stories.md#one-name-per-record-1696).
+
 **The story follows one arc.** The screens are reordered into chapters, and the progress bar names them. Today's order
 is Overview, Coming up, Nonprofits, What happened, Who spoke up, Sites, Over time, Proposals, Promises, Concerns,
 Meetings, Agendas, Decisions, Gatherings, Your answer. The new order:

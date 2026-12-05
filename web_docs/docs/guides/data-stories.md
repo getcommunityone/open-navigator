@@ -457,14 +457,30 @@ The screens below, in this order. A screen with nothing on record for the place 
 | Who spoke up | Who spoke up | `voices` | The five figures, one dot per speaker, and up to three of the speakers' own words on each side, each with a button that plays the recording in the page (at the quote's second when it is on record) |
 | Where they are | Sites | `sites` | Data center sites by status, one square per site. A square opens that site's record in the page, not its source ([#1700](https://github.com/getcommunityone/open-navigator/issues/1700)) |
 | How they grew | Over time | `over-time` | For context ([#1348](https://github.com/getcommunityone/open-navigator/issues/1348)): a map of every data center site, placed by the year of its start date (or, for a site with no start date, the year a source first listed it, drawn as a square), a year slider that plays from the first year to the last projected one, a stacked strip of the running total by phase per year, and a record for the site tapped. See [Data centers over time](#data-centers-over-time-1348) |
-| What is proposed | Proposals | `projects` | Projects by status (one dot per project) |
-| What is promised | Promises | `jobs` | Jobs claims by phase (one dot per claim) |
+| What is proposed | Projects | `projects` | Projects by status (one dot per project) |
+| What is promised | Jobs promised | `jobs` | Jobs claims by phase (one dot per claim) |
 | What is raised | Concerns | `concerns` | A dumbbell ([#1209](https://github.com/getcommunityone/open-navigator/issues/1209)): in a state or city, one row per concern, hollow dot = its share of national concern mentions, filled dot = its share of the place's, the difference in percentage points on the right (a fall in the warning colour), sorted **By [place]**, **By difference** or **Nationally**. Nationally there is one dot per concern, its share of all mentions: the records count objections per area, not per concern, so there is no second value to compare. Concerns with fewer than 2 mentions in the place are left out and the note names them. **Show data table** lists every row |
-| When it comes up | Meetings | `meetings` | Meeting passages by year (one dot per passage). Hovering or focusing a dot previews the recording's thumbnail, title, place and date; clicking it (or Enter / Space) plays the recording in a dialog from the quoted moment. Nothing loads from YouTube before the hover, and the player exists only while the dialog is open: Escape, Close or a click outside removes it and returns focus to the dot ([#972](https://github.com/getcommunityone/open-navigator/issues/972)) |
-| What is on the agenda | Agendas | `agendas` | Agendas for upcoming and past meetings |
+| When it comes up | Said in meetings | `meetings` | Meeting passages by year (one dot per passage). Hovering or focusing a dot previews the recording's thumbnail, title, place and date; clicking it (or Enter / Space) plays the recording in a dialog from the quoted moment. Nothing loads from YouTube before the hover, and the player exists only while the dialog is open: Escape, Close or a click outside removes it and returns focus to the dot ([#972](https://github.com/getcommunityone/open-navigator/issues/972)) |
+| What is on the agenda | On the agenda | `agendas` | Agendas for upcoming and past meetings |
 | What was decided | Decisions | `decisions` | Decisions on data center items, debated or taken up without debate (one dot per decision, titled with its outcome as recorded); a debated one links to its page, one without debate to the meeting recording. When the table isn't in the database, the screen is left out and listed on the story quality report ([#933](https://github.com/getcommunityone/open-navigator/issues/933), [#1509](https://github.com/getcommunityone/open-navigator/issues/1509)) |
-| Where people gather | Gatherings | `gatherings` | Company-hosted meetings by kind |
+| Where people gather | Company meetings | `gatherings` | Company-hosted meetings by kind |
 | Your answer | Your answer | `verdict` | After the record: the topic question, how readers answered, then the challenge |
+
+### One name per record (#1696)
+
+**Changed 5 Dec 2026 ([#1696](https://github.com/getcommunityone/open-navigator/issues/1696)).** The Data Center Story and `/data-centers` called the same records by different names. Each kind of record now has one name, used as the screen title, in the progress bar and menu, and as the section heading on `/data-centers`. The names live in one module, `web_app/src/utils/recordNames.ts`, which both pages read:
+
+| Record | Was (story) | Now (story and `/data-centers`) | Section anchor |
+| --- | --- | --- | --- |
+| Hearings and meetings ahead | Coming up | Hearings coming up | `#hearings-heading` |
+| Jobs claims | Promises | Jobs promised | `#jobs-promised-heading` |
+| Passages from meetings | Meetings | Said in meetings | `#mentions-heading` |
+| Agendas | Agendas | On the agenda | `#agenda-heading` |
+| Sites | Sites | Sites | `#sites-heading` |
+| Projects | Proposals | Projects | `#projects-heading` |
+| Company-hosted meetings | Gatherings | Company meetings | `#community-events-heading` |
+
+Each of those screens has a link under its text, "<name>: every record", to `/data-centers?state=<code>&city=<name>#<anchor>`; the place is kept, and a national story has no query. `/data-centers` reads `?state=&city=` for its label and data, and when the address ends in an anchor it scrolls there once that section has rendered. Sites are placed by state only, so that section's label says the state. Screens with no section there (Overview, Nonprofits, What happened, Who spoke up, Concerns, Decisions, Over time, Your answer) have no link.
 
 ### Data centers over time (#1348)
 
@@ -805,7 +821,7 @@ Recorded votes and jobs claims follow the same rule ("Votes cast: 5 for, in 1 de
 
 ### Statements along the way (#981)
 
-The contested screens (Sites, Proposals, Promises, Concerns, Meetings, Agendas, Gatherings) each ask, under the headline, the statement their record is about, with **Agree**, **Disagree** and **Not sure**. A screen with no record for the place asks nothing. Answers are saved as before (`/api/stance/responses`, anonymous player id), and you can change one.
+The contested screens (Sites, Projects, Jobs promised, Concerns, Said in meetings, On the agenda, Company meetings) each ask, under the headline, the statement their record is about, with **Agree**, **Disagree** and **Not sure**. A screen with no record for the place asks nothing. Answers are saved as before (`/api/stance/responses`, anonymous player id), and you can change one.
 
 After you answer, **Where you sit** shows:
 - **Readers:** one bar from Agree to Disagree with a **You** marker, for the most specific place that has reached the minimum sample (your community, then your state, then the country). Below it, the page says how many have answered and how many are needed, and shows no split.

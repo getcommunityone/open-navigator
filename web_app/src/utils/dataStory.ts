@@ -18,6 +18,7 @@ import { communityEventKindLabel, concernLabel, siteSourcesText, siteTotal } fro
 import type { StanceQuestion } from '../api/stance'
 import { questionText } from './storyQuestion'
 import { countClauses, joinClauses } from './clauses'
+import { recordName } from './recordNames'
 import STORY_COPY from '../data/seo/story-copy.json'
 import {
   DOT_CAP,
@@ -66,22 +67,22 @@ export interface StoryScreen {
 export const DATA_CENTER_STORY: StoryScreen[] = [
   { id: 'overview', eyebrow: 'Overview', chart: null, kind: 'overview' },
   // What's coming up (#1302): scheduled meetings, hearings and open state bills; second, where a reader can still act.
-  { id: 'upcoming', eyebrow: 'Coming up', chart: null, kind: 'upcoming' },
+  { id: 'upcoming', eyebrow: recordName('upcoming'), chart: null, kind: 'upcoming' },
   // Who's working on this (#1345): the nonprofits in the place tied to data centers by the record.
   { id: 'nonprofits', eyebrow: 'Nonprofits', chart: null, kind: 'nonprofits' },
   // What happened next (#1314): the chain from the meetings to what followed.
   { id: 'outcomes', eyebrow: 'What happened', chart: null, kind: 'outcomes' },
   { id: 'voices', eyebrow: 'Who spoke up', chart: 'positions', kind: 'chart' },
-  { id: 'sites', eyebrow: 'Sites', chart: 'sites', kind: 'chart', kicker: 'For context' },
+  { id: 'sites', eyebrow: recordName('sites'), chart: 'sites', kind: 'chart', kicker: 'For context' },
   // Data centers over time (#1348): sites by the year of their earliest real date, animated, with proposed sites ahead.
   { id: 'over-time', eyebrow: 'Over time', chart: null, kind: 'timeline', kicker: 'For context' },
-  { id: 'projects', eyebrow: 'Proposals', chart: 'projects', kind: 'chart', kicker: 'For context' },
-  { id: 'jobs', eyebrow: 'Promises', chart: 'job-claims', kind: 'chart' },
+  { id: 'projects', eyebrow: recordName('projects'), chart: 'projects', kind: 'chart', kicker: 'For context' },
+  { id: 'jobs', eyebrow: recordName('jobs'), chart: 'job-claims', kind: 'chart' },
   { id: 'concerns', eyebrow: 'Concerns', chart: 'concerns', kind: 'chart' },
-  { id: 'meetings', eyebrow: 'Meetings', chart: 'meeting-mentions', kind: 'chart' },
-  { id: 'agendas', eyebrow: 'Agendas', chart: 'agenda-items', kind: 'chart' },
+  { id: 'meetings', eyebrow: recordName('meetings'), chart: 'meeting-mentions', kind: 'chart' },
+  { id: 'agendas', eyebrow: recordName('agendas'), chart: 'agenda-items', kind: 'chart' },
   { id: 'decisions', eyebrow: 'Decisions', chart: 'decisions', kind: 'chart' },
-  { id: 'gatherings', eyebrow: 'Gatherings', chart: 'community-events', kind: 'chart' },
+  { id: 'gatherings', eyebrow: recordName('gatherings'), chart: 'community-events', kind: 'chart' },
   { id: 'verdict', eyebrow: 'Your answer', chart: null, kind: 'verdict' },
 ]
 
