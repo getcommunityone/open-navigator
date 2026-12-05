@@ -419,6 +419,8 @@ invented in SQL.
 - **Paid run:** needs `--max-usd`, refuses when the estimate is over it, reads Jev usage before and after, stops at the first 402 or 429 and keeps what is stored. It starts only on the owner's yes for that run (AGENTS.md).
 - **Estimate is a ceiling:** the cheap pre-filter of 1.9 is not built yet, so every applicable episode gets the full questions.
 
+**Changed 5 Dec 2026 ([#1983](https://github.com/getcommunityone/open-navigator/issues/1983)):** `proposition_place_summary` counts a `public_balance` reading only where the same item's `public_presence` reading says the public spoke (`for_only`, `against_only` or `both_heard`), as `proposition_area_summary` does (#1988). In the pilot readings, balance rows went from 833 places (922 meetings) to 72 places (73 meetings): the rest said "about even" where nobody spoke.
+
 ## 3.13 Running the known-answer harness
 
 *Added 2026-12-05 (#1792).* The written passages of item 1 live in `packages/llm/tests/fixtures/propositions/<topic_slug>.yaml`, one file per topic.
