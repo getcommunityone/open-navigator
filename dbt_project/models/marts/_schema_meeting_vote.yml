@@ -1,0 +1,108 @@
+version: 2
+
+models:
+  - name: meeting_vote
+    description: >
+      One row per vote spoken in a government meeting transcript (#1999), found without AI by llm.votes.extract_votes:
+      a vote call ("all in favor") and/or a result ("the motion carries"), a call and its result spoken together being one
+      vote. Motion, call and passage are verbatim; result, tallies and unanimous are set only when the transcript says
+      them (no guessing). Captions can be garbled and many votes never state a result, so result is often not_stated.
+      video_url jumps to the vote when the captions are timed. Empty until the extractor has run.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'civic', 'meeting-browse', 'serving', 'meeting_vote']
+      post_hook:
+        - "{{ guard_no_shrink() }}"
+      indexes:
+        - columns: [jurisdiction_id]
+        - columns: [state_code]
+        - columns: [video_id]
+    constraints:
+      - type: primary_key
+        columns: [meeting_vote_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [video_id, vote_no]
+    columns:
+      - name: meeting_vote_id
+        description: "md5(video_id|vote_no). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: video_id
+        description: "Meeting recording (YouTube id)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: vote_no
+        description: "Position of the vote in the transcript, from 1."
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "The government the recording is attached to (jurisdictions). Null when it has none."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: jurisdiction_name
+        description: "The government's name."
+        data_type: text
+      - name: event_date
+        description: "Meeting date; null when it is in the future."
+        data_type: date
+      - name: start_seconds
+        description: "Seconds into the video where the motion (or the call) is said; null when the captions are untimed."
+        data_type: numeric
+      - name: video_url
+        description: "YouTube link that jumps to the vote (&t=<seconds>s) when start_seconds is known, else the video."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: motion_text
+        description: "Verbatim nearest preceding motion, at most 600 characters; null when none was found."
+        data_type: text
+      - name: result
+        description: "carried, failed or not_stated. Set only when a strict result phrase is said; never guessed."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [{accepted_values: {values: ['carried', 'failed', 'not_stated']}}]
+      - name: ayes
+        description: "Ayes, only when a tally is spoken (5-2, five to two, 4 ayes 1 nay) or a roll call counts reliably."
+        data_type: integer
+      - name: nays
+        description: "Nays, same rule as ayes."
+        data_type: integer
+      - name: abstentions
+        description: "Abstentions, only when spoken."
+        data_type: integer
+      - name: unanimous
+        description: "True only when 'unanimous' is said; otherwise null."
+        data_type: boolean
+      - name: call_text
+        description: "Verbatim call and result words, at most 400 characters."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: passage
+        description: "Verbatim window around the vote, at most 1,500 characters; passed the episode privacy pre-screen."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: extractor_version
+        description: "Extractor version that wrote the row (votes-v1)."
+        data_type: text
+        constraints:
+          - type: not_null
