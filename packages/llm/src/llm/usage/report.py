@@ -146,7 +146,7 @@ def format_table(rows: list[dict[str, Any]], columns: Sequence[str]) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n", 1)[0])
-    parser.add_argument("--log-dir", default=None, help="Usage log directory (default: LLM_USAGE_LOG_DIR)")
+    parser.add_argument("--log-dir", default=None, help="Usage log directory (default: LLM_USAGE_LOG_DIR / LLM_USAGE_DIR)")
     parser.add_argument("--since", default="", help="First day to include, YYYY-MM-DD")
     parser.add_argument(
         "--by",

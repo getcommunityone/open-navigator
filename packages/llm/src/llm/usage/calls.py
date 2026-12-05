@@ -149,9 +149,51 @@ def usage_enabled() -> bool:
     return os.environ.get("LLM_USAGE_LOG", "1").strip().lower() not in ("0", "false", "no", "off")
 
 
+def _main_checkout_root(checkout_root: Path) -> Path:
+    """Resolve the primary repository checkout when ``checkout_root`` is a linked git worktree (#1403).
+
+    In a linked git worktree, ``<worktree>/.git`` is a file containing
+    ``gitdir: <path>``, and ``<gitdir>/commondir`` points back to the primary
+    ``.git`` directory whose parent is the main checkout. Returns
+    ``checkout_root`` unchanged when it is already the main checkout or not a
+    git worktree.
+    """
+    dot_git = checkout_root / ".git"
+    if dot_git.is_file():
+        try:
+            text = dot_git.read_text(encoding="utf-8").strip()
+            if text.startswith("gitdir:"):
+                raw = text.split(":", 1)[1].strip()
+                gitdir = Path(raw)
+                if not gitdir.is_absolute():
+                    gitdir = (checkout_root / gitdir).resolve()
+                commondir_file = gitdir / "commondir"
+                if commondir_file.is_file():
+                    common_raw = commondir_file.read_text(encoding="utf-8").strip()
+                    common = Path(common_raw)
+                    if not common.is_absolute():
+                        common = (gitdir / common).resolve()
+                    if common.name == ".git" and common.parent.is_dir():
+                        return common.parent
+                if gitdir.parent.name == "worktrees" and gitdir.parent.parent.name == ".git":
+                    return gitdir.parent.parent.parent
+        except OSError:
+            pass
+    return checkout_root
+
+
 def usage_log_dir() -> Path:
-    explicit = (os.environ.get("LLM_USAGE_LOG_DIR") or "").strip()
-    return Path(explicit).expanduser() if explicit else _REPO_ROOT / "data" / "logs" / "llm_usage"
+    """Resolve the usage log directory (#262, #1403).
+
+    Checks ``LLM_USAGE_LOG_DIR``, then ``LLM_USAGE_DIR``. When neither is set,
+    defaults to ``<main_repo_root>/data/logs/llm_usage`` so runs from a git
+    worktree write to the same directory as the main checkout.
+    """
+    for var in ("LLM_USAGE_LOG_DIR", "LLM_USAGE_DIR"):
+        explicit = (os.environ.get(var) or "").strip()
+        if explicit:
+            return Path(explicit).expanduser()
+    return _main_checkout_root(_REPO_ROOT) / "data" / "logs" / "llm_usage"
 
 
 def run_id() -> str:
@@ -160,8 +202,11 @@ def run_id() -> str:
 
 
 def append_row(prefix: str, row: dict[str, Any], *, when: datetime | None = None) -> Path | None:
-    """Append one JSON line to ``<prefix>_YYYYMMDD.jsonl``. Returns the file, or
-    ``None`` when recording is off or the write failed (logged, never raised)."""
+    """Append one JSON line to ``<prefix>_YYYYMMDD.jsonl`` and flush + fsync per call (#1403).
+
+    Returns the file path, or ``None`` when recording is off or the write failed
+    (logged, never raised).
+    """
     if not usage_enabled():
         return None
     try:
@@ -172,6 +217,8 @@ def append_row(prefix: str, row: dict[str, Any], *, when: datetime | None = None
             path.parent.mkdir(parents=True, exist_ok=True)
             with path.open("a", encoding="utf-8") as fh:
                 fh.write(line + "\n")
+                fh.flush()
+                os.fsync(fh.fileno())
         return path
     except Exception as exc:  # noqa: BLE001 - usage logging never breaks a run
         logger.warning("usage log write skipped ({}): {}", prefix, exc)
