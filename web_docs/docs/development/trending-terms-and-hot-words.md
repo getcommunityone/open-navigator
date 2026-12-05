@@ -139,6 +139,11 @@ YouTube link from `video_id`. Each government's newest meeting is taken from the
 
 A city in the URL is answered for its state, and the chip row says so ("counted per state, not per city").
 
+Until `public.trending_term` and `public.trending_term_evidence` are published to Neon production, `GET /api/trends/*`
+on production returns HTTP 503 ("Trending terms are unavailable right now."). That 503 is expected while trending terms
+are not released in production; publishing them requires the two `error`-severity privacy tests below to pass first
+(#1751).
+
 ## Privacy (blocking)
 
 These rules follow AGENTS.md, Privacy and data ethics.
@@ -160,7 +165,10 @@ These rules follow AGENTS.md, Privacy and data ethics.
 - **Sensitive terms are counts only.** A term containing a word from `trending_term_sensitive` (health conditions such
   as "cancer", religion, immigration status, sexual orientation, disability, race or ethnicity, criminal history,
   finances) carries `is_sensitive`. Its evidence never names a speaker: the mart drops the name and the API drops it
-  again.
+  again. Two `error`-severity dbt tests enforce this before any publish (#1751):
+  `assert_trending_term_sensitive_matches_candidate` fails if `trending_term.is_sensitive` lags behind
+  `int_trending_term__candidate`, and `assert_trending_term_evidence_no_speaker_on_sensitive` fails if any evidence row
+  for a sensitive term (in either table) carries `speaker_display_name`.
 - **Names and addresses are redacted** (#1468). The mart runs `redact_person_names` on the text before `ts_headline`
   ("my name is Jane Doe" becomes "my name is Jane D.", "of 12 Elm Street" becomes "of [address]"), and the API runs the
   full redactor again on every excerpt it serves. See
@@ -186,9 +194,11 @@ dbt run --select int_trending_term__meeting int_trending_term__name_lexicon int_
   int_trending_term__hot trending_term trending_term_evidence
 ```
 
-You can also select by tag: `--select tag:trending_terms`. Changing a seed only needs the candidate and mart steps,
-because new drops are filtered downstream. Adding a term to the kept set needs `int_trending_term__jurisdiction_year`
-rebuilt.
+You can also select by tag: `--select tag:trending_terms`. Always rebuild `int_trending_term__candidate`,
+`trending_term`, and `trending_term_evidence` together in order — rebuilding only the candidate table leaves the marts
+with a stale `is_sensitive` flag and fails `assert_trending_term_sensitive_matches_candidate` (#1751). Changing a seed
+only needs the candidate and mart steps, because new drops are filtered downstream. Adding a term to the kept set needs
+`int_trending_term__jurisdiction_year` rebuilt.
 
 ## Limits
 
