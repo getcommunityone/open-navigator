@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rankShade, signedChange, statsOf } from './data'
+import { US_WHOLE_LABEL, inUsWhole, rankShade, shareOfUsWhole, signedChange, statsOf, usWholeTotal } from './data'
 import type { Metric, Row } from './types'
 
 const metrics: Metric[] = [
@@ -39,5 +39,37 @@ describe('statsOf', () => {
     expect(s.high?.r.fips).toBe('b')
     expect(s.low?.r.fips).toBe('a')
     expect(statsOf([], 'pov').median).toBeNull()
+  })
+})
+
+// #863: the Share section (02) and the Pivot Share column (03) take a share of the same whole: the 50 states and DC,
+// the geographies ACS "United States" covers. Puerto Rico is outside it. Stand-in rows, not ACS figures.
+describe('share of the U.S. total (#863)', () => {
+  const geo = (fips: string, name: string, v: number | null): Row => ({ fips, code: fips, name, region: null, vals: { pop: v } })
+  const ROWS: Row[] = [geo('01', 'Alabama', 300), geo('06', 'California', 600), geo('11', 'District of Columbia', 100), geo('72', 'Puerto Rico', 1000), geo('56', 'Wyoming', null)]
+
+  it('the whole is the 50 states and DC: Puerto Rico and empty values are left out', () => {
+    expect(inUsWhole({ fips: '72' })).toBe(false)
+    expect(inUsWhole({ fips: '11' })).toBe(true)
+    expect(usWholeTotal(ROWS, 'pop')).toBe(1000)
+    expect(US_WHOLE_LABEL).toBe('U.S. total (50 states + DC)')
+  })
+
+  it('a state has one share, whichever section asks', () => {
+    const total = usWholeTotal(ROWS, 'pop')!
+    expect(shareOfUsWhole(ROWS[1]!, 'pop', total)).toBeCloseTo(60)
+    // Before #863 the Pivot divided by every row (2000 here, with Puerto Rico), so California read 30 %.
+    expect(shareOfUsWhole(ROWS[1]!, 'pop', total)).not.toBeCloseTo((600 / 2000) * 100)
+  })
+
+  it('Puerto Rico and a missing value have no share of the U.S. total', () => {
+    const total = usWholeTotal(ROWS, 'pop')!
+    expect(shareOfUsWhole(ROWS[3]!, 'pop', total)).toBeNull()
+    expect(shareOfUsWhole(ROWS[4]!, 'pop', total)).toBeNull()
+  })
+
+  it('no whole when nothing in it has a value', () => {
+    expect(usWholeTotal([geo('72', 'Puerto Rico', 5)], 'pop')).toBeNull()
+    expect(usWholeTotal([], 'pop')).toBeNull()
   })
 })

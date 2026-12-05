@@ -133,3 +133,28 @@ export function statsSentence(st: MetricStats, slug: string, fmt: (slug: string,
   if (!st.n || !st.high || !st.low) return 'No data available for this metric in the scope shown.'
   return `Highest: ${nameList(st.highNames)} (${fmt(slug, st.high.v)}). Lowest: ${nameList(st.lowNames)} (${fmt(slug, st.low.v)}). Median: ${fmt(slug, st.median)}. ${st.n} ${st.n === 1 ? 'geography has' : 'geographies have'} a value.`
 }
+
+/** Puerto Rico's FIPS. ACS "United States" excludes it, so it is outside the U.S. total a share is taken of (#863). */
+export const PUERTO_RICO_FIPS = '72'
+/** What a share of a state-level count is a share of, in both the Share section and the Pivot's Share column. */
+export const US_WHOLE_LABEL = 'U.S. total (50 states + DC)'
+
+/** True for a geography inside the U.S. total: the 50 states and DC, not Puerto Rico. */
+export const inUsWhole = (r: Pick<Row, 'fips'>): boolean => r.fips !== PUERTO_RICO_FIPS
+
+/**
+ * The U.S. total of a count metric: the sum over the 50 states and DC that have a value (#863). The Share section and
+ * the Pivot's Share column both divide by this, so a state shows one share on the page. Null when nothing in the whole
+ * has a value (never a zero to divide by).
+ */
+export function usWholeTotal(rows: Row[], slug: string): number | null {
+  const xs = rows.filter(inUsWhole).map((r) => r.vals[slug]).filter((v): v is number => v != null)
+  const total = xs.reduce((a, v) => a + v, 0)
+  return xs.length && total > 0 ? total : null
+}
+
+/** A row's share of the U.S. total, in percent; null for Puerto Rico (outside the whole) or a missing value. */
+export function shareOfUsWhole(r: Row, slug: string, total: number): number | null {
+  const v = r.vals[slug]
+  return inUsWhole(r) && v != null && total > 0 ? (v / total) * 100 : null
+}
