@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useQuery } from '@tanstack/react-query'
 import { useMapCardSlot } from './MapCardSlot'
+import { CARD_HOLD_MS, cardHoldDelay } from './mapCardHold'
 import { tabBetweenMapAndCard } from './mapCardKeys'
 import { COUNTIES_ALBERS_TOPO, albersPoint, bboxOf, dotsFor, featAt, fetchTopo, meetingColor, toFeats } from '../../lib/dotMatrix'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
@@ -169,7 +170,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const leaveMap = () => {
     keepCard()
     if (!slot) setHover(pinned.current)
-    else hideTimer.current = setTimeout(() => setHover(pinned.current), 400)
+    else hideTimer.current = setTimeout(() => setHover(pinned.current), CARD_HOLD_MS)
   }
   // Close a card kept open (its Close button, or Escape with focus inside it, #1768): not kept, not shown, and focus back on the
   // map. The map takes focus first, while a county is still shown, so its focus handler does not start on another county.
@@ -362,14 +363,24 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const [bx0, by0, bx1, by1] = grid.bbox
   const hoverFeat = hover ? grid.feats.find((f) => f.id === hover) : undefined
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
+  // The pointer entered a county. With a card up in the slot, a county that has no card of its own waits a moment before it
+  // replaces the shown one (#1715), so a mouse crossing the map to the card's button doesn't lose the card on the way.
+  const enterCounty = (id: string) => {
+    keepCard()
+    keyNav.pointed()
+    const wait = cardHoldDelay({
+      inSlot: !!slot,
+      cardShown: !!passage,
+      same: id === hover,
+      nextHasCard: (passages ?? []).some((m) => m.evidence && (byCounty.get(id) ?? []).some((p) => norm(p.jurisdiction_name) === norm(m.jurisdiction_name))),
+    })
+    if (wait === 0) setHover(id)
+    else hideTimer.current = setTimeout(() => setHover(id), wait)
+  }
   const hoverIn = (id: string) =>
     touch
       ? undefined
-      : () => {
-          keepCard()
-          keyNav.pointed()
-          setHover(id)
-        }
+      : () => enterCounty(id)
   // The page's city (#1307): its ring and label are drawn bold, so the place asked stands out.
   const isScopeCity = (p: PlaceCount) => Boolean(scopeCity) && norm(townName(p)) === norm(scopeCity)
   // The town a county drills to: its town with the most meetings on record (a county government is not a town).
@@ -386,11 +397,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   // Stable handlers for the boxes (MapBox): they call whatever this render's closures are.
   boxActs.current = {
-    enter: (id) => {
-      keepCard()
-      keyNav.pointed()
-      setHover(id)
-    },
+    enter: (id) => enterCounty(id),
     pick: clickCounty,
   }
 
