@@ -22,7 +22,7 @@ move, announce and focus alike, and `e2e/story-nav.check.mjs` checks both.
 screen whose only populated category is the clear outcome (all green: every meeting read had the public for it, every
 bill enacted, every local vote advanced it, or what followed the meetings was only that clear outcome). Coming up,
 Nonprofits and What happened follow the same rule ([#1509](https://github.com/getcommunityone/open-navigator/issues/1509)).
-Overview and Recap always stay. A loading screen stays and says it is loading; a failed request stays. Nothing is
+Overview and Recap always stay. **Changed 5 Dec 2026 ([#1692](https://github.com/getcommunityone/open-navigator/issues/1692)):** so does **What you can do** (`next-steps`), placed before Recap here and before Your answer in the Data Center Story. It is exempt from the drop rule (`FRAME` in `storyScreenOmit.ts`, `planTopicScreens`) and from the settle logic's drops, because it says what is missing instead of going empty: upcoming meetings when there are any, otherwise the count of governments we record in the place (and, with none, that many governments aren't in our recordings yet), the nonprofits on record, and Find your town. The logic is `utils/nextSteps.ts`, the screen `components/stance/NextStepsPanel.tsx`. A loading screen stays and says it is loading; a failed request stays. Nothing is
 invented to fill a screen. The left-out rows are not written on the Overview. They are listed at
 `/data-explorer/story-quality` (`?story=`, `?state=`, `?city=`), which is the quality report for that story and place.
 When nothing was left out, that page says so and does not draw a row per screen.

@@ -15,6 +15,7 @@ import StoryScreenView from '../components/stance/StoryScreenView'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import { recordFor } from '../utils/recordNames'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import NextStepsPanel from '../components/stance/NextStepsPanel'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
 import { nonprofitsBoxes, sitesTimelineBoxes } from '../utils/screenBoxes'
@@ -721,6 +722,30 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                   boxes={upcomingQ.data ? <UpcomingBoxes data={upcomingQ.data} scopeLabel={label} /> : null}
                   right={
                     <UpcomingPanel
+                      topic={storyId}
+                      stateCode={stateCode}
+                      city={city}
+                      scopeLabel={label}
+                      subject={story.topic}
+                      basePath={`/stories/${storyId}`}
+                    />
+                  }
+                />
+              ))
+            }
+            if (s.kind === 'next-steps') {
+              return panel([story.topic, label, storyId, stateCode, city], () => (
+                <StoryScreenFrame
+                  id={s.id}
+                  index={i}
+                  eyebrow={s.eyebrow}
+                  headline="What you can do next"
+                  context="Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so."
+                  nextLabel={common.nextLabel}
+                  onNext={common.onNext}
+                  onPrev={common.onPrev}
+                  right={
+                    <NextStepsPanel
                       topic={storyId}
                       stateCode={stateCode}
                       city={city}

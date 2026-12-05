@@ -58,7 +58,7 @@ export interface StoryScreen {
    * readers answered (#950). `question` remains a kind for tests and any legacy screen helper; the story no longer opens on
    * it. `chart` is one dataset.
    */
-  kind: 'question' | 'scope' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline'
+  kind: 'question' | 'scope' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'next-steps'
   /** "For context": the screen is records about the topic that are not something said in a meeting (sites, projects). */
   kicker?: string
 }
@@ -85,6 +85,8 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
   { id: 'agendas', eyebrow: recordName('agendas'), chart: 'agenda-items', kind: 'chart' },
   { id: 'decisions', eyebrow: 'Decisions', chart: 'decisions', kind: 'chart' },
   { id: 'gatherings', eyebrow: recordName('gatherings'), chart: 'community-events', kind: 'chart' },
+  // What you can do (#1692): every place's story has this step, whatever the data (never dropped when empty).
+  { id: 'next-steps', eyebrow: 'What you can do', chart: null, kind: 'next-steps' },
   { id: 'verdict', eyebrow: 'Your answer', chart: null, kind: 'verdict' },
 ]
 
@@ -969,6 +971,9 @@ function screenTextRaw(
   if (screen.kind === 'timeline') {
     // The page words this screen from its own query (utils/siteTimeline.timelineHeadline); this is the fallback.
     return { headline: 'Data center sites over time', context: '', empty: false, failed: false }
+  }
+  if (screen.kind === 'next-steps') {
+    return { headline: 'What you can do next', context: '', empty: false, failed: false }
   }
   if (screen.kind === 'upcoming') {
     // The page words this screen from its own query (utils/topicUpcoming.upcomingHeadline); this is the fallback.

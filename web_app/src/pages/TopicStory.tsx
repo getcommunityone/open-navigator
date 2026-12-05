@@ -69,6 +69,7 @@ import LocalActionsTracker from '../components/stance/LocalActionsTracker'
 import PositionBreakdown from '../components/stance/PositionBreakdown'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolicy'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import NextStepsPanel from '../components/stance/NextStepsPanel'
 import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
 import { useTopicOrganizations } from '../hooks/useTopicOrganizations'
@@ -848,6 +849,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           ) : null,
         }
       }
+      case 'next-steps':
+        return {
+          headline: 'What you can do next',
+          context: 'Meetings you can attend, the nonprofits on record, and a way to find your own town. Every line is from a real record; where we have none, it says so.',
+          right: (
+            <NextStepsPanel topic={def.slug} stateCode={stateCode} scopeLabel={label} subject={subject} basePath={`/stories/${def.slug}`} />
+          ),
+        }
       case 'recap': {
         const parts = [
           captionQ.isSuccess ? meetingsWord(meetingCount) : null,
