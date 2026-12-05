@@ -170,3 +170,22 @@ export function pinFirst<T extends { id: string }>(pills: readonly T[], id: stri
 export function rankByMeetings<T extends { title: string; meetings: number }>(pills: readonly T[]): T[] {
   return [...pills].sort((a, b) => b.meetings - a.meetings || a.title.localeCompare(b.title))
 }
+
+/**
+ * Every topic as a pill (#1800): each live story, plus every topic the yoy response carries with at least one meeting in
+ * its latest year, with that count. For the header's row, which ranks all topics by meetings rather than picking the
+ * rising and heated ones. With no yoy data (loading, failed) it is just the live stories in the catalog's order.
+ */
+export function allTopicPills(live: LiveChip[], yoy: YoyResponse | null | undefined): HotPill[] {
+  const liveIds = new Set(live.map((s) => s.id))
+  const byId = new Map<string, HotPill>()
+  for (const s of live) byId.set(s.id, { id: s.id, title: s.title, topicId: null, live: true, rise: null, heat: null, heatRated: 0, score: 0, meetings: 0 })
+  for (const t of yoy?.topics ?? []) {
+    if (!(t.meetings_b > 0) && !liveIds.has(t.slug)) continue
+    const cur = byId.get(t.slug) ?? { id: t.slug, title: t.name, topicId: t.topic_id, live: liveIds.has(t.slug), rise: null, heat: null, heatRated: 0, score: 0, meetings: 0 }
+    cur.topicId = t.topic_id
+    cur.meetings = t.meetings_b
+    byId.set(t.slug, cur)
+  }
+  return [...byId.values()]
+}

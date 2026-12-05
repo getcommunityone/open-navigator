@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { YoyResponse, YoyTopic } from '../api/topicsYoy'
-import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, sortHotPills, topicHeated, topicRise } from './hotTopics'
+import { buildHotPills, parsePillSort, pillBadgeText, pinFirst, rankByMeetings, allTopicPills, sortHotPills, topicHeated, topicRise } from './hotTopics'
 
 const topic = (o: Partial<YoyTopic> & { slug: string }): YoyTopic => ({
   topic_id: 1, name: o.slug, source: 'civicsearch', has_story: false, year_a: '2025', year_b: '2026',
@@ -116,5 +116,21 @@ describe('rankByMeetings', () => {
     const row = [{ id: 'a', title: 'Parks', meetings: 5 }, { id: 'b', title: 'Budget', meetings: 90 }, { id: 'c', title: 'Animals', meetings: 5 }]
     expect(rankByMeetings(row).map((p) => p.id)).toEqual(['b', 'c', 'a'])
     expect(row.map((p) => p.id)).toEqual(['a', 'b', 'c'])
+  })
+})
+
+// #1800 (owner, 2026-12-04): the header ranks EVERY topic by its meetings, not only the rising or heated ones.
+describe('allTopicPills', () => {
+  it('includes every topic with meetings and every live story, once each', () => {
+    const p = allTopicPills(live, yoy([
+      topic({ slug: 'property-ownership', topic_id: 1, share_a: 0.1, share_b: 0.1, meetings_b: 3537 } as never),
+      topic({ slug: 'data-centers', topic_id: 7, share_a: 0.04, share_b: 0.08, meetings_b: 976, has_story: true } as never),
+    ]))
+    expect(p.map((x) => x.id).sort()).toEqual(['data-centers', 'guns', 'property-ownership'])
+    expect(p.find((x) => x.id === 'property-ownership')!.meetings).toBe(3537)
+    expect(p.find((x) => x.id === 'data-centers')!.live).toBe(true)
+  })
+  it('is just the live stories with no yoy data', () => {
+    expect(allTopicPills(live, undefined).map((x) => x.id)).toEqual(['data-centers', 'guns'])
   })
 })
