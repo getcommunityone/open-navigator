@@ -43,6 +43,8 @@ class Cur:
         self.sql = sql
 
     def fetchone(self):
+        if "count(DISTINCT l.video_id)" in self.sql:
+            return (7,)
         if "to_regclass" in self.sql:
             return (self.db.table_exists or "civicsearch" in self.sql,)
         return (json.dumps({"pickleball": 3}),)
@@ -230,3 +232,11 @@ def test_preview_shows_exactly_what_a_request_would_send():
 def test_show_flag_parses():
     ns = sp.build_parser().parse_args(["--topic", "a", "--dry-run", "--show", "3", "--show-file", "x.json"])
     assert ns.show == 3 and ns.show_file == "x.json"
+
+
+def test_only_government_channels_are_read_and_the_rest_are_counted_as_skipped():
+    """2026-12-05: a protest video filed under a town was in the topic links; only government channels are read."""
+    assert "c.is_government IS TRUE AND c.is_junk IS NOT TRUE" in sp.MEETINGS_SQL
+    plan = plan_for(DB())
+    assert plan.topics[TOPIC].skipped_not_government == 7
+    assert "skipped" in sp.format_plan(plan, 0.042)
