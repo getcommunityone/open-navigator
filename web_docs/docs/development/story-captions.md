@@ -100,12 +100,14 @@ so Alabama was divided. Seven of twelve is 58%, so the nation kept the strongest
   neither count, so "7 of 12" is 7 of the 12 that went one way or the other. There is no minimum number of decisions:
   one is enough, as it already was for a title without a strong verb (Alabama's one decision). An even split changes
   nothing. A minimum is a choice still open to the owner.
-- **A place shown a broader title never gets the strong verb.** A town with too few meetings of its own is shown its
-  state's conclusion (#1200, #1316). The facts sent for that carry the state's meetings but not the state's recorded
-  decisions, so the test above cannot be run from the town's page, and the state's own page may read "is divided on".
-  Such a title therefore reads "mostly opposes" or "mostly supports", whatever the state's share. Sending the broader
-  scope's decisions, so that the town's page can show exactly what the state's page shows, is
-  [#1807](https://github.com/getcommunityone/open-navigator/issues/1807).
+- **A place shown a broader title shows exactly that scope's title** ([#1807](https://github.com/getcommunityone/open-navigator/issues/1807)).
+  A town with too few meetings of its own is shown its state's conclusion (#1200, #1316). Each `wider` item of
+  `GET /api/topics/{topic}/caption-facts` now carries `votes` (`decisions`, `decisions_for`, `decisions_against`: the same
+  meaning and the same query as the top-level `votes`, scoped to the state), so the town's page runs the same test as the
+  state's own page: the strong verb when nothing points the other way, "[State] is divided on [topic]." when more of the
+  state's decisions went the other way, with the state's votes ending the basis line. A town and its state with the same
+  facts read the same title. Between #1787 and #1807 such a title never took a strong verb; that rule is gone. An older
+  server that sends no `votes` on a `wider` item still gets a title without a strong verb, since the test cannot be run.
 - **A title without a strong verb is unchanged.** "Mostly opposes" and "mostly supports" still give way only when two
   thirds of the decisions went the other way (#1290). An even split of decisions changes nothing.
 - **Today** the nation reads "America is divided on data centers." Alabama's title is unchanged.

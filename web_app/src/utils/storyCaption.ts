@@ -698,17 +698,28 @@ function widerPosition(
       : spoke === 0
         ? `Of its ${meetingsWord(own.read)} read, the public spoke on it in none.`
         : `Of its ${meetingsWord(own.read)} read, the public spoke in ${fmt(spoke)}, under the ${fmt(HATES_MIN_MEETINGS[level])} a conclusion of its own needs.`
+    // #1807: the broader scope's recorded votes come with it, so the town runs the same record check the scope's own page
+    // does and shows exactly its title, strong verb or "is divided on" included. An older server sends no `votes` key:
+    // then the check cannot be run and the title stays without a strong verb, as before.
+    const hasVotes = 'votes' in w
+    const e = recordedEvidence({ votes: w.votes ?? null } as TopicCaptionFacts)
+    const template = positionTemplate(hasVotes ? copy : { ...copy, hates: undefined, loves: undefined }, words, v, name)
+    const strong = template.some((part) => typeof part === 'string' && [copy.hates, copy.loves].some((verb) => verb && part.trim() === verb))
+    const sideOf = voteSide(e) == null && strong ? voteMajoritySide : voteSide
+    const votes = sideOf(e)
+    const claim = v.kind === 'majority' ? v.side : null
+    const divided = hasVotes && votes != null && claim != null && votes !== claim
+    const basis = [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic)]
+    if (divided) basis.push(voteSideClause(e, copy.topic, sideOf))
     return {
       kind: 'wider_position',
-      // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis. Never with a
-      // strong verb (#1781): these facts carry the broader scope's meetings but not its recorded votes, so the test that
-      // can turn "hates" into "is divided on" cannot be run here, and that scope's own page may say "is divided on".
-      template: positionTemplate({ ...copy, hates: undefined, loves: undefined }, words, v, name),
+      // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis.
+      template: divided ? [name, ' is divided on ', T, '.'] : template,
       place: label,
       widerPlace: name,
-      basis: [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic)].filter(Boolean).join(' '),
+      basis: basis.filter(Boolean).join(' '),
       ai: true,
-      verdict: v.kind === 'majority' ? v.side : 'split',
+      verdict: divided ? 'split' : v.kind === 'majority' ? v.side : 'split',
     }
   }
   return null

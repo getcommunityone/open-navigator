@@ -322,14 +322,7 @@ export interface TopicCaptionFacts {
    * Recorded votes in scope (data centers only, #1289): decisions with a tally and their summed votes. Null when no meeting
    * in scope was reviewed; absent on older servers.
    */
-  votes?: {
-    decisions: number
-    for: number
-    against: number
-    /** #1290: decisions whose vote went for / against the data center (dbt vote_side); null when not available. */
-    decisions_for?: number | null
-    decisions_against?: number | null
-  } | null
+  votes?: CaptionVotes | null
   /** #1330: officials' position in the meeting reading (P >= 0.7 for a side), and meetings with any position. */
   official_against_meetings?: number | null
   official_for_meetings?: number | null
@@ -371,6 +364,16 @@ export interface TopicCaptionFacts {
   wider?: CaptionWiderLean[] | null
 }
 
+/** Recorded votes in scope (#1289). */
+export interface CaptionVotes {
+  decisions: number
+  for: number
+  against: number
+  /** #1290: decisions whose vote went for / against the data center (dbt vote_side); null when not available. */
+  decisions_for?: number | null
+  decisions_against?: number | null
+}
+
 /** One broader scope's AI reading (Jev) for the caption's fallback (#1182). */
 export interface CaptionWiderLean {
   level: 'state' | 'national'
@@ -384,6 +387,8 @@ export interface CaptionWiderLean {
   public_split_meetings?: number
   public_silent_meetings?: number
   disagreement_meetings: number
+  /** #1807: this scope's recorded votes, same meaning as `TopicCaptionFacts.votes`. Null when not read; absent on older servers. */
+  votes?: CaptionVotes | null
 }
 
 /** `GET /api/topics/{topic}/caption-facts?state=&city=` (#1125). */
