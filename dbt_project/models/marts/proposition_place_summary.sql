@@ -104,7 +104,7 @@ place as (
     select distinct on (jurisdiction_id) jurisdiction_id, state_code, state, jurisdiction_name
     from readings
     order by jurisdiction_id
-)
+),
 
 flagged as (
 select

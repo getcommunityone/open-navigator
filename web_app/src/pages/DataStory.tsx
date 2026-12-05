@@ -64,6 +64,8 @@ import { placeLoadingText } from '../utils/placePhase'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
+import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
+import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { captionSubhead, captionText, pickCaption, strongVerbNote, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
@@ -294,6 +296,24 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const activeStore = useMemo(createActiveScreenStore, [])
   useLayoutEffect(() => activeStore.set(screens[active]?.id ?? null), [activeStore, screens, active])
   useStoryBoxTransition(rootRef, active, reduced)
+  // What Share sends and the tab says (#1938): the current screen's own heading and facts line, else the page's caption title
+  // and basis (the Overview always speaks with the caption).
+  const shareCopy = (() => {
+    const topic = story?.topic ?? storyId
+    if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
+    const c = pickCaption(storyId, captionQ.data, scope)
+    const cur = screens[active]
+    const t = texts[active]
+    let heading: string | undefined = t && !t.empty && !t.failed ? t.headline : undefined
+    let context: string | undefined = t && !t.empty && !t.failed ? t.context : undefined
+    // The three data screens write their own headline from their own request, as the screen draws it.
+    if (cur?.kind === 'outcomes') [heading, context] = [outcomesQ.data ? outcomesHeadline(outcomesQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    if (cur?.kind === 'nonprofits') [heading, context] = [nonprofitsQ.data ? nonprofitsHeadline(nonprofitsQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    if (cur?.kind === 'upcoming') [heading, context] = [upcomingQ.data ? upcomingHeadline(upcomingQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
+    const own = cur && ['question', 'scope', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
+    return composeShareCopy({ ...own, headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.city), facts: [c.basis] })
+  })()
+  useExactDocumentTitle(shareCopy.title)
   // A reader who has stopped gets a calm cue on the screen's next step; first idle nudge plays a soft sound when sound is on (#966).
   useIdleNudge({
     rootRef,
@@ -536,6 +556,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         }
         close={<StoryClose to={storyCloseHref(storyId, askedQuery)} escape={!dialogOpen} />}
         title={story.title}
+        shareTitle={shareCopy.title}
+        shareText={shareCopy.text}
         label={label}
         heading={
           <>

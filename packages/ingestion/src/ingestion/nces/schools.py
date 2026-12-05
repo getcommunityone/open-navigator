@@ -51,8 +51,18 @@ COLUMNS = {
 
 
 def _dsn() -> str:
-    url = os.getenv("MDM_DATABASE_URL") or os.getenv("DATABASE_URL") \
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
+    url = (
+        os.getenv("MDM_DATABASE_URL")
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or os.getenv("DATABASE_URL")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No database URL configured: set MDM_DATABASE_URL, "
+            "OPEN_NAVIGATOR_DATABASE_URL, NEON_DATABASE_URL_DEV, or DATABASE_URL."
+        )
     return url.replace("postgres://", "postgresql://", 1) if url.startswith("postgres://") else url
 
 

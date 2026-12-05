@@ -1,6 +1,7 @@
 import ScreenBoxes from './ScreenBoxes'
 import { verdictBoxes } from '../../utils/screenBoxes'
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useColumnFit } from './useColumnFit'
 import { useScreenActive } from './ActiveScreen'
 import { Link } from 'react-router-dom'
 import type { ChoiceMoment, ChoiceResults, ChoiceScopes, StanceQuestion } from '../../api/stance'
@@ -120,6 +121,22 @@ function QuestionUnavailable({ vote }: { vote: VoteState }) {
   )
 }
 
+/** The vote screens' text column on a short desktop window (#1940): what doesn't fit waits behind "More on this screen". The
+ *  answers never wait. */
+function useVoteColumnFit(leftRef: React.RefObject<HTMLDivElement | null>, screenId: string, activeProp: boolean | undefined) {
+  const active = useScreenActive(screenId, activeProp ?? false)
+  const [more, setMore] = useState(false)
+  const hasMore = useColumnFit(leftRef, active, more, null)
+  useEffect(() => {
+    if (!active) setMore(false)
+  }, [active])
+  return (
+    <button type="button" className="folio-link-btn stance-left-more" data-on={hasMore || more ? '' : undefined} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+      {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}
+    </button>
+  )
+}
+
 function Frame(p: { screen: StoryScreen; index: number; active?: boolean; single: boolean; className?: string; children: ReactNode }) {
   const active = useScreenActive(p.screen.id, p.active ?? false)
   return (
@@ -145,6 +162,7 @@ export function QuestionScreen(p: ScreenProps) {
   const { vote } = p
   const [leftRef] = useOwnScroll()
   const said = optionLabel(vote.question, vote.before)
+  const moreButton = useVoteColumnFit(leftRef, p.screen.id, p.active)
   return (
     <Frame screen={p.screen} index={p.index} active={p.active} single className="stance-vote-question">
       <div className="stance-left" ref={leftRef}>
@@ -164,6 +182,7 @@ export function QuestionScreen(p: ScreenProps) {
             </p>
           )}
         </div>
+        {moreButton}
         {/* #1138: the same nav as every screen; until an answer is given, "Skip" takes Next's spot. */}
         <ScreenNav
           nextLabel={p.nextLabel ?? 'Next'}
@@ -197,6 +216,7 @@ interface VerdictProps extends ScreenProps {
 export function VerdictScreen(p: VerdictProps) {
   const { vote, scope } = p
   const [leftRef, rightRef] = useOwnScroll()
+  const moreButton = useVoteColumnFit(leftRef, p.screen.id, p.active)
   const q = vote.question
   const answered = q != null && optionLabel(q, vote.after) != null
   const change = q ? answerChange(q, vote.before, vote.after) : null
@@ -240,6 +260,7 @@ export function VerdictScreen(p: VerdictProps) {
             </p>
           )}
         </div>
+        {moreButton}
         {/* #981: the statements are asked in the story itself, so the story ends here, not at a separate challenge.
             #1138: the same nav as every screen; the link to the records takes Next's spot once answered. */}
         <ScreenNav

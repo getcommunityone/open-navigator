@@ -43,8 +43,12 @@ def _db_url() -> str:
         or (os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
         or (os.getenv("NEON_DATABASE_URL") or "").strip()
         or (os.getenv("DATABASE_URL") or "").strip()
-        or "postgresql://postgres:password@localhost:5433/open_navigator"
     )
+    if not raw:
+        raise RuntimeError(
+            "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, NEON_DATABASE_URL, or DATABASE_URL."
+        )
     if raw.startswith("postgres://"):
         return raw.replace("postgres://", "postgresql://", 1)
     return raw

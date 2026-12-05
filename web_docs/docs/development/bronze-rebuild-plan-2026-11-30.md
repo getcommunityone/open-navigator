@@ -620,3 +620,18 @@ the same. On December 5 the same view vanished again, mid-run, while another ses
 
 The December 5 run recreated 83 views. Nineteen are still missing: the 4 Jev views held back, and 15 whose sources are
 missing or have changed (the list is in #1884).
+
+## Revision 2026-12-05 (b): the Jev marts refuse to shrink (#1956)
+
+On December 5, 2026 another session ran `dbt run --select stg_jev__transcript_screen+ stg_jev__video_meeting_kind+` while
+`bronze_transcript_screen_jev` held 545 rows. That rebuilt `data_center_meeting_lean` (1,813 to 14 rows),
+`meeting_video_kind` (6,264 to 367) and `meeting_policy_question_jev` (2,603 to 13), and then `governing_body` and
+`body_recent_speaker` from the shrunk `meeting_video_kind`. The run was stopped. The three marts were restored from Neon
+prod's served copies (insert-only, `data_center_meeting_lean` without its 28 no-state rows, #1772), and the body marts were
+rebuilt from the restored `meeting_video_kind`.
+
+Those four Jev marts (and `topic_meeting_lean`) now carry the post-hook `guard_no_shrink` (`dbt_project/macros/guard_no_shrink.sql`).
+It runs inside the build's transaction and raises if the new table has fewer than 80% of the rows of the table it replaces
+(for tables of 50 rows or more). The raise rolls back the swap, so the old table stays. A deliberate shrink passes
+`--vars '{allow_shrink: true}'`. The rule above still stands: don't select the Jev views or these marts while their bronze
+input is short.

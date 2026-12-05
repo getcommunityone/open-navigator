@@ -65,12 +65,9 @@ def default_database_url() -> str:
     explicit = (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
     if explicit:
         return explicit
-    host = os.getenv("POSTGRES_HOST", "localhost")
-    port = os.getenv("POSTGRES_PORT", "5433")
-    user = os.getenv("POSTGRES_USER", "postgres")
-    pwd = os.getenv("POSTGRES_PASSWORD", "password")
-    db = os.getenv("POSTGRES_DB", "open_navigator")
-    return f"postgresql://{user}:{pwd}@{host}:{port}/{db}"
+    raise RuntimeError(
+        "No database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+    )
 
 
 def iter_transcript_files(source_root: Path) -> Iterator[Path]:

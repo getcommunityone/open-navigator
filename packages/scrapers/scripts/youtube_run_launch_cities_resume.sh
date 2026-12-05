@@ -40,7 +40,12 @@ run_analyze_14d() {
   local jid="$1" state="$2"
   echo "--- analyze last 14d $jid ---"
   local vids
-  vids=$(psql "${DATABASE_URL:-postgresql://postgres:password@localhost:5433/open_navigator}" -tA -c "
+  local db_url="${OPEN_NAVIGATOR_DATABASE_URL:-${NEON_DATABASE_URL_DEV:-${DATABASE_URL:-}}}"
+  if [[ -z "$db_url" ]]; then
+    echo "ERROR: Set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV before running." >&2
+    return 1
+  fi
+  vids=$(psql "$db_url" -tA -c "
     SELECT y.video_id
     FROM bronze.bronze_event_youtube y
     JOIN bronze.bronze_event_youtube_transcript t ON t.video_id = y.video_id AND t.has_transcript

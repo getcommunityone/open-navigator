@@ -148,6 +148,27 @@ def test_public_city_is_matched_by_the_normalized_whole_name(monkeypatch) -> Non
     assert pub and pub[0][1] == "VA" and pub[0][2] == "ashburn"
 
 
+@pytest.mark.parametrize("topic", ["data-centers", "water-fluoridation"])
+def test_every_city_step_uses_normalized_place_name(monkeypatch, topic: str) -> None:
+    """#1719: meetings, public, actions, linked_bills, and upcoming must all match
+    a prefixed city ("City of Ashburn") via place_name_sql and the normalized name."""
+    conn = _Conn()
+    r = _get(monkeypatch, conn, f"/api/topics/{topic}/outcomes", {"state": "VA", "city": "City of Ashburn"})
+    assert r.status_code == 200
+    assert r.json()["city"] == "City of Ashburn"
+
+    city_calls = [(sql, args) for sql, args in conn.calls if "$3" in sql and "LIMIT $3" not in sql]
+    # Expect all 11 city-scoped queries (meetings x2, public x2, actions x2, links x3, upcoming x2).
+    assert len(city_calls) == 11
+    for sql, args in city_calls:
+        assert args == (topic, "VA", "ashburn"), f"unexpected args {args} for {sql[:80]!r}"
+        assert "lower(" in sql and "regexp_replace(" in sql, f"missing place_name_sql in {sql[:80]!r}"
+        assert "lower(k.jurisdiction_name) = lower($3::text)" not in sql
+        assert "lower(r.jurisdiction_name) = lower($3::text)" not in sql
+        assert "lower(m.jurisdiction_name) = lower($3::text)" not in sql
+        assert "lower(u.jurisdiction_name) = lower($3::text)" not in sql
+
+
 def test_data_centers_reads_its_own_reading(monkeypatch) -> None:
     conn = _Conn({"actions": [{"outcome": "approved", "n": 2}, {"outcome": "moratorium", "n": 1}, {"outcome": "denied", "n": 1}]})
     s = _get(monkeypatch, conn, "/api/topics/data-centers/outcomes").json()["steps"]

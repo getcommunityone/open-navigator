@@ -158,6 +158,11 @@ passage. They now quote it this way, server-side:
    (26 Nov 2026) the rule drops 131 of 18,045 topic-linked recordings and 56 of 1,859 data-center recordings; for
    Alabama guns, 12 of 386 (Montgomery police and mayor media briefings, a police academy graduation, the Athens
    interview, a podcast and a game stream). Jev has not screened 11,971 topic-linked recordings yet.
+   **Changed 5 Dec 2026 ([#1241](https://github.com/getcommunityone/open-navigator/issues/1241)):** the same rule now
+   filters `int_transcript_keyword_topic` in dbt (reading `stg_jev__video_meeting_kind`, the source of
+   `public.meeting_video_kind`), so `topic_transcript_link`, `browse_*_transcript_count`, captions, maps and lists all
+   exclude recordings where `meeting_video_kind.is_public_meeting` is false, while keeping unscreened recordings
+   conservatively.
 2. **Meetings where the public took a side first.** Topic stories (`GET /api/topics/{id}/states`, `newest`) pick, per
    state, the newest meeting where `topic_meeting_lean` reads the public as mostly opposed, mostly supportive or mixed;
    only when the state has none, its other meetings (screened meetings first), newest first. Each pick carries

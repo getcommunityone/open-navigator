@@ -45,7 +45,17 @@ parsed as (
         nullif(trim(initcap(role)), '')                        as title,
 
         nullif(trim(district), '')                             as district,
-        nullif(trim(organization_name), '')                    as jurisdiction,
+        -- State legislature county-delegation committees whose OpenStates name
+        -- is a bare county/parish name (e.g. Alabama's "Tuscaloosa County"
+        -- committee) would otherwise read as county government officials (#1066).
+        case
+            when lower(trim(organization_classification)) = 'committee'
+             and ocd_jurisdiction_id ~ '^ocd-jurisdiction/country:us/(?:state|territory|district):[a-z]{2}/government$'
+             and nullif(trim(organization_name), '') is not null
+             and trim(organization_name) ~* '(?:county|parish)$'
+            then trim(organization_name) || ' Legislative Delegation (State Legislature Committee)'
+            else nullif(trim(organization_name), '')
+        end                                                    as jurisdiction,
         nullif(trim(organization_classification), '')          as chamber,
 
         nullif(lower(trim(email)), '')                         as email,

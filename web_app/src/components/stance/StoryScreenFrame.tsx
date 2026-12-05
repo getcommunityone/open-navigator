@@ -1,3 +1,4 @@
+import { useColumnFit } from './useColumnFit'
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -61,6 +62,8 @@ export default function StoryScreenFrame(props: Props) {
   // On a phone the screen fits above the bottom bar (#1290): what doesn't fit waits behind "More".
   const [more, setMore] = useState(false)
   const hasMore = useScreenFit(sectionRef, rightRef, p.active, more || !!p.glance)
+  // On a short desktop window the text column folds its lowest blocks behind the same control (#1940).
+  const columnMore = useColumnFit(leftRef, p.active, more || !!p.glance, p.children)
   useEffect(() => {
     if (!p.active) setMore(false)
   }, [p.active])
@@ -113,6 +116,11 @@ export default function StoryScreenFrame(props: Props) {
                 {p.record.name}: every record <span aria-hidden="true">→</span>
               </Link>
             </p>
+          )}
+          {!phone && (
+            <button type="button" className="folio-link-btn stance-left-more" data-on={columnMore || more ? '' : undefined} aria-expanded={more} onClick={() => setMore((m) => !m)}>
+              {more ? 'Less' : 'More on this screen'} {more ? '↑' : '↓'}
+            </button>
           )}
           <ScreenNav ref={nextRef} nextLabel={p.nextLabel} onNext={p.onNext} onPrev={p.onPrev} primary={p.navPrimary} />
         </div>

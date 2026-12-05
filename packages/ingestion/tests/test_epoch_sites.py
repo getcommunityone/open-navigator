@@ -56,18 +56,21 @@ def test_dsn_never_reads_neon_urls(monkeypatch) -> None:
 
     monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://u:p@ep-prod.neon.tech/db")
     monkeypatch.setenv("NEON_DATABASE_URL_DEV", "postgresql://u:p@ep-dev.neon.tech/db")
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("POSTGRES_PASSWORD", "pw")
-    assert epoch_sites._dsn() == "postgresql://postgres:pw@localhost:5433/open_navigator"
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        epoch_sites._dsn()
 
 
 def test_dsn_uses_postgres_database_url_or_explicit(monkeypatch) -> None:
     from ingestion.data_centers import epoch_sites
 
+    monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     monkeypatch.setenv("DATABASE_URL", "postgresql://u:p@db.local:5433/x")
     assert epoch_sites._dsn() == "postgresql://u:p@db.local:5433/x"
     monkeypatch.setenv("DATABASE_URL", "sqlite:///./users.db")  # the legacy user DB is ignored
-    assert "localhost:5433" in epoch_sites._dsn()
+    with pytest.raises(RuntimeError, match="OPEN_NAVIGATOR_DATABASE_URL"):
+        epoch_sites._dsn()
     assert epoch_sites._dsn("postgresql://u:p@other:5432/y") == "postgresql://u:p@other:5432/y"
 
 

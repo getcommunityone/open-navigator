@@ -83,6 +83,15 @@ export const CONTESTED_LENS: Lens = LENSES[0]
 // passages as the same rich preview tile (YouTube still + place/date) the
 // homepage and Browse Topics use, with a cyan "Transcript" badge that matches
 // the Transcripts tab header. Not part of the LENSES carousel set.
+// News story tile (#1941): a local-government headline from public.news_story, linking out to the publisher.
+export const NEWS_LENS: Lens = {
+  id: 'news',
+  em: '\u{1F4F0}',
+  label: 'News',
+  desc: 'A news story about a local government',
+  clr: '#be123c',
+}
+
 export const TRANSCRIPT_LENS: Lens = {
   id: 'transcript',
   em: '\u{1F4C4}',

@@ -412,7 +412,7 @@ invented in SQL; the harness's results, applied with the numbers above, will set
 
 `python -m llm.typesafe.screen_propositions --topic <topic-slug>[,<topic-slug>...] [--limit N] [--dry-run] [--max-usd X]`
 
-- **Meetings:** as v1: captioned meetings linked to the topic in `public.topic_transcript_link`, newest first, `--limit` per topic. The transcript is read DB-first, then split into item episodes (1.4) with the privacy pre-screen on (1.6), so a chunk about an individual case never reaches a request. An episode is read for a topic when one of the topic's keywords is in it, with all of the topic's propositions.
+- **Meetings:** captioned meetings linked to the topic in `public.topic_transcript_link`, newest first, `--limit` per topic, read only when they are LocalView meetings (unless the channel is junk) or come from a channel classified as a government's and not junk. Everything else is reported by reason: junk, no channel on record, channel undecided, channel not a government's. A protest video filed under a town was in the first sample, which is why. The transcript is read DB-first, as v1 does.
 - **One passage, one call:** a passage that hits several requested topics is sent once with every question that applies (1.9). The per-topic rows of the dry-run table are each topic alone, so they can add up to more than the total.
 - **Skip:** a (video, episode, proposition, question version) already in `bronze.bronze_transcript_proposition_jev` is not read again. A missing table counts as nothing screened.
 - **`--dry-run`:** counts meetings, episodes, requests and estimated input tokens, prices them at Jev's listed rate (`llm/usage/prices.yaml`) and prints a table. It sends nothing and writes nothing (no DDL).
@@ -422,6 +422,14 @@ invented in SQL; the harness's results, applied with the numbers above, will set
 ---
 
 # 4. Scope: all 107 topics
+
+:::note Scope decision, 2026-12-05
+The owner narrowed for/against readings to **14 topics**:
+- **Pilot (9):** homelessness and shelters, traffic safety, parks funding, bike lanes, guns, short-term rentals, pickleball, license plate readers, water fluoridation.
+- **After a passing pilot (5):** budget, local taxation, zoning regulations, affordable housing, water/sewer/stormwater.
+
+Every other topic shows meeting counts and quoted passages only, with no for/against reading. The propositions for the rest stay defined in `llm.typesafe.propositions` but aren't screened or published. Since 2026-12-05 the CivicSearch themes are merged into 64 curated topics ([#1850](https://github.com/getcommunityone/open-navigator/issues/1850), [#1851](https://github.com/getcommunityone/open-navigator/issues/1851)). The tables below describe the full design for reference.
+:::
 
 | Group | Topics | Treatment |
 |---|---|---|

@@ -17,7 +17,7 @@ via the ``DATA_COMMONS_API_KEY`` env var or ``--api-key``.
 
 Usage:
     export DATA_COMMONS_API_KEY=your_key_here
-    export DATABASE_URL=postgresql://postgres:password@localhost:5433/open_navigator
+    export OPEN_NAVIGATOR_DATABASE_URL="$NEON_DATABASE_URL_DEV"
     python -m ingestion.google_data_commons.bronze
     python -m ingestion.google_data_commons.bronze --limit 50
     python -m ingestion.google_data_commons.bronze --fips 01073,01089,01097

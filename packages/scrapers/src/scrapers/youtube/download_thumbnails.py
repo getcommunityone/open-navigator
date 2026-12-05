@@ -78,10 +78,11 @@ REASON_NOT_FOUND = "not_found"
 REASON_FETCH_ERROR = "fetch_error"
 DEFAULT_THUMBNAILS_ROOT = Path("data/thumbnails")
 DEFAULT_DSN = (
-    os.getenv("DATABASE_URL")
+    os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+    or os.getenv("DATABASE_URL")
     or os.getenv("NEON_DATABASE_URL_DEV")
-    or "postgresql://postgres:password@localhost:5433/open_navigator"
-)
+    or ""
+).strip()
 
 
 def _now_iso() -> str:
@@ -395,7 +396,11 @@ def _parse_shard(value: str) -> tuple[int, int]:
 @exit_if_vpn_off
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--dsn", default=DEFAULT_DSN, help="Postgres URL")
+    parser.add_argument(
+        "--dsn",
+        default=DEFAULT_DSN or None,
+        help="Postgres URL (default: OPEN_NAVIGATOR_DATABASE_URL / NEON_DATABASE_URL_DEV / DATABASE_URL)",
+    )
     parser.add_argument(
         "--out-root", type=Path, default=DEFAULT_THUMBNAILS_ROOT,
         help="thumbnails root directory (default: data/thumbnails)",
@@ -424,6 +429,11 @@ def main(argv: list[str] | None = None) -> int:
         help="report planned paths + counts and exit",
     )
     args = parser.parse_args(argv)
+    if not args.dsn:
+        raise RuntimeError(
+            "No database URL configured: pass --dsn or set OPEN_NAVIGATOR_DATABASE_URL, "
+            "NEON_DATABASE_URL_DEV, or DATABASE_URL."
+        )
     require_vpn()  # thumbnails come from i.ytimg.com, only through the VPN (#488)
 
     thumb_root = args.out_root.resolve()

@@ -16,11 +16,19 @@ import os
 from sqlalchemy import create_engine
 from sqlalchemy.engine import Engine
 
-LOCAL_WAREHOUSE_DSN = "postgresql://postgres:password@localhost:5433/open_navigator"
-
-
 def warehouse_dsn() -> str:
-    url = os.getenv("MDM_DATABASE_URL") or os.getenv("DATABASE_URL") or LOCAL_WAREHOUSE_DSN
+    url = (
+        os.getenv("MDM_DATABASE_URL")
+        or os.getenv("OPEN_NAVIGATOR_DATABASE_URL")
+        or os.getenv("NEON_DATABASE_URL_DEV")
+        or os.getenv("DATABASE_URL")
+        or ""
+    ).strip()
+    if not url:
+        raise RuntimeError(
+            "No MDM database URL configured: set MDM_DATABASE_URL, "
+            "OPEN_NAVIGATOR_DATABASE_URL, NEON_DATABASE_URL_DEV, or DATABASE_URL."
+        )
     if url.startswith("postgres://"):
         url = url.replace("postgres://", "postgresql://", 1)
     return url
