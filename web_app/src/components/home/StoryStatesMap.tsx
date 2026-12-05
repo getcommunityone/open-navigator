@@ -46,6 +46,8 @@ import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
+import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
+import { useStateCoverage } from '../../hooks/useStateCoverage'
 
 export interface StateMarker {
   state_code: string
@@ -196,6 +198,10 @@ export const MEETINGS_NO_STANCE_LABEL = 'Came up at meetings, no side known (dar
 // Says what the empty colour means and what it does not (owner, 2026-12-04, "This is not helpful"): no meeting on the
 // topic in the recordings we hold, which is not the same as none held.
 export const NO_MEETINGS_LABEL = 'Not in the meetings we have recorded'
+/** #1693: the two things NO_MEETINGS_LABEL stood for. Maps with coverage counts draw them apart. */
+export const QUIET_LABEL = 'We record meetings here; this didn’t come up'
+export const NO_RECORDINGS_LABEL = 'No recordings from here yet (empty outline)'
+export const NO_RECORDINGS_STROKE = '#78716c'
 
 /**
  * The key entries every stance map shares (#1674), so the same data gets the same entries and words on the home map, the
@@ -210,6 +216,10 @@ export const stanceMapKey = {
   /** The grey ramp of meetings, darker = more. */
   meetingsRamp: (label: string = MEETINGS_NO_STANCE_LABEL): LegendItem => ({ key: 'meetings', label, color: MEETING_GREYS[2], shape: 'ramp', ramp: MEETING_GREYS }),
   empty: (): LegendItem => ({ key: 'empty', label: NO_MEETINGS_LABEL, color: HOUSE_THEME.neutral }),
+  /** We record meetings here and the topic didn't come up (#1693): the quiet neutral fill. */
+  quiet: (): LegendItem => ({ key: 'quiet', label: QUIET_LABEL, color: HOUSE_THEME.neutral }),
+  /** We have no recordings from here (#1693): an empty outline, never a fill that reads as a low value. */
+  noRecordings: (): LegendItem => ({ key: 'no-recordings', label: NO_RECORDINGS_LABEL, color: NO_RECORDINGS_STROKE, shape: 'box' }),
 }
 
 /** The same four entries when the split counts meetings by the AI reading (#1127). */
@@ -299,6 +309,8 @@ interface StateBoxProps {
   size: number
   active: boolean
   fill: string
+  /** #1693: no recordings from this state: an empty outline instead of a fill. */
+  hollow?: boolean
   opacity: number
   strokeWidth: number | undefined
   hoverable: boolean
@@ -322,11 +334,12 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
       height={p.size}
       rx={p.size * 0.12}
       data-active={p.active ? '' : undefined}
-      fill={p.fill}
+      fill={p.hollow ? 'none' : p.fill}
+      pointerEvents={p.hollow ? 'all' : undefined}
       opacity={p.opacity}
       // The whole hovered state stands out (#1277), with the hovered box itself crisp so per-meeting moves read (#1357).
-      stroke={p.active ? '#1c1917' : undefined}
-      strokeWidth={p.strokeWidth}
+      stroke={p.active ? '#1c1917' : p.hollow ? NO_RECORDINGS_STROKE : undefined}
+      strokeWidth={p.hollow && !p.active && p.strokeWidth == null ? 0.6 : p.strokeWidth}
       style={{ cursor: p.code ? 'pointer' : 'default' }}
       onMouseEnter={p.hoverable ? () => p.onEnter(p.i) : undefined}
       onClick={() => p.onPick(p.i)}
@@ -390,6 +403,13 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const gridPending = revealFullGrid && drawn < totalDots
   const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
   const meetingsBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
+  // #1693: recorded meetings for the states with no meeting on the topic, to tell "we record it and it didn't come up" from
+  // "we have no recordings". Only the national map; a zoomed state is one outline.
+  const quietCodes = useMemo(() => {
+    if (!grid || grid.zoomed || byState == null) return []
+    return [...new Set(grid.feats.map((f) => STATE_FIPS_TO_CODE[f.id]).filter((c): c is string => !!c && (meetingsBy.get(c) ?? 0) <= 0))]
+  }, [grid, byState, meetingsBy])
+  const recorded = useStateCoverage(quietCodes, quietCodes.length > 0)
   const boxes = useMemo<Box[] | null>(() => {
     if (!grid) return null
     const byFips = new Map<string, typeof grid.dots>()
@@ -502,6 +522,10 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
     return BOX_COLORS.none
   }
+  // #1693: the case of a state with no meeting on the topic. Only states whose recorded count is served are told apart.
+  const caseOf = (code: string | null | undefined) => (code ? coverageCase(meetings.get(code) ?? 0, recorded.get(code)) : 'unknown')
+  const anyQuiet = quietCodes.some((c) => caseOf(c) === 'quiet')
+  const anyNone = quietCodes.some((c) => caseOf(c) === 'none')
 
   const listed = [...new Set([...byState.filter((s) => s.meetings > 0).map((s) => s.state_code), ...split.map((s) => s.state_code)])]
     .map((code) => ({ code, name: stateName(code), meetings: meetings.get(code) ?? 0, st: stanceBy.get(code) }))
@@ -542,7 +566,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     missing: hasStance ? (byMeetings ? noReading : 'no side known') : null,
     lean: hasStance ? leanLine(stanceBy.get(code)) : null,
   })
-  const countsFor = (code: string) => stateCountsLine(countsOf(code))
+  const countsFor = (code: string) => coverageCaseLine(stateName(code), caseOf(code), recorded.get(code), subject) ?? stateCountsLine(countsOf(code))
   const shownMeetings = shownCode ? meetings.get(shownCode) ?? 0 : 0
   const shownCounts = shownCode ? countsFor(shownCode) : null
   // The card's own line: nothing when the state has no counted meeting, even if it has a quote.
@@ -674,7 +698,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     hasStance
       ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
       : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
-    stanceMapKey.empty(),
+    ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
 
   return (
@@ -744,6 +768,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
               size={s}
               active={active}
               fill={colorOf(b)}
+              hollow={!on && caseOf(b.code) === 'none'}
               opacity={muted ? (shownCode ? 0.45 : 0.7) : 1}
               strokeWidth={i === hover ? grid.step * 0.16 : active ? grid.step * 0.06 : undefined}
               hoverable={!(touch || !b.code)}
