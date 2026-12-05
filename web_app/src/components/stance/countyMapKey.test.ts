@@ -7,7 +7,7 @@ const items: LegendItem[] = [
   { key: 'for', label: 'For' },
   { key: 'neutral', label: 'Neutral' },
   { key: 'meetings', label: 'Came up at meetings, no side known (darker = more meetings)', shape: 'ramp', ramp: ['#eee', '#999'] },
-  { key: 'empty', label: 'No meetings found' },
+  { key: 'empty', label: 'Not in the meetings we have recorded' },
 ]
 
 describe('splitCountyKey (#1840, owner 2026-12-04)', () => {
