@@ -70,27 +70,38 @@ Key = tuple[
     str, int, str, str
 ]  # (video_id, episode_no, proposition_slug, question_version)
 
-MEETINGS_SQL = """
+# Which topic videos are read (2026-12-05, after #1968 filled channel_id and the channels were reclassified):
+# LocalView rows are government meetings unless their channel is junk; other rows need a channel classified as a
+# government's and not junk. Everything else is reported by reason, never read (SKIPPED_SQL).
+READ_RULE = (
+    "((e.datasource = 'localview' AND c.is_junk IS NOT TRUE)"
+    " OR (c.is_government IS TRUE AND c.is_junk IS NOT TRUE))"
+)
+MEETINGS_SQL = f"""
     SELECT video_id FROM (
         SELECT DISTINCT ON (t.video_id) t.video_id, e.published_at
         FROM bronze.bronze_event_youtube_transcript t
         JOIN bronze.bronze_event_youtube e ON e.video_id = t.video_id
-        -- Government channels only (2026-12-05): the topic links include protests, news and vlogs from channels that
-        -- were never classified; reading those as "the public at a meeting" would be wrong. Unclassified channels are
-        -- counted as skipped (SKIPPED_SQL), never read.
-        JOIN bronze.bronze_youtube_channel_classification c ON c.channel_id = e.channel_id
+        LEFT JOIN bronze.bronze_youtube_channel_classification c ON c.channel_id = e.channel_id
         WHERE t.has_transcript IS TRUE
-          AND c.is_government IS TRUE AND c.is_junk IS NOT TRUE
+          AND {READ_RULE}
           AND t.video_id IN (SELECT video_id FROM public.topic_transcript_link WHERE topic_id = %s)
         ORDER BY t.video_id, e.published_at DESC NULLS LAST
     ) v ORDER BY published_at DESC NULLS LAST, video_id LIMIT %s
 """
-SKIPPED_SQL = """
-    SELECT count(DISTINCT l.video_id)
+SKIPPED_SQL = f"""
+    SELECT
+      count(DISTINCT l.video_id) FILTER (WHERE c.is_junk IS TRUE) AS junk,
+      count(DISTINCT l.video_id) FILTER (WHERE c.is_junk IS NOT TRUE AND e.datasource IS DISTINCT FROM 'localview'
+                                          AND e.channel_id IS NULL) AS no_channel,
+      count(DISTINCT l.video_id) FILTER (WHERE c.is_junk IS NOT TRUE AND e.datasource IS DISTINCT FROM 'localview'
+                                          AND e.channel_id IS NOT NULL AND c.is_government IS NULL) AS undecided,
+      count(DISTINCT l.video_id) FILTER (WHERE c.is_junk IS NOT TRUE AND e.datasource IS DISTINCT FROM 'localview'
+                                          AND c.is_government IS FALSE) AS not_government
     FROM public.topic_transcript_link l
     JOIN bronze.bronze_event_youtube e ON e.video_id = l.video_id
     LEFT JOIN bronze.bronze_youtube_channel_classification c ON c.channel_id = e.channel_id
-    WHERE l.topic_id = %s AND NOT (c.is_government IS TRUE AND c.is_junk IS NOT TRUE)
+    WHERE l.topic_id = %s AND NOT {READ_RULE}
 """
 KEYWORDS_SQL = "SELECT keyword_stats FROM public.civicsearch_topic WHERE topic_id = %s"
 SCREENED_SQL = f"""
@@ -123,7 +134,7 @@ class TopicStats:
     episodes: int = 0
     requests: int = 0
     tokens: int = 0
-    skipped_not_government: int = 0
+    skipped: dict[str, int] = field(default_factory=dict)
 
     def usd(self, rate: float | None) -> float | None:
         return None if rate is None else self.tokens * rate / 1_000_000
@@ -329,13 +340,18 @@ def _meetings(conn: Any, topic_id: int, limit: int) -> list[str]:
     return ids
 
 
-def _skipped_not_government(conn: Any, topic_id: int) -> int:
-    """Topic videos left out because their channel is not classified as a government's (or is junk)."""
+SKIP_REASONS = ("junk", "no_channel", "undecided", "not_government")
+
+
+def _skipped(conn: Any, topic_id: int) -> dict[str, int]:
+    """Topic videos left out, by reason: junk channel, no channel on record, channel undecided, channel not a
+    government's. Undecided is not counted as "not government"."""
     with conn.cursor() as cur:
         cur.execute(SKIPPED_SQL, [topic_id])
         row = cur.fetchone()
     conn.rollback()
-    return int(row[0]) if row and row[0] is not None else 0
+    row = row or (0,) * len(SKIP_REASONS)
+    return {k: int(v or 0) for k, v in zip(SKIP_REASONS, row, strict=False)}
 
 
 def already_screened(conn: Any, video_ids: Sequence[str]) -> set[Key]:
@@ -381,7 +397,7 @@ def build_plan(
     video_topics: dict[str, list[str]] = {}
     for slug, props in topics.items():
         patterns[slug] = keyword_pattern(_keywords(conn, props[0].topic_id))
-        plan.topics[slug].skipped_not_government = _skipped_not_government(conn, props[0].topic_id)
+        plan.topics[slug].skipped = _skipped(conn, props[0].topic_id)
         for vid in _meetings(conn, props[0].topic_id, limit):
             video_topics.setdefault(vid, []).append(slug)
         logger.info(
@@ -420,13 +436,13 @@ def format_plan(plan: Plan, rate: float | None) -> str:
     lines = [
         (
             f"{'topic':<28}{'meetings':>9}{'episodes':>10}{'requests':>10}{'est tokens':>14}  est USD"
-            "   skipped (not a government channel)"
+            "   skipped: junk / no channel / undecided / not government"
         )
     ]
     for s in plan.topics.values():
         lines.append(
             f"{s.slug:<28}{s.meetings:>9,}{s.episodes:>10,}{s.requests:>10,}{s.tokens:>14,}  {usd(s.tokens)}"
-            f"   {s.skipped_not_government:,}"
+            "   " + " / ".join(f"{s.skipped.get(k, 0):,}" for k in SKIP_REASONS)
         )
     lines.append(
         f"{'TOTAL (passages merged)':<28}{plan.meetings:>9,}{plan.episodes:>10,}{len(plan.requests):>10,}"

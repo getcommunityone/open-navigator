@@ -43,8 +43,8 @@ class Cur:
         self.sql = sql
 
     def fetchone(self):
-        if "count(DISTINCT l.video_id)" in self.sql:
-            return (7,)
+        if "AS not_government" in self.sql:
+            return (1, 2, 3, 4)
         if "to_regclass" in self.sql:
             return (self.db.table_exists or "civicsearch" in self.sql,)
         return (json.dumps({"pickleball": 3}),)
@@ -234,9 +234,10 @@ def test_show_flag_parses():
     assert ns.show == 3 and ns.show_file == "x.json"
 
 
-def test_only_government_channels_are_read_and_the_rest_are_counted_as_skipped():
-    """2026-12-05: a protest video filed under a town was in the topic links; only government channels are read."""
+def test_localview_and_government_channels_are_read_and_skips_are_reported_by_reason():
+    """2026-12-05: LocalView rows read unless junk; other rows need a government channel; undecided is its own count."""
+    assert "e.datasource = 'localview' AND c.is_junk IS NOT TRUE" in sp.MEETINGS_SQL
     assert "c.is_government IS TRUE AND c.is_junk IS NOT TRUE" in sp.MEETINGS_SQL
     plan = plan_for(DB())
-    assert plan.topics[TOPIC].skipped_not_government == 7
-    assert "skipped" in sp.format_plan(plan, 0.042)
+    assert plan.topics[TOPIC].skipped == {"junk": 1, "no_channel": 2, "undecided": 3, "not_government": 4}
+    assert "1 / 2 / 3 / 4" in sp.format_plan(plan, 0.042)
