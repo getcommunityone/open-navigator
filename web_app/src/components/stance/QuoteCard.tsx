@@ -13,8 +13,8 @@ export interface RelatedBillView {
   title?: string | null
   /** What the bill does to the subject. */
   category: 'restrict' | 'incentive' | 'protect'
-  /** Whether the bill points the same way as the story's title. */
-  aligns_with_title: boolean
+  /** Deprecated: kept optional for API payload compatibility (#1786); not displayed. */
+  aligns_with_title?: boolean
   /** The bill's status (enacted, failed, pending, passed_chamber), when known. */
   status?: string | null
   url?: string | null
@@ -29,9 +29,9 @@ export const BILL_CATEGORY_LABEL: Record<RelatedBillView['category'], string> = 
 /** "HB 1: A test moratorium", or the id when the record has neither. */
 export const billName = (b: RelatedBillView) => [b.identifier, b.title].filter(Boolean).join(': ') || b.bill_id
 
-/** "Restricts · pending · agrees with the title" (status with underscores spelled out). */
+/** "Restricts · passed chamber" (what the bill does and its status, never tied to the story's title). */
 export const billMeta = (b: RelatedBillView) =>
-  [BILL_CATEGORY_LABEL[b.category], b.status ? b.status.replace(/_/g, ' ') : null, b.aligns_with_title ? 'agrees with the title' : 'runs against the title']
+  [BILL_CATEGORY_LABEL[b.category], b.status ? b.status.replace(/_/g, ' ') : null]
     .filter(Boolean)
     .join(' · ')
 
