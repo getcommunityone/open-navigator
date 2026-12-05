@@ -48,10 +48,8 @@ bronze as (
 -- view inherits the filter. Conservative: unclassified channels (no row / NULL
 -- flags) are left in — we never drop a channel merely for being unscored.
 junk_channels as (
-    select distinct nullif(trim(channel_id), '') as channel_id
-    from {{ source('bronze', 'bronze_youtube_channel_classification') }}
-    where nullif(trim(channel_id), '') is not null
-      and (is_junk is true or is_government is false)
+    select channel_id
+    from {{ ref('int_youtube_gated_channel') }}
 ),
 
 resolved as (

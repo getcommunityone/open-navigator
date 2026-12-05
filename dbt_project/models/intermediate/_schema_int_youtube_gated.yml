@@ -1,0 +1,30 @@
+version: 2
+
+models:
+  - name: int_youtube_gated_channel
+    description: >
+      The junk-channel gate rule, written once (#1771). One row per YouTube channel
+      positively flagged by bronze_youtube_channel_classification (is_junk is true
+      or is_government is false). Unclassified channels are not gated.
+      Grain: one row per channel_id.
+    columns:
+      - name: channel_id
+        description: YouTube channel id (trimmed), the gated channel.
+        tests:
+          - unique
+          - not_null
+
+  - name: int_youtube_gated_video
+    description: >
+      Every video of a gated channel (#1771). Grain: one row per video_id.
+      Marts keyed by video_id anti-join this model to keep gated channels out.
+    columns:
+      - name: video_id
+        description: bronze_event_youtube.video_id of a gated channel's video.
+        tests:
+          - unique
+          - not_null
+      - name: channel_id
+        description: The gated channel the video belongs to.
+        tests:
+          - not_null
