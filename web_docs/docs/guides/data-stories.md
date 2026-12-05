@@ -1185,3 +1185,48 @@ Each count has one unit and one number wherever it is printed.
 - **Sites.** At the Over time strip's resting year (the latest real year, where the screen opens) each site's served `status` sets its phase, so the strip and map equal the Sites screen counts. The other years follow one rule (`phaseInYear`, `web_app/src/utils/siteTimeline.ts`), so a site never steps backwards from one year to the next: before the resting year it is never shown further along than its status today; after it, it moves on only at a dated step that is still ahead; a cancelled or no-longer-listed site stays so. A site with no status, or a status the chart doesn't know, follows its dates. The strip above the map counts the same phases (`restingCounts`).
 - **The public's lean.** Against, for and split are defined once, in `PUBLIC_STANCE_SQL` (`api/routes/topic_caption_facts.py`), and both `caption-facts` and `/api/topics/{id}/outcomes` read it, so the headline and the "What happened" screen can't count the public two ways ([#1705](https://github.com/getcommunityone/open-navigator/issues/1705)). Before, `/outcomes` applied no certainty threshold and left out meetings with no item, so it said 249 against where the headline said 283.
 - **States.** The recording-coverage count of state codes includes the District. `GET /api/coverage/recorded-meetings` returns `includes_dc`, and the page then says "50 states and DC", not "51 states".
+
+## In the news on the Overview ([#1834](https://github.com/getcommunityone/open-navigator/issues/1834))
+
+The Overview of the data center story and of every topic story ends with **In the news · `<scope>`**: up to five
+local-government news headlines for the story's topic and place, newest first. Each shows the outlet and date, then the
+headline as a link to the publisher (it opens in a new tab), with the topic's own word marked. The scope label is the
+page's own (`National`, a state, or a city on the data center story) and reads `?state=&city=` like the rest of the
+story. A topic story is counted by state, so its news is the state's or the nation's, never a city's. With none, the
+block says "No local-government news found for `<scope>` yet." On a phone the block waits behind "More on this screen"
+(`data-fit-extra`) so the figure keeps the room.
+
+Only headlines are held, and a headline is served only when all three tests pass:
+
+1. **Jev's headline screen says a local government body acted** (`is_local_government_action`).
+2. **The headline contains a word of its topic** (`curated_topics.keywords`, a whole word or phrase, any case). That word
+   is what the card marks, so a result always shows why it matched.
+3. **The headline passes the name gate.** It is withheld whole (never shown shortened) when any rule fires:
+   - an **incident or person word** is in it (seed `news_withhold_terms`: arrested, charged, sues, killed, teen, student,
+     victim, family, a health condition, a religion, an immigration status, and so on; whole words, any case; `ICE` in capitals only);
+   - a **given name** is in it (seed `news_given_names`, the aggregate first-name list in `core_lib.privacy.given_names`;
+     hyphens are split, any case, so Title Case and ALL-CAPS headlines are covered; words that are also ordinary
+     words, seed `news_given_name_ordinary_words`, do not count). The exception is a name that starts a full name
+     ("first last") of a roster official of the story's state (the mart) or place (the API), or a reviewed public figure
+     (`trending_term_public_figure`). A story that names no place has no official to excuse the name, so it is withheld;
+   - an **initial** before a space ("J. Smith", "John A. Smith"; not "U.S." or "D.C.");
+   - the headline is **mostly capital letters**;
+   - the topic is about **schools** (slug has school, education or student): no headline is served;
+   - the link is not `http(s)`.
+
+The gate is conservative and errs toward withholding: a place that is also a first name ("Fort Wayne", "Tyler") withholds its headline. It
+does not look for bare surnames. A headline with a surname and no other cue ("Smith opposes the rezoning") can pass; the
+Jev screen and the incident words make that low risk. A name not in the first-name list and with no incident word
+can pass too.
+
+Tests 1 to 3 run in the `news_story` mart (macro `news_gate`, one row per news item and topic, served as `public.news_story`),
+so a headline that fails never reaches the published table. `GET /api/news` runs the same rules again with the
+place's own officials (`core_lib.privacy.news_gate`, plus `NameRedactor`) as a second layer. Known answers (a Title Case
+and an ALL-CAPS name, a surname with "arrested", an unlisted given name with an incident word, a hyphenated name, initials, a
+teen, a school topic, a bad link must be withheld; "Duluth could set new data center regulations" must pass) are in
+`dbt_project/tests/assert_news_gate_known_answers.sql` and `tests/test_api_news.py`. On the 178 candidates held on
+December 4, 2026, the mart serves 135 rows (119 distinct headlines); it withholds 43 rows (31 for a given name, 8 for an incident
+word, 5 for a school topic, 1 for capitals, 0 for initials or links; some fail two rules). The route takes `topic`, `state`, `city` and `limit`
+(default 10, at most 50) and returns `items` (`news_item_id`, `title`, `title_marked`, `url`, `publisher`, `story_at`,
+`state_code`), `total` (stories served in scope, before the limit) and `checked_through` (the newest story date held). See the
+[news design](../development/news-podcast-linking-design.md).

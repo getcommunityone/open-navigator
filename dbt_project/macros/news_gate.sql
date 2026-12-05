@@ -1,0 +1,85 @@
+{% macro news_gate(src) %}
+{#-
+    The headline gate for news_story (#1834). `src` is a relation or CTE with one row per candidate story and the columns
+    news_story_id, title, url, topic_slug, state_code. Returns each row with one boolean per rule; a row is servable when
+    none is true. Conservative: it errs toward withholding. Rules (design page, step 6):
+      f_url      the link is not http(s)
+      f_term     a word of news_withhold_terms is in the headline (an individual person or incident)
+      f_name     a word of news_given_names is in the headline (hyphens split; words that are also ordinary words
+                 excepted), unless a roster official of the story's state is named in full ("first last") with that
+                 word as the first name, or a reviewed public figure (trending_term_public_figure) is
+      f_initial  an initial before a space ("J. Smith", "John A. Smith"), not inside "U.S." or "D.C."
+      f_caps     the headline is mostly capital letters
+      f_school   the topic is about schools (slug has school, education or student): no headline is served
+    A bare surname is not caught by any rule; a headline with a bare surname and nothing else can pass.
+-#}
+with src as (
+    select * from {{ src }}
+),
+
+tok as (
+    select s.news_story_id, t.w
+    from src as s
+    cross join lateral (
+        select distinct w from unnest(regexp_split_to_array(lower(s.title), '[^a-z]+')) as u(w) where w <> ''
+    ) as t
+),
+
+hit as (
+    select tok.news_story_id, tok.w
+    from tok
+    join {{ ref('news_given_names') }} as g on g.name = tok.w
+    where tok.w not in (select name from {{ ref('news_given_name_ordinary_words') }})
+),
+
+official as (
+    select
+        upper(p.state_code) as state_code,
+        lower((regexp_match(trim(regexp_replace(p.full_name, '[^A-Za-z'' -]', ' ', 'g')), '^([A-Za-z'']+)'))[1]) as first_name,
+        lower((regexp_match(trim(regexp_replace(p.full_name, '[^A-Za-z'' -]', ' ', 'g')), '([A-Za-z'']+)$'))[1]) as last_name
+    from {{ ref('person_government') }} as p
+    where p.full_name is not null and coalesce(p.is_current, true)
+),
+
+name_hit as (
+    select distinct h.news_story_id
+    from hit as h
+    join src as s on s.news_story_id = h.news_story_id
+    where not exists (
+            select 1 from official as o
+            where o.state_code = upper(s.state_code)
+              and o.first_name = h.w
+              and o.last_name is not null and o.last_name <> o.first_name
+              and s.title ~* ('\m' || o.first_name || '\s+(\w+\s+)?' || o.last_name || '\M')
+        )
+      and not exists (
+            select 1 from {{ ref('trending_term_public_figure') }} as f
+            where f.term ~ '^[a-z ]+$'
+              and s.title ~* ('\m' || f.term || '\M')
+              and h.w = any(string_to_array(f.term, ' '))
+        )
+),
+
+terms as (
+    select
+        (select string_agg(term, '|') from {{ ref('news_withhold_terms') }} where not case_sensitive)  as ci_re,
+        (select string_agg(term, '|') from {{ ref('news_withhold_terms') }} where case_sensitive)      as cs_re
+)
+
+select
+    s.news_story_id,
+    s.title,
+    s.url,
+    s.topic_slug,
+    s.state_code,
+    not coalesce(s.url ~* '^https?://', false)                                                         as f_url,
+    (s.title ~* ('\m(' || terms.ci_re || ')\M') or s.title ~ ('\m(' || terms.cs_re || ')\M'))           as f_term,
+    (nh.news_story_id is not null)                                                                     as f_name,
+    (s.title ~ '(^|[^A-Za-z.])[A-Z]\.\s')                                                              as f_initial,
+    (length(regexp_replace(s.title, '[^A-Z]', '', 'g'))::numeric
+        / greatest(length(regexp_replace(s.title, '[^A-Za-z]', '', 'g')), 1) > 0.5)                    as f_caps,
+    (s.topic_slug ~* '(school|education|student)')                                                     as f_school
+from src as s
+cross join terms
+left join name_hit as nh on nh.news_story_id = s.news_story_id
+{% endmacro %}

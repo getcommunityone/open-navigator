@@ -363,6 +363,7 @@ from api.routes import topics as topics_routes
 from api.routes import seo as seo_routes
 from api.routes import short_term_rentals as short_term_rentals_routes
 from api.routes import topic_companies as topic_companies_routes
+from api.routes import news as news_routes
 from api.routes import topic_timeline as topic_timeline_routes
 from api.routes import topic_yoy as topic_yoy_routes
 from api.routes import trending_terms as trending_terms_routes
@@ -431,6 +432,7 @@ app.include_router(seo_routes.router)
 # Prefix ("/api/short-term-rentals") baked into the router (#1015).
 app.include_router(short_term_rentals_routes.router)
 app.include_router(topic_companies_routes.router)
+app.include_router(news_routes.router)
 # Topic timeline + period dumbbell (#1140); prefix /api/topics baked in.
 app.include_router(topic_timeline_routes.router)
 # Every main topic, last year vs this year (#1343); prefix /api/topics baked in.

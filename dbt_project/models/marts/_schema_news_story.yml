@@ -1,0 +1,89 @@
+version: 2
+
+# #1834: the news stories a page may show. Design: web_docs/docs/development/news-podcast-linking-design.md
+
+models:
+  - name: news_story
+    description: >
+      The news stories the "In the news" block may show (#1834), one row per news item and curated topic.
+      Headlines only. A row exists only when Jev's headline screen says a local government body acted and the
+      headline contains one of the topic's keywords (gates 1 and 2); the API applies the private-name gate (gate 3)
+      when it serves. jurisdiction_id is the place the headline names, null for a story with no named place.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'news', 'api']
+    constraints:
+      - type: foreign_key
+        columns: [news_item_id]
+        to: ref('news_item')
+        to_columns: [news_item_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: news_story_id
+        description: "Primary key: md5(news_item_id | topic_slug)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: news_item_id
+        description: "FK to news_item."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('news_item')
+                field: news_item_id
+      - name: topic_slug
+        description: "curated_topics.query_id (the topic's slug)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: query_id
+      - name: title
+        description: "The headline, as the outlet wrote it."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: match_text
+        description: "The topic keyword found in the title, in the title's own spelling."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - dbt_utils.expression_is_true:
+              arguments:
+                expression: "lower(title) like '%' || lower(match_text) || '%'"
+      - name: url
+        description: "The publisher's link."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: publisher
+        data_type: text
+      - name: story_at
+        description: "news_item.story_at: published_at, else first_seen_at."
+        data_type: timestamptz
+      - name: state_code
+        description: "State of the place the headline names; null when it names none (national)."
+        data_type: text
+      - name: jurisdiction_id
+        description: "FK to jurisdictions: the place the headline names; null when it names none."
+        data_type: text
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id

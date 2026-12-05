@@ -51,6 +51,8 @@ interface Props {
   said?: string | null
   /** Overview only (#1282): the opening's subhead, basis and points, under the headline in the left column. */
   lead?: ReactNode
+  /** Overview only (#1834): a block set after the figure (the "In the news" list). */
+  after?: ReactNode
   /**
    * Overview only (#1708): the place the address asks for while the story is still settling on it. The map area is a skeleton
    * for it and no figure of the place the story last showed stays under the new place's address.
@@ -308,6 +310,7 @@ export default function StoryScreenView(p: Props) {
               {screen.chart === 'job-claims' && jobsData && <PayrollJobsPanel data={jobsData} />}
             </>
           )}
+          {!summary && p.after}
         </>
       }
     >
