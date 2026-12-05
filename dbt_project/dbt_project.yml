@@ -217,6 +217,7 @@ seeds:
         name: text
         query_id: text
         keywords: text
+        replaces_civicsearch_id: text
     curated_policy_questions:
       # Hand-authored "featured" policy questions unioned into public.policy_question.
       # Pin types: topic_code/cofog_code seed empty (all-null) which dbt would
