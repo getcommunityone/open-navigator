@@ -796,14 +796,16 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
   }
 
   if (!scope.stateCode) {
+    // National scope: the nation is the subject and the leading state comes second, so the headline's place blank (the
+    // scope selector) reads America, never the top state (#1935, CLAUDE.md scope label rule).
     const [top, next] = states
-    if (!top || !next || top.meetings < STATE_GAP_MIN_MEETINGS) return null
+    if (!top || !next || top.meetings < STATE_GAP_MIN_MEETINGS || total <= 0) return null
     if (top.meetings >= STATE_GAP_MIN_RATIO * next.meetings) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(top.meetings)}, ${lead(top.meetings, next.meetings)}.`],
-        place: name(top),
-        basis: `Then ${name(next)}, ${meetingsWord(next.meetings)}. Of ${meetingsWord(total)} nationwide. ${COVERAGE}`,
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} led with ${fmt(top.meetings)}, ${lead(top.meetings, next.meetings)}.`],
+        place: 'America',
+        basis: `Then ${name(next)}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
         ai: false,
       }
     }
@@ -813,9 +815,9 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
       const counts = top.meetings === next.meetings ? `${meetingsWord(top.meetings)} each` : `${fmt(top.meetings)} and ${meetingsWord(next.meetings)}`
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` most: ${counts}.`],
-        place: `${name(top)} and ${name(next)}`,
-        basis: `${third ? `Then ${name(third)}, ${meetingsWord(third.meetings)}. ` : ''}Of ${meetingsWord(total)} nationwide. ${COVERAGE}`,
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led: ${counts}.`],
+        place: 'America',
+        basis: `${third ? `Then ${name(third)}, ${meetingsWord(third.meetings)}. ` : ''}${COVERAGE}`,
         ai: false,
       }
     }
