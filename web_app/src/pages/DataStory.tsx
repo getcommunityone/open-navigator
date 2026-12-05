@@ -64,6 +64,8 @@ import { placeLoadingText } from '../utils/placePhase'
 import { fetchTopicCaptionFacts } from '../api/topics'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
+import { composeShareCopy, sharePlaceLabel } from '../utils/storyShareCopy'
+import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { captionSubhead, captionText, pickCaption, strongVerbNote, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
@@ -196,6 +198,14 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     const c = pickCaption(storyId, captionQ.data, scope)
     return { kind: c.kind, text: captionText(c, story?.topic ?? storyId) }
   }, [storyId, captionQ.data, scope, story])
+  // What Share sends and the tab says (#1938): the page's headline for this scope plus the site, and its real basis line.
+  const shareCopy = useMemo(() => {
+    const topic = story?.topic ?? storyId
+    if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
+    const c = pickCaption(storyId, captionQ.data, scope)
+    return composeShareCopy({ headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.city), facts: [c.basis] })
+  }, [storyId, captionQ.data, scope, story, placePending])
+  useExactDocumentTitle(shareCopy.title)
   const allTexts = useMemo(
     () =>
       allScreens.map((s) => {
@@ -536,6 +546,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
         }
         close={<StoryClose to={storyCloseHref(storyId, askedQuery)} escape={!dialogOpen} />}
         title={story.title}
+        shareTitle={shareCopy.title}
+        shareText={shareCopy.text}
         label={label}
         heading={
           <>

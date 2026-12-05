@@ -42,3 +42,25 @@ export function useDocumentTitle(page?: string | null): void {
     [],
   )
 }
+
+/**
+ * Sets `document.title` to exactly `title` (no site suffix added) while mounted, for a page whose title already names the
+ * site (#1938: "<headline> · Open Navigator"). The default comes back when it unmounts.
+ */
+export function useExactDocumentTitle(title: string): void {
+  useEffect(() => {
+    titleClaims += 1
+    return () => {
+      titleClaims -= 1
+    }
+  }, [])
+  useEffect(() => {
+    document.title = title
+  }, [title])
+  useEffect(
+    () => () => {
+      document.title = DEFAULT_DOCUMENT_TITLE
+    },
+    [],
+  )
+}

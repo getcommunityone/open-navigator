@@ -31,6 +31,8 @@ import {
 } from '../utils/storyScreenOmit'
 import type { TopicStoryDef } from '../utils/topicStories'
 import type { StoryScope } from '../utils/dataStory'
+import { composeShareCopy, sharePlaceLabel } from '../utils/storyShareCopy'
+import { useExactDocumentTitle } from '../utils/useDocumentTitle'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { useIdleNudge } from '../hooks/useIdleNudge'
 import { usePrefersReducedMotion } from '../hooks/usePrefersReducedMotion'
@@ -461,6 +463,14 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
   const lead = overviewLead(subhead, def.lede)
   const basis = caption.basis
+  // What Share sends and the tab says (#1938): the title sentence as plain text plus the site, and the real basis line.
+  const shareCopy = composeShareCopy({
+    headline: titleTemplate.map((p) => (typeof p === 'string' ? p : p.blank === 'place' ? placeDisplay : topicWord)).join(''),
+    topic: topicWord,
+    placeLabel: sharePlaceLabel(stateName),
+    facts: [noMeetings ? null : basis],
+  })
+  useExactDocumentTitle(shareCopy.title)
   // Close and the last screen's Done go home, keeping the scope (owner 2026-11-27: readers pick the next story there).
   const homeHref = storyCloseHref(def.slug, scopeQ)
   const labels = screens.map((s) => s.eyebrow)
@@ -908,6 +918,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
         close={<StoryClose to={homeHref} escape={!placeOpen} />}
         title={def.title}
+        shareTitle={shareCopy.title}
+        shareText={shareCopy.text}
         label={label}
         heading={
           <SentenceHeading
