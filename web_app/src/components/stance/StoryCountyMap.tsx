@@ -122,9 +122,6 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-/** Town labels drawn on a state's map at once (#1835); the rest show on hover. */
-const MAX_TOWN_LABELS = 6
-
 export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
@@ -470,12 +467,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           .map((p) => ({ place: p, x: cx, y: cy, county, ring: false }))
       }),
     ].sort((a, b) => Number(isScopeCity(b.place)) - Number(isScopeCity(a.place)) || Number(b.ring) - Number(a.ring) || b.place.meetings - a.place.meetings)
-    // Fewer permanent labels (#1835): the towns with the most meetings, and the town the story is scoped to. County names
-    // and the other towns show in the line under the map on hover.
-    let towns = 0
+    // Every circle gets its town's name where there is room (owner, 2026-12-04: "some circles are missing labels"); county
+    // names stay off the map and show in the line under it on hover (#1835).
     for (const c of cands) {
       if (!c.ring) continue
-      if (!isScopeCity(c.place) && towns >= MAX_TOWN_LABELS) continue
       // Shown as people say it (#1115): "Casa Grande", not "Casa Grande city" (the Data Explorer's rule). Only the Census's
       // lowercase suffix is dropped, so a name that ends in a capitalised word keeps it ("Garden City", #1117).
       const name = (c.place.jurisdiction_name ?? '').trim()
@@ -490,13 +485,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         ? [
             { anchor: 'start', x: c.x + gap, box: [c.x + gap, top, c.x + gap + w, top + h] },
             { anchor: 'end', x: c.x - gap, box: [c.x - gap - w, top, c.x - gap, top + h] },
+            // Above or below the circle when neither side has room.
+            { anchor: 'middle', x: c.x, box: [c.x - w / 2, top - h - gap * 0.4, c.x + w / 2, top - gap * 0.4] },
+            { anchor: 'middle', x: c.x, box: [c.x - w / 2, top + h + gap * 0.4, c.x + w / 2, top + 2 * h + gap * 0.4] },
           ]
         : [{ anchor: 'middle', x: c.x, box: [c.x - w / 2, top, c.x + w / 2, top + h] }]
       const hit = tries.find((t) => free(t.box))
       if (!hit) continue
       boxes.push(hit.box)
-      if (!isScopeCity(c.place)) towns++
-      out.push({ key: c.place.jurisdiction_id, x: hit.x, y: c.y, anchor: hit.anchor, text, county: c.county, ring: c.ring, mine: isScopeCity(c.place) })
+      const dy = hit.box[1] < top - 1 ? -(h + gap * 0.4) : hit.box[1] > top + 1 ? h + gap * 0.4 : 0
+      out.push({ key: c.place.jurisdiction_id, x: hit.x, y: c.y + dy, anchor: hit.anchor, text, county: c.county, ring: c.ring, mine: isScopeCity(c.place) })
     }
     return out
   })()

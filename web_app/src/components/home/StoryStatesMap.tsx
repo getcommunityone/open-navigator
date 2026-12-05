@@ -191,7 +191,9 @@ export const LEGEND_LABEL: Record<(typeof LEGEND_STANCES)[number], string> = {
 }
 /** The ramp entry's words where it means "meetings with no stance on record", the same on every map (#1674). */
 export const MEETINGS_NO_STANCE_LABEL = 'Came up at meetings, no side known (darker = more meetings)'
-export const NO_MEETINGS_LABEL = 'No meetings found'
+// Says what the empty colour means and what it does not (owner, 2026-12-04, "This is not helpful"): no meeting on the
+// topic in the recordings we hold, which is not the same as none held.
+export const NO_MEETINGS_LABEL = 'Not in the meetings we have recorded'
 
 /**
  * The key entries every stance map shares (#1674), so the same data gets the same entries and words on the home map, the
