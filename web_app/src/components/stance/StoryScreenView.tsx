@@ -239,6 +239,7 @@ export default function StoryScreenView(p: Props) {
                         onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
                         labelledBy={`story-h-${screen.id}`}
                         passages={mentions?.items}
+                        onTown={(city) => p.onBroaden(scope.stateCode ?? null, city)}
                       />
                     ) : stats.some((s) => s.key === 'meetings') && byState ? (
                       <StoryDotMap
