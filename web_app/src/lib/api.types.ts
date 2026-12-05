@@ -473,6 +473,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/coverage/recorded-meetings/by-state": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recorded Meetings By State
+         * @description Local governments and recorded meetings per state, for the story maps' "we record meetings here" vs "no recordings
+         *     from here yet" key (#1693).
+         *
+         *     Example:
+         *         GET /api/coverage/recorded-meetings/by-state
+         */
+        get: operations["recorded_meetings_by_state_api_coverage_recorded_meetings_by_state_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/dashboard": {
         parameters: {
             query?: never;
@@ -4207,29 +4231,20 @@ export interface components {
              */
             quarter: string;
         };
-        /** RecordedCoverageResponse */
-        RecordedGovernment: {
+        /** RecordedCoverageByStateResponse */
+        RecordedCoverageByStateResponse: {
             /**
-             * Jurisdiction Id
-             * @description The government's id; its meetings page is /jurisdiction/{jurisdiction_id}/meetings.
+             * Available
+             * @description False when recorded_meeting_year can't be read: `states` is empty.
              */
-            jurisdiction_id: string;
+            available: boolean;
             /**
-             * Last Meeting Year
-             * @description Latest year with a recorded meeting, as a 4-digit string.
+             * States
+             * @description One row per state with at least one recorded meeting. A state absent here has none recorded; when `available` is false nothing is known and a page must not read absence as none.
              */
-            last_meeting_year?: string | null;
-            /**
-             * Meetings
-             * @description Recorded meetings of this government in scope, all years.
-             */
-            meetings: number;
-            /**
-             * Name
-             * @description The government's name as in recorded_meeting_year.
-             */
-            name: string;
+            states?: components["schemas"]["RecordedCoverageState"][];
         };
+        /** RecordedCoverageResponse */
         RecordedCoverageResponse: {
             /**
              * Available
@@ -4262,6 +4277,47 @@ export interface components {
              * @description Distinct state codes those governments are in. This counts the District of Columbia as one when it is present (see includes_dc), so 51 means 50 states and DC.
              */
             states?: number | null;
+        };
+        /** RecordedCoverageState */
+        RecordedCoverageState: {
+            /**
+             * Governments
+             * @description Local governments with at least one recorded meeting in the state.
+             */
+            governments: number;
+            /**
+             * Meetings
+             * @description Recorded meetings in the state, all years.
+             */
+            meetings: number;
+            /**
+             * State Code
+             * @description 2-letter state code (DC included).
+             */
+            state_code: string;
+        };
+        /** RecordedGovernment */
+        RecordedGovernment: {
+            /**
+             * Jurisdiction Id
+             * @description The government's id; its meetings page is /jurisdiction/{jurisdiction_id}/meetings.
+             */
+            jurisdiction_id: string;
+            /**
+             * Last Meeting Year
+             * @description Latest year with a recorded meeting, as a 4-digit string.
+             */
+            last_meeting_year?: string | null;
+            /**
+             * Meetings
+             * @description Recorded meetings of this government in scope, all years.
+             */
+            meetings: number;
+            /**
+             * Name
+             * @description The government's name as in recorded_meeting_year.
+             */
+            name: string;
         };
         /**
          * RecordingCandidate
@@ -5870,6 +5926,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recorded_meetings_by_state_api_coverage_recorded_meetings_by_state_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordedCoverageByStateResponse"];
                 };
             };
         };
