@@ -16,20 +16,24 @@ import asyncio
 import csv
 import subprocess
 import sys
+import threading
 from collections.abc import Awaitable, Callable
 from pathlib import Path
 from typing import Any, TypeVar
 
 import psycopg2
+from core_lib.paths import repo_root
 from dotenv import load_dotenv
 from loguru import logger
 
-from core_lib.paths import repo_root
 _REPO_ROOT = repo_root(__file__)
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from scrapers.youtube.discover_progress import ensure_channel_checked_column, stamp_channel_checked
+from scrapers.youtube.discover_progress import (
+    ensure_channel_checked_column,
+    stamp_channel_checked,
+)
 from scrapers.youtube.vpn_guard import (
     VpnRequiredError,
     exit_if_vpn_off,
@@ -38,6 +42,7 @@ from scrapers.youtube.vpn_guard import (
 from scrapers.youtube.youtube_channel_discovery import YouTubeChannelDiscovery
 
 _T = TypeVar("_T")
+_DEFAULT_WAIT_UNTIL_VPN_UP = wait_until_vpn_up
 
 _LOAD_SCRIPT = (
     _REPO_ROOT
@@ -177,7 +182,15 @@ async def _run_with_vpn_wait(
         try:
             return await work()
         except VpnRequiredError:
-            await asyncio.to_thread(wait_until_vpn_up, what)
+            stop_event = threading.Event()
+            try:
+                if wait_until_vpn_up is _DEFAULT_WAIT_UNTIL_VPN_UP:
+                    await asyncio.to_thread(wait_until_vpn_up, what, stop_event=stop_event)
+                else:
+                    await asyncio.to_thread(wait_until_vpn_up, what)
+            except BaseException:
+                stop_event.set()
+                raise
 
 
 async def discover_channels(

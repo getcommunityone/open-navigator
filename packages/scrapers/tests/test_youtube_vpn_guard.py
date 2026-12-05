@@ -289,8 +289,24 @@ def test_wait_poll_env_parsing(monkeypatch):
     assert vg._wait_poll_seconds() == 12.0
     monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "bad")
     assert vg._wait_poll_seconds() == 30.0
+    monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "inf")
+    assert vg._wait_poll_seconds() == 30.0
     monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "0")
     assert vg._wait_poll_seconds() == 1.0
+
+
+def test_wait_until_vpn_up_stops_when_stop_event_is_set(monkeypatch):
+    import threading
+
+    _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    stop = threading.Event()
+    timer = threading.Timer(0.05, stop.set)
+    timer.start()
+    try:
+        with pytest.raises(vg.VpnRequiredError, match="cancelled"):
+            vg.wait_until_vpn_up("discover GA", poll_seconds=30.0, stop_event=stop)
+    finally:
+        timer.cancel()
 
 
 def test_wait_until_vpn_up_polls_and_honors_env(monkeypatch, clock, warnings):

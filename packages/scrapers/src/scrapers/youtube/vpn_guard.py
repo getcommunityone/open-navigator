@@ -48,6 +48,7 @@ import asyncio
 import functools
 import inspect
 import ipaddress
+import math
 import os
 import threading
 import time
@@ -170,7 +171,8 @@ def _env_seconds(name: str, default: float) -> float:
     if not raw:
         return default
     try:
-        return max(0.0, float(raw))
+        val = float(raw)
+        return max(0.0, val) if math.isfinite(val) else default
     except ValueError:
         return default
 
@@ -432,6 +434,8 @@ def require_vpn_for_url(
 def wait_until_vpn_up(
     what: str = "YouTube step",
     poll_seconds: float | None = None,
+    *,
+    stop_event: threading.Event | None = None,
 ) -> None:
     """Poll :func:`require_vpn` until the VPN is up, sleeping between tries (#700).
 
@@ -440,13 +444,22 @@ def wait_until_vpn_up(
     ``VPN_FLAP_GRACE_SECONDS`` wait while polling so each retry sleeps once per
     ``poll_seconds``. Logs a Surfshark/VPN warning on the first failure so the
     batch-jobs dashboard keeps surfacing VPN-down status while waiting.
+
+    When ``stop_event`` is passed and set, stops waiting and raises
+    :class:`VpnRequiredError` so async callers can cancel cleanly.
     """
-    poll = _wait_poll_seconds() if poll_seconds is None else max(0.0, float(poll_seconds))
+    poll = (
+        _wait_poll_seconds()
+        if poll_seconds is None
+        else max(0.0, float(poll_seconds))
+    )
     warned = False
     prev_active = getattr(_wait_loop_state, "active", False)
     _wait_loop_state.active = True
     try:
         while True:
+            if stop_event is not None and stop_event.is_set():
+                raise VpnRequiredError(f"VPN wait cancelled during {what}")
             try:
                 require_vpn()
                 if warned:
@@ -466,7 +479,13 @@ def wait_until_vpn_up(
                     logger.debug(
                         "vpn_guard: still waiting for VPN during {}: {}", what, exc
                     )
-                _sleep(poll)
+                if stop_event is not None and _sleep is time.sleep:
+                    if stop_event.wait(poll):
+                        raise VpnRequiredError(
+                            f"VPN wait cancelled during {what}"
+                        ) from exc
+                else:
+                    _sleep(poll)
     finally:
         _wait_loop_state.active = prev_active
 
