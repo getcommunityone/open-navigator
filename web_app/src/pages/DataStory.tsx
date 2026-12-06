@@ -184,7 +184,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const nationalPositionsQ = useQuery({
     queryKey: ['story-conclusion', 'positions', 'national'],
     queryFn: () => fetchDataCenterPositions({}),
-    enabled: Boolean(story?.conclusion),
+    enabled: Boolean(story?.speakerBasis),
     staleTime: 5 * 60_000,
     retry: 1,
   })

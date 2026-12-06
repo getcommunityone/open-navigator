@@ -483,7 +483,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   if (stanceVerb && !dividedFirst) {
     const against = facts.public_against_meetings ?? 0
     const story = STORIES[topicKey]
-    const gate = story?.conclusion
+    const gate = story?.speakerBasis
     const total = sp ? sp.for + sp.against + sp.question + sp.neutral : 0
     const speakersPass = Boolean(
       gate && sp && gate.side === 'against' && total >= gate.minSpeakers && sp.against > 0 && sp.against >= gate.minRatio * sp.for,
@@ -892,8 +892,8 @@ export function captionSubhead(caption: Caption, topicKey: string, scope: StoryS
     case 'position':
       // The national "hates" conclusion keeps the story's own subhead (data centers); otherwise a plain line on the method.
       // Only under a title that says "hates" (#1781): "mostly opposes" does not earn the story's own line.
-      if (national && caption.verdict === 'against' && hasStrongVerb(caption, topicKey) && STORIES[topicKey]?.conclusion?.subhead) {
-        return STORIES[topicKey]!.conclusion!.subhead
+      if (national && caption.verdict === 'against' && hasStrongVerb(caption, topicKey) && STORIES[topicKey]?.speakerBasis?.strongAgainstSubhead) {
+        return STORIES[topicKey]!.speakerBasis!.strongAgainstSubhead
       }
       return `How the public leaned on ${topic} at local meetings${where}, read from each meeting's transcript.`
     case 'wider_position':
