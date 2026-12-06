@@ -13,6 +13,7 @@ import {
   captionSubhead,
   isAllSides,
   pickCaption,
+  positionsMajorityClause,
   strongVerbNote,
   positionCounts,
   withTopicBlank,
@@ -111,8 +112,6 @@ const fmtDate = (d?: string | null) => {
   const t = new Date(`${d.slice(0, 10)}T12:00:00`)
   return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
-/** "were against the courts" -> "was against the courts"; "mostly opposed it" -> "opposed <topic>" (after "the public mostly"). */
-const publicVerb = (verb: string, topic: string) => verb.replace(/^were /, 'was ').replace(/^mostly /, '').replace(/ it$/, ` ${topic}`)
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 
 interface PlatformCompany {
@@ -679,7 +678,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 ? `Neither the public nor officials took a side on ${topicWord} in the meetings read ${where}.`
                 : `The public didn't speak on ${topicWord} in the meetings read ${where}.`
               : verdict.kind === 'majority'
-                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${allSides ? 'the public and officials' : 'the public'} mostly ${publicVerb(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord)}.`
+                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
                 : verdict.kind === 'split'
                   ? `${placeWord} is divided on ${topicWord}.`
                   : allSides

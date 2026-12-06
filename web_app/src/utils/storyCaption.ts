@@ -264,6 +264,20 @@ export function isAllSides(facts: Pick<TopicCaptionFacts, 'side' | 'reading'> | 
   return facts?.side === 'all' && facts.reading !== 'v1'
 }
 
+/**
+ * The majority clause for a topic story's Positions headline (#2085): keeps singular "the public mostly was against …"
+ * when `allSides` is false, and plural "the public and officials were mostly against …" / "mostly favored …" when true.
+ */
+export function positionsMajorityClause(verb: string, topic: string, allSides = false): string {
+  const clean = verb.replace(/^mostly /, '').replace(/ it$/, ` ${topic}`)
+  if (allSides) {
+    return clean.startsWith('were ')
+      ? `the public and officials were mostly ${clean.slice(5)}`
+      : `the public and officials mostly ${clean}`
+  }
+  return `the public mostly ${clean.replace(/^were /, 'was ')}`
+}
+
 const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 /** The plain words for the AI meeting reading (#1190): what Jev read in each meeting's transcript. */
@@ -666,8 +680,8 @@ function positionBasis(c: PositionCounts, words: TopicPositions, where: string, 
   const spoke = c.against + c.for + c.split
   const sides = countClauses(
     [
-      { n: c.against, text: (n) => `${fmt(n)} ${words.against.toLowerCase()}` },
-      { n: c.for, text: (n) => `${fmt(n)} ${words.for.toLowerCase()}` },
+      { n: c.against, text: (n) => `${fmt(n)} ${words === GENERIC_POSITIONS && allSides ? 'against' : words.against.toLowerCase()}` },
+      { n: c.for, text: (n) => `${fmt(n)} ${words === GENERIC_POSITIONS && allSides ? 'for' : words.for.toLowerCase()}` },
       { n: c.split, text: (n) => `both sides spoke at ${fmt(n)}` },
     ],
     { leadLarger: true },
@@ -786,6 +800,8 @@ function widerSentiment(
   stateName: string | null,
 ): Caption | null {
   const object = opposedObject(copy)
+  const allSides = isAllSides(facts)
+  const whoOpposed = allSides ? 'the public or officials mostly opposed' : 'a public mostly opposed'
   // What the place's own reading is, stated truly (never "too few" for a place with many readings that aren't against).
   const ownRead = facts.lean_meetings ?? 0
   const ownAgainst = facts.public_against_meetings ?? 0
@@ -793,8 +809,8 @@ function widerSentiment(
     ownRead === 0
       ? 'None has been read yet.'
       : ownAgainst === 0
-        ? `Of its ${meetingsWord(ownRead)} read, none had a public mostly opposed.`
-        : `Of its ${meetingsWord(ownRead)} read, ${fmt(ownAgainst)} had a public mostly opposed, under the ${fmt(HATES_MIN_MEETINGS[level])} a title of its own needs.`
+        ? `Of its ${meetingsWord(ownRead)} read, none had ${whoOpposed}.`
+        : `Of its ${meetingsWord(ownRead)} read, ${fmt(ownAgainst)} had ${whoOpposed}, under the ${fmt(HATES_MIN_MEETINGS[level])} a title of its own needs.`
   // #1316 (owner, 27 Nov 2026): the step-up chain ends at the state; a place never borrows the country's title.
   for (const w of (facts.wider ?? []).filter((x) => x.level !== 'national')) {
     const against = w.public_against_meetings ?? 0
@@ -810,8 +826,9 @@ function widerSentiment(
       template: [`${name} mostly opposes `, ...object, '.'],
       place: label,
       widerPlace: name,
-      basis: [placeCount(copy, label, m), own, opposedBasis(against, leanWhere, fillTopic(object, copy.topic))].filter(Boolean).join(' '),
+      basis: [placeCount(copy, label, m), own, opposedBasis(against, leanWhere, fillTopic(object, copy.topic), allSides)].filter(Boolean).join(' '),
       ai: true,
+      ...(allSides ? { allSides: true as const } : {}),
     }
   }
   return null

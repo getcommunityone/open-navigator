@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { captionSubhead, captionText, pickCaption, withTopicBlank } from './storyCaption'
+import { captionSubhead, captionText, pickCaption, positionsMajorityClause, withTopicBlank } from './storyCaption'
 import { questionPositions, topicPositions } from './topicPositions'
 
 // Test stand-ins: shapes of the caption-facts response (#1200), not warehouse figures.
@@ -321,6 +321,76 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     expect(widerC.basis).toContain('Across Alabama, the public or officials were against data centers in 12 of 14 meetings where either took a side.')
     expect(captionSubhead(widerC, 'data-centers', tus)).toBe(
       "Tuscaloosa, Alabama hasn't had enough meetings where the public or officials took a side on data centers to call. Showing Alabama.",
+    )
+  })
+
+  it('v4 side=all with GENERIC_POSITIONS omits "public mostly" from the basis parenthetical', () => {
+    const f = facts({ for: 172, against: 138, split: 33, silent: 8238 }, nat, {
+      topic: 'homelessness',
+      meetings: 8581,
+      reading: 'v4',
+      side: 'all',
+    })
+    // Calling without questionPositions exercises GENERIC_POSITIONS (as HomeTopicStoryCard does).
+    const c = pickCaption('homelessness', f, nat)
+    expect(c.kind).toBe('position')
+    expect(c.basis).toContain('The public or officials mostly supported homelessness in 172 of 343 meetings where either took a side.')
+    expect(c.basis).toContain('Of 8,581 meetings read nationwide, the public or officials took a side on homelessness in 343 (172 for, 138 against and both sides spoke at 33).')
+    expect(c.basis).not.toMatch(/public mostly/i)
+  })
+
+  it('v4 side=all updates insufficient (readingLine) and legacy sentiment wording', () => {
+    // Data centers with <5 speakers and <3 tallied decisions triggers checkAgainstRecord -> readingLine.
+    const ins = pickCaption(
+      'data-centers',
+      facts({ against: 40, for: 5, split: 5, silent: 20 }, nat, {
+        topic: 'data-centers',
+        meetings: 70,
+        reading: 'v4',
+        side: 'all',
+        speakers: { for: 0, against: 2, question: 0, neutral: 0, states: 1, meetings_reviewed: 2 },
+        votes: { decisions: 1, for: 5, against: 0 },
+      }),
+      nat,
+    )
+    expect(ins.kind).toBe('insufficient')
+    expect(ins.basis).toContain('found the public or officials taking a side on data centers in 50')
+    expect(ins.basis).not.toContain('found the public speaking')
+
+    // Older payload without public_split_meetings falls through to legacy (a) sentiment.
+    const legacyFacts = facts(null, oh, {
+      topic: 'short-term-rentals',
+      lean_meetings: 20,
+      public_against_meetings: 15,
+      reading: 'v4',
+      side: 'all',
+    })
+    delete (legacyFacts as Partial<TopicCaptionFacts>).public_split_meetings
+    delete (legacyFacts as Partial<TopicCaptionFacts>).public_silent_meetings
+    const sent = pickCaption('short-term-rentals', legacyFacts, oh)
+    expect(sent.kind).toBe('sentiment')
+    expect(sent.allSides).toBe(true)
+    expect(sent.basis).toContain('the public or officials mostly opposed short-term rentals.')
+    expect(captionSubhead(sent, 'short-term-rentals', oh)).toBe(
+      'At local meetings in Ohio, the public or officials have mostly spoken against short-term rentals.',
+    )
+  })
+
+  it('positionsMajorityClause uses plural "were" under allSides and keeps singular "was" for public', () => {
+    expect(positionsMajorityClause('were against plans to clear encampments', 'homelessness', true)).toBe(
+      'the public and officials were mostly against plans to clear encampments',
+    )
+    expect(positionsMajorityClause('favored plans to clear encampments', 'homelessness', true)).toBe(
+      'the public and officials mostly favored plans to clear encampments',
+    )
+    expect(positionsMajorityClause('mostly opposed it', 'data centers', true)).toBe(
+      'the public and officials mostly opposed data centers',
+    )
+    expect(positionsMajorityClause('were against the courts', 'pickleball', false)).toBe(
+      'the public mostly was against the courts',
+    )
+    expect(positionsMajorityClause('mostly opposed it', 'data centers', false)).toBe(
+      'the public mostly opposed data centers',
     )
   })
 })
