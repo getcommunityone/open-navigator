@@ -30,7 +30,7 @@ and the original error stands. Each host is logged once at INFO.
   403 and 429 still mean stop or back off (AGENTS.md, Scraping).
 - **Same identity.** The retry sends the caller's headers (`open-navigator` user agent),
   timeout and redirect setting. The per-host delay of the caller still applies.
-- YouTube hosts are never retried off the VPN.
+- Google and YouTube hosts (youtube.com, youtu.be, ytimg.com, googlevideo.com, google.com, googleapis.com and their CDNs) are never retried off the VPN (owner rule, 2026-12-05). The retry is for civic websites and meeting portals only. See `EXCLUDED_HOST_SUFFIXES` in `scrapers.net.direct`.
 
 ## Wired in
 

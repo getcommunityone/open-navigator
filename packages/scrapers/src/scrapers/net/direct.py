@@ -126,6 +126,20 @@ def _host(url: str) -> str:
     return (httpx.URL(url).host or "").lower()
 
 
+# Owner rule (2026-12-05, #2014): the home-line retry is for civic websites and meeting portals only, never Google or
+# YouTube (or their CDNs and APIs). Those keep failing through the VPN rather than being reached from the home address.
+EXCLUDED_HOST_SUFFIXES: tuple[str, ...] = (
+    "youtube.com", "youtu.be", "ytimg.com", "googlevideo.com", "youtube-nocookie.com",
+    "google.com", "googleapis.com", "googleusercontent.com", "gstatic.com", "ggpht.com",
+)
+
+
+def is_excluded_host(url: str) -> bool:
+    """True for Google / YouTube hosts, which never get the direct retry."""
+    host = _host(url)
+    return any(host == s or host.endswith("." + s) for s in EXCLUDED_HOST_SUFFIXES)
+
+
 def _direct_client(iface: str, client: httpx.Client | httpx.AsyncClient, kw: dict[str, Any]) -> httpx.Client:
     timeout = kw.get("timeout", client.timeout)
     follow = kw.get("follow_redirects", client.follow_redirects)
@@ -140,7 +154,7 @@ def _direct_client(iface: str, client: httpx.Client | httpx.AsyncClient, kw: dic
 
 def _retry_direct(client: Any, url: str, kw: dict[str, Any], exc: BaseException) -> httpx.Response:
     iface = direct_interface()
-    if iface is None:
+    if iface is None or is_excluded_host(url):
         raise exc
     host = _host(url)
     with _lock:

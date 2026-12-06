@@ -103,3 +103,31 @@ async def _async_case():
     assert resp.status_code == 200
     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(429))) as c:
         assert (await direct.aget_with_direct_fallback(c, "https://x.gov/a")).status_code == 429
+
+
+def test_google_and_youtube_hosts_never_get_the_direct_retry() -> None:
+    from scrapers.net import direct
+
+    for url in ("https://www.youtube.com/watch?v=x", "https://youtu.be/x", "https://i.ytimg.com/a.jpg",
+                "https://www.googleapis.com/youtube/v3/videos", "https://docs.google.com/x",
+                "https://rr1---sn.googlevideo.com/v"):
+        assert direct.is_excluded_host(url), url
+    for url in ("https://elliscountytx.gov/AgendaCenter", "https://tuscaloosaal.api.civicclerk.com/v1/Events",
+                "https://notgoogle.com.example.org/"):
+        assert not direct.is_excluded_host(url), url
+
+
+def test_excluded_host_reraises_the_original_error(monkeypatch) -> None:
+    import httpx
+    import pytest
+    from scrapers.net import direct
+
+    monkeypatch.setattr(direct, "direct_interface", lambda: "eth2")
+    err = httpx.ConnectError("[SSL: UNEXPECTED_EOF_WHILE_READING]")
+
+    def boom(request):
+        raise err
+
+    client = httpx.Client(transport=httpx.MockTransport(boom))
+    with pytest.raises(httpx.ConnectError):
+        direct.get_with_direct_fallback(client, "https://www.youtube.com/watch?v=x")
