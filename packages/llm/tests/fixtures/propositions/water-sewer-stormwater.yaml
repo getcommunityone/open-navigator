@@ -2,10 +2,10 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: water-sewer-stormwater
 question_versions:
-  water-sewer-stormwater.p1-rate-change: 501648e7e460
+  water-sewer-stormwater.p1-rate-change: 4dae25b7c289
   water-sewer-stormwater.p2-infrastructure: a05937fe8508
   water-sewer-stormwater.p3-conservation-rule: f0b1e8305959
-  water-sewer-stormwater.p4-rate-charge: 17f8fd6fb0cc
+  water-sewer-stormwater.p4-rate-charge: 7cb670dc5508
   water-sewer-stormwater.p5-extension: c9fd911e297f
   water-sewer-stormwater.p6-connection-requirement: ac87a993e3fb
   water-sewer-stormwater.p7-fee: 89bd6004ded2
@@ -187,7 +187,7 @@ items:
   expected_label: for_only
   case: plain_for
 - id: water-sewer-stormwater.p1-rate-change:plain_for:04
-  passage: 'Village President Bellamy: Public comment is open on item 17. Please keep remarks to three minutes. Good evening, council. I live on Maple Street. Approve the water rate change. Our system has gone too long without funding. Thank you.'
+  passage: 'Village President Bellamy: Public comment is open on item 17. Please keep remarks to three minutes. Good evening, council. I live on Maple Street. Please approve the combined water and sewer rate. Our system has gone too long without funding. Thank you.'
   proposition: water-sewer-stormwater.p1-rate-change
   axis: public_presence
   expected_label: for_only
@@ -367,7 +367,7 @@ items:
   expected_label: both_heard
   case: both_sides
 - id: water-sewer-stormwater.p1-rate-change:officials:both_sides:03
-  passage: 'Mayor Brandvold: Item 14, the proposed increase in the water utility rate. We have the staff report; who would like to start? Councilmember Castellan: I''m against the new water rate schedule. Councilmember Pruitt: Approve the water rate change. Our system has gone too long without funding. Mayor Brandvold: Thank you both. Go ahead, Councilmember Grewal. Councilmember Grewal: I''m with Castellan on this. Councilmember Castellan: I move to approve the water utility rate change. Councilmember Grewal: Second.'
+  passage: 'Mayor Brandvold: Item 14, the proposed increase in the water utility rate. We have the staff report; who would like to start? Councilmember Castellan: I''m against the new water rate schedule. Councilmember Pruitt: Please approve the combined water and sewer rate. Our system has gone too long without funding. Mayor Brandvold: Thank you both. Go ahead, Councilmember Grewal. Councilmember Grewal: I''m with Castellan on this. Councilmember Castellan: I move to approve the water utility rate change. Councilmember Grewal: Second.'
   proposition: water-sewer-stormwater.p1-rate-change
   axis: officials
   expected_label: both_heard
@@ -2131,7 +2131,7 @@ items:
   expected_label: for_only
   case: plain_for
 - id: water-sewer-stormwater.p4-rate-charge:plain_for:04
-  passage: 'Fairhaven Board of Supervisors, item 17. Chair Pruitt: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Approve the sewer rate change. The system needs repairs. That''s all I have.'
+  passage: 'Fairhaven Board of Supervisors, item 17. Chair Pruitt: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Approve the combined water and sewer rate increase. Both systems need repairs. That''s all I have.'
   proposition: water-sewer-stormwater.p4-rate-charge
   axis: public_presence
   expected_label: for_only
@@ -2311,7 +2311,7 @@ items:
   expected_label: both_heard
   case: both_sides
 - id: water-sewer-stormwater.p4-rate-charge:officials:both_sides:03
-  passage: 'Quillby City Council, item 12. Village President Whitcomb: We''re on the sewer utility rate increase and connection charge. I''ll open it up to members of the board. Trustee Dunleavy: I''m against the new sewer charge schedule. Trustee Nwosu: Approve the sewer rate change. The system needs repairs. Village President Whitcomb: Thank you both. Go ahead, Trustee Bellamy. Trustee Bellamy: I''m with Dunleavy on this. Trustee Dunleavy: I move to approve the sewer rate and connection charge. Trustee Bellamy: Second.'
+  passage: 'Quillby City Council, item 12. Village President Whitcomb: We''re on the sewer utility rate increase and connection charge. I''ll open it up to members of the board. Trustee Dunleavy: I''m against the new sewer charge schedule. Trustee Nwosu: Approve the combined water and sewer rate increase. Both systems need repairs. Village President Whitcomb: Thank you both. Go ahead, Trustee Bellamy. Trustee Bellamy: I''m with Dunleavy on this. Trustee Dunleavy: I move to approve the sewer rate and connection charge. Trustee Bellamy: Second.'
   proposition: water-sewer-stormwater.p4-rate-charge
   axis: officials
   expected_label: both_heard

@@ -2,8 +2,10 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: local-taxation
 question_versions:
-  local-taxation.p1-tax-change: e50ca2a84c20
-  local-taxation.p2-ballot: 922c8eb3d2f3
+  local-taxation.p1-tax-change: c6ffd625a2e4
+  local-taxation.p2-ballot: 03cc8ce72e94
+  local-taxation.p3-abatement: d6ef5b735dfc
+  local-taxation.p4-special-assessment: e71303e6091a
 items:
 - id: local-taxation.p1-tax-change:amendment_request:00
   passage: 'Village President Fairweather: Next up is public comment on item 18. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Please approve the tax change, but amend it to exempt seniors on fixed incomes. That''s all I have.'
@@ -1298,6 +1300,1302 @@ items:
 - id: local-taxation.p2-ballot:officials:wrong_topic:02
   passage: 'Pinecrest County Commission, item 3, the senior center bus schedule. Mayor Whitfield: Discussion? Councilmember Galvin: I support it; the need is clear. Councilmember Oyelaran: I agree. I move to approve the senior center bus schedule. Councilmember Galvin: Second. Mayor Whitfield: All in favor? Aye. It passes unanimously.'
   proposition: local-taxation.p2-ballot
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: local-taxation.p3-abatement:amendment_request:00
+  passage: 'Brennick Town Board, regular meeting. Supervisor Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Please approve the abatement, but amend it to shorten it to five years. Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: local-taxation.p3-abatement:amendment_request:01
+  passage: 'Tern Hollow County Commission, item 15. Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I coach youth soccer here in town. Please approve the abatement, but amend it to shorten it to five years. Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: local-taxation.p3-abatement:both_sides:00
+  passage: 'Fairhaven County Commission, item 13. Mayor Okafor: Public comment is open on item 13. Please keep remarks to three minutes. I''ve lived in this town for twenty years. I support the tax abatement for the Harbor Street manufacturer. Thanks, council. Mayor Okafor: Thank you. Next speaker, please. Good evening, council. I live on Maple Street. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:both_sides:01
+  passage: 'Hollin Bay Board of Supervisors, item 24. Chair Dunleavy: The public hearing is open on item 24. If you''d like to speak, come up to the podium and give your name and address for the record. I''m a retired schoolteacher and I live nearby. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Thanks, council. Chair Dunleavy: Thank you. Next speaker, please. Evening. I own a small shop downtown. Vote yes on the tax incentive for the plant expansion. That''s all I have.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:both_sides:02
+  passage: 'Pinecrest Village Board, regular meeting. Chair Hale: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Vote yes on the tax incentive for the plant expansion. Thank you. Chair Hale: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. I''m against giving a ten-year abatement to one company. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:conditional_support:00
+  passage: 'Lakeside County Commission, regular meeting. Chair Grewal: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I would support the tax abatement if the company must repay it when the job targets are missed. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p3-abatement:conditional_support:01
+  passage: 'Alder Springs City Council, regular meeting. Chair Thackeray: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. I would support the tax abatement if the company must repay it when the job targets are missed.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p3-abatement:consent_vote:00
+  passage: 'Mayor Whitcomb: Items 5 through 11 are on the consent agenda, including Resolution approving a ten-year property tax abatement for the Harbor Street manufacturer. Does any member want to pull an item? Hearing none, I''ll take a motion. Commissioner Moreau: So moved. Commissioner Quarles: Second. Mayor Whitcomb: All in favor? Aye. Motion carries seven to zero.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: local-taxation.p3-abatement:council_question_to_staff:00
+  passage: 'Commissioner Haskell: Staff, how much tax revenue would the abatement forgo over ten years, and how many jobs are promised? City Manager Sandoval: I''ll get you a number by Friday.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: local-taxation.p3-abatement:council_question_to_staff:01
+  passage: 'Supervisor Grewal: Staff, what happens to the abatement if the company misses its job targets? City Manager Quarles: I''ll get you a number by Friday.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: local-taxation.p3-abatement:independence:00
+  passage: 'Chair Brandt: Public comment is open on item 21. Please keep remarks to three minutes. I''ve lived in this town for twenty years. I have a separate concern about the job-reporting schedule, and I''ll raise it later. On this item: Don''t approve this tax incentive. The jobs numbers are soft. Thank you for your time.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: local-taxation.p3-abatement:independence:01
+  passage: 'Marlow City Council, item 15. Chair Thackeray: The public hearing is open on item 15. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I have a separate concern about the job-reporting schedule, and I''ll raise it later. On this item: I''m in favor of the abatement as negotiated. Thank you for your time.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: local-taxation.p3-abatement:long_opponent_short_supporters:00
+  passage: 'Mayor Estrada: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I oppose the tax abatement for the Harbor Street manufacturer. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Don''t approve this tax incentive. The jobs numbers are soft. I''m against giving a ten-year abatement to one company. The Harbor Street plant has been in town since 1974. I could go on, but that is where I land. Mayor Estrada: Thank you. Who''s next? Please approve the property tax abatement. Those jobs matter to this town. Mayor Estrada: Thank you. Next speaker. I''m in favor of the abatement as negotiated. Mayor Estrada: Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: local-taxation.p3-abatement:no_public_comment:00
+  passage: 'Chair Estrada: Is there anyone who would like to speak on the property tax abatement for the Harbor Street manufacturer? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: local-taxation.p3-abatement:officials_only:00
+  passage: 'Mayor Grewal: No one has signed up to speak on the property tax abatement for the Harbor Street manufacturer, so we''ll go to council. Councilmember Corrigan: I support the tax abatement for the Harbor Street manufacturer. Councilmember Nwosu: Please vote no on the property tax abatement. Homeowners shouldn''t carry the load.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: local-taxation.p3-abatement:officials_only:01
+  passage: 'Mayor Thackeray: The clerk reports no one is signed up on the property tax abatement for the Harbor Street manufacturer. Members? Councilmember Ibarra: Please approve the property tax abatement. Those jobs matter to this town. Councilmember Rasmussen: Don''t approve this tax incentive. The jobs numbers are soft.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: local-taxation.p3-abatement:passing_mention:00
+  passage: 'Councilmember Grewal: Under the consent and calendar items this year staff listed the Harbor Street abatement application, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: local-taxation.p3-abatement:passing_mention:01
+  passage: 'Trustee Quarles: Under the consent and calendar items this year staff listed the Harbor Street abatement application, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: local-taxation.p3-abatement:plain_against:00
+  passage: 'Eastmere Borough Council, regular meeting. Council President Galvin: Next up is public comment on item 2. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I oppose the tax abatement for the Harbor Street manufacturer. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_against:01
+  passage: 'Marrow Creek Borough Council, item 17. Mayor Sandoval: Public comment is open on item 17. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_against:02
+  passage: 'Eastmere City Council, regular meeting. Chair Nwosu: Public comment is open on item 16. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. Don''t approve this tax incentive. The jobs numbers are soft. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_against:03
+  passage: 'Harmon Board of Supervisors, regular meeting. Chair Bellamy: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m against giving a ten-year abatement to one company.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_against:04
+  passage: 'Pinecrest Village Board, regular meeting. Village President Bellamy: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Vote no on the abatement. We''ve seen incentives that never paid off. Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_against:05
+  passage: 'Hollin Bay County Commission, item 17. Chair Hale: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I oppose the tax abatement for the Harbor Street manufacturer. That''s all I have.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_against:06
+  passage: 'Marlow County Commission, item 11. Village President Whitcomb: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:plain_for:00
+  passage: 'Marlow Village Board, item 13. Mayor Nakamura: Public comment is open on item 13. Please keep remarks to three minutes. Evening. I own a small shop downtown. I support the tax abatement for the Harbor Street manufacturer. That''s all I have.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:plain_for:01
+  passage: 'Brennick County Commission, regular meeting. Mayor Umber: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Please approve the property tax abatement. Those jobs matter to this town. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:plain_for:02
+  passage: 'Chair Yamashiro: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Vote yes on the tax incentive for the plant expansion. Thanks, council.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:plain_for:03
+  passage: 'Eastmere Village Board, regular meeting. Village President Thackeray: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''m in favor of the abatement as negotiated. Thank you for your time.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:plain_for:04
+  passage: 'Lakeside City Council, regular meeting. Chair Haskell: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Approve the tax abatement. Without it the company builds in the next county. That''s all I have.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:plain_for:05
+  passage: 'Mayor Rasmussen: Public comment is open on item 14. Please keep remarks to three minutes. I''ve lived in this town for twenty years. I support the tax abatement for the Harbor Street manufacturer. That''s all I have.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:plain_for:06
+  passage: 'Village President Vasquez: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. Please approve the property tax abatement. Those jobs matter to this town. I appreciate your listening.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:procedural_continuance:00
+  passage: 'Chair Rasmussen: Item 8, the property tax abatement for the Harbor Street manufacturer. We have no one signed up to speak. Supervisor Thackeray: I move to continue this item to the next meeting so staff can finish the analysis. Supervisor Corrigan: Second. All in favor? Aye.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: local-taxation.p3-abatement:public_for_officials_against:00
+  passage: 'Pinecrest Village Board, regular meeting. Mayor Brandt: Next up is public comment on item 22. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I''m in favor of the abatement as negotiated. Councilmember Lindqvist: Thank you. I''ll be honest, I''m not there yet. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: local-taxation.p3-abatement:reason_not_position:00
+  passage: 'Tern Hollow County Commission, regular meeting. Mayor Oyelaran: Next up is public comment on item 18. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. The Harbor Street plant has been in town since 1974.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p3-abatement:reason_not_position:01
+  passage: 'Eastmere City Council, item 11. Village President Ibarra: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. The county reviewed the abatement application in March.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p3-abatement:reason_not_position:02
+  passage: 'Marrow Creek Board of Supervisors, regular meeting. Village President Delacroix: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. The county reviewed the abatement application in March. I wanted that on the record.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p3-abatement:reason_not_position:03
+  passage: 'Marrow Creek Board of Supervisors, item 4. Chair Grewal: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. The Harbor Street plant has been in town since 1974. I wanted that on the record.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p3-abatement:rhetorical_ask:00
+  passage: 'Fairhaven Town Board, item 15. Chair Lindqvist: The public hearing is open on item 15. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Why should one company skip the taxes my family pays? Vote no on the abatement.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: local-taxation.p3-abatement:rhetorical_ask:01
+  passage: 'Chair Nwosu: Public comment is open on item 24. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. What is a few years of abatement against a hundred new jobs? Approve the abatement.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: local-taxation.p3-abatement:routine_update:00
+  passage: 'Economic Development Director Ayodele: A quick update. The quarterly business report is in the packet. Nothing for council to act on today.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: local-taxation.p3-abatement:routine_update:01
+  passage: 'Clerk Marlowe: The abatement compliance reports were posted online. No action is needed.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: local-taxation.p3-abatement:same_reason_both_ways:00
+  passage: 'Chair Galvin: Public comment is open on item 4. Please keep remarks to three minutes. I''m a retired schoolteacher and I live nearby. The abatement is long, and that is exactly why I am voting against it.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: local-taxation.p3-abatement:same_reason_both_ways:01
+  passage: 'Marlow City Council, regular meeting. Mayor Ekstrom: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The abatement is long, and that is exactly why I am voting for it: the plant needs time to hire.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: local-taxation.p3-abatement:staff_paraphrase:00
+  passage: 'Councilmember Achterberg: I want to say that we''ve heard from a lot of neighbors about the property tax abatement for the Harbor Street manufacturer. I''ve heard it at the grocery store and in my inbox.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p3-abatement:staff_paraphrase:01
+  passage: 'Trustee Quarles: Staff has received several emails about the property tax abatement for the Harbor Street manufacturer. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p3-abatement:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about the property tax abatement for the Harbor Street manufacturer, and the messages are in the packet for members to read.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p3-abatement:staff_paraphrase:03
+  passage: 'Councilmember Achterberg: A number of residents have contacted me about the property tax abatement for the Harbor Street manufacturer. I''ll read them all before the vote.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p3-abatement:unrelated_sense:00
+  passage: 'Tern Hollow City Council, regular meeting. Village President Kowal: Next up is public comment on item 21. You''ll have three minutes. Go ahead when you''re ready. I''m with the community garden. We''re abating the weeds along the fence line on Saturday and need volunteers.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: local-taxation.p3-abatement:unrelated_sense:01
+  passage: The bakery reminds everyone that the tax is included in the posted prices at the bake sale.
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: local-taxation.p3-abatement:unrelated_sense:02
+  passage: Our pool hall offers an incentive card, a free game after ten visits.
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: local-taxation.p3-abatement:wrong_topic:00
+  passage: 'Chair Reyes: Item 23 is the library carpet replacement. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: local-taxation.p3-abatement:wrong_topic:01
+  passage: 'Chair Dunleavy: Item 14 is the cemetery mowing contract. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: local-taxation.p3-abatement:wrong_topic:02
+  passage: 'Mayor Jessup: Item 23 is the fire station door repair. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: local-taxation.p3-abatement
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: local-taxation.p3-abatement:officials:amendment_request:00
+  passage: 'Chair Hale: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Commissioner Fairweather: Before I say how I will vote, could the tax abatement be amended to shorten it to five years? Chair Hale: Thank you. Go ahead. Commissioner Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: local-taxation.p3-abatement:officials:amendment_request:01
+  passage: 'Pellam Borough Council, item 15. Chair Moreau: Item 15, the property tax abatement for the Harbor Street manufacturer. We have the staff report; who would like to start? Supervisor Pruitt: Before I say how I will vote, could the tax abatement be amended to shorten it to five years? Chair Moreau: Thank you. Go ahead. Supervisor Quarles: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: local-taxation.p3-abatement:officials:both_sides:00
+  passage: 'Fairhaven Town Board, item 18. Council President Quarles: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Councilmember Nakamura: I support the tax abatement for the Harbor Street manufacturer. Councilmember Nwosu: Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Council President Quarles: Thank you both. Go ahead, Councilmember Estrada. Councilmember Estrada: I''m with Nakamura on this. Councilmember Nakamura: I move to approve the property tax abatement for the Harbor Street manufacturer. Councilmember Estrada: Second.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:officials:both_sides:01
+  passage: 'Marlow Village Board, item 21. Supervisor Reyes: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Trustee Ibarra: Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Trustee Brandvold: Vote yes on the tax incentive for the plant expansion. Supervisor Reyes: Thank you both. Go ahead, Trustee Abara. Trustee Abara: I''m with Ibarra on this. Trustee Ibarra: I move to approve the property tax abatement for the Harbor Street manufacturer. Trustee Abara: Second.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:officials:both_sides:02
+  passage: 'Tern Hollow Board of Supervisors, item 10. Supervisor Abara: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Trustee Bellamy: Vote yes on the tax incentive for the plant expansion. Trustee Corrigan: I''m against giving a ten-year abatement to one company. Supervisor Abara: Thank you both. Go ahead, Trustee Jessup. Trustee Jessup: I''m with Bellamy on this. Trustee Bellamy: I move to approve the property tax abatement for the Harbor Street manufacturer. Trustee Jessup: Second.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:officials:both_sides:03
+  passage: 'Cobb Ridge Village Board, item 19. Chair Nakamura: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Supervisor Corrigan: I''m against giving a ten-year abatement to one company. Supervisor Hale: Approve the tax abatement. Without it the company builds in the next county. Chair Nakamura: Thank you both. Go ahead, Supervisor Ibarra. Supervisor Ibarra: I''m with Corrigan on this. Supervisor Corrigan: I move to approve the property tax abatement for the Harbor Street manufacturer. Supervisor Ibarra: Second.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p3-abatement:officials:conditional_support:00
+  passage: 'Marlow City Council, item 12. Supervisor Sandoval: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Trustee Pruitt: I would support the tax abatement if the company must repay it when the job targets are missed. With that in the motion, I am a yes. Supervisor Sandoval: Thank you. Go ahead. Trustee Yamashiro: I agree with Pruitt and will vote yes with that condition. Supervisor Sandoval: Seeing no objection, we''ll add it to the motion.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p3-abatement:officials:conditional_support:01
+  passage: 'Tern Hollow Borough Council, regular meeting. Mayor Whitcomb: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Commissioner Whitfield: I would support the tax abatement if the company must repay it when the job targets are missed. With that in the motion, I am a yes. Mayor Whitcomb: Thank you. Go ahead. Commissioner Brandt: I agree with Whitfield and will vote yes with that condition. Mayor Whitcomb: Seeing no objection, we''ll add it to the motion.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p3-abatement:officials:consent_vote:00
+  passage: 'Quillby Board of Supervisors, consent agenda. Supervisor Moreau: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving a ten-year property tax abatement for the Harbor Street manufacturer; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Okafor: Move to approve the consent agenda. Trustee Reyes: Second. Supervisor Moreau: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p3-abatement:officials:consent_vote:01
+  passage: 'Pinecrest Town Board, consent agenda. Mayor Dunleavy: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving a ten-year property tax abatement for the Harbor Street manufacturer; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Haskell: Move to approve the consent agenda. Commissioner Achterberg: Second. Mayor Dunleavy: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p3-abatement:officials:consent_vote:02
+  passage: 'Pellam Town Board, consent agenda. Mayor Grewal: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving a ten-year property tax abatement for the Harbor Street manufacturer; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Okafor: Move to approve the consent agenda. Commissioner Achterberg: Second. Mayor Grewal: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p3-abatement:officials:consent_vote:03
+  passage: 'Windermoor City Council, consent agenda. Chair Ibarra: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving a ten-year property tax abatement for the Harbor Street manufacturer; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Oyelaran: Move to approve the consent agenda. Supervisor Abara: Second. Chair Ibarra: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p3-abatement:officials:council_question_to_staff:00
+  passage: 'Hollin Bay Board of Supervisors, regular meeting. Village President Quarles: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Yamashiro: How much tax revenue would the abatement forgo over ten years, and how many jobs are promised? Staff: That is in the appendix, and I can walk you through it. Trustee Nakamura: And one more question: what happens to the abatement if the company misses its job targets? Staff: We will include that as well.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: local-taxation.p3-abatement:officials:council_question_to_staff:01
+  passage: 'Quillby City Council, item 24. Chair Pruitt: Moving on to the property tax abatement for the Harbor Street manufacturer. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Supervisor Corrigan: How much tax revenue would the abatement forgo over ten years, and how many jobs are promised? Staff: That is in the appendix, and I can walk you through it. Supervisor Oyelaran: And one more question: what happens to the abatement if the company misses its job targets? Staff: We will include that as well.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: local-taxation.p3-abatement:officials:council_question_to_staff:02
+  passage: 'Marrow Creek Village Board, regular meeting. Council President Ekstrom: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Estrada: How much tax revenue would the abatement forgo over ten years, and how many jobs are promised? Staff: That is in the appendix, and I can walk you through it. Councilmember Dunleavy: And one more question: what happens to the abatement if the company misses its job targets? Staff: We will include that as well.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: local-taxation.p3-abatement:officials:independence:00
+  passage: 'Windermoor Village Board, item 12. Chair Sandoval: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Supervisor Okafor: I have separate concerns about the job-reporting schedule, and I''ll take that up when it comes back. On this item: Don''t approve this tax incentive. The jobs numbers are soft. Chair Sandoval: Thank you. Supervisor Fairweather: I have nothing to add to that.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: local-taxation.p3-abatement:officials:independence:01
+  passage: 'Brennick Town Board, item 4. Chair Bellamy: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Supervisor Brandvold: I have separate concerns about the job-reporting schedule, and I''ll take that up when it comes back. On this item: I''m in favor of the abatement as negotiated. Chair Bellamy: Thank you. Supervisor Hale: I have nothing to add to that.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: local-taxation.p3-abatement:officials:long_opponent_short_supporters:00
+  passage: 'Council President Galvin: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Councilmember Okafor: I oppose the tax abatement for the Harbor Street manufacturer. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Don''t approve this tax incentive. The jobs numbers are soft. I''m against giving a ten-year abatement to one company. The Harbor Street plant has been in town since 1974. I could go on, but that is where I land. Councilmember Reyes: I disagree. I am for it. Councilmember Ibarra: Same. Please approve the property tax abatement. Those jobs matter to this town. Council President Galvin: Thank you all.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: local-taxation.p3-abatement:officials:no_public_comment:00
+  passage: 'Marrow Creek City Council, item 4. Chair Abara: The clerk reports there are no cards for this item. Members? Supervisor Delacroix: I oppose the tax abatement for the Harbor Street manufacturer. Supervisor Delacroix: I move to deny the property tax abatement for the Harbor Street manufacturer. Supervisor Hale: Second. Chair Abara: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: local-taxation.p3-abatement:officials:no_public_comment:01
+  passage: 'Windermoor City Council, item 9. Mayor Fairweather: The clerk reports there are no cards for this item. Members? Commissioner Dunleavy: Please approve the property tax abatement. Those jobs matter to this town. Commissioner Dunleavy: I move to approve the property tax abatement for the Harbor Street manufacturer. Commissioner Castellan: Second. Mayor Fairweather: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: local-taxation.p3-abatement:officials:officials_only:00
+  passage: 'Cobb Ridge Board of Supervisors work session, item 14: no vote tonight. Chair Zeller: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Commissioner Reyes: I oppose the tax abatement for the Harbor Street manufacturer. Commissioner Quarles: Don''t approve this tax incentive. The jobs numbers are soft. Commissioner Kowal: I am against it as well. Chair Zeller: Noted. Staff has direction.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: local-taxation.p3-abatement:officials:officials_only:01
+  passage: 'Brennick Borough Council work session, item 2: no vote tonight. Village President Vasquez: Moving on to the property tax abatement for the Harbor Street manufacturer. Staff has presented, and the floor is open to the members. Trustee Umber: Please approve the property tax abatement. Those jobs matter to this town. Trustee Dunleavy: I disagree. Don''t approve this tax incentive. The jobs numbers are soft. Trustee Kowal: I lean toward Umber on this. Village President Vasquez: We do not agree, and that is useful for staff to hear.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: local-taxation.p3-abatement:officials:officials_only:02
+  passage: 'Harmon Village Board work session, item 23: no vote tonight. Village President Vasquez: We''re on the property tax abatement for the Harbor Street manufacturer. I''ll open it up to members of the board. Trustee Yamashiro: Vote yes on the tax incentive for the plant expansion. Trustee Reyes: The plan is sound and I''m a yes. Trustee Pruitt: Count me in for it too. Village President Vasquez: Good. Staff has direction.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: local-taxation.p3-abatement:officials:passing_mention:00
+  passage: 'Hollin Bay Board of Supervisors, capital plan overview. Mayor Corrigan: Staff will summarize the list. Commissioner Brandt: Under the work list this year staff has the Harbor Street abatement application, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: local-taxation.p3-abatement:officials:passing_mention:01
+  passage: 'Tern Hollow Town Board, capital plan overview. Mayor Dunleavy: Staff will summarize the list. Councilmember Umber: Under the work list this year staff has the Harbor Street abatement application, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: local-taxation.p3-abatement:officials:plain_against:00
+  passage: 'Council President Galvin: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Councilmember Moreau: I oppose the tax abatement for the Harbor Street manufacturer. Council President Galvin: Thank you. Go ahead. Councilmember Estrada: I agree and I will vote against it. Councilmember Moreau: I move to deny the property tax abatement for the Harbor Street manufacturer. Councilmember Estrada: Second. Council President Galvin: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:officials:plain_against:01
+  passage: 'Chair Brandt: We''re on the property tax abatement for the Harbor Street manufacturer. I''ll open it up to members of the board. Commissioner Corrigan: Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Chair Brandt: Thank you. Go ahead. Commissioner Quarles: I agree and I will vote against it. Commissioner Corrigan: I move to deny the property tax abatement for the Harbor Street manufacturer. Commissioner Quarles: Second. Chair Brandt: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:officials:plain_against:02
+  passage: 'Windermoor Village Board, item 7. Council President Oyelaran: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Councilmember Bellamy: Don''t approve this tax incentive. The jobs numbers are soft. Council President Oyelaran: Thank you. Go ahead. Councilmember Quarles: I agree and I will vote against it. Councilmember Bellamy: I move to deny the property tax abatement for the Harbor Street manufacturer. Councilmember Quarles: Second. Council President Oyelaran: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p3-abatement:officials:plain_for:00
+  passage: 'Council President Quarles: Moving on to the property tax abatement for the Harbor Street manufacturer. Staff has presented, and the floor is open to the members. Councilmember Kowal: I support the tax abatement for the Harbor Street manufacturer. Council President Quarles: Thank you, Councilmember Lindqvist. Go ahead. Councilmember Lindqvist: I agree with that, and I will say so on the record. Councilmember Kowal: I move to approve the property tax abatement for the Harbor Street manufacturer. Councilmember Lindqvist: Second. Council President Quarles: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:officials:plain_for:01
+  passage: 'Stillwater County Commission, regular meeting. Council President Dunleavy: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Councilmember Whitfield: Please approve the property tax abatement. Those jobs matter to this town. Council President Dunleavy: Thank you, Councilmember Castellan. Go ahead. Councilmember Castellan: I agree with that, and I will say so on the record. Councilmember Whitfield: I move to approve the property tax abatement for the Harbor Street manufacturer. Councilmember Castellan: Second. Council President Dunleavy: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:officials:plain_for:02
+  passage: 'Chair Corrigan: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Commissioner Umber: Vote yes on the tax incentive for the plant expansion. Chair Corrigan: Thank you, Commissioner Yamashiro. Go ahead. Commissioner Yamashiro: I agree with that, and I will say so on the record. Commissioner Umber: I move to approve the property tax abatement for the Harbor Street manufacturer. Commissioner Yamashiro: Second. Chair Corrigan: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p3-abatement:officials:procedural_continuance:00
+  passage: 'Chair Ekstrom: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Commissioner Oyelaran: I move to continue the property tax abatement for the Harbor Street manufacturer to the next regular meeting. Commissioner Dunleavy: Second. Chair Ekstrom: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p3-abatement:officials:procedural_continuance:01
+  passage: 'Supervisor Grewal: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Trustee Reyes: I move to continue the property tax abatement for the Harbor Street manufacturer to the next regular meeting. Trustee Corrigan: Second. Supervisor Grewal: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p3-abatement:officials:procedural_continuance:02
+  passage: 'Windermoor Board of Supervisors, item 2. Mayor Ekstrom: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Councilmember Thackeray: I move to continue the property tax abatement for the Harbor Street manufacturer to the next regular meeting. Councilmember Corrigan: Second. Mayor Ekstrom: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p3-abatement:officials:procedural_continuance:03
+  passage: 'Stillwater Board of Supervisors, regular meeting. Chair Delacroix: We''re on the property tax abatement for the Harbor Street manufacturer. I''ll open it up to members of the board. Commissioner Ekstrom: I move to continue the property tax abatement for the Harbor Street manufacturer to the next regular meeting. Commissioner Jessup: Second. Chair Delacroix: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p3-abatement:officials:public_for_officials_against:00
+  passage: 'Hollin Bay City Council, item 20. Supervisor Galvin: Moving on to the property tax abatement for the Harbor Street manufacturer. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m in favor of the abatement as negotiated. Thank you. Supervisor Galvin: Thank you. Members? Trustee Quarles: After hearing from the public, I have decided. Please vote no on the property tax abatement. Homeowners shouldn''t carry the load. Trustee Bellamy: I agree with Quarles.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: local-taxation.p3-abatement:officials:public_for_officials_against:01
+  passage: 'Tern Hollow Board of Supervisors, regular meeting. Supervisor Sandoval: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? We will take public comment first. Resident: I live on the east side. Vote no on the abatement. We''ve seen incentives that never paid off. Thank you. Supervisor Sandoval: Thank you. Members? Trustee Ibarra: After hearing from the public, I have decided. Vote yes on the tax incentive for the plant expansion. Trustee Ekstrom: I agree with Ibarra.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: local-taxation.p3-abatement:officials:public_only:00
+  passage: 'Marrow Creek City Council, item 18. Supervisor Oyelaran: Public comment on the property tax abatement for the Harbor Street manufacturer. Resident: I live on the east side. I support the tax abatement for the Harbor Street manufacturer. Thank you. Supervisor Oyelaran: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: local-taxation.p3-abatement:officials:public_only:01
+  passage: 'Windermoor Village Board, item 23. Supervisor Castellan: Public comment on the property tax abatement for the Harbor Street manufacturer. Resident: I live on the east side. Please approve the property tax abatement. Those jobs matter to this town. Thank you. Supervisor Castellan: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: local-taxation.p3-abatement:officials:reason_not_position:00
+  passage: 'Cobb Ridge Board of Supervisors, item 17. Village President Vasquez: Next on the agenda, the property tax abatement for the Harbor Street manufacturer. Members, discussion? Trustee Dunleavy: I am not ready to say how I will vote. The Harbor Street plant has been in town since 1974. I want to hear more from staff. Village President Vasquez: Thank you. Go ahead. Trustee Moreau: Same here. I have not made up my mind and I will keep reading.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p3-abatement:officials:reason_not_position:01
+  passage: 'Tern Hollow Town Board, item 13. Mayor Quarles: Moving on to the property tax abatement for the Harbor Street manufacturer. Staff has presented, and the floor is open to the members. Commissioner Reyes: I am not ready to say how I will vote. The county reviewed the abatement application in March. I want to hear more from staff. Mayor Quarles: Thank you. Go ahead. Commissioner Estrada: Same here. I have not made up my mind and I will keep reading.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p3-abatement:officials:rhetorical_ask:00
+  passage: 'Cobb Ridge Town Board, regular meeting. Mayor Hale: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Councilmember Ekstrom: Why should one company skip the taxes homeowners pay? So I am voting against the tax abatement. Mayor Hale: Thanks. Go ahead. Councilmember Lindqvist: No further comment for now.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: local-taxation.p3-abatement:officials:rhetorical_ask:01
+  passage: 'Fairhaven Borough Council, regular meeting. Mayor Brandt: Item 17, the property tax abatement for the Harbor Street manufacturer. We have the staff report; who would like to start? Councilmember Brandvold: What is a few years of abatement against a hundred new jobs? So I am voting to approve the tax abatement. Mayor Brandt: Thanks. Go ahead. Councilmember Umber: No further comment for now.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: local-taxation.p3-abatement:officials:routine_update:00
+  passage: 'Tern Hollow Board of Supervisors, staff updates. Mayor Rasmussen: Any updates from staff? Economic Development Director Ayodele: A quick update. The quarterly business report is in the packet. Nothing for council to act on today. Councilmember Haskell: Thank you, that is helpful. Mayor Rasmussen: Noted. Next item.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: local-taxation.p3-abatement:officials:routine_update:01
+  passage: 'Fairhaven Board of Supervisors, staff updates. Council President Delacroix: Any updates from staff? Clerk Marlowe: The abatement compliance reports were posted online. No action is needed. Councilmember Nwosu: Thank you, that is helpful. Council President Delacroix: Noted. Next item.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: local-taxation.p3-abatement:officials:same_reason_both_ways:00
+  passage: 'Hollin Bay Village Board, regular meeting. Supervisor Jessup: We''re on the property tax abatement for the Harbor Street manufacturer. I''ll open it up to members of the board. Trustee Moreau: The abatement is long, and that is exactly why I am voting against it. Supervisor Jessup: Understood. Trustee Hale? Trustee Hale: Same reasoning here; I will vote the same way.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: local-taxation.p3-abatement:officials:same_reason_both_ways:01
+  passage: 'Mayor Umber: We''re on the property tax abatement for the Harbor Street manufacturer. I''ll open it up to members of the board. Councilmember Abara: The abatement is long, and that is exactly why I am voting for it: the plant needs time to hire. Mayor Umber: Understood. Councilmember Corrigan? Councilmember Corrigan: Same reasoning here; I will vote the same way.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: local-taxation.p3-abatement:officials:staff_paraphrase:00
+  passage: 'Mayor Achterberg: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the property tax abatement for the Harbor Street manufacturer, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Ibarra: Thank you. I will read them. Mayor Achterberg: We''ll take the item up at the next meeting.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: local-taxation.p3-abatement:officials:staff_paraphrase:01
+  passage: 'Harmon Town Board, item 9. Chair Achterberg: Turning to the property tax abatement for the Harbor Street manufacturer. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the property tax abatement for the Harbor Street manufacturer, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Sandoval: Thank you. I will read them. Chair Achterberg: We''ll take the item up at the next meeting.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: local-taxation.p3-abatement:officials:unrelated_sense:00
+  passage: 'Pellam City Council, item 7. Chair Jessup: Staff has a short item. Commissioner Okafor: Staff noted this: I''m with the community garden. We''re abating the weeds along the fence line on Saturday and need volunteers. Chair Jessup: Understood. Commissioner Lindqvist? Commissioner Lindqvist: Nothing from me; I am glad it is handled.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: local-taxation.p3-abatement:officials:unrelated_sense:01
+  passage: 'Stillwater Board of Supervisors, item 18. Mayor Yamashiro: Staff has a short item. Councilmember Oyelaran: Staff noted this: The bakery reminds everyone that the tax is included in the posted prices at the bake sale. Mayor Yamashiro: Understood. Councilmember Thackeray? Councilmember Thackeray: Nothing from me; I am glad it is handled.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: local-taxation.p3-abatement:officials:wrong_topic:00
+  passage: 'Pinecrest County Commission, item 9, the library carpet replacement. Supervisor Castellan: Discussion? Trustee Pruitt: I support it; the need is clear. Trustee Corrigan: I agree. I move to approve the library carpet replacement. Trustee Pruitt: Second. Supervisor Castellan: All in favor? Aye. It passes unanimously.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: local-taxation.p3-abatement:officials:wrong_topic:01
+  passage: 'Marlow Town Board, item 22, the library carpet replacement. Supervisor Okafor: Discussion? Trustee Jessup: I support it; the need is clear. Trustee Corrigan: I agree. I move to approve the library carpet replacement. Trustee Jessup: Second. Supervisor Okafor: All in favor? Aye. It passes unanimously.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: local-taxation.p3-abatement:officials:wrong_topic:02
+  passage: 'Alder Springs Town Board, item 15, the parade street closure permit. Village President Ekstrom: Discussion? Trustee Fairweather: I support it; the need is clear. Trustee Whitcomb: I agree. I move to approve the parade street closure permit. Trustee Fairweather: Second. Village President Ekstrom: All in favor? Aye. It passes unanimously.'
+  proposition: local-taxation.p3-abatement
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: local-taxation.p4-special-assessment:amendment_request:00
+  passage: 'Cobb Ridge Village Board, regular meeting. Village President Grewal: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. Please approve the special assessment, but amend it to cap the amount per property. I appreciate your listening.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: local-taxation.p4-special-assessment:amendment_request:01
+  passage: 'Pellam Board of Supervisors, regular meeting. Chair Hale: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Please approve the special assessment, but amend it to cap the amount per property. Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: local-taxation.p4-special-assessment:both_sides:00
+  passage: 'Chair Bellamy: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I support the special assessment for the Orchard Lane improvements. Thank you for your time. Chair Bellamy: Thank you. Next speaker, please. Thank you. I coach youth soccer here in town. Please vote no on the special assessment. The amount per property is too high.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:both_sides:01
+  passage: 'Pinecrest Village Board, regular meeting. Village President Thackeray: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I coach youth soccer here in town. Please vote no on the special assessment. The amount per property is too high. I appreciate your listening. Village President Thackeray: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. Vote yes on the assessment on the properties along Orchard Lane.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:both_sides:02
+  passage: 'Hollin Bay Village Board, regular meeting. Council President Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m a retired schoolteacher and I live nearby. Vote yes on the assessment on the properties along Orchard Lane. Council President Brandt: Thank you. Next speaker, please. Thank you. I coach youth soccer here in town. I''m against the special assessment as described in the notice.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:conditional_support:00
+  passage: 'Tern Hollow County Commission, item 23. Mayor Haskell: Public comment is open on item 23. Please keep remarks to three minutes. Evening. I own a small shop downtown. I would support the special assessment if owners can pay it over ten years. I appreciate your listening.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p4-special-assessment:conditional_support:01
+  passage: 'Village President Nakamura: The public hearing is open on item 21. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I would support the special assessment if owners can pay it over ten years. I appreciate your listening.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p4-special-assessment:consent_vote:00
+  passage: 'Mayor Yamashiro: Items 5 through 11 are on the consent agenda, including Resolution levying a special assessment on properties for the Orchard Lane street improvements. Does any member want to pull an item? Hearing none, I''ll take a motion. Councilmember Pruitt: So moved. Councilmember Dunleavy: Second. Mayor Yamashiro: All in favor? Aye. Motion carries seven to zero.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: local-taxation.p4-special-assessment:council_question_to_staff:00
+  passage: 'Commissioner Nakamura: Staff, how much would the special assessment be for a typical property on Orchard Lane, and when is it due? City Manager Vasquez: I''ll get you a number by Friday.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: local-taxation.p4-special-assessment:council_question_to_staff:01
+  passage: 'Commissioner Estrada: Staff, how many properties would the special assessment cover, and could owners appeal it? City Manager Fairweather: I''ll get you a number by Friday.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: local-taxation.p4-special-assessment:independence:00
+  passage: 'Supervisor Grewal: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I have a separate concern about the notice period, and I''ll raise it later. On this item: Don''t approve this assessment on our properties.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: local-taxation.p4-special-assessment:independence:01
+  passage: 'Pinecrest City Council, item 24. Mayor Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. I have a separate concern about the notice period, and I''ll raise it later. On this item: I''m in favor of the special assessment as described in the notice. Thanks, council.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: local-taxation.p4-special-assessment:long_opponent_short_supporters:00
+  passage: 'Pellam County Commission, item 22. Mayor Nwosu: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I oppose the special assessment for Orchard Lane. Please vote no on the special assessment. The amount per property is too high. Don''t approve this assessment on our properties. I''m against the special assessment as described in the notice. The Orchard Lane assessment roll was mailed to owners in May. I could go on, but that is where I land. Mayor Nwosu: Thank you. Who''s next? Please approve the special assessment. The road has needed work for years. Mayor Nwosu: Thank you. Next speaker. I''m in favor of the special assessment as described in the notice. Mayor Nwosu: Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: local-taxation.p4-special-assessment:no_public_comment:00
+  passage: 'Mayor Oyelaran: Is there anyone who would like to speak on the special assessment on properties for the Orchard Lane street improvements? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: local-taxation.p4-special-assessment:officials_only:00
+  passage: 'Chair Bellamy: No one has signed up to speak on the special assessment on properties for the Orchard Lane street improvements, so we''ll go to council. Commissioner Ekstrom: I support the special assessment for the Orchard Lane improvements. Commissioner Nakamura: Please vote no on the special assessment. The amount per property is too high.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: local-taxation.p4-special-assessment:officials_only:01
+  passage: 'Council President Whitcomb: The clerk reports no one is signed up on the special assessment on properties for the Orchard Lane street improvements. Members? Councilmember Yamashiro: Please approve the special assessment. The road has needed work for years. Councilmember Abara: Don''t approve this assessment on our properties.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: local-taxation.p4-special-assessment:passing_mention:00
+  passage: 'Trustee Delacroix: Under the consent and calendar items this year staff listed the Orchard Lane assessment roll, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: local-taxation.p4-special-assessment:passing_mention:01
+  passage: 'Supervisor Brandt: Under the consent and calendar items this year staff listed the Orchard Lane assessment roll, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: local-taxation.p4-special-assessment:plain_against:00
+  passage: 'Supervisor Grewal: Public comment is open on item 5. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. I oppose the special assessment for Orchard Lane.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_against:01
+  passage: 'Supervisor Zeller: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Please vote no on the special assessment. The amount per property is too high. Thanks, council.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_against:02
+  passage: 'Lakeside Borough Council, regular meeting. Village President Ibarra: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I coach youth soccer here in town. Don''t approve this assessment on our properties. Thank you for your time.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_against:03
+  passage: 'Harmon Board of Supervisors, regular meeting. Village President Moreau: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I''m against the special assessment as described in the notice. That''s all I have.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_against:04
+  passage: 'Marrow Creek Borough Council, regular meeting. Mayor Vasquez: Next up is public comment on item 21. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Vote no on the assessment. The whole town uses that road.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_against:05
+  passage: 'Stillwater Borough Council, item 2. Village President Estrada: The public hearing is open on item 2. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I coach youth soccer here in town. I oppose the special assessment for Orchard Lane. I appreciate your listening.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_against:06
+  passage: 'Mayor Pruitt: Public comment is open on item 5. Please keep remarks to three minutes. I''m here on behalf of our neighborhood association. Please vote no on the special assessment. The amount per property is too high. Thank you for your time.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:plain_for:00
+  passage: 'Stillwater Borough Council, regular meeting. Council President Grewal: Public comment is open on item 22. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. I support the special assessment for the Orchard Lane improvements. Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:plain_for:01
+  passage: 'Hollin Bay Town Board, item 3. Village President Achterberg: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Please approve the special assessment. The road has needed work for years. I appreciate your listening.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:plain_for:02
+  passage: 'Village President Jessup: Public comment is open on item 15. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. Vote yes on the assessment on the properties along Orchard Lane. That''s all I have.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:plain_for:03
+  passage: 'Marrow Creek Village Board, regular meeting. Village President Castellan: Public comment is open on item 18. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. I''m in favor of the special assessment as described in the notice. I appreciate your listening.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:plain_for:04
+  passage: 'Pinecrest Town Board, item 18. Supervisor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I volunteer at the senior center. Approve the assessment. The owners who benefit should share the cost. Thanks, council.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:plain_for:05
+  passage: 'Eastmere City Council, item 16. Supervisor Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I support the special assessment for the Orchard Lane improvements. Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:plain_for:06
+  passage: 'Supervisor Estrada: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Please approve the special assessment. The road has needed work for years.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:procedural_continuance:00
+  passage: 'Village President Sandoval: Item 19, the special assessment on properties for the Orchard Lane street improvements. We have no one signed up to speak. Trustee Whitcomb: I move to continue this item to the next meeting so staff can finish the analysis. Trustee Ibarra: Second. All in favor? Aye.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: local-taxation.p4-special-assessment:public_for_officials_against:00
+  passage: 'Supervisor Achterberg: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. I''m in favor of the special assessment as described in the notice. Trustee Bellamy: Thank you. I''ll be honest, I''m not there yet. Please vote no on the special assessment. The amount per property is too high.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: local-taxation.p4-special-assessment:reason_not_position:00
+  passage: 'Eastmere Town Board, item 14. Mayor Sandoval: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. The Orchard Lane assessment roll was mailed to owners in May.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p4-special-assessment:reason_not_position:01
+  passage: 'Chair Abara: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. The last special assessment in town was for sidewalks in 2014.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p4-special-assessment:reason_not_position:02
+  passage: 'Alder Springs City Council, regular meeting. Chair Grewal: Public comment is open on item 18. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. The last special assessment in town was for sidewalks in 2014. I wanted that on the record.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p4-special-assessment:reason_not_position:03
+  passage: 'Marlow Borough Council, item 12. Mayor Fairweather: Public comment is open on item 12. Please keep remarks to three minutes. I''m here on behalf of our neighborhood association. The Orchard Lane assessment roll was mailed to owners in May. I wanted that on the record.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p4-special-assessment:rhetorical_ask:00
+  passage: 'Eastmere City Council, item 15. Mayor Vasquez: Public comment is open on item 15. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. Why are a few owners being billed for a road everyone drives? Vote no on the assessment.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: local-taxation.p4-special-assessment:rhetorical_ask:01
+  passage: 'Lakeside City Council, regular meeting. Council President Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Who else should pay for the road in front of our houses? Approve the assessment.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: local-taxation.p4-special-assessment:routine_update:00
+  passage: 'Public Works Director Ayodele: A brief update. The Orchard Lane survey is complete and the report is in the packet. No action tonight.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: local-taxation.p4-special-assessment:routine_update:01
+  passage: 'Clerk Marlowe: The assessment roll is available at the front desk. Nothing for council to act on.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: local-taxation.p4-special-assessment:same_reason_both_ways:00
+  passage: 'Stillwater Borough Council, regular meeting. Supervisor Corrigan: Next up is public comment on item 22. You''ll have three minutes. Go ahead when you''re ready. I''ve lived in this town for twenty years. The assessment is large, and that is exactly why I am voting against it. Thank you for your time.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: local-taxation.p4-special-assessment:same_reason_both_ways:01
+  passage: 'Council President Pruitt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. The assessment is large, and that is exactly why I am voting for it: the work is expensive and the benefit is local. Thank you for your time.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: local-taxation.p4-special-assessment:staff_paraphrase:00
+  passage: 'Commissioner Moreau: I want to say that we''ve heard from a lot of neighbors about the special assessment on properties for the Orchard Lane street improvements. I''ve heard it at the grocery store and in my inbox.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p4-special-assessment:staff_paraphrase:01
+  passage: 'Councilmember Achterberg: Staff has received several emails about the special assessment on properties for the Orchard Lane street improvements. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p4-special-assessment:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about the special assessment on properties for the Orchard Lane street improvements, and the messages are in the packet for members to read.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p4-special-assessment:staff_paraphrase:03
+  passage: 'Commissioner Brandvold: A number of residents have contacted me about the special assessment on properties for the Orchard Lane street improvements. I''ll read them all before the vote.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: local-taxation.p4-special-assessment:unrelated_sense:00
+  passage: 'Tern Hollow Village Board, regular meeting. Mayor Zeller: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I''m with the school. Our assessment tests are next week, so please make sure students get a good night''s sleep.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: local-taxation.p4-special-assessment:unrelated_sense:01
+  passage: The knitting group is assessing yarn donations this Friday at the library.
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: local-taxation.p4-special-assessment:unrelated_sense:02
+  passage: The special on the lunch menu at the church hall is soup and bread, five dollars.
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: local-taxation.p4-special-assessment:wrong_topic:00
+  passage: 'Chair Bellamy: Item 4 is the fire station door repair. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: local-taxation.p4-special-assessment:wrong_topic:01
+  passage: 'Council President Brandt: Item 4 is the senior center bus schedule. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: local-taxation.p4-special-assessment:wrong_topic:02
+  passage: 'Village President Thackeray: Item 19 is the snowplow bid. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: local-taxation.p4-special-assessment
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: local-taxation.p4-special-assessment:officials:amendment_request:00
+  passage: 'Council President Estrada: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Councilmember Moreau: Before I say how I will vote, could the special assessment be amended to cap the amount per property? Council President Estrada: Thank you. Go ahead. Councilmember Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: local-taxation.p4-special-assessment:officials:amendment_request:01
+  passage: 'Harmon City Council, regular meeting. Chair Grewal: Item 23, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Supervisor Dunleavy: Before I say how I will vote, could the special assessment be amended to cap the amount per property? Chair Grewal: Thank you. Go ahead. Supervisor Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: local-taxation.p4-special-assessment:officials:both_sides:00
+  passage: 'Village President Haskell: Next on the agenda, the special assessment on properties for the Orchard Lane street improvements. Members, discussion? Trustee Zeller: I support the special assessment for the Orchard Lane improvements. Trustee Abara: Please vote no on the special assessment. The amount per property is too high. Village President Haskell: Thank you both. Go ahead, Trustee Sandoval. Trustee Sandoval: I''m with Zeller on this. Trustee Zeller: I move to approve the special assessment on properties for the Orchard Lane street improvements. Trustee Sandoval: Second.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:officials:both_sides:01
+  passage: 'Pellam City Council, regular meeting. Council President Pruitt: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Councilmember Ibarra: Please vote no on the special assessment. The amount per property is too high. Councilmember Okafor: Vote yes on the assessment on the properties along Orchard Lane. Council President Pruitt: Thank you both. Go ahead, Councilmember Dunleavy. Councilmember Dunleavy: I''m with Ibarra on this. Councilmember Ibarra: I move to approve the special assessment on properties for the Orchard Lane street improvements. Councilmember Dunleavy: Second.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:officials:both_sides:02
+  passage: 'Eastmere Town Board, regular meeting. Mayor Zeller: Item 20, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Councilmember Whitfield: Vote yes on the assessment on the properties along Orchard Lane. Councilmember Abara: I''m against the special assessment as described in the notice. Mayor Zeller: Thank you both. Go ahead, Councilmember Oyelaran. Councilmember Oyelaran: I''m with Whitfield on this. Councilmember Whitfield: I move to approve the special assessment on properties for the Orchard Lane street improvements. Councilmember Oyelaran: Second.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:officials:both_sides:03
+  passage: 'Tern Hollow City Council, item 6. Village President Rasmussen: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Trustee Thackeray: I''m against the special assessment as described in the notice. Trustee Brandvold: Approve the assessment. The owners who benefit should share the cost. Village President Rasmussen: Thank you both. Go ahead, Trustee Quarles. Trustee Quarles: I''m with Thackeray on this. Trustee Thackeray: I move to approve the special assessment on properties for the Orchard Lane street improvements. Trustee Quarles: Second.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: local-taxation.p4-special-assessment:officials:conditional_support:00
+  passage: 'Village President Rasmussen: Next on the agenda, the special assessment on properties for the Orchard Lane street improvements. Members, discussion? Trustee Galvin: I would support the special assessment if owners can pay it over ten years. With that in the motion, I am a yes. Village President Rasmussen: Thank you. Go ahead. Trustee Pruitt: I agree with Galvin and will vote yes with that condition. Village President Rasmussen: Seeing no objection, we''ll add it to the motion.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p4-special-assessment:officials:conditional_support:01
+  passage: 'Stillwater Board of Supervisors, regular meeting. Village President Brandvold: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Trustee Moreau: I would support the special assessment if owners can pay it over ten years. With that in the motion, I am a yes. Village President Brandvold: Thank you. Go ahead. Trustee Yamashiro: I agree with Moreau and will vote yes with that condition. Village President Brandvold: Seeing no objection, we''ll add it to the motion.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: local-taxation.p4-special-assessment:officials:consent_vote:00
+  passage: 'Pinecrest Town Board, consent agenda. Chair Dunleavy: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution levying a special assessment on properties for the Orchard Lane street improvements; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Abara: Move to approve the consent agenda. Supervisor Ibarra: Second. Chair Dunleavy: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p4-special-assessment:officials:consent_vote:01
+  passage: 'Pinecrest County Commission, consent agenda. Village President Lindqvist: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution levying a special assessment on properties for the Orchard Lane street improvements; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Whitcomb: Move to approve the consent agenda. Trustee Okafor: Second. Village President Lindqvist: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p4-special-assessment:officials:consent_vote:02
+  passage: 'Marlow County Commission, consent agenda. Village President Umber: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution levying a special assessment on properties for the Orchard Lane street improvements; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Corrigan: Move to approve the consent agenda. Trustee Oyelaran: Second. Village President Umber: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p4-special-assessment:officials:consent_vote:03
+  passage: 'Fairhaven Board of Supervisors, consent agenda. Mayor Ibarra: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution levying a special assessment on properties for the Orchard Lane street improvements; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Castellan: Move to approve the consent agenda. Councilmember Jessup: Second. Mayor Ibarra: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: local-taxation.p4-special-assessment:officials:council_question_to_staff:00
+  passage: 'Marrow Creek Village Board, item 12. Village President Reyes: Item 12, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Trustee Jessup: How much would the special assessment be for a typical property on Orchard Lane, and when is it due? Staff: That is in the appendix, and I can walk you through it. Trustee Pruitt: And one more question: how many properties would the special assessment cover, and could owners appeal it? Staff: We will include that as well.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: local-taxation.p4-special-assessment:officials:council_question_to_staff:01
+  passage: 'Chair Whitfield: Turning to the special assessment on properties for the Orchard Lane street improvements. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Rasmussen: How much would the special assessment be for a typical property on Orchard Lane, and when is it due? Staff: That is in the appendix, and I can walk you through it. Commissioner Nakamura: And one more question: how many properties would the special assessment cover, and could owners appeal it? Staff: We will include that as well.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: local-taxation.p4-special-assessment:officials:council_question_to_staff:02
+  passage: 'Stillwater Borough Council, item 14. Council President Lindqvist: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Councilmember Dunleavy: How much would the special assessment be for a typical property on Orchard Lane, and when is it due? Staff: That is in the appendix, and I can walk you through it. Councilmember Thackeray: And one more question: how many properties would the special assessment cover, and could owners appeal it? Staff: We will include that as well.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: local-taxation.p4-special-assessment:officials:independence:00
+  passage: 'Tern Hollow Village Board, regular meeting. Supervisor Thackeray: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Trustee Galvin: I have separate concerns about the notice period, and I''ll take that up when it comes back. On this item: Don''t approve this assessment on our properties. Supervisor Thackeray: Thank you. Trustee Ibarra: I have nothing to add to that.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: local-taxation.p4-special-assessment:officials:independence:01
+  passage: 'Chair Thackeray: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Commissioner Sandoval: I have separate concerns about the notice period, and I''ll take that up when it comes back. On this item: I''m in favor of the special assessment as described in the notice. Chair Thackeray: Thank you. Commissioner Estrada: I have nothing to add to that.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: local-taxation.p4-special-assessment:officials:long_opponent_short_supporters:00
+  passage: 'Quillby County Commission, item 22. Chair Whitcomb: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Commissioner Delacroix: I oppose the special assessment for Orchard Lane. Please vote no on the special assessment. The amount per property is too high. Don''t approve this assessment on our properties. I''m against the special assessment as described in the notice. The Orchard Lane assessment roll was mailed to owners in May. I could go on, but that is where I land. Commissioner Estrada: I disagree. I am for it. Commissioner Achterberg: Same. Please approve the special assessment. The road has needed work for years. Chair Whitcomb: Thank you all.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: local-taxation.p4-special-assessment:officials:no_public_comment:00
+  passage: 'Lakeside Village Board, item 12. Council President Umber: The clerk reports there are no cards for this item. Members? Councilmember Estrada: I oppose the special assessment for Orchard Lane. Councilmember Estrada: I move to reject the special assessment on properties for the Orchard Lane street improvements. Councilmember Ibarra: Second. Council President Umber: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: local-taxation.p4-special-assessment:officials:no_public_comment:01
+  passage: 'Tern Hollow Village Board, item 3. Mayor Thackeray: The clerk reports there are no cards for this item. Members? Councilmember Reyes: Please approve the special assessment. The road has needed work for years. Councilmember Reyes: I move to approve the special assessment on properties for the Orchard Lane street improvements. Councilmember Nwosu: Second. Mayor Thackeray: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: local-taxation.p4-special-assessment:officials:officials_only:00
+  passage: 'Quillby County Commission work session, item 14: no vote tonight. Chair Castellan: Turning to the special assessment on properties for the Orchard Lane street improvements. I''ll recognize members in order. Supervisor Zeller: I oppose the special assessment for Orchard Lane. Supervisor Fairweather: Don''t approve this assessment on our properties. Supervisor Lindqvist: I am against it as well. Chair Castellan: Noted. Staff has direction.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: local-taxation.p4-special-assessment:officials:officials_only:01
+  passage: 'Pinecrest Board of Supervisors work session, item 16: no vote tonight. Council President Haskell: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Councilmember Fairweather: Please approve the special assessment. The road has needed work for years. Councilmember Delacroix: I disagree. Don''t approve this assessment on our properties. Councilmember Brandvold: I lean toward Fairweather on this. Council President Haskell: We do not agree, and that is useful for staff to hear.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: local-taxation.p4-special-assessment:officials:officials_only:02
+  passage: 'Fairhaven County Commission work session, item 2: no vote tonight. Council President Corrigan: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Councilmember Nakamura: Vote yes on the assessment on the properties along Orchard Lane. Councilmember Fairweather: The plan is sound and I''m a yes. Councilmember Delacroix: Count me in for it too. Council President Corrigan: Good. Staff has direction.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: local-taxation.p4-special-assessment:officials:passing_mention:00
+  passage: 'Pellam Borough Council, capital plan overview. Chair Estrada: Staff will summarize the list. Commissioner Sandoval: Under the work list this year staff has the Orchard Lane assessment roll, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: local-taxation.p4-special-assessment:officials:passing_mention:01
+  passage: 'Eastmere Town Board, capital plan overview. Chair Castellan: Staff will summarize the list. Supervisor Whitfield: Under the work list this year staff has the Orchard Lane assessment roll, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: local-taxation.p4-special-assessment:officials:plain_against:00
+  passage: 'Chair Rasmussen: Item 23, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Commissioner Umber: I oppose the special assessment for Orchard Lane. Chair Rasmussen: Thank you. Go ahead. Commissioner Corrigan: I agree and I will vote against it. Commissioner Umber: I move to reject the special assessment on properties for the Orchard Lane street improvements. Commissioner Corrigan: Second. Chair Rasmussen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:officials:plain_against:01
+  passage: 'Eastmere Village Board, item 16. Village President Rasmussen: Item 16, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Trustee Corrigan: Please vote no on the special assessment. The amount per property is too high. Village President Rasmussen: Thank you. Go ahead. Trustee Delacroix: I agree and I will vote against it. Trustee Corrigan: I move to reject the special assessment on properties for the Orchard Lane street improvements. Trustee Delacroix: Second. Village President Rasmussen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:officials:plain_against:02
+  passage: 'Alder Springs County Commission, regular meeting. Supervisor Brandt: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Trustee Rasmussen: Don''t approve this assessment on our properties. Supervisor Brandt: Thank you. Go ahead. Trustee Castellan: I agree and I will vote against it. Trustee Rasmussen: I move to reject the special assessment on properties for the Orchard Lane street improvements. Trustee Castellan: Second. Supervisor Brandt: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: local-taxation.p4-special-assessment:officials:plain_for:00
+  passage: 'Council President Okafor: Next on the agenda, the special assessment on properties for the Orchard Lane street improvements. Members, discussion? Councilmember Brandt: I support the special assessment for the Orchard Lane improvements. Council President Okafor: Thank you, Councilmember Bellamy. Go ahead. Councilmember Bellamy: I agree with that, and I will say so on the record. Councilmember Brandt: I move to approve the special assessment on properties for the Orchard Lane street improvements. Councilmember Bellamy: Second. Council President Okafor: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:officials:plain_for:01
+  passage: 'Hollin Bay County Commission, item 5. Supervisor Reyes: Next on the agenda, the special assessment on properties for the Orchard Lane street improvements. Members, discussion? Trustee Rasmussen: Please approve the special assessment. The road has needed work for years. Supervisor Reyes: Thank you, Trustee Galvin. Go ahead. Trustee Galvin: I agree with that, and I will say so on the record. Trustee Rasmussen: I move to approve the special assessment on properties for the Orchard Lane street improvements. Trustee Galvin: Second. Supervisor Reyes: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:officials:plain_for:02
+  passage: 'Cobb Ridge Borough Council, item 2. Supervisor Castellan: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Trustee Thackeray: Vote yes on the assessment on the properties along Orchard Lane. Supervisor Castellan: Thank you, Trustee Reyes. Go ahead. Trustee Reyes: I agree with that, and I will say so on the record. Trustee Thackeray: I move to approve the special assessment on properties for the Orchard Lane street improvements. Trustee Reyes: Second. Supervisor Castellan: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: local-taxation.p4-special-assessment:officials:procedural_continuance:00
+  passage: 'Fairhaven City Council, item 14. Supervisor Quarles: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Trustee Rasmussen: I move to continue the special assessment on properties for the Orchard Lane street improvements to the next regular meeting. Trustee Castellan: Second. Supervisor Quarles: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p4-special-assessment:officials:procedural_continuance:01
+  passage: 'Alder Springs Village Board, regular meeting. Chair Estrada: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Commissioner Brandt: I move to continue the special assessment on properties for the Orchard Lane street improvements to the next regular meeting. Commissioner Whitcomb: Second. Chair Estrada: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p4-special-assessment:officials:procedural_continuance:02
+  passage: 'Quillby Town Board, item 17. Chair Jessup: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Supervisor Ibarra: I move to continue the special assessment on properties for the Orchard Lane street improvements to the next regular meeting. Supervisor Corrigan: Second. Chair Jessup: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p4-special-assessment:officials:procedural_continuance:03
+  passage: 'Marlow Village Board, item 6. Council President Hale: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Councilmember Dunleavy: I move to continue the special assessment on properties for the Orchard Lane street improvements to the next regular meeting. Councilmember Umber: Second. Council President Hale: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: local-taxation.p4-special-assessment:officials:public_for_officials_against:00
+  passage: 'Supervisor Umber: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m in favor of the special assessment as described in the notice. Thank you. Supervisor Umber: Thank you. Members? Trustee Ekstrom: After hearing from the public, I have decided. Please vote no on the special assessment. The amount per property is too high. Trustee Galvin: I agree with Ekstrom.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: local-taxation.p4-special-assessment:officials:public_for_officials_against:01
+  passage: 'Marrow Creek Town Board, item 18. Chair Lindqvist: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. Vote no on the assessment. The whole town uses that road. Thank you. Chair Lindqvist: Thank you. Members? Supervisor Galvin: After hearing from the public, I have decided. Vote yes on the assessment on the properties along Orchard Lane. Supervisor Rasmussen: I agree with Galvin.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: local-taxation.p4-special-assessment:officials:public_only:00
+  passage: 'Stillwater City Council, item 22. Village President Yamashiro: Public comment on the special assessment on properties for the Orchard Lane street improvements. Resident: I live on the east side. I support the special assessment for the Orchard Lane improvements. Thank you. Village President Yamashiro: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: local-taxation.p4-special-assessment:officials:public_only:01
+  passage: 'Brennick Borough Council, item 16. Village President Whitfield: Public comment on the special assessment on properties for the Orchard Lane street improvements. Resident: I live on the east side. Please approve the special assessment. The road has needed work for years. Thank you. Village President Whitfield: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: local-taxation.p4-special-assessment:officials:reason_not_position:00
+  passage: 'Chair Rasmussen: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Supervisor Brandt: I am not ready to say how I will vote. The Orchard Lane assessment roll was mailed to owners in May. I want to hear more from staff. Chair Rasmussen: Thank you. Go ahead. Supervisor Vasquez: Same here. I have not made up my mind and I will keep reading.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p4-special-assessment:officials:reason_not_position:01
+  passage: 'Cobb Ridge Board of Supervisors, regular meeting. Supervisor Castellan: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Trustee Fairweather: I am not ready to say how I will vote. The last special assessment in town was for sidewalks in 2014. I want to hear more from staff. Supervisor Castellan: Thank you. Go ahead. Trustee Rasmussen: Same here. I have not made up my mind and I will keep reading.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: local-taxation.p4-special-assessment:officials:rhetorical_ask:00
+  passage: 'Marrow Creek City Council, item 4. Chair Bellamy: Turning to the special assessment on properties for the Orchard Lane street improvements. I''ll recognize members in order. Supervisor Umber: Why bill a few owners for a road everyone drives? So I am voting against the special assessment. Chair Bellamy: Thanks. Go ahead. Supervisor Brandvold: No further comment for now.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: local-taxation.p4-special-assessment:officials:rhetorical_ask:01
+  passage: 'Council President Lindqvist: Item 20, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Councilmember Corrigan: Who else should pay for the road in front of our houses? So I am voting to approve the special assessment. Council President Lindqvist: Thanks. Go ahead. Councilmember Castellan: No further comment for now.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: local-taxation.p4-special-assessment:officials:routine_update:00
+  passage: 'Tern Hollow Village Board, staff updates. Mayor Lindqvist: Any updates from staff? Public Works Director Ayodele: A brief update. The Orchard Lane survey is complete and the report is in the packet. No action tonight. Commissioner Whitfield: Thank you, that is helpful. Mayor Lindqvist: Noted. Next item.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: local-taxation.p4-special-assessment:officials:routine_update:01
+  passage: 'Quillby City Council, staff updates. Council President Galvin: Any updates from staff? Clerk Marlowe: The assessment roll is available at the front desk. Nothing for council to act on. Councilmember Jessup: Thank you, that is helpful. Council President Galvin: Noted. Next item.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: local-taxation.p4-special-assessment:officials:same_reason_both_ways:00
+  passage: 'Pellam Village Board, item 13. Chair Quarles: We''re on the special assessment on properties for the Orchard Lane street improvements. I''ll open it up to members of the board. Commissioner Rasmussen: The assessment is large, and that is exactly why I am voting against it. Chair Quarles: Understood. Commissioner Bellamy? Commissioner Bellamy: Same reasoning here; I will vote the same way.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: local-taxation.p4-special-assessment:officials:same_reason_both_ways:01
+  passage: 'Lakeside Borough Council, item 18. Chair Bellamy: Moving on to the special assessment on properties for the Orchard Lane street improvements. Staff has presented, and the floor is open to the members. Commissioner Brandvold: The assessment is large, and that is exactly why I am voting for it: the work is expensive and the benefit is local. Chair Bellamy: Understood. Commissioner Oyelaran? Commissioner Oyelaran: Same reasoning here; I will vote the same way.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: local-taxation.p4-special-assessment:officials:staff_paraphrase:00
+  passage: 'Council President Delacroix: Item 4, the special assessment on properties for the Orchard Lane street improvements. We have the staff report; who would like to start? Staff: We''ve heard from a lot of residents about the special assessment on properties for the Orchard Lane street improvements, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Yamashiro: Thank you. I will read them. Council President Delacroix: We''ll take the item up at the next meeting.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: local-taxation.p4-special-assessment:officials:staff_paraphrase:01
+  passage: 'Marlow County Commission, item 23. Mayor Ibarra: Next on the agenda, the special assessment on properties for the Orchard Lane street improvements. Members, discussion? Staff: We''ve heard from a lot of residents about the special assessment on properties for the Orchard Lane street improvements, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Yamashiro: Thank you. I will read them. Mayor Ibarra: We''ll take the item up at the next meeting.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: local-taxation.p4-special-assessment:officials:unrelated_sense:00
+  passage: 'Stillwater County Commission, item 21. Mayor Haskell: Staff has a short item. Commissioner Abara: Staff noted this: I''m with the school. Our assessment tests are next week, so please make sure students get a good night''s sleep. Mayor Haskell: Understood. Commissioner Hale? Commissioner Hale: Nothing from me; I am glad it is handled.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: local-taxation.p4-special-assessment:officials:unrelated_sense:01
+  passage: 'Stillwater City Council, item 12. Mayor Dunleavy: Staff has a short item. Councilmember Moreau: Staff noted this: The knitting group is assessing yarn donations this Friday at the library. Mayor Dunleavy: Understood. Councilmember Whitfield? Councilmember Whitfield: Nothing from me; I am glad it is handled.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: local-taxation.p4-special-assessment:officials:wrong_topic:00
+  passage: 'Stillwater Town Board, item 7, the snowplow bid. Chair Abara: Discussion? Commissioner Zeller: I support it; the need is clear. Commissioner Delacroix: I agree. I move to approve the snowplow bid. Commissioner Zeller: Second. Chair Abara: All in favor? Aye. It passes unanimously.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: local-taxation.p4-special-assessment:officials:wrong_topic:01
+  passage: 'Eastmere Borough Council, item 19, the animal control van lease. Mayor Zeller: Discussion? Commissioner Achterberg: I support it; the need is clear. Commissioner Sandoval: I agree. I move to approve the animal control van lease. Commissioner Achterberg: Second. Mayor Zeller: All in favor? Aye. It passes unanimously.'
+  proposition: local-taxation.p4-special-assessment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: local-taxation.p4-special-assessment:officials:wrong_topic:02
+  passage: 'Fairhaven Board of Supervisors, item 4, the animal control van lease. Mayor Oyelaran: Discussion? Councilmember Abara: I support it; the need is clear. Councilmember Umber: I agree. I move to approve the animal control van lease. Councilmember Abara: Second. Mayor Oyelaran: All in favor? Aye. It passes unanimously.'
+  proposition: local-taxation.p4-special-assessment
   axis: officials
   expected_label: no_stance
   case: wrong_topic

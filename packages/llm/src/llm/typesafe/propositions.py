@@ -1657,12 +1657,15 @@ _ANCHORED: dict[str, tuple[str, str]] = {
         "government budget amendment",
     ),
     "local-taxation.p1-tax-change": (
-        "approve the named local tax change (raise, renew, reduce or repeal, as stated in the label)",
+        "approve the named local tax change (property, sales, lodging, millage or other tax; raise, renew, reduce or repeal, as stated in the label)",
         "local tax change",
     ),
-    "local-taxation.p2-ballot": ("place the local tax change on the ballot for voters", "local tax ballot referral"),
+    "local-taxation.p2-ballot": (
+        "place the named local tax change (property, sales, lodging, millage or levy) on the ballot for voters",
+        "local tax ballot referral",
+    ),
     "zoning-regulations.p1-approve-item": (
-        "approve the identified application to rezone land (a zoning map change) as proposed",
+        "approve the identified rezoning request (a zoning map change) as proposed",
         "rezoning",
     ),
     "zoning-regulations.p2-code-amendment": (
@@ -1678,11 +1681,11 @@ _ANCHORED: dict[str, tuple[str, str]] = {
         "affordable housing program rules",
     ),
     "affordable-housing.p3-site": (
-        "approve the proposed site for an affordable housing development",
+        "approve the proposed site for an affordable apartment building or housing development",
         "affordable housing site",
     ),
     "water-sewer-stormwater.p1-rate-change": (
-        "approve the water utility rate change for drinking water customers",
+        "approve the water utility rate change for drinking water customers (alone or as a combined water and sewer rate)",
         "water utility rate change",
     ),
     "water-sewer-stormwater.p2-infrastructure": (
@@ -1694,7 +1697,7 @@ _ANCHORED: dict[str, tuple[str, str]] = {
         "water conservation rule",
     ),
     "water-sewer-stormwater.p4-rate-charge": (
-        "approve the sewer utility rate or sewer connection charge",
+        "approve the sewer utility rate or sewer connection charge (alone or as a combined water and sewer rate)",
         "sewer rate",
     ),
     "water-sewer-stormwater.p5-extension": (
@@ -1720,6 +1723,22 @@ _ANCHORED: dict[str, tuple[str, str]] = {
 }
 
 
+# Propositions that exist only on the curated topic (#2119: residents argue density, abatements, special assessments
+# and rental assistance separately), as (short_name, verb_phrase, item, kind, notes) rows numbered after the theme rows.
+_CURATED_EXTRA: dict[str, tuple[_Row, ...]] = {
+    "zoning-regulations": (
+        ("density", "allow higher-density housing in the named area", "higher-density zoning", "policy", ""),
+    ),
+    "local-taxation": (
+        ("abatement", "approve the named local tax abatement or tax incentive", "tax abatement", "policy", ""),
+        ("special-assessment", "approve the named special assessment on properties", "special assessment", "policy", ""),
+    ),
+    "affordable-housing": (
+        ("rental-assistance", "fund rental assistance for low-income households", "rental assistance", "policy", ""),
+    ),
+}
+
+
 def _curated_from_themes(topic_slug: str, topic_id: int, themes: Sequence[str]) -> None:
     props: list[Proposition] = []
     for theme in themes:
@@ -1731,6 +1750,18 @@ def _curated_from_themes(topic_slug: str, topic_id: int, themes: Sequence[str]) 
             props.append(
                 replace(prop, slug=slug, topic_slug=topic_slug, topic_id=topic_id, verb_phrase=verb, item=item)
             )
+    for short, verb, item, kind, notes, *rest in _CURATED_EXTRA.get(topic_slug, ()):
+        props.append(
+            replace(
+                props[0],
+                slug=f"{topic_slug}.p{len(props) + 1}-{short}",
+                verb_phrase=verb,
+                item=item,
+                notes=notes,
+                outcome_labels=_outcomes(kind, rest[0] if rest else ""),
+                kind=kind,
+            )
+        )
     _add(tuple(props))
 
 

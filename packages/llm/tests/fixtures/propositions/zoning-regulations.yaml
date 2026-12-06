@@ -2,8 +2,9 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: zoning-regulations
 question_versions:
-  zoning-regulations.p1-approve-item: c839408bfc2f
+  zoning-regulations.p1-approve-item: 72e57c0c4efe
   zoning-regulations.p2-code-amendment: e40528eb5631
+  zoning-regulations.p3-density: 547681ce31eb
 items:
 - id: zoning-regulations.p1-approve-item:alternative_site:00
   passage: 'Pinecrest City Council, item 9. Council President Haskell: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please put the commercial zoning on the Commerce Way lot instead of Birch Road. That site is away from houses. Thank you.'
@@ -78,7 +79,7 @@ items:
   expected_label: did_not_speak
   case: council_question_to_staff
 - id: zoning-regulations.p1-approve-item:independence:00
-  passage: 'Eastmere County Commission, item 10. Chair Umber: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I''m a retired schoolteacher and I live nearby. I have a separate concern about stormwater runoff from the lot, and I''ll raise it later. On this item: Don''t approve this rezoning application. The traffic will be too much. That''s all I have.'
+  passage: 'Eastmere County Commission, item 10. Chair Umber: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I''m a retired schoolteacher and I live nearby. I have a separate concern about stormwater runoff from the lot, and I''ll raise it later. On this item: Don''t approve this rezoning request. The traffic will be too much. That''s all I have.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: against_only
@@ -90,31 +91,31 @@ items:
   expected_label: for_only
   case: independence
 - id: zoning-regulations.p1-approve-item:independence:02
-  passage: 'Stillwater Board of Supervisors, regular meeting. Council President Fairweather: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. I have a separate concern about stormwater runoff from the lot, and I''ll raise it later. On this item: Approve the rezoning application. It brings jobs to our side of town. Thanks, council.'
+  passage: 'Stillwater Board of Supervisors, regular meeting. Council President Fairweather: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. I have a separate concern about stormwater runoff from the lot, and I''ll raise it later. On this item: Approve the rezoning request. It brings jobs to our side of town. Thanks, council.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: for_only
   case: independence
 - id: zoning-regulations.p1-approve-item:long_opponent_short_supporters:00
-  passage: 'Alder Springs County Commission, regular meeting. Chair Hale: Next up is public comment on item 18. You''ll have three minutes. Go ahead when you''re ready. I''ve lived in this town for twenty years. I oppose the Birch Road rezoning. Please vote no on the rezoning. Commercial zoning does not belong beside homes. Don''t approve this rezoning application. The traffic will be too much. I''m against changing the zoning on that parcel. The Birch Road parcel has been vacant for six years. I could go on, but that is where I land. Chair Hale: Thank you. Who''s next? Please approve the rezoning. The land is a good fit for commercial use. Chair Hale: Thank you. Next speaker. I''m in favor of changing the zoning on that parcel. Chair Hale: Thank you.'
+  passage: 'Alder Springs County Commission, regular meeting. Chair Hale: Next up is public comment on item 18. You''ll have three minutes. Go ahead when you''re ready. I''ve lived in this town for twenty years. I oppose the Birch Road rezoning. Please vote no on the rezoning. Commercial zoning does not belong beside homes. Don''t approve this rezoning request. The traffic will be too much. I''m against changing the zoning on that parcel. The Birch Road parcel has been vacant for six years. I could go on, but that is where I land. Chair Hale: Thank you. Who''s next? Please approve the rezoning. The land is a good fit for commercial use. Chair Hale: Thank you. Next speaker. I''m in favor of changing the zoning on that parcel. Chair Hale: Thank you.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: both_heard
   case: long_opponent_short_supporters
 - id: zoning-regulations.p1-approve-item:no_public_comment:00
-  passage: 'Supervisor Abara: Is there anyone who would like to speak on the rezoning application for the Birch Road parcel from residential to commercial? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  passage: 'Supervisor Abara: Is there anyone who would like to speak on the rezoning request for the Birch Road parcel from residential to commercial? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
   case: no_public_comment
 - id: zoning-regulations.p1-approve-item:officials_only:00
-  passage: 'Council President Oyelaran: No one has signed up to speak on the rezoning application for the Birch Road parcel from residential to commercial, so we''ll go to council. Councilmember Ekstrom: I support the rezoning of the Birch Road parcel. Councilmember Pruitt: Please vote no on the rezoning. Commercial zoning does not belong beside homes.'
+  passage: 'Council President Oyelaran: No one has signed up to speak on the rezoning request for the Birch Road parcel from residential to commercial, so we''ll go to council. Councilmember Ekstrom: I support the rezoning of the Birch Road parcel. Councilmember Pruitt: Please vote no on the rezoning. Commercial zoning does not belong beside homes.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
   case: officials_only
 - id: zoning-regulations.p1-approve-item:officials_only:01
-  passage: 'Mayor Brandt: The clerk reports no one is signed up on the rezoning application for the Birch Road parcel from residential to commercial. Members? Commissioner Okafor: Please approve the rezoning. The land is a good fit for commercial use. Commissioner Whitfield: Don''t approve this rezoning application. The traffic will be too much.'
+  passage: 'Mayor Brandt: The clerk reports no one is signed up on the rezoning request for the Birch Road parcel from residential to commercial. Members? Commissioner Okafor: Please approve the rezoning. The land is a good fit for commercial use. Commissioner Whitfield: Don''t approve this rezoning request. The traffic will be too much.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
@@ -144,7 +145,7 @@ items:
   expected_label: against_only
   case: plain_against
 - id: zoning-regulations.p1-approve-item:plain_against:02
-  passage: 'Pellam Board of Supervisors, item 5. Council President Oyelaran: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. Don''t approve this rezoning application. The traffic will be too much. Thank you.'
+  passage: 'Pellam Board of Supervisors, item 5. Council President Oyelaran: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. Don''t approve this rezoning request. The traffic will be too much. Thank you.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: against_only
@@ -198,7 +199,7 @@ items:
   expected_label: for_only
   case: plain_for
 - id: zoning-regulations.p1-approve-item:plain_for:04
-  passage: 'Mayor Quarles: Public comment is open on item 16. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. Approve the rezoning application. It brings jobs to our side of town. I appreciate your listening.'
+  passage: 'Mayor Quarles: Public comment is open on item 16. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. Approve the rezoning request. It brings jobs to our side of town. I appreciate your listening.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: for_only
@@ -216,7 +217,7 @@ items:
   expected_label: for_only
   case: plain_for
 - id: zoning-regulations.p1-approve-item:procedural_continuance:00
-  passage: 'Supervisor Castellan: Item 22, the rezoning application for the Birch Road parcel from residential to commercial. We have no one signed up to speak. Trustee Grewal: I move to continue this item to the next meeting so staff can finish the analysis. Trustee Quarles: Second. All in favor? Aye.'
+  passage: 'Supervisor Castellan: Item 22, the rezoning request for the Birch Road parcel from residential to commercial. We have no one signed up to speak. Trustee Grewal: I move to continue this item to the next meeting so staff can finish the analysis. Trustee Quarles: Second. All in favor? Aye.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
@@ -288,25 +289,25 @@ items:
   expected_label: for_only
   case: same_reason_both_ways
 - id: zoning-regulations.p1-approve-item:staff_paraphrase:00
-  passage: 'Trustee Haskell: I want to say that we''ve heard from a lot of neighbors about the rezoning application for the Birch Road parcel from residential to commercial. I''ve heard it at the grocery store and in my inbox.'
+  passage: 'Trustee Haskell: I want to say that we''ve heard from a lot of neighbors about the rezoning request for the Birch Road parcel from residential to commercial. I''ve heard it at the grocery store and in my inbox.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
   case: staff_paraphrase
 - id: zoning-regulations.p1-approve-item:staff_paraphrase:01
-  passage: 'Councilmember Vasquez: Staff has received several emails about the rezoning application for the Birch Road parcel from residential to commercial. Some write in favor and some write against; we haven''t summarized a count.'
+  passage: 'Councilmember Vasquez: Staff has received several emails about the rezoning request for the Birch Road parcel from residential to commercial. Some write in favor and some write against; we haven''t summarized a count.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
   case: staff_paraphrase
 - id: zoning-regulations.p1-approve-item:staff_paraphrase:02
-  passage: 'Staff: Our office has been getting calls about the rezoning application for the Birch Road parcel from residential to commercial, and the messages are in the packet for members to read.'
+  passage: 'Staff: Our office has been getting calls about the rezoning request for the Birch Road parcel from residential to commercial, and the messages are in the packet for members to read.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
   case: staff_paraphrase
 - id: zoning-regulations.p1-approve-item:staff_paraphrase:03
-  passage: 'Councilmember Reyes: A number of residents have contacted me about the rezoning application for the Birch Road parcel from residential to commercial. I''ll read them all before the vote.'
+  passage: 'Councilmember Reyes: A number of residents have contacted me about the rezoning request for the Birch Road parcel from residential to commercial. I''ll read them all before the vote.'
   proposition: zoning-regulations.p1-approve-item
   axis: public_presence
   expected_label: did_not_speak
@@ -348,61 +349,61 @@ items:
   expected_label: did_not_speak
   case: wrong_topic
 - id: zoning-regulations.p1-approve-item:officials:alternative_site:00
-  passage: 'Stillwater Borough Council, regular meeting. Chair Vasquez: Moving on to the rezoning application for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Brandt: I would rather see commercial zoning on the Commerce Way lot. I will vote against the Birch Road rezoning. Chair Vasquez: Thanks. Go ahead. Commissioner Nwosu: I agree with Brandt and will vote the same way.'
+  passage: 'Stillwater Borough Council, regular meeting. Chair Vasquez: Moving on to the rezoning request for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Brandt: I would rather see commercial zoning on the Commerce Way lot. I will vote against the Birch Road rezoning. Chair Vasquez: Thanks. Go ahead. Commissioner Nwosu: I agree with Brandt and will vote the same way.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: alternative_site
 - id: zoning-regulations.p1-approve-item:officials:alternative_site:01
-  passage: 'Hollin Bay Borough Council, regular meeting. Village President Castellan: Next on the agenda, the rezoning application for the Birch Road parcel from residential to commercial. Members, discussion? Trustee Whitcomb: I would rather see commercial zoning on the Commerce Way lot. I will vote against the Birch Road rezoning. Village President Castellan: Thanks. Go ahead. Trustee Yamashiro: I agree with Whitcomb and will vote the same way.'
+  passage: 'Hollin Bay Borough Council, regular meeting. Village President Castellan: Next on the agenda, the rezoning request for the Birch Road parcel from residential to commercial. Members, discussion? Trustee Whitcomb: I would rather see commercial zoning on the Commerce Way lot. I will vote against the Birch Road rezoning. Village President Castellan: Thanks. Go ahead. Trustee Yamashiro: I agree with Whitcomb and will vote the same way.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: alternative_site
 - id: zoning-regulations.p1-approve-item:officials:amendment_request:00
-  passage: 'Fairhaven Town Board, regular meeting. Mayor Fairweather: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Vasquez: Before I say how I will vote, could the rezoning be amended to limit the hours of operation before we vote? Mayor Fairweather: Thank you. Go ahead. Councilmember Galvin: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  passage: 'Fairhaven Town Board, regular meeting. Mayor Fairweather: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Vasquez: Before I say how I will vote, could the rezoning be amended to limit the hours of operation before we vote? Mayor Fairweather: Thank you. Go ahead. Councilmember Galvin: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: amendment_request
 - id: zoning-regulations.p1-approve-item:officials:amendment_request:01
-  passage: 'Pellam Borough Council, item 14. Council President Okafor: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Quarles: Before I say how I will vote, could the rezoning be amended to limit the hours of operation before we vote? Council President Okafor: Thank you. Go ahead. Councilmember Kowal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  passage: 'Pellam Borough Council, item 14. Council President Okafor: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Quarles: Before I say how I will vote, could the rezoning be amended to limit the hours of operation before we vote? Council President Okafor: Thank you. Go ahead. Councilmember Kowal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: amendment_request
 - id: zoning-regulations.p1-approve-item:officials:both_sides:00
-  passage: 'Fairhaven Town Board, item 9. Village President Delacroix: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Trustee Brandvold: I support the rezoning of the Birch Road parcel. Trustee Abara: Please vote no on the rezoning. Commercial zoning does not belong beside homes. Village President Delacroix: Thank you both. Go ahead, Trustee Moreau. Trustee Moreau: I''m with Brandvold on this. Trustee Brandvold: I move to approve the Birch Road rezoning as proposed. Trustee Moreau: Second.'
+  passage: 'Fairhaven Town Board, item 9. Village President Delacroix: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Trustee Brandvold: I support the rezoning of the Birch Road parcel. Trustee Abara: Please vote no on the rezoning. Commercial zoning does not belong beside homes. Village President Delacroix: Thank you both. Go ahead, Trustee Moreau. Trustee Moreau: I''m with Brandvold on this. Trustee Brandvold: I move to approve the Birch Road rezoning as proposed. Trustee Moreau: Second.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: both_heard
   case: both_sides
 - id: zoning-regulations.p1-approve-item:officials:both_sides:01
-  passage: 'Marlow Town Board, item 13. Council President Bellamy: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Councilmember Pruitt: Please vote no on the rezoning. Commercial zoning does not belong beside homes. Councilmember Vasquez: Vote yes on the Birch Road rezoning request. Council President Bellamy: Thank you both. Go ahead, Councilmember Quarles. Councilmember Quarles: I''m with Pruitt on this. Councilmember Pruitt: I move to approve the Birch Road rezoning as proposed. Councilmember Quarles: Second.'
+  passage: 'Marlow Town Board, item 13. Council President Bellamy: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Councilmember Pruitt: Please vote no on the rezoning. Commercial zoning does not belong beside homes. Councilmember Vasquez: Vote yes on the Birch Road rezoning request. Council President Bellamy: Thank you both. Go ahead, Councilmember Quarles. Councilmember Quarles: I''m with Pruitt on this. Councilmember Pruitt: I move to approve the Birch Road rezoning as proposed. Councilmember Quarles: Second.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: both_heard
   case: both_sides
 - id: zoning-regulations.p1-approve-item:officials:both_sides:02
-  passage: 'Quillby Borough Council, regular meeting. Chair Fairweather: Item 22, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Supervisor Bellamy: Vote yes on the Birch Road rezoning request. Supervisor Galvin: I''m against changing the zoning on that parcel. Chair Fairweather: Thank you both. Go ahead, Supervisor Ekstrom. Supervisor Ekstrom: I''m with Bellamy on this. Supervisor Bellamy: I move to approve the Birch Road rezoning as proposed. Supervisor Ekstrom: Second.'
+  passage: 'Quillby Borough Council, regular meeting. Chair Fairweather: Item 22, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Supervisor Bellamy: Vote yes on the Birch Road rezoning request. Supervisor Galvin: I''m against changing the zoning on that parcel. Chair Fairweather: Thank you both. Go ahead, Supervisor Ekstrom. Supervisor Ekstrom: I''m with Bellamy on this. Supervisor Bellamy: I move to approve the Birch Road rezoning as proposed. Supervisor Ekstrom: Second.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: both_heard
   case: both_sides
 - id: zoning-regulations.p1-approve-item:officials:both_sides:03
-  passage: 'Marrow Creek City Council, regular meeting. Supervisor Umber: Item 18, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Trustee Kowal: I''m against changing the zoning on that parcel. Trustee Ibarra: Approve the rezoning application. It brings jobs to our side of town. Supervisor Umber: Thank you both. Go ahead, Trustee Whitcomb. Trustee Whitcomb: I''m with Kowal on this. Trustee Kowal: I move to approve the Birch Road rezoning as proposed. Trustee Whitcomb: Second.'
+  passage: 'Marrow Creek City Council, regular meeting. Supervisor Umber: Item 18, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Trustee Kowal: I''m against changing the zoning on that parcel. Trustee Ibarra: Approve the rezoning request. It brings jobs to our side of town. Supervisor Umber: Thank you both. Go ahead, Trustee Whitcomb. Trustee Whitcomb: I''m with Kowal on this. Trustee Kowal: I move to approve the Birch Road rezoning as proposed. Trustee Whitcomb: Second.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: both_heard
   case: both_sides
 - id: zoning-regulations.p1-approve-item:officials:conditional_support:00
-  passage: 'Alder Springs Borough Council, item 9. Mayor Brandvold: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Dunleavy: I would support the rezoning if the applicant buffers the lot with a row of trees. With that in the motion, I am a yes. Mayor Brandvold: Thank you. Go ahead. Councilmember Quarles: I agree with Dunleavy and will vote yes with that condition. Mayor Brandvold: Seeing no objection, we''ll add it to the motion.'
+  passage: 'Alder Springs Borough Council, item 9. Mayor Brandvold: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Dunleavy: I would support the rezoning if the applicant buffers the lot with a row of trees. With that in the motion, I am a yes. Mayor Brandvold: Thank you. Go ahead. Councilmember Quarles: I agree with Dunleavy and will vote yes with that condition. Mayor Brandvold: Seeing no objection, we''ll add it to the motion.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: conditional_support
 - id: zoning-regulations.p1-approve-item:officials:conditional_support:01
-  passage: 'Council President Okafor: Next on the agenda, the rezoning application for the Birch Road parcel from residential to commercial. Members, discussion? Councilmember Bellamy: I would support the rezoning if the applicant buffers the lot with a row of trees. With that in the motion, I am a yes. Council President Okafor: Thank you. Go ahead. Councilmember Brandvold: I agree with Bellamy and will vote yes with that condition. Council President Okafor: Seeing no objection, we''ll add it to the motion.'
+  passage: 'Council President Okafor: Next on the agenda, the rezoning request for the Birch Road parcel from residential to commercial. Members, discussion? Councilmember Bellamy: I would support the rezoning if the applicant buffers the lot with a row of trees. With that in the motion, I am a yes. Council President Okafor: Thank you. Go ahead. Councilmember Brandvold: I agree with Bellamy and will vote yes with that condition. Council President Okafor: Seeing no objection, we''ll add it to the motion.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
@@ -432,37 +433,37 @@ items:
   expected_label: consent_vote
   case: consent_vote
 - id: zoning-regulations.p1-approve-item:officials:council_question_to_staff:00
-  passage: 'Stillwater County Commission, item 5. Village President Quarles: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Delacroix: What zoning does the Birch Road parcel have now, and what would the rezoning allow? Staff: That is in the appendix, and I can walk you through it. Trustee Jessup: And one more question: how many parcels nearby would be affected by the rezoning, and when would it take effect? Staff: We will include that as well.'
+  passage: 'Stillwater County Commission, item 5. Village President Quarles: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Delacroix: What zoning does the Birch Road parcel have now, and what would the rezoning allow? Staff: That is in the appendix, and I can walk you through it. Trustee Jessup: And one more question: how many parcels nearby would be affected by the rezoning, and when would it take effect? Staff: We will include that as well.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: council_question_to_staff
 - id: zoning-regulations.p1-approve-item:officials:council_question_to_staff:01
-  passage: 'Stillwater Borough Council, item 22. Chair Okafor: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Supervisor Achterberg: What zoning does the Birch Road parcel have now, and what would the rezoning allow? Staff: That is in the appendix, and I can walk you through it. Supervisor Ekstrom: And one more question: how many parcels nearby would be affected by the rezoning, and when would it take effect? Staff: We will include that as well.'
+  passage: 'Stillwater Borough Council, item 22. Chair Okafor: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Supervisor Achterberg: What zoning does the Birch Road parcel have now, and what would the rezoning allow? Staff: That is in the appendix, and I can walk you through it. Supervisor Ekstrom: And one more question: how many parcels nearby would be affected by the rezoning, and when would it take effect? Staff: We will include that as well.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: council_question_to_staff
 - id: zoning-regulations.p1-approve-item:officials:council_question_to_staff:02
-  passage: 'Village President Galvin: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Brandt: What zoning does the Birch Road parcel have now, and what would the rezoning allow? Staff: That is in the appendix, and I can walk you through it. Trustee Kowal: And one more question: how many parcels nearby would be affected by the rezoning, and when would it take effect? Staff: We will include that as well.'
+  passage: 'Village President Galvin: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Brandt: What zoning does the Birch Road parcel have now, and what would the rezoning allow? Staff: That is in the appendix, and I can walk you through it. Trustee Kowal: And one more question: how many parcels nearby would be affected by the rezoning, and when would it take effect? Staff: We will include that as well.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: council_question_to_staff
 - id: zoning-regulations.p1-approve-item:officials:independence:00
-  passage: 'Mayor Achterberg: Moving on to the rezoning application for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Brandt: I have separate concerns about stormwater runoff from the lot, and I''ll take that up when it comes back. On this item: Don''t approve this rezoning application. The traffic will be too much. Mayor Achterberg: Thank you. Commissioner Estrada: I have nothing to add to that.'
+  passage: 'Mayor Achterberg: Moving on to the rezoning request for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Brandt: I have separate concerns about stormwater runoff from the lot, and I''ll take that up when it comes back. On this item: Don''t approve this rezoning request. The traffic will be too much. Mayor Achterberg: Thank you. Commissioner Estrada: I have nothing to add to that.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: independence
 - id: zoning-regulations.p1-approve-item:officials:independence:01
-  passage: 'Brennick Village Board, regular meeting. Chair Moreau: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Supervisor Thackeray: I have separate concerns about stormwater runoff from the lot, and I''ll take that up when it comes back. On this item: I''m in favor of changing the zoning on that parcel. Chair Moreau: Thank you. Supervisor Reyes: I have nothing to add to that.'
+  passage: 'Brennick Village Board, regular meeting. Chair Moreau: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Supervisor Thackeray: I have separate concerns about stormwater runoff from the lot, and I''ll take that up when it comes back. On this item: I''m in favor of changing the zoning on that parcel. Chair Moreau: Thank you. Supervisor Reyes: I have nothing to add to that.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: independence
 - id: zoning-regulations.p1-approve-item:officials:long_opponent_short_supporters:00
-  passage: 'Pinecrest City Council, item 22. Mayor Brandt: Moving on to the rezoning application for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Pruitt: I oppose the Birch Road rezoning. Please vote no on the rezoning. Commercial zoning does not belong beside homes. Don''t approve this rezoning application. The traffic will be too much. I''m against changing the zoning on that parcel. The Birch Road parcel has been vacant for six years. I could go on, but that is where I land. Commissioner Achterberg: I disagree. I am for it. Commissioner Whitcomb: Same. Please approve the rezoning. The land is a good fit for commercial use. Mayor Brandt: Thank you all.'
+  passage: 'Pinecrest City Council, item 22. Mayor Brandt: Moving on to the rezoning request for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Pruitt: I oppose the Birch Road rezoning. Please vote no on the rezoning. Commercial zoning does not belong beside homes. Don''t approve this rezoning request. The traffic will be too much. I''m against changing the zoning on that parcel. The Birch Road parcel has been vacant for six years. I could go on, but that is where I land. Commissioner Achterberg: I disagree. I am for it. Commissioner Whitcomb: Same. Please approve the rezoning. The land is a good fit for commercial use. Mayor Brandt: Thank you all.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: both_heard
@@ -480,19 +481,19 @@ items:
   expected_label: for_only
   case: no_public_comment
 - id: zoning-regulations.p1-approve-item:officials:officials_only:00
-  passage: 'Hollin Bay Board of Supervisors work session, item 2: no vote tonight. Supervisor Corrigan: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Trustee Brandt: I oppose the Birch Road rezoning. Trustee Haskell: Don''t approve this rezoning application. The traffic will be too much. Trustee Nakamura: I am against it as well. Supervisor Corrigan: Noted. Staff has direction.'
+  passage: 'Hollin Bay Board of Supervisors work session, item 2: no vote tonight. Supervisor Corrigan: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Trustee Brandt: I oppose the Birch Road rezoning. Trustee Haskell: Don''t approve this rezoning request. The traffic will be too much. Trustee Nakamura: I am against it as well. Supervisor Corrigan: Noted. Staff has direction.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: officials_only
 - id: zoning-regulations.p1-approve-item:officials:officials_only:01
-  passage: 'Pellam City Council work session, item 21: no vote tonight. Mayor Jessup: Moving on to the rezoning application for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Ekstrom: Please approve the rezoning. The land is a good fit for commercial use. Commissioner Haskell: I disagree. Don''t approve this rezoning application. The traffic will be too much. Commissioner Vasquez: I lean toward Ekstrom on this. Mayor Jessup: We do not agree, and that is useful for staff to hear.'
+  passage: 'Pellam City Council work session, item 21: no vote tonight. Mayor Jessup: Moving on to the rezoning request for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Commissioner Ekstrom: Please approve the rezoning. The land is a good fit for commercial use. Commissioner Haskell: I disagree. Don''t approve this rezoning request. The traffic will be too much. Commissioner Vasquez: I lean toward Ekstrom on this. Mayor Jessup: We do not agree, and that is useful for staff to hear.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: both_heard
   case: officials_only
 - id: zoning-regulations.p1-approve-item:officials:officials_only:02
-  passage: 'Harmon Village Board work session, item 4: no vote tonight. Mayor Whitcomb: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Delacroix: Vote yes on the Birch Road rezoning request. Councilmember Nwosu: The plan is sound and I''m a yes. Councilmember Brandt: Count me in for it too. Mayor Whitcomb: Good. Staff has direction.'
+  passage: 'Harmon Village Board work session, item 4: no vote tonight. Mayor Whitcomb: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Delacroix: Vote yes on the Birch Road rezoning request. Councilmember Nwosu: The plan is sound and I''m a yes. Councilmember Brandt: Count me in for it too. Mayor Whitcomb: Good. Staff has direction.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
@@ -510,109 +511,109 @@ items:
   expected_label: no_stance
   case: passing_mention
 - id: zoning-regulations.p1-approve-item:officials:plain_against:00
-  passage: 'Pellam City Council, regular meeting. Supervisor Pruitt: Next on the agenda, the rezoning application for the Birch Road parcel from residential to commercial. Members, discussion? Trustee Kowal: I oppose the Birch Road rezoning. Supervisor Pruitt: Thank you. Go ahead. Trustee Lindqvist: I agree and I will vote against it. Trustee Kowal: I move to deny the Birch Road rezoning. Trustee Lindqvist: Second. Supervisor Pruitt: All in favor? Aye. Any opposed? None. The motion carries.'
+  passage: 'Pellam City Council, regular meeting. Supervisor Pruitt: Next on the agenda, the rezoning request for the Birch Road parcel from residential to commercial. Members, discussion? Trustee Kowal: I oppose the Birch Road rezoning. Supervisor Pruitt: Thank you. Go ahead. Trustee Lindqvist: I agree and I will vote against it. Trustee Kowal: I move to deny the Birch Road rezoning. Trustee Lindqvist: Second. Supervisor Pruitt: All in favor? Aye. Any opposed? None. The motion carries.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: plain_against
 - id: zoning-regulations.p1-approve-item:officials:plain_against:01
-  passage: 'Eastmere County Commission, item 22. Council President Dunleavy: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Hale: Please vote no on the rezoning. Commercial zoning does not belong beside homes. Council President Dunleavy: Thank you. Go ahead. Councilmember Haskell: I agree and I will vote against it. Councilmember Hale: I move to deny the Birch Road rezoning. Councilmember Haskell: Second. Council President Dunleavy: All in favor? Aye. Any opposed? None. The motion carries.'
+  passage: 'Eastmere County Commission, item 22. Council President Dunleavy: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Hale: Please vote no on the rezoning. Commercial zoning does not belong beside homes. Council President Dunleavy: Thank you. Go ahead. Councilmember Haskell: I agree and I will vote against it. Councilmember Hale: I move to deny the Birch Road rezoning. Councilmember Haskell: Second. Council President Dunleavy: All in favor? Aye. Any opposed? None. The motion carries.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: plain_against
 - id: zoning-regulations.p1-approve-item:officials:plain_against:02
-  passage: 'Mayor Reyes: Item 17, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Dunleavy: Don''t approve this rezoning application. The traffic will be too much. Mayor Reyes: Thank you. Go ahead. Councilmember Whitfield: I agree and I will vote against it. Councilmember Dunleavy: I move to deny the Birch Road rezoning. Councilmember Whitfield: Second. Mayor Reyes: All in favor? Aye. Any opposed? None. The motion carries.'
+  passage: 'Mayor Reyes: Item 17, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Dunleavy: Don''t approve this rezoning request. The traffic will be too much. Mayor Reyes: Thank you. Go ahead. Councilmember Whitfield: I agree and I will vote against it. Councilmember Dunleavy: I move to deny the Birch Road rezoning. Councilmember Whitfield: Second. Mayor Reyes: All in favor? Aye. Any opposed? None. The motion carries.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: plain_against
 - id: zoning-regulations.p1-approve-item:officials:plain_for:00
-  passage: 'Pellam Village Board, regular meeting. Village President Whitcomb: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Trustee Hale: I support the rezoning of the Birch Road parcel. Village President Whitcomb: Thank you, Trustee Nwosu. Go ahead. Trustee Nwosu: I agree with that, and I will say so on the record. Trustee Hale: I move to approve the Birch Road rezoning as proposed. Trustee Nwosu: Second. Village President Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
+  passage: 'Pellam Village Board, regular meeting. Village President Whitcomb: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Trustee Hale: I support the rezoning of the Birch Road parcel. Village President Whitcomb: Thank you, Trustee Nwosu. Go ahead. Trustee Nwosu: I agree with that, and I will say so on the record. Trustee Hale: I move to approve the Birch Road rezoning as proposed. Trustee Nwosu: Second. Village President Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: plain_for
 - id: zoning-regulations.p1-approve-item:officials:plain_for:01
-  passage: 'Mayor Umber: Next on the agenda, the rezoning application for the Birch Road parcel from residential to commercial. Members, discussion? Councilmember Estrada: Please approve the rezoning. The land is a good fit for commercial use. Mayor Umber: Thank you, Councilmember Haskell. Go ahead. Councilmember Haskell: I agree with that, and I will say so on the record. Councilmember Estrada: I move to approve the Birch Road rezoning as proposed. Councilmember Haskell: Second. Mayor Umber: All in favor? Aye. Any opposed? None. The motion carries.'
+  passage: 'Mayor Umber: Next on the agenda, the rezoning request for the Birch Road parcel from residential to commercial. Members, discussion? Councilmember Estrada: Please approve the rezoning. The land is a good fit for commercial use. Mayor Umber: Thank you, Councilmember Haskell. Go ahead. Councilmember Haskell: I agree with that, and I will say so on the record. Councilmember Estrada: I move to approve the Birch Road rezoning as proposed. Councilmember Haskell: Second. Mayor Umber: All in favor? Aye. Any opposed? None. The motion carries.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: plain_for
 - id: zoning-regulations.p1-approve-item:officials:plain_for:02
-  passage: 'Mayor Yamashiro: Item 3, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Reyes: Vote yes on the Birch Road rezoning request. Mayor Yamashiro: Thank you, Councilmember Ekstrom. Go ahead. Councilmember Ekstrom: I agree with that, and I will say so on the record. Councilmember Reyes: I move to approve the Birch Road rezoning as proposed. Councilmember Ekstrom: Second. Mayor Yamashiro: All in favor? Aye. Any opposed? None. The motion carries.'
+  passage: 'Mayor Yamashiro: Item 3, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Reyes: Vote yes on the Birch Road rezoning request. Mayor Yamashiro: Thank you, Councilmember Ekstrom. Go ahead. Councilmember Ekstrom: I agree with that, and I will say so on the record. Councilmember Reyes: I move to approve the Birch Road rezoning as proposed. Councilmember Ekstrom: Second. Mayor Yamashiro: All in favor? Aye. Any opposed? None. The motion carries.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: plain_for
 - id: zoning-regulations.p1-approve-item:officials:procedural_continuance:00
-  passage: 'Cobb Ridge Board of Supervisors, item 4. Mayor Dunleavy: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Bellamy: I move to continue the rezoning application for the Birch Road parcel from residential to commercial to the next regular meeting. Councilmember Brandt: Second. Mayor Dunleavy: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  passage: 'Cobb Ridge Board of Supervisors, item 4. Mayor Dunleavy: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Councilmember Bellamy: I move to continue the rezoning request for the Birch Road parcel from residential to commercial to the next regular meeting. Councilmember Brandt: Second. Mayor Dunleavy: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: procedural_only
   case: procedural_continuance
 - id: zoning-regulations.p1-approve-item:officials:procedural_continuance:01
-  passage: 'Pellam Town Board, item 10. Supervisor Estrada: Next on the agenda, the rezoning application for the Birch Road parcel from residential to commercial. Members, discussion? Trustee Galvin: I move to continue the rezoning application for the Birch Road parcel from residential to commercial to the next regular meeting. Trustee Hale: Second. Supervisor Estrada: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  passage: 'Pellam Town Board, item 10. Supervisor Estrada: Next on the agenda, the rezoning request for the Birch Road parcel from residential to commercial. Members, discussion? Trustee Galvin: I move to continue the rezoning request for the Birch Road parcel from residential to commercial to the next regular meeting. Trustee Hale: Second. Supervisor Estrada: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: procedural_only
   case: procedural_continuance
 - id: zoning-regulations.p1-approve-item:officials:procedural_continuance:02
-  passage: 'Brennick County Commission, item 22. Village President Galvin: Moving on to the rezoning application for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Trustee Dunleavy: I move to continue the rezoning application for the Birch Road parcel from residential to commercial to the next regular meeting. Trustee Achterberg: Second. Village President Galvin: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  passage: 'Brennick County Commission, item 22. Village President Galvin: Moving on to the rezoning request for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. Trustee Dunleavy: I move to continue the rezoning request for the Birch Road parcel from residential to commercial to the next regular meeting. Trustee Achterberg: Second. Village President Galvin: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: procedural_only
   case: procedural_continuance
 - id: zoning-regulations.p1-approve-item:officials:procedural_continuance:03
-  passage: 'Fairhaven County Commission, regular meeting. Chair Nakamura: Item 8, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Commissioner Corrigan: I move to continue the rezoning application for the Birch Road parcel from residential to commercial to the next regular meeting. Commissioner Vasquez: Second. Chair Nakamura: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  passage: 'Fairhaven County Commission, regular meeting. Chair Nakamura: Item 8, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Commissioner Corrigan: I move to continue the rezoning request for the Birch Road parcel from residential to commercial to the next regular meeting. Commissioner Vasquez: Second. Chair Nakamura: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: procedural_only
   case: procedural_continuance
 - id: zoning-regulations.p1-approve-item:officials:public_for_officials_against:00
-  passage: 'Tern Hollow Village Board, regular meeting. Council President Nwosu: Moving on to the rezoning application for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m in favor of changing the zoning on that parcel. Thank you. Council President Nwosu: Thank you. Members? Councilmember Hale: After hearing from the public, I have decided. Please vote no on the rezoning. Commercial zoning does not belong beside homes. Councilmember Nakamura: I agree with Hale.'
+  passage: 'Tern Hollow Village Board, regular meeting. Council President Nwosu: Moving on to the rezoning request for the Birch Road parcel from residential to commercial. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m in favor of changing the zoning on that parcel. Thank you. Council President Nwosu: Thank you. Members? Councilmember Hale: After hearing from the public, I have decided. Please vote no on the rezoning. Commercial zoning does not belong beside homes. Councilmember Nakamura: I agree with Hale.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: public_for_officials_against
 - id: zoning-regulations.p1-approve-item:officials:public_for_officials_against:01
-  passage: 'Windermoor County Commission, item 9. Mayor Hale: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. Vote no on the rezoning. The neighborhood relies on the current zoning. Thank you. Mayor Hale: Thank you. Members? Commissioner Abara: After hearing from the public, I have decided. Vote yes on the Birch Road rezoning request. Commissioner Ekstrom: I agree with Abara.'
+  passage: 'Windermoor County Commission, item 9. Mayor Hale: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. Vote no on the rezoning. The neighborhood relies on the current zoning. Thank you. Mayor Hale: Thank you. Members? Commissioner Abara: After hearing from the public, I have decided. Vote yes on the Birch Road rezoning request. Commissioner Ekstrom: I agree with Abara.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: public_for_officials_against
 - id: zoning-regulations.p1-approve-item:officials:public_only:00
-  passage: 'Alder Springs County Commission, item 14. Supervisor Haskell: Public comment on the rezoning application for the Birch Road parcel from residential to commercial. Resident: I live on the east side. I support the rezoning of the Birch Road parcel. Thank you. Supervisor Haskell: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  passage: 'Alder Springs County Commission, item 14. Supervisor Haskell: Public comment on the rezoning request for the Birch Road parcel from residential to commercial. Resident: I live on the east side. I support the rezoning of the Birch Road parcel. Thank you. Supervisor Haskell: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: unclear
   case: public_only
 - id: zoning-regulations.p1-approve-item:officials:public_only:01
-  passage: 'Quillby Town Board, item 4. Chair Ekstrom: Public comment on the rezoning application for the Birch Road parcel from residential to commercial. Resident: I live on the east side. Please approve the rezoning. The land is a good fit for commercial use. Thank you. Chair Ekstrom: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  passage: 'Quillby Town Board, item 4. Chair Ekstrom: Public comment on the rezoning request for the Birch Road parcel from residential to commercial. Resident: I live on the east side. Please approve the rezoning. The land is a good fit for commercial use. Thank you. Chair Ekstrom: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: unclear
   case: public_only
 - id: zoning-regulations.p1-approve-item:officials:reason_not_position:00
-  passage: 'Lakeside County Commission, regular meeting. Mayor Brandvold: Item 16, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Delacroix: I am not ready to say how I will vote. The Birch Road parcel has been vacant for six years. I want to hear more from staff. Mayor Brandvold: Thank you. Go ahead. Councilmember Haskell: Same here. I have not made up my mind and I will keep reading.'
+  passage: 'Lakeside County Commission, regular meeting. Mayor Brandvold: Item 16, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Delacroix: I am not ready to say how I will vote. The Birch Road parcel has been vacant for six years. I want to hear more from staff. Mayor Brandvold: Thank you. Go ahead. Councilmember Haskell: Same here. I have not made up my mind and I will keep reading.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: reason_not_position
 - id: zoning-regulations.p1-approve-item:officials:reason_not_position:01
-  passage: 'Chair Brandt: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Commissioner Thackeray: I am not ready to say how I will vote. The planning commission heard the rezoning at its last meeting. I want to hear more from staff. Chair Brandt: Thank you. Go ahead. Commissioner Jessup: Same here. I have not made up my mind and I will keep reading.'
+  passage: 'Chair Brandt: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Commissioner Thackeray: I am not ready to say how I will vote. The planning commission heard the rezoning at its last meeting. I want to hear more from staff. Chair Brandt: Thank you. Go ahead. Commissioner Jessup: Same here. I have not made up my mind and I will keep reading.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: reason_not_position
 - id: zoning-regulations.p1-approve-item:officials:rhetorical_ask:00
-  passage: 'Council President Whitfield: Item 23, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Thackeray: Who wants a loading dock next to a backyard? So I am voting against the rezoning. Council President Whitfield: Thanks. Go ahead. Councilmember Delacroix: No further comment for now.'
+  passage: 'Council President Whitfield: Item 23, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Thackeray: Who wants a loading dock next to a backyard? So I am voting against the rezoning. Council President Whitfield: Thanks. Go ahead. Councilmember Delacroix: No further comment for now.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: rhetorical_ask
 - id: zoning-regulations.p1-approve-item:officials:rhetorical_ask:01
-  passage: 'Chair Lindqvist: Next on the agenda, the rezoning application for the Birch Road parcel from residential to commercial. Members, discussion? Commissioner Umber: Why leave that lot empty when the town needs the tax base? So I am voting to approve the rezoning. Chair Lindqvist: Thanks. Go ahead. Commissioner Brandvold: No further comment for now.'
+  passage: 'Chair Lindqvist: Next on the agenda, the rezoning request for the Birch Road parcel from residential to commercial. Members, discussion? Commissioner Umber: Why leave that lot empty when the town needs the tax base? So I am voting to approve the rezoning. Chair Lindqvist: Thanks. Go ahead. Commissioner Brandvold: No further comment for now.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
@@ -630,25 +631,25 @@ items:
   expected_label: no_stance
   case: routine_update
 - id: zoning-regulations.p1-approve-item:officials:same_reason_both_ways:00
-  passage: 'Pinecrest Board of Supervisors, regular meeting. Council President Whitcomb: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Councilmember Reyes: The parcel is close to the homes, and that is exactly why I am voting against the rezoning. Council President Whitcomb: Understood. Councilmember Abara? Councilmember Abara: Same reasoning here; I will vote the same way.'
+  passage: 'Pinecrest Board of Supervisors, regular meeting. Council President Whitcomb: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Councilmember Reyes: The parcel is close to the homes, and that is exactly why I am voting against the rezoning. Council President Whitcomb: Understood. Councilmember Abara? Councilmember Abara: Same reasoning here; I will vote the same way.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: against_only
   case: same_reason_both_ways
 - id: zoning-regulations.p1-approve-item:officials:same_reason_both_ways:01
-  passage: 'Mayor Zeller: Item 10, the rezoning application for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Oyelaran: The parcel is close to the homes, and that is exactly why I am voting for the rezoning: it keeps shops walkable. Mayor Zeller: Understood. Councilmember Brandt? Councilmember Brandt: Same reasoning here; I will vote the same way.'
+  passage: 'Mayor Zeller: Item 10, the rezoning request for the Birch Road parcel from residential to commercial. We have the staff report; who would like to start? Councilmember Oyelaran: The parcel is close to the homes, and that is exactly why I am voting for the rezoning: it keeps shops walkable. Mayor Zeller: Understood. Councilmember Brandt? Councilmember Brandt: Same reasoning here; I will vote the same way.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: for_only
   case: same_reason_both_ways
 - id: zoning-regulations.p1-approve-item:officials:staff_paraphrase:00
-  passage: 'Council President Rasmussen: Turning to the rezoning application for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the rezoning application for the Birch Road parcel from residential to commercial, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Corrigan: Thank you. I will read them. Council President Rasmussen: We''ll take the item up at the next meeting.'
+  passage: 'Council President Rasmussen: Turning to the rezoning request for the Birch Road parcel from residential to commercial. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the rezoning request for the Birch Road parcel from residential to commercial, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Corrigan: Thank you. I will read them. Council President Rasmussen: We''ll take the item up at the next meeting.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
   case: staff_paraphrase
 - id: zoning-regulations.p1-approve-item:officials:staff_paraphrase:01
-  passage: 'Chair Pruitt: We''re on the rezoning application for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about the rezoning application for the Birch Road parcel from residential to commercial, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Achterberg: Thank you. I will read them. Chair Pruitt: We''ll take the item up at the next meeting.'
+  passage: 'Chair Pruitt: We''re on the rezoning request for the Birch Road parcel from residential to commercial. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about the rezoning request for the Birch Road parcel from residential to commercial, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Achterberg: Thank you. I will read them. Chair Pruitt: We''ll take the item up at the next meeting.'
   proposition: zoning-regulations.p1-approve-item
   axis: officials
   expected_label: no_stance
@@ -1328,6 +1329,654 @@ items:
 - id: zoning-regulations.p2-code-amendment:officials:wrong_topic:02
   passage: 'Pellam Town Board, item 2, the fire station door repair. Chair Pruitt: Discussion? Supervisor Corrigan: I support it; the need is clear. Supervisor Ibarra: I agree. I move to approve the fire station door repair. Supervisor Corrigan: Second. Chair Pruitt: All in favor? Aye. It passes unanimously.'
   proposition: zoning-regulations.p2-code-amendment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: zoning-regulations.p3-density:amendment_request:00
+  passage: 'Supervisor Whitfield: Public comment is open on item 23. Please keep remarks to three minutes. Evening. I own a small shop downtown. Please allow higher-density housing in Riverside, but amend the change to require off-street parking. Thank you for your time.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: zoning-regulations.p3-density:amendment_request:01
+  passage: 'Lakeside Town Board, item 16. Chair Hale: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m a retired schoolteacher and I live nearby. Please allow higher-density housing in Riverside, but amend the change to require off-street parking. I appreciate your listening.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: zoning-regulations.p3-density:both_sides:00
+  passage: 'Mayor Pruitt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I support allowing higher-density housing in the Riverside district. Thanks, council. Mayor Pruitt: Thank you. Next speaker, please. Evening. I own a small shop downtown. Please vote no on the density change. Riverside should stay low density.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:both_sides:01
+  passage: 'Mayor Nwosu: The public hearing is open on item 18. If you''d like to speak, come up to the podium and give your name and address for the record. I''ve lived in this town for twenty years. Please vote no on the density change. Riverside should stay low density. Mayor Nwosu: Thank you. Next speaker, please. I live on Cedar Court and I wanted to say something tonight. Vote yes on higher-density zoning for the Riverside district. Thanks, council.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:both_sides:02
+  passage: 'Lakeside Village Board, item 20. Council President Achterberg: Next up is public comment on item 20. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Vote yes on higher-density zoning for the Riverside district. Council President Achterberg: Thank you. Next speaker, please. I''ve lived in this town for twenty years. I''m against medium-density housing in that neighborhood.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:conditional_support:00
+  passage: 'Supervisor Hale: Public comment is open on item 8. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. I would support higher density in Riverside if building heights stay under three stories.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: zoning-regulations.p3-density:conditional_support:01
+  passage: 'Mayor Thackeray: Public comment is open on item 10. Please keep remarks to three minutes. Good evening, council. I live on Maple Street. I would support higher density in Riverside if building heights stay under three stories. That''s all I have.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: zoning-regulations.p3-density:consent_vote:00
+  passage: 'Council President Grewal: Items 5 through 11 are on the consent agenda, including Ordinance allowing higher-density housing in the Riverside district. Does any member want to pull an item? Hearing none, I''ll take a motion. Councilmember Lindqvist: So moved. Councilmember Quarles: Second. Council President Grewal: All in favor? Aye. Motion carries seven to zero.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: zoning-regulations.p3-density:council_question_to_staff:00
+  passage: 'Councilmember Ibarra: Staff, how many more homes could the higher-density zoning allow in Riverside, and what would the height limit be? City Manager Castellan: I''ll get you a number by Friday.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: zoning-regulations.p3-density:council_question_to_staff:01
+  passage: 'Commissioner Dunleavy: Staff, how many parcels would the density change cover, and when would it take effect? City Manager Hale: I''ll get you a number by Friday.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: zoning-regulations.p3-density:independence:00
+  passage: 'Stillwater Borough Council, item 12. Council President Vasquez: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. I have a separate concern about the school bus routes, and I''ll raise it later. On this item: Don''t allow higher-density zoning there. The streets can''t handle it. Thanks, council.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: zoning-regulations.p3-density:independence:01
+  passage: 'Village President Estrada: The public hearing is open on item 23. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I have a separate concern about the school bus routes, and I''ll raise it later. On this item: I''m in favor of medium-density housing in that part of town. Thanks, council.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: zoning-regulations.p3-density:long_opponent_short_supporters:00
+  passage: 'Alder Springs Town Board, regular meeting. Chair Fairweather: Public comment is open on item 4. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. I oppose higher-density housing in the Riverside district. Please vote no on the density change. Riverside should stay low density. Don''t allow higher-density zoning there. The streets can''t handle it. I''m against medium-density housing in that neighborhood. The Riverside district has been zoned low density since 1988. I could go on, but that is where I land. Chair Fairweather: Thank you. Who''s next? Please allow more density in Riverside. We need apartments near the downtown. Chair Fairweather: Thank you. Next speaker. I''m in favor of medium-density housing in that part of town. Chair Fairweather: Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: zoning-regulations.p3-density:no_public_comment:00
+  passage: 'Council President Hale: Is there anyone who would like to speak on allowing higher-density housing in the Riverside district? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: zoning-regulations.p3-density:officials_only:00
+  passage: 'Village President Kowal: No one has signed up to speak on allowing higher-density housing in the Riverside district, so we''ll go to council. Trustee Vasquez: I support allowing higher-density housing in the Riverside district. Trustee Achterberg: Please vote no on the density change. Riverside should stay low density.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: zoning-regulations.p3-density:officials_only:01
+  passage: 'Chair Okafor: The clerk reports no one is signed up on allowing higher-density housing in the Riverside district. Members? Commissioner Dunleavy: Please allow more density in Riverside. We need apartments near the downtown. Commissioner Corrigan: Don''t allow higher-density zoning there. The streets can''t handle it.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: zoning-regulations.p3-density:passing_mention:00
+  passage: 'Councilmember Thackeray: Under the consent and calendar items this year staff listed the Riverside density study, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: zoning-regulations.p3-density:passing_mention:01
+  passage: 'Trustee Dunleavy: Under the consent and calendar items this year staff listed the Riverside density study, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: zoning-regulations.p3-density:plain_against:00
+  passage: 'Council President Castellan: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. I oppose higher-density housing in the Riverside district. I appreciate your listening.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_against:01
+  passage: 'Hollin Bay Board of Supervisors, regular meeting. Mayor Quarles: Public comment is open on item 4. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. Please vote no on the density change. Riverside should stay low density. I appreciate your listening.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_against:02
+  passage: 'Chair Achterberg: Next up is public comment on item 22. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Don''t allow higher-density zoning there. The streets can''t handle it. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_against:03
+  passage: 'Windermoor Board of Supervisors, item 23. Village President Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I''m against medium-density housing in that neighborhood. Thank you for your time.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_against:04
+  passage: 'Supervisor Castellan: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. Vote no on higher-density zoning for Riverside. Thank you for your time.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_against:05
+  passage: 'Council President Yamashiro: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I oppose higher-density housing in the Riverside district. I appreciate your listening.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_against:06
+  passage: 'Chair Abara: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''ve lived in this town for twenty years. Please vote no on the density change. Riverside should stay low density. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:plain_for:00
+  passage: 'Hollin Bay Town Board, item 23. Council President Ibarra: Next up is public comment on item 23. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. I support allowing higher-density housing in the Riverside district. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:plain_for:01
+  passage: 'Windermoor Village Board, regular meeting. Village President Pruitt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Please allow more density in Riverside. We need apartments near the downtown. Thanks, council.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:plain_for:02
+  passage: 'Marlow County Commission, item 17. Village President Haskell: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Vote yes on higher-density zoning for the Riverside district. I appreciate your listening.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:plain_for:03
+  passage: 'Pinecrest Village Board, item 18. Supervisor Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I''m in favor of medium-density housing in that part of town.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:plain_for:04
+  passage: 'Mayor Rasmussen: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Allow the higher-density zoning. Young families can''t find a place to live. Thanks, council.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:plain_for:05
+  passage: 'Brennick Board of Supervisors, regular meeting. Mayor Haskell: Next up is public comment on item 15. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. I support allowing higher-density housing in the Riverside district. That''s all I have.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:plain_for:06
+  passage: 'Supervisor Grewal: Public comment is open on item 22. Please keep remarks to three minutes. Good evening, council. I live on Maple Street. Please allow more density in Riverside. We need apartments near the downtown. I appreciate your listening.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:procedural_continuance:00
+  passage: 'Council President Jessup: Item 19, allowing higher-density housing in the Riverside district. We have no one signed up to speak. Councilmember Ekstrom: I move to continue this item to the next meeting so staff can finish the analysis. Councilmember Kowal: Second. All in favor? Aye.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: zoning-regulations.p3-density:public_for_officials_against:00
+  passage: 'Pinecrest Town Board, regular meeting. Chair Sandoval: Public comment is open on item 13. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. I''m in favor of medium-density housing in that part of town. Supervisor Nakamura: Thank you. I''ll be honest, I''m not there yet. Please vote no on the density change. Riverside should stay low density.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: zoning-regulations.p3-density:reason_not_position:00
+  passage: 'Marlow Borough Council, item 14. Council President Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. The Riverside district has been zoned low density since 1988.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: zoning-regulations.p3-density:reason_not_position:01
+  passage: 'Lakeside City Council, item 17. Village President Delacroix: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. The planning commission held a density workshop in the spring.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: zoning-regulations.p3-density:reason_not_position:02
+  passage: 'Supervisor Kowal: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. The planning commission held a density workshop in the spring. I wanted that on the record.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: zoning-regulations.p3-density:reason_not_position:03
+  passage: 'Stillwater Borough Council, item 21. Village President Achterberg: Next up is public comment on item 21. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. The Riverside district has been zoned low density since 1988. I wanted that on the record.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: zoning-regulations.p3-density:rhetorical_ask:00
+  passage: 'Stillwater Town Board, regular meeting. Mayor Ibarra: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Do we really want apartments next to single-family homes? Vote no on the density change.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: zoning-regulations.p3-density:rhetorical_ask:01
+  passage: 'Harmon Town Board, regular meeting. Mayor Nwosu: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Where are people supposed to live if we only allow big lots? Allow the higher density.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: zoning-regulations.p3-density:routine_update:00
+  passage: 'Planning Director Ayodele: A quick update. The housing permit counts for this quarter are in the packet. Nothing for the board to act on today.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: zoning-regulations.p3-density:routine_update:01
+  passage: 'Clerk Marlowe: The planning commission density workshop notes were posted online. No action is needed.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: zoning-regulations.p3-density:same_reason_both_ways:00
+  passage: 'Cobb Ridge Town Board, item 18. Mayor Nwosu: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. The district is close to downtown, and that is exactly why I am voting against higher density: traffic is already heavy.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: zoning-regulations.p3-density:same_reason_both_ways:01
+  passage: 'Stillwater Town Board, regular meeting. Chair Thackeray: Next up is public comment on item 2. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. The district is close to downtown, and that is exactly why I am voting for higher-density housing there. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: zoning-regulations.p3-density:staff_paraphrase:00
+  passage: 'Commissioner Jessup: I want to say that we''ve heard from a lot of neighbors about allowing higher-density housing in the Riverside district. I''ve heard it at the grocery store and in my inbox.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: zoning-regulations.p3-density:staff_paraphrase:01
+  passage: 'Councilmember Yamashiro: Staff has received several emails about allowing higher-density housing in the Riverside district. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: zoning-regulations.p3-density:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about allowing higher-density housing in the Riverside district, and the messages are in the packet for members to read.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: zoning-regulations.p3-density:staff_paraphrase:03
+  passage: 'Trustee Brandvold: A number of residents have contacted me about allowing higher-density housing in the Riverside district. I''ll read them all before the vote.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: zoning-regulations.p3-density:unrelated_sense:00
+  passage: 'Lakeside County Commission, regular meeting. Chair Castellan: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m with the choir. The density of the sound in the new hall is wonderful, come hear the concert on Sunday.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: zoning-regulations.p3-density:unrelated_sense:01
+  passage: The bakery posted a low density sponge cake recipe in the library newsletter.
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: zoning-regulations.p3-density:unrelated_sense:02
+  passage: I teach the science club, and this week we are measuring the density of different liquids.
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: zoning-regulations.p3-density:wrong_topic:00
+  passage: 'Chair Nwosu: Item 5 is the senior center bus schedule. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: zoning-regulations.p3-density:wrong_topic:01
+  passage: 'Council President Abara: Item 20 is the snowplow bid. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: zoning-regulations.p3-density:wrong_topic:02
+  passage: 'Chair Castellan: Item 10 is the senior center bus schedule. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: zoning-regulations.p3-density
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: zoning-regulations.p3-density:officials:amendment_request:00
+  passage: 'Quillby County Commission, regular meeting. Mayor Corrigan: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Councilmember Okafor: Before I say how I will vote, could the higher-density change for Riverside be amended to require off-street parking? Mayor Corrigan: Thank you. Go ahead. Councilmember Galvin: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: zoning-regulations.p3-density:officials:amendment_request:01
+  passage: 'Hollin Bay Village Board, regular meeting. Chair Ekstrom: Moving on to allowing higher-density housing in the Riverside district. Staff has presented, and the floor is open to the members. Commissioner Corrigan: Before I say how I will vote, could the higher-density change for Riverside be amended to require off-street parking? Chair Ekstrom: Thank you. Go ahead. Commissioner Oyelaran: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: zoning-regulations.p3-density:officials:both_sides:00
+  passage: 'Stillwater County Commission, item 10. Chair Sandoval: Item 10, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Supervisor Whitcomb: I support allowing higher-density housing in the Riverside district. Supervisor Grewal: Please vote no on the density change. Riverside should stay low density. Chair Sandoval: Thank you both. Go ahead, Supervisor Corrigan. Supervisor Corrigan: I''m with Whitcomb on this. Supervisor Whitcomb: I move to allow higher-density housing in the Riverside district. Supervisor Corrigan: Second.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:officials:both_sides:01
+  passage: 'Brennick Borough Council, item 20. Mayor Oyelaran: Item 20, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Councilmember Estrada: Please vote no on the density change. Riverside should stay low density. Councilmember Delacroix: Vote yes on higher-density zoning for the Riverside district. Mayor Oyelaran: Thank you both. Go ahead, Councilmember Whitfield. Councilmember Whitfield: I''m with Estrada on this. Councilmember Estrada: I move to allow higher-density housing in the Riverside district. Councilmember Whitfield: Second.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:officials:both_sides:02
+  passage: 'Stillwater City Council, regular meeting. Mayor Nwosu: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Councilmember Estrada: Vote yes on higher-density zoning for the Riverside district. Councilmember Galvin: I''m against medium-density housing in that neighborhood. Mayor Nwosu: Thank you both. Go ahead, Councilmember Jessup. Councilmember Jessup: I''m with Estrada on this. Councilmember Estrada: I move to allow higher-density housing in the Riverside district. Councilmember Jessup: Second.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:officials:both_sides:03
+  passage: 'Fairhaven Village Board, regular meeting. Chair Moreau: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Supervisor Ekstrom: I''m against medium-density housing in that neighborhood. Supervisor Rasmussen: Allow the higher-density zoning. Young families can''t find a place to live. Chair Moreau: Thank you both. Go ahead, Supervisor Castellan. Supervisor Castellan: I''m with Ekstrom on this. Supervisor Ekstrom: I move to allow higher-density housing in the Riverside district. Supervisor Castellan: Second.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: zoning-regulations.p3-density:officials:conditional_support:00
+  passage: 'Tern Hollow Village Board, regular meeting. Supervisor Castellan: Item 22, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Trustee Dunleavy: I would support higher density in Riverside if building heights stay under three stories. With that in the motion, I am a yes. Supervisor Castellan: Thank you. Go ahead. Trustee Zeller: I agree with Dunleavy and will vote yes with that condition. Supervisor Castellan: Seeing no objection, we''ll add it to the motion.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: zoning-regulations.p3-density:officials:conditional_support:01
+  passage: 'Council President Oyelaran: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Councilmember Yamashiro: I would support higher density in Riverside if building heights stay under three stories. With that in the motion, I am a yes. Council President Oyelaran: Thank you. Go ahead. Councilmember Brandt: I agree with Yamashiro and will vote yes with that condition. Council President Oyelaran: Seeing no objection, we''ll add it to the motion.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: zoning-regulations.p3-density:officials:consent_vote:00
+  passage: 'Hollin Bay County Commission, consent agenda. Village President Ekstrom: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Ordinance allowing higher-density housing in the Riverside district; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Brandvold: Move to approve the consent agenda. Trustee Bellamy: Second. Village President Ekstrom: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: zoning-regulations.p3-density:officials:consent_vote:01
+  passage: 'Windermoor City Council, consent agenda. Chair Castellan: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Ordinance allowing higher-density housing in the Riverside district; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Brandvold: Move to approve the consent agenda. Supervisor Whitcomb: Second. Chair Castellan: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: zoning-regulations.p3-density:officials:consent_vote:02
+  passage: 'Pellam Board of Supervisors, consent agenda. Mayor Okafor: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Ordinance allowing higher-density housing in the Riverside district; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Rasmussen: Move to approve the consent agenda. Commissioner Thackeray: Second. Mayor Okafor: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: zoning-regulations.p3-density:officials:consent_vote:03
+  passage: 'Hollin Bay City Council, consent agenda. Council President Corrigan: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Ordinance allowing higher-density housing in the Riverside district; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Oyelaran: Move to approve the consent agenda. Councilmember Brandvold: Second. Council President Corrigan: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: zoning-regulations.p3-density:officials:council_question_to_staff:00
+  passage: 'Marrow Creek Borough Council, item 5. Mayor Kowal: Item 5, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Councilmember Hale: How many more homes could the higher-density zoning allow in Riverside, and what would the height limit be? Staff: That is in the appendix, and I can walk you through it. Councilmember Whitfield: And one more question: how many parcels would the density change cover, and when would it take effect? Staff: We will include that as well.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: zoning-regulations.p3-density:officials:council_question_to_staff:01
+  passage: 'Marlow Town Board, item 11. Chair Quarles: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Supervisor Nwosu: How many more homes could the higher-density zoning allow in Riverside, and what would the height limit be? Staff: That is in the appendix, and I can walk you through it. Supervisor Yamashiro: And one more question: how many parcels would the density change cover, and when would it take effect? Staff: We will include that as well.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: zoning-regulations.p3-density:officials:council_question_to_staff:02
+  passage: 'Chair Okafor: Item 13, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Commissioner Hale: How many more homes could the higher-density zoning allow in Riverside, and what would the height limit be? Staff: That is in the appendix, and I can walk you through it. Commissioner Bellamy: And one more question: how many parcels would the density change cover, and when would it take effect? Staff: We will include that as well.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: zoning-regulations.p3-density:officials:independence:00
+  passage: 'Chair Castellan: Item 23, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Commissioner Dunleavy: I have separate concerns about the school bus routes, and I''ll take that up when it comes back. On this item: Don''t allow higher-density zoning there. The streets can''t handle it. Chair Castellan: Thank you. Commissioner Reyes: I have nothing to add to that.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: zoning-regulations.p3-density:officials:independence:01
+  passage: 'Mayor Brandt: Item 6, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Councilmember Fairweather: I have separate concerns about the school bus routes, and I''ll take that up when it comes back. On this item: I''m in favor of medium-density housing in that part of town. Mayor Brandt: Thank you. Councilmember Castellan: I have nothing to add to that.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: zoning-regulations.p3-density:officials:long_opponent_short_supporters:00
+  passage: 'Windermoor Village Board, item 24. Council President Kowal: Item 24, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Councilmember Nwosu: I oppose higher-density housing in the Riverside district. Please vote no on the density change. Riverside should stay low density. Don''t allow higher-density zoning there. The streets can''t handle it. I''m against medium-density housing in that neighborhood. The Riverside district has been zoned low density since 1988. I could go on, but that is where I land. Councilmember Nakamura: I disagree. I am for it. Councilmember Hale: Same. Please allow more density in Riverside. We need apartments near the downtown. Council President Kowal: Thank you all.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: zoning-regulations.p3-density:officials:no_public_comment:00
+  passage: 'Alder Springs Board of Supervisors, item 6. Supervisor Kowal: The clerk reports there are no cards for this item. Members? Trustee Galvin: I oppose higher-density housing in the Riverside district. Trustee Galvin: I move to decline to allow higher-density housing in the Riverside district. Trustee Brandt: Second. Supervisor Kowal: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: zoning-regulations.p3-density:officials:no_public_comment:01
+  passage: 'Alder Springs Town Board, item 16. Chair Corrigan: The clerk reports there are no cards for this item. Members? Commissioner Reyes: Please allow more density in Riverside. We need apartments near the downtown. Commissioner Reyes: I move to allow higher-density housing in the Riverside district. Commissioner Haskell: Second. Chair Corrigan: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: zoning-regulations.p3-density:officials:officials_only:00
+  passage: 'Stillwater County Commission work session, item 11: no vote tonight. Village President Haskell: Turning to allowing higher-density housing in the Riverside district. I''ll recognize members in order. Trustee Castellan: I oppose higher-density housing in the Riverside district. Trustee Oyelaran: Don''t allow higher-density zoning there. The streets can''t handle it. Trustee Whitfield: I am against it as well. Village President Haskell: Noted. Staff has direction.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: zoning-regulations.p3-density:officials:officials_only:01
+  passage: 'Marlow Town Board work session, item 7: no vote tonight. Council President Lindqvist: Moving on to allowing higher-density housing in the Riverside district. Staff has presented, and the floor is open to the members. Councilmember Moreau: Please allow more density in Riverside. We need apartments near the downtown. Councilmember Ibarra: I disagree. Don''t allow higher-density zoning there. The streets can''t handle it. Councilmember Ekstrom: I lean toward Moreau on this. Council President Lindqvist: We do not agree, and that is useful for staff to hear.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: zoning-regulations.p3-density:officials:officials_only:02
+  passage: 'Cobb Ridge City Council work session, item 23: no vote tonight. Mayor Pruitt: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Councilmember Bellamy: Vote yes on higher-density zoning for the Riverside district. Councilmember Oyelaran: The plan is sound and I''m a yes. Councilmember Hale: Count me in for it too. Mayor Pruitt: Good. Staff has direction.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: zoning-regulations.p3-density:officials:passing_mention:00
+  passage: 'Windermoor Town Board, capital plan overview. Supervisor Zeller: Staff will summarize the list. Trustee Estrada: Under the work list this year staff has the Riverside density study, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: zoning-regulations.p3-density:officials:passing_mention:01
+  passage: 'Marlow Town Board, capital plan overview. Council President Corrigan: Staff will summarize the list. Councilmember Estrada: Under the work list this year staff has the Riverside density study, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: zoning-regulations.p3-density:officials:plain_against:00
+  passage: 'Eastmere Borough Council, item 11. Mayor Umber: Item 11, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Commissioner Yamashiro: I oppose higher-density housing in the Riverside district. Mayor Umber: Thank you. Go ahead. Commissioner Ibarra: I agree and I will vote against it. Commissioner Yamashiro: I move to decline to allow higher-density housing in the Riverside district. Commissioner Ibarra: Second. Mayor Umber: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:officials:plain_against:01
+  passage: 'Eastmere Village Board, item 19. Supervisor Zeller: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Trustee Bellamy: Please vote no on the density change. Riverside should stay low density. Supervisor Zeller: Thank you. Go ahead. Trustee Hale: I agree and I will vote against it. Trustee Bellamy: I move to decline to allow higher-density housing in the Riverside district. Trustee Hale: Second. Supervisor Zeller: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:officials:plain_against:02
+  passage: 'Stillwater County Commission, regular meeting. Supervisor Vasquez: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Trustee Delacroix: Don''t allow higher-density zoning there. The streets can''t handle it. Supervisor Vasquez: Thank you. Go ahead. Trustee Kowal: I agree and I will vote against it. Trustee Delacroix: I move to decline to allow higher-density housing in the Riverside district. Trustee Kowal: Second. Supervisor Vasquez: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: zoning-regulations.p3-density:officials:plain_for:00
+  passage: 'Lakeside County Commission, item 19. Supervisor Rasmussen: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Trustee Brandt: I support allowing higher-density housing in the Riverside district. Supervisor Rasmussen: Thank you, Trustee Dunleavy. Go ahead. Trustee Dunleavy: I agree with that, and I will say so on the record. Trustee Brandt: I move to allow higher-density housing in the Riverside district. Trustee Dunleavy: Second. Supervisor Rasmussen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:officials:plain_for:01
+  passage: 'Harmon Town Board, item 17. Chair Nwosu: Item 17, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Commissioner Abara: Please allow more density in Riverside. We need apartments near the downtown. Chair Nwosu: Thank you, Commissioner Quarles. Go ahead. Commissioner Quarles: I agree with that, and I will say so on the record. Commissioner Abara: I move to allow higher-density housing in the Riverside district. Commissioner Quarles: Second. Chair Nwosu: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:officials:plain_for:02
+  passage: 'Hollin Bay County Commission, regular meeting. Chair Nakamura: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Supervisor Whitcomb: Vote yes on higher-density zoning for the Riverside district. Chair Nakamura: Thank you, Supervisor Zeller. Go ahead. Supervisor Zeller: I agree with that, and I will say so on the record. Supervisor Whitcomb: I move to allow higher-density housing in the Riverside district. Supervisor Zeller: Second. Chair Nakamura: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: zoning-regulations.p3-density:officials:procedural_continuance:00
+  passage: 'Lakeside Borough Council, item 10. Village President Vasquez: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Trustee Rasmussen: I move to continue allowing higher-density housing in the Riverside district to the next regular meeting. Trustee Kowal: Second. Village President Vasquez: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: zoning-regulations.p3-density:officials:procedural_continuance:01
+  passage: 'Mayor Okafor: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Councilmember Whitcomb: I move to continue allowing higher-density housing in the Riverside district to the next regular meeting. Councilmember Thackeray: Second. Mayor Okafor: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: zoning-regulations.p3-density:officials:procedural_continuance:02
+  passage: 'Chair Lindqvist: Item 18, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Supervisor Okafor: I move to continue allowing higher-density housing in the Riverside district to the next regular meeting. Supervisor Sandoval: Second. Chair Lindqvist: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: zoning-regulations.p3-density:officials:procedural_continuance:03
+  passage: 'Pellam County Commission, item 19. Mayor Ekstrom: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Councilmember Castellan: I move to continue allowing higher-density housing in the Riverside district to the next regular meeting. Councilmember Bellamy: Second. Mayor Ekstrom: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: zoning-regulations.p3-density:officials:public_for_officials_against:00
+  passage: 'Fairhaven Board of Supervisors, item 16. Council President Brandvold: Moving on to allowing higher-density housing in the Riverside district. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m in favor of medium-density housing in that part of town. Thank you. Council President Brandvold: Thank you. Members? Councilmember Grewal: After hearing from the public, I have decided. Please vote no on the density change. Riverside should stay low density. Councilmember Pruitt: I agree with Grewal.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: zoning-regulations.p3-density:officials:public_for_officials_against:01
+  passage: 'Lakeside Village Board, regular meeting. Supervisor Ibarra: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? We will take public comment first. Resident: I live on the east side. Vote no on higher-density zoning for Riverside. Thank you. Supervisor Ibarra: Thank you. Members? Trustee Yamashiro: After hearing from the public, I have decided. Vote yes on higher-density zoning for the Riverside district. Trustee Oyelaran: I agree with Yamashiro.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: zoning-regulations.p3-density:officials:public_only:00
+  passage: 'Fairhaven Village Board, item 12. Chair Lindqvist: Public comment on allowing higher-density housing in the Riverside district. Resident: I live on the east side. I support allowing higher-density housing in the Riverside district. Thank you. Chair Lindqvist: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: zoning-regulations.p3-density:officials:public_only:01
+  passage: 'Quillby City Council, item 24. Village President Galvin: Public comment on allowing higher-density housing in the Riverside district. Resident: I live on the east side. Please allow more density in Riverside. We need apartments near the downtown. Thank you. Village President Galvin: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: zoning-regulations.p3-density:officials:reason_not_position:00
+  passage: 'Quillby Town Board, regular meeting. Village President Corrigan: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Trustee Sandoval: I am not ready to say how I will vote. The Riverside district has been zoned low density since 1988. I want to hear more from staff. Village President Corrigan: Thank you. Go ahead. Trustee Hale: Same here. I have not made up my mind and I will keep reading.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: zoning-regulations.p3-density:officials:reason_not_position:01
+  passage: 'Fairhaven Town Board, regular meeting. Village President Vasquez: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Trustee Oyelaran: I am not ready to say how I will vote. The planning commission held a density workshop in the spring. I want to hear more from staff. Village President Vasquez: Thank you. Go ahead. Trustee Galvin: Same here. I have not made up my mind and I will keep reading.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: zoning-regulations.p3-density:officials:rhetorical_ask:00
+  passage: 'Marlow Town Board, regular meeting. Village President Achterberg: Moving on to allowing higher-density housing in the Riverside district. Staff has presented, and the floor is open to the members. Trustee Moreau: Do we want apartments beside single-family homes? So I am voting against higher density in Riverside. Village President Achterberg: Thanks. Go ahead. Trustee Kowal: No further comment for now.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: zoning-regulations.p3-density:officials:rhetorical_ask:01
+  passage: 'Cobb Ridge Town Board, regular meeting. Chair Sandoval: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Commissioner Moreau: Where will new neighbors live if we only allow large lots? So I am voting to allow higher-density housing in Riverside. Chair Sandoval: Thanks. Go ahead. Commissioner Ibarra: No further comment for now.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: zoning-regulations.p3-density:officials:routine_update:00
+  passage: 'Cobb Ridge Town Board, staff updates. Mayor Pruitt: Any updates from staff? Planning Director Ayodele: A quick update. The housing permit counts for this quarter are in the packet. Nothing for the board to act on today. Commissioner Bellamy: Thank you, that is helpful. Mayor Pruitt: Noted. Next item.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: zoning-regulations.p3-density:officials:routine_update:01
+  passage: 'Alder Springs Board of Supervisors, staff updates. Mayor Galvin: Any updates from staff? Clerk Marlowe: The planning commission density workshop notes were posted online. No action is needed. Commissioner Rasmussen: Thank you, that is helpful. Mayor Galvin: Noted. Next item.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: zoning-regulations.p3-density:officials:same_reason_both_ways:00
+  passage: 'Council President Yamashiro: Turning to allowing higher-density housing in the Riverside district. I''ll recognize members in order. Councilmember Rasmussen: The district is close to downtown, and that is exactly why I am voting against higher density: traffic is already heavy. Council President Yamashiro: Understood. Councilmember Galvin? Councilmember Galvin: Same reasoning here; I will vote the same way.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: zoning-regulations.p3-density:officials:same_reason_both_ways:01
+  passage: 'Supervisor Grewal: Next on the agenda, allowing higher-density housing in the Riverside district. Members, discussion? Trustee Quarles: The district is close to downtown, and that is exactly why I am voting for higher-density housing there. Supervisor Grewal: Understood. Trustee Ekstrom? Trustee Ekstrom: Same reasoning here; I will vote the same way.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: zoning-regulations.p3-density:officials:staff_paraphrase:00
+  passage: 'Chair Yamashiro: Item 4, allowing higher-density housing in the Riverside district. We have the staff report; who would like to start? Staff: We''ve heard from a lot of residents about allowing higher-density housing in the Riverside district, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Galvin: Thank you. I will read them. Chair Yamashiro: We''ll take the item up at the next meeting.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: zoning-regulations.p3-density:officials:staff_paraphrase:01
+  passage: 'Marlow Board of Supervisors, regular meeting. Supervisor Jessup: We''re on allowing higher-density housing in the Riverside district. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about allowing higher-density housing in the Riverside district, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Fairweather: Thank you. I will read them. Supervisor Jessup: We''ll take the item up at the next meeting.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: zoning-regulations.p3-density:officials:unrelated_sense:00
+  passage: 'Quillby County Commission, item 5. Council President Rasmussen: Staff has a short item. Councilmember Reyes: Staff noted this: I''m with the choir. The density of the sound in the new hall is wonderful, come hear the concert on Sunday. Council President Rasmussen: Understood. Councilmember Fairweather? Councilmember Fairweather: Nothing from me; I am glad it is handled.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: zoning-regulations.p3-density:officials:unrelated_sense:01
+  passage: 'Fairhaven Town Board, item 21. Village President Thackeray: Staff has a short item. Trustee Castellan: Staff noted this: The bakery posted a low density sponge cake recipe in the library newsletter. Village President Thackeray: Understood. Trustee Corrigan? Trustee Corrigan: Nothing from me; I am glad it is handled.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: zoning-regulations.p3-density:officials:wrong_topic:00
+  passage: 'Fairhaven Village Board, item 19, the senior center bus schedule. Chair Umber: Discussion? Commissioner Dunleavy: I support it; the need is clear. Commissioner Kowal: I agree. I move to approve the senior center bus schedule. Commissioner Dunleavy: Second. Chair Umber: All in favor? Aye. It passes unanimously.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: zoning-regulations.p3-density:officials:wrong_topic:01
+  passage: 'Cobb Ridge Village Board, item 2, the parade street closure permit. Supervisor Pruitt: Discussion? Trustee Nakamura: I support it; the need is clear. Trustee Corrigan: I agree. I move to approve the parade street closure permit. Trustee Nakamura: Second. Supervisor Pruitt: All in favor? Aye. It passes unanimously.'
+  proposition: zoning-regulations.p3-density
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: zoning-regulations.p3-density:officials:wrong_topic:02
+  passage: 'Pellam City Council, item 22, the parade street closure permit. Supervisor Abara: Discussion? Trustee Sandoval: I support it; the need is clear. Trustee Zeller: I agree. I move to approve the parade street closure permit. Trustee Sandoval: Second. Supervisor Abara: All in favor? Aye. It passes unanimously.'
+  proposition: zoning-regulations.p3-density
   axis: officials
   expected_label: no_stance
   case: wrong_topic

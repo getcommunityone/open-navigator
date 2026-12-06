@@ -4,7 +4,8 @@ topic: affordable-housing
 question_versions:
   affordable-housing.p1-funding: 28d2712f4fc6
   affordable-housing.p2-program-rules: fd23930cdf73
-  affordable-housing.p3-site: 6bf33f76ab10
+  affordable-housing.p3-site: f2238f5b93ab
+  affordable-housing.p4-rental-assistance: d1da3206da51
 items:
 - id: affordable-housing.p1-funding:amendment_request:00
   passage: 'Pinecrest Town Board, item 18. Chair Fairweather: Public comment is open on item 18. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. Please fund affordable housing, but amend the request to set aside units for seniors. I appreciate your listening.'
@@ -1977,6 +1978,654 @@ items:
 - id: affordable-housing.p3-site:officials:wrong_topic:02
   passage: 'Cobb Ridge City Council, item 22, the parade street closure permit. Mayor Abara: Discussion? Councilmember Hale: I support it; the need is clear. Councilmember Zeller: I agree. I move to approve the parade street closure permit. Councilmember Hale: Second. Mayor Abara: All in favor? Aye. It passes unanimously.'
   proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p4-rental-assistance:amendment_request:00
+  passage: 'Council President Oyelaran: Next up is public comment on item 15. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. Please fund rental assistance, but amend the request to give priority to seniors on fixed incomes.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p4-rental-assistance:amendment_request:01
+  passage: 'Alder Springs Village Board, regular meeting. Chair Rasmussen: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I coach youth soccer here in town. Please fund rental assistance, but amend the request to give priority to seniors on fixed incomes.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p4-rental-assistance:both_sides:00
+  passage: 'Marrow Creek Borough Council, item 16. Council President Nwosu: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I support funding rental assistance. I appreciate your listening. Council President Nwosu: Thank you. Next speaker, please. I''ve lived in this town for twenty years. Please vote no on the rental assistance appropriation. It isn''t a town job. Thank you for your time.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:both_sides:01
+  passage: 'Chair Hale: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I coach youth soccer here in town. Please vote no on the rental assistance appropriation. It isn''t a town job. Thank you. Chair Hale: Thank you. Next speaker, please. Good evening everyone. I''m a longtime resident. Vote yes on rental assistance for low-income households. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:both_sides:02
+  passage: 'Lakeside County Commission, item 4. Chair Yamashiro: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Vote yes on rental assistance for low-income households. I appreciate your listening. Chair Yamashiro: Thank you. Next speaker, please. I''ve lived in this town for twenty years. I''m against spending taxpayer money on rent subsidies. That''s all I have.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:conditional_support:00
+  passage: 'Chair Bellamy: Public comment is open on item 12. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. I would support rental assistance if payments go directly to landlords and are time-limited.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p4-rental-assistance:conditional_support:01
+  passage: 'Stillwater Borough Council, item 19. Chair Sandoval: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I would support rental assistance if payments go directly to landlords and are time-limited. Thank you for your time.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p4-rental-assistance:consent_vote:00
+  passage: 'Mayor Yamashiro: Items 5 through 11 are on the consent agenda, including Resolution appropriating funds for rental assistance for low-income households. Does any member want to pull an item? Hearing none, I''ll take a motion. Councilmember Dunleavy: So moved. Councilmember Delacroix: Second. Mayor Yamashiro: All in favor? Aye. Motion carries seven to zero.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: affordable-housing.p4-rental-assistance:council_question_to_staff:00
+  passage: 'Councilmember Nwosu: Staff, how many households would the rental assistance serve, and what is the monthly amount? City Manager Bellamy: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p4-rental-assistance:council_question_to_staff:01
+  passage: 'Trustee Zeller: Staff, how long would the rental assistance last for each household, and who would administer it? City Manager Umber: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p4-rental-assistance:independence:00
+  passage: 'Stillwater County Commission, item 14. Chair Quarles: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m a retired schoolteacher and I live nearby. I have a separate concern about the application process, and I''ll raise it later. On this item: Don''t fund this rental assistance program.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p4-rental-assistance:independence:01
+  passage: 'Pinecrest Village Board, regular meeting. Chair Kowal: Public comment is open on item 21. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. I have a separate concern about the application process, and I''ll raise it later. On this item: I''m in favor of putting town money into rental assistance.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p4-rental-assistance:long_opponent_short_supporters:00
+  passage: 'Chair Nakamura: Next up is public comment on item 19. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I oppose funding rental assistance from town funds. Please vote no on the rental assistance appropriation. It isn''t a town job. Don''t fund this rental assistance program. I''m against spending taxpayer money on rent subsidies. The rental assistance waiting list was reported at the last meeting. I could go on, but that is where I land. Chair Nakamura: Thank you. Who''s next? Please fund the rental assistance program. Families are being priced out. Chair Nakamura: Thank you. Next speaker. I''m in favor of putting town money into rental assistance. Chair Nakamura: Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p4-rental-assistance:no_public_comment:00
+  passage: 'Mayor Bellamy: Is there anyone who would like to speak on funding rental assistance for low-income households? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: affordable-housing.p4-rental-assistance:officials_only:00
+  passage: 'Mayor Delacroix: No one has signed up to speak on funding rental assistance for low-income households, so we''ll go to council. Councilmember Vasquez: I support funding rental assistance. Councilmember Abara: Please vote no on the rental assistance appropriation. It isn''t a town job.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p4-rental-assistance:officials_only:01
+  passage: 'Chair Abara: The clerk reports no one is signed up on funding rental assistance for low-income households. Members? Supervisor Reyes: Please fund the rental assistance program. Families are being priced out. Supervisor Oyelaran: Don''t fund this rental assistance program.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p4-rental-assistance:passing_mention:00
+  passage: 'Trustee Ekstrom: Under the consent and calendar items this year staff listed the rental assistance program, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p4-rental-assistance:passing_mention:01
+  passage: 'Trustee Bellamy: Under the consent and calendar items this year staff listed the rental assistance program, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p4-rental-assistance:plain_against:00
+  passage: 'Marrow Creek Board of Supervisors, item 9. Mayor Ekstrom: The public hearing is open on item 9. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I oppose funding rental assistance from town funds.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_against:01
+  passage: 'Fairhaven City Council, item 22. Chair Estrada: Next up is public comment on item 22. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. Please vote no on the rental assistance appropriation. It isn''t a town job. Thank you for your time.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_against:02
+  passage: 'Lakeside County Commission, regular meeting. Mayor Reyes: Next up is public comment on item 15. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. Don''t fund this rental assistance program. That''s all I have.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_against:03
+  passage: 'Cobb Ridge Town Board, regular meeting. Chair Grewal: The public hearing is open on item 20. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I''m against spending taxpayer money on rent subsidies. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_against:04
+  passage: 'Supervisor Thackeray: Next up is public comment on item 24. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Vote no on rental assistance until we see who it serves. I appreciate your listening.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_against:05
+  passage: 'Windermoor Board of Supervisors, regular meeting. Mayor Whitcomb: Next up is public comment on item 23. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I oppose funding rental assistance from town funds. That''s all I have.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_against:06
+  passage: 'Village President Fairweather: Next up is public comment on item 19. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. Please vote no on the rental assistance appropriation. It isn''t a town job.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:plain_for:00
+  passage: 'Village President Thackeray: Public comment is open on item 6. Please keep remarks to three minutes. I''m here on behalf of our neighborhood association. I support funding rental assistance. That''s all I have.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:plain_for:01
+  passage: 'Cobb Ridge Village Board, regular meeting. Mayor Sandoval: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Please fund the rental assistance program. Families are being priced out. Thanks, council.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:plain_for:02
+  passage: 'Eastmere Borough Council, regular meeting. Village President Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Vote yes on rental assistance for low-income households.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:plain_for:03
+  passage: 'Pinecrest Board of Supervisors, regular meeting. Mayor Thackeray: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. I''m in favor of putting town money into rental assistance. That''s all I have.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:plain_for:04
+  passage: 'Chair Achterberg: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Fund rental assistance. It keeps people in their homes. Thank you for your time.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:plain_for:05
+  passage: 'Chair Abara: Public comment is open on item 4. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. I support funding rental assistance. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:plain_for:06
+  passage: 'Cobb Ridge Town Board, item 12. Mayor Vasquez: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. Please fund the rental assistance program. Families are being priced out. Thanks, council.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:procedural_continuance:00
+  passage: 'Mayor Vasquez: Item 8, funding rental assistance for low-income households. We have no one signed up to speak. Councilmember Achterberg: I move to continue this item to the next meeting so staff can finish the analysis. Councilmember Brandvold: Second. All in favor? Aye.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: affordable-housing.p4-rental-assistance:public_for_officials_against:00
+  passage: 'Council President Vasquez: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m in favor of putting town money into rental assistance. Councilmember Thackeray: Thank you. I''ll be honest, I''m not there yet. Please vote no on the rental assistance appropriation. It isn''t a town job.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p4-rental-assistance:reason_not_position:00
+  passage: 'Eastmere Village Board, item 7. Chair Jessup: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I coach youth soccer here in town. The rental assistance waiting list was reported at the last meeting.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p4-rental-assistance:reason_not_position:01
+  passage: 'Cobb Ridge Town Board, regular meeting. Village President Ekstrom: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. The county ran a rental assistance program until last year.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p4-rental-assistance:reason_not_position:02
+  passage: 'Stillwater County Commission, regular meeting. Mayor Corrigan: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. The county ran a rental assistance program until last year. I wanted that on the record.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p4-rental-assistance:reason_not_position:03
+  passage: 'Cobb Ridge Village Board, regular meeting. Chair Dunleavy: Next up is public comment on item 23. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. The rental assistance waiting list was reported at the last meeting. I wanted that on the record.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p4-rental-assistance:rhetorical_ask:00
+  passage: 'Chair Reyes: Public comment is open on item 22. Please keep remarks to three minutes. Good evening, council. I live on Maple Street. Why should taxpayers pay anyone''s rent? Vote no on rental assistance.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p4-rental-assistance:rhetorical_ask:01
+  passage: 'Cobb Ridge Board of Supervisors, item 15. Mayor Lindqvist: The public hearing is open on item 15. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. What does a family do when the rent goes up eight hundred dollars? Fund rental assistance.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p4-rental-assistance:routine_update:00
+  passage: 'Housing Coordinator Ayodele: A quick update. The rental assistance applications for the month are listed in the packet. No action tonight.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p4-rental-assistance:routine_update:01
+  passage: 'Clerk Marlowe: The rental assistance form was translated into two languages. Nothing for council to act on.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p4-rental-assistance:same_reason_both_ways:00
+  passage: 'Alder Springs Borough Council, item 11. Chair Bellamy: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I''ve lived in this town for twenty years. Rents are high, and that is exactly why I am voting against rental assistance: subsidies push rents up. I appreciate your listening.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p4-rental-assistance:same_reason_both_ways:01
+  passage: 'Alder Springs County Commission, item 2. Chair Galvin: The public hearing is open on item 2. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Rents are high, and that is exactly why I am voting for rental assistance. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p4-rental-assistance:staff_paraphrase:00
+  passage: 'Trustee Estrada: I want to say that we''ve heard from a lot of neighbors about funding rental assistance for low-income households. I''ve heard it at the grocery store and in my inbox.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p4-rental-assistance:staff_paraphrase:01
+  passage: 'Councilmember Estrada: Staff has received several emails about funding rental assistance for low-income households. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p4-rental-assistance:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about funding rental assistance for low-income households, and the messages are in the packet for members to read.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p4-rental-assistance:staff_paraphrase:03
+  passage: 'Commissioner Sandoval: A number of residents have contacted me about funding rental assistance for low-income households. I''ll read them all before the vote.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p4-rental-assistance:unrelated_sense:00
+  passage: 'Fairhaven City Council, regular meeting. Chair Bellamy: The public hearing is open on item 22. If you''d like to speak, come up to the podium and give your name and address for the record. I''m with the tool library. Our rental fee is two dollars, and assistance is available at the front desk.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p4-rental-assistance:unrelated_sense:01
+  passage: The rental hall on Maple is booked for the quilt show, and volunteer assistance is welcome.
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p4-rental-assistance:unrelated_sense:02
+  passage: Our canoe rental assistance desk opens at nine for the river festival.
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p4-rental-assistance:wrong_topic:00
+  passage: 'Chair Abara: Item 13 is the animal control van lease. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p4-rental-assistance:wrong_topic:01
+  passage: 'Mayor Kowal: Item 3 is the fire station door repair. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p4-rental-assistance:wrong_topic:02
+  passage: 'Chair Lindqvist: Item 3 is the senior center bus schedule. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p4-rental-assistance:officials:amendment_request:00
+  passage: 'Brennick Board of Supervisors, regular meeting. Mayor Galvin: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Councilmember Estrada: Before I say how I will vote, could the rental assistance funding be amended to give priority to seniors on fixed incomes? Mayor Galvin: Thank you. Go ahead. Councilmember Reyes: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p4-rental-assistance:officials:amendment_request:01
+  passage: 'Fairhaven Borough Council, item 14. Mayor Pruitt: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Commissioner Kowal: Before I say how I will vote, could the rental assistance funding be amended to give priority to seniors on fixed incomes? Mayor Pruitt: Thank you. Go ahead. Commissioner Lindqvist: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p4-rental-assistance:officials:both_sides:00
+  passage: 'Chair Fairweather: Item 15, funding rental assistance for low-income households. We have the staff report; who would like to start? Commissioner Yamashiro: I support funding rental assistance. Commissioner Whitfield: Please vote no on the rental assistance appropriation. It isn''t a town job. Chair Fairweather: Thank you both. Go ahead, Commissioner Corrigan. Commissioner Corrigan: I''m with Yamashiro on this. Commissioner Yamashiro: I move to fund rental assistance for low-income households. Commissioner Corrigan: Second.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:officials:both_sides:01
+  passage: 'Supervisor Abara: Item 24, funding rental assistance for low-income households. We have the staff report; who would like to start? Trustee Kowal: Please vote no on the rental assistance appropriation. It isn''t a town job. Trustee Quarles: Vote yes on rental assistance for low-income households. Supervisor Abara: Thank you both. Go ahead, Trustee Brandt. Trustee Brandt: I''m with Kowal on this. Trustee Kowal: I move to fund rental assistance for low-income households. Trustee Brandt: Second.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:officials:both_sides:02
+  passage: 'Quillby City Council, item 16. Chair Whitfield: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Commissioner Estrada: Vote yes on rental assistance for low-income households. Commissioner Grewal: I''m against spending taxpayer money on rent subsidies. Chair Whitfield: Thank you both. Go ahead, Commissioner Abara. Commissioner Abara: I''m with Estrada on this. Commissioner Estrada: I move to fund rental assistance for low-income households. Commissioner Abara: Second.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:officials:both_sides:03
+  passage: 'Tern Hollow City Council, item 8. Chair Whitfield: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Commissioner Nakamura: I''m against spending taxpayer money on rent subsidies. Commissioner Quarles: Fund rental assistance. It keeps people in their homes. Chair Whitfield: Thank you both. Go ahead, Commissioner Nwosu. Commissioner Nwosu: I''m with Nakamura on this. Commissioner Nakamura: I move to fund rental assistance for low-income households. Commissioner Nwosu: Second.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p4-rental-assistance:officials:conditional_support:00
+  passage: 'Lakeside City Council, regular meeting. Mayor Reyes: Moving on to funding rental assistance for low-income households. Staff has presented, and the floor is open to the members. Councilmember Moreau: I would support rental assistance if payments go directly to landlords and are time-limited. With that in the motion, I am a yes. Mayor Reyes: Thank you. Go ahead. Councilmember Nakamura: I agree with Moreau and will vote yes with that condition. Mayor Reyes: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p4-rental-assistance:officials:conditional_support:01
+  passage: 'Hollin Bay Town Board, item 20. Chair Whitcomb: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Supervisor Zeller: I would support rental assistance if payments go directly to landlords and are time-limited. With that in the motion, I am a yes. Chair Whitcomb: Thank you. Go ahead. Supervisor Brandt: I agree with Zeller and will vote yes with that condition. Chair Whitcomb: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p4-rental-assistance:officials:consent_vote:00
+  passage: 'Windermoor Village Board, consent agenda. Chair Brandt: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for rental assistance for low-income households; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Achterberg: Move to approve the consent agenda. Supervisor Nwosu: Second. Chair Brandt: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p4-rental-assistance:officials:consent_vote:01
+  passage: 'Fairhaven Town Board, consent agenda. Chair Thackeray: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for rental assistance for low-income households; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Brandt: Move to approve the consent agenda. Commissioner Brandvold: Second. Chair Thackeray: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p4-rental-assistance:officials:consent_vote:02
+  passage: 'Tern Hollow Village Board, consent agenda. Chair Umber: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for rental assistance for low-income households; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Quarles: Move to approve the consent agenda. Supervisor Nwosu: Second. Chair Umber: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p4-rental-assistance:officials:consent_vote:03
+  passage: 'Quillby Board of Supervisors, consent agenda. Village President Hale: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for rental assistance for low-income households; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Estrada: Move to approve the consent agenda. Trustee Reyes: Second. Village President Hale: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p4-rental-assistance:officials:council_question_to_staff:00
+  passage: 'Chair Vasquez: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Supervisor Sandoval: How many households would the rental assistance serve, and what is the monthly amount? Staff: That is in the appendix, and I can walk you through it. Supervisor Hale: And one more question: how long would the rental assistance last for each household, and who would administer it? Staff: We will include that as well.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p4-rental-assistance:officials:council_question_to_staff:01
+  passage: 'Lakeside Borough Council, item 8. Council President Corrigan: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Achterberg: How many households would the rental assistance serve, and what is the monthly amount? Staff: That is in the appendix, and I can walk you through it. Councilmember Fairweather: And one more question: how long would the rental assistance last for each household, and who would administer it? Staff: We will include that as well.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p4-rental-assistance:officials:council_question_to_staff:02
+  passage: 'Marlow Borough Council, regular meeting. Mayor Brandvold: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Umber: How many households would the rental assistance serve, and what is the monthly amount? Staff: That is in the appendix, and I can walk you through it. Commissioner Moreau: And one more question: how long would the rental assistance last for each household, and who would administer it? Staff: We will include that as well.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p4-rental-assistance:officials:independence:00
+  passage: 'Marrow Creek Village Board, regular meeting. Council President Okafor: Moving on to funding rental assistance for low-income households. Staff has presented, and the floor is open to the members. Councilmember Whitfield: I have separate concerns about the application process, and I''ll take that up when it comes back. On this item: Don''t fund this rental assistance program. Council President Okafor: Thank you. Councilmember Vasquez: I have nothing to add to that.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p4-rental-assistance:officials:independence:01
+  passage: 'Supervisor Kowal: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Trustee Delacroix: I have separate concerns about the application process, and I''ll take that up when it comes back. On this item: I''m in favor of putting town money into rental assistance. Supervisor Kowal: Thank you. Trustee Fairweather: I have nothing to add to that.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p4-rental-assistance:officials:long_opponent_short_supporters:00
+  passage: 'Cobb Ridge County Commission, regular meeting. Supervisor Zeller: Moving on to funding rental assistance for low-income households. Staff has presented, and the floor is open to the members. Trustee Brandt: I oppose funding rental assistance from town funds. Please vote no on the rental assistance appropriation. It isn''t a town job. Don''t fund this rental assistance program. I''m against spending taxpayer money on rent subsidies. The rental assistance waiting list was reported at the last meeting. I could go on, but that is where I land. Trustee Nwosu: I disagree. I am for it. Trustee Hale: Same. Please fund the rental assistance program. Families are being priced out. Supervisor Zeller: Thank you all.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p4-rental-assistance:officials:no_public_comment:00
+  passage: 'Marlow County Commission, item 4. Mayor Reyes: The clerk reports there are no cards for this item. Members? Councilmember Abara: I oppose funding rental assistance from town funds. Councilmember Abara: I move to decline to fund rental assistance for low-income households. Councilmember Nakamura: Second. Mayor Reyes: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: affordable-housing.p4-rental-assistance:officials:no_public_comment:01
+  passage: 'Fairhaven Borough Council, item 23. Chair Grewal: The clerk reports there are no cards for this item. Members? Supervisor Moreau: Please fund the rental assistance program. Families are being priced out. Supervisor Moreau: I move to fund rental assistance for low-income households. Supervisor Thackeray: Second. Chair Grewal: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: affordable-housing.p4-rental-assistance:officials:officials_only:00
+  passage: 'Fairhaven Village Board work session, item 9: no vote tonight. Supervisor Vasquez: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Trustee Castellan: I oppose funding rental assistance from town funds. Trustee Thackeray: Don''t fund this rental assistance program. Trustee Moreau: I am against it as well. Supervisor Vasquez: Noted. Staff has direction.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: affordable-housing.p4-rental-assistance:officials:officials_only:01
+  passage: 'Lakeside County Commission work session, item 24: no vote tonight. Chair Estrada: Moving on to funding rental assistance for low-income households. Staff has presented, and the floor is open to the members. Commissioner Achterberg: Please fund the rental assistance program. Families are being priced out. Commissioner Nwosu: I disagree. Don''t fund this rental assistance program. Commissioner Delacroix: I lean toward Achterberg on this. Chair Estrada: We do not agree, and that is useful for staff to hear.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: affordable-housing.p4-rental-assistance:officials:officials_only:02
+  passage: 'Marrow Creek Town Board work session, item 18: no vote tonight. Mayor Galvin: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Councilmember Lindqvist: Vote yes on rental assistance for low-income households. Councilmember Brandt: The plan is sound and I''m a yes. Councilmember Abara: Count me in for it too. Mayor Galvin: Good. Staff has direction.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: affordable-housing.p4-rental-assistance:officials:passing_mention:00
+  passage: 'Marlow City Council, capital plan overview. Chair Kowal: Staff will summarize the list. Supervisor Corrigan: Under the work list this year staff has the rental assistance program, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p4-rental-assistance:officials:passing_mention:01
+  passage: 'Fairhaven City Council, capital plan overview. Chair Jessup: Staff will summarize the list. Commissioner Moreau: Under the work list this year staff has the rental assistance program, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p4-rental-assistance:officials:plain_against:00
+  passage: 'Supervisor Galvin: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Trustee Brandvold: I oppose funding rental assistance from town funds. Supervisor Galvin: Thank you. Go ahead. Trustee Bellamy: I agree and I will vote against it. Trustee Brandvold: I move to decline to fund rental assistance for low-income households. Trustee Bellamy: Second. Supervisor Galvin: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:officials:plain_against:01
+  passage: 'Windermoor County Commission, regular meeting. Chair Brandt: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Supervisor Dunleavy: Please vote no on the rental assistance appropriation. It isn''t a town job. Chair Brandt: Thank you. Go ahead. Supervisor Delacroix: I agree and I will vote against it. Supervisor Dunleavy: I move to decline to fund rental assistance for low-income households. Supervisor Delacroix: Second. Chair Brandt: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:officials:plain_against:02
+  passage: 'Alder Springs County Commission, item 6. Supervisor Brandvold: Moving on to funding rental assistance for low-income households. Staff has presented, and the floor is open to the members. Trustee Nwosu: Don''t fund this rental assistance program. Supervisor Brandvold: Thank you. Go ahead. Trustee Jessup: I agree and I will vote against it. Trustee Nwosu: I move to decline to fund rental assistance for low-income households. Trustee Jessup: Second. Supervisor Brandvold: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p4-rental-assistance:officials:plain_for:00
+  passage: 'Hollin Bay Borough Council, item 13. Chair Vasquez: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Supervisor Achterberg: I support funding rental assistance. Chair Vasquez: Thank you, Supervisor Brandvold. Go ahead. Supervisor Brandvold: I agree with that, and I will say so on the record. Supervisor Achterberg: I move to fund rental assistance for low-income households. Supervisor Brandvold: Second. Chair Vasquez: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:officials:plain_for:01
+  passage: 'Cobb Ridge City Council, regular meeting. Village President Estrada: Item 24, funding rental assistance for low-income households. We have the staff report; who would like to start? Trustee Fairweather: Please fund the rental assistance program. Families are being priced out. Village President Estrada: Thank you, Trustee Castellan. Go ahead. Trustee Castellan: I agree with that, and I will say so on the record. Trustee Fairweather: I move to fund rental assistance for low-income households. Trustee Castellan: Second. Village President Estrada: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:officials:plain_for:02
+  passage: 'Pinecrest County Commission, regular meeting. Village President Nakamura: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Trustee Abara: Vote yes on rental assistance for low-income households. Village President Nakamura: Thank you, Trustee Hale. Go ahead. Trustee Hale: I agree with that, and I will say so on the record. Trustee Abara: I move to fund rental assistance for low-income households. Trustee Hale: Second. Village President Nakamura: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p4-rental-assistance:officials:procedural_continuance:00
+  passage: 'Quillby Town Board, item 18. Supervisor Brandt: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Trustee Quarles: I move to continue funding rental assistance for low-income households to the next regular meeting. Trustee Castellan: Second. Supervisor Brandt: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p4-rental-assistance:officials:procedural_continuance:01
+  passage: 'Chair Whitfield: Item 3, funding rental assistance for low-income households. We have the staff report; who would like to start? Commissioner Haskell: I move to continue funding rental assistance for low-income households to the next regular meeting. Commissioner Corrigan: Second. Chair Whitfield: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p4-rental-assistance:officials:procedural_continuance:02
+  passage: 'Windermoor Board of Supervisors, item 12. Mayor Sandoval: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Commissioner Estrada: I move to continue funding rental assistance for low-income households to the next regular meeting. Commissioner Quarles: Second. Mayor Sandoval: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p4-rental-assistance:officials:procedural_continuance:03
+  passage: 'Mayor Oyelaran: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Councilmember Corrigan: I move to continue funding rental assistance for low-income households to the next regular meeting. Councilmember Nakamura: Second. Mayor Oyelaran: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p4-rental-assistance:officials:public_for_officials_against:00
+  passage: 'Fairhaven Borough Council, item 12. Mayor Yamashiro: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. I''m in favor of putting town money into rental assistance. Thank you. Mayor Yamashiro: Thank you. Members? Commissioner Hale: After hearing from the public, I have decided. Please vote no on the rental assistance appropriation. It isn''t a town job. Commissioner Galvin: I agree with Hale.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: affordable-housing.p4-rental-assistance:officials:public_for_officials_against:01
+  passage: 'Alder Springs City Council, regular meeting. Council President Corrigan: Item 13, funding rental assistance for low-income households. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. Vote no on rental assistance until we see who it serves. Thank you. Council President Corrigan: Thank you. Members? Councilmember Reyes: After hearing from the public, I have decided. Vote yes on rental assistance for low-income households. Councilmember Okafor: I agree with Reyes.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p4-rental-assistance:officials:public_only:00
+  passage: 'Fairhaven Board of Supervisors, item 17. Supervisor Achterberg: Public comment on funding rental assistance for low-income households. Resident: I live on the east side. I support funding rental assistance. Thank you. Supervisor Achterberg: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p4-rental-assistance:officials:public_only:01
+  passage: 'Pellam Borough Council, item 16. Chair Whitcomb: Public comment on funding rental assistance for low-income households. Resident: I live on the east side. Please fund the rental assistance program. Families are being priced out. Thank you. Chair Whitcomb: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p4-rental-assistance:officials:reason_not_position:00
+  passage: 'Cobb Ridge Village Board, regular meeting. Council President Thackeray: Next on the agenda, funding rental assistance for low-income households. Members, discussion? Councilmember Umber: I am not ready to say how I will vote. The rental assistance waiting list was reported at the last meeting. I want to hear more from staff. Council President Thackeray: Thank you. Go ahead. Councilmember Delacroix: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p4-rental-assistance:officials:reason_not_position:01
+  passage: 'Village President Whitfield: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Trustee Rasmussen: I am not ready to say how I will vote. The county ran a rental assistance program until last year. I want to hear more from staff. Village President Whitfield: Thank you. Go ahead. Trustee Achterberg: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p4-rental-assistance:officials:rhetorical_ask:00
+  passage: 'Chair Grewal: Moving on to funding rental assistance for low-income households. Staff has presented, and the floor is open to the members. Supervisor Umber: Why should taxpayers cover anyone''s rent? So I am voting against rental assistance. Chair Grewal: Thanks. Go ahead. Supervisor Ibarra: No further comment for now.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p4-rental-assistance:officials:rhetorical_ask:01
+  passage: 'Marlow Town Board, regular meeting. Chair Thackeray: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Supervisor Ibarra: What does a family do when the rent jumps? So I am voting to fund rental assistance. Chair Thackeray: Thanks. Go ahead. Supervisor Dunleavy: No further comment for now.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p4-rental-assistance:officials:routine_update:00
+  passage: 'Harmon Board of Supervisors, staff updates. Chair Oyelaran: Any updates from staff? Housing Coordinator Ayodele: A quick update. The rental assistance applications for the month are listed in the packet. No action tonight. Supervisor Okafor: Thank you, that is helpful. Chair Oyelaran: Noted. Next item.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p4-rental-assistance:officials:routine_update:01
+  passage: 'Pellam Borough Council, staff updates. Mayor Yamashiro: Any updates from staff? Clerk Marlowe: The rental assistance form was translated into two languages. Nothing for council to act on. Commissioner Brandt: Thank you, that is helpful. Mayor Yamashiro: Noted. Next item.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p4-rental-assistance:officials:same_reason_both_ways:00
+  passage: 'Council President Yamashiro: Item 14, funding rental assistance for low-income households. We have the staff report; who would like to start? Councilmember Brandt: Rents are high, and that is exactly why I am voting against rental assistance: subsidies push rents up. Council President Yamashiro: Understood. Councilmember Jessup? Councilmember Jessup: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p4-rental-assistance:officials:same_reason_both_ways:01
+  passage: 'Council President Rasmussen: Turning to funding rental assistance for low-income households. I''ll recognize members in order. Councilmember Castellan: Rents are high, and that is exactly why I am voting for rental assistance. Council President Rasmussen: Understood. Councilmember Reyes? Councilmember Reyes: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p4-rental-assistance:officials:staff_paraphrase:00
+  passage: 'Mayor Moreau: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about funding rental assistance for low-income households, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Jessup: Thank you. I will read them. Mayor Moreau: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p4-rental-assistance:officials:staff_paraphrase:01
+  passage: 'Quillby City Council, regular meeting. Mayor Moreau: We''re on funding rental assistance for low-income households. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about funding rental assistance for low-income households, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Corrigan: Thank you. I will read them. Mayor Moreau: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p4-rental-assistance:officials:unrelated_sense:00
+  passage: 'Fairhaven City Council, item 15. Chair Moreau: Staff has a short item. Supervisor Brandvold: Staff noted this: I''m with the tool library. Our rental fee is two dollars, and assistance is available at the front desk. Chair Moreau: Understood. Supervisor Haskell? Supervisor Haskell: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p4-rental-assistance:officials:unrelated_sense:01
+  passage: 'Eastmere Board of Supervisors, item 7. Chair Delacroix: Staff has a short item. Commissioner Thackeray: Staff noted this: The rental hall on Maple is booked for the quilt show, and volunteer assistance is welcome. Chair Delacroix: Understood. Commissioner Yamashiro? Commissioner Yamashiro: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p4-rental-assistance:officials:wrong_topic:00
+  passage: 'Hollin Bay City Council, item 24, the parade street closure permit. Mayor Reyes: Discussion? Commissioner Estrada: I support it; the need is clear. Commissioner Whitfield: I agree. I move to approve the parade street closure permit. Commissioner Estrada: Second. Mayor Reyes: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p4-rental-assistance:officials:wrong_topic:01
+  passage: 'Pinecrest Town Board, item 20, the snowplow bid. Mayor Rasmussen: Discussion? Commissioner Pruitt: I support it; the need is clear. Commissioner Vasquez: I agree. I move to approve the snowplow bid. Commissioner Pruitt: Second. Mayor Rasmussen: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p4-rental-assistance
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p4-rental-assistance:officials:wrong_topic:02
+  passage: 'Lakeside City Council, item 8, the parade street closure permit. Supervisor Brandvold: Discussion? Trustee Galvin: I support it; the need is clear. Trustee Nakamura: I agree. I move to approve the parade street closure permit. Trustee Galvin: Second. Supervisor Brandvold: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p4-rental-assistance
   axis: officials
   expected_label: no_stance
   case: wrong_topic
