@@ -80,10 +80,24 @@ def _disposable_dsn() -> str:
     Migration 020 commits its own DROP ... CASCADE of the scraped-meeting tables, so
     this test must never run against a real warehouse.
     """
+    from tests.test_failure_grid_800 import is_disposable_dsn
+
     dsn = os.getenv("TEST_DATABASE_URL", "")
-    if not dsn.rsplit("/", 1)[-1].split("?", 1)[0].endswith("test"):
+    if not is_disposable_dsn(dsn):
         pytest.skip("needs TEST_DATABASE_URL naming a disposable database whose name ends in 'test'")
     return dsn
+
+
+def test_disposable_dsn_rejects_query_bypass_and_accepts_unix_socket(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TEST_DATABASE_URL", "postgresql://postgres@localhost:5433/open_navigator?host=/tmp/fake_test")
+    with pytest.raises(pytest.skip.Exception):
+        _disposable_dsn()
+
+    sock_dsn = "postgresql://postgres@/suiteone_loader_test?host=/tmp/onav/sock&port=5432"
+    monkeypatch.setenv("TEST_DATABASE_URL", sock_dsn)
+    assert _disposable_dsn() == sock_dsn
 
 
 @pytest.mark.live
