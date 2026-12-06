@@ -724,6 +724,49 @@ These were read under the v1 design. **All six are re-read under v4, and their e
 
 # Appendix: review points and what we did
 
+## Serving the readings to the maps (#2016)
+
+The topic story maps used to colour places only from `topic_meeting_lean` (the v1 reading, five topics). A topic with
+any row in `proposition_meeting_reading` now reads the v4 readings instead; every other topic keeps the v1 path
+unchanged. The rules live in one module, `api/topic_readings.py`, so the meeting list, the state map and the county map
+agree. Endpoints: `GET /api/topics/{id}/meetings`, `/state-map` and `/places` take `side=public|council|all`
+(default `public`; an unknown value is a 422).
+
+**Label to stance, per meeting.** Over the episodes and propositions read with `enough_evidence` (a reading without it
+is ignored, as the publish floor does):
+
+| Side | Axis | for / against / split | silent | not read (`null`) |
+|---|---|---|---|---|
+| public | `public_presence` | `for_only` = for, `against_only` = against, `both_heard` = split, or `for_only` and `against_only` both present = split | `did_not_speak`, `no_stance` | all `unclear` |
+| council | `officials` | same three labels | `no_stance`, `consent_vote`, `procedural_only` | all `unclear` |
+| all | both | split if the two disagree or either is split; else whichever has a position; else silent | either is silent | both not read |
+
+The response keeps `public_stance` with `for | against | split | silent`. For a v4 topic the five-position reading and
+the vote chip are `null` (the v4 readings carry no such field).
+
+**Side choice.** Public is the public's position, Council is the officials' position, All is either. Counts for
+state and places are meetings derived with the mapping above for the chosen side.
+
+**Area colours.** `/places?state=` adds `state_area` and `by_county`, each an area rolled up from
+`proposition_area_summary` with `area_level` (`county` | `state`), `area_id` (county geoid or state code), the axis it
+was read on, the meeting counts (for, against, split, silent), `publishable` and `publish_reason`. `/state-map`
+carries `area_level: "state"`, `publishable` and `publish_reason` per state. Where a topic has several propositions,
+the area row shown is the best one (publishable first, then floor met, then most evidence). For side `all`, an area
+shows the axis that is publishable, else the one with the most evidence (the `axis` field says which); county counts
+cannot be merged across axes without double counting.
+
+**Gating.** Colour a place, county or state only where `publishable` is true (at least 5 meetings with enough
+evidence AND validation passed) for the side's axis; for `all`, either axis. Where it is not, the real counts are still
+returned with `publishable: false` and a reason:
+
+| `publish_reason` | Meaning | Map label |
+|---|---|---|
+| `below_floor` | fewer than 5 meetings with enough evidence | "talked about it" (the silent shade) |
+| `not_validated` | floor met, the known-answer check has not passed (today `officials`) | "not checked yet" |
+| `no_reading` | no summary row for the area (or the summary is not served) | no colour |
+
+`publishable` is `null` for a topic on the v1 reading (no gate). Nothing is estimated or invented.
+
 ## Third review (of v3)
 
 | Point | Rating | v4 |

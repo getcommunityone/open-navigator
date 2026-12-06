@@ -42,7 +42,8 @@ class _Conn:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
-        self.calls.append((sql, params))
+        if "proposition_meeting_reading" in sql and "LIMIT 1" in sql:
+            return []  # no v4 readings: the v1 path
         if "topic_meeting_lean" in sql:
             if self.lean_error:
                 raise asyncpg.exceptions.UndefinedTableError('relation "topic_meeting_lean" does not exist')
@@ -106,6 +107,9 @@ def test_merges_the_ai_reading_into_each_state(get):
         "no_side_meetings": 1,
         "silent_meetings": 1,
         "disagreement_meetings": 1,
+        "area_level": "state",
+        "publishable": None,
+        "publish_reason": None,
     }
     # A state with meetings but no reading keeps its meetings and reads 0, not missing.
     assert wi["meetings"] == 5 and wi["lean_meetings"] == 0 and wi["public_against_meetings"] == 0
