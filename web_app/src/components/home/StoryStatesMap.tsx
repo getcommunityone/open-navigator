@@ -53,7 +53,7 @@ import { splitCountyKey } from '../stance/countyMapKey'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
-import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NO_SIDE_GREY, NOT_CHECKED, questionCaption, readingColor, topicReadingKey, type ReadingKind } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 
 export interface StateMarker {
@@ -78,6 +78,10 @@ export interface StateStance extends StanceCounts, LeanCounts {
   readingFill?: Stance | null
   /** #2070: the side rests on 2–4 meetings with a position, so it is drawn light. */
   readingThin?: boolean
+  /** #2141: the side rests on exactly one meeting, drawn lightest. */
+  readingSingle?: boolean
+  /** #2141: the state was read but no one took a side: drawn in one flat light grey, not the "not read yet" ramp. */
+  readingNoSide?: boolean
   readingNote?: string | null
   readingNotChecked?: boolean
   /** Divergence (#2038): the state's public and voting officials took opposite sides (its note is in `readingNote`). */
@@ -304,6 +308,16 @@ export function positionLine(s: StateStance | undefined, words: TopicPositions):
   return [head, tail].filter(Boolean).join('; ')
 }
 
+/** What a state is drawn as, for the key (#2141). */
+function stateKind(st: StateStance | undefined): ReadingKind {
+  if (!st) return 'unread'
+  if (st.readingNotChecked) return 'not-checked'
+  const f = st.readingFill
+  if (f === 'for' || f === 'against') return st.readingSingle ? `single-${f}` : st.readingThin ? `thin-${f}` : f
+  if (f === 'neutral') return 'neutral'
+  return st.readingNoSide ? 'no-side' : 'unread'
+}
+
 interface Box {
   x: number
   y: number
@@ -323,6 +337,10 @@ interface Box {
   notChecked?: boolean
   /** #2070: a v4 side from few meetings, drawn light. */
   thin?: boolean
+  /** #2141: one meeting took the side: lightest tint. */
+  single?: boolean
+  /** #2141: read, but no one took a side. */
+  noSide?: boolean
 }
 
 /**
@@ -492,7 +510,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         const side = sides[rank] ?? null
         const bandRank = side ? (seen[side] = (seen[side] ?? -1) + 1) : rank
         const bandCount = side ? (bandTotals[side] ?? sorted.length) : sorted.length
-        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null, notChecked: st?.readingNotChecked === true, thin: st?.readingThin === true })
+        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null, notChecked: st?.readingNotChecked === true, thin: st?.readingThin === true, single: st?.readingSingle === true, noSide: st?.readingNoSide === true })
       })
     }
     return out
@@ -569,12 +587,13 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   /** The zoomed state's whole fill: its v4 side, light where it rests on few meetings (#2070). */
   const zoomFill = (st: StateStance): string => {
     const f = st.readingFill!
-    return st.readingThin && (f === 'for' || f === 'against') ? readingColor(f, true) : BOX_COLORS[f]
+    return st.readingThin && (f === 'for' || f === 'against') ? readingColor(f, true, st.readingSingle === true) : BOX_COLORS[f]
   }
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (b.notChecked) return NOT_CHECKED.fill
-    if (b.side) return b.thin && (b.side === 'for' || b.side === 'against') ? readingColor(b.side, true) : BOX_COLORS[b.side]
+    if (b.side) return b.thin && (b.side === 'for' || b.side === 'against') ? readingColor(b.side, true, b.single === true) : BOX_COLORS[b.side]
+    if (b.noSide) return NO_SIDE_GREY
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
@@ -771,7 +790,15 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
   const caption = [questionCaption(positionReading?.question), placeCaption].filter(Boolean).join(' · ')
-  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
+  // #2141: the key lists only what this map draws (each state with meetings, by what it is drawn as).
+  const drawnKinds = new Set<ReadingKind>()
+  if (positionReading) {
+    for (const [code, n] of meetings) {
+      if (n <= 0 || (grid.zoomed && zoom && code !== zoom.stateCode)) continue
+      drawnKinds.add(stateKind(stanceBy.get(code)))
+    }
+  }
+  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, present: drawnKinds }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -820,7 +847,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             d={featPath(grid.feats[0])}
             data-state={zoom.stateCode}
             data-active={shownCode ? '' : undefined}
-            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? zoomFill(stanceBy.get(zoom.stateCode)!) : shownCode ? '#e7e5e4' : '#f5f5f4'}
+            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? zoomFill(stanceBy.get(zoom.stateCode)!) : stanceBy.get(zoom.stateCode)?.readingNoSide ? NO_SIDE_GREY : shownCode ? '#e7e5e4' : '#f5f5f4'}
             stroke="#57534e"
             strokeWidth={grid.step * 0.12}
             strokeLinejoin="round"

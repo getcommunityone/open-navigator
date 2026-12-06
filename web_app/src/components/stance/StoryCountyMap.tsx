@@ -17,6 +17,12 @@ import {
   NOT_CHECKED,
   shownFill,
   readingThin,
+  readingSingle,
+  readingKind,
+  isReadNoSide,
+  NO_SIDE_GREY,
+  positionSummaryLine,
+  type ReadingKind,
   readingLine,
   compareReading,
   divergenceNote,
@@ -413,9 +419,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
     // of the side they show; a county where only officials' position is known is grey (the table gives it).
     if (side && positionReading && readings.get(id)?.publishReason === 'not_validated') return NOT_CHECKED.fill
-    // #2070: a county's side from 2-4 meetings with a position is drawn light.
-    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true)
+    // #2070, #2141: a county's side from 1 to 4 meetings with a position is drawn light (one meeting lightest).
+    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true, readingSingle(readings.get(id)))
     if (side) return BOX_COLORS[side]
+    // #2141: read, but no one took a side: one flat light grey, never the 'not read yet' meetings ramp.
+    if (positionReading && isReadNoSide(readings.get(id), positionReading.neutral)) return NO_SIDE_GREY
     if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
   }
@@ -613,7 +621,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     .filter(([c]) => FIPS_OF_CODE[c] && FIPS_OF_CODE[c] !== '72')
     .sort((a, b) => a[1].localeCompare(b[1]))
   const stateReadMeetings = positionReading ? [...readings.values()].reduce((n, r) => n + r.read, 0) : 0
-  const stateAreaLine = positionReading?.stateArea ? readingLine(areaReading(positionReading.stateArea), positionReading.side) : null
+  const stateAreaLine = positionReading?.stateArea ? positionSummaryLine(areaReading(positionReading.stateArea), positionReading.side, stateName) : null
   const unplacedHere = unplaced.reduce((a, p) => a + p.meetings, 0)
   const unplacedAll = unplacedHere + Math.max(0, unplacedMeetings)
 
@@ -648,11 +656,26 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // v4 (#2016): the shared key, the same entries and words as the national and state maps; only the geometry's own entries
   // (a ring for a town, the focus county) are this map's.
   const notChecked = positionReading ? anyNotChecked([...readings.values(), ...byPlace.map((p) => compareReading(placeReading(p), compareMode, officialsOk))]) : false
+  // #2141: the key lists only what this map draws: each county by its kind, each unread county with meetings as `unread`.
+  const drawnKinds = new Set<ReadingKind>()
+  if (positionReading) {
+    for (const [id, n] of counts) {
+      if (n <= 0) continue
+      drawnKinds.add(readingKind(readings.get(id), positionReading.neutral) ?? 'unread')
+    }
+    for (const g of rings) {
+      const pr = compareReading(placeReading(g.place), compareMode, officialsOk)
+      if (fillOfPlace(g.place) && !placeNotChecked(g.place)) {
+        const k = readingKind(pr, positionReading.neutral)
+        if (k) drawnKinds.add(k)
+      }
+    }
+  }
   const showDivergenceKey = compareMode === 'divergence' && officialsOk
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question }),
+        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question, present: drawnKinds }),
         ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
@@ -771,7 +794,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
-              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)))) : 'transparent') : 'transparent',
+              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)), readingSingle(compareReading(placeReading(g.place), compareMode, officialsOk)))) : 'transparent') : 'transparent',
               stroke,
               strokeWidth: grid.step * (mine ? 0.34 : 0.18),
               'data-scope-city': mine ? '' : undefined,
@@ -966,7 +989,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       })()}
       {stateAreaLine && (
         <p className="stance-note" data-testid="state-reading">
-          Across {stateName}: {stateAreaLine}
+          {stateAreaLine}
         </p>
       )}
       {unplacedAll > 0 && (

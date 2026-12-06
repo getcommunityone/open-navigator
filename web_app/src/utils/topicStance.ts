@@ -4,7 +4,7 @@
 
 import type { TopicCompare, TopicDivergence, TopicNeutral, TopicSide, TopicStanceMap } from '../api/topics'
 import type { StateStance } from '../components/home/StoryStatesMap'
-import { compareReading, divergenceNote, divergentAreas, readingLine, readingThin, shownFill, stateReading } from '../components/home/readingKey'
+import { compareReading, divergenceNote, divergentAreas, isReadNoSide, readingLine, readingSingle, readingThin, shownFill, stateReading } from '../components/home/readingKey'
 
 /**
  * The map's `stance` prop for a topic story.
@@ -56,7 +56,7 @@ function v4StanceForMap(
     const r = compareReading(stateReading(s), mode, validated)
     if (r.read <= 0) continue
     // Neutral excluded (the default, #2042): a read state with no clear side has no fill and carries no side counts, so it is
-    // drawn in the "came up" grey by its meetings; its hover line still states the real counts.
+    // drawn in the flat "read; no one took a side" grey (#2141); its hover line still states the real counts.
     const fill = shownFill(r, compare?.neutral)
     const sided = fill != null
     out.push({
@@ -70,6 +70,8 @@ function v4StanceForMap(
       disagreement_meetings: 0,
       readingFill: fill,
       readingThin: readingThin(r),
+      readingSingle: readingSingle(r),
+      readingNoSide: isReadNoSide(r, compare?.neutral),
       readingNote: [readingLine(r, side), divergenceNote(divergent.get(s.state_code))].filter(Boolean).join(' '),
       readingDivergent: divergent.has(s.state_code),
       readingNotChecked: r.publishReason === 'not_validated',

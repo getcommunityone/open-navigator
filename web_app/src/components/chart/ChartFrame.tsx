@@ -113,9 +113,13 @@ export default function ChartFrame({
       {isItems(legend) ? (
         <ul aria-label="Legend" className="m-0 flex list-none flex-wrap gap-x-2.5 gap-y-0.5 p-0">
           {legend.map((it) => (
-            <li key={it.key} className="inline-flex items-center gap-1">
-              <Swatch item={it} />
-              <span>{it.label}</span>
+            <li key={it.key} className="inline-flex items-start gap-1">
+              {/* #2141: top-aligned, so a long label that wraps keeps its swatch beside the first line (a ramp swatch is wider
+                  and used to push its label out of line). */}
+              <span className="mt-[2px] inline-flex flex-none" data-legend-swatch="">
+                <Swatch item={it} />
+              </span>
+              <span className="min-w-0">{it.label}</span>
             </li>
           ))}
         </ul>
