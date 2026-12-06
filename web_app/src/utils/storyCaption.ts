@@ -19,7 +19,8 @@
 //      Alabama talked about data centers in 2 meetings. …") and the subhead starts with the place.
 //   b. disagreement ("[Place] is divided on [topic]."): officials sided against the public at volume, or
 //      counted speakers split for and against.
-//   c. state_gap: the place leads the other states (or places in its state) by meetings; a near tie names both.
+//   c. state_gap: the place leads the other states by meetings per 100,000 residents (Census ACS population, #2094; a state
+//      needs STATE_GAP_MIN_MEETINGS and a population on record), or the places in its state by meetings; a near tie names both.
 //   d. volume: the place's meeting count.
 //   e. question: the topic's question.
 // Then the recorded record checks the result (#1289, utils/stanceEvidence): a stance headline whose side is the opposite of
@@ -76,9 +77,9 @@ export const DISAGREEMENT_MIN_MEETINGS = 10
 export const SPLIT_MIN_SPEAKERS_PER_SIDE = 10
 /** (b) The smaller side's share of for + against before it counts as a split (not a lopsided stance). */
 export const SPLIT_MIN_MINORITY_SHARE = 0.35
-/** (c) The top state's meetings over the next state's before it is named alone; below this the two are named together. */
+/** (c) The top state's rate per 100,000 residents over the next state's before it is named alone; below this the two are named together. */
 export const STATE_GAP_MIN_RATIO = 1.25
-/** (c) Meetings the leading state (or a ranked state) needs. */
+/** (c) Meetings a state needs to be ranked (with a population on record). */
 export const STATE_GAP_MIN_MEETINGS = 50
 /** (c) State scope: a state ranked this high or better is named by its rank. */
 export const STATE_RANK_MAX = 3
@@ -269,13 +270,6 @@ const fillTopic = (parts: StoryTitlePart[], topic: string) =>
 const opposedBasis = (against: number, where: string, object: string) =>
   `In ${meetingsWord(against)} ${where}, ${PUBLIC_OPPOSED} ${object}.`
 const ORDINALS = ['', '', '2nd', '3rd', '4th', '5th']
-/** "twice" / "three times" for a whole-number multiple of at least 2, else null. */
-function timesWord(ratio: number): string | null {
-  const n = Math.floor(ratio)
-  if (n < 2) return null
-  return n === 2 ? 'twice' : n === 3 ? 'three times' : n === 4 ? 'four times' : `${n} times`
-}
-
 /** The facts answer the scope asked for (never a stale scope's numbers under the new label). */
 function factsMatchScope(facts: TopicCaptionFacts, scope: StoryScope): boolean {
   const want = scope.stateCode ?? null
@@ -778,16 +772,24 @@ function widerSentiment(
 
 const COVERAGE = 'Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.'
 
-function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
-  const states = facts.states.filter((s) => s.meetings > 0).sort((a, b) => b.meetings - a.meetings || a.state_code.localeCompare(b.state_code))
-  const name = (s: { state: string | null; state_code: string }) => s.state ?? s.state_code
-  const total = facts.meetings ?? 0
-  const lead = (n: number, next: number) => {
-    const times = timesWord(n / next)
-    return times ? `more than ${times} any other state` : 'more than any other state'
-  }
+/** A rate of meetings per 100,000 residents, one decimal ("9.4"). */
+const fmtRate = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+const PER_100K = 'per 100,000'
+const RATE_BASIS = 'Rates use Census ACS population.'
 
-  // City scope: the place against the other places in its state.
+function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
+  // States are ranked by meetings per 100,000 residents (#2094), never by raw count: the biggest states would always lead.
+  // A state needs STATE_GAP_MIN_MEETINGS and a population on record; one without a population is left out, never estimated.
+  const states = facts.states
+    .filter((s) => s.meetings >= STATE_GAP_MIN_MEETINGS && s.population != null && s.population > 0)
+    .map((s) => ({ ...s, rate: (s.meetings / s.population!) * 100_000 }))
+    .sort((a, b) => b.rate - a.rate || a.state_code.localeCompare(b.state_code))
+  type Ranked = (typeof states)[number]
+  const name = (s: { state: string | null; state_code: string }) => s.state ?? s.state_code
+  const rateWord = (s: Ranked) => `${fmtRate(s.rate)} ${PER_100K}`
+  const total = facts.meetings ?? 0
+
+  // City scope: the place against the other places in its state (place populations are not in the facts yet).
   if (scope.city && scope.stateName) {
     const places = (facts.places ?? []).filter((p) => p.meetings > 0)
     const mine = facts.place ? places.find((p) => p.name === facts.place) : undefined
@@ -806,56 +808,56 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     // National scope: the nation is the subject and the leading state comes second, so the headline's place blank (the
     // scope selector) reads America, never the top state (#1935, CLAUDE.md scope label rule).
     const [top, next] = states
-    if (!top || !next || top.meetings < STATE_GAP_MIN_MEETINGS || total <= 0) return null
-    if (top.meetings >= STATE_GAP_MIN_RATIO * next.meetings) {
+    if (!top || !next || total <= 0) return null
+    if (top.rate >= STATE_GAP_MIN_RATIO * next.rate) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} led with ${fmt(top.meetings)}, ${lead(top.meetings, next.meetings)}.`],
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} had the most for its size: ${fmtRate(top.rate)} ${PER_100K} residents.`],
         place: 'America',
-        basis: `Then ${name(next)}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
+        basis: `Then ${name(next)}, ${rateWord(next)}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
     // A near tie names both, and only when they lead the third state clearly enough to be a pair.
     const third = states[2]
-    if (next.meetings >= STATE_GAP_MIN_MEETINGS && (!third || next.meetings > third.meetings)) {
-      const counts = top.meetings === next.meetings ? `${meetingsWord(top.meetings)} each` : `${fmt(top.meetings)} and ${meetingsWord(next.meetings)}`
+    if (!third || next.rate > third.rate) {
+      const rates = fmtRate(top.rate) === fmtRate(next.rate) ? `${fmtRate(top.rate)} ${PER_100K} residents each` : `${fmtRate(top.rate)} and ${fmtRate(next.rate)} ${PER_100K} residents`
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led: ${counts}.`],
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led for their size: ${rates}.`],
         place: 'America',
-        basis: `${third ? `Then ${name(third)}, ${meetingsWord(third.meetings)}. ` : ''}${COVERAGE}`,
+        basis: `${third ? `Then ${name(third)}, ${rateWord(third)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
     return null
   }
 
-  // State scope: the state's rank among the states.
+  // State scope: the state's rank among the states by rate.
   const idx = states.findIndex((s) => s.state_code === scope.stateCode)
   if (idx < 0) return null
   const mine = states[idx]!
-  if (mine.meetings < STATE_GAP_MIN_MEETINGS) return null
+  const lead = `${meetingsWord(mine.meetings)}, ${rateWord(mine)} residents`
   if (idx === 0) {
     const next = states[1]
-    if (next && mine.meetings > next.meetings) {
+    if (next && mine.rate > next.rate) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(mine.meetings)}, ${lead(mine.meetings, next.meetings)}.`],
+        template: [P, ` ${copy.verb} `, T, ` in ${lead}, the most of any state.`],
         place: storyScopeLabel(scope),
-        basis: `Then ${name(next)}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
+        basis: `Then ${name(next)}, ${rateWord(next)}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
   }
   // Ranked 2nd or 3rd, and strictly ahead of the state below (a tie has no rank to state).
   const below = states[idx + 1]
-  if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.meetings > mine.meetings && (!below || mine.meetings > below.meetings)) {
+  if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.rate > mine.rate && (!below || mine.rate > below.rate)) {
     return {
       kind: 'state_gap',
-      template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(mine.meetings)}, the ${ORDINALS[idx + 1]} most of any state.`],
+      template: [P, ` ${copy.verb} `, T, ` in ${lead}, the ${ORDINALS[idx + 1]} most of any state.`],
       place: storyScopeLabel(scope),
-      basis: `Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmt(s.meetings)})`).join(', ')}. ${COVERAGE}`,
+      basis: `Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${rateWord(s)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
       ai: false,
     }
   }
