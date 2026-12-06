@@ -35,13 +35,13 @@ def _dsn_for_db(base_dsn: str, db_name: str) -> str:
     return f"{prefix}/{db_name}{sep}{query}"
 
 
-def _render(path: Path) -> str:
+def _render(path: Path, *, incremental: bool = False) -> str:
     env = jinja2.Environment()
     return env.from_string(path.read_text(encoding="utf-8")).render(
         config=lambda **_kwargs: "",
         ref=lambda name: f"tmp_{name}",
-        is_incremental=lambda: False,
-        this="tmp_topic_place_meeting",
+        is_incremental=lambda: incremental,
+        this="tmp_tpm_existing",
     )
 
 
@@ -90,14 +90,15 @@ def test_outcome_and_timeline_lists_exclude_student_event_videos(seeded_db: str)
                     "(100002, 'water-fluoridation', 'Water fluoridation')"
                 )
                 # Generic topic: newest row is a student event ("Academic Excellence Banquet");
-                # second is a board meeting with awards ("BOE Regular Meeting & Gold Key Awards", must stay);
-                # third is a regular council meeting.
+                # next three are valid meetings (including an unlinked/NULL-title lean row) so LIMIT 3
+                # proves NOT EXISTS runs BEFORE LIMIT and preserves unlinked lean rows.
                 await conn.executemany(
                     "INSERT INTO public.topic_meeting_lean VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
                     [
                         (100002, "v_banquet", "VA", "Hampton", date(2026, 5, 19), "mostly_opposed", 0.9, True, False, "advanced", False),
                         (100002, "v_boe_awards", "VA", "Hampton", date(2026, 4, 12), "mostly_opposed", 0.9, True, False, "advanced", False),
                         (100002, "v_council", "VA", "Hampton", date(2026, 3, 1), "mostly_opposed", 0.9, True, False, "advanced", False),
+                        (100002, "v_unlinked", "VA", "Hampton", date(2026, 2, 1), "mostly_opposed", 0.9, True, False, "advanced", False),
                     ],
                 )
                 await conn.executemany(
@@ -154,10 +155,10 @@ def test_outcome_and_timeline_lists_exclude_student_event_videos(seeded_db: str)
                 await conn.close()
 
         gen_act, gen_pub, dc_act, gen_ms, dc_ms = asyncio.run(run())
-        assert gen_act == ["v_boe_awards", "v_council"]
-        assert gen_pub == ["v_boe_awards", "v_council"]
+        assert gen_act == ["v_boe_awards", "v_council", "v_unlinked"]
+        assert gen_pub == ["v_boe_awards", "v_council", "v_unlinked"]
         assert dc_act == ["v_dc_ok"]
-        assert gen_ms == ["v_council", "v_boe_awards"]
+        assert gen_ms == ["v_unlinked", "v_council", "v_boe_awards"]
         assert dc_ms == ["v_dc_ok"]
     finally:
         admin = psycopg2.connect(seeded_db)
@@ -259,10 +260,20 @@ def test_count_marts_anti_join_student_event_video(seeded_db: str) -> None:
             cur.execute("SELECT topic_id, meetings FROM tmp_tmy ORDER BY topic_id")
             assert cur.fetchall() == [(100001, 1), (100002, 1)]
 
-            # 2. topic_place_meeting: counts only v_real (1, not 2).
+            # 2. topic_place_meeting: counts only v_real (1, not 2), and incremental mode keeps existing topics untouched.
             cur.execute(f"CREATE TEMP TABLE tmp_tpm AS {tpm_sql}")
             cur.execute("SELECT topic_id, meetings FROM tmp_tpm")
             assert cur.fetchall() == [(100002, 1)]
+
+            cur.execute("CREATE TEMP TABLE tmp_tpm_existing (topic_id int)")
+            cur.execute("INSERT INTO tmp_tpm_existing VALUES (100002)")
+            cur.execute(
+                "INSERT INTO tmp_topic_transcript_link VALUES (100003, 'v_student', 'GA'), (100003, 'v_real', 'GA')"
+            )
+            tpm_inc_sql = _render(TOPIC_PLACE_MEETING_SQL, incremental=True)
+            cur.execute(f"CREATE TEMP TABLE tmp_tpm_inc AS {tpm_inc_sql}")
+            cur.execute("SELECT topic_id, meetings FROM tmp_tpm_inc")
+            assert cur.fetchall() == [(100003, 1)]
 
             # 3. int_browse_entity_transcripts: excludes v_student across place and topic legs.
             cur.execute(f"CREATE TEMP TABLE tmp_browse AS {browse_sql}")
