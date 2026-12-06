@@ -734,9 +734,10 @@ def classify(
             counts[f"{llm_provider}_gov" if lv.is_government else f"{llm_provider}_junk"] += 1
 
     if use_llm and recheck_junk:
-        # #1639: heuristic junk is never revisited otherwise, and the rules mis-flag some
-        # real government channels. Ask the provider again; only a confident "government"
-        # (or a confirmed junk) replaces the heuristic row. Already-paid channels are skipped.
+        # #1639 / #1748: heuristic junk is never revisited otherwise, and the rules mis-flag
+        # some real government channels. Ask the provider again; every non-failed Jev answer
+        # replaces the heuristic row (gov, junk cleared, junk kept, or confirmed junk) so
+        # later runs skip it unless --readjudicate is passed. Already-paid channels are skipped.
         already = set() if readjudicate else load_paid_verdicts(conn)
         heur_junk = [
             c
