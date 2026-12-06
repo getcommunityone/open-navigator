@@ -49,3 +49,7 @@ shared DDL in `scrapers.suiteone.doctext` when it runs. `event_meeting_document`
 (all three readers) before rebuilding `event_meeting_document`**, or the rebuild loses the document text.
 After a refill, rebuild that one model by name and compare the count of documents with content to the count
 before (4,960 with more than 50 words on 2026-12-05).
+
+## Granicus files on S3 (#2022)
+
+Granicus `AgendaViewer.php` links redirect to `granicus_production_attachments.s3.amazonaws.com/...`. Python rejects that host name against the S3 certificate (the bucket name has underscores), so `scrapers.platforms.doctext` sends those requests path-style (`s3.amazonaws.com/<bucket>/<key>`): the same file, on a host the certificate covers. The stored `url` stays the original Granicus link.

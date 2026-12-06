@@ -183,6 +183,30 @@ class PoliteFetcher:
         return resp
 
 
+def s3_path_style(url: httpx.URL) -> httpx.URL | None:
+    """The path-style form of a virtual-hosted S3 URL whose bucket has an underscore (#2022), else None.
+
+    Granicus redirects agenda files to ``granicus_production_attachments.s3.amazonaws.com/...``. Python's TLS check
+    rejects that host against the ``*.s3.amazonaws.com`` certificate; ``s3.amazonaws.com/<bucket>/<key>`` is the same
+    object on a host the certificate covers."""
+    host = (url.host or "").lower()
+    suffix = ".s3.amazonaws.com"
+    if not host.endswith(suffix):
+        return None
+    bucket = host[: -len(suffix)]
+    if "_" not in bucket or "." in bucket:
+        return None
+    return url.copy_with(host="s3.amazonaws.com", path=f"/{bucket}{url.path}")
+
+
+def _rewrite_s3_request(request: httpx.Request) -> None:
+    """httpx request hook: send underscore-bucket S3 requests path-style (#2022)."""
+    new = s3_path_style(request.url)
+    if new is not None:
+        request.url = new
+        request.headers["host"] = new.host
+
+
 def html_visible_text(markup: bytes | str) -> str:
     """Visible text of an HTML page (scripts, styles and navigation chrome dropped)."""
     from bs4 import BeautifulSoup
@@ -271,7 +295,10 @@ def run(
             logger.success("Dry run: {} documents would be fetched; nothing downloaded or written.", len(docs))
             return 0, 0
 
-        with httpx.Client(follow_redirects=True, timeout=45.0, headers={"User-Agent": _UA}) as client:
+        with httpx.Client(
+            follow_redirects=True, timeout=45.0, headers={"User-Agent": _UA},
+            event_hooks={"request": [_rewrite_s3_request]},
+        ) as client:
             fetcher = PoliteFetcher(client, min_interval=min_interval)
             for doc in docs:
                 result = process(doc, fetcher)

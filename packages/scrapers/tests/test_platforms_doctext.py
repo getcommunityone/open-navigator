@@ -106,3 +106,24 @@ def test_cli_rejects_unknown_platform() -> None:
 
 def test_civicclerk_is_an_accepted_platform() -> None:
     assert "civicclerk" in doctext.PLATFORMS
+
+
+def test_underscore_s3_bucket_is_sent_path_style() -> None:
+    import httpx
+    from scrapers.platforms import doctext as dt
+
+    u = httpx.URL("https://granicus_production_attachments.s3.amazonaws.com/manassascity/abc.pdf?x=1")
+    assert str(dt.s3_path_style(u)) == "https://s3.amazonaws.com/granicus_production_attachments/manassascity/abc.pdf?x=1"
+    for other in ("https://mybucket.s3.amazonaws.com/a.pdf", "https://legistar1.granicus.com/a.pdf",
+                  "https://s3.amazonaws.com/b_c/a.pdf"):
+        assert dt.s3_path_style(httpx.URL(other)) is None
+
+
+def test_request_hook_rewrites_url_and_host() -> None:
+    import httpx
+    from scrapers.platforms import doctext as dt
+
+    req = httpx.Request("GET", "https://granicus_production_attachments.s3.amazonaws.com/c/f.pdf")
+    dt._rewrite_s3_request(req)
+    assert str(req.url) == "https://s3.amazonaws.com/granicus_production_attachments/c/f.pdf"
+    assert req.headers["host"] == "s3.amazonaws.com"
