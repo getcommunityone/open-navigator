@@ -141,6 +141,25 @@ seeds:
                 values: ['ntee_code', 'name_keyword', 'mission_keyword']
       - name: pattern
         tests: [not_null]
+  - name: ballot_measure_topic_term
+    description: >
+      Extra keyword phrases, on top of curated_topics.keywords, used only to link statewide
+      ballot measures to a curated topic (ballot_measure_topic_link, issue #2105). Ballot
+      summaries say "illegal camping" where council transcripts say "homeless encampment".
+    columns:
+      - name: topic_id
+        description: "Curated topic id (curated_topics.topic_id)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('curated_topics')
+                field: topic_id
+      - name: term
+        description: "Keyword phrase, matched as a case-insensitive word-start."
+        data_tests:
+          - not_null
+
   - name: curated_topics
     description: >
       Hand-authored, editorial topics unioned into the CivicSearch topic
