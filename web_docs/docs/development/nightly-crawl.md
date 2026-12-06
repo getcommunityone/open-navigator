@@ -53,6 +53,7 @@ The command file is [`.claude/commands/nightly-crawl.md`](https://github.com/get
    - 2b. News items from GDELT's bulk files, picking up after the last file landed
      ([News and podcast linking](./news-podcast-linking-design.md)). A failure here is reported and the run goes on.
 3. The YouTube crawl and Gemini analysis, with the careful defaults.
+   - 3d. Re-apply the reviewed YouTube attribution fixes the catalog overwrites (#2083).
 4. The dbt rebuild.
 5. The Neon publish under the budget.
 6. A check of the live data center endpoints.

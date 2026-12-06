@@ -141,6 +141,22 @@ This step never stops the crawl. Read each outcome in `bronze.bronze_news_crawl_
 Report the places handed off, the videos kept by Jev's title screen, the transcripts fetched, and the Jev calls and
 cost the step prints at the end (from `bronze.bronze_llm_call`).
 
+## 3d. Repair reviewed YouTube attribution (#2083)
+
+The catalog loader (step 3, and step 3b's catalog) overwrites each video's government with what the crawl guessed,
+which undoes the reviewed wrong-town fixes in the override seed (#526). On December 6, 2026 one catalog run undid about
+450 of them. Re-apply them after every catalog run, before any rebuild:
+
+```bash
+cd dbt_project && .venv_dbt/bin/dbt run-operation repair_youtube_channel_attribution
+cd dbt_project && .venv_dbt/bin/dbt run-operation repair_youtube_channel_attribution --args '{dry_run: false}'
+cd dbt_project && .venv_dbt/bin/dbt run-operation repair_youtube_channel_attribution
+```
+
+The first dry run says how many rows the catalog moved; the second command repairs them; the last dry run must say 0.
+If it doesn't, report the count and stop before step 4. Run only this named operation, never a model build here.
+Report the number of rows repaired.
+
 ## 3c. For/against readings of new meetings (v4, #1987)
 
 ```bash
