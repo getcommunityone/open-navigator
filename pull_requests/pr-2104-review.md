@@ -5,7 +5,7 @@ title: "feat(topics): an active flag on topics, with five active for the first r
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: f2952b93eab840d8fb9c7f16ad75bd51202bd207
+head_sha: 9f8556556065b895feeb4a17a0bcfcb3fbfb0068
 verdict: approve
 ---
 
@@ -23,6 +23,8 @@ Automated review (#648) for PR #2104 on `feat/2100-topic-active-flag`. Heuristic
 - `api/topic_registry.py`
 - `dbt_project/seeds/schema.yml`
 - `dbt_project/seeds/topic_activation.csv`
+- `pull_requests/pr-2104-review.md`
+- `tests/test_api_topic_places.py`
 - `tests/test_api_topic_yoy.py`
 - `tests/test_topic_registry.py`
 - `web_app/src/api/topics.ts`
@@ -33,7 +35,7 @@ Automated review (#648) for PR #2104 on `feat/2100-topic-active-flag`. Heuristic
 
 ## CI Status
 
-See the PR checks on `f2952b93eab8`.
+See the PR checks on `9f8556556065`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
