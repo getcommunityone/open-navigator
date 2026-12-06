@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Iterable, Sequence
@@ -583,6 +584,27 @@ COHORTS: dict[str, str] = {
 }
 
 
+_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def read_video_ids_file(path: str) -> list[str]:
+    """YouTube ids, one per line, for ``--video-ids-file`` (#1950).
+
+    Blank lines and ``#`` comments are ignored; ids are de-duplicated in file order.
+    Raises ``ValueError`` when no valid id remains.
+    """
+    from pathlib import Path
+
+    ids: list[str] = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        vid = raw.split("#", 1)[0].strip()
+        if _VIDEO_ID_RE.match(vid) and vid not in ids:
+            ids.append(vid)
+    if not ids:
+        raise ValueError(f"no YouTube video ids in {path}")
+    return ids
+
+
 def select_sql(
     *,
     states: Iterable[str],
@@ -590,6 +612,7 @@ def select_sql(
     rescreen: bool,
     analyzed_only: bool = False,
     cohorts: Iterable[str] = (),
+    video_ids: Sequence[str] | None = None,
 ) -> tuple[str, list[Any]]:
     """Captioned videos to screen, newest first. Already screened with the current
     questions are left out unless ``rescreen``.
@@ -607,6 +630,10 @@ def select_sql(
         params.append(jurisdiction_id)
     if analyzed_only:
         where.append("e.policy_analysis_at IS NOT NULL")
+    if video_ids is not None:
+        # A chosen set, e.g. the newest meetings per place (#1950).
+        where.append("t.video_id = ANY(%s)")
+        params.append(list(video_ids))
     cohort_list = [c for c in cohorts if c]
     if cohort_list:
         where.append("(" + " OR ".join(COHORTS[c] for c in cohort_list) + ")")
@@ -899,6 +926,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         rescreen=args.rescreen,
         analyzed_only=bool(getattr(args, "analyzed_only", False)),
         cohorts=[c for part in (getattr(args, "cohort", None) or []) for c in part.split(",")],
+        video_ids=read_video_ids_file(args.video_ids_file) if getattr(args, "video_ids_file", "") else None,
     )
 
     conn = psycopg2.connect(database_url)
@@ -1006,6 +1034,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="State code(s), repeatable or comma-separated",
     )
     p.add_argument("--jurisdiction-id", default="")
+    p.add_argument(
+        "--video-ids-file",
+        default="",
+        help="File of YouTube video ids, one per line: screen only these (#1950)",
+    )
     p.add_argument(
         "--cohort",
         action="append",
