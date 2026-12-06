@@ -27,7 +27,7 @@ export default function MapFirstPreview() {
   const mapTopic: TopicKey = topic === 'all' ? 'data-centers' : topic
   const map = usePreviewStateCounts(mapTopic, scope)
   const { stories, loading } = usePreviewStories(scope)
-  const upcoming = usePreviewUpcoming(scope, 4)
+  const upcoming = usePreviewUpcoming(scope, 6)
   const shown = topic === 'all' ? stories : stories.filter((s) => s.key === topic)
   const others = topic === 'all' ? [] : stories.filter((s) => s.key !== topic)
   const def = topicDef(mapTopic)
@@ -93,7 +93,7 @@ export default function MapFirstPreview() {
                 <p className="c1-kicker">{topic === 'all' ? 'All topics · map shows data centers' : def.pill}</p>
                 <h2 className="c1-h2">Where communities are debating {topic === 'all' ? 'data centers' : def.pill.toLowerCase()}</h2>
                 <p className="c1-px-hint" style={{ margin: '4px 0 0' }}>
-                  {selectedRow ? `Showing ${selectedRow.state ?? selectedRow.state_code}. Use "National" to see the whole country.` : 'Choose a state to see its stories and meetings.'}
+                  {selectedRow ? `Map counts are state totals; ${selectedRow.state ?? selectedRow.state_code} is outlined. Use "National" to see the whole country.` : 'Choose a state to see its stories and meetings.'}
                 </p>
               </div>
               <ScopeBar scope={scope} />
@@ -160,7 +160,7 @@ export default function MapFirstPreview() {
                       <Link to={s.href} className="c1-b-other">
                         <span>{s.headline}</span>
                         <span className="c1-b-other-end">
-                          <span className="c1-caption c1-nowrap">{s.stat == null ? '—' : `${s.stat.toLocaleString("en-US")} ${s.stat === 1 ? s.statLabel.split(" ")[0].replace(/s$/, "") : s.statLabel.split(" ")[0]}${s.scopeNote ? ` · ${scope.state}` : ""}`}</span>
+                          <span className="c1-caption c1-nowrap">{s.stat == null ? '—' : `${s.stat.toLocaleString("en-US")} ${s.stat === 1 ? s.statLabel.split(" ")[0].replace(/s$/, "") : s.statLabel.split(" ")[0]}${s.scopeNote ? ` · all of ${scope.state}` : scope.city ? ` · ${scope.city}` : ""}`}</span>
                           <ChevronRight size={16} aria-hidden="true" />
                         </span>
                       </Link>
@@ -183,7 +183,12 @@ const CSS = `
 .c1-b .c1-b-modes { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding-bottom: 14px; }
 .c1-b .c1-b-pillrow { flex-basis: 100%; min-width: 0; }
 .c1-b .c1-b-cards .c1-card-media.is-placeholder { display: none; }
-.c1-b .c1-b-left { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.c1-b .c1-b-left { display: contents; }
+.c1-b .c1-b-split { grid-template-areas: 'map cards' 'meet meet'; }
+.c1-b .c1-b-map { grid-area: map; }
+.c1-b .c1-b-cards { grid-area: cards; }
+.c1-b .c1-b-upcoming { grid-area: meet; }
+.c1-b .c1-b-upcoming .c1-meetings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 .c1-b .c1-b-other-end { display: inline-flex; align-items: center; gap: 6px; color: var(--c1-muted); }
 .c1-b .c1-b-other { align-items: center; min-height: 44px; }
 .c1-b .c1-b-top { background: var(--c1-surface); border-bottom: 1px solid var(--c1-hairline); }
@@ -192,5 +197,5 @@ const CSS = `
 .c1-b .c1-b-cards { display: flex; flex-direction: column; gap: 16px; position: sticky; top: 16px; }
 .c1-b .c1-b-other { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; text-decoration: none; font-size: 14px; font-weight: 600; color: var(--c1-ink); }
 .c1-b .c1-b-other:hover span:first-child { text-decoration: underline; }
-@media (max-width: 960px) { .c1-b .c1-b-top-inner, .c1-b .c1-b-split { grid-template-columns: minmax(0, 1fr); } .c1-b .c1-b-left { display: contents; } .c1-b .c1-b-cards { position: static; } .c1-b .c1-b-upcoming { order: 2; } .c1-b .c1-b-cards .c1-card-media { aspect-ratio: 21 / 9; } }
+@media (max-width: 960px) { .c1-b .c1-b-top-inner, .c1-b .c1-b-split { grid-template-columns: minmax(0, 1fr); } .c1-b .c1-b-split { grid-template-areas: 'map' 'cards' 'meet'; } .c1-b .c1-b-cards { position: static; } .c1-b .c1-b-upcoming .c1-meetings { grid-template-columns: minmax(0, 1fr); } .c1-b .c1-b-cards .c1-card-media { aspect-ratio: 21 / 9; } }
 `

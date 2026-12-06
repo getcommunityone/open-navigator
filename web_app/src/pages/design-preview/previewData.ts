@@ -295,7 +295,7 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
           live = {
             ...base,
             stat: count,
-            statLabel: `meetings ${stateScope} discussed this`,
+            statLabel: `${count === 1 ? 'meeting' : 'meetings'} ${stateScope} discussed this`,
             quote: n?.excerpt
               ? { text: cleanExcerpt(n.excerpt), place: placeOf(n), date: n.date ?? null, url: n.meeting_url || n.video_url || null, source: 'Meeting recording', videoId: n.video_id ?? null }
               : null,
@@ -322,7 +322,7 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
             d = wide
             top = wideTop
             where = stateScope
-            scopeNote = `Nothing in ${scope.city} yet, so this shows ${scope.stateLabel}`
+            scopeNote = `Counted for all of ${scope.stateLabel}`
           }
         }
         if (d && d.total_results > 0 && top) {
@@ -330,7 +330,7 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
           live = {
             ...base,
             stat: d.total_results,
-            statLabel: `decisions ${where} match “${t.search}”`,
+            statLabel: d.total_results === 1 ? `decision ${where} matches “${t.search}”` : `decisions ${where} match “${t.search}”`,
             quote: {
               text: cleanExcerpt(top.description!),
               place: parts.length >= 3 ? parts[2]! : null,

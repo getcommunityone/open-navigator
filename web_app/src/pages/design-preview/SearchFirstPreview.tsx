@@ -107,6 +107,9 @@ export default function SearchFirstPreview() {
                 <AnswerRow key={s.key} story={s} compact={i > 0} />
               ))}
             </div>
+            <Link to={`/stories${scope.query()}`} className="c1-btn c1-btn-secondary c1-a-more">
+              More stories <ArrowRight size={16} aria-hidden="true" />
+            </Link>
           </div>
 
           <aside className="c1-a-side" aria-label="Upcoming meetings and ways to take part">
@@ -184,6 +187,7 @@ const CSS = `
 .c1-a .c1-a-body { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 40px; padding-top: 40px; padding-bottom: 56px; align-items: start; }
 .c1-a .c1-a-side { display: flex; flex-direction: column; gap: 20px; position: sticky; top: 72px; }
 .c1-a .c1-answer { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 28px; padding: 28px 0; border-bottom: 1px solid var(--c1-hairline); }
+.c1-a .c1-a-more { display: none; margin-top: 16px; }
 .c1-a .c1-answer-text { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .c1-a .c1-answer-media .c1-card-media { border-radius: var(--c1-r-md); }
 .c1-a .c1-a-act { list-style: none; margin: 8px 0 0; padding: 0; }
@@ -192,5 +196,5 @@ const CSS = `
 .c1-a .c1-a-act a:hover strong { text-decoration: underline; }
 .c1-a .c1-a-act span { font-size: 14px; color: var(--c1-muted); }
 @media (max-width: 1080px) { .c1-a .c1-a-body { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-side { position: static; } }
-@media (max-width: 760px) { .c1-a .c1-answer.is-compact .c1-answer-media, .c1-a .c1-answer.is-compact figure, .c1-a .c1-answer.is-compact .c1-btn-quiet { display: none; } .c1-a .c1-answer.is-compact { padding: 18px 0; } .c1-a .c1-answer:nth-child(n+4) { display: none; } .c1-a .c1-answer.is-compact h3 { font-size: 20px !important; } .c1-a .c1-answer { grid-template-columns: minmax(0, 1fr); gap: 14px; } .c1-a .c1-answer-media { order: -1; } .c1-a .c1-a-hero-inner { padding-top: 44px; } }
+@media (max-width: 760px) { .c1-a .c1-answer.is-compact .c1-answer-media, .c1-a .c1-answer.is-compact figure, .c1-a .c1-answer.is-compact .c1-btn-quiet { display: none; } .c1-a .c1-answer.is-compact { padding: 18px 0; } .c1-a .c1-answer:nth-child(n+3) { display: none; } .c1-a .c1-a-more { display: inline-flex; } .c1-a section[aria-labelledby='a-act'] { display: none; } .c1-a .c1-answer.is-compact h3 { font-size: 20px !important; } .c1-a .c1-answer { grid-template-columns: minmax(0, 1fr); gap: 14px; } .c1-a .c1-answer-media { order: -1; } .c1-a .c1-a-hero-inner { padding-top: 44px; } }
 `

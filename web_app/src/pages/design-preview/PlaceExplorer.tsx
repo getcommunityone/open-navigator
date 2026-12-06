@@ -46,6 +46,11 @@ function yearRanges(ys: string[]): string {
 
 const CODE_TO_FIPS = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
 const STEPS = ['--c1-map-1', '--c1-map-2', '--c1-map-3', '--c1-map-4', '--c1-map-5']
+/** A viewBox hugging the drawn shapes (plus a margin), so a wide or short area leaves no empty band in the card. */
+const boxOf = (b: [[number, number], [number, number]]) => {
+  const m = 12
+  return `${(b[0][0] - m).toFixed(1)} ${(b[0][1] - m).toFixed(1)} ${(b[1][0] - b[0][0] + 2 * m).toFixed(1)} ${(b[1][1] - b[0][1] + 2 * m).toFixed(1)}`
+}
 const W = 640
 const H = 420
 
@@ -248,7 +253,8 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
   const geo = useMemo(() => {
     if (level === 'state' && countyFeatures.length) {
       const proj = geoAlbersUsa().fitExtent([[8, 8], [W - 8, H - 8]], { type: 'FeatureCollection', features: countyFeatures })
-      return { path: geoPath(proj), shapes: countyFeatures.map((f) => ({ id: String(f.id).padStart(5, '0'), f })) }
+      const path = geoPath(proj)
+      return { path, shapes: countyFeatures.map((f) => ({ id: String(f.id).padStart(5, '0'), f })), box: boxOf(path.bounds({ type: 'FeatureCollection', features: countyFeatures })) }
     }
     if (level === 'county' && countyFeature) {
       const ids = new Set(placeAreas.map((p) => p.id))
@@ -256,7 +262,8 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       // Zoom to the towns rather than the whole county, so small places stay big enough to tap.
       const target = shapes.length ? { type: 'FeatureCollection', features: shapes.map((x) => x.f) } : countyFeature
       const proj = geoAlbersUsa().fitExtent([[24, 24], [W - 24, H - 24]], target)
-      return { path: geoPath(proj), shapes, outline: countyFeature }
+      const path = geoPath(proj)
+      return { path, shapes, outline: countyFeature, box: boxOf(path.bounds(target)) }
     }
     return null
   }, [level, countyFeatures, countyFeature, placeAreas, placeGeo.data])
@@ -314,9 +321,6 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
             ))}
           </select>
         </label>
-        {level === 'county' && placeYear !== year && (
-          <span className="c1-scope-note c1-px-yearbadge">Cities and towns show {placeYear}, the latest year with city figures</span>
-        )}
       </div>
 
       <nav className="c1-px-crumbs" aria-label="Drill-down level">
@@ -401,7 +405,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
           ) : loadingMap ? (
             <div className="c1-skel" style={{ aspectRatio: `${W} / ${H}` }} />
           ) : geo ? (
-            <svg viewBox={`0 0 ${W} ${H}`} className="c1-px-svg" aria-hidden="true">
+            <svg viewBox={geo.box} className="c1-px-svg" aria-hidden="true">
               {'outline' in geo && geo.outline && <path d={geo.path(geo.outline) ?? ''} fill="var(--c1-sunken)" stroke="var(--c1-hairline-strong)" strokeWidth={1.5} />}
               {[...geo.shapes].sort((a, b) => Number(a.id === countyGeoid || a.id === cityGeoid) - Number(b.id === countyGeoid || b.id === cityGeoid)).map(({ id, f }) => {
                 const a = byId.get(id)
@@ -411,8 +415,8 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                     key={id}
                     d={geo.path(f) ?? ''}
                     fill={scale.fill(a?.value ?? null)}
-                    stroke={on ? 'var(--c1-civic)' : '#ffffff'}
-                    strokeWidth={on ? 1.8 : 0.6}
+                    stroke={on ? 'var(--c1-ink)' : '#ffffff'}
+                    strokeWidth={on ? 2.2 : 0.6}
                     style={{ cursor: a ? 'pointer' : 'default' }}
                     onMouseEnter={() => setHover(id)}
                     onMouseLeave={() => setHover(null)}
@@ -448,10 +452,10 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
         <div className="c1-px-side">
           <section className="c1-px-detail" aria-live="polite" aria-label="Region details">
             <p className="c1-kicker">{focus ? focus.kind : 'nation'} · {focusYear}</p>
-            <p className="c1-h2" style={{ fontSize: 24 }}>{focus?.name ?? 'United States'}</p>
+            <p className="c1-h2" style={{ fontSize: 24 }}>{focus?.name ?? (nationValue == null ? 'All states and DC' : 'United States')}</p>
             {!focus && nationValue == null ? (
               <div className="c1-stat">
-                <span className="c1-stat-label">{label}: the middle of the 50 states and DC</span>
+                <span className="c1-stat-label">{label}, middle of all states (no national figure for {year})</span>
                 <span className="c1-stat-figure">{fmt(middleState)}</span>
               </div>
             ) : (
@@ -464,7 +468,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
             {yearNote && <p className="c1-caption" style={{ margin: 0 }}>{yearNote}</p>}
             {!focus && scale.min != null && scale.max != null && (
               <p className="c1-caption" style={{ margin: 0 }}>
-                States range from {fmt(scale.min)} to {fmt(scale.max)} in {year}.
+                States range from {fmtC(scale.min)} to {fmtC(scale.max)} in {year}.
               </p>
             )}
             <dl className="c1-px-facts">
@@ -536,7 +540,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                     <button type="button" onClick={() => pick(a)} aria-current={a.id === countyGeoid || a.id === cityGeoid || a.id === scope.state ? 'true' : undefined}>
                       <span className="c1-px-bar" style={{ width: `${scale.max ? Math.max(4, ((a.value ?? 0) / scale.max) * 100) : 0}%` }} aria-hidden="true" />
                       <span className="c1-px-name">{a.name}</span>
-                      <span className="c1-px-val">{a.id === countyGeoid || a.id === cityGeoid || a.id === scope.state ? fmt(a.value) : fmtC(a.value)}</span>
+                      <span className="c1-px-val">{fmtC(a.value)}</span>
                     </button>
                   </li>
                 ))}

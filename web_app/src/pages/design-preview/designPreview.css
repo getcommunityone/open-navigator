@@ -193,7 +193,7 @@
 
 /* Tile map */
 .c1 .c1-tilemap { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 4px; width: 100%; }
-.c1 .c1-tile { aspect-ratio: 1 / 1; border: 0; border-radius: 6px; font: inherit; font-family: var(--c1-mono); font-size: clamp(9px, 1vw, 13px); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; cursor: pointer; padding: 0; color: var(--c1-ink); }
+.c1 .c1-tile { aspect-ratio: 1 / 1; border: 0; border-radius: 6px; font: inherit; font-family: var(--c1-mono); font-size: clamp(11px, 1.1vw, 14px); font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; cursor: pointer; padding: 0; color: var(--c1-ink); }
 .c1 .c1-tile small { font-family: var(--c1-sans); font-size: .8em; font-weight: 600; opacity: .9; }
 .c1 .c1-tile.is-dark { color: #fff; }
 .c1 .c1-tile:hover { outline: 2px solid var(--c1-ink); outline-offset: 1px; }
@@ -291,3 +291,4 @@
 @media (max-width: 899px) { .c1 .c1-pills { flex-wrap: wrap; row-gap: 4px; } .c1 .c1-pills-label { flex-basis: 100%; } .c1 .c1-pills ul { -webkit-mask-image: linear-gradient(to right, #000 78%, transparent); mask-image: linear-gradient(to right, #000 78%, transparent); padding-right: 40px; } }
 .c1 .c1-px-stage > .c1-legend { margin-top: 12px; }
 @media (min-width: 1001px) { .c1 .c1-px-rank ol { columns: 2; column-gap: 24px; } .c1 .c1-px-rank li { break-inside: avoid; } }
+.c1 .c1-px-svg { max-height: 520px; }

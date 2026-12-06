@@ -101,7 +101,8 @@ export function AddressSearch({
   cta?: string
 }) {
   const id = useId()
-  const [text, setText] = useState('')
+  // Show the place in effect, so people can see and edit it.
+  const [text, setText] = useState(scope.city && scope.state ? `${scope.city}, ${scope.state}` : scope.stateLabel ?? '')
   const [busy, setBusy] = useState(false)
   const [miss, setMiss] = useState<string | null>(null)
   const submit = async (e: React.FormEvent) => {
@@ -523,7 +524,7 @@ export function StateTileMap({
         </label>
         {top.length > 0 && (
           <>
-            <p className="c1-pills-label" style={{ margin: '12px 0 4px' }}>Most meetings</p>
+            <p className="c1-pills-label" style={{ margin: '12px 0 4px' }}>States with the most meetings, nationwide</p>
             <ol className="c1-statepick-list">
               {top.map((r) => (
                 <li key={r.state_code}>
@@ -594,7 +595,7 @@ export function PreviewFooter({ asOf }: { asOf?: string | null }) {
         </span>
         <span>
           Every figure links to the meeting or record it came from.{asOf ? ` Upcoming meetings checked ${fmtDate(asOf)}.` : ''}{' '}
-          <Link to="/about">How we work</Link>
+          <Link to="/about" className="c1-nowrap">How we work</Link>
         </span>
       </div>
     </footer>
