@@ -731,7 +731,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       // never shows the route's "Loading Data story…" fallback (a slow network waits at most 1.5 s, then navigates anyway).
       // The promise holds the map at its zoomed frame until the route has swapped (drillThen restores it after).
       Promise.race([loaded, new Promise((r) => window.setTimeout(r, 1500))]).then(() => {
-        startTransition(() => navigate(href(code), { state: DRILL_FROM_NATIONAL }))
+        startTransition(() => {
+          void navigate(href(code), { state: DRILL_FROM_NATIONAL })
+        })
         return new Promise((r) => window.setTimeout(r, 600))
       }),
     )
