@@ -14,6 +14,7 @@ import {
   areaReading,
   placeReading,
   readingColor,
+  readingSquareCounts,
   NOT_CHECKED,
   shownFill,
   readingThin,
@@ -32,6 +33,7 @@ import {
 } from '../home/readingKey'
 import type { PublishReason, TopicAreaReading, TopicCompare, TopicDivergence, TopicNeutral, TopicSide } from '../../api/topics'
 import NotCheckedPattern from '../home/NotCheckedPattern'
+import { restrictsTopic } from '../../utils/propositionColor'
 import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stanceLine, stanceMapKey } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
@@ -162,6 +164,8 @@ interface Props {
     divergence?: TopicDivergence | null
     /** The question the map is coloured by (#2080): the key names it. */
     question?: string | null
+    /** The proposition's slug (#2134): a restrict proposition draws for = red, against = teal. */
+    proposition?: string | null
   } | null
   /** The Compare menu (#2038), in the frame's top-right control slot. */
   compareControl?: ReactNode
@@ -332,6 +336,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       grid.dots.forEach((d, i) => {
         out[i] = placed.fills.get(d.id) ?? null
       })
+      // #2134: a publishable county with enough meetings splits its squares by share, banded left to right.
+      for (const [id, is] of idx) {
+        const counts = readingSquareCounts(placed.readings.get(id), positionReading.neutral ?? 'exclude')
+        if (!counts) continue
+        dotSides(is.map((i) => grid.dots[i]!), counts).forEach((side, k) => {
+          out[is[k]!] = side
+        })
+      }
       return out
     }
     for (const [id, st] of new Map([...placed.stances, ...placed.captions])) {
@@ -406,6 +418,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
   const max = Math.max(0, ...counts.values())
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
+  // #2134: a question whose action is itself a restriction draws for = red, against = teal.
+  const restrict = restrictsTopic(positionReading?.proposition)
   const colorFor = (i: number, n: number | undefined): string => {
     const side = sides[i]
     const id = grid.dots[i]!.id
@@ -414,7 +428,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // of the side they show; a county where only officials' position is known is grey (the table gives it).
     if (side && positionReading && readings.get(id)?.publishReason === 'not_validated') return NOT_CHECKED.fill
     // #2070: a county's side from 2-4 meetings with a position is drawn light.
-    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true)
+    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true, restrict)
+    if (side && positionReading && (side === 'for' || side === 'against')) return readingColor(side, false, restrict)
     if (side) return BOX_COLORS[side]
     if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
@@ -639,7 +654,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
-  const caption = [questionCaption(positionReading?.question), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
+  const caption = [questionCaption(positionReading?.question, restrict), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
@@ -652,7 +667,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question }),
+        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question, restrict }),
         ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
@@ -771,7 +786,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
-              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)))) : 'transparent') : 'transparent',
+              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)), restrict)) : 'transparent') : 'transparent',
               stroke,
               strokeWidth: grid.step * (mine ? 0.34 : 0.18),
               'data-scope-city': mine ? '' : undefined,

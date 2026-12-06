@@ -191,8 +191,9 @@ export const TOPIC_POSITIONS: Record<string, TopicPositions> = {
     unread: UNREAD,
     againstVerb: 'were against the shelter or services',
     forVerb: 'wanted shelters and services',
-    againstTitle: 'mostly opposes {T}',
-    forTitle: 'mostly wants {T}',
+    // #2134: the title names the action ("America\u2019s meetings mostly backed adding shelter and services."), not the topic.
+    againstTitle: '\u2019s meetings mostly opposed adding shelter and services',
+    forTitle: '\u2019s meetings mostly backed adding shelter and services',
     forMeans: 'For = opening or funding a shelter, services or housing for homeless people; against = objecting to a site or service, or wanting camps cleared instead',
   },
   // speaker_stance (#1391): two named sides. "for" = limiting local help to immigration enforcement (sanctuary); against = working with ICE.

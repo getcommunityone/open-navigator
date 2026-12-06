@@ -145,6 +145,7 @@ export function useTopicReading({
         divergence: compare === 'divergence' && officialsValidated ? choice.neutral : null,
         neutral: choice.neutral,
         question: propositionLabel,
+        proposition: stanceQ.data?.proposition ?? null,
       }
     : null
   // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).

@@ -18,6 +18,7 @@ import {
 } from '../../api/topics'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { BOX_COLORS, MEETING_GREYS, tint } from './storyColors'
+import { splitBoxes, type StanceCounts } from '../../utils/boxSplit'
 
 /** What fills an area: teal (for), muted red (against) or plum (talked about it, no clear public position). */
 export type ReadingFill = 'for' | 'against' | 'neutral'
@@ -139,8 +140,36 @@ export function readingThin(a: AreaReading | null | undefined): boolean {
 }
 
 /** The colour of a fill (the shared `BOX_COLORS`), light where the side rests on few meetings. */
-export const readingColor = (f: ReadingFill, thin = false): string =>
-  thin && f !== 'neutral' ? tint(BOX_COLORS[f], LEAN_TINT) : BOX_COLORS[f]
+export const readingColor = (f: ReadingFill, thin = false, restrict = false): string => {
+  // #2134: for a restrict proposition (utils/propositionColor) "for" is drawn red and "against" teal.
+  const side: ReadingFill = restrict && f !== 'neutral' ? (f === 'for' ? 'against' : 'for') : f
+  return thin && f !== 'neutral' ? tint(BOX_COLORS[side], LEAN_TINT) : BOX_COLORS[side]
+}
+
+/**
+ * How an area's squares divide by share (#2134, owner 2026-12-06: a state is not 100% one colour). Only a publishable area with
+ * at least POSITION_FLOOR meetings that took a position splits: for / against (and split, only when neutral is counted) by
+ * share, largest remainder, each side with a meeting getting a square when there are enough. Null for every other area: a thin
+ * one (2 to 4 meetings) stays one light colour, a non-publishable or unread one stays as `readingFill` has it, and an area
+ * with no clear side while neutral is excluded stays grey.
+ */
+export function readingSquareSplit(a: AreaReading | null | undefined, neutral: TopicNeutral, total: number): Record<ReadingFill, number> | null {
+  if (!a || a.read <= 0 || !a.publishable || total <= 0) return null
+  if (a.for + a.against + a.split < POSITION_FLOOR) return null
+  const include = neutral === 'include'
+  const f = readingFill(a)
+  if (f == null || (!include && f === 'neutral')) return null
+  const counts: StanceCounts = { speakers_for: a.for, speakers_against: a.against, speakers_question: 0, speakers_neutral: include ? a.split : 0 }
+  if (counts.speakers_for + counts.speakers_against + counts.speakers_neutral <= 0) return null
+  const s = splitBoxes(counts, total)
+  return { for: s.for, against: s.against, neutral: s.neutral }
+}
+
+/** The counts an area's squares are banded by, or null where it is drawn in one colour (see `readingSquareSplit`). */
+export function readingSquareCounts(a: AreaReading | null | undefined, neutral: TopicNeutral): StanceCounts | null {
+  if (!readingSquareSplit(a, neutral, 1)) return null
+  return { speakers_for: a!.for, speakers_against: a!.against, speakers_question: 0, speakers_neutral: neutral === 'include' ? a!.split : 0 }
+}
 
 /** The one set of words every map's key uses (owner, #2016). */
 export const READING_WORDS = {
@@ -179,19 +208,20 @@ export function questionWords(question?: string | null): { against: string; for:
 }
 
 /** The map's subtitle line for one question (#2080): what teal and red mean, on every map. */
-export function questionCaption(question?: string | null): string | null {
+export function questionCaption(question?: string | null, restrict = false): string | null {
   const q = question?.trim()
-  return q ? `Teal = for, red = against: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
+  return q ? `${restrict ? 'Red = for, teal = against' : 'Teal = for, red = against'}: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
 }
 
-export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null } = {}): LegendItem[] {
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
   const words = questionWords(opts.question)
+  const rs = opts.restrict === true
   return [
-    { key: 'against', label: words.against, color: BOX_COLORS.against },
-    { key: 'for', label: words.for, color: BOX_COLORS.for },
+    { key: 'against', label: words.against, color: readingColor('against', false, rs) },
+    { key: 'for', label: words.for, color: readingColor('for', false, rs) },
     // The light tint (#2070) is a one-sided signal, not neutral: it stays in the key whatever "Exclude neutral" says.
-    { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true) },
-    { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true) },
+    { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true, rs) },
+    { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true, rs) },
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),

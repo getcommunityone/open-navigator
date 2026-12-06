@@ -416,3 +416,16 @@ describe('a split title names the chosen question (#2133)', () => {
     expect(c.basis).toContain('(41 for, 40 against and both sides spoke at 12)')
   })
 })
+
+describe('a homelessness stance title names the action, not the topic (#2134)', () => {
+  const words = topicPositions('homelessness-and-shelters')
+  const render = (p: ReturnType<typeof pickCaption>) => p.template.map((x) => (typeof x === 'string' ? x : x.blank === 'place' ? 'America' : '[topic]')).join('')
+  it('"for" reads "America’s meetings mostly backed adding shelter and services."', () => {
+    const f = facts({ for: 60, against: 10, split: 5, silent: 100 }, nat, { topic: 'homelessness-and-shelters', reading: 'v4', side: 'public' })
+    expect(render(pickCaption('homelessness-and-shelters', f, nat, words))).toBe('America’s meetings mostly backed adding shelter and services.')
+  })
+  it('keeps a correct title like "mostly opposes data centers"', () => {
+    const f = facts({ for: 10, against: 20, split: 5, silent: 100 }, nat, { topic: 'data-centers', reading: 'v4', side: 'public' })
+    expect(render(pickCaption('data-centers', f, nat, topicPositions('data-centers')))).toContain('mostly opposes [topic]')
+  })
+})
