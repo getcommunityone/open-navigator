@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeNavKey } from './navActive'
+import { activeNavKey, searchFiltersTarget } from './navActive'
 
 describe('activeNavKey', () => {
   it('lights the home section in view, and nothing between sections', () => {
@@ -24,5 +24,75 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/search')).toBe('search')
     expect(activeNavKey('/search', 'how-it-works')).toBe('search')
     expect(activeNavKey('/chat', 'search')).toBeNull()
+  })
+})
+
+describe('searchFiltersTarget (#1543)', () => {
+  it('preserves live /search query and scope even when router location is still transitioning from Home', () => {
+    expect(
+      searchFiltersTarget(
+        '/',
+        '?state=AL&city=Tuscaloosa',
+        null,
+        '?state=AL&city=Tuscaloosa',
+        '/search',
+        '?q=data+centers&state=AL&city=Tuscaloosa',
+      ),
+    ).toEqual({
+      to: { pathname: '/search', search: '?q=data+centers&state=AL&city=Tuscaloosa' },
+      replace: true,
+      state: { openSearchFilters: true },
+    })
+  })
+
+  it('preserves existing router state and active Search params when already on /search', () => {
+    expect(
+      searchFiltersTarget(
+        '/search',
+        '?q=data+centers&state=AL&city=Tuscaloosa&tab=meetings',
+        { fromHome: true },
+        '?state=AL&city=Tuscaloosa',
+        '/search',
+        '?q=data+centers&state=AL&city=Tuscaloosa&tab=meetings',
+      ),
+    ).toEqual({
+      to: { pathname: '/search', search: '?q=data+centers&state=AL&city=Tuscaloosa&tab=meetings' },
+      replace: true,
+      state: { fromHome: true, openSearchFilters: true },
+    })
+  })
+
+  it('falls back to routerSearch when router is on /search under a non-browser router', () => {
+    expect(
+      searchFiltersTarget('/search', '?q=zoning&state=VA', null, '?state=VA', '/', ''),
+    ).toEqual({
+      to: { pathname: '/search', search: '?q=zoning&state=VA' },
+      replace: true,
+      state: { openSearchFilters: true },
+    })
+  })
+
+  it('carries only the place when opening filters from Home or a story', () => {
+    expect(
+      searchFiltersTarget('/', '?state=AL&city=Tuscaloosa', null, '?state=AL&city=Tuscaloosa', '/', '?state=AL&city=Tuscaloosa'),
+    ).toEqual({
+      to: { pathname: '/search', search: '?state=AL&city=Tuscaloosa' },
+      replace: false,
+      state: { fromHome: true, openSearchFilters: true },
+    })
+    expect(
+      searchFiltersTarget(
+        '/stories/data-centers',
+        '?state=AL&city=Tuscaloosa',
+        null,
+        '?state=AL&city=Tuscaloosa',
+        '/stories/data-centers',
+        '?state=AL&city=Tuscaloosa',
+      ),
+    ).toEqual({
+      to: { pathname: '/search', search: '?state=AL&city=Tuscaloosa' },
+      replace: false,
+      state: { fromHome: false, openSearchFilters: true },
+    })
   })
 })

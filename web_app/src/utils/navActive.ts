@@ -21,3 +21,47 @@ export function activeNavKey(pathname: string, homeSection = ''): NavKey | null 
   if (path === '/search') return 'search'
   return null
 }
+
+export interface SearchFiltersNavigation {
+  to: { pathname: '/search'; search: string }
+  replace: boolean
+  state: Record<string, unknown>
+}
+
+/**
+ * Target for the header's "Open search filters" control (#1543).
+ *
+ * React Router v7 wraps navigations in `startTransition`, so after submitting search from Home
+ * `window.location` is already `/search?q=...` while the header's `useLocation()` can still hold
+ * the previous route for a frame. Reading the live browser path/search keeps `q` and every active
+ * Search filter instead of overwriting them with the carried place-only query.
+ */
+export function searchFiltersTarget(
+  routerPathname: string,
+  routerSearch: string,
+  routerState: unknown,
+  carried: string,
+  livePathname = routerPathname,
+  liveSearch = routerSearch,
+): SearchFiltersNavigation {
+  const routerPath = routerPathname.replace(/\/+$/, '') || '/'
+  const livePath = livePathname.replace(/\/+$/, '') || '/'
+  const onLiveSearch = livePath === '/search'
+  const onSearch = onLiveSearch || routerPath === '/search'
+  const baseState =
+    routerState && typeof routerState === 'object' && !Array.isArray(routerState)
+      ? (routerState as Record<string, unknown>)
+      : {}
+  if (onSearch) {
+    return {
+      to: { pathname: '/search', search: onLiveSearch ? liveSearch : routerSearch },
+      replace: true,
+      state: { ...baseState, openSearchFilters: true },
+    }
+  }
+  return {
+    to: { pathname: '/search', search: carried },
+    replace: false,
+    state: { fromHome: routerPath === '/', openSearchFilters: true },
+  }
+}

@@ -14,7 +14,7 @@ import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, type NavKey } from '../utils/navActive'
+import { activeNavKey, searchFiltersTarget, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
@@ -495,6 +495,18 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             to={{ pathname: '/search', search: onSearchPage ? location.search : carried }}
             replace={onSearchPage}
             state={onSearchPage ? { ...location.state, openSearchFilters: true } : { fromHome: location.pathname === '/', openSearchFilters: true }}
+            onClick={onNavClick(() => {
+              setShowLoginMenu(false)
+              const target = searchFiltersTarget(
+                location.pathname,
+                location.search,
+                location.state,
+                carried,
+                window.location.pathname,
+                window.location.search,
+              )
+              navigate(target.to, { replace: target.replace, state: target.state })
+            })}
             className="sh-search-control sh-search-filters"
             aria-label="Open search filters"
             aria-haspopup="dialog"
