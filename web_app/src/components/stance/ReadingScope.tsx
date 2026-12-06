@@ -10,8 +10,8 @@ interface Props {
 export default function ReadingScope({ status }: Props) {
   if (!status) return null
   return (
-    <p className="stance-note topic-reading-scope" data-testid="reading-scope" role="status">
+    <div className="topic-reading-scope text-xs text-stone-600" data-testid="reading-scope" role="status">
       {status}
-    </p>
+    </div>
   )
 }

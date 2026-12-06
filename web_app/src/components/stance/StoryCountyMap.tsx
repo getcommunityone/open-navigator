@@ -681,9 +681,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
           chrome || compareControl ? (
-            <span className="stance-map-controls">
+            <>
+              {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
               {compareControl}
-              {chrome && (<>
+              {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
                 United States
               </button>
@@ -695,8 +696,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                   </option>
                 ))}
               </select>
-              </>)}
-            </span>
+              </span>)}
+            </>
           ) : undefined
         }
       >
@@ -713,7 +714,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           aria-label={`Dot map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
           {...keyNav.svgProps}
         >
-          <NotCheckedPattern />
+          <NotCheckedPattern period={Math.max(0.6, grid.step * 0.55)} />
           {grid.dots.slice(0, drawn).map((d, i) => {
             const n = counts.get(d.id)
             const mine = !cityCounties || cityCounties.has(d.id)
