@@ -378,6 +378,72 @@ def test_public_portals_read_the_vendor_list():
     assert meeting.meeting_date == date(2026, 3, 2)
 
 
+def test_swagit_parses_dates_from_table_rows_and_cells():
+    """#2013: classic Swagit puts dates in a sibling <td>; new.swagit.com puts them after <br>."""
+    from scrapers.platforms.public_portals import meetings_from_swagit
+
+    classic = """
+    <table>
+      <tr>
+        <td><a href="/videos/410848">Commissioners Court</a></td>
+        <td nowrap="">Nov 24, 2026</td>
+        <td>01h 19m</td>
+        <td><a href="/videos/410848">Video</a> <a href="/videos/410848/agenda">Agenda</a></td>
+      </tr>
+      <tr>
+        <td><a href="/videos/408247">Special Commissioners Court</a></td>
+        <td>11/10/2026</td>
+        <td>31m 11s</td>
+        <td><a href="/videos/408247/agenda">Agenda</a></td>
+      </tr>
+    </table>
+    """
+    rows = {m.video_clip_id: m for m in meetings_from_swagit(classic, "https://elliscountytx.swagit.com/")}
+    assert rows["410848"].meeting_date == date(2026, 11, 24)
+    assert rows["410848"].agenda_url == "https://elliscountytx.swagit.com/videos/410848/agenda"
+    assert rows["408247"].meeting_date == date(2026, 11, 10)
+    assert rows["408247"].agenda_url == "https://elliscountytx.swagit.com/videos/408247/agenda"
+
+    new_swagit = """
+    <table>
+      <tr>
+        <td><a href="/videos/96767">Commissioners Court</a><br/>Sep 22, 2014</td>
+        <td>01h 48m<br/>33 items</td>
+      </tr>
+    </table>
+    """
+    (m_new,) = meetings_from_swagit(new_swagit, "https://elliscountytx.new.swagit.com/")
+    assert m_new.video_clip_id == "96767"
+    assert m_new.meeting_date == date(2014, 9, 22)
+
+    # Multi-meeting containers must never bleed one meeting's date onto another.
+    mixed = """
+    <li>
+      <a href="/videos/1">Meeting A</a>
+      <a href="/videos/2">Meeting B</a>
+      <span>Dec 1, 2026</span>
+    </li>
+    """
+    mixed_rows = {m.video_clip_id: m for m in meetings_from_swagit(mixed, "https://example.swagit.com/")}
+    assert mixed_rows["1"].meeting_date is None and mixed_rows["2"].meeting_date is None
+
+    # ISO-8601 <time datetime="...">, <li> numeric dates, and backfilling date on a second link.
+    extra_html = """
+    <article>
+      <a href="/videos/501">Council</a>
+      <time datetime="2026-11-24T18:00:00Z">Yesterday</time>
+    </article>
+    <li><a href="/videos/502">Workshop</a> <span>11/25/2026</span></li>
+    <div><a href="/videos/503">Budget Hearing</a></div>
+    <tr><td><a href="/videos/503/agenda">Agenda</a></td><td>Nov 26, 2026</td></tr>
+    """
+    extra_rows = {m.video_clip_id: m for m in meetings_from_swagit(extra_html, "https://example.swagit.com/")}
+    assert extra_rows["501"].meeting_date == date(2026, 11, 24)
+    assert extra_rows["502"].meeting_date == date(2026, 11, 25)
+    assert extra_rows["503"].meeting_date == date(2026, 11, 26)
+    assert extra_rows["503"].agenda_url == "https://example.swagit.com/videos/503/agenda"
+
+
 def test_vimeo_archive_keeps_dated_videos_and_skips_junk():
     from scrapers.platforms.public_video import meetings_from_vimeo, vimeo_key
 

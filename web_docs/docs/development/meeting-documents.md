@@ -28,7 +28,9 @@ same key, and `event_meeting_document` left-joins the text on it.
 - an HTML agenda viewer has its visible text read (`html_text`);
 - anything else is `not_pdf`, and a failed download is `error` (retried on the next run).
 
-Nothing is invented. Swagit links carry no meeting date today, so they are not selected until the reader fills it.
+Nothing is invented. Swagit listings carry the date in the meeting's row (sibling `<td>` or after `<br>`), so
+`scrapers.platforms.public_portals.meetings_from_swagit` parses the row date and Swagit agenda links are selected
+for document text extraction (#2013).
 
 It identifies as `open-navigator`, waits `--min-interval` seconds (default 1) between requests to one host, and
 stops requesting a host for the rest of the run after an HTTP 403 or 429 from it (AGENTS.md, "Scraping"). When a
