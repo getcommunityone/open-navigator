@@ -60,6 +60,8 @@ export interface HeroPointsOptions {
    * prefixed "Nationally:" so it isn't read as the place's.
    */
   place?: HeroPlace | null
+  /** #2077: which set the "stopped" count is from, said in its own sentence when the other points read the topic's readings. */
+  stoppedSource?: string
 }
 
 function speakerTotal(s: HeroSpeakerTotals | null | undefined): number {
@@ -89,6 +91,7 @@ export function heroPoints(
   const place = opts.place ?? null
   const inPlace = place ? ` in ${place.label}` : ''
   const nat = (line: string) => (place ? `Nationally: ${line}` : line)
+  const stoppedNote = opts.stoppedSource ? ` (${opts.stoppedSource})` : ''
 
   // 1. Short, so it doesn't repeat the basis line under the title word for word (#1134).
   const pAgainst = num(place?.lean?.public_against_meetings)
@@ -117,8 +120,8 @@ export function heroPoints(
       title: 'Projects are being stopped.',
       line:
         pStopped > 0
-          ? `${plural(pStopped, 'meeting')}${inPlace} tabled, denied or paused a data center.`
-          : nat(`${plural(stopped, 'meeting')} tabled, denied or paused a data center.`),
+          ? `${plural(pStopped, 'meeting')}${inPlace} tabled, denied or paused a data center${stoppedNote}.`
+          : nat(`${plural(stopped, 'meeting')} tabled, denied or paused a data center${stoppedNote}.`),
       national: (pStopped > 0 ? false : Boolean(place)) || undefined,
     })
   }
@@ -161,10 +164,43 @@ export function storyHeroPoints(
   national: DataCenterPositionsResponse | null | undefined,
   scoped: DataCenterPositionsResponse | null | undefined,
   placeLabel: string | null,
+  read?: HeroRead | null,
 ): HeroPoint[] {
   if (!national?.available) return []
+  // #2077: with the topic's readings at hand, the public-against and officials-against counts are those readings' (the meetings
+  // the map and the headline count); `stopped_meetings` has no reading and stays the data-center decisions' own count.
+  const lean = read ? { ...national.lean_totals, ...readFields(read.national) } : national.lean_totals
+  const placeLean = scoped?.available ? scoped.scope_lean_totals : null
   const place = placeLabel
-    ? { label: placeLabel, lean: scoped?.available ? scoped.scope_lean_totals : null, speakers: scoped?.available ? scoped.totals : null }
+    ? {
+        label: placeLabel,
+        lean: read ? { ...placeLean, ...readFields(read.place) } : placeLean,
+        speakers: scoped?.available ? scoped.totals : null,
+      }
     : null
-  return heroPoints(national.lean_totals, national.totals, { speakerStates: speakerStateCount(national), place })
+  return heroPoints(lean, national.totals, {
+    speakerStates: speakerStateCount(national),
+    place,
+    ...(read ? { stoppedSource: 'counted from recorded decisions, a different set from the map’s' } : {}),
+  })
 }
+
+/** The counts of the topic's readings (caption facts, #2077) that replace the older lean counts in the points. */
+export interface HeroReadCounts {
+  public_against_meetings?: number | null
+  public_against_states?: number | null
+  disagreement_meetings?: number | null
+  disagreement_states?: number | null
+}
+export interface HeroRead {
+  national: HeroReadCounts | null
+  place: HeroReadCounts | null
+}
+
+/** A missing reading count is 0 here (the point is left out), never the older set's figure. */
+const readFields = (r: HeroReadCounts | null): HeroLeanTotals => ({
+  public_against_meetings: num(r?.public_against_meetings),
+  public_against_states: num(r?.public_against_states),
+  disagreement_meetings: num(r?.disagreement_meetings),
+  disagreement_states: num(r?.disagreement_states),
+})

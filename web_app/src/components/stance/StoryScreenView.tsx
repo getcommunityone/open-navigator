@@ -69,6 +69,11 @@ interface Props {
   topicSlug?: string
   /** Carries the compare choice onto a link to another place's story. */
   carryReading?: (n: URLSearchParams) => URLSearchParams
+  /**
+   * Overview only (#2077): the meetings the map and the headline count (the caption facts' count for this scope). The lead
+   * count in the row is this, so the headline, the row and the map title are one number; null/absent keeps the older count.
+   */
+  readMeetings?: number | null
 }
 
 /**
@@ -124,7 +129,7 @@ export default function StoryScreenView(p: Props) {
   )
 
   const pending = screen.kind === 'overview' ? (p.pending ?? null) : null
-  const stats = screen.kind === 'overview' && !pending ? storyStats(p.data, scope, p.status) : []
+  const stats = screen.kind === 'overview' && !pending ? storyStats(p.data, scope, p.status, p.readMeetings) : []
   // The Overview map (#970) needs the per-state counts; an older API without them keeps the dot chart.
   const mentions = p.data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const byState = mentions?.counts?.by_state
@@ -182,18 +187,6 @@ export default function StoryScreenView(p: Props) {
     boxSpec = jobClaimsBoxes(jobsData?.totals, place)
   }
 
-  const mapMeetings = national.data
-    ? scope.stateCode
-      ? national.data.states.find((x) => x.state_code === scope.stateCode)?.meetings
-      : national.data.states.reduce((n, x) => n + Math.max(0, x.meetings), 0)
-    : undefined
-  const mentionMeetings = mentions?.counts?.meetings
-  const countsNote =
-    mapMeetings != null && mentionMeetings != null && mapMeetings !== mentionMeetings
-      ? `The map counts the ${mapMeetings.toLocaleString('en-US')} meetings in ${scope.stateCode ? storyScopeLabel(scope) : 'the United States'} that the topic's readings cover. The headline and the counts below count ${mentionMeetings.toLocaleString('en-US')} meetings whose records mention data centers (a wider match), so the two numbers differ.`
-      : null
-  // The headline's conclusion is written from the data-center meeting and speaker readings, which the Compare menu does not change.
-  const basisNote = [countsNote, 'The headline’s conclusion reads the data-center meeting and speaker counts; the Compare menu changes the map only.'].filter(Boolean).join(' ')
   const statesMap = () => (
     <StoryStatesMap
       byState={national.data?.states}
@@ -307,12 +300,6 @@ export default function StoryScreenView(p: Props) {
                         scopeLabel={storyScopeLabel(scope)}
                       />
                     )}
-                    {/* The map's meetings and the headline's differ here (#2042): say which count is which, never one for the other. */}
-                    {!summary && reading?.v4 && basisNote && (
-                      <p className="stance-note" data-testid="map-basis-note">
-                        {basisNote}
-                      </p>
-                    )}
                     {/* The rule behind the title's verb, stated where the map is read (#1711). */}
                     {!summary && p.strongVerbNote && (
                       <p className="stance-note" data-testid="strong-verb-note">
@@ -330,7 +317,7 @@ export default function StoryScreenView(p: Props) {
                       <DumbbellChart topic="data-centers" stateCode={scope.stateCode} scopeLabel={storyScopeLabel(scope)} subject="data centers" idBase={`story-${screen.id}`} />
                     )}
                     <StatRow stats={stats} label={`What the records cover: ${storyScopeLabel(scope)}`} roll={p.active} screenId={screen.id} />
-                    <p className="stance-note">{statsScopeNote(stats, scope)}</p>
+                    <p className="stance-note">{statsScopeNote(stats, scope, p.readMeetings)}</p>
                     </>)}
                   </div>
                 ) : (

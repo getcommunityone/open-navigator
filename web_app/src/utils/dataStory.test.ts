@@ -573,3 +573,31 @@ describe('namesDataCenter (#1709)', () => {
     expect(namesDataCenter(1204, 'passage', 'Alabama', 'mention')).toBe('In Alabama, 1,204 meeting passages mention a data center.')
   })
 })
+
+describe('the Overview headline counts the map\'s meetings (#2077)', () => {
+  const overview = DATA_CENTER_STORY.find((s) => s.kind === 'overview')!
+  // Test-only counts: the map's set (caption facts) is narrower than the wider mention set in `full`.
+  const mentionMeetings = (full['meeting-mentions'] as { counts: { meetings: number } }).counts.meetings
+  const mapMeetings = mentionMeetings + 7
+
+  it('says the caption facts\' meetings, not the mention set\'s', () => {
+    const t = screenText(overview, full, ready, nat, null, { kind: 'volume', text: 'Data centers came up in the news.', meetings: mapMeetings })
+    expect(t.headline).toBe(`A data center came up in ${mapMeetings.toLocaleString('en-US')} meetings nationally.`)
+    expect(t.headline).not.toContain(mentionMeetings.toLocaleString('en-US') + ' meetings')
+  })
+
+  it('the stats row leads with the same count and the note says so', () => {
+    const stats = storyStats(full, nat, ready, mapMeetings)
+    expect(stats[0]).toMatchObject({ key: 'meetings', value: mapMeetings })
+    expect(statsScopeNote(stats, nat, mapMeetings)).toContain('first count is the meetings the map shows')
+    // The passages count names its own set, so no count from the wider set sits unlabelled under the headline.
+    const passages = stats.find((s) => s.key === 'passages')!
+    expect(passages.label).toContain(`from ${mentionMeetings.toLocaleString('en-US')} meetings whose records mention data centers`)
+  })
+
+  it('holds the place text while the facts load, and never offers the mention count when they failed', () => {
+    expect(screenText(overview, full, ready, nat, null, { kind: 'volume', text: 'x', meetings: null, loading: true }).headline).toBe('Data centers in the public record')
+    const failed = screenText(overview, full, ready, nat, null, { kind: 'volume', text: 'x', meetings: null })
+    expect(failed.headline).not.toContain(mentionMeetings.toLocaleString('en-US') + ' meetings')
+  })
+})
