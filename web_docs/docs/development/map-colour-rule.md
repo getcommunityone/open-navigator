@@ -9,9 +9,11 @@ sidebar_label: Map colour rule
 
 ## One rule: colour by what the action means for the problem
 
-On every v4 topic map (national, state, county) teal means the meetings backed the **supportive** side and red means they
-backed the **restrictive** side. The direction is decided by what the action does to the topic's problem, not by its
-verb: "adding evacuations" or "adopting camping rules" is a restriction.
+On every v4 topic map (national, state, county) teal (green) means the meetings backed the side that **protects
+residents, neighbours and vulnerable people**, and red means they backed the side that **favours developers and outside
+operators, enforcement or surveillance**. The owner's words (December 6, 2026): "green is pro homeless, green is anti
+developer". The direction is decided by what the action means for the people the topic is about, not by its verb:
+"adding evacuations" or "adopting camping rules" is red.
 
 - A proposition whose action is **support** draws "for" teal and "against" red.
 - A proposition whose action is a **restriction** draws "for" red and "against" teal. The key keeps its words
@@ -33,19 +35,19 @@ learns the proposition from the `proposition` slug the positions and places APIs
 | `homeless-encampments.p1-camping-rules` | red (restrict) | camping rules limit where people can stay, even when worded as "adopt" or "tighten" | set |
 | `homeless-encampments.p2-clear-encampment` | red (restrict) | clearing an encampment removes people from a site, even when worded as an action to take | set |
 | `homeless-encampments.p3-site` | teal (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
-| `data-centers.p1-approve-project` | teal (support) | allows the named data center project | set |
-| `data-centers.p2-siting` | teal (support) | allows a data center at the proposed place | set |
-| `data-centers.p3-mitigation` | red (restrict) | water, power or utility-rate requirements are conditions on the data center | set |
-| `license-plate-readers.p1-procure` | teal (support) | buying, renewing or expanding readers allows the technology | proposed, owner to confirm |
-| `license-plate-readers.p2-limits` | red (restrict) | retention and sharing limits restrict how reader data is used | proposed, owner to confirm |
-| `license-plate-readers.p3-remove` | red (restrict) | removing readers takes the technology away | proposed, owner to confirm |
-| `short-term-rentals.p1-permit` | teal (support) | approving a permit allows a short-term rental | proposed, owner to confirm |
-| `short-term-rentals.p2-operating-rules` | red (restrict) | tighter operating rules restrict rentals | proposed, owner to confirm |
-| `short-term-rentals.p3-moratorium-cap` | red (restrict) | a moratorium or cap restricts how many rentals there can be | proposed, owner to confirm |
-| `traffic-safety.p1-install-measure` | teal (support) | installs a crosswalk, signal, sign or calming measure that adds safety | proposed, owner to confirm |
-| `traffic-safety.p2-lower-speed-limit` | red (restrict) | a lower speed limit restricts how fast drivers may go | proposed, owner to confirm |
-| `traffic-safety.p3-safety-plan` | teal (support) | adopting a safety plan adds a safety program | proposed, owner to confirm |
-| `traffic-safety.p4-location-design` | teal (support) | approving the location or design lets a safety measure go ahead | proposed, owner to confirm |
+| `data-centers.p1-approve-project` | red (restrict) | approving the project sides with the developer | set (owner's rule, 2026-12-06) |
+| `data-centers.p2-siting` | red (restrict) | approving the proposed site sides with the developer | set (owner's rule, 2026-12-06) |
+| `data-centers.p3-mitigation` | teal (support) | water, power or utility-rate conditions protect the community from the project | set (owner's rule, 2026-12-06) |
+| `license-plate-readers.p1-procure` | red (restrict) | buying, renewing or expanding readers adds surveillance of residents | set (owner's rule, 2026-12-06) |
+| `license-plate-readers.p2-limits` | teal (support) | retention and sharing limits protect residents' data | set (owner's rule, 2026-12-06) |
+| `license-plate-readers.p3-remove` | teal (support) | removing readers ends the surveillance | set (owner's rule, 2026-12-06) |
+| `short-term-rentals.p1-permit` | red (restrict) | a permit sides with the rental operator over neighbours and long-term housing | set (owner's rule, 2026-12-06) |
+| `short-term-rentals.p2-operating-rules` | teal (support) | operating rules protect neighbours | set (owner's rule, 2026-12-06) |
+| `short-term-rentals.p3-moratorium-cap` | teal (support) | a moratorium or cap protects neighbourhoods and long-term housing | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p1-install-measure` | teal (support) | a crosswalk, signal, sign or calming measure protects people on the street | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p2-lower-speed-limit` | teal (support) | a lower speed limit protects pedestrians, cyclists and neighbours | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p3-safety-plan` | teal (support) | a safety plan protects people on the street | set (owner's rule, 2026-12-06) |
+| `traffic-safety.p4-location-design` | teal (support) | approving the location or design lets a safety measure go ahead | set (owner's rule, 2026-12-06) |
 
 Homelessness and shelters: helping people experiencing homelessness (services, capacity, shelter sites) is support;
 enforcement and removal (camping rules, clearing encampments, sweeps) is restrict, even when phrased as adding.
