@@ -43,7 +43,13 @@ import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 import { lensRuleLine } from '../utils/lensRule'
-import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
+import {
+  NON_ORG_SEARCH_CATEGORY_TYPES,
+  SEARCH_CATEGORIES,
+  categoryCountDisplay,
+  countForCategory,
+  type SearchCategory,
+} from '../lib/searchCategories'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
 const TEAL = '#0f766e'
@@ -871,23 +877,24 @@ export default function HomeV9() {
     staleTime: 60 * 1000,
     placeholderData: (prev) => prev,
   })
-  const orgFacetSettled = !orgFacetFetching
   const { data: catCountsData, isFetching: catCountsFetching } = useQuery<Record<string, number>>({
     queryKey: ['home-v9-cat-counts', debouncedQuery, national, stateCode, city],
     queryFn: async () => {
+      // Organizations (and its sub-types) come from orgFacetData above, so skip
+      // 'organizations' here to avoid scanning the 4.2M-row org table twice (#2124).
       const params: Record<string, string> = {
-        types: SEARCH_CATEGORY_TYPES.join(','),
+        types: NON_ORG_SEARCH_CATEGORY_TYPES.join(','),
         limit: '1',
       }
       if (debouncedQuery.length >= 2) params.q = debouncedQuery
       if (!national && stateCode) params.state = stateCode
       if (!national && city) params.city = city
       const res = await api.get('/search/', { params }).then((r) => r.data).catch(() => null)
-      return (res?.type_totals ?? {}) as Record<string, number>
+      const totals = { ...(res?.type_totals ?? {}) } as Record<string, number>
+      delete totals.organizations // owned by orgFacetData; never fall back to unrequested 0
+      return totals
     },
-    // Starts once the cheap org facet call below has settled, so the two don't
-    // contend for the DB at the same moment (the all-types call is the heavy one).
-    enabled: catOpen && orgFacetSettled,
+    enabled: catOpen,
     staleTime: 60 * 1000,
     placeholderData: (prev) => prev, // keep last counts while the next query loads
   })
@@ -1151,12 +1158,8 @@ export default function HomeV9() {
                 {SEARCH_CATEGORIES.map((c) => {
                   const selected = c.id === cat.id
                   const n = countForCat(c)
-                  // While the (lazy, ~2s) count query is in flight and we don't yet
-                  // have a number for this row, show a skeleton instead of a blank
-                  // so the counts read as "loading", not "missing". 'All' never
-                  // shows a count, so it never shows a skeleton.
-                  const showCountSkeleton =
-                    c.id !== 'all' && n == null && (c.types === 'organizations' ? orgFacetFetching : catCountsFetching || !orgFacetSettled)
+                  const isCountFetching = c.types === 'organizations' ? orgFacetFetching : catCountsFetching
+                  const countState = categoryCountDisplay(c, n, isCountFetching)
                   return (
                     <button
                       key={c.id}
@@ -1164,7 +1167,17 @@ export default function HomeV9() {
                       role="option"
                       aria-selected={selected}
                       // Sub-type rows are only indented visually; name the parent for screen readers.
-                      aria-label={c.child ? `Organizations: ${c.label}${n != null ? `, ${n.toLocaleString('en-US')}` : ''}` : undefined}
+                      aria-label={
+                        c.child
+                          ? `Organizations: ${c.label}${
+                              countState === 'count' && n != null
+                                ? `, ${n.toLocaleString('en-US')}`
+                                : countState === 'unavailable'
+                                  ? ', count unavailable'
+                                  : ''
+                            }`
+                          : undefined
+                      }
                       onClick={() => {
                         setCat(c)
                         setCatOpen(false)
@@ -1194,19 +1207,28 @@ export default function HomeV9() {
                     >
                       <span>{c.label}</span>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                        {n != null ? (
+                        {countState === 'count' && n != null ? (
                           <span
                             className="font-mono-x"
                             style={{ fontSize: 11.5, fontWeight: 600, color: selected ? TEAL_DARK : '#78716c', fontVariantNumeric: 'tabular-nums' }}
                           >
                             {n.toLocaleString('en-US')}
                           </span>
-                        ) : showCountSkeleton ? (
+                        ) : countState === 'loading' ? (
                           <span
                             aria-hidden
                             className="animate-pulse"
                             style={{ width: 22, height: 9, borderRadius: 4, background: '#e7e5e4' }}
                           />
+                        ) : countState === 'unavailable' ? (
+                          <span
+                            className="font-mono-x"
+                            aria-label="Count unavailable"
+                            title="Count unavailable"
+                            style={{ fontSize: 11.5, fontWeight: 500, color: '#a8a29e' }}
+                          >
+                            —
+                          </span>
                         ) : null}
                         {selected && <span style={{ color: TEAL }} aria-hidden>✓</span>}
                       </span>

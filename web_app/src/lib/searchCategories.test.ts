@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
+  NON_ORG_SEARCH_CATEGORY_TYPES,
   SEARCH_CATEGORIES,
   SEARCH_CATEGORY_TYPES,
+  categoryCountDisplay,
   categoryFromParams,
   countForCategory,
   orgTypesLabel,
@@ -47,5 +49,20 @@ describe('search categories (#1221)', () => {
     expect(countForCategory(by('org:political'), tt, ot)).toBeUndefined()
     expect(countForCategory(by('all'), tt, ot)).toBeUndefined()
     expect(countForCategory(by('org:church'), tt, undefined)).toBeUndefined()
+  })
+
+  it('omits organizations from the non-org counts list and distinguishes loading vs unavailable (#2124)', () => {
+    expect(NON_ORG_SEARCH_CATEGORY_TYPES).not.toContain('organizations')
+    expect(NON_ORG_SEARCH_CATEGORY_TYPES).toContain('meetings')
+    expect(NON_ORG_SEARCH_CATEGORY_TYPES).toContain('documents')
+
+    const by = (id: string) => SEARCH_CATEGORIES.find((c) => c.id === id)!
+    expect(categoryCountDisplay(by('all'), undefined, true)).toBe('none')
+    expect(categoryCountDisplay(by('all'), undefined, false)).toBe('none')
+    expect(categoryCountDisplay(by('meetings'), 42, false)).toBe('count')
+    expect(categoryCountDisplay(by('meetings'), 0, false)).toBe('count')
+    expect(categoryCountDisplay(by('meetings'), undefined, true)).toBe('loading')
+    expect(categoryCountDisplay(by('meetings'), undefined, false)).toBe('unavailable')
+    expect(categoryCountDisplay(by('org:church'), undefined, false)).toBe('unavailable')
   })
 })

@@ -5,6 +5,7 @@ Uses indexed search tables for fast queries (10-100x faster than parquet)
 from typing import Any, Dict, Optional, List
 from urllib.parse import quote
 from loguru import logger
+import asyncio
 import asyncpg
 import json
 import os
@@ -153,6 +154,7 @@ MEETING_CANDIDATE_POOL = 400
 
 # Connection pools (created on first request)
 _db_pool = None  # Production database pool (Neon)
+_db_pool_lock: asyncio.Lock | None = None
 
 
 def _parse_speaker_slugs(value: Any) -> List[str]:
@@ -346,19 +348,24 @@ class SearchResult:
 
 
 async def get_db_pool():
-    """Get or create database connection pool"""
-    global _db_pool
-    if _db_pool is None:
-        if not DATABASE_URL:
-            raise ValueError("DATABASE_URL not configured")
-        
-        db_type = "Development (Local PostgreSQL)" if NEON_DATABASE_URL_DEV else "Production (Neon)"
-        logger.info(f"🗄️  Creating connection pool to {db_type}")
-        
-        _db_pool = await asyncpg.create_pool(
-            DATABASE_URL, min_size=2, max_size=20,
-            server_settings={"search_path": DATA_SEARCH_PATH},
-        )
+    """Get or create database connection pool (locked so concurrent callers share one pool)."""
+    global _db_pool, _db_pool_lock
+    if _db_pool is not None:
+        return _db_pool
+    if _db_pool_lock is None:
+        _db_pool_lock = asyncio.Lock()
+    async with _db_pool_lock:
+        if _db_pool is None:
+            if not DATABASE_URL:
+                raise ValueError("DATABASE_URL not configured")
+
+            db_type = "Development (Local PostgreSQL)" if NEON_DATABASE_URL_DEV else "Production (Neon)"
+            logger.info(f"🗄️  Creating connection pool to {db_type}")
+
+            _db_pool = await asyncpg.create_pool(
+                DATABASE_URL, min_size=2, max_size=20,
+                server_settings={"search_path": DATA_SEARCH_PATH},
+            )
     return _db_pool
 
 
@@ -2220,13 +2227,21 @@ async def search_documents_pg(
             """
         else:
             # No text query → just the most recent transcripts (optionally scoped
-            # to a place). event_date is btree-indexed, so this is already cheap.
+            # to a place). Sort and LIMIT BEFORE reading `content` so Postgres
+            # only detoasts the returned page instead of every matching row
+            # (~6.8k rows in a state -> >12s timeout without the 2-step CTE; #2124).
             sql = f"""
-                SELECT {select_cols}, {snippet_sql} AS snippet
-                FROM event_documents
-                WHERE {where_sql}
-                ORDER BY {order_by}, event_document_id DESC
-                LIMIT ${param_idx} OFFSET ${param_idx + 1}
+                WITH top_docs AS (
+                    SELECT {select_cols}
+                    FROM event_documents
+                    WHERE {where_sql}
+                    ORDER BY {order_by}, event_document_id DESC
+                    LIMIT ${param_idx} OFFSET ${param_idx + 1}
+                )
+                SELECT t.*, LEFT(d.content, 200) AS snippet
+                FROM top_docs t
+                JOIN event_documents d USING (event_document_id)
+                ORDER BY t.{order_by}, t.event_document_id DESC
             """
         # Bound the snippet/detoast work regardless of the caller's over-fetch.
         params.append(capped_limit)
@@ -3489,24 +3504,51 @@ async def search_grants_pg(
 
         where_sql = " AND ".join(where_clauses) if where_clauses else "TRUE"
 
-        sql = f"""
-            SELECT
-                grant_id,
-                grantor_name,
-                grantor_state_code,
-                grantor_city_norm,
-                grantee_name,
-                grantee_city,
-                grantee_state_code,
-                amount,
-                purpose,
-                tax_year,
-                source_url
-            FROM "grant"
-            WHERE {where_sql}
-            ORDER BY amount DESC NULLS LAST
-            LIMIT ${param_idx} OFFSET ${param_idx + 1}
-        """
+        # When scoped to a state/city without a text query, fence the location
+        # filter so Postgres uses the grantor_state_code index instead of
+        # scanning the global 6.7M-row amount DESC index (~8s -> ~2s; #2124).
+        if not has_query and not jurisdiction_id and (state or city):
+            sql = f"""
+                WITH scoped AS MATERIALIZED (
+                    SELECT
+                        grant_id,
+                        grantor_name,
+                        grantor_state_code,
+                        grantor_city_norm,
+                        grantee_name,
+                        grantee_city,
+                        grantee_state_code,
+                        amount,
+                        purpose,
+                        tax_year,
+                        source_url
+                    FROM "grant"
+                    WHERE {where_sql}
+                )
+                SELECT *
+                FROM scoped
+                ORDER BY amount DESC NULLS LAST
+                LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            """
+        else:
+            sql = f"""
+                SELECT
+                    grant_id,
+                    grantor_name,
+                    grantor_state_code,
+                    grantor_city_norm,
+                    grantee_name,
+                    grantee_city,
+                    grantee_state_code,
+                    amount,
+                    purpose,
+                    tax_year,
+                    source_url
+                FROM "grant"
+                WHERE {where_sql}
+                ORDER BY amount DESC NULLS LAST
+                LIMIT ${param_idx} OFFSET ${param_idx + 1}
+            """
         params.append(limit)
         params.append(offset)
 

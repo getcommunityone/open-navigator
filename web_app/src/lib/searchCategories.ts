@@ -88,6 +88,11 @@ export const SEARCH_CATEGORY_TYPES: string[] = Array.from(
   new Set(SEARCH_CATEGORIES.map((c) => c.types).filter(Boolean)),
 )
 
+/** Non-organization /search types: orgs + org sub-types have their own facet call (#2124). */
+export const NON_ORG_SEARCH_CATEGORY_TYPES: string[] = SEARCH_CATEGORY_TYPES.filter(
+  (t) => t !== 'organizations',
+)
+
 /** The category matching ?types= / ?org_type= (falls back to 'All'). */
 export function categoryFromParams(types: string | null, orgType: string | null): SearchCategory {
   const orgTypes = parseOrgTypes(orgType)
@@ -107,4 +112,19 @@ export function countForCategory(
   if (c.id === 'all') return undefined
   if (c.orgType) return orgTypeTotals?.[c.orgType]
   return typeTotals?.[c.types]
+}
+
+export type CategoryCountDisplay = 'none' | 'loading' | 'unavailable' | 'count'
+
+/** Honest display state for a "Search in" picker row's count badge (#2124).
+ *  'all' never shows a count; in-flight queries show a loading skeleton; settled
+ *  missing counts show "—" (unavailable) instead of staying blank or fabricated. */
+export function categoryCountDisplay(
+  c: SearchCategory,
+  count: number | undefined,
+  isFetching: boolean,
+): CategoryCountDisplay {
+  if (c.id === 'all') return 'none'
+  if (count != null) return 'count'
+  return isFetching ? 'loading' : 'unavailable'
 }
