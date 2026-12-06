@@ -30,7 +30,8 @@
     "postcss": "^8.5.33",
     "uuid": "^11.1.1",
     "svgo": "^2.8.4",
-    "@svgr/webpack": "^8.1.0"
+    "@svgr/webpack": "^8.1.0",
+    "websocket-driver": "^0.8.3"
   },
   "browserslist": {
     "production": [

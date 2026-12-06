@@ -83,7 +83,7 @@
     "vitest": "^5.1.0"
   },
   "overrides": {
-    "minimatch": "^11.0.1",
+    "minimatch": "^11.0.10",
     "d3-color": "^3.1.0",
     "d3-interpolate": "^3.0.1",
     "d3-transition": "^3.0.1",
