@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { captionSubhead, captionText, pickCaption, positionsMajorityClause, withTopicBlank } from './storyCaption'
+import { captionSubhead, captionText, pickCaption, positionsMajorityClause, strongVerbNote, withTopicBlank } from './storyCaption'
 import { questionPositions, topicPositions } from './topicPositions'
 
 // Test stand-ins: shapes of the caption-facts response (#1200), not warehouse figures.
@@ -262,7 +262,7 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     )
   })
 
-  it('side=public and side=council captions remain unchanged', () => {
+  it('side=public keeps the public wording', () => {
     const pub = facts({ for: 94, against: 138, split: 13, silent: 8336 }, nat, {
       topic: 'homelessness',
       meetings: 8581,
@@ -270,17 +270,48 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
       side: 'public',
       proposition: 'p4-clear-encampment',
     })
-    const council = { ...pub, side: 'council' as const }
     const cp = pickCaption('homelessness', pub, nat, clearEncampment)
-    const cc = pickCaption('homelessness', council, nat, clearEncampment)
     expect(cp.allSides).toBeUndefined()
-    expect(cc.allSides).toBeUndefined()
+    expect(cp.council).toBeUndefined()
     expect(cp.basis).toContain('138 of 245 where the public spoke.')
     expect(cp.basis).toContain("In 8,336 it didn't speak on it.")
-    expect(cc.basis).toBe(cp.basis)
     expect(captionSubhead(cp, 'homelessness', nat)).toBe(
       "How the public leaned on homelessness at local meetings, read from each meeting's transcript.",
     )
+  })
+
+  it('side=council names voting officials, never "the public" (#2103)', () => {
+    const council = facts({ for: 94, against: 138, split: 13, silent: 8336 }, nat, {
+      topic: 'homelessness',
+      meetings: 8581,
+      reading: 'v4',
+      side: 'council',
+      proposition: 'p4-clear-encampment',
+    })
+    const c = pickCaption('homelessness', council, nat, clearEncampment)
+    expect(c.kind).toBe('position')
+    expect(c.council).toBe(true)
+    expect(c.allSides).toBeUndefined()
+    expect(c.basis).toContain('138 of 245 where voting officials took a side.')
+    expect(c.basis).toContain('Of 8,581 meetings read nationwide, voting officials took a side on homelessness in 245')
+    expect(c.basis).toContain('In 8,336 no voting official took a side.')
+    expect(c.basis).not.toMatch(/the public|it didn't speak/)
+    expect(captionSubhead(c, 'homelessness', nat)).toBe(
+      "How voting officials leaned on homelessness at local meetings, read from each meeting's transcript.",
+    )
+  })
+
+  it('side=council sentiment and wider subheads, and the strong-verb note, name voting officials (#2103)', () => {
+    expect(captionSubhead({ kind: 'sentiment', template: [], place: 'x', basis: null, ai: true, council: true }, 'data-centers', nat)).toBe(
+      'At local meetings across the country, voting officials have mostly spoken against data centers.',
+    )
+    expect(captionSubhead({ kind: 'wider_position', template: [], place: 'x', basis: null, ai: true, council: true, widerPlace: 'Ohio' }, 'data-centers', oh)).toMatch(
+      /enough meetings where voting officials took a side on data centers to call\. Showing Ohio\.$/,
+    )
+    expect(strongVerbNote('data-centers', 'council')).toContain('only when voting officials took a side in at least 20 meetings')
+    expect(strongVerbNote('data-centers', 'all')).toContain('only when the public or officials took a side in at least 20 meetings')
+    expect(strongVerbNote('data-centers')).toContain('only when the public spoke in at least 20 meetings')
+    expect(positionsMajorityClause('mostly opposed it', 'data centers', 'council')).toBe('voting officials mostly opposed data centers')
   })
 
   it('v1 reading with side=all keeps public-only wording because v1 ignores side', () => {
