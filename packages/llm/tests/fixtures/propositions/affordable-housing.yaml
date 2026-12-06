@@ -1,0 +1,1982 @@
+# Written known-answer passages for affordable-housing (#2113, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: affordable-housing
+question_versions:
+  affordable-housing.p1-funding: 28d2712f4fc6
+  affordable-housing.p2-program-rules: fd23930cdf73
+  affordable-housing.p3-site: 6bf33f76ab10
+items:
+- id: affordable-housing.p1-funding:amendment_request:00
+  passage: 'Pinecrest Town Board, item 18. Chair Fairweather: Public comment is open on item 18. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. Please fund affordable housing, but amend the request to set aside units for seniors. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p1-funding:amendment_request:01
+  passage: 'Fairhaven Village Board, regular meeting. Supervisor Galvin: The public hearing is open on item 15. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. Please fund affordable housing, but amend the request to set aside units for seniors. That''s all I have.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p1-funding:both_sides:00
+  passage: 'Marlow Town Board, regular meeting. Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I support funding affordable housing. Thanks, council. Chair Reyes: Thank you. Next speaker, please. Good evening everyone. I''m a longtime resident. Please vote no on the affordable housing appropriation. We can''t afford it. That''s all I have.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:both_sides:01
+  passage: 'Marlow Town Board, item 9. Village President Ekstrom: Public comment is open on item 9. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. Please vote no on the affordable housing appropriation. We can''t afford it. Thank you for your time. Village President Ekstrom: Thank you. Next speaker, please. Good evening. I volunteer at the senior center. Vote yes on money for affordable housing. Thanks, council.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:both_sides:02
+  passage: 'Mayor Haskell: Next up is public comment on item 23. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. Vote yes on money for affordable housing. Thanks, council. Mayor Haskell: Thank you. Next speaker, please. Thanks for having me. I run a business a few blocks from here. I''m against the housing trust spending on this program.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:conditional_support:00
+  passage: 'Chair Vasquez: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I would support funding affordable housing if the units stay affordable for thirty years. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p1-funding:conditional_support:01
+  passage: 'Pinecrest County Commission, item 14. Chair Galvin: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I would support funding affordable housing if the units stay affordable for thirty years. Thank you for your time.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p1-funding:consent_vote:00
+  passage: 'Chair Corrigan: Items 5 through 11 are on the consent agenda, including Resolution appropriating funds for affordable housing. Does any member want to pull an item? Hearing none, I''ll take a motion. Supervisor Haskell: So moved. Supervisor Delacroix: Second. Chair Corrigan: All in favor? Aye. Motion carries seven to zero.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: affordable-housing.p1-funding:council_question_to_staff:00
+  passage: 'Trustee Abara: Staff, how many affordable homes would the funding produce, and what is the cost per unit? City Manager Thackeray: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p1-funding:council_question_to_staff:01
+  passage: 'Councilmember Bellamy: Staff, who would run the funded affordable housing program, and for how many years? City Manager Grewal: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p1-funding:independence:00
+  passage: 'Hollin Bay County Commission, item 17. Mayor Achterberg: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. I have a separate concern about the income limits, and I''ll raise it later. On this item: Don''t fund this affordable housing request. The cost per unit is too high.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p1-funding:independence:01
+  passage: 'Windermoor Village Board, regular meeting. Mayor Jessup: Next up is public comment on item 2. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I have a separate concern about the income limits, and I''ll raise it later. On this item: I''m in favor of spending housing trust funds on affordable homes. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p1-funding:long_opponent_short_supporters:00
+  passage: 'Quillby Village Board, regular meeting. Mayor Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. I oppose funding affordable housing out of the general fund. Please vote no on the affordable housing appropriation. We can''t afford it. Don''t fund this affordable housing request. The cost per unit is too high. I''m against the housing trust spending on this program. The housing trust balance was reported in the finance packet. I could go on, but that is where I land. Mayor Nakamura: Thank you. Who''s next? Please fund the affordable housing request. Working families can''t find a home here. Mayor Nakamura: Thank you. Next speaker. I''m in favor of spending housing trust funds on affordable homes. Mayor Nakamura: Thank you.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p1-funding:no_public_comment:00
+  passage: 'Mayor Fairweather: Is there anyone who would like to speak on the funding request for affordable housing from the housing trust? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: affordable-housing.p1-funding:officials_only:00
+  passage: 'Chair Oyelaran: No one has signed up to speak on the funding request for affordable housing from the housing trust, so we''ll go to council. Supervisor Umber: I support funding affordable housing. Supervisor Rasmussen: Please vote no on the affordable housing appropriation. We can''t afford it.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p1-funding:officials_only:01
+  passage: 'Council President Nakamura: The clerk reports no one is signed up on the funding request for affordable housing from the housing trust. Members? Councilmember Vasquez: Please fund the affordable housing request. Working families can''t find a home here. Councilmember Whitcomb: Don''t fund this affordable housing request. The cost per unit is too high.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p1-funding:passing_mention:00
+  passage: 'Trustee Dunleavy: Under the consent and calendar items this year staff listed the affordable housing trust fund, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p1-funding:passing_mention:01
+  passage: 'Commissioner Kowal: Under the consent and calendar items this year staff listed the affordable housing trust fund, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p1-funding:plain_against:00
+  passage: 'Marlow Borough Council, item 24. Council President Achterberg: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. I oppose funding affordable housing out of the general fund. Thanks, council.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_against:01
+  passage: 'Stillwater Town Board, item 6. Mayor Delacroix: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Please vote no on the affordable housing appropriation. We can''t afford it. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_against:02
+  passage: 'Lakeside Board of Supervisors, item 18. Mayor Jessup: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. Don''t fund this affordable housing request. The cost per unit is too high. Thank you for your time.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_against:03
+  passage: 'Supervisor Quarles: The public hearing is open on item 20. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m against the housing trust spending on this program. Thank you for your time.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_against:04
+  passage: 'Alder Springs Village Board, item 13. Chair Nwosu: Public comment is open on item 13. Please keep remarks to three minutes. I''ve lived in this town for twenty years. Vote no on affordable housing funding until we see the audit. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_against:05
+  passage: 'Brennick Town Board, regular meeting. Mayor Lindqvist: Next up is public comment on item 15. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I oppose funding affordable housing out of the general fund. Thank you for your time.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_against:06
+  passage: 'Brennick Borough Council, regular meeting. Mayor Sandoval: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Please vote no on the affordable housing appropriation. We can''t afford it. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:plain_for:00
+  passage: 'Supervisor Umber: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. I support funding affordable housing. Thank you for your time.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:plain_for:01
+  passage: 'Village President Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Please fund the affordable housing request. Working families can''t find a home here. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:plain_for:02
+  passage: 'Brennick Village Board, item 13. Mayor Hale: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Vote yes on money for affordable housing.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:plain_for:03
+  passage: 'Chair Whitcomb: The public hearing is open on item 20. If you''d like to speak, come up to the podium and give your name and address for the record. I''m a retired schoolteacher and I live nearby. I''m in favor of spending housing trust funds on affordable homes. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:plain_for:04
+  passage: 'Pellam Board of Supervisors, item 23. Supervisor Estrada: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Fund the affordable housing program. Teachers and nurses are leaving town. Thanks, council.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:plain_for:05
+  passage: 'Windermoor Borough Council, regular meeting. Mayor Whitcomb: The public hearing is open on item 19. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I support funding affordable housing.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:plain_for:06
+  passage: 'Marrow Creek Village Board, regular meeting. Chair Whitcomb: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please fund the affordable housing request. Working families can''t find a home here. I appreciate your listening.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:procedural_continuance:00
+  passage: 'Chair Bellamy: Item 7, the funding request for affordable housing from the housing trust. We have no one signed up to speak. Supervisor Abara: I move to continue this item to the next meeting so staff can finish the analysis. Supervisor Corrigan: Second. All in favor? Aye.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: affordable-housing.p1-funding:public_for_officials_against:00
+  passage: 'Brennick Town Board, regular meeting. Supervisor Galvin: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. I''m in favor of spending housing trust funds on affordable homes. Trustee Brandvold: Thank you. I''ll be honest, I''m not there yet. Please vote no on the affordable housing appropriation. We can''t afford it.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p1-funding:reason_not_position:00
+  passage: 'Pellam Borough Council, item 20. Supervisor Rasmussen: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''ve lived in this town for twenty years. The housing trust balance was reported in the finance packet.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p1-funding:reason_not_position:01
+  passage: 'Brennick Borough Council, regular meeting. Supervisor Castellan: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. A rent survey was published by the planning office last year.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p1-funding:reason_not_position:02
+  passage: 'Pellam Village Board, item 5. Mayor Vasquez: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. A rent survey was published by the planning office last year. I wanted that on the record.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p1-funding:reason_not_position:03
+  passage: 'Eastmere Village Board, item 11. Chair Nwosu: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. The housing trust balance was reported in the finance packet. I wanted that on the record.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p1-funding:rhetorical_ask:00
+  passage: 'Tern Hollow Board of Supervisors, regular meeting. Mayor Estrada: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I volunteer at the senior center. How much more will the town pay for housing that few can use? Vote no on funding.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p1-funding:rhetorical_ask:01
+  passage: 'Fairhaven Board of Supervisors, regular meeting. Mayor Haskell: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Where are our teachers and clerks supposed to live? Fund affordable housing.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p1-funding:routine_update:00
+  passage: 'Housing Coordinator Ayodele: A quick update. The affordable housing waiting list report is in your packet. Nothing for council to act on today.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p1-funding:routine_update:01
+  passage: 'Clerk Marlowe: The housing trust annual report was posted online. No action is needed.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p1-funding:same_reason_both_ways:00
+  passage: 'Hollin Bay Town Board, regular meeting. Supervisor Kowal: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Rents are high, and that is exactly why I am voting against funding it: subsidies push prices up.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p1-funding:same_reason_both_ways:01
+  passage: 'Chair Whitcomb: Public comment is open on item 2. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. Rents are high, and that is exactly why I am voting to fund affordable housing.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p1-funding:staff_paraphrase:00
+  passage: 'Commissioner Zeller: I want to say that we''ve heard from a lot of neighbors about the funding request for affordable housing from the housing trust. I''ve heard it at the grocery store and in my inbox.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p1-funding:staff_paraphrase:01
+  passage: 'Councilmember Dunleavy: Staff has received several emails about the funding request for affordable housing from the housing trust. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p1-funding:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about the funding request for affordable housing from the housing trust, and the messages are in the packet for members to read.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p1-funding:staff_paraphrase:03
+  passage: 'Councilmember Vasquez: A number of residents have contacted me about the funding request for affordable housing from the housing trust. I''ll read them all before the vote.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p1-funding:unrelated_sense:00
+  passage: 'Supervisor Kowal: Public comment is open on item 24. Please keep remarks to three minutes. I''m with the thrift store. We sell furniture at affordable prices and our truck pickup is Wednesday.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p1-funding:unrelated_sense:01
+  passage: The community garden offers affordable plots for seedlings, five dollars a season.
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p1-funding:unrelated_sense:02
+  passage: Our dance studio keeps classes affordable with a sliding fee, and the spring session opens Monday.
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p1-funding:wrong_topic:00
+  passage: 'Chair Rasmussen: Item 16 is the library carpet replacement. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p1-funding:wrong_topic:01
+  passage: 'Mayor Whitcomb: Item 17 is the fire station door repair. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p1-funding:wrong_topic:02
+  passage: 'Council President Pruitt: Item 7 is the library carpet replacement. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p1-funding
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p1-funding:officials:amendment_request:00
+  passage: 'Chair Sandoval: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Commissioner Ibarra: Before I say how I will vote, could the affordable housing funding be amended to set aside units for seniors? Chair Sandoval: Thank you. Go ahead. Commissioner Quarles: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p1-funding:officials:amendment_request:01
+  passage: 'Council President Nakamura: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Councilmember Yamashiro: Before I say how I will vote, could the affordable housing funding be amended to set aside units for seniors? Council President Nakamura: Thank you. Go ahead. Councilmember Delacroix: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p1-funding:officials:both_sides:00
+  passage: 'Chair Reyes: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Supervisor Whitfield: I support funding affordable housing. Supervisor Oyelaran: Please vote no on the affordable housing appropriation. We can''t afford it. Chair Reyes: Thank you both. Go ahead, Supervisor Grewal. Supervisor Grewal: I''m with Whitfield on this. Supervisor Whitfield: I move to fund affordable housing from the housing trust. Supervisor Grewal: Second.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:officials:both_sides:01
+  passage: 'Pellam Board of Supervisors, item 3. Mayor Whitfield: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Councilmember Achterberg: Please vote no on the affordable housing appropriation. We can''t afford it. Councilmember Galvin: Vote yes on money for affordable housing. Mayor Whitfield: Thank you both. Go ahead, Councilmember Brandt. Councilmember Brandt: I''m with Achterberg on this. Councilmember Achterberg: I move to fund affordable housing from the housing trust. Councilmember Brandt: Second.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:officials:both_sides:02
+  passage: 'Mayor Castellan: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Councilmember Pruitt: Vote yes on money for affordable housing. Councilmember Umber: I''m against the housing trust spending on this program. Mayor Castellan: Thank you both. Go ahead, Councilmember Bellamy. Councilmember Bellamy: I''m with Pruitt on this. Councilmember Pruitt: I move to fund affordable housing from the housing trust. Councilmember Bellamy: Second.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:officials:both_sides:03
+  passage: 'Village President Estrada: Next on the agenda, the funding request for affordable housing from the housing trust. Members, discussion? Trustee Fairweather: I''m against the housing trust spending on this program. Trustee Umber: Fund the affordable housing program. Teachers and nurses are leaving town. Village President Estrada: Thank you both. Go ahead, Trustee Jessup. Trustee Jessup: I''m with Fairweather on this. Trustee Fairweather: I move to fund affordable housing from the housing trust. Trustee Jessup: Second.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p1-funding:officials:conditional_support:00
+  passage: 'Pellam Village Board, regular meeting. Council President Brandvold: We''re on the funding request for affordable housing from the housing trust. I''ll open it up to members of the board. Councilmember Yamashiro: I would support funding affordable housing if the units stay affordable for thirty years. With that in the motion, I am a yes. Council President Brandvold: Thank you. Go ahead. Councilmember Achterberg: I agree with Yamashiro and will vote yes with that condition. Council President Brandvold: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p1-funding:officials:conditional_support:01
+  passage: 'Chair Haskell: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Supervisor Brandt: I would support funding affordable housing if the units stay affordable for thirty years. With that in the motion, I am a yes. Chair Haskell: Thank you. Go ahead. Supervisor Sandoval: I agree with Brandt and will vote yes with that condition. Chair Haskell: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p1-funding:officials:consent_vote:00
+  passage: 'Stillwater City Council, consent agenda. Village President Delacroix: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for affordable housing; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Moreau: Move to approve the consent agenda. Trustee Rasmussen: Second. Village President Delacroix: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p1-funding:officials:consent_vote:01
+  passage: 'Hollin Bay Board of Supervisors, consent agenda. Supervisor Pruitt: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for affordable housing; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Sandoval: Move to approve the consent agenda. Trustee Grewal: Second. Supervisor Pruitt: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p1-funding:officials:consent_vote:02
+  passage: 'Pellam Board of Supervisors, consent agenda. Village President Lindqvist: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for affordable housing; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Galvin: Move to approve the consent agenda. Trustee Bellamy: Second. Village President Lindqvist: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p1-funding:officials:consent_vote:03
+  passage: 'Harmon City Council, consent agenda. Mayor Whitcomb: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution appropriating funds for affordable housing; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Whitfield: Move to approve the consent agenda. Commissioner Castellan: Second. Mayor Whitcomb: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p1-funding:officials:council_question_to_staff:00
+  passage: 'Chair Oyelaran: Next on the agenda, the funding request for affordable housing from the housing trust. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Supervisor Abara: How many affordable homes would the funding produce, and what is the cost per unit? Staff: That is in the appendix, and I can walk you through it. Supervisor Nwosu: And one more question: who would run the funded affordable housing program, and for how many years? Staff: We will include that as well.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p1-funding:officials:council_question_to_staff:01
+  passage: 'Stillwater Board of Supervisors, item 17. Chair Whitcomb: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Supervisor Thackeray: How many affordable homes would the funding produce, and what is the cost per unit? Staff: That is in the appendix, and I can walk you through it. Supervisor Umber: And one more question: who would run the funded affordable housing program, and for how many years? Staff: We will include that as well.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p1-funding:officials:council_question_to_staff:02
+  passage: 'Pinecrest Borough Council, regular meeting. Mayor Ekstrom: Item 6, the funding request for affordable housing from the housing trust. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Councilmember Brandvold: How many affordable homes would the funding produce, and what is the cost per unit? Staff: That is in the appendix, and I can walk you through it. Councilmember Pruitt: And one more question: who would run the funded affordable housing program, and for how many years? Staff: We will include that as well.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p1-funding:officials:independence:00
+  passage: 'Chair Okafor: Item 11, the funding request for affordable housing from the housing trust. We have the staff report; who would like to start? Commissioner Hale: I have separate concerns about the income limits, and I''ll take that up when it comes back. On this item: Don''t fund this affordable housing request. The cost per unit is too high. Chair Okafor: Thank you. Commissioner Kowal: I have nothing to add to that.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p1-funding:officials:independence:01
+  passage: 'Marrow Creek County Commission, regular meeting. Chair Estrada: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Commissioner Corrigan: I have separate concerns about the income limits, and I''ll take that up when it comes back. On this item: I''m in favor of spending housing trust funds on affordable homes. Chair Estrada: Thank you. Commissioner Delacroix: I have nothing to add to that.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p1-funding:officials:long_opponent_short_supporters:00
+  passage: 'Eastmere Town Board, regular meeting. Mayor Delacroix: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Commissioner Reyes: I oppose funding affordable housing out of the general fund. Please vote no on the affordable housing appropriation. We can''t afford it. Don''t fund this affordable housing request. The cost per unit is too high. I''m against the housing trust spending on this program. The housing trust balance was reported in the finance packet. I could go on, but that is where I land. Commissioner Yamashiro: I disagree. I am for it. Commissioner Castellan: Same. Please fund the affordable housing request. Working families can''t find a home here. Mayor Delacroix: Thank you all.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p1-funding:officials:no_public_comment:00
+  passage: 'Windermoor Borough Council, item 14. Mayor Fairweather: The clerk reports there are no cards for this item. Members? Councilmember Yamashiro: I oppose funding affordable housing out of the general fund. Councilmember Yamashiro: I move to decline to fund affordable housing from the housing trust. Councilmember Vasquez: Second. Mayor Fairweather: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: affordable-housing.p1-funding:officials:no_public_comment:01
+  passage: 'Lakeside Town Board, item 4. Council President Grewal: The clerk reports there are no cards for this item. Members? Councilmember Ekstrom: Please fund the affordable housing request. Working families can''t find a home here. Councilmember Ekstrom: I move to fund affordable housing from the housing trust. Councilmember Whitfield: Second. Council President Grewal: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: affordable-housing.p1-funding:officials:officials_only:00
+  passage: 'Pinecrest Town Board work session, item 18: no vote tonight. Village President Corrigan: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Trustee Yamashiro: I oppose funding affordable housing out of the general fund. Trustee Zeller: Don''t fund this affordable housing request. The cost per unit is too high. Trustee Galvin: I am against it as well. Village President Corrigan: Noted. Staff has direction.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: affordable-housing.p1-funding:officials:officials_only:01
+  passage: 'Pinecrest Village Board work session, item 24: no vote tonight. Village President Brandt: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Trustee Moreau: Please fund the affordable housing request. Working families can''t find a home here. Trustee Nwosu: I disagree. Don''t fund this affordable housing request. The cost per unit is too high. Trustee Pruitt: I lean toward Moreau on this. Village President Brandt: We do not agree, and that is useful for staff to hear.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: affordable-housing.p1-funding:officials:officials_only:02
+  passage: 'Alder Springs County Commission work session, item 4: no vote tonight. Mayor Achterberg: We''re on the funding request for affordable housing from the housing trust. I''ll open it up to members of the board. Commissioner Sandoval: Vote yes on money for affordable housing. Commissioner Reyes: The plan is sound and I''m a yes. Commissioner Yamashiro: Count me in for it too. Mayor Achterberg: Good. Staff has direction.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: affordable-housing.p1-funding:officials:passing_mention:00
+  passage: 'Marrow Creek Borough Council, capital plan overview. Council President Whitcomb: Staff will summarize the list. Councilmember Vasquez: Under the work list this year staff has the affordable housing trust fund, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p1-funding:officials:passing_mention:01
+  passage: 'Hollin Bay City Council, capital plan overview. Supervisor Nakamura: Staff will summarize the list. Trustee Reyes: Under the work list this year staff has the affordable housing trust fund, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p1-funding:officials:plain_against:00
+  passage: 'Eastmere Village Board, regular meeting. Mayor Jessup: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Commissioner Nakamura: I oppose funding affordable housing out of the general fund. Mayor Jessup: Thank you. Go ahead. Commissioner Okafor: I agree and I will vote against it. Commissioner Nakamura: I move to decline to fund affordable housing from the housing trust. Commissioner Okafor: Second. Mayor Jessup: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:officials:plain_against:01
+  passage: 'Fairhaven Board of Supervisors, regular meeting. Chair Fairweather: We''re on the funding request for affordable housing from the housing trust. I''ll open it up to members of the board. Supervisor Sandoval: Please vote no on the affordable housing appropriation. We can''t afford it. Chair Fairweather: Thank you. Go ahead. Supervisor Umber: I agree and I will vote against it. Supervisor Sandoval: I move to decline to fund affordable housing from the housing trust. Supervisor Umber: Second. Chair Fairweather: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:officials:plain_against:02
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Whitfield: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Councilmember Oyelaran: Don''t fund this affordable housing request. The cost per unit is too high. Council President Whitfield: Thank you. Go ahead. Councilmember Bellamy: I agree and I will vote against it. Councilmember Oyelaran: I move to decline to fund affordable housing from the housing trust. Councilmember Bellamy: Second. Council President Whitfield: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p1-funding:officials:plain_for:00
+  passage: 'Council President Delacroix: Item 10, the funding request for affordable housing from the housing trust. We have the staff report; who would like to start? Councilmember Fairweather: I support funding affordable housing. Council President Delacroix: Thank you, Councilmember Jessup. Go ahead. Councilmember Jessup: I agree with that, and I will say so on the record. Councilmember Fairweather: I move to fund affordable housing from the housing trust. Councilmember Jessup: Second. Council President Delacroix: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:officials:plain_for:01
+  passage: 'Windermoor City Council, item 13. Council President Lindqvist: We''re on the funding request for affordable housing from the housing trust. I''ll open it up to members of the board. Councilmember Oyelaran: Please fund the affordable housing request. Working families can''t find a home here. Council President Lindqvist: Thank you, Councilmember Pruitt. Go ahead. Councilmember Pruitt: I agree with that, and I will say so on the record. Councilmember Oyelaran: I move to fund affordable housing from the housing trust. Councilmember Pruitt: Second. Council President Lindqvist: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:officials:plain_for:02
+  passage: 'Hollin Bay Board of Supervisors, regular meeting. Council President Whitcomb: Item 22, the funding request for affordable housing from the housing trust. We have the staff report; who would like to start? Councilmember Oyelaran: Vote yes on money for affordable housing. Council President Whitcomb: Thank you, Councilmember Castellan. Go ahead. Councilmember Castellan: I agree with that, and I will say so on the record. Councilmember Oyelaran: I move to fund affordable housing from the housing trust. Councilmember Castellan: Second. Council President Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p1-funding:officials:procedural_continuance:00
+  passage: 'Harmon City Council, item 12. Mayor Quarles: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Councilmember Kowal: I move to continue the funding request for affordable housing from the housing trust to the next regular meeting. Councilmember Jessup: Second. Mayor Quarles: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p1-funding:officials:procedural_continuance:01
+  passage: 'Hollin Bay Board of Supervisors, item 20. Chair Corrigan: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Commissioner Delacroix: I move to continue the funding request for affordable housing from the housing trust to the next regular meeting. Commissioner Fairweather: Second. Chair Corrigan: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p1-funding:officials:procedural_continuance:02
+  passage: 'Supervisor Whitcomb: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Trustee Estrada: I move to continue the funding request for affordable housing from the housing trust to the next regular meeting. Trustee Reyes: Second. Supervisor Whitcomb: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p1-funding:officials:procedural_continuance:03
+  passage: 'Council President Delacroix: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Councilmember Galvin: I move to continue the funding request for affordable housing from the housing trust to the next regular meeting. Councilmember Quarles: Second. Council President Delacroix: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p1-funding:officials:public_for_officials_against:00
+  passage: 'Marlow City Council, item 2. Village President Brandvold: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m in favor of spending housing trust funds on affordable homes. Thank you. Village President Brandvold: Thank you. Members? Trustee Kowal: After hearing from the public, I have decided. Please vote no on the affordable housing appropriation. We can''t afford it. Trustee Haskell: I agree with Kowal.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: affordable-housing.p1-funding:officials:public_for_officials_against:01
+  passage: 'Chair Yamashiro: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. Vote no on affordable housing funding until we see the audit. Thank you. Chair Yamashiro: Thank you. Members? Commissioner Galvin: After hearing from the public, I have decided. Vote yes on money for affordable housing. Commissioner Thackeray: I agree with Galvin.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p1-funding:officials:public_only:00
+  passage: 'Pinecrest Borough Council, item 5. Chair Abara: Public comment on the funding request for affordable housing from the housing trust. Resident: I live on the east side. I support funding affordable housing. Thank you. Chair Abara: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p1-funding:officials:public_only:01
+  passage: 'Quillby City Council, item 2. Supervisor Umber: Public comment on the funding request for affordable housing from the housing trust. Resident: I live on the east side. Please fund the affordable housing request. Working families can''t find a home here. Thank you. Supervisor Umber: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p1-funding:officials:reason_not_position:00
+  passage: 'Tern Hollow Board of Supervisors, item 9. Mayor Moreau: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Commissioner Hale: I am not ready to say how I will vote. The housing trust balance was reported in the finance packet. I want to hear more from staff. Mayor Moreau: Thank you. Go ahead. Commissioner Quarles: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p1-funding:officials:reason_not_position:01
+  passage: 'Harmon City Council, item 21. Mayor Ekstrom: Next on the agenda, the funding request for affordable housing from the housing trust. Members, discussion? Commissioner Ibarra: I am not ready to say how I will vote. A rent survey was published by the planning office last year. I want to hear more from staff. Mayor Ekstrom: Thank you. Go ahead. Commissioner Brandvold: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p1-funding:officials:rhetorical_ask:00
+  passage: 'Windermoor County Commission, regular meeting. Chair Thackeray: Turning to the funding request for affordable housing from the housing trust. I''ll recognize members in order. Commissioner Fairweather: How much more will the town pay for so few homes? So I am voting against funding affordable housing. Chair Thackeray: Thanks. Go ahead. Commissioner Ekstrom: No further comment for now.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p1-funding:officials:rhetorical_ask:01
+  passage: 'Harmon Village Board, item 19. Mayor Thackeray: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Commissioner Vasquez: Where are our workers supposed to live? So I am voting to fund affordable housing. Mayor Thackeray: Thanks. Go ahead. Commissioner Kowal: No further comment for now.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p1-funding:officials:routine_update:00
+  passage: 'Cobb Ridge Village Board, staff updates. Mayor Thackeray: Any updates from staff? Housing Coordinator Ayodele: A quick update. The affordable housing waiting list report is in your packet. Nothing for council to act on today. Councilmember Quarles: Thank you, that is helpful. Mayor Thackeray: Noted. Next item.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p1-funding:officials:routine_update:01
+  passage: 'Cobb Ridge Board of Supervisors, staff updates. Village President Quarles: Any updates from staff? Clerk Marlowe: The housing trust annual report was posted online. No action is needed. Trustee Abara: Thank you, that is helpful. Village President Quarles: Noted. Next item.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p1-funding:officials:same_reason_both_ways:00
+  passage: 'Cobb Ridge Borough Council, item 13. Chair Quarles: We''re on the funding request for affordable housing from the housing trust. I''ll open it up to members of the board. Commissioner Jessup: Rents are high, and that is exactly why I am voting against funding it: subsidies push prices up. Chair Quarles: Understood. Commissioner Pruitt? Commissioner Pruitt: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p1-funding:officials:same_reason_both_ways:01
+  passage: 'Hollin Bay City Council, item 6. Chair Ekstrom: Item 6, the funding request for affordable housing from the housing trust. We have the staff report; who would like to start? Supervisor Achterberg: Rents are high, and that is exactly why I am voting to fund affordable housing. Chair Ekstrom: Understood. Supervisor Fairweather? Supervisor Fairweather: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p1-funding:officials:staff_paraphrase:00
+  passage: 'Eastmere Board of Supervisors, item 8. Chair Grewal: We''re on the funding request for affordable housing from the housing trust. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about the funding request for affordable housing from the housing trust, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Estrada: Thank you. I will read them. Chair Grewal: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p1-funding:officials:staff_paraphrase:01
+  passage: 'Supervisor Galvin: Moving on to the funding request for affordable housing from the housing trust. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the funding request for affordable housing from the housing trust, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Hale: Thank you. I will read them. Supervisor Galvin: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p1-funding:officials:unrelated_sense:00
+  passage: 'Brennick Board of Supervisors, item 10. Mayor Ibarra: Staff has a short item. Commissioner Thackeray: Staff noted this: I''m with the thrift store. We sell furniture at affordable prices and our truck pickup is Wednesday. Mayor Ibarra: Understood. Commissioner Bellamy? Commissioner Bellamy: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p1-funding:officials:unrelated_sense:01
+  passage: 'Eastmere Borough Council, item 10. Mayor Sandoval: Staff has a short item. Commissioner Vasquez: Staff noted this: The community garden offers affordable plots for seedlings, five dollars a season. Mayor Sandoval: Understood. Commissioner Delacroix? Commissioner Delacroix: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p1-funding:officials:wrong_topic:00
+  passage: 'Brennick City Council, item 13, the animal control van lease. Village President Quarles: Discussion? Trustee Yamashiro: I support it; the need is clear. Trustee Nakamura: I agree. I move to approve the animal control van lease. Trustee Yamashiro: Second. Village President Quarles: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p1-funding:officials:wrong_topic:01
+  passage: 'Marlow Town Board, item 15, the library carpet replacement. Supervisor Hale: Discussion? Trustee Lindqvist: I support it; the need is clear. Trustee Haskell: I agree. I move to approve the library carpet replacement. Trustee Lindqvist: Second. Supervisor Hale: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p1-funding:officials:wrong_topic:02
+  passage: 'Quillby Board of Supervisors, item 5, the snowplow bid. Chair Whitfield: Discussion? Commissioner Lindqvist: I support it; the need is clear. Commissioner Oyelaran: I agree. I move to approve the snowplow bid. Commissioner Lindqvist: Second. Chair Whitfield: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p1-funding
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p2-program-rules:amendment_request:00
+  passage: 'Tern Hollow County Commission, item 20. Mayor Estrada: Public comment is open on item 20. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. Please adopt the program rules, but amend them to add a preference for residents who already live here. I appreciate your listening.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p2-program-rules:amendment_request:01
+  passage: 'Village President Dunleavy: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I volunteer at the senior center. Please adopt the program rules, but amend them to add a preference for residents who already live here. Thanks, council.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p2-program-rules:both_sides:00
+  passage: 'Mayor Galvin: Public comment is open on item 24. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. I support the affordable housing program rules. Thank you. Mayor Galvin: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. Please vote no on the program rules. The income limits are too tight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:both_sides:01
+  passage: 'Alder Springs Board of Supervisors, regular meeting. Supervisor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please vote no on the program rules. The income limits are too tight. Thank you. Supervisor Brandt: Thank you. Next speaker, please. I''ve lived in this town for twenty years. Vote yes on the affordable housing rules. Thank you for your time.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:both_sides:02
+  passage: 'Chair Abara: Public comment is open on item 20. Please keep remarks to three minutes. I''m a retired schoolteacher and I live nearby. Vote yes on the affordable housing rules. Thank you. Chair Abara: Thank you. Next speaker, please. Good evening everyone. I''m a longtime resident. I''m against the rules as drafted for the housing program.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:conditional_support:00
+  passage: 'Stillwater Village Board, regular meeting. Mayor Whitcomb: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. I''m a retired schoolteacher and I live nearby. I would support the program rules if the income limits are raised for larger households.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p2-program-rules:conditional_support:01
+  passage: 'Chair Haskell: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I would support the program rules if the income limits are raised for larger households. Thanks, council.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p2-program-rules:consent_vote:00
+  passage: 'Mayor Ekstrom: Items 5 through 11 are on the consent agenda, including Resolution adopting the affordable housing program rules and income limits. Does any member want to pull an item? Hearing none, I''ll take a motion. Commissioner Estrada: So moved. Commissioner Whitfield: Second. Mayor Ekstrom: All in favor? Aye. Motion carries seven to zero.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: affordable-housing.p2-program-rules:council_question_to_staff:00
+  passage: 'Trustee Ekstrom: Staff, who would qualify under the affordable housing program rules, and how are the income limits set? City Manager Jessup: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p2-program-rules:council_question_to_staff:01
+  passage: 'Trustee Zeller: Staff, how would the program rules be enforced, and by which office? City Manager Haskell: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p2-program-rules:independence:00
+  passage: 'Council President Galvin: Next up is public comment on item 16. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I have a separate concern about the application fee, and I''ll raise it later. On this item: Don''t adopt these affordable housing rules. They leave out too many families. That''s all I have.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p2-program-rules:independence:01
+  passage: 'Council President Nwosu: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. I have a separate concern about the application fee, and I''ll raise it later. On this item: I''m in favor of the rules as drafted for the housing program. Thanks, council.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p2-program-rules:long_opponent_short_supporters:00
+  passage: 'Chair Yamashiro: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I oppose the affordable housing program rules. Please vote no on the program rules. The income limits are too tight. Don''t adopt these affordable housing rules. They leave out too many families. I''m against the rules as drafted for the housing program. The income limits are set from the county median. I could go on, but that is where I land. Chair Yamashiro: Thank you. Who''s next? Please adopt the program rules. Clear income limits keep it fair. Chair Yamashiro: Thank you. Next speaker. I''m in favor of the rules as drafted for the housing program. Chair Yamashiro: Thank you.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p2-program-rules:no_public_comment:00
+  passage: 'Supervisor Yamashiro: Is there anyone who would like to speak on the rules for the town''s affordable housing program? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: affordable-housing.p2-program-rules:officials_only:00
+  passage: 'Chair Galvin: No one has signed up to speak on the rules for the town''s affordable housing program, so we''ll go to council. Commissioner Ibarra: I support the affordable housing program rules. Commissioner Lindqvist: Please vote no on the program rules. The income limits are too tight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p2-program-rules:officials_only:01
+  passage: 'Chair Castellan: The clerk reports no one is signed up on the rules for the town''s affordable housing program. Members? Commissioner Umber: Please adopt the program rules. Clear income limits keep it fair. Commissioner Moreau: Don''t adopt these affordable housing rules. They leave out too many families.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p2-program-rules:passing_mention:00
+  passage: 'Councilmember Whitfield: Under the consent and calendar items this year staff listed the affordable housing program rules, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p2-program-rules:passing_mention:01
+  passage: 'Commissioner Whitfield: Under the consent and calendar items this year staff listed the affordable housing program rules, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p2-program-rules:plain_against:00
+  passage: 'Chair Moreau: Public comment is open on item 18. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. I oppose the affordable housing program rules.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_against:01
+  passage: 'Village President Abara: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Please vote no on the program rules. The income limits are too tight. Thanks, council.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_against:02
+  passage: 'Cobb Ridge City Council, regular meeting. Supervisor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Don''t adopt these affordable housing rules. They leave out too many families. Thank you.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_against:03
+  passage: 'Brennick Village Board, regular meeting. Mayor Umber: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I''m against the rules as drafted for the housing program.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_against:04
+  passage: 'Marrow Creek Board of Supervisors, regular meeting. Chair Vasquez: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Vote no on the affordable housing rules until they are rewritten. I appreciate your listening.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_against:05
+  passage: 'Stillwater City Council, item 16. Mayor Achterberg: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I oppose the affordable housing program rules. That''s all I have.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_against:06
+  passage: 'Supervisor Nakamura: Public comment is open on item 23. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. Please vote no on the program rules. The income limits are too tight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:plain_for:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Mayor Grewal: The public hearing is open on item 22. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I support the affordable housing program rules. I appreciate your listening.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:plain_for:01
+  passage: 'Village President Hale: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Good evening. I volunteer at the senior center. Please adopt the program rules. Clear income limits keep it fair. That''s all I have.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:plain_for:02
+  passage: 'Council President Umber: I''ll open the floor for public comment. First speaker, please state your address for the record. I''ve lived in this town for twenty years. Vote yes on the affordable housing rules. That''s all I have.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:plain_for:03
+  passage: 'Quillby County Commission, regular meeting. Chair Achterberg: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I''m in favor of the rules as drafted for the housing program. I appreciate your listening.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:plain_for:04
+  passage: 'Hollin Bay County Commission, item 2. Mayor Yamashiro: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. Adopt the housing program rules. They protect the homes for working families.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:plain_for:05
+  passage: 'Lakeside City Council, item 16. Mayor Ibarra: Next up is public comment on item 16. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. I support the affordable housing program rules. I appreciate your listening.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:plain_for:06
+  passage: 'Hollin Bay Town Board, item 3. Mayor Vasquez: Public comment is open on item 3. Please keep remarks to three minutes. I''ve lived in this town for twenty years. Please adopt the program rules. Clear income limits keep it fair. Thank you.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:procedural_continuance:00
+  passage: 'Council President Yamashiro: Item 11, the rules for the town''s affordable housing program. We have no one signed up to speak. Councilmember Achterberg: I move to continue this item to the next meeting so staff can finish the analysis. Councilmember Delacroix: Second. All in favor? Aye.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: affordable-housing.p2-program-rules:public_for_officials_against:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I''m in favor of the rules as drafted for the housing program. Commissioner Vasquez: Thank you. I''ll be honest, I''m not there yet. Please vote no on the program rules. The income limits are too tight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p2-program-rules:reason_not_position:00
+  passage: 'Mayor Jessup: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. The income limits are set from the county median.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p2-program-rules:reason_not_position:01
+  passage: 'Harmon City Council, item 22. Mayor Ekstrom: The public hearing is open on item 22. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. The program rules were first drafted two years ago.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p2-program-rules:reason_not_position:02
+  passage: 'Chair Hale: Next up is public comment on item 20. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. The program rules were first drafted two years ago. I wanted that on the record.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p2-program-rules:reason_not_position:03
+  passage: 'Quillby County Commission, item 3. Chair Yamashiro: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The income limits are set from the county median. I wanted that on the record.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p2-program-rules:rhetorical_ask:00
+  passage: 'Pinecrest Town Board, item 7. Supervisor Castellan: Public comment is open on item 7. Please keep remarks to three minutes. Evening. I own a small shop downtown. Who decided these income limits? They shut out half the town. Vote no on the rules.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p2-program-rules:rhetorical_ask:01
+  passage: 'Tern Hollow Board of Supervisors, regular meeting. Supervisor Haskell: The public hearing is open on item 21. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Why should units go to the highest bidder? Adopt the program rules.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p2-program-rules:routine_update:00
+  passage: 'Housing Coordinator Ayodele: A quick update. The program application form was translated into two languages. No action is needed tonight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p2-program-rules:routine_update:01
+  passage: 'Clerk Marlowe: The housing program handbook was reprinted. Nothing for council to act on.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p2-program-rules:same_reason_both_ways:00
+  passage: 'Supervisor Pruitt: Next up is public comment on item 16. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. The rules are strict, and that is exactly why I am voting against them. Thanks, council.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p2-program-rules:same_reason_both_ways:01
+  passage: 'Quillby City Council, regular meeting. Chair Galvin: Public comment is open on item 11. Please keep remarks to three minutes. Good evening, council. I live on Maple Street. The rules are strict, and that is exactly why I am voting for them: they keep the housing affordable. I appreciate your listening.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p2-program-rules:staff_paraphrase:00
+  passage: 'Supervisor Yamashiro: I want to say that we''ve heard from a lot of neighbors about the rules for the town''s affordable housing program. I''ve heard it at the grocery store and in my inbox.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p2-program-rules:staff_paraphrase:01
+  passage: 'Commissioner Haskell: Staff has received several emails about the rules for the town''s affordable housing program. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p2-program-rules:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about the rules for the town''s affordable housing program, and the messages are in the packet for members to read.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p2-program-rules:staff_paraphrase:03
+  passage: 'Commissioner Galvin: A number of residents have contacted me about the rules for the town''s affordable housing program. I''ll read them all before the vote.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p2-program-rules:unrelated_sense:00
+  passage: 'Alder Springs Town Board, item 11. Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m with the rec center. We offer affordable program rules for swim class, ages eight and up, free towels included.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p2-program-rules:unrelated_sense:01
+  passage: The library has a house rules sign by the study room; please keep the volume low.
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p2-program-rules:unrelated_sense:02
+  passage: The board game club posted its house rules for tournament night, and the entry fee is five dollars.
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p2-program-rules:wrong_topic:00
+  passage: 'Mayor Ibarra: Item 13 is the animal control van lease. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p2-program-rules:wrong_topic:01
+  passage: 'Council President Jessup: Item 9 is the parade street closure permit. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p2-program-rules:wrong_topic:02
+  passage: 'Council President Quarles: Item 4 is the animal control van lease. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p2-program-rules
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p2-program-rules:officials:amendment_request:00
+  passage: 'Marlow Village Board, regular meeting. Mayor Yamashiro: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Commissioner Lindqvist: Before I say how I will vote, could the affordable housing rules be amended to add a preference for current residents? Mayor Yamashiro: Thank you. Go ahead. Commissioner Bellamy: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p2-program-rules:officials:amendment_request:01
+  passage: 'Mayor Sandoval: Item 9, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Commissioner Achterberg: Before I say how I will vote, could the affordable housing rules be amended to add a preference for current residents? Mayor Sandoval: Thank you. Go ahead. Commissioner Fairweather: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p2-program-rules:officials:both_sides:00
+  passage: 'Brennick Borough Council, regular meeting. Chair Corrigan: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Supervisor Jessup: I support the affordable housing program rules. Supervisor Yamashiro: Please vote no on the program rules. The income limits are too tight. Chair Corrigan: Thank you both. Go ahead, Supervisor Delacroix. Supervisor Delacroix: I''m with Jessup on this. Supervisor Jessup: I move to adopt the affordable housing program rules. Supervisor Delacroix: Second.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:officials:both_sides:01
+  passage: 'Supervisor Achterberg: Next on the agenda, the rules for the town''s affordable housing program. Members, discussion? Trustee Thackeray: Please vote no on the program rules. The income limits are too tight. Trustee Fairweather: Vote yes on the affordable housing rules. Supervisor Achterberg: Thank you both. Go ahead, Trustee Ibarra. Trustee Ibarra: I''m with Thackeray on this. Trustee Thackeray: I move to adopt the affordable housing program rules. Trustee Ibarra: Second.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:officials:both_sides:02
+  passage: 'Lakeside County Commission, regular meeting. Supervisor Abara: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Trustee Oyelaran: Vote yes on the affordable housing rules. Trustee Rasmussen: I''m against the rules as drafted for the housing program. Supervisor Abara: Thank you both. Go ahead, Trustee Ekstrom. Trustee Ekstrom: I''m with Oyelaran on this. Trustee Oyelaran: I move to adopt the affordable housing program rules. Trustee Ekstrom: Second.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:officials:both_sides:03
+  passage: 'Village President Estrada: Next on the agenda, the rules for the town''s affordable housing program. Members, discussion? Trustee Galvin: I''m against the rules as drafted for the housing program. Trustee Yamashiro: Adopt the housing program rules. They protect the homes for working families. Village President Estrada: Thank you both. Go ahead, Trustee Zeller. Trustee Zeller: I''m with Galvin on this. Trustee Galvin: I move to adopt the affordable housing program rules. Trustee Zeller: Second.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p2-program-rules:officials:conditional_support:00
+  passage: 'Marlow Board of Supervisors, item 8. Chair Sandoval: Turning to the rules for the town''s affordable housing program. I''ll recognize members in order. Supervisor Vasquez: I would support the program rules if the income limits are raised for larger households. With that in the motion, I am a yes. Chair Sandoval: Thank you. Go ahead. Supervisor Galvin: I agree with Vasquez and will vote yes with that condition. Chair Sandoval: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p2-program-rules:officials:conditional_support:01
+  passage: 'Mayor Umber: Item 4, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Councilmember Yamashiro: I would support the program rules if the income limits are raised for larger households. With that in the motion, I am a yes. Mayor Umber: Thank you. Go ahead. Councilmember Moreau: I agree with Yamashiro and will vote yes with that condition. Mayor Umber: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p2-program-rules:officials:consent_vote:00
+  passage: 'Stillwater County Commission, consent agenda. Mayor Brandt: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the affordable housing program rules and income limits; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Sandoval: Move to approve the consent agenda. Councilmember Haskell: Second. Mayor Brandt: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p2-program-rules:officials:consent_vote:01
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Dunleavy: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the affordable housing program rules and income limits; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Oyelaran: Move to approve the consent agenda. Supervisor Fairweather: Second. Chair Dunleavy: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p2-program-rules:officials:consent_vote:02
+  passage: 'Tern Hollow Village Board, consent agenda. Chair Sandoval: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the affordable housing program rules and income limits; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Okafor: Move to approve the consent agenda. Commissioner Whitfield: Second. Chair Sandoval: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p2-program-rules:officials:consent_vote:03
+  passage: 'Windermoor Village Board, consent agenda. Supervisor Nakamura: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution adopting the affordable housing program rules and income limits; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Brandvold: Move to approve the consent agenda. Trustee Delacroix: Second. Supervisor Nakamura: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p2-program-rules:officials:council_question_to_staff:00
+  passage: 'Council President Bellamy: Turning to the rules for the town''s affordable housing program. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Estrada: Who would qualify under the affordable housing program rules, and how are the income limits set? Staff: That is in the appendix, and I can walk you through it. Councilmember Galvin: And one more question: how would the program rules be enforced, and by which office? Staff: We will include that as well.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p2-program-rules:officials:council_question_to_staff:01
+  passage: 'Lakeside Borough Council, regular meeting. Supervisor Sandoval: Item 6, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Trustee Rasmussen: Who would qualify under the affordable housing program rules, and how are the income limits set? Staff: That is in the appendix, and I can walk you through it. Trustee Umber: And one more question: how would the program rules be enforced, and by which office? Staff: We will include that as well.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p2-program-rules:officials:council_question_to_staff:02
+  passage: 'Marrow Creek Town Board, regular meeting. Chair Rasmussen: Turning to the rules for the town''s affordable housing program. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Supervisor Pruitt: Who would qualify under the affordable housing program rules, and how are the income limits set? Staff: That is in the appendix, and I can walk you through it. Supervisor Delacroix: And one more question: how would the program rules be enforced, and by which office? Staff: We will include that as well.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p2-program-rules:officials:independence:00
+  passage: 'Eastmere Borough Council, item 17. Council President Zeller: Item 17, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Councilmember Pruitt: I have separate concerns about the application fee, and I''ll take that up when it comes back. On this item: Don''t adopt these affordable housing rules. They leave out too many families. Council President Zeller: Thank you. Councilmember Dunleavy: I have nothing to add to that.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p2-program-rules:officials:independence:01
+  passage: 'Cobb Ridge Borough Council, item 19. Mayor Zeller: Item 19, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Commissioner Moreau: I have separate concerns about the application fee, and I''ll take that up when it comes back. On this item: I''m in favor of the rules as drafted for the housing program. Mayor Zeller: Thank you. Commissioner Kowal: I have nothing to add to that.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p2-program-rules:officials:long_opponent_short_supporters:00
+  passage: 'Eastmere Board of Supervisors, regular meeting. Council President Kowal: Moving on to the rules for the town''s affordable housing program. Staff has presented, and the floor is open to the members. Councilmember Brandvold: I oppose the affordable housing program rules. Please vote no on the program rules. The income limits are too tight. Don''t adopt these affordable housing rules. They leave out too many families. I''m against the rules as drafted for the housing program. The income limits are set from the county median. I could go on, but that is where I land. Councilmember Rasmussen: I disagree. I am for it. Councilmember Galvin: Same. Please adopt the program rules. Clear income limits keep it fair. Council President Kowal: Thank you all.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p2-program-rules:officials:no_public_comment:00
+  passage: 'Pinecrest Village Board, item 22. Chair Kowal: The clerk reports there are no cards for this item. Members? Commissioner Jessup: I oppose the affordable housing program rules. Commissioner Jessup: I move to reject the affordable housing program rules. Commissioner Fairweather: Second. Chair Kowal: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: affordable-housing.p2-program-rules:officials:no_public_comment:01
+  passage: 'Pellam County Commission, item 15. Mayor Zeller: The clerk reports there are no cards for this item. Members? Commissioner Brandt: Please adopt the program rules. Clear income limits keep it fair. Commissioner Brandt: I move to adopt the affordable housing program rules. Commissioner Galvin: Second. Mayor Zeller: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: affordable-housing.p2-program-rules:officials:officials_only:00
+  passage: 'Eastmere Town Board work session, item 22: no vote tonight. Supervisor Ibarra: Turning to the rules for the town''s affordable housing program. I''ll recognize members in order. Trustee Okafor: I oppose the affordable housing program rules. Trustee Kowal: Don''t adopt these affordable housing rules. They leave out too many families. Trustee Pruitt: I am against it as well. Supervisor Ibarra: Noted. Staff has direction.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: affordable-housing.p2-program-rules:officials:officials_only:01
+  passage: 'Hollin Bay City Council work session, item 19: no vote tonight. Council President Kowal: Moving on to the rules for the town''s affordable housing program. Staff has presented, and the floor is open to the members. Councilmember Lindqvist: Please adopt the program rules. Clear income limits keep it fair. Councilmember Pruitt: I disagree. Don''t adopt these affordable housing rules. They leave out too many families. Councilmember Quarles: I lean toward Lindqvist on this. Council President Kowal: We do not agree, and that is useful for staff to hear.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: affordable-housing.p2-program-rules:officials:officials_only:02
+  passage: 'Alder Springs Board of Supervisors work session, item 5: no vote tonight. Supervisor Okafor: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Trustee Nwosu: Vote yes on the affordable housing rules. Trustee Corrigan: The plan is sound and I''m a yes. Trustee Galvin: Count me in for it too. Supervisor Okafor: Good. Staff has direction.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: affordable-housing.p2-program-rules:officials:passing_mention:00
+  passage: 'Harmon County Commission, capital plan overview. Supervisor Jessup: Staff will summarize the list. Trustee Sandoval: Under the work list this year staff has the affordable housing program rules, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p2-program-rules:officials:passing_mention:01
+  passage: 'Tern Hollow Village Board, capital plan overview. Council President Fairweather: Staff will summarize the list. Councilmember Corrigan: Under the work list this year staff has the affordable housing program rules, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p2-program-rules:officials:plain_against:00
+  passage: 'Marlow Borough Council, regular meeting. Chair Whitcomb: Moving on to the rules for the town''s affordable housing program. Staff has presented, and the floor is open to the members. Commissioner Lindqvist: I oppose the affordable housing program rules. Chair Whitcomb: Thank you. Go ahead. Commissioner Zeller: I agree and I will vote against it. Commissioner Lindqvist: I move to reject the affordable housing program rules. Commissioner Zeller: Second. Chair Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:officials:plain_against:01
+  passage: 'Chair Whitcomb: Moving on to the rules for the town''s affordable housing program. Staff has presented, and the floor is open to the members. Supervisor Dunleavy: Please vote no on the program rules. The income limits are too tight. Chair Whitcomb: Thank you. Go ahead. Supervisor Brandvold: I agree and I will vote against it. Supervisor Dunleavy: I move to reject the affordable housing program rules. Supervisor Brandvold: Second. Chair Whitcomb: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:officials:plain_against:02
+  passage: 'Marrow Creek Borough Council, item 4. Mayor Estrada: Item 4, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Councilmember Brandvold: Don''t adopt these affordable housing rules. They leave out too many families. Mayor Estrada: Thank you. Go ahead. Councilmember Haskell: I agree and I will vote against it. Councilmember Brandvold: I move to reject the affordable housing program rules. Councilmember Haskell: Second. Mayor Estrada: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p2-program-rules:officials:plain_for:00
+  passage: 'Mayor Achterberg: Item 17, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Commissioner Oyelaran: I support the affordable housing program rules. Mayor Achterberg: Thank you, Commissioner Brandt. Go ahead. Commissioner Brandt: I agree with that, and I will say so on the record. Commissioner Oyelaran: I move to adopt the affordable housing program rules. Commissioner Brandt: Second. Mayor Achterberg: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:officials:plain_for:01
+  passage: 'Hollin Bay County Commission, item 23. Chair Delacroix: Item 23, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Supervisor Oyelaran: Please adopt the program rules. Clear income limits keep it fair. Chair Delacroix: Thank you, Supervisor Ibarra. Go ahead. Supervisor Ibarra: I agree with that, and I will say so on the record. Supervisor Oyelaran: I move to adopt the affordable housing program rules. Supervisor Ibarra: Second. Chair Delacroix: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:officials:plain_for:02
+  passage: 'Stillwater County Commission, item 23. Village President Lindqvist: Item 23, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Trustee Castellan: Vote yes on the affordable housing rules. Village President Lindqvist: Thank you, Trustee Umber. Go ahead. Trustee Umber: I agree with that, and I will say so on the record. Trustee Castellan: I move to adopt the affordable housing program rules. Trustee Umber: Second. Village President Lindqvist: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p2-program-rules:officials:procedural_continuance:00
+  passage: 'Stillwater Board of Supervisors, regular meeting. Chair Brandvold: Item 19, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Supervisor Umber: I move to continue the rules for the town''s affordable housing program to the next regular meeting. Supervisor Corrigan: Second. Chair Brandvold: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p2-program-rules:officials:procedural_continuance:01
+  passage: 'Pinecrest Village Board, regular meeting. Chair Ibarra: Turning to the rules for the town''s affordable housing program. I''ll recognize members in order. Supervisor Sandoval: I move to continue the rules for the town''s affordable housing program to the next regular meeting. Supervisor Whitfield: Second. Chair Ibarra: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p2-program-rules:officials:procedural_continuance:02
+  passage: 'Mayor Ekstrom: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Commissioner Castellan: I move to continue the rules for the town''s affordable housing program to the next regular meeting. Commissioner Rasmussen: Second. Mayor Ekstrom: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p2-program-rules:officials:procedural_continuance:03
+  passage: 'Quillby County Commission, item 21. Village President Abara: Next on the agenda, the rules for the town''s affordable housing program. Members, discussion? Trustee Dunleavy: I move to continue the rules for the town''s affordable housing program to the next regular meeting. Trustee Fairweather: Second. Village President Abara: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p2-program-rules:officials:public_for_officials_against:00
+  passage: 'Harmon Village Board, regular meeting. Council President Achterberg: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. I''m in favor of the rules as drafted for the housing program. Thank you. Council President Achterberg: Thank you. Members? Councilmember Umber: After hearing from the public, I have decided. Please vote no on the program rules. The income limits are too tight. Councilmember Thackeray: I agree with Umber.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: affordable-housing.p2-program-rules:officials:public_for_officials_against:01
+  passage: 'Windermoor Town Board, item 2. Chair Nakamura: Item 2, the rules for the town''s affordable housing program. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. Vote no on the affordable housing rules until they are rewritten. Thank you. Chair Nakamura: Thank you. Members? Supervisor Sandoval: After hearing from the public, I have decided. Vote yes on the affordable housing rules. Supervisor Okafor: I agree with Sandoval.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p2-program-rules:officials:public_only:00
+  passage: 'Fairhaven County Commission, item 14. Chair Reyes: Public comment on the rules for the town''s affordable housing program. Resident: I live on the east side. I support the affordable housing program rules. Thank you. Chair Reyes: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p2-program-rules:officials:public_only:01
+  passage: 'Pinecrest Town Board, item 13. Chair Castellan: Public comment on the rules for the town''s affordable housing program. Resident: I live on the east side. Please adopt the program rules. Clear income limits keep it fair. Thank you. Chair Castellan: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p2-program-rules:officials:reason_not_position:00
+  passage: 'Hollin Bay Borough Council, regular meeting. Mayor Thackeray: Moving on to the rules for the town''s affordable housing program. Staff has presented, and the floor is open to the members. Commissioner Fairweather: I am not ready to say how I will vote. The income limits are set from the county median. I want to hear more from staff. Mayor Thackeray: Thank you. Go ahead. Commissioner Haskell: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p2-program-rules:officials:reason_not_position:01
+  passage: 'Eastmere Village Board, regular meeting. Council President Moreau: Moving on to the rules for the town''s affordable housing program. Staff has presented, and the floor is open to the members. Councilmember Bellamy: I am not ready to say how I will vote. The program rules were first drafted two years ago. I want to hear more from staff. Council President Moreau: Thank you. Go ahead. Councilmember Ekstrom: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p2-program-rules:officials:rhetorical_ask:00
+  passage: 'Chair Brandvold: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Commissioner Zeller: Who decided these income limits, and why shut out half the town? So I am voting against the program rules. Chair Brandvold: Thanks. Go ahead. Commissioner Quarles: No further comment for now.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p2-program-rules:officials:rhetorical_ask:01
+  passage: 'Mayor Yamashiro: Next on the agenda, the rules for the town''s affordable housing program. Members, discussion? Councilmember Brandt: Why should the homes go to the highest bidder? So I am voting to adopt the program rules. Mayor Yamashiro: Thanks. Go ahead. Councilmember Lindqvist: No further comment for now.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p2-program-rules:officials:routine_update:00
+  passage: 'Marrow Creek Borough Council, staff updates. Council President Thackeray: Any updates from staff? Housing Coordinator Ayodele: A quick update. The program application form was translated into two languages. No action is needed tonight. Councilmember Brandt: Thank you, that is helpful. Council President Thackeray: Noted. Next item.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p2-program-rules:officials:routine_update:01
+  passage: 'Windermoor Borough Council, staff updates. Chair Ekstrom: Any updates from staff? Clerk Marlowe: The housing program handbook was reprinted. Nothing for council to act on. Supervisor Abara: Thank you, that is helpful. Chair Ekstrom: Noted. Next item.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p2-program-rules:officials:same_reason_both_ways:00
+  passage: 'Alder Springs Borough Council, item 18. Chair Thackeray: Item 18, the rules for the town''s affordable housing program. We have the staff report; who would like to start? Commissioner Haskell: The rules are strict, and that is exactly why I am voting against them. Chair Thackeray: Understood. Commissioner Quarles? Commissioner Quarles: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p2-program-rules:officials:same_reason_both_ways:01
+  passage: 'Supervisor Fairweather: We''re on the rules for the town''s affordable housing program. I''ll open it up to members of the board. Trustee Lindqvist: The rules are strict, and that is exactly why I am voting for them: they keep the housing affordable. Supervisor Fairweather: Understood. Trustee Estrada? Trustee Estrada: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p2-program-rules:officials:staff_paraphrase:00
+  passage: 'Chair Okafor: Next on the agenda, the rules for the town''s affordable housing program. Members, discussion? Staff: We''ve heard from a lot of residents about the rules for the town''s affordable housing program, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Whitfield: Thank you. I will read them. Chair Okafor: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p2-program-rules:officials:staff_paraphrase:01
+  passage: 'Mayor Thackeray: Turning to the rules for the town''s affordable housing program. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the rules for the town''s affordable housing program, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Whitfield: Thank you. I will read them. Mayor Thackeray: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p2-program-rules:officials:unrelated_sense:00
+  passage: 'Alder Springs City Council, item 5. Supervisor Vasquez: Staff has a short item. Trustee Quarles: Staff noted this: I''m with the rec center. We offer affordable program rules for swim class, ages eight and up, free towels included. Supervisor Vasquez: Understood. Trustee Umber? Trustee Umber: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p2-program-rules:officials:unrelated_sense:01
+  passage: 'Lakeside City Council, item 9. Chair Galvin: Staff has a short item. Commissioner Dunleavy: Staff noted this: The library has a house rules sign by the study room; please keep the volume low. Chair Galvin: Understood. Commissioner Bellamy? Commissioner Bellamy: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p2-program-rules:officials:wrong_topic:00
+  passage: 'Stillwater Village Board, item 19, the senior center bus schedule. Chair Okafor: Discussion? Supervisor Umber: I support it; the need is clear. Supervisor Ekstrom: I agree. I move to approve the senior center bus schedule. Supervisor Umber: Second. Chair Okafor: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p2-program-rules:officials:wrong_topic:01
+  passage: 'Cobb Ridge City Council, item 11, the senior center bus schedule. Mayor Reyes: Discussion? Councilmember Whitfield: I support it; the need is clear. Councilmember Brandt: I agree. I move to approve the senior center bus schedule. Councilmember Whitfield: Second. Mayor Reyes: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p2-program-rules:officials:wrong_topic:02
+  passage: 'Lakeside Board of Supervisors, item 11, the animal control van lease. Village President Nwosu: Discussion? Trustee Sandoval: I support it; the need is clear. Trustee Kowal: I agree. I move to approve the animal control van lease. Trustee Sandoval: Second. Village President Nwosu: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p2-program-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p3-site:alternative_site:00
+  passage: 'Marrow Creek County Commission, regular meeting. Mayor Dunleavy: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. Please build the affordable housing at the old depot lot, not on Alder Street. It''s closer to the bus line and away from the school. Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: affordable-housing.p3-site:alternative_site:01
+  passage: 'Village President Abara: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Please build the affordable housing at the old depot lot, not on Alder Street. It''s closer to the bus line and away from the school. Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: affordable-housing.p3-site:amendment_request:00
+  passage: 'Pellam City Council, regular meeting. Mayor Dunleavy: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. Please approve the Alder Street site, but amend the plan to lower the building height. That''s all I have.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p3-site:amendment_request:01
+  passage: 'Council President Achterberg: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Please approve the Alder Street site, but amend the plan to lower the building height. I appreciate your listening.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: affordable-housing.p3-site:both_sides:00
+  passage: 'Stillwater Borough Council, item 13. Mayor Corrigan: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I coach youth soccer here in town. I support the Alder Street site for the affordable housing development. Thank you. Mayor Corrigan: Thank you. Next speaker, please. I''m a retired schoolteacher and I live nearby. Please vote no on the site. Alder Street can''t handle more traffic.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:both_sides:01
+  passage: 'Pinecrest Borough Council, regular meeting. Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you. I coach youth soccer here in town. Please vote no on the site. Alder Street can''t handle more traffic. Thank you. Chair Okafor: Thank you. Next speaker, please. Good evening, council. I live on Maple Street. Vote yes on the Alder Street affordable housing site. I appreciate your listening.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:both_sides:02
+  passage: 'Harmon County Commission, regular meeting. Council President Nwosu: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''ve lived in this town for twenty years. Vote yes on the Alder Street affordable housing site. Thanks, council. Council President Nwosu: Thank you. Next speaker, please. Good evening. I volunteer at the senior center. I''m against building the affordable homes on Alder Street.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:conditional_support:00
+  passage: 'Tern Hollow City Council, regular meeting. Supervisor Brandt: Public comment is open on item 22. Please keep remarks to three minutes. I live on Cedar Court and I wanted to say something tonight. I would support the Alder Street site if the development includes a sidewalk to the school. Thanks, council.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p3-site:conditional_support:01
+  passage: 'Mayor Rasmussen: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''ve lived in this town for twenty years. I would support the Alder Street site if the development includes a sidewalk to the school.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p3-site:consent_vote:00
+  passage: 'Council President Ekstrom: Items 5 through 11 are on the consent agenda, including Resolution approving the Alder Street site for an affordable housing development. Does any member want to pull an item? Hearing none, I''ll take a motion. Councilmember Sandoval: So moved. Councilmember Reyes: Second. Council President Ekstrom: All in favor? Aye. Motion carries seven to zero.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: affordable-housing.p3-site:council_question_to_staff:00
+  passage: 'Councilmember Bellamy: Staff, how many homes would fit on the Alder Street site, and what would it cost the town? City Manager Ibarra: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p3-site:council_question_to_staff:01
+  passage: 'Commissioner Brandvold: Staff, who would own the Alder Street site after construction, and what are the next steps? City Manager Zeller: I''ll get you a number by Friday.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: affordable-housing.p3-site:independence:00
+  passage: 'Brennick Borough Council, item 23. Mayor Whitcomb: The public hearing is open on item 23. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I coach youth soccer here in town. I have a separate concern about the school crossing, and I''ll raise it later. On this item: Don''t approve this location for the housing development. Thanks, council.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p3-site:independence:01
+  passage: 'Mayor Achterberg: Public comment is open on item 6. Please keep remarks to three minutes. Evening. I own a small shop downtown. I have a separate concern about the school crossing, and I''ll raise it later. On this item: I''m in favor of building the affordable homes on Alder Street. That''s all I have.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p3-site:independence:02
+  passage: 'Lakeside County Commission, regular meeting. Mayor Abara: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. I have a separate concern about the school crossing, and I''ll raise it later. On this item: Approve the site for affordable housing. The lot has sat empty for years. Thank you for your time.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p3-site:long_opponent_short_supporters:00
+  passage: 'Marrow Creek Borough Council, item 10. Mayor Whitcomb: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I oppose the Alder Street site for affordable housing. Please vote no on the site. Alder Street can''t handle more traffic. Don''t approve this location for the housing development. I''m against building the affordable homes on Alder Street. The Alder Street lot is owned by the town. I could go on, but that is where I land. Mayor Whitcomb: Thank you. Who''s next? Please approve the site. It''s near the bus line and the grocery store. Mayor Whitcomb: Thank you. Next speaker. I''m in favor of building the affordable homes on Alder Street. Mayor Whitcomb: Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p3-site:no_public_comment:00
+  passage: 'Chair Dunleavy: Is there anyone who would like to speak on the proposed site on Alder Street for an affordable housing development? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: affordable-housing.p3-site:officials_only:00
+  passage: 'Council President Dunleavy: No one has signed up to speak on the proposed site on Alder Street for an affordable housing development, so we''ll go to council. Councilmember Haskell: I support the Alder Street site for the affordable housing development. Councilmember Whitfield: Please vote no on the site. Alder Street can''t handle more traffic.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p3-site:officials_only:01
+  passage: 'Supervisor Fairweather: The clerk reports no one is signed up on the proposed site on Alder Street for an affordable housing development. Members? Trustee Oyelaran: Please approve the site. It''s near the bus line and the grocery store. Trustee Jessup: Don''t approve this location for the housing development.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: affordable-housing.p3-site:passing_mention:00
+  passage: 'Councilmember Kowal: Under the consent and calendar items this year staff listed the Alder Street lot, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p3-site:passing_mention:01
+  passage: 'Councilmember Zeller: Under the consent and calendar items this year staff listed the Alder Street lot, the senior van, the library annex, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: affordable-housing.p3-site:plain_against:00
+  passage: 'Mayor Zeller: Public comment is open on item 2. Please keep remarks to three minutes. Good evening everyone. I''m a longtime resident. I oppose the Alder Street site for affordable housing.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_against:01
+  passage: 'Quillby County Commission, item 22. Village President Fairweather: The public hearing is open on item 22. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. Please vote no on the site. Alder Street can''t handle more traffic. That''s all I have.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_against:02
+  passage: 'Marlow Borough Council, item 23. Chair Brandvold: The public hearing is open on item 23. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Don''t approve this location for the housing development.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_against:03
+  passage: 'Alder Springs Borough Council, item 15. Village President Bellamy: Public comment is open on item 15. Please keep remarks to three minutes. I''m here on behalf of our neighborhood association. I''m against building the affordable homes on Alder Street.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_against:04
+  passage: 'Chair Dunleavy: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I volunteer at the senior center. Vote no on the Alder Street site. The drainage there is poor. I appreciate your listening.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_against:05
+  passage: 'Village President Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I oppose the Alder Street site for affordable housing. That''s all I have.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_against:06
+  passage: 'Fairhaven Borough Council, item 21. Mayor Whitcomb: Next up is public comment on item 21. You''ll have three minutes. Go ahead when you''re ready. I''ve lived in this town for twenty years. Please vote no on the site. Alder Street can''t handle more traffic.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:plain_for:00
+  passage: 'Chair Hale: Public comment is open on item 4. Please keep remarks to three minutes. Good evening everyone. I''m a longtime resident. I support the Alder Street site for the affordable housing development. Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:plain_for:01
+  passage: 'Marlow Village Board, regular meeting. Council President Vasquez: Public comment is open on item 3. Please keep remarks to three minutes. Good evening. I volunteer at the senior center. Please approve the site. It''s near the bus line and the grocery store. I appreciate your listening.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:plain_for:02
+  passage: 'Chair Moreau: Next up is public comment on item 20. You''ll have three minutes. Go ahead when you''re ready. I''m a retired schoolteacher and I live nearby. Vote yes on the Alder Street affordable housing site. Thank you for your time.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:plain_for:03
+  passage: 'Brennick Board of Supervisors, item 11. Council President Sandoval: Public comment is open on item 11. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. I''m in favor of building the affordable homes on Alder Street.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:plain_for:04
+  passage: 'Pinecrest Borough Council, regular meeting. Mayor Quarles: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m a retired schoolteacher and I live nearby. Approve the site for affordable housing. The lot has sat empty for years.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:plain_for:05
+  passage: 'Lakeside Board of Supervisors, item 19. Village President Castellan: The public hearing is open on item 19. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I support the Alder Street site for the affordable housing development. Thank you for your time.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:plain_for:06
+  passage: 'Cobb Ridge Village Board, item 4. Chair Corrigan: Public comment is open on item 4. Please keep remarks to three minutes. Thank you. I coach youth soccer here in town. Please approve the site. It''s near the bus line and the grocery store. I appreciate your listening.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:procedural_continuance:00
+  passage: 'Council President Thackeray: Item 19, the proposed site on Alder Street for an affordable housing development. We have no one signed up to speak. Councilmember Kowal: I move to continue this item to the next meeting so staff can finish the analysis. Councilmember Achterberg: Second. All in favor? Aye.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: affordable-housing.p3-site:public_for_officials_against:00
+  passage: 'Alder Springs Town Board, regular meeting. Chair Castellan: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m in favor of building the affordable homes on Alder Street. Commissioner Nwosu: Thank you. I''ll be honest, I''m not there yet. Please vote no on the site. Alder Street can''t handle more traffic.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p3-site:reason_not_position:00
+  passage: 'Chair Corrigan: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. The Alder Street lot is owned by the town.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p3-site:reason_not_position:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. The environmental review on the Alder Street lot was completed last year.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p3-site:reason_not_position:02
+  passage: 'Alder Springs Town Board, regular meeting. Council President Estrada: Public comment is open on item 22. Please keep remarks to three minutes. Thanks for having me. I run a business a few blocks from here. The environmental review on the Alder Street lot was completed last year. I wanted that on the record.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p3-site:reason_not_position:03
+  passage: 'Windermoor County Commission, item 17. Mayor Whitcomb: Next up is public comment on item 17. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The Alder Street lot is owned by the town. I wanted that on the record.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p3-site:rhetorical_ask:00
+  passage: 'Harmon City Council, regular meeting. Chair Whitcomb: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I volunteer at the senior center. Why put an entire development on a narrow street? Vote no on the Alder Street site.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p3-site:rhetorical_ask:01
+  passage: 'Cobb Ridge Board of Supervisors, item 7. Chair Galvin: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Where else will we find a lot near transit? Approve the Alder Street site.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p3-site:routine_update:00
+  passage: 'Housing Coordinator Ayodele: A quick report. The site survey for the Alder Street lot is finished and posted. No action tonight.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p3-site:routine_update:01
+  passage: 'Clerk Marlowe: The development site tour is scheduled for Friday. Nothing for council to act on.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: affordable-housing.p3-site:same_reason_both_ways:00
+  passage: 'Brennick City Council, regular meeting. Chair Ibarra: Next up is public comment on item 2. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. The site is close to the bus line, and that is exactly why I am voting against it: the street is already congested. Thank you for your time.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p3-site:same_reason_both_ways:01
+  passage: 'Windermoor Board of Supervisors, item 24. Council President Brandt: The public hearing is open on item 24. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. The site is close to the bus line, and that is exactly why I am voting for it.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p3-site:staff_paraphrase:00
+  passage: 'Councilmember Achterberg: I want to say that we''ve heard from a lot of neighbors about the proposed site on Alder Street for an affordable housing development. I''ve heard it at the grocery store and in my inbox.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p3-site:staff_paraphrase:01
+  passage: 'Trustee Galvin: Staff has received several emails about the proposed site on Alder Street for an affordable housing development. Some write in favor and some write against; we haven''t summarized a count.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p3-site:staff_paraphrase:02
+  passage: 'Staff: Our office has been getting calls about the proposed site on Alder Street for an affordable housing development, and the messages are in the packet for members to read.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p3-site:staff_paraphrase:03
+  passage: 'Trustee Whitfield: A number of residents have contacted me about the proposed site on Alder Street for an affordable housing development. I''ll read them all before the vote.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: affordable-housing.p3-site:unrelated_sense:00
+  passage: 'Mayor Yamashiro: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I''m with the Alder Street block party. We close the street for a few hours on Saturday and need volunteers.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p3-site:unrelated_sense:01
+  passage: The site for the church bake sale moved to the hall on Alder, so bring your tables inside.
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p3-site:unrelated_sense:02
+  passage: Our running club changed its starting site to the Alder Street trailhead for the spring series.
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: affordable-housing.p3-site:wrong_topic:00
+  passage: 'Council President Zeller: Item 18 is the fire station door repair. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p3-site:wrong_topic:01
+  passage: 'Mayor Pruitt: Item 18 is the senior center bus schedule. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p3-site:wrong_topic:02
+  passage: 'Mayor Okafor: Item 12 is the snowplow bid. Public comment is open. Resident: I''m asking you to approve it. Thank you.'
+  proposition: affordable-housing.p3-site
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: affordable-housing.p3-site:officials:alternative_site:00
+  passage: 'Quillby Town Board, regular meeting. Supervisor Thackeray: Item 10, the proposed site on Alder Street for an affordable housing development. We have the staff report; who would like to start? Trustee Moreau: I would rather see the affordable housing at the old depot lot. I will vote against the Alder Street site. Supervisor Thackeray: Thanks. Go ahead. Trustee Delacroix: I agree with Moreau and will vote the same way.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: affordable-housing.p3-site:officials:alternative_site:01
+  passage: 'Supervisor Zeller: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Trustee Reyes: I would rather see the affordable housing at the old depot lot. I will vote against the Alder Street site. Supervisor Zeller: Thanks. Go ahead. Trustee Brandvold: I agree with Reyes and will vote the same way.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: affordable-housing.p3-site:officials:amendment_request:00
+  passage: 'Eastmere Town Board, item 10. Mayor Estrada: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Councilmember Whitfield: Before I say how I will vote, could the plan for the Alder Street site be amended to lower the building height? Mayor Estrada: Thank you. Go ahead. Councilmember Zeller: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p3-site:officials:amendment_request:01
+  passage: 'Lakeside County Commission, item 12. Mayor Jessup: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Commissioner Reyes: Before I say how I will vote, could the plan for the Alder Street site be amended to lower the building height? Mayor Jessup: Thank you. Go ahead. Commissioner Moreau: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: affordable-housing.p3-site:officials:both_sides:00
+  passage: 'Marlow City Council, regular meeting. Supervisor Quarles: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Trustee Hale: I support the Alder Street site for the affordable housing development. Trustee Thackeray: Please vote no on the site. Alder Street can''t handle more traffic. Supervisor Quarles: Thank you both. Go ahead, Trustee Galvin. Trustee Galvin: I''m with Hale on this. Trustee Hale: I move to approve the Alder Street site for the affordable housing development. Trustee Galvin: Second.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:officials:both_sides:01
+  passage: 'Pinecrest Borough Council, item 23. Chair Hale: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Commissioner Whitcomb: Please vote no on the site. Alder Street can''t handle more traffic. Commissioner Pruitt: Vote yes on the Alder Street affordable housing site. Chair Hale: Thank you both. Go ahead, Commissioner Nakamura. Commissioner Nakamura: I''m with Whitcomb on this. Commissioner Whitcomb: I move to approve the Alder Street site for the affordable housing development. Commissioner Nakamura: Second.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:officials:both_sides:02
+  passage: 'Supervisor Abara: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Trustee Vasquez: Vote yes on the Alder Street affordable housing site. Trustee Jessup: I''m against building the affordable homes on Alder Street. Supervisor Abara: Thank you both. Go ahead, Trustee Galvin. Trustee Galvin: I''m with Vasquez on this. Trustee Vasquez: I move to approve the Alder Street site for the affordable housing development. Trustee Galvin: Second.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:officials:both_sides:03
+  passage: 'Brennick Borough Council, regular meeting. Chair Delacroix: Moving on to the proposed site on Alder Street for an affordable housing development. Staff has presented, and the floor is open to the members. Supervisor Abara: I''m against building the affordable homes on Alder Street. Supervisor Ibarra: Approve the site for affordable housing. The lot has sat empty for years. Chair Delacroix: Thank you both. Go ahead, Supervisor Whitcomb. Supervisor Whitcomb: I''m with Abara on this. Supervisor Abara: I move to approve the Alder Street site for the affordable housing development. Supervisor Whitcomb: Second.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: affordable-housing.p3-site:officials:conditional_support:00
+  passage: 'Hollin Bay Board of Supervisors, regular meeting. Council President Estrada: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Councilmember Achterberg: I would support the Alder Street site if the development includes a sidewalk to the school. With that in the motion, I am a yes. Council President Estrada: Thank you. Go ahead. Councilmember Lindqvist: I agree with Achterberg and will vote yes with that condition. Council President Estrada: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p3-site:officials:conditional_support:01
+  passage: 'Windermoor Village Board, item 3. Chair Castellan: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Supervisor Corrigan: I would support the Alder Street site if the development includes a sidewalk to the school. With that in the motion, I am a yes. Chair Castellan: Thank you. Go ahead. Supervisor Kowal: I agree with Corrigan and will vote yes with that condition. Chair Castellan: Seeing no objection, we''ll add it to the motion.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: affordable-housing.p3-site:officials:consent_vote:00
+  passage: 'Brennick Borough Council, consent agenda. Mayor Achterberg: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving the Alder Street site for an affordable housing development; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Sandoval: Move to approve the consent agenda. Commissioner Oyelaran: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p3-site:officials:consent_vote:01
+  passage: 'Cobb Ridge Borough Council, consent agenda. Council President Castellan: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving the Alder Street site for an affordable housing development; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Sandoval: Move to approve the consent agenda. Councilmember Achterberg: Second. Council President Castellan: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p3-site:officials:consent_vote:02
+  passage: 'Cobb Ridge Borough Council, consent agenda. Chair Reyes: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving the Alder Street site for an affordable housing development; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Ekstrom: Move to approve the consent agenda. Supervisor Bellamy: Second. Chair Reyes: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p3-site:officials:consent_vote:03
+  passage: 'Lakeside City Council, consent agenda. Chair Zeller: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; Resolution approving the Alder Street site for an affordable housing development; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Supervisor Okafor: Move to approve the consent agenda. Supervisor Rasmussen: Second. Chair Zeller: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: affordable-housing.p3-site:officials:council_question_to_staff:00
+  passage: 'Village President Quarles: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Nwosu: How many homes would fit on the Alder Street site, and what would it cost the town? Staff: That is in the appendix, and I can walk you through it. Trustee Rasmussen: And one more question: who would own the Alder Street site after construction, and what are the next steps? Staff: We will include that as well.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p3-site:officials:council_question_to_staff:01
+  passage: 'Tern Hollow Board of Supervisors, item 23. Mayor Moreau: Moving on to the proposed site on Alder Street for an affordable housing development. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Councilmember Nwosu: How many homes would fit on the Alder Street site, and what would it cost the town? Staff: That is in the appendix, and I can walk you through it. Councilmember Okafor: And one more question: who would own the Alder Street site after construction, and what are the next steps? Staff: We will include that as well.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p3-site:officials:council_question_to_staff:02
+  passage: 'Marlow County Commission, item 14. Chair Castellan: Item 14, the proposed site on Alder Street for an affordable housing development. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Supervisor Haskell: How many homes would fit on the Alder Street site, and what would it cost the town? Staff: That is in the appendix, and I can walk you through it. Supervisor Rasmussen: And one more question: who would own the Alder Street site after construction, and what are the next steps? Staff: We will include that as well.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: affordable-housing.p3-site:officials:independence:00
+  passage: 'Marrow Creek Village Board, item 6. Mayor Hale: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Councilmember Ekstrom: I have separate concerns about the school crossing, and I''ll take that up when it comes back. On this item: Don''t approve this location for the housing development. Mayor Hale: Thank you. Councilmember Vasquez: I have nothing to add to that.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: affordable-housing.p3-site:officials:independence:01
+  passage: 'Alder Springs Village Board, regular meeting. Village President Hale: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Trustee Nwosu: I have separate concerns about the school crossing, and I''ll take that up when it comes back. On this item: I''m in favor of building the affordable homes on Alder Street. Village President Hale: Thank you. Trustee Lindqvist: I have nothing to add to that.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: affordable-housing.p3-site:officials:long_opponent_short_supporters:00
+  passage: 'Alder Springs City Council, regular meeting. Mayor Whitcomb: Item 20, the proposed site on Alder Street for an affordable housing development. We have the staff report; who would like to start? Commissioner Brandvold: I oppose the Alder Street site for affordable housing. Please vote no on the site. Alder Street can''t handle more traffic. Don''t approve this location for the housing development. I''m against building the affordable homes on Alder Street. The Alder Street lot is owned by the town. I could go on, but that is where I land. Commissioner Abara: I disagree. I am for it. Commissioner Kowal: Same. Please approve the site. It''s near the bus line and the grocery store. Mayor Whitcomb: Thank you all.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: affordable-housing.p3-site:officials:no_public_comment:00
+  passage: 'Cobb Ridge Borough Council, item 11. Council President Hale: The clerk reports there are no cards for this item. Members? Councilmember Haskell: I oppose the Alder Street site for affordable housing. Councilmember Haskell: I move to deny the Alder Street site for the affordable housing development. Councilmember Yamashiro: Second. Council President Hale: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: affordable-housing.p3-site:officials:no_public_comment:01
+  passage: 'Eastmere Village Board, item 6. Council President Galvin: The clerk reports there are no cards for this item. Members? Councilmember Quarles: Please approve the site. It''s near the bus line and the grocery store. Councilmember Quarles: I move to approve the Alder Street site for the affordable housing development. Councilmember Ekstrom: Second. Council President Galvin: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: affordable-housing.p3-site:officials:officials_only:00
+  passage: 'Hollin Bay County Commission work session, item 21: no vote tonight. Mayor Ekstrom: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Councilmember Vasquez: I oppose the Alder Street site for affordable housing. Councilmember Oyelaran: Don''t approve this location for the housing development. Councilmember Pruitt: I am against it as well. Mayor Ekstrom: Noted. Staff has direction.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: affordable-housing.p3-site:officials:officials_only:01
+  passage: 'Eastmere Village Board work session, item 4: no vote tonight. Mayor Nakamura: Moving on to the proposed site on Alder Street for an affordable housing development. Staff has presented, and the floor is open to the members. Councilmember Kowal: Please approve the site. It''s near the bus line and the grocery store. Councilmember Lindqvist: I disagree. Don''t approve this location for the housing development. Councilmember Ibarra: I lean toward Kowal on this. Mayor Nakamura: We do not agree, and that is useful for staff to hear.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: affordable-housing.p3-site:officials:officials_only:02
+  passage: 'Tern Hollow Board of Supervisors work session, item 4: no vote tonight. Mayor Lindqvist: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Commissioner Reyes: Vote yes on the Alder Street affordable housing site. Commissioner Ekstrom: The plan is sound and I''m a yes. Commissioner Okafor: Count me in for it too. Mayor Lindqvist: Good. Staff has direction.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: affordable-housing.p3-site:officials:passing_mention:00
+  passage: 'Harmon Village Board, capital plan overview. Village President Umber: Staff will summarize the list. Trustee Haskell: Under the work list this year staff has the Alder Street lot, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p3-site:officials:passing_mention:01
+  passage: 'Windermoor Borough Council, capital plan overview. Chair Oyelaran: Staff will summarize the list. Supervisor Yamashiro: Under the work list this year staff has the Alder Street lot, the fleet replacement, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: affordable-housing.p3-site:officials:plain_against:00
+  passage: 'Harmon Town Board, item 14. Village President Brandt: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Trustee Okafor: I oppose the Alder Street site for affordable housing. Village President Brandt: Thank you. Go ahead. Trustee Kowal: I agree and I will vote against it. Trustee Okafor: I move to deny the Alder Street site for the affordable housing development. Trustee Kowal: Second. Village President Brandt: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:officials:plain_against:01
+  passage: 'Harmon Board of Supervisors, item 18. Mayor Corrigan: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Councilmember Abara: Please vote no on the site. Alder Street can''t handle more traffic. Mayor Corrigan: Thank you. Go ahead. Councilmember Okafor: I agree and I will vote against it. Councilmember Abara: I move to deny the Alder Street site for the affordable housing development. Councilmember Okafor: Second. Mayor Corrigan: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:officials:plain_against:02
+  passage: 'Council President Pruitt: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Councilmember Abara: Don''t approve this location for the housing development. Council President Pruitt: Thank you. Go ahead. Councilmember Dunleavy: I agree and I will vote against it. Councilmember Abara: I move to deny the Alder Street site for the affordable housing development. Councilmember Dunleavy: Second. Council President Pruitt: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: affordable-housing.p3-site:officials:plain_for:00
+  passage: 'Stillwater Town Board, regular meeting. Chair Rasmussen: Item 14, the proposed site on Alder Street for an affordable housing development. We have the staff report; who would like to start? Commissioner Thackeray: I support the Alder Street site for the affordable housing development. Chair Rasmussen: Thank you, Commissioner Vasquez. Go ahead. Commissioner Vasquez: I agree with that, and I will say so on the record. Commissioner Thackeray: I move to approve the Alder Street site for the affordable housing development. Commissioner Vasquez: Second. Chair Rasmussen: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:officials:plain_for:01
+  passage: 'Pellam Borough Council, regular meeting. Mayor Hale: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Commissioner Whitfield: Please approve the site. It''s near the bus line and the grocery store. Mayor Hale: Thank you, Commissioner Nwosu. Go ahead. Commissioner Nwosu: I agree with that, and I will say so on the record. Commissioner Whitfield: I move to approve the Alder Street site for the affordable housing development. Commissioner Nwosu: Second. Mayor Hale: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:officials:plain_for:02
+  passage: 'Mayor Delacroix: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Commissioner Ekstrom: Vote yes on the Alder Street affordable housing site. Mayor Delacroix: Thank you, Commissioner Nwosu. Go ahead. Commissioner Nwosu: I agree with that, and I will say so on the record. Commissioner Ekstrom: I move to approve the Alder Street site for the affordable housing development. Commissioner Nwosu: Second. Mayor Delacroix: All in favor? Aye. Any opposed? None. The motion carries.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: affordable-housing.p3-site:officials:procedural_continuance:00
+  passage: 'Stillwater Village Board, regular meeting. Mayor Kowal: Moving on to the proposed site on Alder Street for an affordable housing development. Staff has presented, and the floor is open to the members. Commissioner Moreau: I move to continue the proposed site on Alder Street for an affordable housing development to the next regular meeting. Commissioner Nakamura: Second. Mayor Kowal: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p3-site:officials:procedural_continuance:01
+  passage: 'Marlow Borough Council, regular meeting. Mayor Galvin: Moving on to the proposed site on Alder Street for an affordable housing development. Staff has presented, and the floor is open to the members. Councilmember Okafor: I move to continue the proposed site on Alder Street for an affordable housing development to the next regular meeting. Councilmember Oyelaran: Second. Mayor Galvin: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p3-site:officials:procedural_continuance:02
+  passage: 'Windermoor County Commission, item 24. Chair Abara: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Commissioner Brandvold: I move to continue the proposed site on Alder Street for an affordable housing development to the next regular meeting. Commissioner Grewal: Second. Chair Abara: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p3-site:officials:procedural_continuance:03
+  passage: 'Tern Hollow Village Board, item 13. Mayor Pruitt: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Commissioner Reyes: I move to continue the proposed site on Alder Street for an affordable housing development to the next regular meeting. Commissioner Abara: Second. Mayor Pruitt: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: affordable-housing.p3-site:officials:public_for_officials_against:00
+  passage: 'Mayor Castellan: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. I''m in favor of building the affordable homes on Alder Street. Thank you. Mayor Castellan: Thank you. Members? Councilmember Hale: After hearing from the public, I have decided. Please vote no on the site. Alder Street can''t handle more traffic. Councilmember Sandoval: I agree with Hale.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: affordable-housing.p3-site:officials:public_for_officials_against:01
+  passage: 'Quillby Village Board, item 3. Council President Grewal: Item 3, the proposed site on Alder Street for an affordable housing development. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. Vote no on the Alder Street site. The drainage there is poor. Thank you. Council President Grewal: Thank you. Members? Councilmember Bellamy: After hearing from the public, I have decided. Vote yes on the Alder Street affordable housing site. Councilmember Ibarra: I agree with Bellamy.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: affordable-housing.p3-site:officials:public_only:00
+  passage: 'Brennick Board of Supervisors, item 19. Supervisor Vasquez: Public comment on the proposed site on Alder Street for an affordable housing development. Resident: I live on the east side. I support the Alder Street site for the affordable housing development. Thank you. Supervisor Vasquez: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p3-site:officials:public_only:01
+  passage: 'Quillby Board of Supervisors, item 16. Mayor Estrada: Public comment on the proposed site on Alder Street for an affordable housing development. Resident: I live on the east side. Please approve the site. It''s near the bus line and the grocery store. Thank you. Mayor Estrada: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: affordable-housing.p3-site:officials:reason_not_position:00
+  passage: 'Marlow Borough Council, regular meeting. Mayor Delacroix: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Commissioner Jessup: I am not ready to say how I will vote. The Alder Street lot is owned by the town. I want to hear more from staff. Mayor Delacroix: Thank you. Go ahead. Commissioner Abara: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p3-site:officials:reason_not_position:01
+  passage: 'Chair Jessup: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Commissioner Castellan: I am not ready to say how I will vote. The environmental review on the Alder Street lot was completed last year. I want to hear more from staff. Chair Jessup: Thank you. Go ahead. Commissioner Vasquez: Same here. I have not made up my mind and I will keep reading.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: affordable-housing.p3-site:officials:rhetorical_ask:00
+  passage: 'Pellam Borough Council, item 9. Supervisor Yamashiro: Turning to the proposed site on Alder Street for an affordable housing development. I''ll recognize members in order. Trustee Brandt: Why put a whole development on a narrow street? So I am voting against the Alder Street site. Supervisor Yamashiro: Thanks. Go ahead. Trustee Estrada: No further comment for now.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: affordable-housing.p3-site:officials:rhetorical_ask:01
+  passage: 'Supervisor Moreau: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Trustee Fairweather: Where else will we find a lot this close to transit? So I am voting to approve the Alder Street site. Supervisor Moreau: Thanks. Go ahead. Trustee Jessup: No further comment for now.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: affordable-housing.p3-site:officials:routine_update:00
+  passage: 'Stillwater Board of Supervisors, staff updates. Mayor Quarles: Any updates from staff? Housing Coordinator Ayodele: A quick report. The site survey for the Alder Street lot is finished and posted. No action tonight. Councilmember Okafor: Thank you, that is helpful. Mayor Quarles: Noted. Next item.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p3-site:officials:routine_update:01
+  passage: 'Hollin Bay Board of Supervisors, staff updates. Council President Kowal: Any updates from staff? Clerk Marlowe: The development site tour is scheduled for Friday. Nothing for council to act on. Councilmember Dunleavy: Thank you, that is helpful. Council President Kowal: Noted. Next item.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: affordable-housing.p3-site:officials:same_reason_both_ways:00
+  passage: 'Tern Hollow Village Board, regular meeting. Mayor Dunleavy: Item 2, the proposed site on Alder Street for an affordable housing development. We have the staff report; who would like to start? Councilmember Ekstrom: The site is close to the bus line, and that is exactly why I am voting against it: the street is already congested. Mayor Dunleavy: Understood. Councilmember Delacroix? Councilmember Delacroix: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: affordable-housing.p3-site:officials:same_reason_both_ways:01
+  passage: 'Alder Springs Board of Supervisors, item 21. Council President Fairweather: We''re on the proposed site on Alder Street for an affordable housing development. I''ll open it up to members of the board. Councilmember Corrigan: The site is close to the bus line, and that is exactly why I am voting for it. Council President Fairweather: Understood. Councilmember Brandvold? Councilmember Brandvold: Same reasoning here; I will vote the same way.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: affordable-housing.p3-site:officials:staff_paraphrase:00
+  passage: 'Hollin Bay Village Board, item 16. Chair Pruitt: Moving on to the proposed site on Alder Street for an affordable housing development. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the proposed site on Alder Street for an affordable housing development, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Whitcomb: Thank you. I will read them. Chair Pruitt: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p3-site:officials:staff_paraphrase:01
+  passage: 'Mayor Nakamura: Next on the agenda, the proposed site on Alder Street for an affordable housing development. Members, discussion? Staff: We''ve heard from a lot of residents about the proposed site on Alder Street for an affordable housing development, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Delacroix: Thank you. I will read them. Mayor Nakamura: We''ll take the item up at the next meeting.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: affordable-housing.p3-site:officials:unrelated_sense:00
+  passage: 'Tern Hollow Town Board, item 23. Supervisor Kowal: Staff has a short item. Trustee Brandt: Staff noted this: I''m with the Alder Street block party. We close the street for a few hours on Saturday and need volunteers. Supervisor Kowal: Understood. Trustee Fairweather? Trustee Fairweather: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p3-site:officials:unrelated_sense:01
+  passage: 'Marrow Creek City Council, item 16. Council President Abara: Staff has a short item. Councilmember Rasmussen: Staff noted this: The site for the church bake sale moved to the hall on Alder, so bring your tables inside. Council President Abara: Understood. Councilmember Oyelaran? Councilmember Oyelaran: Nothing from me; I am glad it is handled.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: affordable-housing.p3-site:officials:wrong_topic:00
+  passage: 'Pinecrest City Council, item 14, the snowplow bid. Chair Ibarra: Discussion? Supervisor Lindqvist: I support it; the need is clear. Supervisor Yamashiro: I agree. I move to approve the snowplow bid. Supervisor Lindqvist: Second. Chair Ibarra: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p3-site:officials:wrong_topic:01
+  passage: 'Pellam Town Board, item 7, the cemetery mowing contract. Chair Moreau: Discussion? Supervisor Pruitt: I support it; the need is clear. Supervisor Dunleavy: I agree. I move to approve the cemetery mowing contract. Supervisor Pruitt: Second. Chair Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: affordable-housing.p3-site:officials:wrong_topic:02
+  passage: 'Cobb Ridge City Council, item 22, the parade street closure permit. Mayor Abara: Discussion? Councilmember Hale: I support it; the need is clear. Councilmember Zeller: I agree. I move to approve the parade street closure permit. Councilmember Hale: Second. Mayor Abara: All in favor? Aye. It passes unanimously.'
+  proposition: affordable-housing.p3-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic

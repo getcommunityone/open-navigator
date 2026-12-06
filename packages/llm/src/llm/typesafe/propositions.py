@@ -1647,13 +1647,90 @@ _theme(
 # --- Curated topics built from C3 themes (#1844) ------------------------------------------------------------------
 # Five themes became curated topics with their own keyword links. They read the same propositions as the theme(s) they
 # come from, under the curated topic's own id and slugs, so the two never drift apart.
+# Wording that names the topic outright (#2113), keyed by the curated slug. Same fix as homelessness p1/p2/p5 (#2089):
+# an unanchored phrase like "approve the drainage project" made Jev read any approved project as for. The theme rows
+# the curated topics copy from keep their own wording, so only these five curated topics re-read.
+_ANCHORED: dict[str, tuple[str, str]] = {
+    "budget.p1-adopt-budget": ("adopt the identified version of the government's annual budget", "annual budget"),
+    "budget.p2-amendment": (
+        "approve the named amendment or reallocation of funds within the government's budget",
+        "government budget amendment",
+    ),
+    "local-taxation.p1-tax-change": (
+        "approve the named local tax change (raise, renew, reduce or repeal, as stated in the label)",
+        "local tax change",
+    ),
+    "local-taxation.p2-ballot": ("place the local tax change on the ballot for voters", "local tax ballot referral"),
+    "zoning-regulations.p1-approve-item": (
+        "approve the identified application to rezone land (a zoning map change) as proposed",
+        "rezoning",
+    ),
+    "zoning-regulations.p2-code-amendment": (
+        "adopt the amendment to the zoning code (the text of the zoning ordinance)",
+        "zoning code amendment",
+    ),
+    "affordable-housing.p1-funding": (
+        "fund affordable housing for low- and moderate-income households",
+        "affordable housing funding",
+    ),
+    "affordable-housing.p2-program-rules": (
+        "adopt the rules of a local affordable housing program (eligibility, income limits or set-asides)",
+        "affordable housing program rules",
+    ),
+    "affordable-housing.p3-site": (
+        "approve the proposed site for an affordable housing development",
+        "affordable housing site",
+    ),
+    "water-sewer-stormwater.p1-rate-change": (
+        "approve the water utility rate change for drinking water customers",
+        "water utility rate change",
+    ),
+    "water-sewer-stormwater.p2-infrastructure": (
+        "approve the drinking water supply, treatment or distribution infrastructure project",
+        "drinking water project",
+    ),
+    "water-sewer-stormwater.p3-conservation-rule": (
+        "adopt the water conservation rule (limits on how residents may use water)",
+        "water conservation rule",
+    ),
+    "water-sewer-stormwater.p4-rate-charge": (
+        "approve the sewer utility rate or sewer connection charge",
+        "sewer rate",
+    ),
+    "water-sewer-stormwater.p5-extension": (
+        "approve the sewer line extension or wastewater treatment capacity project",
+        "sewer project",
+    ),
+    "water-sewer-stormwater.p6-connection-requirement": (
+        "adopt a requirement that properties connect to the public sewer system",
+        "sewer connection requirement",
+    ),
+    "water-sewer-stormwater.p7-fee": (
+        "adopt the stormwater utility fee or its design",
+        "stormwater fee",
+    ),
+    "water-sewer-stormwater.p8-drainage-project": (
+        "approve the stormwater drainage project",
+        "stormwater drainage project",
+    ),
+    "water-sewer-stormwater.p9-rule": (
+        "adopt the stormwater management rule for runoff and drainage",
+        "stormwater rule",
+    ),
+}
+
+
 def _curated_from_themes(topic_slug: str, topic_id: int, themes: Sequence[str]) -> None:
     props: list[Proposition] = []
     for theme in themes:
         for prop in _ROWS[theme_key(theme)]:
             key = prop.slug.split(".", 1)[1].split("-", 1)[-1]  # "p2-rate-change" -> "rate-change"
             n = len(props) + 1
-            props.append(replace(prop, slug=f"{topic_slug}.p{n}-{key}", topic_slug=topic_slug, topic_id=topic_id))
+            slug = f"{topic_slug}.p{n}-{key}"
+            verb, item = _ANCHORED.get(slug, (prop.verb_phrase, prop.item))
+            props.append(
+                replace(prop, slug=slug, topic_slug=topic_slug, topic_id=topic_id, verb_phrase=verb, item=item)
+            )
     _add(tuple(props))
 
 
