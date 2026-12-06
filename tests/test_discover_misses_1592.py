@@ -11,6 +11,7 @@ import os
 import pytest
 
 from api.batch_jobs import discover_misses as dm
+from tests.test_failure_grid_800 import is_disposable_dsn
 
 
 class _NoDb:
@@ -67,8 +68,8 @@ DSN = os.environ.get("TEST_PG_DSN")
 
 @pytest.fixture
 def conn():
-    if not DSN:
-        pytest.skip("TEST_PG_DSN not set")
+    if not is_disposable_dsn(DSN):
+        pytest.skip("needs TEST_PG_DSN naming a disposable database whose name ends in 'test' (#1659)")
     psycopg2 = pytest.importorskip("psycopg2")
     c = psycopg2.connect(DSN)
     with c.cursor() as cur:

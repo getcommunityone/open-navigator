@@ -66,16 +66,18 @@ def is_disposable_dsn(dsn: str | None) -> bool:
     The fixture below drops and recreates the whole ``bronze`` schema. Run against the live warehouse on 2026-11-30, it
     wiped bronze; the same rule as ``packages/scrapers/tests/test_meetings_doctext.py`` now keeps it off any real database.
     """
-    return bool(dsn) and dsn.rsplit("/", 1)[-1].split("?", 1)[0].endswith("test")
+    return bool(dsn) and dsn.split("?", 1)[0].rsplit("/", 1)[-1].endswith("test")
 
 
 def test_guard_refuses_a_real_warehouse():
     assert not is_disposable_dsn(None)
     assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator")
     assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator?sslmode=disable")
+    assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator?host=/tmp/fake_test")
     assert not is_disposable_dsn("postgresql://u:p@localhost:5433/test_open_navigator")
     assert is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator_test")
     assert is_disposable_dsn("postgresql://u:p@localhost:5433/failure_grid_test?sslmode=disable")
+    assert is_disposable_dsn("postgresql://postgres@/discover_misses_1659_test?host=/tmp/onav/sock&port=5432")
 
 
 @pytest.fixture()
