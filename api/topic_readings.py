@@ -266,7 +266,7 @@ def _registry_labels() -> dict[int, dict[str, str]]:
 #: A proposition needs this many positioned meetings (for + against) in the scope before it can be the contested pick (#2101).
 CONTESTED_FLOOR = 5
 
-DEFAULT_REASONS = ("most_contested", "fallback_p1", "explicit", "unavailable")
+DEFAULT_REASONS = ("most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable")
 
 
 class _PickUnavailable(Exception):
@@ -282,11 +282,17 @@ class PropositionChoice:
     propositions: tuple[tuple[str, str], ...]
     default_reason: str = "explicit"
     contested: bool = False
-    contested_counts: Optional[tuple[int, int]] = None  # (for, against) meetings, public axis
+    contested_counts: Optional[tuple[int, int]] = None  # (for, against), public axis, in ``count_unit``
+    count_unit: Optional[str] = None  # "areas" (states or places leaning each way, #2123) or "meetings" (a town, #2101)
 
     def response_fields(self) -> dict[str, Any]:
-        """The #2101 response fields (``default_reason``, ``contested``, ``contested_counts``) for a map payload."""
-        return {"default_reason": self.default_reason, "contested": self.contested, "contested_counts": self.counts_dict()}
+        """The #2101 response fields (``default_reason``, ``contested``, ``contested_counts``, ``count_unit``)."""
+        return {
+            "default_reason": self.default_reason,
+            "contested": self.contested,
+            "contested_counts": self.counts_dict(),
+            "count_unit": self.count_unit,
+        }
 
     def counts_dict(self) -> Optional[dict[str, int]]:
         return None if self.contested_counts is None else {"for": self.contested_counts[0], "against": self.contested_counts[1]}
@@ -329,9 +335,56 @@ _PLACE_SCOPE_SQL = (
     "AND state_code = $2 AND publishable AND " + place_name_sql("jurisdiction_name", "$3") + " GROUP BY proposition_slug"
 )
 
+#: An area (a state, or a place in a state) is coloured when it has this many positioned public meetings (the light
+#: "leans" tint starts at 2) and more than half of them on one side (#2123).
+COLOUR_MIN_MEETINGS = 2
+
+_COLOUR_COLS = (
+    "proposition_slug, "
+    "count(*) FILTER (WHERE for_only_meetings + against_only_meetings + both_heard_meetings >= $3 "
+    "AND for_only_meetings > (for_only_meetings + against_only_meetings + both_heard_meetings) / 2.0)::int AS teal_areas, "
+    "count(*) FILTER (WHERE for_only_meetings + against_only_meetings + both_heard_meetings >= $3 "
+    "AND against_only_meetings > (for_only_meetings + against_only_meetings + both_heard_meetings) / 2.0)::int AS red_areas, "
+    f"{_SCOPE_COLS.split(', ', 1)[1]}"
+)
+#: The national map's states, one row per proposition (#2123).
+_NATION_COLOUR_SQL = (
+    f"SELECT {_COLOUR_COLS} FROM proposition_area_summary WHERE topic_id = $1 AND axis = 'public_presence' "
+    "AND area_level = 'state' AND publishable AND $2::text IS NULL GROUP BY proposition_slug"
+)
+#: A state's county map: its places, one row per proposition (#2123).
+_STATE_COLOUR_SQL = (
+    f"SELECT {_COLOUR_COLS} FROM proposition_place_summary WHERE topic_id = $1 AND axis = 'public_presence' "
+    "AND state_code = $2 AND publishable GROUP BY proposition_slug"
+)
+
+
+def pick_most_coloured(rows: Iterable[Any], order: list[str]) -> Optional[tuple[str, int, int]]:
+    """(slug, teal areas, red areas) of the proposition whose map shows the most colour, or None when no area is
+    coloured (#2123, owner 2026-12-06: "red and green at national and state level"). Score: teal + red + 2 x min(teal,
+    red), so a question both sides show up on beats a slightly larger one-sided one. Ties go to the #2101 contested score
+    on summed meetings, then registry order. Colour is never invented: an area counts only from its own readings."""
+    best: Optional[tuple[tuple[int, float, int], str, int, int]] = None
+    for r in rows:
+        slug = r.get("proposition_slug")
+        if slug not in order:
+            continue
+        t, rd = int(r.get("teal_areas") or 0), int(r.get("red_areas") or 0)
+        if t + rd == 0:
+            continue
+        both = int(r.get("both_heard_meetings") or 0)
+        f = int(r.get("for_only_meetings") or 0) + both
+        a = int(r.get("against_only_meetings") or 0) + both
+        ratio = min(f, a) / (f + a) if f + a else 0.0
+        key = (t + rd + 2 * min(t, rd), ratio, -order.index(slug))
+        if best is None or key > best[0]:
+            best = (key, slug, t, rd)
+    return None if best is None else (best[1], best[2], best[3])
+
+
 _CONTEST_TTL_SECONDS = 300.0
 _CONTEST_CACHE_MAX = 512  # town scopes come from ?city=, so the cache is capped: past the cap it starts over
-_contest_cache: dict[tuple[Any, ...], tuple[float, Optional[tuple[str, int, int]]]] = {}
+_contest_cache: dict[tuple[Any, ...], tuple[float, Optional[tuple[str, int, int, str]]]] = {}
 
 
 def _scope_key(topic_id: int, state_code: Optional[str], city_like: Optional[str], county_geoid: Optional[str]) -> tuple[Any, ...]:
@@ -340,27 +393,31 @@ def _scope_key(topic_id: int, state_code: Optional[str], city_like: Optional[str
 
 async def _scope_pick(
     conn: Any, topic_id: int, order: list[str], state_code: Optional[str], city_like: Optional[str], county_geoid: Optional[str]
-) -> Optional[tuple[str, int, int]]:
-    """The scope's contested pick, read once and cached for a few minutes (the marts change on a dbt run, not per request)."""
+) -> Optional[tuple[str, int, int, str]]:
+    """The scope's pick (slug, for, against, unit), read once and cached for a few minutes (the marts change on a dbt
+    run, not per request). The nation and a state pick the most coloured map (#2123, unit "areas"); a town or a county
+    picks the most contested question on summed meetings (#2101, unit "meetings")."""
     key = _scope_key(topic_id, state_code, city_like, county_geoid)
     hit = _contest_cache.get(key)
     if hit and time.monotonic() - hit[0] < _CONTEST_TTL_SECONDS:
         return hit[1]
+    coloured = False
     if city_like and state_code:
         sql, args = _PLACE_SCOPE_SQL, (topic_id, state_code, city_like)
     elif county_geoid:
         sql, args = _AREA_SCOPE_SQL, (topic_id, "county", county_geoid)
     elif state_code:
-        sql, args = _AREA_SCOPE_SQL, (topic_id, "state", state_code)
+        sql, args, coloured = _STATE_COLOUR_SQL, (topic_id, state_code, COLOUR_MIN_MEETINGS), True
     else:
-        sql, args = _AREA_SCOPE_SQL, (topic_id, "nation", "US")
+        sql, args, coloured = _NATION_COLOUR_SQL, (topic_id, None, COLOUR_MIN_MEETINGS), True
     with tracer.start_as_current_span("topic-readings.contested-pick") as span:
         try:
             rows = [dict(r) for r in await conn.fetch(sql, *args)]
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("topic readings: summary unavailable for the contested pick ({}); p1", e)
             raise _PickUnavailable from e  # not cached: a missing mart may be back next request
-        pick = pick_most_contested(rows, order)
+        raw = pick_most_coloured(rows, order) if coloured else pick_most_contested(rows, order)
+        pick = None if raw is None else (*raw, "areas" if coloured else "meetings")
         span.set_attribute("topics.contested", pick is not None)
         if pick:
             span.set_attribute("topics.contested_pick", pick[0])
@@ -415,9 +472,11 @@ async def resolve_proposition(
             span.set_attribute("topics.default_reason", choice.default_reason)
             return choice
         if pick:
+            areas = pick[3] == "areas"
             choice = PropositionChoice(
-                slug=pick[0], propositions=props, default_reason="most_contested", contested=True,
-                contested_counts=(pick[1], pick[2]),
+                slug=pick[0], propositions=props,
+                default_reason="most_coloured" if areas else "most_contested",
+                contested=min(pick[1], pick[2]) > 0, contested_counts=(pick[1], pick[2]), count_unit=pick[3],
             )
         else:
             choice = PropositionChoice(slug=slugs[0], propositions=props, default_reason="fallback_p1")

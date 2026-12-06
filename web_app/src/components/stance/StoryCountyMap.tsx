@@ -626,6 +626,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const leanSum = sumStances(byPlace)
   const insight = pickInsight({
     subject: subjectWords,
+    // With a chosen question the lean finding names it ("mostly supported plans to adopt camping rules"), not the topic (#2123).
+    leanSubject: positionReading?.question ? `plans to ${positionReading.question.trim()}` : undefined,
     place: stateName,
     totalMeetings: stateMeetings,
     topPlaces: topCounties.length > 1 ? topCounties.map((c) => `${c} County`) : [],
@@ -633,7 +635,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     heatByYear: insightExtras?.heatByYear,
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
-    lean: speakersOf(leanSum) > 0 ? { unit: positions ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
+    // A Jev reading (v4 positionReading or v1 positions) counts meetings, never speakers (#2123).
+    lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
   const caption = [questionCaption(positionReading?.question), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')

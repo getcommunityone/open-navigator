@@ -241,9 +241,10 @@ class TopicCaptionFacts(BaseModel):
     )
     side: TopicSide = Field(TopicSide.public, description="#2016: whose position the public_* counts are (v4 only).")
     proposition: str | None = Field(None, description="#2016: the one proposition the v4 counts are read on (full slug).")
-    default_reason: str | None = Field(None, description="#2101: 'most_contested' | 'fallback_p1' | 'explicit' | 'unavailable'; null for v1.")
+    default_reason: str | None = Field(None, description="#2101: 'most_coloured' | 'most_contested' | 'fallback_p1' | 'explicit' | 'unavailable'; null for v1.")
     contested: bool = Field(False, description="#2101: true when the default is a contested proposition in this scope.")
-    contested_counts: dict[str, int] | None = Field(None, description="#2101: the pick's public meetings {for, against}.")
+    contested_counts: dict[str, int] | None = Field(None, description="#2101/#2123: the pick's {for, against}, in count_unit.")
+    count_unit: str | None = Field(None, description="#2123: 'areas' (states or places leaning each way) or 'meetings'.")
     wider: list[CaptionWiderLean] | None = Field(
         None,
         description=(

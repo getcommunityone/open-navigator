@@ -343,9 +343,10 @@ class TopicMeetingList(BaseModel):
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
+    count_unit: Optional[Literal["areas", "meetings"]] = None
 
 
 _TOPIC_MEETINGS_WHERE = """
@@ -1098,9 +1099,10 @@ class TopicStanceMap(BaseModel):
     propositions: List[PropositionRef] = []
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
+    count_unit: Optional[Literal["areas", "meetings"]] = None
     # False when topic_meeting_lean isn't in this database yet or has no row for the topic: the map shows
     # meetings only and says so. Never a 0 that would read as "the public took no side anywhere".
     available: bool
@@ -1189,9 +1191,10 @@ class TopicDefaultProposition(BaseModel):
     topic_id: int
     proposition: Optional[str] = None  # None: a v1 topic with no proposition readings
     propositions: List[PropositionRef] = Field(default_factory=list)
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
+    count_unit: Optional[Literal["areas", "meetings"]] = None
 
 
 @router.get("/{topic_id}/default-proposition", response_model=TopicDefaultProposition)
@@ -1346,9 +1349,10 @@ class TopicPlaces(BaseModel):
     propositions: List[PropositionRef] = []
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
+    count_unit: Optional[Literal["areas", "meetings"]] = None
     # v4 only: the state, and each county in it, from proposition_area_summary with the publish gate.
     state_area: Optional[TopicAreaReading] = None
     by_county: List[TopicAreaReading] = []
@@ -1766,9 +1770,10 @@ class TopicDivergence(BaseModel):
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    default_reason: Optional[Literal["most_coloured", "most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
+    count_unit: Optional[Literal["areas", "meetings"]] = None
     neutral: NeutralMode = NeutralMode.exclude
     position_floor: int = readings.DIVERGENCE_FLOOR
     # False until the officials axis passes its known-answer validation: nothing is then highlighted (areas say "not checked yet").

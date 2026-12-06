@@ -670,12 +670,19 @@ function placeCount(copy: CaptionCopy, label: string, m: number | null | undefin
  * of 225 meetings read in California, the public spoke in 45: 30 were against the cameras, 6 for the cameras and 9 split.
  * In 180 it didn't speak on it."
  */
+/** A count's side word. A question's own words ("For: clear or close a specific encampment") are already in the title and the
+ *  line above, so the counts say only "for" / "against" (#2123: the full question four times in one line was unreadable). */
+function countWord(label: string, side: 'for' | 'against', plain: boolean): string {
+  if (plain || /^(for|against): /i.test(label)) return side
+  return label.toLowerCase()
+}
+
 function positionBasis(c: PositionCounts, words: TopicPositions, where: string, disagreement = 0, leanMeetings?: number | null, topic?: string, allSides = false): string {
   const spoke = c.against + c.for + c.split
   const sides = countClauses(
     [
-      { n: c.against, text: (n) => `${fmt(n)} ${words === GENERIC_POSITIONS && allSides ? 'against' : words.against.toLowerCase()}` },
-      { n: c.for, text: (n) => `${fmt(n)} ${words === GENERIC_POSITIONS && allSides ? 'for' : words.for.toLowerCase()}` },
+      { n: c.against, text: (n) => `${fmt(n)} ${countWord(words.against, 'against', words === GENERIC_POSITIONS && allSides)}` },
+      { n: c.for, text: (n) => `${fmt(n)} ${countWord(words.for, 'for', words === GENERIC_POSITIONS && allSides)}` },
       { n: c.split, text: (n) => `both sides spoke at ${fmt(n)}` },
     ],
     { leadLarger: true },
