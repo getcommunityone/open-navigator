@@ -3,9 +3,9 @@ pr: 1997
 branch: feat/1996-mark-speaker-turns
 title: "feat(llm): mark speaker turns in the passage Jev reads, so residents aren't read as the chair"
 author: jcbowyer
-reviewed_at: 2026-12-05
+reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 05dc093cde120cdb46ba91d8d0fafdfa42360f80
+head_sha: 3bf8eaf8090c31b4a570568753f6be688ddeb1de
 verdict: approve
 ---
 
@@ -31,11 +31,12 @@ Automated review (#648) for PR #1997 on `feat/1996-mark-speaker-turns`. Heuristi
 - `packages/llm/tests/fixtures/propositions/water-fluoridation.yaml`
 - `packages/llm/tests/test_propositions.py`
 - `packages/llm/tests/test_validate_propositions.py`
+- `pull_requests/pr-1997-review.md`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 
 ## CI Status
 
-See the PR checks on `05dc093cde12`.
+See the PR checks on `3bf8eaf8090c`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
