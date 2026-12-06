@@ -129,6 +129,19 @@ def run(
         mapped |= _load_public_mapped_decisions(conn)
 
         # Ensure curated featured questions with embedded exemplars have stored centroids (#2007).
+        # Validate embedding dimensions BEFORE upserting so a mixed-model run raises
+        # IncompatibleEmbeddingError without writing mismatched vectors into bronze_question_centroid.
+        existing_dims = {
+            np.asarray(vec, dtype=np.float32).shape[0]
+            for _, _, vec in centroids
+            if np.asarray(vec, dtype=np.float32).ndim == 1
+        }
+        if len(existing_dims) > 1:
+            raise IncompatibleEmbeddingError(
+                f"Stored question centroids have mixed dimensions {sorted(existing_dims)}. "
+                "Re-embed with --full-refresh using one encoder and re-cluster."
+            )
+        expected_dim = next(iter(existing_dims), None)
         emb_by_source_id = {
             source_id: (theme or "__unthemed__", np.asarray(vec, dtype=np.float32))
             for source_id, theme, vec in embs
@@ -140,6 +153,14 @@ def run(
             if row[0] not in existing_centroid_qids
         ]
         if missing_curated:
+            curated_dims = {len(row[2]) for row in missing_curated}
+            if len(curated_dims) > 1 or (expected_dim is not None and curated_dims != {expected_dim}):
+                raise IncompatibleEmbeddingError(
+                    f"Curated centroid dimension mismatch: curated exemplar embeddings have "
+                    f"dimension {sorted(curated_dims)}, but stored question centroids have "
+                    f"dimension {expected_dim}. Re-embed with --full-refresh using the same encoder "
+                    "and re-cluster if switching models."
+                )
             db.upsert(
                 conn,
                 "bronze.bronze_question_centroid",

@@ -11,11 +11,13 @@ reported as unassigned.
 from __future__ import annotations
 
 import csv
+import math
 from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 import numpy as np
+from loguru import logger
 
 from llm.policy_questions import db
 from llm.policy_questions.coarse_theme import UNTHEMED, coarse_theme
@@ -124,11 +126,18 @@ def compute_curated_centroid_rows(
                 continue
             theme, vec = hit
             arr = np.asarray(vec, dtype=np.float32)
-            if arr.ndim != 1 or arr.shape[0] == 0:
+            if arr.ndim != 1 or arr.shape[0] == 0 or not np.all(np.isfinite(arr)):
                 continue
             if expected_dim is None:
                 expected_dim = arr.shape[0]
             elif arr.shape[0] != expected_dim:
+                logger.warning(
+                    "curated centroid {}: skipping exemplar {} with dim {} (expected {})",
+                    qid,
+                    sid,
+                    arr.shape[0],
+                    expected_dim,
+                )
                 continue
             vecs.append(arr)
             themes.append(theme)
@@ -136,7 +145,7 @@ def compute_curated_centroid_rows(
             continue
         centroid = np.vstack(vecs).mean(axis=0)
         norm = float(np.linalg.norm(centroid))
-        if norm <= 0.0:
+        if not math.isfinite(norm) or norm <= 0.0:
             continue
         centroid = centroid / norm
         bucket = _pick_coarse_theme(themes, primary_theme)

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import argparse
 from collections import defaultdict
+from pathlib import Path
 from typing import Dict, List
 
 import numpy as np
@@ -37,7 +38,7 @@ def _load_embeddings(conn, source_type: str):
 
 
 def run(use_llm: bool = False, min_cluster_size: int = 5, max_llm_calls: int = 600,
-        database_url: str | None = None) -> Dict[str, int]:
+        database_url: str | None = None, *, seeds_dir: Path | None = None) -> Dict[str, int]:
     conn = db.connect(database_url)
     db.ensure_tables(conn)
     labeler = Labeler(use_llm=use_llm, max_calls=max_llm_calls)
@@ -98,7 +99,7 @@ def run(use_llm: bool = False, min_cluster_size: int = 5, max_llm_calls: int = 6
 
     # Seed unit centroids for curated featured questions with embedded exemplars (#2007).
     # Curated centroids win on question_id collision, matching policy_question.sql.
-    curated_c_rows = curated.compute_curated_centroid_rows(emb_by_source_id)
+    curated_c_rows = curated.compute_curated_centroid_rows(emb_by_source_id, seeds_dir=seeds_dir)
     curated_qids = {row[0] for row in curated_c_rows}
     c_rows = [row for row in c_rows if row[0] not in curated_qids] + curated_c_rows
 

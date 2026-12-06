@@ -57,7 +57,7 @@ src as (
         jurisdiction_name, city, outcome_raw, occurred_at, session, assign_score
     from src_union
     where instance_id is not null
-    order by instance_id, source_priority asc, assign_score desc nulls last
+    order by instance_id, source_priority asc, assign_score desc nulls last, occurred_at desc nulls last
 ),
 -- #501: jurisdiction_name must be a display name, never an id. Some clustered
 -- rows carry the jurisdiction id instead (`chilton_01021`, `c-AL-01021`). These
