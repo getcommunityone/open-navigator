@@ -141,13 +141,23 @@ def test_event_policy_decision_guards_future_and_pre1990_dates(seeded_db: str) -
                     (4, 'e4', 'valid_vid', DATE '2026-03-16',
                      'Regular Meeting March 16, 2026',
                      'dover_2517405', 'Dover', 'municipality', 'MA', 'Massachusetts', 'UC1',
-                     TIMESTAMPTZ '2026-03-17 12:00:00+00');
+                     TIMESTAMPTZ '2026-03-17 12:00:00+00'),
+                    (5, 'e5', 'bad_pub_vid', DATE '2926-03-16',
+                     'Meeting March 16, 2926 (bad published_at)',
+                     'dover_2517405', 'Dover', 'municipality', 'MA', 'Massachusetts', 'UC1',
+                     TIMESTAMPTZ '1970-01-01 00:00:00+00'),
+                    (6, 'e6', 'pre1990_with_pub', DATE '1010-08-24',
+                     'Lee County BoC Meeting August 24 1010 Part 2',
+                     'lee_13177', 'Lee County', 'county', 'GA', 'Georgia', 'UC2',
+                     TIMESTAMPTZ '2010-08-25 12:00:00+00');
 
                 INSERT INTO tmp_stg_policy_decisions VALUES
                     ('k1', 's1', 'ZOemQ_WclcI', 'd1', NULL, 'Bylaw Revisions', 'approved', NULL, NULL, NULL, 'gemini', NOW()),
                     ('k2', 's2', 'ZOemQ_no_pub', 'd2', NULL, 'Water Regulations', 'approved', NULL, NULL, NULL, 'gemini', NOW()),
                     ('k3', 's3', '6Ny1baTqiKI', 'd3', NULL, 'Library Conference Center', 'approved', NULL, NULL, NULL, 'gemini', NOW()),
-                    ('k4', 's4', 'valid_vid', 'd4', NULL, 'Budget Adoption', 'approved', NULL, NULL, NULL, 'gemini', NOW());
+                    ('k4', 's4', 'valid_vid', 'd4', NULL, 'Budget Adoption', 'approved', NULL, NULL, NULL, 'gemini', NOW()),
+                    ('k5', 's5', 'bad_pub_vid', 'd5', NULL, 'Bad Published Fallback', 'approved', NULL, NULL, NULL, 'gemini', NOW()),
+                    ('k6', 's6', 'pre1990_with_pub', 'd6', NULL, 'Pre-1990 Fallback', 'approved', NULL, NULL, NULL, 'gemini', NOW());
                 """
             )
             cur.execute(f"CREATE TEMP VIEW tmp_event_youtube_with_jurisdiction AS {eywj_sql}")
@@ -160,6 +170,8 @@ def test_event_policy_decision_guards_future_and_pre1990_dates(seeded_db: str) -
                 "ZOemQ_no_pub": None,
                 "6Ny1baTqiKI": None,
                 "valid_vid": dt.date(2026, 3, 16),
+                "bad_pub_vid": None,
+                "pre1990_with_pub": dt.date(2010, 8, 25),
             }
 
             # The singular dbt test must pass (0 rows) on the guarded mart output.

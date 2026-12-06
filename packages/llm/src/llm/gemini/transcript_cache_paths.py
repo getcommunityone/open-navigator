@@ -1014,7 +1014,12 @@ def _full_year_from_two_digit(yy: int) -> int:
 
 
 def _is_plausible_meeting_date(candidate: date) -> bool:
-    """Reject title typos before 1990 or more than a year in the future (#1998)."""
+    """Reject title typos before 1990 or more than a year in the future (#1998).
+
+    Allows up to +365 days at parse time for scheduled upcoming meetings;
+    recorded-video marts (`event_youtube_with_jurisdiction`) apply the tighter
+    `current_date + 1` cap at serve time (#564).
+    """
     return date(1990, 1, 1) <= candidate <= date.today() + timedelta(days=365)
 
 
@@ -1162,7 +1167,7 @@ def _coerce_date_str(value: Optional[Union[str, datetime, date]]) -> Optional[st
     return None
 
 
-def _plausible_iso_date(value: Optional[str]) -> Optional[str]:
+def _plausible_iso_date(value: str | None) -> str | None:
     if not value:
         return None
     try:
