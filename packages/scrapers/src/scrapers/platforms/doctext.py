@@ -1,0 +1,323 @@
+"""
+Read the agenda and minutes documents that meeting portals link to (#2010).
+
+``bronze.bronze_platform_meeting`` keeps the ``agenda_url`` / ``minutes_url`` links
+of Legistar, Granicus, CivicPlus Agenda Center and Swagit meetings, but not the
+documents' text. This module downloads each linked document and upserts the text
+into ``bronze.bronze_meeting_document_text`` (the table, DDL and upsert are owned
+by :mod:`scrapers.suiteone.doctext`), keyed ``(jurisdiction_id, url_sha256)`` with
+``url_sha256`` computed exactly as ``stg_platform_meeting_documents`` does, so
+``event_meeting_document`` joins the text back on.
+
+Content is sniffed, never assumed:
+
+- a PDF is read with PyMuPDF (``pymupdf_text``); one with no embedded text is
+  recorded ``empty_needs_ocr`` for a later OCR pass;
+- an HTML page (a portal's agenda viewer) has its visible text read
+  (``html_text``);
+- anything else is recorded ``not_pdf``; a failed download is ``error`` and is
+  retried on the next run. Nothing is invented.
+
+Politeness (AGENTS.md "Scraping"): identifies as ``open-navigator``, waits
+``--min-interval`` seconds between requests to one host, and stops requesting a
+host for the rest of the run after an HTTP 403 or 429 from it.
+
+Usage:
+    python -m scrapers.platforms.doctext --dry-run
+    python -m scrapers.platforms.doctext --platform legistar --limit 200
+    python -m scrapers.platforms.doctext --platform granicus --min-interval 2
+
+Already-extracted documents are skipped, so the command resumes where it stopped.
+Text lands in ``event_meeting_document.content``, which is mirrored to Neon.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import sys
+import time
+from collections import Counter
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass
+from datetime import date
+from typing import Any, Protocol
+from urllib.parse import urlsplit
+
+import httpx
+from loguru import logger
+
+from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
+from scrapers.suiteone.scrape import _resolve_dsn
+
+PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit")
+DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
+BLOCK_STATUSES: frozenset[int] = frozenset({403, 429})
+# Below this many characters a rendered HTML page is a shell (script/menu), not a document.
+MIN_HTML_CHARS = 200
+
+# The key expression of dbt_project/models/staging/stg_platform_meeting_documents.sql.
+# Keep identical: encode(sha256(convert_to(document_url, 'UTF8')), 'hex').
+URL_SHA256_SQL = "encode(sha256(convert_to(d.document_url, 'UTF8')), 'hex')"
+
+
+def url_sha256(url: str) -> str:
+    """Python twin of :data:`URL_SHA256_SQL` (hex SHA-256 of the UTF-8 URL)."""
+    return hashlib.sha256(url.encode("utf-8")).hexdigest()
+
+
+def build_select_sql(*, skip_done: bool = True, with_platforms: bool = False) -> str:
+    """Documents of dated, jurisdiction-tagged platform meetings that still need text.
+
+    Mirrors the staging model's rows (a document URL on a meeting with a
+    ``jurisdiction_id`` and a ``meeting_date``; URLs are trimmed as staging does).
+    ``bronze_meeting_document_text`` also requires a geoid and a state, so meetings
+    without them are left out. A document already in the text table is skipped
+    unless its last attempt was an ``error``, which is retried.
+    """
+    done = (
+        f"""
+      AND NOT EXISTS (
+          SELECT 1 FROM {_TEXT_TABLE} t
+          WHERE t.jurisdiction_id = k.jurisdiction_id
+            AND t.url_sha256 = k.url_sha256
+            AND t.extraction_method <> 'error'
+      )"""
+        if skip_done
+        else ""
+    )
+    platforms = "AND m.platform = ANY(%(platforms)s)" if with_platforms else ""
+    return f"""
+WITH k AS (
+    SELECT DISTINCT ON (m.jurisdiction_id, {URL_SHA256_SQL})
+           m.platform,
+           m.jurisdiction_id,
+           substring(m.jurisdiction_id from '_(\\d+)$')        AS census_geoid,
+           m.state_code,
+           d.document_url                                     AS url,
+           {URL_SHA256_SQL}                                   AS url_sha256,
+           d.doc_type,
+           m.meeting_date
+    FROM bronze.bronze_platform_meeting m
+    CROSS JOIN LATERAL (
+        VALUES ('agenda'::text,  nullif(btrim(m.agenda_url), '')),
+               ('minutes'::text, nullif(btrim(m.minutes_url), ''))
+    ) AS d(doc_type, document_url)
+    WHERE d.document_url IS NOT NULL
+      AND nullif(btrim(m.jurisdiction_id), '') IS NOT NULL
+      AND m.meeting_date IS NOT NULL
+      AND nullif(btrim(m.state_code), '') IS NOT NULL
+      AND d.doc_type = ANY(%(doc_types)s)
+      {platforms}
+    ORDER BY m.jurisdiction_id, {URL_SHA256_SQL}, m.meeting_date DESC
+)
+SELECT k.platform, k.jurisdiction_id, k.census_geoid, k.state_code, k.url, k.url_sha256,
+       k.doc_type, k.meeting_date
+FROM k
+WHERE k.census_geoid IS NOT NULL
+  {done}
+ORDER BY k.platform, k.meeting_date DESC
+"""
+
+
+@dataclass(frozen=True)
+class PortalDoc:
+    platform: str
+    jurisdiction_id: str
+    census_geoid: str
+    state_code: str
+    url: str
+    url_sha256: str
+    doc_type: str
+    meeting_date: date
+
+
+def host_of(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
+
+
+class _Getter(Protocol):
+    def get(self, url: str) -> Any: ...
+
+
+class PoliteFetcher:
+    """One request at a time, ``min_interval`` apart per host, host dropped on 403/429."""
+
+    def __init__(
+        self,
+        client: _Getter,
+        *,
+        min_interval: float = 1.0,
+        sleep: Callable[[float], None] = time.sleep,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.client = client
+        self.min_interval = min_interval
+        self._sleep = sleep
+        self._clock = clock
+        self._last: dict[str, float] = {}
+        self.stopped_hosts: dict[str, int] = {}
+
+    def is_stopped(self, url: str) -> bool:
+        return host_of(url) in self.stopped_hosts
+
+    def get(self, url: str) -> Any | None:
+        """The response, or None when the host is stopped (no request is made).
+
+        A 403/429 stops the host for the rest of the run and returns None.
+        Other HTTP errors raise (the caller records ``error``).
+        """
+        host = host_of(url)
+        if host in self.stopped_hosts:
+            return None
+        wait = self._last.get(host, float("-inf")) + self.min_interval - self._clock()
+        if wait > 0:
+            self._sleep(wait)
+        self._last[host] = self._clock()
+        resp = self.client.get(url)
+        if resp.status_code in BLOCK_STATUSES:
+            self.stopped_hosts[host] = resp.status_code
+            logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, host)
+            return None
+        resp.raise_for_status()
+        return resp
+
+
+def html_visible_text(markup: bytes | str) -> str:
+    """Visible text of an HTML page (scripts, styles and navigation chrome dropped)."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(markup, "html.parser")
+    for tag in soup(["script", "style", "noscript", "template", "head"]):
+        tag.decompose()
+    lines = (ln.strip() for ln in soup.get_text("\n").splitlines())
+    return "\n".join(ln for ln in lines if ln).replace("\x00", "").strip()
+
+
+def read_document(resp: Any) -> tuple[str, int | None, str]:
+    """(text, page_count, extraction_method) for a fetched response; sniffs the content."""
+    body: bytes = resp.content
+    ctype = resp.headers.get("content-type", "").lower()
+    if body[:5].startswith(b"%PDF") or "pdf" in ctype:
+        text, pages = extract_pdf_text(body)
+        return text, pages, ("pymupdf_text" if text else "empty_needs_ocr")
+    head = body[:2048].lstrip().lower()
+    if "html" in ctype or head.startswith((b"<!doctype html", b"<html")):
+        text = html_visible_text(body)
+        if len(text) >= MIN_HTML_CHARS:
+            return text, None, "html_text"
+        return "", None, "not_pdf"
+    return "", None, "not_pdf"
+
+
+def process(doc: PortalDoc, fetcher: PoliteFetcher) -> tuple[str, int | None, str] | None:
+    """Read one document. None means the host is stopped: write nothing, retry next run."""
+    try:
+        resp = fetcher.get(doc.url)
+        if resp is None:
+            return None
+        return read_document(resp)
+    except Exception as exc:  # noqa: BLE001 — one bad document must not abort the run
+        logger.warning("Read failed {} {}: {}", doc.jurisdiction_id, doc.url, exc)
+        return "", None, "error"
+
+
+def _table_exists(cur: Any) -> bool:
+    cur.execute("SELECT to_regclass(%s) IS NOT NULL", (_TEXT_TABLE,))
+    return bool(cur.fetchone()[0])
+
+
+def select_docs(
+    cur: Any, *, platforms: Sequence[str], doc_types: Sequence[str], skip_done: bool
+) -> list[PortalDoc]:
+    sql = build_select_sql(skip_done=skip_done, with_platforms=bool(platforms))
+    cur.execute(sql, {"platforms": list(platforms), "doc_types": list(doc_types)})
+    return [PortalDoc(*row) for row in cur.fetchall()]
+
+
+def run(
+    *,
+    dsn: str,
+    platforms: Sequence[str],
+    doc_types: Sequence[str] = DOC_TYPES,
+    limit: int | None = None,
+    min_interval: float = 1.0,
+    dry_run: bool = False,
+) -> tuple[int, int]:
+    """Extract portal documents. Returns (processed, with_text)."""
+    import psycopg2
+
+    conn = psycopg2.connect(dsn)
+    processed = with_text = 0
+    try:
+        if dry_run:
+            with conn.cursor() as cur:
+                skip_done = _table_exists(cur)
+                if not skip_done:
+                    logger.warning("{} does not exist yet: every document counts as to-do", _TEXT_TABLE)
+                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=skip_done)
+        else:
+            with conn, conn.cursor() as cur:
+                cur.execute(_DDL)  # idempotent; recreates the table lost in the 2026-11-30 drop
+            with conn.cursor() as cur:
+                docs = select_docs(cur, platforms=platforms, doc_types=doc_types, skip_done=True)
+        if limit:
+            docs = docs[:limit]
+        by_host = Counter((d.platform, host_of(d.url)) for d in docs)
+        logger.info("Portal documents to read: {}", len(docs))
+        for (platform, host), n in sorted(by_host.items()):
+            logger.info("  {:<24} {:<45} {:>6}", platform, host, n)
+        if dry_run:
+            logger.success("Dry run: {} documents would be fetched; nothing downloaded or written.", len(docs))
+            return 0, 0
+
+        with httpx.Client(follow_redirects=True, timeout=45.0, headers={"User-Agent": _UA}) as client:
+            fetcher = PoliteFetcher(client, min_interval=min_interval)
+            for doc in docs:
+                result = process(doc, fetcher)
+                if result is None:
+                    continue
+                text, pages, method = result
+                processed += 1
+                with_text += bool(text)
+                with conn, conn.cursor() as cur:
+                    cur.execute(_UPSERT, (
+                        doc.jurisdiction_id, doc.census_geoid, doc.state_code, doc.url,
+                        doc.url_sha256, doc.doc_type, doc.meeting_date, text or None,
+                        len(text), len(text.split()), pages, method,
+                    ))
+        if fetcher.stopped_hosts:
+            logger.warning("Hosts stopped this run (rerun later): {}", fetcher.stopped_hosts)
+        return processed, with_text
+    finally:
+        conn.close()
+
+
+def main(argv: list[str] | None = None) -> int:
+    p = argparse.ArgumentParser(description="Extract agenda/minutes text from meeting-portal links into bronze.")
+    p.add_argument("--platform", action="append", choices=PLATFORMS,
+                   help="limit to a platform (repeatable); default all of: " + ",".join(PLATFORMS))
+    p.add_argument("--limit", type=int, default=None, help="cap documents this run")
+    p.add_argument("--min-interval", type=float, default=1.0,
+                   help="seconds between requests to one host (default 1.0)")
+    p.add_argument("--dry-run", action="store_true",
+                   help="count what would be fetched per platform/host; no downloads, no writes")
+    p.add_argument("--dsn", default=None, help="Postgres DSN (default: the local warehouse)")
+    args = p.parse_args(argv)
+
+    processed, with_text = run(
+        dsn=args.dsn or _resolve_dsn(),
+        platforms=args.platform or PLATFORMS,
+        limit=args.limit,
+        min_interval=args.min_interval,
+        dry_run=args.dry_run,
+    )
+    if not args.dry_run:
+        logger.success(
+            "Processed {} documents; text from {} ({:.0f}%). Scanned PDFs are 'empty_needs_ocr'.",
+            processed, with_text, (100.0 * with_text / processed) if processed else 0.0,
+        )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
