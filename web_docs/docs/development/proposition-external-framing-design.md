@@ -83,9 +83,30 @@ decision.
 - A per-topic review page for the owner (artifact or batch-jobs panel), showing each topic's propositions beside the
   public phrasings.
 
+## What a change costs, and where to start
+
+These constraints come from the proposition owner (session 3c, 2026-12-06).
+
+- **Each change has a cost.** A wording change alters `question_version(prop)`, so that proposition's meetings must
+  be re-read (paid, owner's yes). The known-answer fixtures' versions must be updated and the check re-run. And the
+  newest wording becomes current at once, so a partial re-read shrinks the maps (#2089).
+  **Proposals are batched per topic and priced with their re-read.**
+- **Wording is user-visible.** The map's Question menu shows `verb_phrase` as the public label (#2080), so wording
+  changes also change what visitors read.
+- **Start with the topics that have no readings yet,** where reshaping is free: budget, taxation, zoning, housing,
+  water/sewer.
+- **The 10 topics already read and checked** (data centers, homelessness, traffic safety, parks funding, bike lanes,
+  guns, short-term rentals, pickleball, license-plate readers, water fluoridation) get a report only. Any change there
+  is a separately costed decision.
+- **Leave homelessness p1, p2 and p5 alone** until their in-progress re-read is done.
+
+The registry is read in code (`llm.typesafe.propositions.PROPOSITIONS`: slug, topic_id, verb_phrase, item, excludes,
+notes, kind); there's no registry table. Existing readings are in `public.proposition_meeting_reading`, and the
+known-answer check results in `stg_jev__proposition_validation`.
+
 ## Order of work
 
-1. **Leg 1 on news.** Free; available now.
+1. **Leg 1 on news,** for the 5 unread topics first, then a report on the 10 read topics. Free; available now.
 2. **The Reddit loader,** after the owner registers a Reddit app (script type) and puts `REDDIT_CLIENT_ID`,
    `REDDIT_CLIENT_SECRET` and `REDDIT_USER_AGENT=open-navigator/<version>` in `.env`. Then leg 1 on Reddit.
 3. **Leg 2,** on the owner's yes, with a cap.
