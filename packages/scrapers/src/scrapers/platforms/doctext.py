@@ -34,6 +34,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import re
 import sys
 import time
 from collections import Counter
@@ -41,7 +42,7 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from datetime import date
 from typing import Any, Protocol
-from urllib.parse import urlsplit
+from urllib.parse import urljoin, urlsplit, urlunsplit
 
 import httpx
 from loguru import logger
@@ -53,6 +54,12 @@ from scrapers.suiteone.scrape import _resolve_dsn
 PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk")
 DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
 BLOCK_STATUSES: frozenset[int] = frozenset({403, 429})
+REDIRECT_STATUSES: frozenset[int] = frozenset({301, 302, 303, 307, 308})
+MAX_REDIRECTS = 10
+# Virtual-hosted S3 bucket whose name contains an underscore (e.g. Granicus's
+# granicus_production_attachments.s3.amazonaws.com). Python's TLS hostname check rejects
+# underscores against *.s3.amazonaws.com; path-style fetches the same object under a valid cert (#2022).
+_S3_HOST_RE = re.compile(r"^(?P<bucket>[^.]+)\.(?P<endpoint>s3(?:[.-][a-z]{2}-[a-z-]+-\d+)?\.amazonaws\.com)$")
 # Below this many characters a rendered HTML page is a shell (script/menu), not a document.
 MIN_HTML_CHARS = 200
 
@@ -136,6 +143,27 @@ def host_of(url: str) -> str:
     return (urlsplit(url).hostname or "").lower()
 
 
+def rewrite_s3_underscore_url(url: str) -> str:
+    """Rewrite virtual-hosted S3 URLs whose bucket has an underscore to path-style (#2022).
+
+    ``https://granicus_production_attachments.s3.amazonaws.com/client/file.pdf`` fails Python's
+    TLS hostname check against ``*.s3.amazonaws.com``; ``https://s3.amazonaws.com/<bucket>/<key>``
+    fetches the same object with a certificate that matches. All other URLs are returned unchanged.
+    """
+    parts = urlsplit(url)
+    if parts.scheme.lower() not in ("http", "https"):
+        return url
+    host = (parts.hostname or "").lower()
+    m = _S3_HOST_RE.match(host)
+    if not m or "_" not in m.group("bucket"):
+        return url
+    bucket = m.group("bucket")
+    endpoint = m.group("endpoint")
+    netloc = f"{endpoint}:{parts.port}" if parts.port else endpoint
+    path = parts.path if parts.path.startswith("/") else f"/{parts.path}"
+    return urlunsplit((parts.scheme, netloc, f"/{bucket}{path}", parts.query, parts.fragment))
+
+
 class _Getter(Protocol):
     def get(self, url: str) -> Any: ...
 
@@ -164,7 +192,9 @@ class PoliteFetcher:
     def get(self, url: str) -> Any | None:
         """The response, or None when the host is stopped (no request is made).
 
-        A 403/429 stops the host for the rest of the run and returns None.
+        Follows redirects manually (expecting a client with ``follow_redirects=False``) so
+        underscore-bucket S3 redirects can be rewritten to path-style before the TLS handshake
+        (#2022). A 403/429 stops the host for the rest of the run and returns None.
         Other HTTP errors raise (the caller records ``error``).
         """
         host = host_of(url)
@@ -174,13 +204,25 @@ class PoliteFetcher:
         if wait > 0:
             self._sleep(wait)
         self._last[host] = self._clock()
-        resp = get_with_direct_fallback(self.client, url)
-        if resp.status_code in BLOCK_STATUSES:
-            self.stopped_hosts[host] = resp.status_code
-            logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, host)
-            return None
-        resp.raise_for_status()
-        return resp
+        current = rewrite_s3_underscore_url(url)
+        for _ in range(MAX_REDIRECTS + 1):
+            hop_host = host_of(current)
+            if hop_host in self.stopped_hosts:
+                return None
+            resp = get_with_direct_fallback(self.client, current)
+            if resp.status_code in REDIRECT_STATUSES:
+                location = resp.headers.get("location")
+                if not location:
+                    return resp
+                current = rewrite_s3_underscore_url(urljoin(current, location))
+                continue
+            if resp.status_code in BLOCK_STATUSES:
+                self.stopped_hosts[hop_host] = resp.status_code
+                logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, hop_host)
+                return None
+            resp.raise_for_status()
+            return resp
+        raise httpx.TooManyRedirects(f"Exceeded {MAX_REDIRECTS} redirects for {url}")
 
 
 def html_visible_text(markup: bytes | str) -> str:
@@ -271,7 +313,9 @@ def run(
             logger.success("Dry run: {} documents would be fetched; nothing downloaded or written.", len(docs))
             return 0, 0
 
-        with httpx.Client(follow_redirects=True, timeout=45.0, headers={"User-Agent": _UA}) as client:
+        # follow_redirects=False so PoliteFetcher follows redirects hop-by-hop and can rewrite
+        # underscore-bucket S3 redirects to path-style before Python's TLS check (#2022).
+        with httpx.Client(follow_redirects=False, timeout=45.0, headers={"User-Agent": _UA}) as client:
             fetcher = PoliteFetcher(client, min_interval=min_interval)
             for doc in docs:
                 result = process(doc, fetcher)

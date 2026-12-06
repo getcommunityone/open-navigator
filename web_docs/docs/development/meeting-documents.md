@@ -31,7 +31,11 @@ same key, and `event_meeting_document` left-joins the text on it.
 Nothing is invented. Swagit links carry no meeting date today, so they are not selected until the reader fills it.
 
 It identifies as `open-navigator`, waits `--min-interval` seconds (default 1) between requests to one host, and
-stops requesting a host for the rest of the run after an HTTP 403 or 429 from it (AGENTS.md, "Scraping").
+stops requesting a host for the rest of the run after an HTTP 403 or 429 from it (AGENTS.md, "Scraping"). When a
+portal redirects to a virtual-hosted S3 bucket whose name contains an underscore (such as Granicus's
+`granicus_production_attachments.s3.amazonaws.com`, which fails Python's wildcard TLS check), the fetcher rewrites
+the redirect target to path-style `https://s3.amazonaws.com/<bucket>/<key>` while keeping the original portal URL
+as the stored `(jurisdiction_id, url_sha256)` key (#2022).
 
 ```bash
 python -m scrapers.platforms.doctext --dry-run                  # counts per platform and host, no downloads
