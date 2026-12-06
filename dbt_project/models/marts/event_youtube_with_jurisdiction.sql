@@ -95,12 +95,16 @@ select
     b.video_id,
 
     -- Event details
-    -- A recorded video cannot be from the future, so a title date after tomorrow is a
-    -- typo (2926 for 2026, a two-digit year read as 20xx) and is replaced by the upload
-    -- day, or by NULL when the video has no upload time (#564).
+    -- A recorded video cannot be from the future or before 1990, so an out-of-range
+    -- title date (2926 for 2026, 1010 for 2010, a two-digit year read as 2029) is
+    -- replaced by the upload day when plausible, or by NULL (#564, #1998).
     case
         when b.event_date > current_date + 1
-            then case when b.published_at::date <= current_date + 1 then b.published_at::date end
+            or b.event_date < date '1990-01-01'
+            then case
+                when b.published_at::date between date '1990-01-01' and current_date + 1
+                    then b.published_at::date
+            end
         else b.event_date
     end as event_date,
     b.event_time,
