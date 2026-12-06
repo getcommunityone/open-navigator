@@ -1,52 +1,24 @@
 ---
 pr: 2058
 branch: fix/2056-doctext-disposable-dsn
-title: "fix(tests): strip query params before splitting '/' in test_meetings_doctext disposable DSN guard"
-author: jcbowyer
-reviewed_at: 2026-12-06
-reviewer: github-actions
-head_sha: 0ca564d33e684e13f49aa093f729cef7dea776bd
+issue: 2056
 verdict: approve
+reviewer: Antigravity (research subagent rubric review)
+date: 2026-12-06
 ---
 
-# PR Review: fix(tests): strip query params before splitting '/' in test_meetings_doctext disposable DSN guard
-
-## Summary
-
-Automated review (#648) for PR #2058 on `fix/2056-doctext-disposable-dsn`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `packages/scrapers/tests/test_meetings_doctext.py`
-
-## CI Status
-
-See the PR checks on `0ca564d33e68`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+# PR #2058 Review — `fix(tests): strip query params before splitting '/' in test_meetings_doctext disposable DSN guard`
 
 ## Verdict
+`approve` — Zero blocking findings. Follow-up `action-item` #2059 was filed for the remaining pre-fix guard in `tests/test_scraped_meetings_loader_keeps_suiteone.py:84`, and the prefix-only (`test_open_navigator`) + `?sslmode=disable` assertions were added to `test_is_disposable_dsn_strips_query_before_path_split`.
 
-**approve**
+## Scope
+- `packages/scrapers/tests/test_meetings_doctext.py`: extract `_is_disposable_dsn(dsn)` stripping `?query` before `rsplit("/", 1)` and add unit regression coverage.
+
+## Mandatory Scans (`.claude/review-rubric.md`)
+- Secrets / Fabricated data / Personal data / Privacy / Destructive data: all Pass.
+- Repo rules (`AGENTS.md` / `CLAUDE.md`): Pass (`Closes #2056`, follow-up #2059 filed, Conventional Commits, valid branch name).
+
+## Verification
+- `pytest -q packages/scrapers/tests/test_meetings_doctext.py`: 7 passed, 1 skipped (live test).
+- `ruff check packages/scrapers/tests/test_meetings_doctext.py`: All checks passed.

@@ -46,8 +46,11 @@ def _is_disposable_dsn(dsn: str) -> bool:
 def test_is_disposable_dsn_strips_query_before_path_split() -> None:
     assert not _is_disposable_dsn("")
     assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator")
+    assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator?sslmode=disable")
     assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator?host=/tmp/fake_test")
+    assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/test_open_navigator")
     assert _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator_test")
+    assert _is_disposable_dsn("postgresql://postgres@localhost:5433/doctext_test?sslmode=disable")
     assert _is_disposable_dsn("postgresql://postgres@/doctext_test?host=/tmp/onav/sock&port=5432")
 
 
