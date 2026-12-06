@@ -2,9 +2,9 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: data-centers
 question_versions:
-  data-centers.p1-approve-project: 6fe5904ec844
-  data-centers.p2-siting: 0590befb55ef
-  data-centers.p3-mitigation: d97bf5ee61af
+  data-centers.p1-approve-project: 895371ff5996
+  data-centers.p2-siting: 843349a1724f
+  data-centers.p3-mitigation: c0fba2d34bce
 items:
 - id: data-centers.p1-approve-project:plain_for:00
   passage: 'Alder County Planning Commission, public hearing, item 6. Vice Chair Brandt: Anyone wishing to speak, please come to the podium and sign in. Good evening, board members. I''ve lived here twenty-two years. I''m a pipefitter and I live in Fairhaven. Please approve the Halcyon data center. Those construction jobs would keep local crews working for years.'

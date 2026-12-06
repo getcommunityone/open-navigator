@@ -2,9 +2,9 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: license-plate-readers
 question_versions:
-  license-plate-readers.p1-procure: 4a4455aa5105
-  license-plate-readers.p2-limits: 740e5d0e336b
-  license-plate-readers.p3-remove: 6916d941bbd6
+  license-plate-readers.p1-procure: eaa91ca30133
+  license-plate-readers.p2-limits: 8ec4cc471653
+  license-plate-readers.p3-remove: d95d57e39f6f
 items:
 - id: license-plate-readers.p1-procure:plain_for:00
   passage: 'Chair Okafor: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please approve the license plate readers. They help police find stolen cars and missing people.'

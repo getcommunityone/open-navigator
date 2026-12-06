@@ -2,9 +2,9 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: parks-funding
 question_versions:
-  parks-funding.p1-approve-funding: b86495668d39
-  parks-funding.p2-refer-to-voters: 8688ea2675b6
-  parks-funding.p3-location-design: 84d087985550
+  parks-funding.p1-approve-funding: 2df09492b483
+  parks-funding.p2-refer-to-voters: fa06b49ff1db
+  parks-funding.p3-location-design: 2e5d3e67d96f
 items:
 - id: parks-funding.p1-approve-funding:plain_for:00
   passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Please approve the money for the park improvements. Our playgrounds are older than I am.'
