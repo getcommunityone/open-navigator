@@ -1,0 +1,116 @@
+/*
+    Cost per model call (#2072). Grain: one row per stg_llm__call row (llm_call_id).
+    Admin data: gold only, never published to public.
+
+    Prices a call the way llm.usage.prices.call_cost_usd does (a pytest compares the two):
+      * the price is the longest llm_model_price.model_key the model name starts with, chosen
+        before the api_mode, so a model with no rate for its mode is unpriced, not repriced;
+      * a call after valid_until (UTC day) is unpriced;
+      * a model priced by time of day uses its peak rate inside an llm_price_peak_window
+        (UTC weekday, start <= time < end) and its off_peak rate outside one;
+      * cost = (uncached input x input + cached x cached rate + (output + thinking) x output) / 1M.
+    cost_usd is null when no price applies, input or output tokens are null, or cached tokens
+    were used and the price has no cached rate. Never guessed.
+*/
+
+with calls as (
+    select
+        *,
+        coalesce(api_mode, 'interactive')                        as price_mode,
+        cast(called_at at time zone 'UTC' as date)               as call_date,
+        cast(called_at at time zone 'UTC' as time)               as call_time,
+        extract(isodow from called_at at time zone 'UTC')::int   as call_weekday
+    from {{ ref('stg_llm__call') }}
+),
+
+keyed as (
+    select
+        c.*,
+        (
+            select k.model_key
+            from (select distinct model_key from {{ ref('llm_model_price') }}) k
+            where starts_with(coalesce(c.model, ''), k.model_key)
+            order by length(k.model_key) desc
+            limit 1
+        ) as price_model_key
+    from calls c
+),
+
+windowed as (
+    select
+        k.*,
+        exists (
+            select 1
+            from {{ ref('llm_price_peak_window') }} w
+            where w.model_key = k.price_model_key
+              and w.weekday = k.call_weekday
+              and k.call_time >= w.start_utc
+              and k.call_time < w.end_utc
+        ) as in_peak,
+        exists (
+            select 1
+            from {{ ref('llm_model_price') }} t
+            where t.model_key = k.price_model_key
+              and t.api_mode = k.price_mode
+              and t.rate_window <> 'all'
+        ) as timed
+    from keyed k
+),
+
+priced as (
+    select
+        w.*,
+        p.rate_window,
+        p.input_usd_per_1m,
+        p.cached_input_usd_per_1m,
+        p.output_usd_per_1m,
+        p.read_date as price_read_date
+    from windowed w
+    left join {{ ref('llm_model_price') }} p
+        on p.model_key = w.price_model_key
+       and p.api_mode = w.price_mode
+       and (p.valid_until is null or w.call_date <= p.valid_until)
+       and p.rate_window = case
+            when not w.timed then 'all'
+            when w.in_peak then 'peak'
+            else 'off_peak'
+        end
+)
+
+select
+    llm_call_id,
+    called_at,
+    provider,
+    model,
+    api_mode,
+    stage,
+    video_id,
+    jurisdiction_id,
+    run_id,
+    input_token_count,
+    cached_input_token_count,
+    output_token_count,
+    thinking_token_count,
+    total_token_count,
+    latency_seconds,
+    attempt_count,
+    is_ok,
+    error_type,
+    host_name,
+    case when rate_window is not null then price_model_key end   as price_model_key,
+    rate_window,
+    price_read_date,
+    cast(
+        case
+            when rate_window is null
+              or input_token_count is null
+              or output_token_count is null then null
+            when coalesce(cached_input_token_count, 0) > 0 and cached_input_usd_per_1m is null then null
+            else (
+                greatest(input_token_count - coalesce(cached_input_token_count, 0), 0) * input_usd_per_1m
+                + coalesce(cached_input_token_count, 0) * coalesce(cached_input_usd_per_1m, 0)
+                + (output_token_count + coalesce(thinking_token_count, 0)) * output_usd_per_1m
+            ) / 1000000.0
+        end as numeric(12, 6)
+    ) as cost_usd
+from priced
