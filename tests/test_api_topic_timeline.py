@@ -162,7 +162,7 @@ def test_other_topic_reads_topic_links_and_bills_when_present(monkeypatch) -> No
     )
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/timeline", {"state": "UT"}).json()
     assert body["years"] == [{"year": "2025", "meetings": 10, "passages": None, "all_recorded_meetings": 100, "share": 0.1}]
-    assert [(m["kind"], m["source"]) for m in body["milestones"]] == [("bill_enacted", "record"), ("denied", "ai_reading")]
+    assert [(m["kind"], m["source"]) for m in body["milestones"]] == [("bill_enacted", "record"), ("blocked", "ai_reading")]
     assert body["milestones"][0]["title"] == "HB 81 · Fluoride Amendments"
     assert body["milestones"][1]["url"] == "https://www.youtube.com/watch?v=f1"
     assert body["bills_available"] is True
@@ -290,8 +290,8 @@ def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -
     )
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/timeline").json()
     assert [(m["kind"], m["place"], m["source"]) for m in body["milestones"]] == [
-        ("approved", "Ogden", "ai_reading"),
-        ("denied", "Lehi", "ai_reading"),
+        ("advanced", "Ogden", "ai_reading"),
+        ("blocked", "Lehi", "ai_reading"),
         ("tabled", "Provo", "ai_reading"),
     ]
     lean_sql = next(s for s, _ in conn.calls if "FROM topic_meeting_lean l" in s)
@@ -300,7 +300,7 @@ def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -
 
 @pytest.mark.parametrize(
     ("group", "kind"),
-    [("advanced", "approved"), ("blocked", "denied"), ("tabled_or_deferred", "tabled"),
+    [("advanced", "advanced"), ("blocked", "blocked"), ("tabled_or_deferred", "tabled"),
      ("discussed_no_action", None), ("no_item", None)],
 )
 def test_every_outcome_group_in_the_model_maps_to_a_lane_or_to_none(group: str, kind: str | None) -> None:
