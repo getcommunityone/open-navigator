@@ -31,10 +31,12 @@ import { useDocumentTitle } from '../utils/useDocumentTitle'
 import SiteHeader from '../components/SiteHeader'
 import AuthErrorBanner from '../components/AuthErrorBanner'
 import SiteFooter from '../components/SiteFooter'
-import { LensCarousel, type ApiCard } from '../components/StoryLenses'
+import { LensCarousel } from '../components/StoryLenses'
 import MeetingThumbnail from '../components/MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
 import { fetchMeetings, type MeetingCard } from '../api/meetings'
+import { NOT_ANALYZED, meetingHref, meetingToCard } from '../utils/whatsNewCard'
+import { AI_SUMMARY_LABEL, AI_SUMMARY_TOOLTIP, pickHeadline } from '../components/HeadlineSummary'
 import { highlightSnippet } from '../lib/highlight'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
@@ -55,6 +57,7 @@ const FONTS = `
 .v9 .hide-scroll::-webkit-scrollbar { display: none; }
 .v9 .hide-scroll { scrollbar-width: none; }
 .v9 .clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.v9 .clamp3 { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .v9 { overflow-x: clip; max-width: 100%; }
 .v9 .v9-main { box-sizing: border-box; max-width: 100%; }
 .v9 .v9-search { display: flex; min-width: 0; }
@@ -233,43 +236,6 @@ const WHEN: { label: string; window: string }[] = [
 ]
 
 // Map a real /api/meetings card into the shared LensCarousel card shape so the
-// "What's New" rail renders the most recent meetings in the same tiles the topic
-// lenses use — regardless of whether the meeting produced a decision. Stat chips
-// are shown only when there's a genuine count (no fabricated/zero filler).
-//
-// A meeting that is transcribed but not analyzed yet (analyzed === false, #509)
-// says so ("Not yet analyzed"), shows no decision/topic counts (none exist yet),
-// links to its recording (there is no meeting page), and — when its transcript
-// matched a curated topic or question — quotes that verbatim <mark>ed passage.
-const NOT_ANALYZED = 'Not yet analyzed'
-
-function meetingHref(m: MeetingCard): string | undefined {
-  if (m.analyzed !== false && m.meeting_id != null) return `/meetings/${m.meeting_id}`
-  return m.jump_url || m.video_url || (m.video_id ? `https://www.youtube.com/watch?v=${m.video_id}` : undefined)
-}
-
-function meetingToCard(m: MeetingCard): ApiCard {
-  const analyzed = m.analyzed !== false
-  const stats: ApiCard['stats'] = []
-  if (analyzed && m.decision_count > 0)
-    stats.push({ value: String(m.decision_count), label: m.decision_count === 1 ? 'Decision' : 'Decisions' })
-  if (analyzed && m.question_count > 0)
-    stats.push({ value: String(m.question_count), label: m.question_count === 1 ? 'Topic' : 'Topics' })
-  return {
-    headline: m.title || 'Untitled meeting',
-    stats,
-    jurisdiction: m.city || m.jurisdiction || '',
-    date: m.date || undefined,
-    url: meetingHref(m),
-    state_code: m.state_code || undefined,
-    state: m.state || undefined,
-    video_id: m.video_id,
-    description: analyzed ? undefined : m.evidence || undefined,
-    description_label: analyzed ? undefined : m.evidence_label || undefined,
-    status: analyzed ? undefined : NOT_ANALYZED,
-  }
-}
-
 // Left-side search scope: the shared category list (lib/searchCategories, #1221).
 // `types` is handed to /search as ?types= and an organization sub-type row adds
 // ?org_type=; 'All' sends no types param so the search spans everything.
@@ -1810,6 +1776,8 @@ export default function HomeV9() {
                     const place = [m.city || m.jurisdiction || '', m.state_code].filter(Boolean).join(', ')
                     const date = fmtMeetingDate(m.date)
                     const analyzed = m.analyzed !== false
+                    // #2095: a light AI summary fills in where there is no full analysis.
+                    const light = analyzed ? null : pickHeadline(false, m)
                     const href = meetingHref(m)
                     const open = () => {
                       if (!href) return
@@ -1833,18 +1801,23 @@ export default function HomeV9() {
                         )}
                         <div style={{ padding: '14px 16px' }}>
                           {!analyzed && (
-                            <span style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
-                              {NOT_ANALYZED}
+                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
+                              {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
                             </span>
                           )}
                           <div className="clamp2" style={{ fontSize: 15, fontWeight: 700, color: INK, lineHeight: 1.3 }}>
-                            {m.title || 'Untitled meeting'}
+                            {light ? light.title : m.title || 'Untitled meeting'}
                           </div>
+                          {light && (
+                            <div className="clamp3" style={{ marginTop: 6, fontSize: 13, color: '#44403c', lineHeight: 1.4 }}>
+                              {light.summary}
+                            </div>
+                          )}
                           <div style={{ marginTop: 6, fontSize: 12.5, color: '#78716c', display: 'flex', flexWrap: 'wrap', gap: '2px 10px' }}>
                             {place && <span>📍 {place}</span>}
                             {date && <span>{date}</span>}
                           </div>
-                          {!analyzed && m.evidence && (
+                          {!analyzed && !light && m.evidence && (
                             <div style={{ marginTop: 8 }}>
                               {m.evidence_label && (
                                 <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#5f6b66' }}>
