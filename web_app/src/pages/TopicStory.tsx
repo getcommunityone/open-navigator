@@ -691,7 +691,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             <>
               <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
-              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly />
+              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>
           ) : null,
         }
