@@ -236,7 +236,16 @@ def swagit_view_paths(html: str) -> list[str]:
     return found
 
 
-def _swagit_row_date(tag: Any, video_id: str) -> Optional[date]:
+def _parse_swagit_date(value: Any) -> Optional[date]:
+    if not value or not isinstance(value, str):
+        return None
+    # Handle ISO-8601 timestamps like <time datetime="2026-11-24T18:00:00Z"> as well as
+    # human-formatted dates ("Nov 24, 2026", "11/24/2026").
+    found = _civicclerk_date(value)
+    return found or parse_date(value)
+
+
+def _swagit_row_date(tag: Any) -> Optional[date]:
     """Parse a Swagit meeting date from the link text or its enclosing single-meeting row (#2013).
 
     Swagit listings put the meeting title in ``<a>`` and the date in a sibling ``<td>``
@@ -261,19 +270,17 @@ def _swagit_row_date(tag: Any, video_id: str) -> Optional[date]:
         return None
     for time_tag in row.find_all("time"):
         for cand in (time_tag.get("datetime"), time_tag.get_text(" ")):
-            found = parse_date(cand)
+            found = _parse_swagit_date(cand)
             if found:
                 return found
-    for cell in row.find_all("td"):
-        # Try whole cell first (catches numeric dates like 11/24/2026 or 2026-11-24), then each text fragment
-        # separated by <br> (catches new.swagit.com "Commissioners Court<br>Sep 22, 2014").
+    for cell in row.find_all(["td", "th"]):
         found = parse_date(cell.get_text(" "))
         if found:
             return found
-        for part in cell.stripped_strings:
-            found = parse_date(part)
-            if found:
-                return found
+    for part in row.stripped_strings:
+        found = parse_date(part)
+        if found:
+            return found
     return parse_date(row.get_text(" "))
 
 
@@ -305,7 +312,7 @@ def meetings_from_swagit(
                 jurisdiction_id=jurisdiction_id,
                 state_code=state_code,
                 title=title,
-                meeting_date=_swagit_row_date(tag, video_id),
+                meeting_date=_swagit_row_date(tag),
                 video_url=url,
                 video_url_source="swagit",
                 video_clip_id=video_id,
@@ -314,7 +321,7 @@ def meetings_from_swagit(
             )
             by_id[video_id] = meeting
         elif meeting.meeting_date is None:
-            meeting.meeting_date = _swagit_row_date(tag, video_id)
+            meeting.meeting_date = _swagit_row_date(tag)
         if extra == "agenda":
             meeting.agenda_url = url
         elif extra == "download":
