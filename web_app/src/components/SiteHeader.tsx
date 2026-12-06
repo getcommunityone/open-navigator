@@ -14,7 +14,7 @@ import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, searchFiltersTarget, type NavKey } from '../utils/navActive'
+import { activeNavKey, isDataExplorerPath, searchFiltersTarget, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
@@ -378,6 +378,27 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
+  const onDataExplorer = isDataExplorerPath(location.pathname)
+
+  /** Data explorer sits in its own separated section of the profile/account menu, not the main nav (#672). */
+  const dataExplorerSection = (style: CSSProperties, done: () => void) => (
+    <>
+      <div style={menuSectionLabel}>Explore</div>
+      <button
+        type="button"
+        aria-current={onDataExplorer ? 'page' : undefined}
+        style={{
+          ...style,
+          fontWeight: onDataExplorer ? 700 : 600,
+          color: TEAL_DARK,
+          background: onDataExplorer ? TEAL_TINT : 'none',
+        }}
+        onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}
+      >
+        Data explorer
+      </button>
+    </>
+  )
 
   /** The signed-in account's links in the account dropdown. */
   const accountLinks = (style: CSSProperties, done: () => void) =>
@@ -387,7 +408,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         <button type="button" style={style} onClick={() => { done(); navigate('/settings?section=account&tab=profile') }}>Settings</button>
         <button type="button" style={style} onClick={() => { done(); navigate('/chat') }}>Chat & Contact</button>
         <a href={DOCS_INTRO} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Documentation ↗</a>
-        <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}>Data explorer</button>
+        {dataExplorerSection(style, done)}
         {user.is_admin && (
           <>
             <div style={menuSectionLabel}>Databricks</div>
@@ -395,7 +416,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>App ↗</a>
           </>
         )}
-        <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
+        <div style={{ borderTop: '1px solid #f5f5f4', marginTop: 4, paddingTop: 4 }}>
+          <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
+        </div>
       </>
     ) : null
   /** On phones the account menu leads with the site links and search (#1566); hidden from 640px up by CSS. */
@@ -564,6 +587,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                     Chat & Contact
                   </button>
                   {soundItem}
+                  {dataExplorerSection(menuBtn, () => setShowLoginMenu(false))}
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#78716c', padding: '8px 8px 8px', borderTop: '1px solid #f5f5f4', marginTop: 4 }}>Sign in with:</div>
                   {providers.map((provider) => (
                     <button

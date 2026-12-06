@@ -22,6 +22,12 @@ export function activeNavKey(pathname: string, homeSection = ''): NavKey | null 
   return null
 }
 
+/** Whether `pathname` is inside the Data explorer section (lights the profile menu item, #672). */
+export function isDataExplorerPath(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '') || '/'
+  return path === '/data-explorer' || path.startsWith('/data-explorer/')
+}
+
 export interface SearchFiltersNavigation {
   to: { pathname: '/search'; search: string }
   replace: boolean
