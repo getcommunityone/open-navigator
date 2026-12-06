@@ -165,6 +165,7 @@ passage. They now quote it this way, server-side:
    `public.meeting_video_kind`), so `topic_transcript_link`, `browse_*_transcript_count`, captions, maps and lists all
    exclude recordings where `meeting_video_kind.is_public_meeting` is false, while keeping unscreened recordings
    conservatively.
+   **Speaker quotes too (#1246, 6 Dec 2026).** The home data-center map shows speakers' own words (`GET /api/data-centers/positions`, the counted public comments and the caption-shape fallback) before these passages. Those quotes follow the same gate: a recording Jev read as not a public meeting is never quoted, an unscreened one is kept. On a serving copy without `meeting_video_kind` they are quoted ungated, as before.
 2. **Meetings where the public took a side first.** Topic stories (`GET /api/topics/{id}/states`, `newest`) pick, per
    state, the newest meeting where `topic_meeting_lean` reads the public as mostly opposed, mostly supportive or mixed;
    only when the state has none, its other meetings (screened meetings first), newest first. Each pick carries

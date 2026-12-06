@@ -379,3 +379,35 @@ def test_lean_totals_count_only_meetings_in_a_state() -> None:
     sql, params = build_scope_lean_totals_query(JobClaimScope(level="state", state_code="GA"))
     assert "l.state_code IS NOT NULL AND l.state_code = $1" in sql and params == ["GA"]
     assert sql.count("FROM data_center_meeting_lean l WHERE") == 1
+
+
+class _NoVideoKindConn(_Conn):
+    """A serving copy without meeting_video_kind: any query that names it fails, as Postgres would."""
+
+    async def fetch(self, sql: str, *params: Any):
+        if "meeting_video_kind" in sql:
+            self.calls.append((sql, params))
+            raise asyncpg.exceptions.UndefinedTableError('relation "meeting_video_kind" does not exist')
+        return await super().fetch(sql, *params)
+
+
+def test_quotes_fall_back_to_ungated_without_meeting_video_kind(get) -> None:
+    """#1246: the gate is skipped, not the quotes, on a serving copy that hasn't published meeting_video_kind."""
+    conn = _NoVideoKindConn(totals=[_totals()], quotes=[_quote("against")])
+    resp = get(conn, {"state": "AL"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["available"] is True
+    assert [q["quote"] for q in body["quotes"]["against"]] == ["It will drain our wells."]
+    gated = [s for s, _ in conn.calls if "meeting_video_kind" in s]
+    assert gated and all("k.is_public_meeting IS NOT FALSE" in s for s in gated)
+
+
+def test_quotes_sql_gates_on_real_public_meetings() -> None:
+    scope = data_centers.JobClaimScope(level="national", state_code=None, state=None, city=None)
+    for per_state in (0, 3):
+        _t, _p, quotes_sql, _qp = data_centers.build_position_queries(scope, 3, per_state)
+        assert "LEFT JOIN meeting_video_kind k ON k.video_id = p.video_id" in quotes_sql
+        assert "k.is_public_meeting IS NOT FALSE" in quotes_sql
+        _t, _p, cap_sql, _qp = data_centers.build_caption_shape_queries(scope, 3, per_state)
+        assert "LEFT JOIN meeting_video_kind k ON k.video_id = c.video_id" in cap_sql
