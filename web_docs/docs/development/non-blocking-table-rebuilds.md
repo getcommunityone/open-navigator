@@ -144,13 +144,55 @@ config (29 files), plus `event_uncontested_item`'s unnamed one. It also gave `sw
 `event_documents`' `ANALYZE` became an after-commit post-hook, so it no longer runs under the swap's lock. No model in
 `dbt_project/models` builds an index in a hook any more.
 
-## Still open: views over a rebuilt table
+## Preserving dependent views across the swap (#940)
 
-The swap is atomic and short, but dbt then runs `drop table … __dbt_backup cascade`. Views are bound to the old table's
-OID, so the views over it (the `public` serving views, and dbt view models) are dropped with it:
-- the `public` ones come back only when `publish_public_serving` runs at the end of the run;
-- unselected dbt view models don't come back at all after a selected run.
+Even after the swap itself became atomic and bounded by `swap_guard`, dbt still ran `drop table … __dbt_backup cascade`
+after `COMMIT`. Because Postgres binds views to the underlying relation's OID rather than its name, every view over the
+old table — both `public` serving views and unselected dbt `view` models (`staging.*`, `intermediate.*`, `gold.*`) —
+still pointed at `__dbt_backup` and was dropped by `CASCADE`:
 
-Readers of `public` views can therefore still get "relation does not exist" while a rebuild runs. That is
-[#940](https://github.com/getcommunityone/open-navigator/issues/940). Until it's fixed, after a selected run, recreate the
-views with `./scripts/dbt.sh run --select config.materialized:view`.
+- `public` serving views disappeared until `publish_public_serving` ran at `on-run-end` (tens of seconds to minutes
+  later), causing API queries in that window to fail with `relation "public.<model>" does not exist`;
+- unselected dbt view models stayed dropped after any selected `dbt run`;
+- at `on-run-end`, `publish_public_serving` also dropped and recreated PII-light projection views (`contact_official`,
+  `person_government`, etc.) in separate statements, creating a brief missing-view window on every run.
+
+### Chosen approach: in-transaction view rebinding in `postgres__rename_relation`
+
+Rather than forking dbt's `table` / `view` / `incremental` materializations (which would drift on dbt upgrades) or
+rebuilding views only after they vanish, the project's `postgres__rename_relation` override
+(`dbt_project/macros/swap_guard.sql`, calling helpers in `dbt_project/macros/preserve_dependent_views.sql`) preserves
+dependent views **inside the swap transaction itself**, automatically covering every `table` model, `view` model, and
+`incremental --full-refresh` swap:
+
+1. **Before Rename #1 (`<model> → <model>__dbt_backup`):** `capture_dependent_views_sql` queries `pg_depend` /
+   `pg_rewrite` for every direct regular view (`relkind = 'v'`) depending on `<model>` and captures its definition via
+   `pg_get_viewdef(oid, false)` (which still deparses the live relation's name, not `__dbt_backup`), its `reloptions`,
+   and its dependency depth among captured views into `pg_temp._dbt_swap_dependent_views`.
+2. **Deadlock-free pre-locking:** Before renaming `<model>`, the macro runs `CREATE OR REPLACE VIEW` on the captured
+   views **outermost-first** (`dep_depth DESC`), acquiring `AccessExclusiveLock` in the exact same order concurrent
+   readers acquire `AccessShareLock` (`view → base table`). This eliminates AB-BA deadlocks between a waiting swap and
+   arriving view readers. When `swap_guard()` set `swap_guard.lock_timeout`, `lock_not_available` propagates so the swap
+   still rolls back fast if a reader holds a view open.
+3. **After Rename #2 (`<model>__dbt_tmp → <model>`), before `COMMIT`:** `rebind_dependent_views_sql` replays
+   `CREATE OR REPLACE VIEW` **innermost-first** (`dep_depth ASC`) against the newly swapped `<model>`. Because
+   `CREATE OR REPLACE VIEW` updates `pg_depend` in place **without changing the view's OID**, grants, owners, comments,
+   `reloptions`, and any transitive views built over those views all stay intact.
+4. **Post-commit `DROP … __dbt_backup CASCADE`:** No rebound view depends on `__dbt_backup` anymore, so `CASCADE` drops
+   zero views — neither `public` serving views nor unselected dbt view models disappear.
+5. **Breaking schema changes degrade cleanly:** Each `CREATE OR REPLACE VIEW` runs in its own PL/pgSQL subtransaction.
+   If a model drops, renames, or retypes a column a view selects, only that incompatible view stays on `__dbt_backup`
+   and is dropped by `CASCADE` (just as before), while every compatible sibling view still rebinds.
+6. **Atomic `publish_public_serving` updates:** In `dbt_project/macros/publish_public_serving.sql`, view updates now
+   try `CREATE OR REPLACE VIEW` first and fall back to `DROP VIEW` + `CREATE VIEW` inside a single `DO` block only when
+   Postgres raises `invalid_table_definition` (narrowed/retyped projection columns), eliminating the `on-run-end` drop
+   window on `contact_official` and other projection views.
+
+### Measured for #940 (local warehouse, 5 Dec 2026)
+
+| Check | Result |
+|---|---|
+| `dbt run --select cpi_annual` with a reader polling `public.cpi_annual` and `public.contact_official` every 10ms across the 20s window before `publish_public_serving` | 5,996 reads, **0 errors**; `public.cpi_annual` OID unchanged (`6544066 -> 6544066`) and `public.contact_official` OID unchanged (`15919517 -> 15919517`) |
+| 4 consecutive swaps in a scratch schema (`tests/test_dbt_preserve_views_940.py`) with direct, transitive, diamond, and `security_barrier=true` views + additive column + concurrent reader | 0 errors; all 4 views survived `DROP TABLE … __dbt_backup CASCADE` with `reloptions` preserved |
+| Breaking column drop in the scratch schema | Build succeeded; compatible `v_public` survived; only incompatible views dropped via `CASCADE` |
+| Blocked view reader with `swap_guard.lock_timeout = 150ms` | Swap raised `LockNotAvailable` and rolled back cleanly; old table and view stayed intact |
