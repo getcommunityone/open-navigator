@@ -55,6 +55,7 @@ import DataExplorerLayout from './components/DataExplorerLayout'
 import AdminLayout from './components/AdminLayout'
 import DataExplorerScorecardPage from './pages/DataExplorerScorecardPage'
 import LazyRouteBoundary from './components/LazyRouteBoundary'
+import { loadDataStory, loadTopicStory, loadedStoryPage } from './utils/storyRoutePreload'
 import BillDetail from './pages/BillDetail'
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
@@ -172,8 +173,8 @@ function RouteChangeTracer() {
 }
 
 // The challenge and the story pull in gsap and lenis, so they load on their own route chunks and no other page pays for them.
-const DataStory = lazy(() => import('./pages/DataStory'))
-const TopicStory = lazy(() => import('./pages/TopicStory'))
+const DataStory = lazy(loadDataStory)
+const TopicStory = lazy(loadTopicStory)
 const BrowseAllTopics = lazy(() => import('./pages/BrowseAllTopics'))
 const WhereTownsStand = lazy(() => import('./pages/WhereTownsStand'))
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'))
@@ -203,7 +204,13 @@ function StoryRoute() {
   const topic = reg ? reg.topic : stories[storyId]?.title
   // The same title the server sends in the page's HTML (#1430): "Gun control in Alabama — Data story".
   useDocumentTitle(topic ? storyPageTitle(topic, stateName(params.get('state'))) : 'Data story')
-  return storyRoute(storyId) === 'data' ? <DataStory /> : <TopicStory slug={storyId} />
+  const ready = loadedStoryPage()
+  if (storyRoute(storyId) === 'data') {
+    const Page = ready.data ?? DataStory
+    return <Page />
+  }
+  const Topic = ready.topic ?? TopicStory
+  return <Topic slug={storyId} />
 }
 
 function App() {

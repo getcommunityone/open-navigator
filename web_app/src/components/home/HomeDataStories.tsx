@@ -286,6 +286,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     <StoryStatesMap
       revealFullGrid
       phoneStateRow
+      onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null)}
       insightExtras={{ years: dcYears, ...dcHeatConcern }}
       byState={topicStates.data?.states}
       quotes={quotes}

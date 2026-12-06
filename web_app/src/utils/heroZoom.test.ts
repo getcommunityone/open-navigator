@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { easeOutCubic, groupFrame, readViewBox, viewBoxPath, widen, type ViewBox } from './heroZoom'
+import { describe, expect, it, vi } from 'vitest'
+import { drillThen, isDrilling, easeOutCubic, groupFrame, readViewBox, viewBoxPath, widen, type ViewBox } from './heroZoom'
 
 describe('easeOutCubic', () => {
   it('runs 0 to 1 with a fast start, clamped', () => {
@@ -86,5 +86,44 @@ describe('groupFrame', () => {
   it('never zooms tighter than minSize, and is null when nothing matches', () => {
     expect(groupFrame(svg([rect(10, 10, 4, 4)]), 'rect', 0, 40)).toEqual([-8, -8, 40, 40])
     expect(groupFrame(svg([]), 'rect')).toBeNull()
+  })
+})
+
+describe('drillThen (#2125)', () => {
+  it('runs the switch at once when there is no map to zoom, and never marks a drill', () => {
+    const go = vi.fn()
+    drillThen(null, { to: [0, 0, 10, 10] }, go)
+    expect(go).toHaveBeenCalledTimes(1)
+    expect(isDrilling()).toBe(false)
+  })
+
+  it('zooms the map first, runs the switch once after it lands, and holds the zoomed frame until a returned promise settles', async () => {
+    vi.useFakeTimers()
+    let t = 0
+    vi.spyOn(performance, 'now').mockImplementation(() => t)
+    const raf = (cb: (n: number) => void) => setTimeout(() => cb((t += 100)), 0) as unknown as number
+    vi.stubGlobal('window', { requestAnimationFrame: raf, matchMedia: () => ({ matches: false }) })
+    const attrs: Record<string, string> = { viewBox: '0 0 100 100' }
+    const svg = {
+      isConnected: true,
+      getAttribute: (n: string) => attrs[n] ?? null,
+      setAttribute: (n: string, v: string) => void (attrs[n] = v),
+      removeAttribute: (n: string) => void delete attrs[n],
+    } as unknown as SVGSVGElement
+    let settle: () => void = () => {}
+    const go = vi.fn(() => new Promise<void>((r) => (settle = r)))
+    drillThen(svg, { to: [40, 40, 10, 10] }, go)
+    expect(isDrilling()).toBe(true)
+    expect(go).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(go).toHaveBeenCalledTimes(1)
+    expect(isDrilling()).toBe(false)
+    expect(attrs.viewBox).toBe('40 40 10 10') // still zoomed while the switch is pending
+    settle()
+    await vi.advanceTimersByTimeAsync(100)
+    expect(attrs.viewBox).toBe('0 0 100 100') // restored once it settles
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
   })
 })
