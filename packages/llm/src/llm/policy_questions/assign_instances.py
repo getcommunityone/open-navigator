@@ -24,7 +24,7 @@ import numpy as np
 from loguru import logger
 
 from llm.policy_questions import cluster as cl
-from llm.policy_questions import db, sources
+from llm.policy_questions import curated, db, sources
 
 
 class IncompatibleEmbeddingError(RuntimeError):
@@ -80,11 +80,26 @@ def write_result_json(
     tmp.replace(path)
 
 
+def _load_public_mapped_decisions(conn) -> set[str]:
+    """Decisions already present in ``public.question_instance`` (including curated seed rows)."""
+    with conn.cursor() as cur:
+        cur.execute("select to_regclass('public.question_instance')")
+        row = cur.fetchone() if hasattr(cur, "fetchone") else None
+        if not row or not row[0]:
+            return set()
+        cur.execute(
+            "select source_id from public.question_instance where source_type=%s",
+            (sources.LOCAL_DECISION,),
+        )
+        return {r[0] for r in cur.fetchall() if r and r[0]}
+
+
 def run(
     threshold: float = 0.55,
     database_url: str | None = None,
     *,
     items: List[Dict[str, Any]] | None = None,
+    seeds_dir: Path | None = None,
 ) -> Dict[str, int]:
     conn = db.connect(database_url)
     try:
@@ -96,7 +111,7 @@ def run(
                 "select question_id, coarse_theme, centroid from bronze.bronze_question_centroid "
                 "where centroid is not null"
             )
-            centroids = cur.fetchall()
+            centroids = list(cur.fetchall())
             cur.execute(
                 "select source_id from bronze.bronze_question_instance where source_type=%s",
                 (sources.LOCAL_DECISION,),
@@ -108,6 +123,31 @@ def run(
                 (sources.LOCAL_DECISION,),
             )
             embs = cur.fetchall()
+
+        # Skip decisions already mapped via curated_question_instance or public.question_instance (#2007).
+        mapped |= curated.curated_mapped_source_ids(seeds_dir)
+        mapped |= _load_public_mapped_decisions(conn)
+
+        # Ensure curated featured questions with embedded exemplars have stored centroids (#2007).
+        emb_by_source_id = {
+            source_id: (theme or "__unthemed__", np.asarray(vec, dtype=np.float32))
+            for source_id, theme, vec in embs
+        }
+        existing_centroid_qids = {qid for qid, _, _ in centroids}
+        missing_curated = [
+            row
+            for row in curated.compute_curated_centroid_rows(emb_by_source_id, seeds_dir=seeds_dir)
+            if row[0] not in existing_centroid_qids
+        ]
+        if missing_curated:
+            db.upsert(
+                conn,
+                "bronze.bronze_question_centroid",
+                ["question_id", "coarse_theme", "centroid", "member_count", "model_name"],
+                missing_curated,
+                conflict_key="question_id",
+            )
+            centroids.extend((qid, theme, vec) for qid, theme, vec, _, _ in missing_curated)
 
         by_theme: Dict[str, List] = defaultdict(list)
         qid_by_theme: Dict[str, List[str]] = defaultdict(list)

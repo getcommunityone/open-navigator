@@ -58,16 +58,20 @@ in the environment wins. Each dbt step's log starts with the profiles directory 
    `bronze_*_from_ai` model must be added to the step; a test fails until it is. That rebuilds
    `event_decision`, `event_meeting`, `event_topic`, `event_place` and the other marts that read the analysis, then the
    `on-run-end` hook refreshes the `public` views the website reads.
-4. **Assign to policy questions - embeddings** (#885) runs
+4. **Assign to policy questions - embeddings** (#885, #2007) runs
    `python -m llm.policy_questions.assign_instances --embed --local-warehouse`. It embeds any new or changed decisions
-   locally (`embed_instances`, no LLM calls) into `bronze.bronze_pq_embedding`, then matches each unmapped decision to
+   locally (`embed_instances`, no LLM calls) into `bronze.bronze_pq_embedding`, seeds missing unit centroids for curated
+   featured questions from their embedded exemplars into `bronze.bronze_question_centroid` (also populated on full
+   re-cluster by `cluster_questions`), skips decisions already mapped in `bronze.bronze_question_instance`,
+   `curated_question_instance`, or `public.question_instance`, then matches each remaining unmapped decision to
    the nearest stored question centroid in its coarse theme (`assign_instances`) and upserts matches into
    `bronze.bronze_question_instance`. Decisions whose best similarity is below the threshold (`below_threshold`) or
    whose coarse theme has no stored centroids yet (`new_theme`) are counted as **unassigned** and listed in the step's
    drill-down rather than forced into a wrong question; they wait for the next full re-cluster. `--local-warehouse`
    uses `llm.policy_questions.db.local_warehouse_url()` (`OPEN_NAVIGATOR_DATABASE_URL`, else `NEON_DATABASE_URL_DEV`),
    matching promotion and the analysis loader so it can never fall back to `NEON_DATABASE_URL`.
-5. **Rebuild question marts - dbt** (#885) runs `dbt run --select stg_question_instance+`. That refreshes
+5. **Rebuild question marts - dbt** (#885, #2007) runs `dbt run --select stg_question_instance+`. `stg_question_instance`
+   deduplicates on `instance_id` (curated rows winning on collision), then refreshes
    `question_instance`, `int_policy_question_rollup`, `policy_question`, `policy_question_trend`,
    `meeting_question_link`, and the browse count marts, then the `on-run-end` hook refreshes the `public` views so
    question pages and their header rollups match the newly assigned decisions.

@@ -20,7 +20,7 @@ import numpy as np
 from loguru import logger
 
 from llm.policy_questions import cluster as cl
-from llm.policy_questions import db, sources
+from llm.policy_questions import curated, db, sources
 from llm.policy_questions.coarse_theme import cofog_code
 from llm.policy_questions.label_prompts import clean_question_text, question_prompt
 from llm.policy_questions.labeler import Labeler
@@ -44,9 +44,13 @@ def run(use_llm: bool = False, min_cluster_size: int = 5, max_llm_calls: int = 6
 
     decisions = {r["source_id"]: r for r in sources.load_decisions(conn)}
     embs = _load_embeddings(conn, sources.LOCAL_DECISION)
+    emb_by_source_id = {
+        source_id: (theme or "__unthemed__", np.asarray(vec, dtype=np.float32))
+        for source_id, theme, vec in embs
+    }
     by_theme: Dict[str, List[tuple]] = defaultdict(list)
-    for source_id, theme, vec in embs:
-        by_theme[theme or "__unthemed__"].append((source_id, np.asarray(vec, dtype=np.float32)))
+    for source_id, (theme, vec_arr) in emb_by_source_id.items():
+        by_theme[theme].append((source_id, vec_arr))
     logger.info("Clustering {} decisions across {} theme buckets", len(embs), len(by_theme))
 
     q_rows, c_rows, i_rows = [], [], []
@@ -92,6 +96,12 @@ def run(use_llm: bool = False, min_cluster_size: int = 5, max_llm_calls: int = 6
                                r.get("outcome"), r.get("extracted_at"), None, score))
             n_questions += 1
 
+    # Seed unit centroids for curated featured questions with embedded exemplars (#2007).
+    # Curated centroids win on question_id collision, matching policy_question.sql.
+    curated_c_rows = curated.compute_curated_centroid_rows(emb_by_source_id)
+    curated_qids = {row[0] for row in curated_c_rows}
+    c_rows = [row for row in c_rows if row[0] not in curated_qids] + curated_c_rows
+
     # Rebuild: questions/centroids fully (only decisions exist in Phase 1); instances
     # scoped to this source_type. Arguments depend on questions -> clear them too.
     db.truncate(conn, "bronze.bronze_policy_question", "bronze.bronze_question_centroid",
@@ -112,10 +122,15 @@ def run(use_llm: bool = False, min_cluster_size: int = 5, max_llm_calls: int = 6
               ["instance_id", "question_id", "source_type", "source_id", "state_code",
                "jurisdiction_name", "city", "outcome_raw", "occurred_at", "session", "assign_score"],
               i_rows, conflict_key="instance_id")
-    logger.success("Built {} questions, {} instances ({} LLM calls)",
-                   n_questions, len(i_rows), labeler.calls)
+    logger.success("Built {} questions (+{} curated centroids), {} instances ({} LLM calls)",
+                   n_questions, len(curated_c_rows), len(i_rows), labeler.calls)
     conn.close()
-    return {"questions": n_questions, "instances": len(i_rows), "llm_calls": labeler.calls}
+    return {
+        "questions": n_questions,
+        "curated_centroids": len(curated_c_rows),
+        "instances": len(i_rows),
+        "llm_calls": labeler.calls,
+    }
 
 
 def main() -> None:
