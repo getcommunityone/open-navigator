@@ -1,0 +1,538 @@
+/* openai design-lab concepts (#2115). Every rule is scoped under .lab-openai. Tokens: web_docs/.../openai-design-system.md */
+.lab-openai {
+  --lo-ink: #1c1917;
+  --lo-ink-2: #44403c;
+  --lo-muted: #57534e;
+  --lo-hair: #e7e5e4;
+  --lo-hair-strong: #d6d3d1;
+  --lo-canvas: #fafaf9;
+  --lo-surface: #ffffff;
+  --lo-wash: #f5f5f4;
+  --lo-action: #115e59;
+  --lo-action-hover: #0f4c47;
+  --lo-action-wash: #f0fdfa;
+  --lo-focus: #1d4ed8;
+  --lo-mark: #fde68a;
+  --lo-data-1: #e8f0fa;
+  --lo-data-2: #c4d7ee;
+  --lo-data-3: #8fb4dd;
+  --lo-data-4: #5a8bc6;
+  --lo-data-5: #2f62a6;
+  --lo-data-6: #173f7a;
+  --lo-radius-sm: 6px;
+  --lo-radius: 10px;
+  --lo-radius-lg: 16px;
+  --lo-shadow-1: 0 1px 2px rgba(28, 25, 23, 0.06), 0 0 0 1px rgba(28, 25, 23, 0.04);
+  --lo-shadow-2: 0 4px 16px rgba(28, 25, 23, 0.08), 0 0 0 1px rgba(28, 25, 23, 0.05);
+  background: var(--lo-canvas);
+  color: var(--lo-ink);
+  font-family: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+  min-height: 100vh;
+  text-wrap: pretty;
+}
+.lab-openai h1,
+.lab-openai h2,
+.lab-openai h3 {
+  text-wrap: balance;
+}
+/* Grid and flex children may shrink below their content, so a wide map or pill row never widens the page. */
+.lab-openai .grid > *,
+.lab-openai form {
+  min-width: 0;
+}
+.lab-openai .lo-display {
+  font-family: 'Playfair Display', Georgia, serif;
+  letter-spacing: -0.01em;
+}
+.lab-openai .lo-mono {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+.lab-openai .lo-eyebrow {
+  font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lo-muted);
+}
+.lab-openai .lo-wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+@media (max-width: 640px) {
+  .lab-openai .lo-wrap {
+    padding: 0 16px;
+  }
+}
+.lab-openai a {
+  color: inherit;
+}
+.lab-openai .lo-link {
+  color: var(--lo-action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.lab-openai .lo-link:hover {
+  color: var(--lo-action-hover);
+  text-decoration-thickness: 2px;
+}
+.lab-openai :focus-visible {
+  outline: 3px solid var(--lo-focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+.lab-openai .lo-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Header */
+.lab-openai .lo-ribbon {
+  background: var(--lo-ink);
+  color: #f5f5f4;
+  font-size: 13px;
+}
+.lab-openai .lo-ribbon a {
+  color: #fff;
+}
+.lab-openai .lo-header {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: saturate(1.4) blur(8px);
+  border-bottom: 1px solid var(--lo-hair);
+}
+.lab-openai .lo-brand-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 2px solid var(--lo-action);
+  display: grid;
+  place-items: center;
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 700;
+  font-size: 12px;
+  color: var(--lo-action);
+}
+.lab-openai .lo-navlink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--lo-radius-sm);
+  color: var(--lo-ink-2);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+}
+.lab-openai .lo-navlink:hover {
+  background: var(--lo-wash);
+  color: var(--lo-ink);
+}
+.lab-openai .lo-navlink[aria-current='page'] {
+  color: var(--lo-ink);
+  box-shadow: inset 0 -2px 0 var(--lo-ink);
+  border-radius: 0;
+}
+
+/* Buttons */
+.lab-openai .lo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: var(--lo-radius-sm);
+  font-weight: 600;
+  font-size: 15px;
+  text-decoration: none;
+  border: 1px solid transparent;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab-openai .lo-btn-primary {
+  background: var(--lo-action);
+  color: #fff;
+}
+.lab-openai .lo-btn-primary:hover {
+  background: var(--lo-action-hover);
+}
+.lab-openai .lo-btn-quiet {
+  background: var(--lo-surface);
+  color: var(--lo-ink);
+  border-color: var(--lo-hair-strong);
+}
+.lab-openai .lo-btn-quiet:hover {
+  border-color: var(--lo-ink-2);
+}
+.lab-openai .lo-btn-sm {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+/* Search composer */
+.lab-openai .lo-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--lo-surface);
+  border: 1px solid var(--lo-hair-strong);
+  border-radius: 999px;
+  padding: 6px 6px 6px 18px;
+  box-shadow: var(--lo-shadow-1);
+}
+.lab-openai .lo-search:focus-within {
+  border-color: var(--lo-ink-2);
+  box-shadow: 0 0 0 3px rgba(29, 78, 216, 0.25);
+}
+.lab-openai .lo-search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font-size: 17px;
+  color: var(--lo-ink);
+  min-height: 44px;
+}
+.lab-openai .lo-search input::placeholder {
+  color: #6b6560;
+}
+.lab-openai .lo-search .lo-btn {
+  border-radius: 999px;
+}
+
+/* Scope chip */
+.lab-openai .lo-scope {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.lab-openai .lo-scope-current {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--lo-ink);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+}
+.lab-openai .lo-scope-up {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--lo-hair-strong);
+  background: var(--lo-surface);
+  color: var(--lo-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lab-openai .lo-scope-up:hover {
+  border-color: var(--lo-ink-2);
+  color: var(--lo-ink);
+}
+
+/* Topic pills */
+.lab-openai .lo-pills {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 2px;
+  margin: -2px;
+}
+.lab-openai .lo-pills::-webkit-scrollbar {
+  display: none;
+}
+.lab-openai .lo-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid var(--lo-hair-strong);
+  background: var(--lo-surface);
+  color: var(--lo-ink-2);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.lab-openai .lo-pill:hover {
+  border-color: var(--lo-ink-2);
+  color: var(--lo-ink);
+}
+.lab-openai .lo-pill[aria-pressed='true'],
+.lab-openai .lo-pill[aria-current='true'] {
+  background: var(--lo-ink);
+  border-color: var(--lo-ink);
+  color: #fff;
+}
+
+/* Cards */
+.lab-openai .lo-card {
+  background: var(--lo-surface);
+  border: 1px solid var(--lo-hair);
+  border-radius: var(--lo-radius);
+}
+.lab-openai .lo-card-lift {
+  box-shadow: var(--lo-shadow-1);
+}
+.lab-openai .lo-count {
+  font-family: 'IBM Plex Mono', ui-monospace, monospace;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.lab-openai .lo-quote {
+  border-left: 3px solid var(--lo-hair-strong);
+  padding-left: 14px;
+  color: var(--lo-ink-2);
+}
+.lab-openai .lo-quote-text {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 18px;
+  line-height: 1.45;
+  color: var(--lo-ink);
+}
+.lab-openai mark.lo-hit {
+  background: var(--lo-mark);
+  color: var(--lo-ink);
+  border-radius: 2px;
+  padding: 0 2px;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+.lab-openai .lo-cite {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  max-width: 100%;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--lo-wash);
+  border: 1px solid var(--lo-hair);
+  color: var(--lo-ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lab-openai .lo-cite:hover {
+  border-color: var(--lo-ink-2);
+  color: var(--lo-ink);
+}
+.lab-openai .lo-cite-n {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 11px;
+  min-width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  display: inline-grid;
+  place-items: center;
+  background: var(--lo-ink);
+  color: #fff;
+}
+.lab-openai .lo-note {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--lo-muted);
+}
+.lab-openai .lo-widened {
+  font-size: 13px;
+  color: #7c2d12;
+  background: #fff7ed;
+  border: 1px solid #fed7aa;
+  border-radius: var(--lo-radius-sm);
+  padding: 4px 8px;
+}
+
+/* Meeting rows */
+.lab-openai .lo-meeting {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--lo-hair);
+}
+.lab-openai .lo-date {
+  text-align: center;
+  border: 1px solid var(--lo-hair-strong);
+  border-radius: var(--lo-radius-sm);
+  padding: 6px 0;
+  background: var(--lo-surface);
+}
+
+/* Loading and empty */
+.lab-openai .lo-skel {
+  background: linear-gradient(90deg, #f0efee 0%, #e7e5e4 50%, #f0efee 100%);
+  background-size: 200% 100%;
+  animation: lo-shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--lo-radius-sm);
+}
+@keyframes lo-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lab-openai .lo-skel {
+    animation: none;
+  }
+}
+.lab-openai .lo-empty {
+  border: 1px dashed var(--lo-hair-strong);
+  border-radius: var(--lo-radius);
+  padding: 16px;
+  color: var(--lo-muted);
+  font-size: 15px;
+  background: var(--lo-surface);
+}
+
+/* Place explorer */
+.lab-openai .lo-select {
+  min-height: 44px;
+  border: 1px solid var(--lo-hair-strong);
+  border-radius: var(--lo-radius-sm);
+  background: var(--lo-surface);
+  padding: 0 32px 0 12px;
+  font-size: 15px;
+  color: var(--lo-ink);
+  max-width: 100%;
+}
+.lab-openai .lo-crumbs a,
+.lab-openai .lo-crumbs button {
+  color: var(--lo-action);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.lab-openai .lo-map svg path.lo-area {
+  cursor: pointer;
+  transition: fill 0.4s ease;
+}
+.lab-openai .lo-map svg path.lo-area:hover {
+  stroke: var(--lo-ink);
+  stroke-width: 1.5;
+}
+.lab-openai .lo-rank-row {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border-radius: var(--lo-radius-sm);
+  background: none;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: var(--lo-ink);
+}
+.lab-openai .lo-rank-row:hover {
+  background: var(--lo-wash);
+}
+.lab-openai .lo-rank-row[aria-current='true'] {
+  background: #e8f0fa;
+  box-shadow: inset 3px 0 0 var(--lo-data-5);
+}
+.lab-openai .lo-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--lo-data-4);
+}
+
+/* View switch (segmented) */
+.lab-openai .lo-seg {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--lo-wash);
+  border: 1px solid var(--lo-hair);
+}
+.lab-openai .lo-seg button,
+.lab-openai .lo-seg a {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  font-size: 15px;
+  color: var(--lo-ink-2);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.lab-openai .lo-seg [aria-pressed='true'],
+.lab-openai .lo-seg [aria-current='page'] {
+  background: var(--lo-surface);
+  color: var(--lo-ink);
+  box-shadow: var(--lo-shadow-1);
+}
+
+/* The production stance maps sit inside our card: keep their own styles, only give them room. */
+.lab-openai .lo-stance-map {
+  min-height: 280px;
+}
+.lab-openai .lo-stance-map .map-card-slot {
+  min-height: 0;
+}
+.lab-openai .lo-phone-only {
+  display: flex;
+}
+@media (min-width: 768px) {
+  .lab-openai .lo-phone-only {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .lab-openai .lo-pills {
+    -webkit-mask-image: linear-gradient(to right, #000 82%, transparent);
+    mask-image: linear-gradient(to right, #000 82%, transparent);
+    padding-right: 32px;
+  }
+}
+@media (max-width: 767px) {
+  .lab-openai .lo-pills {
+    -webkit-mask-image: linear-gradient(to right, #000 82%, transparent);
+    mask-image: linear-gradient(to right, #000 82%, transparent);
+    padding-right: 32px;
+  }
+}
