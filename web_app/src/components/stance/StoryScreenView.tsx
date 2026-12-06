@@ -1,20 +1,24 @@
-import { useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { summaryStats } from '../../utils/storySummary'
 import { useQuery } from '@tanstack/react-query'
 import type { StoryData, StoryScope, StoryScreen, ScreenText, StoryStatus } from '../../utils/dataStory'
 import { chartScopeLabel, contextSourceFor, positionsLoaded, statsScopeNote, storyScopeLabel, storyStats } from '../../utils/dataStory'
 import type { DataCenterMeetingMentionsResponse, DataCenterPositionsResponse, DataCenterProjectsResponse, JobClaimsResponse } from '../../api/dataCenters'
-import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
 import ChartPanel from './ChartPanel'
 import PayrollJobsPanel from './PayrollJobsPanel'
 import PositionsBlock from './PositionsBlock'
 import StoryScreenFrame from './StoryScreenFrame'
 import { recordFor } from '../../utils/recordNames'
 import StatRow from './StatRow'
-import StoryDotMap from './StoryDotMap'
 import DumbbellChart from './DumbbellChart'
-import StoryCountyMap from './StoryCountyMap'
+import TopicCountyMap from './TopicCountyMap'
+import StoryStatesMap from '../home/StoryStatesMap'
+import ReadingScope from './ReadingScope'
+import type { TopicReading } from '../../hooks/useTopicReading'
+import { fetchTopicStates } from '../../api/topics'
+import { topicStateQuotes } from '../../utils/topicStateQuotes'
+import { topicPositions } from '../../utils/topicPositions'
 import MapSkeleton, { NATIONAL_MAP_ASPECT, useStateAspect } from './MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO, fetchTopo } from '../../lib/dotMatrix'
 import MapDrill from './MapDrill'
@@ -59,6 +63,12 @@ interface Props {
    * for it and no figure of the place the story last showed stays under the new place's address.
    */
   pending?: { label: string; stateCode: string | null } | null
+  /** Overview only (#2042): the v4 readings the maps draw, with the Compare menu (`useTopicReading`), and the story's topic. */
+  reading?: TopicReading
+  topicId?: number
+  topicSlug?: string
+  /** Carries the compare choice onto a link to another place's story. */
+  carryReading?: (n: URLSearchParams) => URLSearchParams
 }
 
 /**
@@ -119,26 +129,20 @@ export default function StoryScreenView(p: Props) {
   const mentions = p.data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const byState = mentions?.counts?.by_state
   const byPlace = mentions?.counts?.by_place
-  // The national map's hover quote (#1230): each state's map-quote meeting (real public meetings only, meetings where the
-  // public mostly opposed first, then newest), not the newest passage, which can be a briefing or a keyword-only mention.
-  // The same query as the home map, so it is cached. A failure falls back to the scope's passages.
-  const overviewNational = screen.kind === 'overview' && !scope.stateCode
-  const mapQuotes = useQuery({
-    queryKey: ['home', 'story-map', 'meeting-mentions', 'quotes-per-state', 3],
-    queryFn: () => fetchDataCenterMeetingMentions({ quotesPerState: 3 }),
-    enabled: overviewNational,
+  // The national map (#2042): the v4 readings of the story's topic, as on every topic story. Its per-state counts and hover quotes
+  // come from the same topic routes (`/api/topics/{id}/states`), so the map's title, boxes and cards read one source. A story
+  // without a `reading` (none today) keeps no map.
+  const topicId = p.topicId ?? 0
+  const topicSubject = p.topicSlug ? (p.topicSlug.replace(/-/g, ' ')) : 'data centers'
+  const national = useQuery({
+    queryKey: ['topic-story', topicId, 'states', 3],
+    queryFn: () => fetchTopicStates(topicId, { quotes_per_state: 3 }),
+    enabled: screen.kind === 'overview' && topicId > 0,
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const nationalPassages = mapQuotes.data?.items ?? mentions?.items
-  // Speakers' sides by state (#1554): the same query and split as the home map, so National reads the same on both pages.
-  const nationalStance = useQuery({
-    queryKey: ['home', 'story-map', 'positions', 'per-state', 3],
-    queryFn: () => fetchDataCenterPositions({ limit: 10, perState: 3 }),
-    enabled: overviewNational,
-    staleTime: 5 * 60_000,
-    retry: 1,
-  })
+  const quotes = useMemo(() => topicStateQuotes(national.data?.newest, p.topicSlug ?? '', topicSubject), [national.data, p.topicSlug, topicSubject])
+  const reading = p.reading
   // The Overview's map and the counts beside it wait for this scope's place counts (#1328): until then one quiet box of
   // the map's size, so no other scope's map, no stray stats, and nothing jumps when the map arrives.
   const stateAspect = useStateAspect(screen.kind === 'overview' ? (pending ? pending.stateCode : scope.stateCode) : null)
@@ -156,10 +160,9 @@ export default function StoryScreenView(p: Props) {
     mentionsState === 'loading' ||
     (mentionsState === 'ready' && (scope.stateCode ? byPlace == null : byState == null)) ||
     (isOverview && shapes.isPending) ||
-    // The national map's colors come from the speakers' counts (#1554). Until that request has answered or failed, the
-    // map is not drawn: with no counts yet it would be drawn in the teal of "meetings only" and then recolored (#1801).
-    // A request that fails ends the wait, and the map is then drawn with meetings only.
-    (overviewNational && nationalStance.isLoading)
+    // The map's colors come from the v4 readings (#2042). Until that request has answered or failed, the map is not drawn: with
+    // no readings yet it would be drawn in grey and then recolored (#1801).
+    (isOverview && (national.isPending || reading?.loading === true))
   const jobsData = p.data['job-claims'] as JobClaimsResponse | null | undefined
   // Phones (#1337): the Overview opens as a one-glance summary (real facts, a map thumbnail); the full map is one tap on.
   const summary = phone && screen.kind === 'overview' && !text.empty && !text.failed && stats.length > 0 && !mapOpen
@@ -178,6 +181,38 @@ export default function StoryScreenView(p: Props) {
   } else if (screen.chart === 'job-claims') {
     boxSpec = jobClaimsBoxes(jobsData?.totals, place)
   }
+
+  const mapMeetings = national.data
+    ? scope.stateCode
+      ? national.data.states.find((x) => x.state_code === scope.stateCode)?.meetings
+      : national.data.states.reduce((n, x) => n + Math.max(0, x.meetings), 0)
+    : undefined
+  const mentionMeetings = mentions?.counts?.meetings
+  const countsNote =
+    mapMeetings != null && mentionMeetings != null && mapMeetings !== mentionMeetings
+      ? `The map counts the ${mapMeetings.toLocaleString('en-US')} meetings in ${scope.stateCode ? storyScopeLabel(scope) : 'the United States'} that the topic's readings cover. The headline and the counts below count ${mentionMeetings.toLocaleString('en-US')} meetings whose records mention data centers (a wider match), so the two numbers differ.`
+      : null
+  // The headline's conclusion is written from the data-center meeting and speaker readings, which the Compare menu does not change.
+  const basisNote = [countsNote, 'The headline’s conclusion reads the data-center meeting and speaker counts; the Compare menu changes the map only.'].filter(Boolean).join(' ')
+  const statesMap = () => (
+    <StoryStatesMap
+      byState={national.data?.states}
+      quotes={quotes}
+      highlight={scope.stateCode ?? null}
+      zoom={scope.stateCode ? { stateCode: scope.stateCode } : null}
+      officialsTotal={null}
+      href={(code) => `/stories/${p.topicSlug ?? 'data-centers'}?${(p.carryReading ? p.carryReading(new URLSearchParams({ state: code, screen: 'overview' })) : new URLSearchParams({ state: code, screen: 'overview' })).toString()}`}
+      subject={topicSubject.replace(/s$/, '').replace(/^/, 'a ')}
+      stance={reading?.stance}
+      positionReading={reading?.positionReading ?? null}
+      compareControl={reading?.compareControl ?? null}
+      readingNotes={reading?.readingNotes ?? null}
+      stanceLoading={reading?.loading ?? false}
+      stanceUnit="meetings"
+      positions={topicPositions(p.topicSlug)}
+      strongVerbNote={null}
+    />
+  )
 
   return (
     <StoryScreenFrame
@@ -231,31 +266,34 @@ export default function StoryScreenView(p: Props) {
                 ) : stats.length > 0 ? (
                   // The map, its caption and the counts arrive together, in one short fade (#1328).
                   <div className="map-fade-in">
-                    {stats.some((s) => s.key === 'meetings') && scope.stateCode && byPlace && byPlace.length > 0 ? (
-                      // At state scope, the state's counties (#1039), like the Census map's state drill-down.
-                      <StoryCountyMap
-                        stateCode={scope.stateCode}
-                        scopeCity={scope.city ?? null}
-                        scopeLabel={storyScopeLabel(scope)}
-                        byPlace={byPlace}
-                        onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
-                        labelledBy={`story-h-${screen.id}`}
-                        passages={mentions?.items}
-                        onTown={(city) => p.onBroaden(scope.stateCode ?? null, city)}
-                        meetingsTopic="data-centers"
-                      />
-                    ) : stats.some((s) => s.key === 'meetings') && byState ? (
-                      <StoryDotMap
-                        byState={byState}
-                        totalMeetings={scope.stateCode ? null : (mentions?.counts?.meetings ?? null)}
-                        stance={nationalStance.data?.available ? (nationalStance.data.by_state ?? []) : undefined}
-                        scopeStateCode={scope.stateCode ?? null}
-                        scopeCity={scope.city ?? null}
-                        scopeLabel={storyScopeLabel(scope)}
-                        onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
-                        labelledBy={`story-h-${screen.id}`}
-                        passages={nationalPassages}
-                      />
+                    {reading?.v4 && <ReadingScope status={reading.statusLine} />}
+                    {stats.some((s) => s.key === 'meetings') && topicId > 0 && reading && !national.isError ? (
+                      scope.stateCode ? (
+                        // At state scope, the state's counties (#1039) from the v4 place readings (#2042); the state outline when
+                        // none of its meetings can be placed.
+                        <TopicCountyMap
+                          topicId={topicId}
+                          topicSlug={p.topicSlug}
+                          side={reading.side}
+                          compare={reading.compare}
+                          neutral={reading.choice.neutral}
+                          compareControl={reading.compareControl}
+                          readingNotes={reading.readingNotes}
+                          proposition={reading.propositionParam}
+                          stateCode={scope.stateCode}
+                          scopeCity={scope.city ?? null}
+                          scopeLabel={storyScopeLabel(scope)}
+                          subject={topicSubject}
+                          positions={topicPositions(p.topicSlug)}
+                          passages={mentions?.items}
+                          labelledBy={`story-h-${screen.id}`}
+                          onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
+                          onTown={(city) => p.onBroaden(scope.stateCode ?? null, city)}
+                          fallback={statesMap()}
+                        />
+                      ) : (
+                        statesMap()
+                      )
                     ) : stats.some((s) => s.key === 'meetings') && (
                       <ChartPanel
                         chartKey="meeting-mentions"
@@ -267,6 +305,12 @@ export default function StoryScreenView(p: Props) {
                         city={scope.city}
                         scopeLabel={storyScopeLabel(scope)}
                       />
+                    )}
+                    {/* The map's meetings and the headline's differ here (#2042): say which count is which, never one for the other. */}
+                    {!summary && reading?.v4 && basisNote && (
+                      <p className="stance-note" data-testid="map-basis-note">
+                        {basisNote}
+                      </p>
                     )}
                     {/* The rule behind the title's verb, stated where the map is read (#1711). */}
                     {!summary && p.strongVerbNote && (

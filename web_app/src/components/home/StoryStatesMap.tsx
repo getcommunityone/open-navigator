@@ -144,7 +144,7 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include' } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
@@ -741,7 +741,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
-  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence }) : [
+  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -770,6 +770,8 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
         className="block h-auto w-full"
         style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : gridPending ? { visibility: 'hidden' } : undefined}
         data-national-grid={grid.zoomed ? undefined : gridPending ? 'building' : 'ready'}
+        // The Data Center Story's national map is this one since #2042; the story's checks (drill-zoom, map-taps, hover-counts...) find it by data-map.
+        data-map={grid.zoomed ? undefined : 'national'}
         data-grid-complete={grid.zoomed || drawn >= totalDots ? '' : undefined}
         data-zoom={grid.zoomed ? zoom?.stateCode : undefined}
         aria-label={grid.zoomed ? `Map of ${stateName(zoom!.stateCode)} drawn as small boxes${zoom?.pin ? `, with ${zoom.pin.name} marked` : ''}. ${summary}` : summary}

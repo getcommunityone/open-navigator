@@ -2,9 +2,9 @@
 // shape the box map splits by. The counts are meetings, not speakers: the public mostly opposed, mostly supported, or split. Meetings
 // the AI didn't read stay grey. Pure, so the rule is tested without rendering.
 
-import type { TopicCompare, TopicDivergence, TopicSide, TopicStanceMap } from '../api/topics'
+import type { TopicCompare, TopicDivergence, TopicNeutral, TopicSide, TopicStanceMap } from '../api/topics'
 import type { StateStance } from '../components/home/StoryStatesMap'
-import { compareReading, divergenceNote, divergentAreas, readingFill, readingLine, stateReading } from '../components/home/readingKey'
+import { compareReading, divergenceNote, divergentAreas, readingLine, shownFill, stateReading } from '../components/home/readingKey'
 
 /**
  * The map's `stance` prop for a topic story.
@@ -15,7 +15,7 @@ import { compareReading, divergenceNote, divergentAreas, readingFill, readingLin
 export function topicStanceForMap(
   map: TopicStanceMap | null | undefined,
   side: TopicSide = 'public',
-  compare?: { compare: TopicCompare; divergence?: TopicDivergence | null },
+  compare?: { compare: TopicCompare; divergence?: TopicDivergence | null; neutral?: TopicNeutral },
 ): StateStance[] | undefined {
   if (!map) return undefined
   if (!map.available) return []
@@ -45,7 +45,7 @@ export function topicStanceForMap(
 function v4StanceForMap(
   map: TopicStanceMap,
   side: TopicSide,
-  compare?: { compare: TopicCompare; divergence?: TopicDivergence | null },
+  compare?: { compare: TopicCompare; divergence?: TopicDivergence | null; neutral?: TopicNeutral },
 ): StateStance[] {
   const out: StateStance[] = []
   const mode = compare?.compare ?? 'all'
@@ -54,14 +54,17 @@ function v4StanceForMap(
   const divergent = mode === 'divergence' ? divergentAreas(compare?.divergence, 'state') : new Map()
   for (const s of map.by_state) {
     const r = compareReading(stateReading(s), mode, validated)
-    const fill = readingFill(r)
-    if (!fill) continue
+    if (r.read <= 0) continue
+    // Neutral excluded (the default, #2042): a read state with no clear side has no fill and carries no side counts, so it is
+    // drawn in the "came up" grey by its meetings; its hover line still states the real counts.
+    const fill = shownFill(r, compare?.neutral)
+    const sided = fill != null
     out.push({
       state_code: s.state_code,
       meetings: s.meetings,
-      speakers_for: r.publishable ? r.for : 0,
-      speakers_against: r.publishable ? r.against : 0,
-      speakers_neutral: r.publishable ? r.split : 0,
+      speakers_for: r.publishable && sided ? r.for : 0,
+      speakers_against: r.publishable && sided ? r.against : 0,
+      speakers_neutral: r.publishable && sided ? r.split : 0,
       speakers_question: 0,
       silent_meetings: r.silent,
       disagreement_meetings: 0,

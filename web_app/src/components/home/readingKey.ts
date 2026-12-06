@@ -103,6 +103,18 @@ export function readingFill(a: AreaReading | null | undefined): ReadingFill | nu
   return 'neutral'
 }
 
+/**
+ * The fill an area is DRAWN with (#2042, owner 6 Dec 2026): `readingFill`, except that while "Exclude neutral (no side)" is
+ * ticked (the default, in every Compare mode) an area with readings but no clear side is null, so the map draws it in the
+ * "came up" grey by its meetings instead of plum. "Not checked yet" areas keep their fill (the map hatches them, never grey).
+ * Unticked (`include`), plum comes back.
+ */
+export function shownFill(a: AreaReading | null | undefined, neutral: TopicNeutral = DEFAULT_NEUTRAL): ReadingFill | null {
+  const f = readingFill(a)
+  if (f === 'neutral' && neutral === 'exclude' && a?.publishReason !== 'not_validated') return null
+  return f
+}
+
 /** Meetings with a public position an area needs before it can show a side: the same 5 as the publish floor (design 3.7). */
 export const POSITION_FLOOR = 5
 
@@ -115,6 +127,8 @@ export const READING_WORDS = {
   for: 'Spoke for',
   neutral: 'Spoke, no side',
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
+  /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
+  unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
   divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
@@ -135,13 +149,14 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * The key of a v4 topic map: the same entries, words and order on the national, state and county maps. Each map adds only
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
-export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null } = {}): LegendItem[] {
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral } = {}): LegendItem[] {
   return [
     { key: 'against', label: READING_WORDS.against, color: BOX_COLORS.against },
     { key: 'for', label: READING_WORDS.for, color: BOX_COLORS.for },
-    { key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral },
+    // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
+    ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
-    { key: 'meetings', label: READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
+    { key: 'meetings', label: (opts.neutral ?? DEFAULT_NEUTRAL) === 'exclude' ? READING_WORDS.unreadOrNoSide : READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
@@ -151,6 +166,9 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
 
 export const DEFAULT_SIDE: TopicSide = 'public'
 
+/** Neutral (no side) is left out by default, in every Compare mode (#2042). */
+export const DEFAULT_NEUTRAL: TopicNeutral = 'exclude'
+
 // --- The Compare menu (#2038) -----------------------------------------------------------------------------------------
 
 /** What the map shows when the URL names nothing: all comments, as before the menu (the old default was the public's). */
@@ -158,14 +176,15 @@ export const DEFAULT_COMPARE: TopicCompare = 'all'
 
 export interface CompareChoice {
   compare: TopicCompare
-  /** Meetings with no side taken left out of a side's base (the checkbox). Only read in divergence. */
+  /** Meetings with no side taken left out (the checkbox, ticked by default): in every mode areas with no clear side are drawn
+   *  in the "came up" grey, not plum; in divergence it is also the base of the sides' percentages. */
   neutral: TopicNeutral
 }
 
 /**
  * The compare choice from the URL: `?compare=all|public|officials|divergence` and `&neutral=exclude|include`. Old links with
  * `?side=public|council|officials|all` still work (public -> public, council or officials -> officials, all -> all); an
- * explicit `compare` wins. Neutral is excluded by default; it only means anything in divergence.
+ * explicit `compare` wins. Neutral is excluded by default, in every mode (#2042).
  */
 export function parseCompare(sp: Pick<URLSearchParams, 'get'>): CompareChoice {
   const raw = sp.get('compare')
@@ -183,7 +202,7 @@ export function writeCompare(params: URLSearchParams, choice: CompareChoice): UR
   params.delete('side')
   if (choice.compare === DEFAULT_COMPARE) params.delete('compare')
   else params.set('compare', choice.compare)
-  if (choice.compare === 'divergence' && choice.neutral === 'include') params.set('neutral', 'include')
+  if (choice.neutral === 'include') params.set('neutral', 'include')
   else params.delete('neutral')
   return params
 }
@@ -219,6 +238,11 @@ export function compareScopeLabel(c: CompareChoice): string {
     default:
       return `Public vs. Voting Officials: where they took opposite sides (${c.neutral === 'exclude' ? 'neutral excluded' : 'neutral counted'})`
   }
+}
+
+/** The neutral half of the scope label (#2042): what the colours leave out, so the label matches the map. */
+export function neutralScopeNote(c: CompareChoice): string {
+  return c.neutral === 'exclude' ? 'no-side areas shown in grey' : 'no-side areas shown in plum'
 }
 
 /**

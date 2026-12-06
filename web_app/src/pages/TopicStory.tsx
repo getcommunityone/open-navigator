@@ -2,12 +2,11 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicDivergence, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
+import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStates } from '../api/topics'
 import { decisionsSummary, saidSummary } from '../utils/saidCards'
 import { DecisionPanel, SaidQuoteCard } from '../components/stance/TopicRecordCards'
 import { companySearchTerm } from '../utils/companySearchTerm'
-import { topicStanceForMap } from '../utils/topicStance'
-import { positionVerdict, quoteStanceNote, spokeOf, topicPositions } from '../utils/topicPositions'
+import { positionVerdict, spokeOf, topicPositions } from '../utils/topicPositions'
 import {
   CAPTION_COPY,
   HATES_MIN_MEETINGS,
@@ -43,10 +42,10 @@ import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import MapSkeleton from '../components/stance/MapSkeleton'
 import ReadingScope from '../components/stance/ReadingScope'
-import { DEFAULT_SIDE, anyNotChecked, compareScopeLabel, compareReading, effectiveSide, parseCompare, stateReading, writeCompare, type CompareChoice } from '../components/home/readingKey'
-import CompareMenu from '../components/stance/CompareMenu'
-import StoryStatesMap, { type StateQuote } from '../components/home/StoryStatesMap'
-import { stanceFromPublicLean } from '../utils/mapQuote'
+import { DEFAULT_SIDE } from '../components/home/readingKey'
+import { useTopicReading } from '../hooks/useTopicReading'
+import { topicStateQuotes } from '../utils/topicStateQuotes'
+import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
@@ -269,37 +268,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // still work), carried in the URL so the label, the data and a refresh agree. The data is read for the side that matches
   // (all -> all, public -> public, officials -> council; divergence colours by the public and highlights where the officials
   // took the opposite side). ?proposition= is honoured when present; the API default (the topic's first) otherwise.
-  const choice = parseCompare(sp)
-  const compare = choice.compare
-  const propositionParam = sp.get('proposition') || undefined
-  // Divergence (#2038): public vs. voting officials per state, read for the same proposition as the map. It also says whether
-  // the officials' readings are validated: All comments reads the public alone until they are.
-  const divergenceQ = useQuery({
-    queryKey: ['topic-story', def.topicId, 'divergence', '', choice.neutral, propositionParam ?? ''],
-    queryFn: () => fetchTopicDivergence(def.topicId, { neutral: choice.neutral, ...(propositionParam ? { proposition: propositionParam } : {}) }),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  })
-  const divergence = divergenceQ.data ?? null
-  const officialsValidated = divergence?.officials_validated === true
-  const side = effectiveSide(compare, officialsValidated)
-  const applyCompare = useCallback(
-    (next: CompareChoice) =>
-      setSp(
-        (prev) => {
-          const n = new URLSearchParams(prev)
-          return writeCompare(n, next)
-        },
-        { replace: true },
-      ),
-    [setSp],
-  )
-  // The compare choice and proposition travel with the story's own links (a state's story, a town's story).
-  const carryReading = (n: URLSearchParams) => {
-    writeCompare(n, choice)
-    if (propositionParam) n.set('proposition', propositionParam)
-    return n
-  }
+  const reading = useTopicReading({ topicId: def.topicId, sp, setSp })
+  const { choice, compare, propositionParam, side, carryReading, v4, stance, positionReading, statusLine, compareControl, readingNotes } = reading
 
   const [placeOpen, setPlaceOpen] = useState(false)
   const applyPlace = useCallback(
@@ -327,45 +297,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 3 }),
     staleTime: 5 * 60_000,
   })
-  // The four-colour split (#1127): the AI reading of each state's meetings, national like the map.
-  const stanceQ = useQuery({
-    queryKey: ['topic-story', def.topicId, 'state-map', side, propositionParam ?? ''],
-    queryFn: () => fetchTopicStanceMap(def.topicId, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
-    staleTime: 5 * 60_000,
-  })
-  const v4 = stanceQ.data?.reading === 'v4'
-  const stance = useMemo(
-    () => topicStanceForMap(stanceQ.data, side, { compare, divergence }),
-    [stanceQ.data, side, compare, divergence],
-  )
-  // The v4 reading (#2016): its key, its side choice and its proposition line. A v1 topic has none of them.
-const positionReading = v4
-    ? {
-        notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),
-        divergence: compare === 'divergence' && officialsValidated ? choice.neutral : null,
-      }
-    : null
-  // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).
-  const officialsNotChecked =
-    v4 && ((compare === 'divergence' && divergenceQ.isFetched && !officialsValidated) || (compare === 'officials' && positionReading?.notChecked === true))
-  // The one short line above the map (#2038); the longer explanation waits in "How to read this map".
-  const statusLine = !v4
-    ? null
-    : compare === 'all' && divergenceQ.isFetched && !officialsValidated
-      ? 'Officials’ readings aren’t checked yet, so All shows the public’s readings'
-      : officialsNotChecked
-        ? 'Officials’ readings not checked yet'
-        : null
-  const compareControl = v4 ? <CompareMenu choice={choice} onChange={applyCompare} /> : null
-  const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
-  // What the map is filtered to, and why (#2038): kept inside "How to read this map", not above it.
-  const readingNotes = v4 ? (
-    <p className="mt-1 text-xs text-stone-600" data-testid="reading-side-label">
-      {compareScopeLabel(choice)}
-      {propositionLabel ? ` · Showing: ${propositionLabel}` : ''}
-      {statusLine ? `. ${statusLine}.` : ''}
-    </p>
-  ) : null
   // The headline's facts (#1125), keyed on the scope so the label and the numbers move together (#1186).
   const captionQ = useQuery({
     // The default reading shares the home strip's cache key; a chosen side or proposition gets its own (the label and the data move together).
@@ -374,29 +305,7 @@ const positionReading = v4
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const quotes = useMemo(() => {
-    const out = new Map<string, StateQuote[]>()
-    for (const m of national.data?.newest ?? []) {
-      if (!m.state_code || !m.excerpt) continue
-      const list = out.get(m.state_code) ?? []
-      if (!out.has(m.state_code)) out.set(m.state_code, list)
-      list.push({
-        place: [m.jurisdiction_name ?? m.city, m.state_code].filter(Boolean).join(', '),
-        band: stanceFromPublicLean(m.public_stance),
-        text: m.excerpt,
-        date: m.date ?? null,
-        meeting: m.title ?? null,
-        // Where the public stood at the quoted meeting (#1230): the API picks a meeting where it took a side first.
-        stanceNote: quoteStanceNote(def.slug, topicWord, m.public_stance),
-        url: m.video_url ?? null,
-        videoId: m.video_id ?? null,
-        // Named only where the speaker introduced themselves on the record (#1231).
-        speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
-      })
-    }
-    return out
-  }, [national.data, def.slug, topicWord])
+  const quotes = useMemo(() => topicStateQuotes(national.data?.newest, def.slug, topicWord), [national.data, def.slug, topicWord])
   const meetings = useInfiniteQuery({
     // People first (#1293): meetings where the public took a position, then a vote or a named person, then the rest.
     queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', city ?? '', 'people', side, propositionParam ?? ''],
@@ -574,7 +483,7 @@ const positionReading = v4
       positionReading={positionReading}
       compareControl={compareControl}
       readingNotes={readingNotes}
-      stanceLoading={stanceQ.isLoading || (compare === 'divergence' && v4 && divergenceQ.isLoading)}
+      stanceLoading={reading.loading}
       stanceUnit="meetings"
       positions={words}
       strongVerbNote={strongVerbNote(def.slug)}
