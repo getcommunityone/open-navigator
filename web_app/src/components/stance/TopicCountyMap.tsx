@@ -116,7 +116,7 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 ? positions : undefined}
-      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question } : null}
+      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
       compareControl={compareControl}
       readingNotes={readingNotes}
       passages={passages}

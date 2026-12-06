@@ -633,7 +633,9 @@ function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, 
   if (own) {
     // `{T}` is the topic control's place in the sentence (#1290): "[America] mostly wants [water fluoridation] ended."
     const [before, after = ''] = own.split('{T}')
-    return own.includes('{T}') ? [name, ` ${before}`, T, `${after}.`] : [name, ` ${own}.`]
+    if (own.includes('{T}')) return [name, ` ${before}`, T, `${after}.`]
+    // #2134: a title that names the action itself ("’s meetings mostly backed adding shelter and services") joins the place with no space.
+    return [name, own.startsWith('\u2019s ') ? `${own}.` : ` ${own}.`]
   }
   return [name, v.side === 'against' ? ' mostly opposes ' : ' mostly supports ', T, '.']
 }

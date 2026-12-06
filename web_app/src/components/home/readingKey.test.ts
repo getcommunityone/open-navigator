@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading, readingColor, readingThin } from './readingKey'
+import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading, readingColor, readingThin, readingSquareSplit } from './readingKey'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
@@ -144,8 +144,8 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question \}\)/)
-    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral, question: positionReading\?\.question/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question, restrict \}\)/)
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral, question: positionReading\?\.question, restrict/)
   })
 })
 
@@ -284,5 +284,44 @@ describe('every read state is drawn in every compare mode (#2038)', () => {
     expect(effectiveSide('all', true)).toBe('all')
     expect(effectiveSide('officials', false)).toBe('council')
     expect(effectiveSide('divergence', true)).toBe('public')
+  })
+})
+
+describe('proportional squares and the restrict flip (#2134)', () => {
+  it('splits 6 for / 4 against over 50 squares as 30 / 20', () => {
+    expect(readingSquareSplit(r({ read: 10, for: 6, against: 4 }), 'exclude', 50)).toEqual({ for: 30, against: 20, neutral: 0 })
+  })
+  it('is deterministic and always sums to the squares', () => {
+    const a = r({ read: 7, for: 3, against: 4 })
+    expect(readingSquareSplit(a, 'exclude', 13)).toEqual(readingSquareSplit(a, 'exclude', 13))
+    const s = readingSquareSplit(a, 'exclude', 13)!
+    expect(s.for + s.against + s.neutral).toBe(13)
+  })
+  it('gives a small side at least one square', () => {
+    const s = readingSquareSplit(r({ read: 41, for: 40, against: 1 }), 'exclude', 20)!
+    expect(s.against).toBeGreaterThanOrEqual(1)
+  })
+  it('splits neutral only when neutral is shown', () => {
+    const a = r({ read: 20, for: 12, against: 4, split: 4 })
+    expect(readingSquareSplit(a, 'exclude', 40)).toEqual({ for: 30, against: 10, neutral: 0 })
+    expect(readingSquareSplit(a, 'include', 40)).toEqual({ for: 24, against: 8, neutral: 8 })
+  })
+  it('keeps a thin area (2 to 4 meetings, one side) light and whole, not split', () => {
+    expect(readingSquareSplit(r({ read: 3, for: 3 }), 'exclude', 50)).toBeNull()
+  })
+  it('leaves non-publishable and unread areas as they are (grey)', () => {
+    expect(readingSquareSplit(r({ for: 6, against: 4, publishable: false }), 'exclude', 50)).toBeNull()
+    expect(readingSquareSplit(r({ read: 0 }), 'exclude', 50)).toBeNull()
+    expect(readingSquareSplit(null, 'exclude', 50)).toBeNull()
+  })
+  it('swaps the swatches, not the words, for a restrict question', () => {
+    const plain = topicReadingKey({ question: 'clear or close a specific encampment' })
+    const flipped = topicReadingKey({ question: 'clear or close a specific encampment', restrict: true })
+    const get = (k: ReturnType<typeof topicReadingKey>, key: string) => k.find((i) => i.key === key)!
+    expect(get(flipped, 'for').label).toBe('For: clear or close a specific encampment')
+    expect(get(flipped, 'for').color).toBe(get(plain, 'against').color)
+    expect(get(flipped, 'against').color).toBe(get(plain, 'for').color)
+    expect(readingColor('for', false, true)).toBe(BOX_COLORS.against)
+    expect(readingColor('against', true, true)).toBe(readingColor('for', true))
   })
 })

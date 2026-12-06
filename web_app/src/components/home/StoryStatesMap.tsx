@@ -53,6 +53,7 @@ import { splitCountyKey } from '../stance/countyMapKey'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
+import { restrictsTopic } from '../../utils/propositionColor'
 import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 
@@ -78,6 +79,8 @@ export interface StateStance extends StanceCounts, LeanCounts {
   readingFill?: Stance | null
   /** #2070: the side rests on 2–4 meetings with a position, so it is drawn light. */
   readingThin?: boolean
+  /** #2134: a publishable state with enough meetings splits its squares by these counts (for / against / split), not one colour. */
+  readingSquares?: StanceCounts | null
   readingNote?: string | null
   readingNotChecked?: boolean
   /** Divergence (#2038): the state's public and voting officials took opposite sides (its note is in `readingNote`). */
@@ -150,7 +153,7 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null; proposition?: string | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
@@ -383,6 +386,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
+  // #2134: a question whose action is itself a restriction draws for = red, against = teal.
+  const restrict = restrictsTopic(positionReading?.proposition)
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
   const lineOf = (st: StateStance | undefined) => (st?.readingNote ? st.readingNote : words ? positionLine(st, words) : stanceLine(st, stanceUnit))
@@ -476,7 +481,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       const sorted = [...ds].sort((a, b) => a.x - b.x || a.y - b.y)
       const st = code ? stanceBy.get(code) : undefined
       // A v4 reading fills the whole state in one colour (#2016); a v1 or speaker reading is banded by its counts.
-      const sides = st?.readingFill ? new Array<Stance | null>(sorted.length).fill(st.readingFill) : bandSides(st, sorted.length)
+      const sides = st?.readingSquares ? bandSides(st.readingSquares, sorted.length) : st?.readingFill ? new Array<Stance | null>(sorted.length).fill(st.readingFill) : bandSides(st, sorted.length)
       // #1136 (data centers only): no speakers and no public-against reading → band by what officials did, in proportion
       // to the state's real meetings; the rest stays grey.
       const officials =
@@ -569,12 +574,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   /** The zoomed state's whole fill: its v4 side, light where it rests on few meetings (#2070). */
   const zoomFill = (st: StateStance): string => {
     const f = st.readingFill!
-    return st.readingThin && (f === 'for' || f === 'against') ? readingColor(f, true) : BOX_COLORS[f]
+    return f === 'for' || f === 'against' ? readingColor(f, st.readingThin === true, restrict) : BOX_COLORS[f]
   }
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (b.notChecked) return NOT_CHECKED.fill
-    if (b.side) return b.thin && (b.side === 'for' || b.side === 'against') ? readingColor(b.side, true) : BOX_COLORS[b.side]
+    if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
@@ -770,8 +775,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
-  const caption = [questionCaption(positionReading?.question), placeCaption].filter(Boolean).join(' · ')
-  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
+  const caption = [questionCaption(positionReading?.question, restrict), placeCaption].filter(Boolean).join(' · ')
+  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
