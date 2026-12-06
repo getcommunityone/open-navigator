@@ -393,6 +393,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/batch-jobs/spend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spend Route
+         * @description Model spend from ``gold.llm_cost_daily`` (admin, #2073).
+         *
+         *     Totals sum priced cost only and report the unpriced call count beside it; ``cost_usd`` is null
+         *     when unknown, never 0. ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
+         */
+        get: operations["spend_route_api_batch_jobs_spend_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/stream": {
         parameters: {
             query?: never;
@@ -4584,6 +4607,55 @@ export interface components {
              */
             total?: number | null;
         };
+        /** SpendResponse */
+        SpendResponse: {
+            /** As Of */
+            as_of?: string | null;
+            /** Rows */
+            rows: components["schemas"]["SpendRow"][];
+            totals: components["schemas"]["SpendTotals"];
+        };
+        /** SpendRow */
+        SpendRow: {
+            /** Api Mode */
+            api_mode: string;
+            /** Call Count */
+            call_count: number;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /** Model */
+            model: string;
+            /** Stage */
+            stage: string;
+            /** Unpriced Call Count */
+            unpriced_call_count: number;
+            /** Usage Date */
+            usage_date: string;
+        };
+        /**
+         * SpendTotal
+         * @description Spend over a window. ``cost_usd`` sums priced calls only; null when none were priced.
+         */
+        SpendTotal: {
+            /**
+             * Call Count
+             * @default 0
+             */
+            call_count: number;
+            /** Cost Usd */
+            cost_usd?: number | null;
+            /**
+             * Unpriced Call Count
+             * @default 0
+             */
+            unpriced_call_count: number;
+        };
+        /** SpendTotals */
+        SpendTotals: {
+            last_30d: components["schemas"]["SpendTotal"];
+            last_7d: components["schemas"]["SpendTotal"];
+            today: components["schemas"]["SpendTotal"];
+        };
         /** StageBreakdownEntry */
         StageBreakdownEntry: {
             /**
@@ -5790,6 +5862,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StopResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    spend_route_api_batch_jobs_spend_get: {
+        parameters: {
+            query?: {
+                /** @description Days of by-stage rows to return */
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SpendResponse"];
                 };
             };
             /** @description Validation Error */

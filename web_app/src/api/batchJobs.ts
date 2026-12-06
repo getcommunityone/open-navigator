@@ -726,3 +726,38 @@ export function fetchDiscoverMisses(opts: {
   if (opts.q) q.set('q', opts.q)
   return getJson<DiscoverMissesPayload>('/api/batch-jobs/discover-misses', q)
 }
+
+/** Spend over a window (#2073). cost_usd sums priced calls only; null when none were priced. */
+export type SpendTotal = {
+  cost_usd: number | null
+  call_count: number
+  unpriced_call_count: number
+}
+
+export type SpendRow = {
+  /** ISO date string (UTC day). */
+  usage_date: string
+  stage: string
+  model: string
+  api_mode: string
+  call_count: number
+  /** null when no price applies; never 0. */
+  cost_usd: number | null
+  unpriced_call_count: number
+}
+
+export type SpendResponse = {
+  /** When the usage logs were last loaded (newest call time), ISO, or null. */
+  as_of: string | null
+  totals: { today: SpendTotal; last_7d: SpendTotal; last_30d: SpendTotal }
+  rows: SpendRow[]
+}
+
+export async function fetchSpend(days = 30): Promise<SpendResponse> {
+  const r = await tracedFetch(`/api/batch-jobs/spend?days=${encodeURIComponent(String(days))}`, {
+    headers: authHeaders(),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!r.ok) throw new Error(`HTTP ${r.status}`)
+  return (await r.json()) as SpendResponse
+}
