@@ -78,6 +78,8 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     queryFn: () => fetchTopicStanceMap(topicId, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
+    // #2080: keep the previous question's map while the next loads, so the Question menu stays mounted and focused.
+    placeholderData: keepPreviousData,
     enabled: topicId > 0 && sideSettled,
   })
   const v4 = stanceQ.data?.reading === 'v4'
@@ -88,7 +90,9 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
   const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
   /** The label of the question the map shows, the default one included (#2080, owner 2026-12-06: the title and subtitle say
    *  which question every conclusion is for or against). Null on a v1 topic. */
-  const chosenQuestion = v4 ? propositionLabel : null
+  // Only while the map's data is the question the URL names: during a switch the page keeps neither question's words.
+  const showingAsked = !propositionParam || stanceQ.data?.proposition === propositionParam
+  const chosenQuestion = v4 && showingAsked ? propositionLabel : null
   const positionReading = v4
     ? {
         notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),

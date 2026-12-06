@@ -1,6 +1,6 @@
-import { questionPositions, topicPositions } from '../utils/topicPositions'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import BasisLine from '../components/stance/BasisLine'
+import { questionPositions, topicPositions } from '../utils/topicPositions'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import '../styles/folio.css'
@@ -159,6 +159,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const { live: liveList } = useTopicStories()
   // What the maps compare (#2042): the same Compare menu, ?compare= / ?neutral= and v4 readings as the topic stories.
   const reading = useTopicReading({ topicId: story?.topicId ?? 0, sp, setSp })
+  // #2080: the shown question's words, for every title and caption on the page.
+  const chosenWords = useMemo(() => (reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null), [reading.chosenQuestion, storyId])
   // The caption's facts (#1125), keyed on the scope and the side the map reads, so the label and the numbers move together.
   const captionQ = useQuery({
     queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
@@ -200,9 +202,9 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // loading stays until known.
   // The Overview states the page's caption when it is a conclusion (#1134), the same one as the title and the home hero.
   const overviewCaption = useMemo(() => {
-    const c = pickCaption(storyId, captionQ.data, scope, reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null)
+    const c = pickCaption(storyId, captionQ.data, scope, chosenWords)
     return { kind: c.kind, text: captionText(c, story?.topic ?? storyId) }
-  }, [storyId, captionQ.data, scope, story])
+  }, [storyId, captionQ.data, scope, story, chosenWords])
   const allTexts = useMemo(
     () =>
       allScreens.map((s) => {
@@ -306,7 +308,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const shareCopy = (() => {
     const topic = story?.topic ?? storyId
     if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
-    const c = pickCaption(storyId, captionQ.data, scope, reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null)
+    const c = pickCaption(storyId, captionQ.data, scope, chosenWords)
     const cur = screens[active]
     const t = texts[active]
     let heading: string | undefined = t && !t.empty && !t.failed ? t.headline : undefined
@@ -437,7 +439,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // #993 / #1125: the title is the strongest statement the place's record supports (utils/storyCaption), from the caption
   // facts for exactly this scope; the home hero and the Overview state the same one. #1134: with its scoped subhead and
   // numbered points (the place's own figures where it has them, else national ones marked "Nationally:").
-  const title = pickCaption(storyId, captionQ.data, scope, reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null)
+  const title = pickCaption(storyId, captionQ.data, scope, chosenWords)
   const subhead = captionSubhead(title, storyId, scope)
   // The title names another place (a broader scope's conclusion, or nationally the leading state): the scope's place control
   // goes in this line, on its name, else as a "Showing [place]" lead (#1234, as on the home card).

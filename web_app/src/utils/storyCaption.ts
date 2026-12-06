@@ -311,8 +311,9 @@ function speakerBasis(sp: Speakers, where: string, national: boolean): string {
  * the result comes from `facts`.
  */
 /**
- * `words` (#2080): the wording of the question the reader chose, when it isn't the topic's first. The topic's own words and
- * its strong verbs ("hates", "loves") describe the topic as a whole, so a chosen question replaces them.
+ * `words` (#2080): the wording of the question the map shows, the default one included (owner 2026-12-06: every title
+ * names the question it is for or against). The topic's own words and strong verbs ("hates", "loves") describe the topic as
+ * a whole, so the question's words replace them.
  */
 export function pickCaption(topicKey: string, facts: TopicCaptionFacts | null | undefined, scope: StoryScope, words?: TopicPositions | null): Caption {
   const c = pickFromReading(topicKey, facts, scope, words ?? null)
