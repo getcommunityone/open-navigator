@@ -2460,6 +2460,33 @@ sources:
             description: "The paid-analysis decision the episode was anchored to, if any."
           - name: model
           - name: screened_at
+      - name: bronze_meeting_vote
+        description: >
+          One vote spoken in a meeting transcript (#1999), found without AI by ``llm.votes.extract_votes`` (the vote-call
+          and vote-close phrases of the item episodes). PK (video_id, vote_no). Verbatim text only; result, tallies and
+          unanimous are set only when spoken. Until the extractor first runs, stg_votes__meeting_vote builds empty.
+        columns:
+          - name: video_id
+            description: "Meeting video (first part of the primary key)."
+          - name: vote_no
+            description: "Position of the vote in the transcript, from 1."
+          - name: start_seconds
+            description: "Seconds into the video, from timed captions; null when the captions are untimed."
+          - name: motion_text
+            description: "Verbatim nearest preceding motion, at most 600 characters; null when none."
+          - name: result
+            description: "carried, failed or not_stated."
+          - name: ayes
+          - name: nays
+          - name: abstentions
+          - name: unanimous
+            description: "True only when 'unanimous' is said."
+          - name: call_text
+            description: "Verbatim words of the call and the result, at most 400 characters."
+          - name: passage
+            description: "Verbatim window around the vote, at most 1,500 characters."
+          - name: extractor_version
+          - name: extracted_at
       - name: bronze_bls_qcew_industry
         description: >
           BLS Quarterly Census of Employment and Wages, annual averages for one industry (default NAICS 518210,
