@@ -18,24 +18,32 @@ TEXT blob and must be json.loads()'d before it is a real list.
 """
 from __future__ import annotations
 
+import functools
 import json
 import re
 from typing import Any, List, Literal, Optional
 
 import asyncpg
-
 from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
-from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
+from api import topic_readings as readings
 from api.attribution_tier import TIER_FILTER, fetch_tier_aware, fetchrow_tier_aware
+from api.headline import HEADLINE_COLS, HeadlineFields, headline_fields, headline_join
+from api.privacy_redaction import (
+    DECISION_JSON_FIELDS,
+    SNIPPET_FIELDS,
+    TEXT_FIELDS,
+    redact_response,
+)
 from api.routes.decision_people import DecisionPeople
 from api.routes.search_postgres import get_db_pool
+from api.student_events import not_student_event
+from api.topic_readings import TopicSide
 from api.topic_registry import resolve_slug, topic_status
-from api.privacy_redaction import DECISION_JSON_FIELDS, SNIPPET_FIELDS, TEXT_FIELDS, redact_response
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -337,6 +345,7 @@ _TOPIC_MEETINGS_WHERE = """
     WHERE l.topic_id = $1
       AND ($2::text IS NULL OR l.state_code = $2::text)
       AND ($3::text IS NULL OR """ + place_name_sql("l.city", "$3::text") + """ OR """ + place_name_sql("l.jurisdiction_name", "$3::text") + """)
+      AND """ + not_student_event("l") + """
 """
 
 _TOPIC_MEETINGS_SQL = f"""
@@ -398,29 +407,12 @@ _SCHOOL_TITLE_RE = (
     r"|board\s+of\s+trustees.*school|student)"
 )
 
-_SAID_CTE = f"""
+_SAID_CTE_TMPL = f"""
     WITH scoped AS (
         SELECT l.* FROM topic_transcript_link l
         {_TOPIC_MEETINGS_WHERE}
     ),
-    lean AS (
-        SELECT t.video_id,
-               CASE
-                   WHEN t.public_lean IS NULL THEN NULL
-                   WHEN coalesce(t.excluded_no_item, false) OR t.public_lean = 'did_not_speak' THEN 'silent'
-                   WHEN t.public_against THEN 'against'
-                   WHEN t.public_for THEN 'for'
-                   WHEN t.public_lean IN ('mixed', 'mostly_opposed', 'mostly_supportive') THEN 'split'
-               END AS public_stance,
-               CASE WHEN NOT coalesce(t.excluded_no_item, false) THEN t.public_position END AS public_position,
-               CASE
-                   WHEN NOT coalesce(t.excluded_no_item, false)
-                    AND t.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred') THEN t.outcome_group
-               END AS vote
-        FROM topic_meeting_lean t
-        WHERE t.topic_id = $1 AND t.video_id IN (SELECT video_id FROM scoped)
-    ),
-    spk AS (
+@@LEAN@@    spk AS (
         SELECT DISTINCT ON (s.topic_transcript_link_id)
                s.topic_transcript_link_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
         FROM meeting_passage_speaker s
@@ -463,9 +455,40 @@ _SAID_CTE = f"""
     )
 """
 
+_LEAN_V1_CTE = """    lean AS (
+        SELECT t.video_id,
+               CASE
+                   WHEN t.public_lean IS NULL THEN NULL
+                   WHEN coalesce(t.excluded_no_item, false) OR t.public_lean = 'did_not_speak' THEN 'silent'
+                   WHEN t.public_against THEN 'against'
+                   WHEN t.public_for THEN 'for'
+                   WHEN t.public_lean IN ('mixed', 'mostly_opposed', 'mostly_supportive') THEN 'split'
+               END AS public_stance,
+               CASE WHEN NOT coalesce(t.excluded_no_item, false) THEN t.public_position END AS public_position,
+               CASE
+                   WHEN NOT coalesce(t.excluded_no_item, false)
+                    AND t.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred') THEN t.outcome_group
+               END AS vote
+        FROM topic_meeting_lean t
+        WHERE t.topic_id = $1 AND t.video_id IN (SELECT video_id FROM scoped)
+    ),
+"""
+
+
+def _lean_v4_cte(side: TopicSide, proposition: str) -> str:
+    """The meeting's stance for ``side`` from the v4 readings (#2016, api/topic_readings.py) in place of the
+    topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL."""
+    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition))},
+    lean AS (
+        SELECT s.video_id, s.stance AS public_stance, NULL::text AS public_position, NULL::text AS vote
+        FROM v4_stance s WHERE s.video_id IN (SELECT video_id FROM scoped)
+    ),
+"""
+
+
 # $6 = 'people' puts meetings where the public took a position first, then a vote or a named person, then the rest; a
 # named person first within each group; newest first after that. Anything else keeps the newest-first order.
-_SAID_ITEMS_SQL = _SAID_CTE + f"""
+_SAID_ITEMS_TAIL = f"""
     SELECT said.*, {HEADLINE_COLS}
     FROM said
     {headline_join("said.video_id")}
@@ -475,7 +498,7 @@ _SAID_ITEMS_SQL = _SAID_CTE + f"""
     LIMIT $4 OFFSET $5
 """
 
-_SAID_COUNTS_SQL = _SAID_CTE + """
+_SAID_COUNTS_TAIL = """
     SELECT count(*)::int AS total,
            count(*) FILTER (WHERE public_stance = 'against')::int AS against,
            count(*) FILTER (WHERE public_stance = 'for')::int AS for_,
@@ -490,6 +513,25 @@ _SAID_COUNTS_SQL = _SAID_CTE + """
            count(*) FILTER (WHERE said_rank = 2)::int AS in_passing
     FROM said
 """
+
+
+
+def said_sql(side: Optional[TopicSide] = None, proposition: Optional[str] = None) -> tuple[str, str]:
+    """(items SQL, counts SQL) for the "What was said" list. ``side`` None = the v1 topic_meeting_lean reading; a side
+    reads the v4 readings of ONE ``proposition`` (a slug already checked against the topic) for that side."""
+    if side is not None and proposition is None:
+        raise ValueError("a v4 reading needs the proposition")
+    return _said_sql_cached(side, proposition)
+
+
+@functools.lru_cache(maxsize=256)
+def _said_sql_cached(side: Optional[TopicSide], proposition: Optional[str]) -> tuple[str, str]:
+    lean = _LEAN_V1_CTE if side is None or proposition is None else _lean_v4_cte(side, proposition)
+    cte = _SAID_CTE_TMPL.replace("@@LEAN@@", lean)
+    return cte + _SAID_ITEMS_TAIL, cte + _SAID_COUNTS_TAIL
+
+
+_SAID_ITEMS_SQL, _SAID_COUNTS_SQL = said_sql(None)
 
 SAID_SORTS = ("newest", "people")
 
@@ -612,6 +654,17 @@ async def list_topic_meetings(
         description="'newest' (default) or 'people' (#1293): meetings where the public took a position first, then a "
         "vote or a named person, then passages mentioning it in passing; newest first within each.",
     ),
+    side: TopicSide = Query(
+        TopicSide.public,
+        description="Whose position the card's stance chip shows (#2016): 'public', 'council' or 'all'. Read only for "
+        "topics with v4 proposition readings; other topics keep the v1 reading and ignore it.",
+    ),
+    proposition: Optional[str] = Query(
+        None,
+        description="The one proposition the stance chip is read on (full slug, e.g. "
+        "'homelessness-and-shelters.p2-add-new-capacity'; #2016). Default: the topic's p1. 422 if it is not one of the "
+        "topic's propositions. Propositions point in opposite directions and are never merged.",
+    ),
 ) -> TopicMeetingList:
     """Meetings whose transcript matched a curated topic's keywords, each with its highlighted verbatim passage, who said
     it where the record names them, and the card's position chip from the most specific real source (#1293). Empty
@@ -624,6 +677,7 @@ async def list_topic_meetings(
         span.set_attribute("topics.state", state_code or "")
         span.set_attribute("topics.city", (city or "").strip())
         span.set_attribute("topics.sort", order)
+        span.set_attribute("topics.side", side.value)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -666,14 +720,18 @@ async def list_topic_meetings(
                     )
                 try:
                     with tracer.start_as_current_span("topic-meetings.said"):
+                        choice = None if topic_id == VIRAL_TOPIC_ID else await readings.resolve_proposition(
+                            conn, topic_id, proposition
+                        )
+                        items_sql, counts_sql = said_sql(side, choice.slug) if choice else said_sql(None)
                         # The counts (and the total) are the scope's: read with the first page; later pages count only.
                         counts_row = (
-                            await fetchrow_tier_aware(conn, _SAID_COUNTS_SQL, topic_id, state_code, city_like, what="topic meetings")
+                            await fetchrow_tier_aware(conn, counts_sql, topic_id, state_code, city_like, what="topic meetings")
                             if offset == 0
                             else {"total": await conn.fetchval(_TOPIC_MEETINGS_COUNT_SQL, topic_id, state_code, city_like)}
                         )
                         said_rows = await fetch_tier_aware(
-                            conn, _SAID_ITEMS_SQL, topic_id, state_code, city_like, limit, offset, order,
+                            conn, items_sql, topic_id, state_code, city_like, limit, offset, order,
                             what="topic meetings",
                         )
                     urls = await said_meeting_urls(conn, [r["video_id"] for r in said_rows])
@@ -696,6 +754,8 @@ async def list_topic_meetings(
                 rows = await conn.fetch(
                     _TOPIC_MEETINGS_SQL, topic_id, state_code, city_like, limit, offset
                 )
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic meetings failed")
             span.record_exception(exc)
@@ -744,11 +804,30 @@ class TopicStates(BaseModel):
     newest: List[TopicMeeting]
 
 
+# Same source and dating as /api/topics/yoy (#1449): topic_meeting_year covers every topic in civicsearch_topic
+# (curated + CivicSearch themes + data-centers) and drops undated/future-dated recordings.
+_TOPIC_STATES_YOY_SQL = """
+    SELECT m.state_code,
+           COALESCE(
+               max(CASE WHEN length(btrim(m.state)) > 2 THEN m.state END),
+               (SELECT max(j.state_name) FROM jurisdictions j
+                 WHERE j.state_code = m.state_code AND j.jurisdiction_type = 'state')
+           ) AS state,
+           sum(m.meetings)::int AS meetings
+    FROM topic_meeting_year m
+    WHERE m.topic_id = $1 AND m.state_code IS NOT NULL
+      AND ($2::text IS NULL OR m.state_code = $2::text)
+    GROUP BY m.state_code
+    HAVING sum(m.meetings) > 0
+    ORDER BY meetings DESC, m.state_code
+"""
+
 _TOPIC_STATES_SQL = """
     SELECT l.state_code, max(l.state) AS state, count(DISTINCT l.video_id) AS meetings
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL
       AND ($2::text IS NULL OR l.state_code = $2::text)
+      AND """ + not_student_event("l") + """
     GROUP BY l.state_code
     ORDER BY meetings DESC, l.state_code
 """
@@ -765,6 +844,23 @@ _THEME_STATES_SQL = """
       AND ($2::text IS NULL OR s.state_code = $2::text)
     ORDER BY meetings DESC, s.state_code
 """
+
+
+async def _fetch_topic_state_counts(
+    conn: Any, topic_id: int, state_code: str | None
+) -> list[Any]:
+    """State meeting counts from topic_meeting_year (same source and dating as /api/topics/yoy, #1449),
+    falling back to topic_transcript_link and browse_entity_state_transcript_count when absent or empty."""
+    counts: list[Any] = []
+    try:
+        counts = list(await conn.fetch(_TOPIC_STATES_YOY_SQL, topic_id, state_code))
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic states: topic_meeting_year unavailable ({}); falling back", e)
+    if not counts:
+        counts = list(await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code))
+    if not counts:
+        counts = list(await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code))
+    return counts
 
 # Each state's map quote (#1230). Only real public meetings: a video Jev read as `government_other` (media briefing,
 # ceremony, interview) or `not_government` (podcast, stream) is never quoted (meeting_video_kind); an unscreened video
@@ -786,6 +882,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
     LEFT JOIN topic_meeting_lean tml ON tml.video_id = l.video_id AND tml.topic_id = l.topic_id
     LEFT JOIN meeting_video_kind k ON k.video_id = l.video_id
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+      AND """ + not_student_event("l") + """
       AND ($2::text IS NULL OR l.state_code = $2::text)
       AND k.is_public_meeting IS NOT FALSE
     ORDER BY l.state_code,
@@ -806,6 +903,7 @@ _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
            NULL::text AS public_stance
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+      AND """ + not_student_event("l") + """
       AND ($2::text IS NULL OR l.state_code = $2::text)
     ORDER BY l.state_code, l.event_date DESC NULLS LAST, l.n_keyword_hits DESC
 """
@@ -870,6 +968,7 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
         LEFT JOIN topic_meeting_lean tml ON tml.video_id = l.video_id AND tml.topic_id = l.topic_id
         LEFT JOIN meeting_video_kind k ON k.video_id = l.video_id
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+          AND """ + not_student_event("l") + """
           AND ($2::text IS NULL OR l.state_code = $2::text)
           AND k.is_public_meeting IS NOT FALSE
         ORDER BY l.state_code, l.video_id, l.n_keyword_hits DESC, l.topic_transcript_link_id
@@ -905,6 +1004,7 @@ _TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = """
                NULL::text AS public_stance
         FROM topic_transcript_link l
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+          AND """ + not_student_event("l") + """
           AND ($2::text IS NULL OR l.state_code = $2::text)
         ORDER BY l.state_code, l.video_id, l.n_keyword_hits DESC, l.topic_transcript_link_id
     ),
@@ -942,6 +1042,13 @@ async def fetch_newest_per_state(
         return list(await conn.fetch(_TOPIC_NEWEST_PER_STATE_FALLBACK_SQL, topic_id, state_code))
 
 
+class PropositionRef(BaseModel):
+    """One proposition of a topic: its full slug and a label (the registry's verb phrase, else the slug)."""
+
+    slug: str
+    label: str
+
+
 class TopicStanceStateCount(BaseModel):
     """One state's meetings and the AI reading of them (#1127). The counts are distinct meetings in
     ``topic_meeting_lean`` (#1126), never counted speakers; 0 where the state has no reading."""
@@ -961,10 +1068,25 @@ class TopicStanceStateCount(BaseModel):
     silent_meetings: int = 0
     # The public mostly opposed while officials mostly supported it (same rule as data centers).
     disagreement_meetings: int = 0
+    # v4 readings (#2016). ``area_level`` is always "state" here. ``publishable`` is null for a topic still on the v1
+    # reading (no gate); for a v4 topic it is true only where proposition_area_summary says the state meets the floor
+    # AND validation passed for the side's axis. When false the counts above are still the real read counts, and
+    # ``publish_reason`` says why: below_floor | not_validated | no_reading. Colour only where publishable is true.
+    area_level: str = "state"
+    publishable: Optional[bool] = None
+    publish_reason: Optional[str] = None
 
 
 class TopicStanceMap(BaseModel):
     topic_id: int
+    # Which reading fed the counts: "v4" (proposition readings, side applies) or "v1" (topic_meeting_lean).
+    reading: Literal["v1", "v4"] = "v1"
+    # The side the counts are for (#2016); echoes the request. Ignored for "v1".
+    side: TopicSide = TopicSide.public
+    # v4 only: the ONE proposition the counts and gate are read on (full slug), and all the topic's propositions, p1
+    # first, so the page can offer a picker. Propositions point in opposite directions and are never merged.
+    proposition: Optional[str] = None
+    propositions: List[PropositionRef] = []
     # False when topic_meeting_lean isn't in this database yet or has no row for the topic: the map shows
     # meetings only and says so. Never a 0 that would read as "the public took no side anywhere".
     available: bool
@@ -1018,10 +1140,48 @@ def merge_stance_by_state(
     return bool(lean), out
 
 
+def merge_v4_stance_by_state(
+    counts: List[Any], v4: List[Any], gate: Optional[List[Any]]
+) -> List[TopicStanceStateCount]:
+    """Meetings per state with the v4 reading's counts (same fields as the v1 merge) and each state's publish gate
+    from proposition_area_summary (``gate`` None = summary not served: nothing published, reason no_reading)."""
+    by = {r["state_code"]: r for r in v4}
+    gate_by = {r["area_id"]: r for r in (gate or [])}
+    out: List[TopicStanceStateCount] = []
+    for r in counts:
+        v = by.get(r["state_code"])
+        ok, reason = readings.publish_gate(gate_by.get(r["state_code"]))
+        out.append(
+            TopicStanceStateCount(
+                state_code=r["state_code"],
+                state=r["state"],
+                meetings=int(r["meetings"]),
+                lean_meetings=int(v["read_meetings"]) if v else 0,
+                public_against_meetings=int(v["against_meetings"]) if v else 0,
+                public_for_meetings=int(v["for_meetings"]) if v else 0,
+                no_side_meetings=int(v["split_meetings"]) if v else 0,
+                silent_meetings=int(v["silent_meetings"]) if v else 0,
+                publishable=ok,
+                publish_reason=reason,
+            )
+        )
+    return out
+
+
 @router.get("/{topic_id}/state-map", response_model=TopicStanceMap)
 async def topic_state_map(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
     state: Optional[str] = Query(None, description="Optional 2-letter state code."),
+    side: TopicSide = Query(
+        TopicSide.public,
+        description="Whose position the counts and the publish gate are for (#2016): 'public' (public_presence), "
+        "'council' (officials) or 'all' (either). Read only for topics with v4 proposition readings.",
+    ),
+    proposition: Optional[str] = Query(
+        None,
+        description="The one proposition to read (full slug; #2016). Default: the topic's p1. 422 if it is not one of "
+        "the topic's propositions.",
+    ),
 ) -> TopicStanceMap:
     """Meetings per state for a topic story's box map, with the AI reading of those meetings (#1127): how many the
     public mostly opposed, mostly supported or was split on, from ``topic_meeting_lean`` (#1126). Until that table has the
@@ -1030,18 +1190,40 @@ async def topic_state_map(
         state_code = state.strip().upper() if state and state.strip() else None
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code or "")
+        span.set_attribute("topics.side", side.value)
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
-                if not counts:
-                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
+                counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
+                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                if choice:
+                    span.set_attribute("topics.proposition", choice.slug)
+                    with tracer.start_as_current_span("topic-state-map.v4"):
+                        try:
+                            v4 = list(
+                                await conn.fetch(readings.v4_counts_by("state_code", side), topic_id, state_code, choice.slug)
+                            )
+                        except asyncpg.exceptions.PostgresError as e:
+                            logger.warning("topic state-map: v4 readings unavailable ({}); meetings only", e)
+                            v4 = []
+                        gate = await readings.fetch_gate(
+                            conn, readings.AREA_GATE_SQL, topic_id, state_code, ["state"], list(readings.SIDE_AXES[side]),
+                            choice.slug,
+                        )
+                    by_state_v4 = merge_v4_stance_by_state(list(counts), v4, gate)
+                    span.set_attribute("topics.lean_available", bool(v4))
+                    return TopicStanceMap(
+                        topic_id=topic_id, reading="v4", side=side, available=bool(v4), by_state=by_state_v4,
+                        proposition=choice.slug, propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions],
+                    )
                 try:
                     lean: Optional[List[Any]] = list(await conn.fetch(_TOPIC_LEAN_BY_STATE_SQL, topic_id, state_code))
                 except asyncpg.exceptions.PostgresError as e:
                     # Not built yet (#1126) or a column is missing: meetings only, never a 500.
                     logger.warning("topic state-map: topic_meeting_lean unavailable ({}); meetings only", e)
                     lean = None
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic state-map failed")
             span.record_exception(exc)
@@ -1073,10 +1255,44 @@ class TopicPlaceCount(BaseModel):
     # Public-against is already a band above; only the officials-against-the-public count is carried as a lean.
     public_against_meetings: int = 0
     disagreement_meetings: int = 0
+    # v4 readings (#2016): null for a v1 topic. True only where proposition_place_summary says this government meets
+    # the floor AND validation passed for the side's axis; else false with publish_reason below_floor | not_validated |
+    # no_reading, and the counts above are still the real read counts.
+    publishable: Optional[bool] = None
+    publish_reason: Optional[str] = None
+
+
+class TopicAreaReading(BaseModel):
+    """A county, or the state, rolled up from proposition_area_summary for one topic and side (#2016). Counts are
+    meetings in the area for the axis named in ``axis`` (for side=all, the axis with a publishable reading, else the
+    one with the most evidence). Colour the area only where ``publishable``; otherwise it is "talked about it" (or
+    "not checked yet" when ``publish_reason`` is not_validated)."""
+
+    area_level: Literal["county", "state"]
+    area_id: str  # 5-digit county geoid, or the 2-letter state code
+    area_name: Optional[str] = None
+    axis: str
+    meetings_read: int = 0
+    meetings_enough_evidence: int = 0
+    for_meetings: int = 0
+    against_meetings: int = 0
+    split_meetings: int = 0
+    silent_meetings: int = 0
+    publishable: bool = False
+    publish_reason: Optional[str] = None
 
 
 class TopicPlaces(BaseModel):
     topic_id: int
+    # Which reading fed the counts: "v4" (proposition readings; side applies) or "v1" (topic_meeting_lean).
+    reading: Literal["v1", "v4"] = "v1"
+    side: TopicSide = TopicSide.public
+    # v4 only: the ONE proposition read (full slug) and the topic's propositions, p1 first (see TopicStanceMap).
+    proposition: Optional[str] = None
+    propositions: List[PropositionRef] = []
+    # v4 only: the state, and each county in it, from proposition_area_summary with the publish gate.
+    state_area: Optional[TopicAreaReading] = None
+    by_county: List[TopicAreaReading] = []
     state_code: str
     # Distinct meetings on the topic in the state (topic_transcript_link): the same count as /states for the state.
     total_meetings: int
@@ -1087,6 +1303,179 @@ class TopicPlaces(BaseModel):
     available: bool
     by_place: List[TopicPlaceCount]
 
+
+_TOPIC_PLACES_YOY_PREAMBLE = """
+    WITH by_name AS (
+        SELECT m.jurisdiction_name,
+               lower(btrim(m.jurisdiction_name)) AS exact_name,
+               lower(regexp_replace(
+                   regexp_replace(btrim(m.jurisdiction_name), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
+                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
+               )) AS norm_name,
+               (lower(m.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county,
+               sum(m.meetings)::int AS meetings
+        FROM topic_meeting_year m
+        WHERE m.topic_id = $1 AND m.state_code = $2
+          AND m.jurisdiction_name IS NOT NULL AND btrim(m.jurisdiction_name) <> ''
+        GROUP BY m.jurisdiction_name
+        HAVING sum(m.meetings) > 0
+    ),
+    j_cand AS (
+        SELECT j.jurisdiction_id,
+               coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname,
+               lower(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name))) AS exact_name,
+               lower(regexp_replace(
+                   regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), '^(city|town|village|borough)\\s+of\\s+', '', 'i'),
+                   '\\s+(city|town|village|borough|municipality)$', '', 'i'
+               )) AS norm_name,
+               j.jurisdiction_type, j.geoid, j.latitude, j.longitude, j.population
+        FROM jurisdictions j
+        WHERE j.state_code = $2
+          AND j.jurisdiction_type <> 'state'
+          AND (
+              (j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL)
+              OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL)
+          )
+    ),
+"""
+
+_TOPIC_PLACES_YOY_SQL = (
+    _TOPIC_PLACES_YOY_PREAMBLE
+    + """
+    matched AS (
+        SELECT DISTINCT ON (b.jurisdiction_name)
+               b.jurisdiction_name, b.meetings,
+               j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
+        FROM by_name b
+        JOIN j_cand j ON b.norm_name = j.norm_name
+        LEFT JOIN topic_place_meeting p
+          ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = j.jurisdiction_id
+        ORDER BY b.jurisdiction_name,
+                 (p.jurisdiction_id IS NOT NULL) DESC,
+                 (b.exact_name = j.exact_name) DESC,
+                 CASE
+                     WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END
+                     ELSE CASE j.jurisdiction_type
+                         WHEN 'city' THEN 0
+                         WHEN 'town' THEN 1
+                         WHEN 'municipality' THEN 2
+                         WHEN 'school_district' THEN 3
+                         ELSE 4
+                     END
+                 END,
+                 j.population DESC NULLS LAST,
+                 j.jurisdiction_id
+    ),
+    grouped AS (
+        SELECT m.jurisdiction_id,
+               max(m.jname) AS jurisdiction_name,
+               max(m.jurisdiction_type) AS jurisdiction_type,
+               max(m.geoid) AS geoid,
+               max(m.latitude) AS latitude,
+               max(m.longitude) AS longitude,
+               sum(m.meetings)::int AS meetings
+        FROM matched m
+        GROUP BY m.jurisdiction_id
+    )
+    SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
+           g.meetings,
+           coalesce(p.lean_meetings, 0)::int AS lean_meetings,
+           coalesce(p.public_against_meetings, 0)::int AS public_against_meetings,
+           coalesce(p.public_for_meetings, 0)::int AS public_for_meetings,
+           coalesce(p.no_side_meetings, 0)::int AS no_side_meetings,
+           coalesce(p.silent_meetings, 0)::int AS silent_meetings,
+           coalesce(p.disagreement_meetings, 0)::int AS disagreement_meetings
+    FROM grouped g
+    LEFT JOIN topic_place_meeting p
+      ON p.topic_id = $1 AND p.state_code = $2 AND p.jurisdiction_id = g.jurisdiction_id
+    ORDER BY g.meetings DESC, g.jurisdiction_id
+"""
+)
+
+_TOPIC_PLACES_YOY_NO_LEAN_SQL = (
+    _TOPIC_PLACES_YOY_PREAMBLE
+    + """
+    matched AS (
+        SELECT DISTINCT ON (b.jurisdiction_name)
+               b.jurisdiction_name, b.meetings,
+               j.jurisdiction_id, j.jname, j.jurisdiction_type, j.geoid, j.latitude, j.longitude
+        FROM by_name b
+        JOIN j_cand j ON b.norm_name = j.norm_name
+        ORDER BY b.jurisdiction_name,
+                 (b.exact_name = j.exact_name) DESC,
+                 CASE
+                     WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END
+                     ELSE CASE j.jurisdiction_type
+                         WHEN 'city' THEN 0
+                         WHEN 'town' THEN 1
+                         WHEN 'municipality' THEN 2
+                         WHEN 'school_district' THEN 3
+                         ELSE 4
+                     END
+                 END,
+                 j.population DESC NULLS LAST,
+                 j.jurisdiction_id
+    ),
+    grouped AS (
+        SELECT m.jurisdiction_id,
+               max(m.jname) AS jurisdiction_name,
+               max(m.jurisdiction_type) AS jurisdiction_type,
+               max(m.geoid) AS geoid,
+               max(m.latitude) AS latitude,
+               max(m.longitude) AS longitude,
+               sum(m.meetings)::int AS meetings
+        FROM matched m
+        GROUP BY m.jurisdiction_id
+    )
+    SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
+           g.meetings,
+           0::int AS lean_meetings,
+           0::int AS public_against_meetings,
+           0::int AS public_for_meetings,
+           0::int AS no_side_meetings,
+           0::int AS silent_meetings,
+           0::int AS disagreement_meetings
+    FROM grouped g
+    ORDER BY g.meetings DESC, g.jurisdiction_id
+"""
+)
+
+def _places_v4_sql(side: TopicSide) -> str:  # $3 = the proposition slug
+    """The places query for a v4 topic (#2016): the same matched governments and meeting counts as the no-lean query,
+    with each government's stance counts from the v4 readings for ``side`` (api/topic_readings.py)."""
+    base = _TOPIC_PLACES_YOY_NO_LEAN_SQL
+    cut = base.index("    SELECT g.jurisdiction_id")
+    return (
+        base[:cut].rstrip()
+        + f""",
+    {readings.v4_stance_ctes(side, '$3')},
+    v4p AS (
+        SELECT s.jurisdiction_id,
+               count(*) FILTER (WHERE s.stance IS NOT NULL)::int AS read_meetings,
+               count(*) FILTER (WHERE s.stance = 'for')::int AS for_meetings,
+               count(*) FILTER (WHERE s.stance = 'against')::int AS against_meetings,
+               count(*) FILTER (WHERE s.stance = 'split')::int AS split_meetings,
+               count(*) FILTER (WHERE s.stance = 'silent')::int AS silent_meetings
+        FROM v4_stance s WHERE s.jurisdiction_id IS NOT NULL GROUP BY s.jurisdiction_id
+    )
+    SELECT g.jurisdiction_id, g.jurisdiction_name, g.jurisdiction_type, g.geoid, g.latitude, g.longitude,
+           g.meetings,
+           coalesce(v.read_meetings, 0)::int AS lean_meetings,
+           coalesce(v.against_meetings, 0)::int AS public_against_meetings,
+           coalesce(v.for_meetings, 0)::int AS public_for_meetings,
+           coalesce(v.split_meetings, 0)::int AS no_side_meetings,
+           coalesce(v.silent_meetings, 0)::int AS silent_meetings,
+           0::int AS disagreement_meetings
+    FROM grouped g LEFT JOIN v4p v ON v.jurisdiction_id = g.jurisdiction_id
+    ORDER BY g.meetings DESC, g.jurisdiction_id
+"""
+    )
+
+
+_TOPIC_STATE_TOTAL_YOY_SQL = """
+    SELECT coalesce(sum(m.meetings), 0)::int FROM topic_meeting_year m
+    WHERE m.topic_id = $1 AND m.state_code = $2
+"""
 
 _TOPIC_PLACES_SQL = """
     SELECT p.jurisdiction_id, p.jurisdiction_name, p.jurisdiction_type, p.geoid, p.latitude, p.longitude,
@@ -1099,16 +1488,91 @@ _TOPIC_PLACES_SQL = """
 
 _TOPIC_STATE_TOTAL_SQL = """
     SELECT count(DISTINCT l.video_id)::int FROM topic_transcript_link l
-    WHERE l.topic_id = $1 AND l.state_code = $2
+    WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
 """
 
 
-def shape_topic_places(topic_id: int, state_code: str, total: int, rows: Optional[List[Any]]) -> TopicPlaces:
-    """Per-government counts and the unplaced remainder. ``rows`` is None when the mart can't be read."""
+async def _fetch_topic_places_fallback(
+    conn: Any, topic_id: int, state_code: str
+) -> tuple[int, list[Any] | None]:
+    total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_SQL, topic_id, state_code) or 0)
+    try:
+        rows: list[Any] | None = list(await conn.fetch(_TOPIC_PLACES_SQL, topic_id, state_code))
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: topic_place_meeting unavailable ({}); outline only", e)
+        rows = None
+    return total, rows
+
+
+async def _fetch_topic_places(
+    conn: Any, topic_id: int, state_code: str, v4_side: Optional[TopicSide] = None, proposition: Optional[str] = None
+) -> tuple[int, list[Any] | None]:
+    """Fetch (state_total, per_place_rows) from topic_meeting_year + jurisdictions (same source and dating
+    as /api/topics/yoy, #1449), overlaying topic_place_meeting AI readings when available. Falls back to
+    topic_transcript_link + topic_place_meeting when topic_meeting_year is absent or has no rows for the topic."""
+    try:
+        total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_YOY_SQL, topic_id, state_code) or 0)
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: topic_meeting_year unavailable ({}); falling back", e)
+        return await _fetch_topic_places_fallback(conn, topic_id, state_code)
+
+    if total == 0:
+        return await _fetch_topic_places_fallback(conn, topic_id, state_code)
+    try:
+        sql = _TOPIC_PLACES_YOY_SQL if v4_side is None else _places_v4_sql(v4_side)
+        extra = () if v4_side is None else (proposition,)
+        rows: list[Any] | None = list(await conn.fetch(sql, topic_id, state_code, *extra))
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic places: lean overlay unavailable ({}); meetings only", e)
+        try:
+            rows = list(await conn.fetch(_TOPIC_PLACES_YOY_NO_LEAN_SQL, topic_id, state_code))
+        except asyncpg.exceptions.PostgresError as e2:
+            logger.warning("topic places: jurisdictions lookup unavailable ({}); outline only", e2)
+            rows = None
+    return total, rows
+
+
+def _area_reading(r: Any, level: str) -> TopicAreaReading:
+    ok, reason = readings.publish_gate(r)
+    axis = r["axis"]
+    return TopicAreaReading(
+        area_level=level,  # type: ignore[arg-type]
+        area_id=str(r["area_id"]),
+        area_name=r["area_name"],
+        axis=axis,
+        meetings_read=int(r["meetings_read"] or 0),
+        meetings_enough_evidence=int(r["meetings_enough_evidence"] or 0),
+        for_meetings=int(r["for_only_meetings"] or 0),
+        against_meetings=int(r["against_only_meetings"] or 0),
+        split_meetings=int(r["both_heard_meetings"] or 0),
+        silent_meetings=readings.silent_from_label_counts(r["label_counts"], axis),
+        publishable=ok,
+        publish_reason=reason,
+    )
+
+
+def shape_topic_places(
+    topic_id: int,
+    state_code: str,
+    total: int,
+    rows: Optional[List[Any]],
+    *,
+    reading: Literal["v1", "v4"] = "v1",
+    side: TopicSide = TopicSide.public,
+    choice: Optional[readings.PropositionChoice] = None,
+    place_gate: Optional[List[Any]] = None,
+    area_gate: Optional[List[Any]] = None,
+) -> TopicPlaces:
+    """Per-government counts and the unplaced remainder. ``rows`` is None when the mart can't be read. For a v4 topic,
+    ``place_gate`` / ``area_gate`` are the summary rows (None = summary not served: nothing is published)."""
     if rows is None:
         return TopicPlaces(
-            topic_id=topic_id, state_code=state_code, total_meetings=total, unplaced_meetings=total, available=False, by_place=[]
+            topic_id=topic_id, state_code=state_code, total_meetings=total, unplaced_meetings=total, available=False,
+            by_place=[], reading=reading, side=side, proposition=choice.slug if choice else None,
+            propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions] if choice else [],
         )
+    v4 = reading == "v4"
+    gate_by = {str(g["jurisdiction_id"]): g for g in (place_gate or [])}
     places = [
         TopicPlaceCount(
             jurisdiction_id=str(r["jurisdiction_id"]),
@@ -1124,12 +1588,24 @@ def shape_topic_places(topic_id: int, state_code: str, total: int, rows: Optiona
             speakers_neutral=int(r["no_side_meetings"] or 0),
             silent_meetings=int(r["silent_meetings"] or 0),
             disagreement_meetings=int(r["disagreement_meetings"] or 0),
+            **(
+                dict(zip(("publishable", "publish_reason"), readings.publish_gate(gate_by.get(str(r["jurisdiction_id"])))))
+                if v4
+                else {}
+            ),
         )
         for r in rows
         if int(r["meetings"] or 0) > 0
     ]
     placed = sum(p.meetings for p in places)
+    areas = [_area_reading(g, g["area_level"]) for g in (area_gate or [])] if v4 else []
     return TopicPlaces(
+        reading=reading,
+        side=side,
+        proposition=choice.slug if choice else None,
+        propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions] if choice else [],
+        state_area=next((a for a in areas if a.area_level == "state"), None),
+        by_county=[a for a in areas if a.area_level == "county"],
         topic_id=topic_id,
         state_code=state_code,
         total_meetings=total,
@@ -1143,30 +1619,55 @@ def shape_topic_places(topic_id: int, state_code: str, total: int, rows: Optiona
 async def topic_places(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
     state: str = Query(..., min_length=2, max_length=2, description="2-letter state code (required: the county map is per state)."),
+    side: TopicSide = Query(
+        TopicSide.public,
+        description="Whose position colours the map (#2016): 'public' (public_presence), 'council' (officials) or "
+        "'all' (either). Read only for topics with v4 proposition readings; others keep the v1 reading.",
+    ),
+    proposition: Optional[str] = Query(
+        None,
+        description="The one proposition to read (full slug; #2016). Default: the topic's p1. 422 if it is not one of "
+        "the topic's propositions.",
+    ),
 ) -> TopicPlaces:
-    """Meetings per government in one state for a topic story's county map (#1349): each government's geoid and
+    """Meetings per government in one state for a topic story's county map (#1349, #1449): each government's geoid and
     coordinates (a county is drawn by its geoid; a city, town or school district is placed in the county its point falls
-    in), with the AI reading of its meetings. Counts are distinct meetings from ``topic_place_meeting``; meetings that
-    can't be placed are reported as ``unplaced_meetings``, never spread or guessed."""
+    in), with the AI reading of its meetings. Counts come from ``topic_meeting_year`` (same sources and dating as
+    ``/api/topics/yoy`` and ``/states``), overlaid with AI readings from ``topic_place_meeting``; meetings that can't be
+    placed are reported as ``unplaced_meetings``, never spread or guessed."""
     with tracer.start_as_current_span("topic-places") as span:
         state_code = state.strip().upper()
         span.set_attribute("topics.topic_id", topic_id)
         span.set_attribute("topics.state", state_code)
+        span.set_attribute("topics.side", side.value)
+        place_gate: Optional[List[Any]] = None
+        area_gate: Optional[List[Any]] = None
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                total = int(await conn.fetchval(_TOPIC_STATE_TOTAL_SQL, topic_id, state_code) or 0)
-                try:
-                    rows: Optional[List[Any]] = list(await conn.fetch(_TOPIC_PLACES_SQL, topic_id, state_code))
-                except asyncpg.exceptions.PostgresError as e:
-                    # Not published yet (#1349): the page keeps the state outline, never a 500.
-                    logger.warning("topic places: topic_place_meeting unavailable ({}); outline only", e)
-                    rows = None
+                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                total, rows = await _fetch_topic_places(
+                    conn, topic_id, state_code, side if choice else None, choice.slug if choice else None
+                )
+                if choice:
+                    axes = list(readings.SIDE_AXES[side])
+                    place_gate = await readings.fetch_gate(
+                        conn, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug
+                    )
+                    area_gate = await readings.fetch_gate(
+                        conn, readings.AREA_GATE_SQL, topic_id, state_code, ["county", "state"], axes, choice.slug
+                    )
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic places failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="This topic's county map is unavailable right now.") from exc
-        out = shape_topic_places(topic_id, state_code, total, rows)
+        out = shape_topic_places(
+            topic_id, state_code, total, rows,
+            reading="v4" if choice else "v1", side=side, choice=choice, place_gate=place_gate, area_gate=area_gate,
+        )
+        span.set_attribute("topics.reading", out.reading)
         span.set_attribute("topics.places", len(out.by_place))
         span.set_attribute("topics.unplaced", out.unplaced_meetings)
         return out
@@ -1188,9 +1689,7 @@ async def topic_states(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                counts = await conn.fetch(_TOPIC_STATES_SQL, topic_id, state_code)
-                if not counts:
-                    counts = await conn.fetch(_THEME_STATES_SQL, str(topic_id), state_code)
+                counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
                 newest = await fetch_newest_per_state(conn, topic_id, state_code, quotes_per_state)
                 speakers = await _passage_speakers(
                     conn, [str(r["topic_transcript_link_id"]) for r in newest if r.get("topic_transcript_link_id")]
@@ -1474,6 +1973,7 @@ _TOPIC_PLACE_MEETINGS_SQL = """
             WHERE p.topic_id = l.topic_id AND p.jurisdiction_id = v.jurisdiction_id LIMIT 1
         ) j ON TRUE
         WHERE l.topic_id = $1 AND l.state_code = $2 AND v.jurisdiction_id = ANY($3::text[])
+          AND """ + not_student_event("l") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
@@ -1497,7 +1997,7 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
                i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
         FROM topic_transcript_link l
         JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
-        WHERE l.topic_id = $1 AND l.state_code = $2
+        WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h

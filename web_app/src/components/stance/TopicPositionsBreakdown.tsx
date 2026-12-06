@@ -38,7 +38,7 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
     <figure className="topic-positions" aria-labelledby={labelledBy}>
       {display.kind === 'empty' ? (
         <p className="stance-nodata" role="status">
-          No recorded positions yet: no meeting {scopeLabel === 'National' ? 'nationally' : `in ${scopeLabel}`} has a reading of the public&apos;s position.
+          No recorded positions yet: no meeting {scopeLabel === 'National' ? 'nationally' : `in ${scopeLabel}`} has a reading of the public&apos;s position in these counts.
         </p>
       ) : asSentence ? (
         <p className="stance-fit-lead" data-display="sentence">

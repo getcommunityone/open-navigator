@@ -25,6 +25,7 @@ from typing import Optional
 import httpx
 from loguru import logger
 
+from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.scrape import _TABLE, _census_geoid, _resolve_dsn
 
 _TEXT_TABLE = "bronze.bronze_meeting_document_text"
@@ -167,7 +168,7 @@ def extract(jurisdiction_id: str, *, doc_types: list[str], dsn: str,
             for url, url_sha, doc_type, meeting_date, dgeoid, state_code in rows:
                 text, pages, method = "", None, "error"
                 try:
-                    resp = client.get(url)
+                    resp = get_with_direct_fallback(client, url)
                     resp.raise_for_status()
                     if "pdf" not in resp.headers.get("content-type", "").lower() and not resp.content[:5].startswith(b"%PDF"):
                         method = "not_pdf"
@@ -216,7 +217,7 @@ def run_ocr(jurisdiction_id: str, *, dsn: str, limit: Optional[int], sleep: floa
             for url, url_sha, doc_type, meeting_date in rows:
                 text, pages, method = "", None, "ocr_error"
                 try:
-                    resp = client.get(url)
+                    resp = get_with_direct_fallback(client, url)
                     resp.raise_for_status()
                     if "pdf" in resp.headers.get("content-type", "").lower() or resp.content[:5].startswith(b"%PDF"):
                         text, pages = ocr_pdf_text(resp.content, dpi=dpi, max_pages=max_pages)

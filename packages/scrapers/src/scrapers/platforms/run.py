@@ -26,6 +26,7 @@ import argparse
 import asyncio
 import csv
 import json
+import re
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -39,6 +40,7 @@ from scrapers.platforms.discover import (
     load_candidates,
     load_survey_rows,
     probe_legistar,
+    registered_targets,
     survey_targets,
 )
 from scrapers.platforms.http import PoliteClient
@@ -147,6 +149,27 @@ def export_whisper_queue(store: Any, out: Path) -> int:
     return len(rows)
 
 
+_CIVICCLERK_SLUG_RE = re.compile(r"^[a-z0-9-]+$")
+
+
+def _portal_dedup_key(t: PortalTarget) -> tuple[str, str]:
+    if t.platform == "civicclerk":
+        return (t.platform, public_portals.civicclerk_tenant(t.portal) or t.portal)
+    return (t.platform, t.portal)
+
+
+def resolve_civicclerk_tenant(value: str) -> str:
+    """Validate and normalize a ``--civicclerk-tenant`` argument (bare slug or CivicClerk URL)."""
+    raw = (value or "").strip()
+    slug = public_portals.civicclerk_tenant(raw)
+    if slug is None:
+        low = raw.lower()
+        if not low or not _CIVICCLERK_SLUG_RE.fullmatch(low) or low in {"www", "api", "portal"}:
+            raise SystemExit(f"invalid --civicclerk-tenant: {value!r}")
+        slug = low
+    return slug
+
+
 async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     targets: list[PortalTarget] = []
     cur = store._conn.cursor() if store is not None else None  # noqa: SLF001
@@ -160,11 +183,30 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             wanted = {p.lower() for p in args.platform}
             survey = [r for r in survey if (r.get("platform") or "").lower() in wanted]
         targets += survey_targets(survey)
+        seen_keys = {_portal_dedup_key(t) for t in targets}
+        for reg in registered_targets(state_code=args.state_code, platforms=args.platform):
+            key = _portal_dedup_key(reg)
+            if key not in seen_keys:
+                targets.append(reg)
+                seen_keys.add(key)
     for client in args.legistar_client or []:
         targets.append(PortalTarget("legistar", client, args.jurisdiction_id, args.state_code, found_via="manual"))
     for host in args.granicus_host or []:
         targets.append(PortalTarget("granicus", granicus.portal_host(host), args.jurisdiction_id, args.state_code,
                                     found_via="manual"))
+    for tenant in getattr(args, "civicclerk_tenant", None) or []:
+        slug = resolve_civicclerk_tenant(tenant)
+        portal_host = f"{slug}.portal.civicclerk.com"
+        targets.append(
+            PortalTarget(
+                "civicclerk",
+                portal_host,
+                args.jurisdiction_id,
+                args.state_code,
+                found_via="manual",
+                url=f"https://{portal_host}/",
+            )
+        )
 
     results: list[PortalResult] = []
     probed = 0
@@ -207,9 +249,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
     p.add_argument("--granicus-host", action="append", help="read this Granicus host (repeatable)")
+    p.add_argument("--civicclerk-tenant", action="append", help="read this CivicClerk tenant or portal host (repeatable)")
     p.add_argument("--granicus-view-id", type=int, action="append")
-    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host")
-    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host; with --data-center, limits the survey portals to this state")
+    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant")
+    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --data-center, limits the survey portals to this state")
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")

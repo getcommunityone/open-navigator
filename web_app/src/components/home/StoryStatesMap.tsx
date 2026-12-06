@@ -24,6 +24,7 @@ import {
   leanFill,
   leanLine,
   type LeanCounts,
+  MEETING_GREYS,
   OFFICIAL_ACTION_NOTE_LABEL,
   OFFICIAL_COLORS,
   hasOfficialAction,
@@ -48,6 +49,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
+import { topicReadingKey } from './readingKey'
 
 export interface StateMarker {
   state_code: string
@@ -63,6 +65,11 @@ export interface StateStance extends StanceCounts, LeanCounts {
   meetings?: number
   /** Topic stories (#1200): meetings the AI read where the public didn't speak on the topic (missing, never split). */
   silent_meetings?: number
+  /** v4 readings (#2016): the state's whole fill (teal or red only where publishable, else plum), its hover sentence, and
+   *  whether its side is "not checked yet". Absent on a v1 topic and on speaker maps. */
+  readingFill?: Stance | null
+  readingNote?: string | null
+  readingNotChecked?: boolean
 }
 
 /** One real meeting passage for a state's card: verbatim, with where and when it was said. */
@@ -127,6 +134,9 @@ interface Props {
   /** The topic's own position words (#1200, utils/topicPositions) for an AI-read meeting split: legend, hover line and
    *  table headers say "Want limits on short-term rentals" instead of "Public mostly opposed". */
   positions?: TopicPositions
+  /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
+   *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
+  positionReading?: { notChecked: boolean } | null
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
   strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
@@ -173,7 +183,7 @@ const ZOOM_COLS = 44
 
 export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, DISAGREEMENT_LABEL, DISAGREEMENT_STROKE }
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
-export const MEETING_GREYS = ['#D2D8DA', '#B3BCC0', '#8F9A9F', '#6B777D'] as const
+export { MEETING_GREYS }
 /** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
 export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
@@ -347,13 +357,13 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
-  const lineOf = (st: StateStance | undefined) => (words ? positionLine(st, words) : stanceLine(st, stanceUnit))
+  const lineOf = (st: StateStance | undefined) => (st?.readingNote ? st.readingNote : words ? positionLine(st, words) : stanceLine(st, stanceUnit))
   const navigate = useNavigate()
   const location = useLocation()
   const mapWrapRef = useRef<HTMLDivElement>(null)
@@ -424,7 +434,8 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       // Left to right, then top to bottom, so each side fills one contiguous band of the state.
       const sorted = [...ds].sort((a, b) => a.x - b.x || a.y - b.y)
       const st = code ? stanceBy.get(code) : undefined
-      const sides = bandSides(st, sorted.length)
+      // A v4 reading fills the whole state in one colour (#2016); a v1 or speaker reading is banded by its counts.
+      const sides = st?.readingFill ? new Array<Stance | null>(sorted.length).fill(st.readingFill) : bandSides(st, sorted.length)
       // #1136 (data centers only): no speakers and no public-against reading → band by what officials did, in proportion
       // to the state's real meetings; the rest stays grey.
       const officials =
@@ -688,11 +699,11 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     heatByYear: insightExtras?.heatByYear,
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
-    lean: split.length > 0 && !grid.zoomed ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
+    lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
-  const legend: LegendItem[] = [
+  const legend: LegendItem[] = positionReading ? topicReadingKey(positionReading) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -733,7 +744,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
             d={featPath(grid.feats[0])}
             data-state={zoom.stateCode}
             data-active={shownCode ? '' : undefined}
-            fill={shownCode ? '#e7e5e4' : '#f5f5f4'}
+            fill={stanceBy.get(zoom.stateCode)?.readingFill ? BOX_COLORS[stanceBy.get(zoom.stateCode)!.readingFill!] : shownCode ? '#e7e5e4' : '#f5f5f4'}
             stroke="#57534e"
             strokeWidth={grid.step * 0.12}
             strokeLinejoin="round"

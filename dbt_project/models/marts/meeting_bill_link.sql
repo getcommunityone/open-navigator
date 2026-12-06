@@ -37,8 +37,11 @@
     HF/SF/LB for themselves), so "House Bill 12" finds "H 12" in Massachusetts and "HF 12" in Minnesota, while "House
     File 12" only finds HF bills.
 
-    Matching: same state as the meeting, same kind and number, in a session whose year is the meeting year, else the
-    year before (two-year sessions); a regular session beats a special one. No bill, no row.
+    Matching: same state as the meeting, same kind and number. If a four-digit year (1990..meeting year) or
+    "last year" / "this year" is said within a few words of the reference (#1598), match only a session covering
+    that year (an annual session of that year, or a biennial session whose span includes it); otherwise fall back
+    to the meeting year's session, else the year before (two-year sessions). A regular session beats a special one.
+    No bill, no row.
 
     One row per (meeting, bill): match_method is the strongest source (transcript > decision > minutes > agenda >
     analysis) and match_methods lists every source that found it. match_text is a verbatim excerpt of that source with
@@ -147,18 +150,102 @@ texts as (
     select * from documents
 ),
 
--- Every reference in a text, the exact words as written. One per (text, kind, number): the first.
-text_refs as (
+-- Every reference in a text, the exact words as written. One per (text, kind, number): the first (deterministic by
+-- regex match order). Keep the DISTINCT ON sort narrow (no full transcript text), then inspect the surrounding words
+-- at that occurrence (word-bounded) for a cited session year (#1598): a four-digit year (1990..meeting_year) or
+-- "last year" / "this year" in the same clause before the reference (up to 80 chars, stripping other bill numbers,
+-- dollar amounts and fiscal-year ranges before sentence-splitting) or immediately qualifying it after.
+text_refs_dedup as (
     select distinct on (t.meeting_key, t.method, t.source_url, r.ref_kind, r.ref_number)
         t.meeting_key, t.video_id, t.event_meeting_document_id, t.method, t.source_url, t.meeting_date,
         t.jurisdiction_name, t.state_code, r.said, r.ref_kind, r.ref_number, null::text as analysis_text
     from texts as t
     cross join lateral (
-        select m[1] as said, {{ kind_expr }} as ref_kind, m[6]::int as ref_number
-        from regexp_matches(t.content, '{{ ref_regex }}', 'gi') as m
+        select m[1] as said, {{ kind_expr }} as ref_kind, m[6]::int as ref_number, ord
+        from regexp_matches(t.content, '{{ ref_regex }}', 'gi') with ordinality as u(m, ord)
     ) as r
     where r.ref_number > 0
-    order by t.meeting_key, t.method, t.source_url, r.ref_kind, r.ref_number
+    order by t.meeting_key, t.method, t.source_url, r.ref_kind, r.ref_number, r.ord
+),
+
+text_refs as (
+    select
+        tr.*,
+        yr.cited_year
+    from text_refs_dedup as tr
+    left join texts as t
+        on t.meeting_key = tr.meeting_key
+       and t.method = tr.method
+       and t.source_url is not distinct from tr.source_url
+    cross join lateral (
+        select regexp_instr(
+            coalesce(t.content, ''),
+            '\m' || regexp_replace(tr.said, '([.^$*+?()\[\]{}|\\])', '\\\1', 'g') || '\M'
+        ) as pos
+    ) as p
+    cross join lateral (
+        select
+            regexp_replace(
+                regexp_replace(
+                    case
+                        when p.pos > 1
+                            then substr(t.content, greatest(1, p.pos - 80), p.pos - greatest(1, p.pos - 80))
+                        else ''
+                    end,
+                    '({{ ref_regex }}|\$[0-9,]+|\m(?:fy|fiscal\s+year)\s*(?:199[0-9]|20[0-3][0-9])(?:\s*[-–/]\s*(?:199[0-9]|20[0-3][0-9]|[0-9]{2}))?\M|\m(?:199[0-9]|20[0-3][0-9])(?:\s*[-–/]\s*(?:199[0-9]|20[0-3][0-9]|[0-9]{2}))?\s+fiscal\s+year\M)',
+                    '',
+                    'gi'
+                ),
+                '^.*[.!?;]\s*',
+                ''
+            ) as clean_pre,
+            case
+                when p.pos > 0 then substr(t.content, p.pos + length(tr.said), 40)
+                else ''
+            end as post_win
+    ) as win
+    cross join lateral (
+        select coalesce(
+            (
+                select cand_yr
+                from (
+                    select
+                        u.ord,
+                        case
+                            when lower(u.m[1]) ~ '^last\s+year' then extract(year from tr.meeting_date)::int - 1
+                            when lower(u.m[1]) ~ '^this\s+year' then extract(year from tr.meeting_date)::int
+                            else u.m[1]::int
+                        end as cand_yr
+                    from regexp_matches(
+                        win.clean_pre,
+                        '\m(199[0-9]|20[0-3][0-9]|last\s+year|this\s+year)\M',
+                        'gi'
+                    ) with ordinality as u(m, ord)
+                ) as c
+                where c.cand_yr between 1990 and extract(year from tr.meeting_date)::int
+                order by c.ord desc
+                limit 1
+            ),
+            (
+                select cand_yr
+                from (
+                    select
+                        case
+                            when lower(u.m[1]) ~ '^last\s+year' then extract(year from tr.meeting_date)::int - 1
+                            when lower(u.m[1]) ~ '^this\s+year' then extract(year from tr.meeting_date)::int
+                            else u.m[1]::int
+                        end as cand_yr
+                    from regexp_matches(
+                        win.post_win,
+                        '^\s*(?:,?\s*(?:of|from|in|passed(?:\s+in)?|enacted(?:\s+in)?|adopted(?:\s+in)?|approved(?:\s+in)?|signed(?:\s+in)?)\s+|\()\s*(199[0-9]|20[0-3][0-9]|last\s+year|this\s+year)\M',
+                        'i'
+                    ) as u(m)
+                ) as c
+                where c.cand_yr between 1990 and extract(year from tr.meeting_date)::int
+                limit 1
+            )
+        ) as cited_year
+    ) as yr
 ),
 
 analysis_refs as (
@@ -174,7 +261,8 @@ analysis_refs as (
         m[1]                                                                        as said,
         {{ kind_expr }}                                                             as ref_kind,
         m[6]::int                                                                   as ref_number,
-        btrim(b.official_number) || coalesce(' — ' || nullif(btrim(b.title), ''), '') as analysis_text
+        btrim(b.official_number) || coalesce(' — ' || nullif(btrim(b.title), ''), '') as analysis_text,
+        null::integer                                                               as cited_year
     from {{ ref('event_policy_bill') }} as b
     cross join lateral regexp_matches(btrim(b.official_number), '^{{ ref_regex }}$', 'i') as m
     where b.video_id is not null
@@ -182,9 +270,15 @@ analysis_refs as (
 ),
 
 refs as (
-    select * from text_refs
+    select
+        meeting_key, video_id, event_meeting_document_id, method, source_url, meeting_date,
+        jurisdiction_name, state_code, said, ref_kind, ref_number, analysis_text, cited_year
+    from text_refs
     union all
-    select * from analysis_refs
+    select
+        meeting_key, video_id, event_meeting_document_id, method, source_url, meeting_date,
+        jurisdiction_name, state_code, said, ref_kind, ref_number, analysis_text, cited_year
+    from analysis_refs
     where ref_number > 0
 ),
 
@@ -195,6 +289,20 @@ bill_keys as (
         b.title,
         b.state_code,
         b.year,
+        case
+            when span.start_yr is not null and span.end_yr is not null
+             and span.end_yr between span.start_yr + 1 and span.start_yr + 2
+             and b.year between span.start_yr - 1 and span.end_yr + 1
+                then least(b.year, span.start_yr)
+            else b.year
+        end                                                                         as session_start_year,
+        case
+            when span.start_yr is not null and span.end_yr is not null
+             and span.end_yr between span.start_yr + 1 and span.start_yr + 2
+             and b.year between span.start_yr - 1 and span.end_yr + 1
+                then greatest(b.year, span.end_yr)
+            else b.year
+        end                                                                         as session_end_year,
         b.latest_action_date,
         coalesce(b.session_name, '') ~* '(special|extraordinary)'                   as is_special,
         k.bill_kind,
@@ -211,11 +319,26 @@ bill_keys as (
             when p[1] = 'LB' then array['LB']
         end
     ) as k(bill_kind)
+    cross join lateral (
+        select
+            m[1]::int as start_yr,
+            case
+                when length(m[2]) = 4 then m[2]::int
+                when length(m[2]) = 2 then (m[1]::int / 100) * 100 + m[2]::int
+            end as end_yr
+        from (
+            select regexp_match(
+                coalesce(b.session_name, ''),
+                '((?:19|20)[0-9]{2})\s*[-–]\s*((?:19|20)[0-9]{2}|[0-9]{2})\M'
+            ) as m
+        ) as raw_span
+    ) as span
     where b.state_code is not null
       and b.year is not null
 ),
 
--- Each reference's bill: same state, kind and number, the meeting year's session (else the year before).
+-- Each reference's bill: same state, kind and number. A cited year (#1598) picks only a session covering that year
+-- (dropping the link if absent); otherwise match the meeting year's session, else the year before.
 matched as (
     select distinct on (r.meeting_key, r.method, r.source_url, r.ref_kind, r.ref_number)
         r.*,
@@ -227,10 +350,16 @@ matched as (
         on k.state_code = r.state_code
        and k.bill_kind = r.ref_kind
        and k.bill_number = r.ref_number
-       and k.year in (extract(year from r.meeting_date)::int, extract(year from r.meeting_date)::int - 1)
+       and (
+           case
+               when r.cited_year is not null
+                   then r.cited_year between k.session_start_year and k.session_end_year
+               else k.year in (extract(year from r.meeting_date)::int, extract(year from r.meeting_date)::int - 1)
+           end
+       )
     where r.meeting_date is not null
     order by r.meeting_key, r.method, r.source_url, r.ref_kind, r.ref_number,
-             (k.year = extract(year from r.meeting_date)::int) desc,
+             (k.year = coalesce(r.cited_year, extract(year from r.meeting_date)::int)) desc,
              k.is_special, k.latest_action_date desc nulls last, k.bill_uid
 ),
 

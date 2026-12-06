@@ -658,7 +658,7 @@ function readingSoFar(c: PositionCounts | null, meetings: number | null, topic: 
   // Readings whose label is outside the question's choices (#1204) are counted in none of the four; say so, never hide them.
   const unusable = Math.max(0, (leanMeetings ?? 0) - (c?.read ?? 0))
   const tail = unusable > 0 ? ` ${meetingsWord(unusable)} more have a reading in labels this page can't show yet.` : ''
-  if (!c) return meetings && !unusable ? `No meeting ${where} has a reading of the public's position yet.` : tail.trim()
+  if (!c) return meetings && !unusable ? `No meeting ${where} has a reading of the public's position in these counts yet.` : tail.trim()
   const spoke = c.against + c.for + c.split
   const of = meetings != null && meetings >= c.read ? ` of ${fmt(meetings)}` : ''
   const verb = c.read === 1 && !of ? 'has' : 'have'

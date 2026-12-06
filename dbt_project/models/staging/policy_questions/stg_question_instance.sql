@@ -19,10 +19,11 @@
 --   approved   — approval/adoption/passage wording.
 --   other      — everything else (discussion, information, public comment).
 -- The decision text comes from event_decision (source_id = event_decision_id).
-with src as (
+with src_union as (
     select
         instance_id, question_id, source_type, source_id, state_code,
-        jurisdiction_name, city, outcome_raw, occurred_at, session, assign_score
+        jurisdiction_name, city, outcome_raw, occurred_at, session, assign_score,
+        1 as source_priority
     from {{ source('pq_bronze', 'bronze_question_instance') }}
 
     union all
@@ -42,8 +43,21 @@ with src as (
         nullif(outcome_raw, '')                                         as outcome_raw,
         occurred_at::timestamptz                                        as occurred_at,
         null::text                                                      as session,
-        1.0::double precision                                           as assign_score
+        1.0::double precision                                           as assign_score,
+        0 as source_priority
     from {{ ref('curated_question_instance') }}
+),
+-- #2007: deduplicate on instance_id across bronze_question_instance and
+-- curated_question_instance (curated wins on collision) so question_instance's
+-- primary key can never be violated when curated featured questions also carry
+-- centroids in bronze_question_centroid.
+src as (
+    select distinct on (instance_id)
+        instance_id, question_id, source_type, source_id, state_code,
+        jurisdiction_name, city, outcome_raw, occurred_at, session, assign_score
+    from src_union
+    where instance_id is not null
+    order by instance_id, source_priority asc, assign_score desc nulls last, occurred_at desc nulls last
 ),
 -- #501: jurisdiction_name must be a display name, never an id. Some clustered
 -- rows carry the jurisdiction id instead (`chilton_01021`, `c-AL-01021`). These

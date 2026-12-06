@@ -5,21 +5,11 @@
 The rules above (in `AGENTS.md`) apply to every agent: every change starts from a logged issue, and every
 branch and pull request names it. This file adds the architecture, data, UX, documentation and commit rules.
 
-## Tech Stack
-- **Backend:** FastAPI (Python 3.11+)
-- **Data:** dbt Core + SQL (PostgreSQL — local warehouse on `localhost:5433`)
-- **Frontend:** React (Vite, TypeScript); Docusaurus for documentation
-- **Tooling:** **uv** for Python dependency management & the workspace (NOT Poetry); Ruff for lint/format; Node.js for the frontend
-
-## Repository Layout
-- `api/`: FastAPI application — entry points `api/main.py` / `api/app.py`, route handlers in `api/routes/`, Pydantic models in `api/models.py`.
-- `web_app/`: React + Vite + TypeScript app (port 5173).
-- `web_docs/`: Docusaurus documentation site (port 3000).
-- `dbt_project/`: dbt models, macros, and `schema.yml` files. Standalone uv project (its protobuf/pathspec pins conflict with the main resolution). Medallion: `bronze → staging → intermediate → marts`.
-- `packages/`: internal shared Python libraries — the **uv workspace** (`packages/*`): `core`, `core-lib`, `datamodels`, `ingestion`, `scrapers`, `llm`, `agents`, `accessibility`. This is the destination for the `scripts/ → packages/` refactor.
-- `scripts/`: **LEGACY** top-level scripts being ported into `packages/`. Do not add new code here — port instead (see Refactor Workflow).
-
-> Note: `apps/` (FastAPI, web) and `services/` are planned for a later migration phase per `pyproject.toml`; today the API lives in `api/` and the web app in `web_app/`.
+## Repository Notes (what the tree alone won't tell you)
+- Python tooling is **uv** (workspace = `packages/*`), NOT Poetry; Ruff for lint/format.
+- `dbt_project/` is a standalone uv project — its protobuf/pathspec pins conflict with the main resolution.
+- `scripts/` is **LEGACY**, being ported into `packages/` (see below and Refactor Workflow).
+- `apps/` and `services/` are planned for a later migration phase per `pyproject.toml`; today the API lives in `api/` (port 8001), the web app in `web_app/` (5173), docs in `web_docs/` (3000).
 
 ## Where New Code Goes — `scripts/` Is Being Retired (CRITICAL)
 - **`scripts/` is frozen.** We are actively retiring the top-level `scripts/` tree into `packages/`. Treat it as legacy: read it, port from it, but **never add to it**.
@@ -38,7 +28,6 @@ branch and pull request names it. This file adds the architecture, data, UX, doc
 - **CRITICAL:** Never refactor a shared Python library in `packages/` without running its tests first. A library change can ripple into both the API (`api/`) and the ingestion/dbt-adjacent loaders — run `pytest` for the touched package **and** its dependents before committing.
 - **Do not read large raw or mock data files directly** (e.g. `analyze.log`, parquet dumps, `data/cache/` contents). Refer to schemas, the Pydantic models in `packages/datamodels`, or dbt `schema.yml` / TypeScript type definitions instead.
 - **When refactoring dbt models, always verify downstream dependencies via the dbt DAG** (`dbt ls --select <model>+`, or the docs graph) before changing them.
-- New Python belongs in `packages/` as a proper library — never extend `scripts/` in place.
 
 ## Refactor Workflow
 - **Roadmap / Manager memory:** `web_docs/docs/development/cleanup-roadmap.md` — the living backlog + status for the `scripts/ → packages/` library refactor. Read it before starting cleanup work.
@@ -65,7 +54,6 @@ branch and pull request names it. This file adds the architecture, data, UX, doc
 - **Host:** `localhost:5433` (ALREADY RUNNING — do not suggest new Docker PG instances).
 - **Databases:** `open_navigator` (primary) and `openstates` (source).
 - **API Access:** Use the `public` schema in `open_navigator`. Avoid direct `bronze` access.
-- **Keys:** Every table/model exposed in `public` MUST declare an explicit primary key and foreign keys for all relationships (enforced via dbt constraints / `schema.yml`).
 - **CAUTION:** Never delete or suggest deleting `data/cache/`.
 
 ## Documentation Rules (Docusaurus)
@@ -74,34 +62,8 @@ branch and pull request names it. This file adds the architecture, data, UX, doc
 - **Root:** No `.md` files in root except `README`, `LICENSE`, `CONTRIBUTING`, and the agent rule files
   `AGENTS.md` and `CLAUDE.md`.
 
-## Frontend UX — Scope Label Must Match the Active Filter (MANDATORY, SITE-WIDE)
-This rule governs every scoped/browse/list/search surface in `web_app/` — not just Browse Causes.
-
-- **The visible scope label is the single source of truth for what the data is filtered to, and it MUST match the active filter exactly.** Whatever filter is in effect, the label next to the page/section title states it precisely:
-  - National / no geo filter → show **`National`** (or no place qualifier), never a stale city/state.
-  - State filter → show the **state** (e.g. `Browse Causes · Alabama` / `All of AL`).
-  - City / jurisdiction filter → show the **city/jurisdiction** (e.g. `Browse Causes · Tuscaloosa`).
-  - Same idea for non-geo dimensions (topic, cause, date range, entity type, source): the label names the actual scope in effect.
-- **Label and data move together — atomically.** Changing the filter must update the label, the underlying query, and the rendered results in lockstep. A label that says one scope while the data reflects another (or vice-versa) is a bug. The label is never decorative: it always corresponds to a real, applied filter (see No Fabricated Data — don't show a "Tuscaloosa" chip over national data).
-- **Filters carry over across navigation.** A scope the user picks travels to every page where it applies (Browse Topics/Causes/Questions, Search, decision/meeting lists, maps…). Never silently drop or reset a filter on navigation; if a destination genuinely can't honor it (data isn't at that grain), surface that explicitly rather than pretending it applied.
-- **Carry scope via the URL** (e.g. `?state=AL&city=Tuscaloosa`, `?scope=national`) so it survives refresh / deep-link / back-button and is the authority both the label and the API query read from. The entry point appends the params; the destination reads them (`useSearchParams`) and renders the matching label.
-- **Let the user see and change the active scope in place** — e.g. the `📍 Tuscaloosa` / `All of AL` toggle — and broaden up the hierarchy (city → state → national) without losing context.
-- **Canonical reference:** `web_app/src/pages/BrowseTopics.tsx` and `BrowseCauses.tsx` — read `?state=&city=`, render the scope label + a one-click broaden control, and forward the scope into `DecisionCardList` and the API. New scoped surfaces must follow this pattern.
-
-## Frontend UX — Show the Match Evidence on Filtered Tiles (MANDATORY, SITE-WIDE)
-When a result tile/card is shown **because of a topic, keyword, cause, question, or any other content filter**, the tile MUST show the evidence for *why it matched* — a real quote/passage from the underlying record — not just a title, badge, and date. A user looking at "36 results for 'fluoride'" must be able to see *where* fluoride appears in each result without clicking in.
-
-- **Show the matched passage, quoted.** Surface the actual text from the transcript, decision statement, summary, agenda/minutes, or bill that contains the filter term. It must be a verbatim excerpt of the real record — never paraphrased, summarized, or fabricated (see No Fabricated Data).
-- **Highlight the matched terms.** The matched keyword(s) within the excerpt are visibly marked so the association is unmistakable (the convention here is server-side `ts_headline(... StartSel=<mark>, StopSel=</mark>)` → the `highlightSnippet()` helper renders `<mark>` segments React-escaped, never `dangerouslySetInnerHTML`).
-- **Backend produces the evidence; the tile renders it.** The search/filter SQL emits the highlighted snippet (e.g. `ts_headline` over the searchable text), returned in the result's `description`. The card component renders it under the title (e.g. `StoryCard`'s `excerpt`, clamped so it can't blow out tile height). Every result *type* the filter can return (meetings, transcripts/documents, decisions, bills, …) carries its own snippet.
-- **No filter term in the record ⇒ it should not be a result.** If you cannot produce a real matched passage for a tile under an active content filter, that is a signal the match is spurious (or matched only on metadata) — surface *that* honestly; do not invent a quote to justify the tile.
-- **Plain browse (no content filter) is exempt.** With no topic/keyword filter in effect there's nothing to "highlight"; a contextual lead-in (e.g. the start of the decision statement) is fine. The requirement applies whenever a content filter is what produced the result set.
-- **Canonical reference:** `api/routes/search_postgres.py` (`ts_headline` snippet → `SearchResult.description` for the meeting, document, and decision legs) feeding `web_app/src/pages/UnifiedSearch.tsx` (`toStoryCard` / `toTranscriptCard` → `StoryCard.excerpt` via `highlightSnippet`). New filtered surfaces must follow this pattern.
-
-## Code Style
-- **Python:** Type hints, PEP 8, `pathlib`.
-- **React:** Functional components, TypeScript interfaces, Tailwind CSS.
-- **dbt:** Use Medallion architecture (`bronze -> staging -> intermediate -> marts`).
+## Frontend UX Rules (MANDATORY, SITE-WIDE)
+Two site-wide UX rules — **scope label must match the active filter** and **show the match evidence on filtered tiles** — live in `web_app/CLAUDE.md` (with a backend pointer in `api/CLAUDE.md`). They are mandatory for every scoped/browse/list/search surface and every filter/search SQL leg.
 
 ## Git Commit Standards (MANDATORY)
 - **ALWAYS** use [Conventional Commits](https://www.conventionalcommits.org/) for ALL commit messages.
@@ -128,7 +90,7 @@ When a result tile/card is shown **because of a topic, keyword, cause, question,
 - **Never rewrite or force-push shared history** (`main`, or any branch with an open PR). A parallel session may be committing alongside you: stage only your own files, and verify your work landed via `git log` rather than amending.
 - **Agents/automation** must follow the same flow — branch + PR, never a direct push to `main`.
 
-## Git Commit Standards (MANDATORY)
+## Logging & Observability (MANDATORY)
 
 ### Simple Python Scripts & Packages → Loguru
 Use `loguru` for all standalone scripts and simple Python packages:
@@ -144,35 +106,7 @@ logger.error("Failed to connect: {}", err)
 - Use `logger.success()` to signal a completed step.
 - For scripts that write log files, follow the pattern in `scripts/load_bronze.py` (sink to timestamped file + `scripts/utils/log_sync.py` for upload).
 
-### FastAPI → OpenTelemetry
-Use OpenTelemetry for all FastAPI services:
-```python
-from opentelemetry import trace
-from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-
-FastAPIInstrumentor.instrument_app(app)
-tracer = trace.get_tracer(__name__)
-
-with tracer.start_as_current_span("operation-name") as span:
-    span.set_attribute("key", value)
-```
-- Instrument at app startup via `FastAPIInstrumentor`.
-- Use spans for discrete operations (DB queries, external calls, enrichment steps).
-- Export to OTLP collector; fall back to console exporter in development.
-
-### React → OpenTelemetry
-Use OpenTelemetry for frontend observability:
-```typescript
-import { trace } from '@opentelemetry/api';
-
-const tracer = trace.getTracer('open-navigator-frontend');
-const span = tracer.startSpan('fetch-jurisdictions');
-// ... operation ...
-span.end();
-```
-- Initialize the Web SDK once in `src/instrumentation.ts`, imported at the app entry point.
-- Use `@opentelemetry/sdk-trace-web` + `@opentelemetry/exporter-trace-otlp-http`.
-- Instrument route changes and key user interactions (search, filter, data load).
+FastAPI services use OpenTelemetry (details: `api/CLAUDE.md`); the React app uses the OpenTelemetry Web SDK (details: `web_app/CLAUDE.md`).
 
 ## Calendar Years — Storage vs Serialization
 The rule splits by layer; do not conflate them:

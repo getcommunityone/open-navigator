@@ -54,6 +54,38 @@ class PortalTarget:
     url: Optional[str] = None  # surveyed page, for vendors other than Legistar/Granicus
 
 
+# Explicitly registered public meeting portals not in the #460 data-center survey (#2011).
+REGISTERED_PORTALS: tuple[PortalTarget, ...] = (
+    PortalTarget(
+        platform="civicclerk",
+        portal="tuscaloosaal.portal.civicclerk.com",
+        jurisdiction_id="tuscaloosa_0177256",
+        state_code="AL",
+        found_via="registered",
+        data_center=False,
+        url="https://tuscaloosaal.portal.civicclerk.com/",
+    ),
+)
+
+
+def registered_targets(
+    *,
+    state_code: Optional[str] = None,
+    platforms: Optional[Iterable[str]] = None,
+) -> list[PortalTarget]:
+    """Registered non-survey portals filtered by optional state and platform list (#2011)."""
+    wanted_state = state_code.upper() if state_code else None
+    wanted_platforms = {p.lower() for p in platforms} if platforms else None
+    out: list[PortalTarget] = []
+    for t in REGISTERED_PORTALS:
+        if wanted_state and (t.state_code or "").upper() != wanted_state:
+            continue
+        if wanted_platforms and t.platform.lower() not in wanted_platforms:
+            continue
+        out.append(t)
+    return out
+
+
 @dataclass
 class Candidate:
     """A government to probe by URL pattern."""

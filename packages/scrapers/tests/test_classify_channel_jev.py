@@ -186,22 +186,24 @@ def test_no_recheck_without_flag(fake_jev, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "p, expected",
+    "p, expected, reason_prefix",
     [
-        (0.92, (True, False)),
-        (0.63, (None, None)),
-        (0.50, (None, None)),
-        (0.40, None),
-        (0.10, (False, True)),
+        (0.92, (True, False), "jev: p_gov="),
+        (0.63, (None, None), "jev: junk cleared, p_gov="),
+        (0.50, (None, None), "jev: junk cleared, p_gov="),
+        (0.40, (None, True), "jev: junk kept, p_gov="),
+        (0.10, (False, True), "jev: p_gov="),
+        (None, None, None),
     ],
 )
-def test_recheck_junk_verdict_clear_band(p, expected):
+def test_recheck_junk_verdict_clear_band(p, expected, reason_prefix):
     v = ccp.recheck_junk_verdict(p)
     if expected is None:
         assert v is None
     else:
         assert (v.is_government, v.is_junk) == expected
         assert v.method == "jev"
+        assert v.reason.startswith(reason_prefix)
 
 
 # --- #1641: a middle-band Jev answer is stored, so the next --llm run does not pay for it again ---
@@ -291,7 +293,53 @@ def test_a_failed_jev_call_is_not_stored_so_it_is_asked_again(fake_jev, monkeypa
     assert fake_jev.calls == 2
 
 
-def test_recheck_junk_middle_band_still_leaves_the_junk_flag(middle_band_jev, monkeypatch):
-    """The junk re-check (#1639) is a different path: there an answer below the clear threshold must not store a
-    NULL/NULL row, which would lift the junk flag."""
-    assert ccp.recheck_junk_verdict(0.3) is None
+def test_recheck_junk_middle_band_keeps_junk_flag_and_skips_repeat_calls(fake_jev, monkeypatch):
+    """#1748: an in-between Jev answer during --recheck-junk keeps is_junk=True with is_government=None
+    and stores classification_method='jev', so the next --llm --recheck-junk run makes 0 Jev calls."""
+
+    class _JunkMiddleBandClient(_FakeJevClient):
+        def system_one(self, *, state, questions):
+            _FakeJevClient.calls += 1
+            return _FakeResp(0.3)
+
+    monkeypatch.setattr(sys.modules["llm.typesafe.client"], "JevClient", _JunkMiddleBandClient)
+    table = _table(monkeypatch, [_stats("UC_midjunk")])
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(False, True, "heuristic", 0.8, "junk"))
+
+    first = ccp.classify(object(), use_llm=True, llm_provider="jev", recheck_junk=True)
+    assert fake_jev.calls == 1
+    row = table["UC_midjunk"]
+    assert row.method == "jev"
+    assert row.is_junk is True and row.is_government is None
+    assert row.confidence == 0.3
+    assert row.reason == "jev: junk kept, p_gov=0.300"
+    assert first["junk"] == 1 and first["junk_kept"] == 1 and first.get("junk_confirmed", 0) == 0
+
+    fake_jev.calls = 0
+    second = ccp.classify(object(), use_llm=True, llm_provider="jev", recheck_junk=True)
+    assert fake_jev.calls == 0
+    assert table["UC_midjunk"].method == "jev" and table["UC_midjunk"].is_junk is True
+    assert table["UC_midjunk"].reason == "jev: junk kept, p_gov=0.300"
+    assert second["junk"] == 1 and second.get("junk_kept", 0) == 0
+
+    # --readjudicate still asks the channel again.
+    ccp.classify(object(), use_llm=True, llm_provider="jev", recheck_junk=True, readjudicate=True)
+    assert fake_jev.calls == 1
+
+
+def test_recheck_junk_failed_call_is_not_stored_and_is_retried(fake_jev, monkeypatch):
+    """A failed Jev call during --recheck-junk returns None, leaving the heuristic row so it retries."""
+
+    class _Failing(_FakeJevClient):
+        def system_one(self, *, state, questions):
+            _FakeJevClient.calls += 1
+            raise RuntimeError("Jev is down")
+
+    monkeypatch.setattr(sys.modules["llm.typesafe.client"], "JevClient", _Failing)
+    table = _table(monkeypatch, [_stats("UC_failjunk")])
+    monkeypatch.setattr(ccp, "classify_channel", lambda c: ccp.Verdict(False, True, "heuristic", 0.8, "junk"))
+
+    ccp.classify(object(), use_llm=True, llm_provider="jev", recheck_junk=True)
+    assert table["UC_failjunk"].method == "heuristic" and table["UC_failjunk"].is_junk is True
+    ccp.classify(object(), use_llm=True, llm_provider="jev", recheck_junk=True)
+    assert fake_jev.calls == 2

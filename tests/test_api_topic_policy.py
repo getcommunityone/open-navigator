@@ -34,6 +34,10 @@ class _Conn:
         self.calls.append((sql, params))
         return {"states": self.states}
 
+    async def fetchval(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        return getattr(self, "topic_id", None)  # None: the topic isn't resolved, so the v1 path
+
 
 class _Acquire:
     def __init__(self, conn):
@@ -259,3 +263,68 @@ def test_local_actions_filters_false_hits_and_empty_is_unavailable(monkeypatch) 
     body = _get(monkeypatch, conn, "/api/topics/pickleball/local-actions").json()
     assert body["available"] is False and body["total"] == 0
     assert "excluded_no_item" in conn.calls[0][0]
+
+
+# --- positions from the v4 readings (#2016) ---------------------------------------------------------------------
+
+P1 = "homelessness-and-shelters.p1-continue-existing"
+P2 = "homelessness-and-shelters.p2-add-new-capacity"
+
+
+class _V4Conn(_Conn):
+    """A topic with v4 readings: the proposition list, then the stance counts."""
+
+    topic_id = 100018
+
+    def __init__(self, stance_rows: list[dict[str, Any]]):
+        super().__init__({})
+        self.stance_rows = stance_rows
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if "SELECT DISTINCT proposition_slug" in sql:
+            return [{"proposition_slug": P2}, {"proposition_slug": P1}]
+        if "AS spoke_states" in sql:
+            return self.stance_rows
+        return []
+
+
+def test_v4_positions_use_the_caption_keys_and_the_default_proposition(monkeypatch) -> None:
+    rows = [
+        {"stance": "silent", "meetings": 145, "spoke_states": 1},
+        {"stance": "for", "meetings": 2, "spoke_states": 1},
+        {"stance": "against", "meetings": 1, "spoke_states": 1},
+    ]
+    conn = _V4Conn(rows)
+    body = _get(monkeypatch, conn, "/api/topics/homelessness-and-shelters/positions", {"state": "al"}).json()
+    assert body["reading"] == "v4" and body["side"] == "public" and body["proposition"] == P1
+    assert body["scale"] == "lean" and body["available"] is True
+    assert body["read_meetings"] == 148 and body["did_not_speak"] == 145 and body["spoke_meetings"] == 3
+    assert [(o["key"], o["meetings"]) for o in body["options"]] == [
+        ("mostly_supportive", 2), ("mixed", 0), ("mostly_opposed", 1),
+    ]
+    sql, params = next(c for c in conn.calls if "AS spoke_states" in c[0])
+    assert params == (100018, P1, "AL") and "s.pub" in sql
+
+
+def test_v4_positions_side_and_proposition_choose_the_reading(monkeypatch) -> None:
+    conn = _V4Conn([{"stance": "split", "meetings": 4, "spoke_states": 2}])
+    body = _get(
+        monkeypatch, conn, "/api/topics/homelessness-and-shelters/positions", {"side": "council", "proposition": P2}
+    ).json()
+    assert body["side"] == "council" and body["proposition"] == P2
+    assert [(o["key"], o["meetings"]) for o in body["options"]][1] == ("mixed", 4)
+    sql, params = next(c for c in conn.calls if "AS spoke_states" in c[0])
+    assert params[1] == P2 and "s.cou IS NOT NULL" in sql
+
+
+def test_v4_positions_foreign_proposition_is_422(monkeypatch) -> None:
+    resp = _get(monkeypatch, _V4Conn([]), "/api/topics/homelessness-and-shelters/positions", {"proposition": "bike-lanes.p1-add-lane"})
+    assert resp.status_code == 422
+
+
+def test_v4_positions_sql_follows_the_side() -> None:
+    from api.topic_readings import TopicSide
+
+    for side, col in (("public", "s.pub"), ("council", "s.cou"), ("all", "s.stance")):
+        assert f"SELECT {col} AS stance" in topic_policy.v4_positions_sql(TopicSide(side))

@@ -37,6 +37,8 @@ class _Conn:
         return self.total
 
     async def fetch(self, sql: str, *params: Any):
+        if "SELECT DISTINCT proposition_slug" in sql:
+            return []  # no v4 readings: the v1 path
         self.calls.append(sql)
         return self.rows
 

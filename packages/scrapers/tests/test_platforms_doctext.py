@@ -1,0 +1,245 @@
+"""scrapers.platforms.doctext: portal agenda/minutes text (#2010). No database, no network."""
+from __future__ import annotations
+
+import hashlib
+import re
+from pathlib import Path
+
+import httpx
+import pytest
+from scrapers.platforms import doctext
+
+REPO = Path(__file__).resolve().parents[3]
+
+
+class _Resp:
+    def __init__(
+        self,
+        status: int,
+        body: bytes = b"",
+        ctype: str = "application/pdf",
+        headers: dict[str, str] | None = None,
+    ) -> None:
+        self.status_code = status
+        self.content = body
+        self.headers = {"content-type": ctype, **(headers or {})}
+
+    def raise_for_status(self) -> None:
+        if self.status_code >= 400:
+            raise RuntimeError(f"HTTP {self.status_code}")
+
+
+class _FakeClient:
+    def __init__(self, responses: dict[str, _Resp]) -> None:
+        self.responses = responses
+        self.calls: list[str] = []
+
+    def get(self, url: str) -> _Resp:
+        self.calls.append(url)
+        return self.responses[url]
+
+
+def test_url_sha256_matches_staging_model_expression() -> None:
+    staging = (REPO / "dbt_project/models/staging/stg_platform_meeting_documents.sql").read_text()
+    # Our SQL expression is the staging expression (with the staging alias).
+    expr = doctext.URL_SHA256_SQL.replace("d.document_url", "document_url")
+    assert f"{expr} as url_sha256" in staging
+    url = "https://example.legistar.com/View.ashx?M=A&ID=1&GUID=É"
+    assert doctext.url_sha256(url) == hashlib.sha256(url.encode("utf-8")).hexdigest()
+    assert re.fullmatch(r"[0-9a-f]{64}", doctext.url_sha256(url))
+    sql = doctext.build_select_sql()
+    assert doctext.URL_SHA256_SQL in sql
+    # Same row rule as staging: url present, jurisdiction and date not null.
+    assert "m.meeting_date IS NOT NULL" in sql
+    assert "nullif(btrim(m.jurisdiction_id), '') IS NOT NULL" in sql
+    assert "nullif(btrim(m.agenda_url), '')" in sql and "nullif(btrim(m.minutes_url), '')" in sql
+
+
+def test_select_skips_done_but_retries_errors() -> None:
+    sql = doctext.build_select_sql()
+    assert "FROM bronze.bronze_meeting_document_text t" in sql
+    assert "t.url_sha256 = k.url_sha256" in sql
+    assert "t.extraction_method <> 'error'" in sql
+    assert "bronze_meeting_document_text" not in doctext.build_select_sql(skip_done=False)
+    assert "m.platform = ANY(%(platforms)s)" in doctext.build_select_sql(with_platforms=True)
+    assert "%(platforms)s" not in sql
+
+
+def test_host_stops_after_403_and_other_hosts_continue() -> None:
+    a1, a2, b1 = "https://a.example/1.pdf", "https://a.example/2.pdf", "https://b.example/1.pdf"
+    client = _FakeClient({a1: _Resp(403), a2: _Resp(200, b"%PDF"), b1: _Resp(200, b"%PDF")})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    assert f.get(a1) is None
+    assert f.get(a2) is None  # stopped: no request made
+    assert client.calls == [a1]
+    assert f.get(b1) is not None
+    assert f.stopped_hosts == {"a.example": 403}
+
+
+def test_429_stops_host_and_process_writes_nothing() -> None:
+    url = "https://c.example/x.pdf"
+    f = doctext.PoliteFetcher(_FakeClient({url: _Resp(429)}), min_interval=0, sleep=lambda s: None)
+    doc = doctext.PortalDoc("legistar", "j_1", "1", "AL", url, doctext.url_sha256(url), "agenda",
+                            __import__("datetime").date(2026, 1, 1))
+    assert doctext.process(doc, f) is None
+    assert f.stopped_hosts == {"c.example": 429}
+
+
+def test_http_error_is_recorded_as_error_and_min_interval_waits() -> None:
+    url = "https://d.example/x.pdf"
+    waits: list[float] = []
+    t = [100.0]
+    f = doctext.PoliteFetcher(_FakeClient({url: _Resp(500)}), min_interval=2.0,
+                              sleep=waits.append, clock=lambda: t[0])
+    doc = doctext.PortalDoc("swagit", "j_1", "1", "AL", url, "x" * 64, "minutes",
+                            __import__("datetime").date(2026, 1, 1))
+    assert doctext.process(doc, f) == ("", None, "error")
+    assert doctext.process(doc, f) == ("", None, "error")
+    assert waits == [2.0]  # second request to the same host waited the interval
+
+
+def test_read_document_sniffs_html_and_unknown() -> None:
+    page = "<html><head><title>t</title></head><body><script>x()</script><p>" + "Motion carried. " * 30 + "</p></body></html>"
+    text, pages, method = doctext.read_document(_Resp(200, page.encode(), "text/html"))
+    assert method == "html_text" and pages is None and "Motion carried." in text and "x()" not in text
+    assert doctext.read_document(_Resp(200, b"<html><body>Loading</body></html>", "text/html")) == ("", None, "not_pdf")
+    assert doctext.read_document(_Resp(200, b"PK\x03\x04", "application/zip")) == ("", None, "not_pdf")
+
+
+def test_cli_rejects_unknown_platform() -> None:
+    with pytest.raises(SystemExit):
+        doctext.main(["--platform", "nope"])
+
+
+def test_civicclerk_is_an_accepted_platform() -> None:
+    assert "civicclerk" in doctext.PLATFORMS
+
+
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [
+        (
+            "https://granicus_production_attachments.s3.amazonaws.com/manassascity/abc.pdf",
+            "https://s3.amazonaws.com/granicus_production_attachments/manassascity/abc.pdf",
+        ),
+        (
+            "https://granicus_production_attachments.s3.amazonaws.com/pwcgov/doc.html?v=1#top",
+            "https://s3.amazonaws.com/granicus_production_attachments/pwcgov/doc.html?v=1#top",
+        ),
+        (
+            "https://my_bucket.s3.us-east-1.amazonaws.com/a/b.pdf",
+            "https://s3.us-east-1.amazonaws.com/my_bucket/a/b.pdf",
+        ),
+        (
+            "https://my_bucket.s3-us-west-2.amazonaws.com/a/b.pdf",
+            "https://s3-us-west-2.amazonaws.com/my_bucket/a/b.pdf",
+        ),
+        (
+            "HTTPS://Granicus_Bucket.S3.AmazonAWS.com:443",
+            "https://s3.amazonaws.com:443/granicus_bucket/",
+        ),
+        # Untouched cases: no underscore, already path-style, accelerate, non-S3, spoofed suffix.
+        (
+            "https://normal-bucket.s3.amazonaws.com/a/b.pdf",
+            "https://normal-bucket.s3.amazonaws.com/a/b.pdf",
+        ),
+        (
+            "https://s3.amazonaws.com/granicus_production_attachments/a/b.pdf",
+            "https://s3.amazonaws.com/granicus_production_attachments/a/b.pdf",
+        ),
+        (
+            "https://my_bucket.s3-accelerate.amazonaws.com/a/b.pdf",
+            "https://my_bucket.s3-accelerate.amazonaws.com/a/b.pdf",
+        ),
+        (
+            "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230",
+            "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230",
+        ),
+        (
+            "https://has_underscore.example.com/file.pdf",
+            "https://has_underscore.example.com/file.pdf",
+        ),
+        (
+            "https://granicus_bucket.s3.amazonaws.com.evil.example/file.pdf",
+            "https://granicus_bucket.s3.amazonaws.com.evil.example/file.pdf",
+        ),
+    ],
+)
+def test_rewrite_s3_underscore_url(src: str, expected: str) -> None:
+    assert doctext.rewrite_s3_underscore_url(src) == expected
+
+
+def test_polite_fetcher_rewrites_granicus_s3_redirect_and_preserves_doc_key() -> None:
+    origin = "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230"
+    bad_s3 = "https://granicus_production_attachments.s3.amazonaws.com/manassascity/8b5b.html"
+    good_s3 = "https://s3.amazonaws.com/granicus_production_attachments/manassascity/8b5b.html"
+    html = ("<html><body><p>" + "Council agenda item. " * 25 + "</p></body></html>").encode()
+    client = _FakeClient({
+        origin: _Resp(302, headers={"location": bad_s3}),
+        good_s3: _Resp(200, html, "text/html"),
+    })
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    doc = doctext.PortalDoc(
+        "granicus", "manassas_5148952", "5148952", "VA", origin, doctext.url_sha256(origin),
+        "agenda", __import__("datetime").date(2026, 12, 1),
+    )
+    res = doctext.process(doc, f)
+    assert res is not None
+    text, pages, method = res
+    assert method == "html_text" and pages is None and "Council agenda item." in text
+    assert client.calls == [origin, good_s3]
+    # Stored key still uses the original Granicus URL.
+    assert doc.url == origin
+    assert doc.url_sha256 == doctext.url_sha256(origin)
+
+
+def test_polite_fetcher_follows_relative_redirect_and_caps_loops() -> None:
+    start = "https://portal.example/agenda?id=1"
+    hop = "https://portal.example/files/agenda.html"
+    html = ("<html><body><p>" + "Minutes approved. " * 25 + "</p></body></html>").encode()
+    client = _FakeClient({
+        start: _Resp(302, headers={"location": "/files/agenda.html"}),
+        hop: _Resp(200, html, "text/html"),
+    })
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    resp = f.get(start)
+    assert resp is not None and resp.status_code == 200
+    assert client.calls == [start, hop]
+
+    loop_url = "https://loop.example/a"
+    loop_client = _FakeClient({loop_url: _Resp(302, headers={"location": loop_url})})
+    loop_f = doctext.PoliteFetcher(loop_client, min_interval=0, sleep=lambda s: None)
+    with pytest.raises(httpx.TooManyRedirects):
+        loop_f.get(loop_url)
+    assert len(loop_client.calls) == doctext.MAX_REDIRECTS + 1
+
+    loop_client2 = _FakeClient({loop_url: _Resp(302, headers={"location": loop_url})})
+    loop_f2 = doctext.PoliteFetcher(loop_client2, min_interval=0, sleep=lambda s: None)
+    doc = doctext.PortalDoc(
+        "granicus", "j_1", "1", "VA", loop_url, "a" * 64, "agenda",
+        __import__("datetime").date(2026, 12, 1),
+    )
+    assert doctext.process(doc, loop_f2) == ("", None, "error")
+
+
+def test_polite_fetcher_missing_location_and_redirect_hop_429() -> None:
+    no_loc = "https://portal.example/missing-loc"
+    client = _FakeClient({no_loc: _Resp(302)})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    resp = f.get(no_loc)
+    assert resp is not None and resp.status_code == 302
+
+    a = "https://city-a.example/agenda"
+    b = "https://city-b.example/agenda"
+    cdn = "https://cdn.example/file.pdf"
+    c2 = _FakeClient({
+        a: _Resp(302, headers={"location": cdn}),
+        b: _Resp(302, headers={"location": cdn}),
+        cdn: _Resp(429),
+    })
+    f2 = doctext.PoliteFetcher(c2, min_interval=0, sleep=lambda s: None)
+    assert f2.get(a) is None
+    assert f2.stopped_hosts == {"cdn.example": 429}
+    # Second city redirecting to the already-stopped CDN does not hit cdn.example again.
+    assert f2.get(b) is None
+    assert c2.calls == [a, cdn, b]

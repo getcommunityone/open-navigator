@@ -215,6 +215,8 @@
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
+    'student_event_video':
+        "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
     'trending_term':                       "(_s.state_code in {{states}} or _s.state_code is null)",
     'trending_term_evidence':              "_s.state_code in {{states}}",
@@ -316,6 +318,7 @@
     'meeting_video_jurisdiction',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_video_kind',
+    'student_event_video',
     'recorded_meeting_year',
     'topic_meeting_year',
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',
@@ -678,12 +681,24 @@ where exists (select 1 from kept_org_ids k where k.master_org_id = g.grantor_mas
       {%- set kind = run_query("select c.relkind from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relname = '" ~ name ~ "'") -%}
       {%- if kind and kind.rows and kind.rows[0][0] in ('r', 'p') -%}
         {%- do run_query("drop table if exists public." ~ q ~ " cascade") -%}
-      {%- elif name in projections and kind and kind.rows and kind.rows[0][0] == 'v' -%}
-        {#- CREATE OR REPLACE VIEW can't drop columns; a projection that narrows a
-            view (#493) needs the old view gone first. -#}
-        {%- do run_query("drop view if exists public." ~ q) -%}
+        {%- do run_query("create or replace view public." ~ q ~ " as " ~ body) -%}
+      {%- else -%}
+        {#- Try atomic CREATE OR REPLACE VIEW first so readers never see the view vanish (#940).
+            Only if columns narrowed/changed type (SQLSTATE 42P16, e.g. #493 projections) drop and
+            recreate inside one DO block (single transaction, still atomic to readers). -#}
+        {%- set pub_sql -%}
+do $pub_view$
+begin
+    execute 'create or replace view public.' || quote_ident('{{ name }}') || ' as ' || $pub_view_body${{ body }}$pub_view_body$;
+exception
+    when invalid_table_definition then
+        execute 'drop view if exists public.' || quote_ident('{{ name }}');
+        execute 'create view public.' || quote_ident('{{ name }}') || ' as ' || $pub_view_body${{ body }}$pub_view_body$;
+end
+$pub_view$;
+        {%- endset -%}
+        {%- do run_query(pub_sql) -%}
       {%- endif -%}
-      {%- do run_query("create or replace view public." ~ q ~ " as " ~ body) -%}
       {%- if name in projections -%}{%- do redacted.append(name) -%}{%- else -%}{%- do created.append(name) -%}{%- endif -%}
     {%- else -%}
       {%- do skipped.append(name) -%}

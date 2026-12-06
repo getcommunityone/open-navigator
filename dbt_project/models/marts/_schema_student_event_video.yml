@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: student_event_video
+    description: >
+      Recordings whose title marks a student event (#2021): a banquet, graduation, commencement, awards night, honors
+      night, senior night, signing day, prom or pep rally, and not a board, council, commission or committee meeting.
+      One row per video_id. The API keeps these recordings out of every served topic passage and topic count, because a
+      student named at a school event is never quoted (AGENTS.md, "Minors and students"). A title rule, nothing tied to
+      a person. Read from topic_transcript_link and data_center_meeting_mention titles; never rebuilds either.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [video_id]
+    columns:
+      - name: video_id
+        description: 'The recording (YouTube id), primary key. No FK: it is the recording key the topic and data-center marts share, none of which has it as a single-column key.'
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null, unique]
+      - name: reason
+        description: 'The title word that marked it, for example "title says a student event: banquet".'
+        data_type: text
+        tests: [not_null]

@@ -6,7 +6,8 @@ models:
       The state bills a meeting names (#1314, porting #1072's draft). One row per (meeting_key, bill_uid). A bill
       identifier ("HB 288", "House Bill 288", "SB 79", "AB", "HF", "SF", "LB" forms) written in the transcript, a decision's
       headline or statement, an agenda or minutes, or the AI analysis's legislation number, matched to bills by the
-      meeting's state, kind and number in the meeting year's session (else the year before). No identifier, no link.
+      meeting's state, kind and number: a cited four-digit year or "last year" / "this year" next to the reference picks
+      that session first (#1598), else the meeting year's session (falling back to the year before). No identifier, no link.
       Docs: web_docs/docs/development/meeting-bill-links.md.
     config:
       materialized: table
@@ -104,3 +105,220 @@ models:
         data_type: text
         constraints:
           - type: not_null
+
+unit_tests:
+  # #1598: a four-digit year or "last year" / "this year" said next to a bill reference picks that
+  # session before the meeting-year rule, and drops the link if that session's bill is absent.
+  - name: meeting_bill_link_cited_year_picks_session
+    model: meeting_bill_link
+    given:
+      - input: ref('event_meeting')
+        format: sql
+        rows: |
+          select 4008::integer as event_meeting_id, 'v-auburn'::text as video_id,
+                 '2026-05-20'::text as meeting_date, 1::integer as c1_event_id
+      - input: ref('event_documents')
+        format: sql
+        rows: |
+          select 'v-auburn'::text as video_id,
+                 'I remind our community that in 2025, the Alabama legislature passed House Bill 445, which authorized the ABC board.'::text as content,
+                 to_tsvector('english', 'I remind our community that in 2025, the Alabama legislature passed House Bill 445, which authorized the ABC board.') as content_tsv,
+                 117::integer as content_length,
+                 null::jsonb as segments,
+                 'https://www.youtube.com/watch?v=v-auburn'::text as video_url,
+                 '2026-05-20'::date as event_date,
+                 'Auburn'::text as jurisdiction_name,
+                 'AL'::text as state_code,
+                 'Alabama'::text as state
+          union all
+          select 'v-lastyr'::text,
+                 'Last year the legislature passed HB 445 on hemp retail.'::text,
+                 to_tsvector('english', 'Last year the legislature passed HB 445 on hemp retail.'),
+                 55::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-lastyr'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-missing'::text,
+                 'Back in 2017 the legislature passed House Bill 445.'::text,
+                 to_tsvector('english', 'Back in 2017 the legislature passed House Bill 445.'),
+                 51::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-missing'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-plain'::text,
+                 'Council discussed House Bill 445 today.'::text,
+                 to_tsvector('english', 'Council discussed House Bill 445 today.'),
+                 39::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-plain'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-post'::text,
+                 'The board reviewed HB 445 (2025) during the hearing.'::text,
+                 to_tsvector('english', 'The board reviewed HB 445 (2025) during the hearing.'),
+                 52::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-post'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-thisyr'::text,
+                 'This year the legislature introduced House Bill 445.'::text,
+                 to_tsvector('english', 'This year the legislature introduced House Bill 445.'),
+                 52::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-thisyr'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-billnum'::text,
+                 'We looked at House Bill 2025 and House Bill 445 today.'::text,
+                 to_tsvector('english', 'We looked at House Bill 2025 and House Bill 445 today.'),
+                 54::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-billnum'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-biennial'::text,
+                 'This year HF 12 passed the committee.'::text,
+                 to_tsvector('english', 'This year HF 12 passed the committee.'),
+                 37::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-biennial'::text,
+                 '2026-03-10'::date,
+                 'Minneapolis'::text,
+                 'MN'::text,
+                 'Minnesota'::text
+          union all
+          select 'v-biennial-yr1'::text,
+                 'In December of 2025, Senate Bill 293 passed.'::text,
+                 to_tsvector('english', 'In December of 2025, Senate Bill 293 passed.'),
+                 44::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-biennial-yr1'::text,
+                 '2026-04-08'::date,
+                 'Columbus'::text,
+                 'OH'::text,
+                 'Ohio'::text
+          union all
+          select 'v-nd-2digit'::text,
+                 'In 2025 the assembly passed House Bill 101.'::text,
+                 to_tsvector('english', 'In 2025 the assembly passed House Bill 101.'),
+                 43::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-nd-2digit'::text,
+                 '2026-02-10'::date,
+                 'Fargo'::text,
+                 'ND'::text,
+                 'North Dakota'::text
+          union all
+          select 'v-fy-range'::text,
+                 'For the FY 2024-2025 budget we discussed House Bill 445.'::text,
+                 to_tsvector('english', 'For the FY 2024-2025 budget we discussed House Bill 445.'),
+                 56::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-fy-range'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-future-shadow'::text,
+                 'In 2025 the 2030 goal under House Bill 445 passed.'::text,
+                 to_tsvector('english', 'In 2025 the 2030 goal under House Bill 445 passed.'),
+                 50::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-future-shadow'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+          union all
+          select 'v-prefix-bound'::text,
+                 'In 2025 HB 4450 passed. Today we review HB 445.'::text,
+                 to_tsvector('english', 'In 2025 HB 4450 passed. Today we review HB 445.'),
+                 47::integer,
+                 null::jsonb,
+                 'https://www.youtube.com/watch?v=v-prefix-bound'::text,
+                 '2026-05-20'::date,
+                 'Auburn'::text,
+                 'AL'::text,
+                 'Alabama'::text
+      - input: ref('event_decision')
+        format: sql
+        rows: |
+          select null::text as event_decision_id, null::integer as c1_event_id,
+                 null::text as headline, null::text as decision_statement,
+                 null::text as jurisdiction_name, null::text as state_code where false
+      - input: ref('event_meeting_document')
+        format: sql
+        rows: |
+          select null::text as event_meeting_document_id, null::integer as event_meeting_id,
+                 null::text as document_type, null::text as content,
+                 null::tsvector as content_tsv, null::text as document_url,
+                 null::date as doc_date, null::text as state_code where false
+      - input: ref('event_policy_bill')
+        format: sql
+        rows: |
+          select null::text as video_id, null::date as event_date,
+                 null::text as jurisdiction_name, null::text as state_code,
+                 null::text as official_number, null::text as title where false
+      - input: ref('bills')
+        format: sql
+        rows: |
+          select 'bill-2026'::text as bill_uid, 'HB 445'::text as identifier,
+                 'Income tax bill'::text as title, 'AL'::text as state_code,
+                 2026::integer as year, '2026-04-01'::date as latest_action_date,
+                 '2026 Regular Session'::text as session_name
+          union all
+          select 'bill-2025'::text, 'HB 445'::text,
+                 'Hemp retail bill'::text, 'AL'::text,
+                 2025::integer, '2025-05-01'::date,
+                 '2025 Regular Session'::text
+          union all
+          select 'bill-mn-2526'::text, 'HF 12'::text,
+                 'Biennial session bill'::text, 'MN'::text,
+                 2025::integer, '2026-02-01'::date,
+                 '2025-2026 Regular Session'::text
+          union all
+          select 'bill-oh-2526'::text, 'SB 293'::text,
+                 'Ohio biennial bill'::text, 'OH'::text,
+                 2026::integer, '2026-01-15'::date,
+                 '136th Legislature (2025-2026)'::text
+          union all
+          select 'bill-nd-2526'::text, 'HB 101'::text,
+                 'ND two-digit span bill'::text, 'ND'::text,
+                 2026::integer, '2026-01-10'::date,
+                 '69th Legislative Assembly (2025-26)'::text
+    expect:
+      rows:
+        - {meeting_key: v-auburn, bill_uid: bill-2025, identifier: 'HB 445', bill_title: 'Hemp retail bill'}
+        - {meeting_key: v-lastyr, bill_uid: bill-2025, identifier: 'HB 445', bill_title: 'Hemp retail bill'}
+        - {meeting_key: v-plain, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
+        - {meeting_key: v-post, bill_uid: bill-2025, identifier: 'HB 445', bill_title: 'Hemp retail bill'}
+        - {meeting_key: v-thisyr, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
+        - {meeting_key: v-billnum, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
+        - {meeting_key: v-biennial, bill_uid: bill-mn-2526, identifier: 'HF 12', bill_title: 'Biennial session bill'}
+        - {meeting_key: v-biennial-yr1, bill_uid: bill-oh-2526, identifier: 'SB 293', bill_title: 'Ohio biennial bill'}
+        - {meeting_key: v-nd-2digit, bill_uid: bill-nd-2526, identifier: 'HB 101', bill_title: 'ND two-digit span bill'}
+        - {meeting_key: v-fy-range, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}
+        - {meeting_key: v-future-shadow, bill_uid: bill-2025, identifier: 'HB 445', bill_title: 'Hemp retail bill'}
+        - {meeting_key: v-prefix-bound, bill_uid: bill-2026, identifier: 'HB 445', bill_title: 'Income tax bill'}

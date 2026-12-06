@@ -26,7 +26,7 @@ const place = (id: string, meetings: number) => ({
 
 function render(data: TopicPlaces | undefined) {
   const qc = new QueryClient()
-  if (data) qc.setQueryData(['topic-story', 99, 'places', 'ZZ'], data)
+  if (data) qc.setQueryData(['topic-story', 99, 'places', 'ZZ', 'public', ''], data)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>

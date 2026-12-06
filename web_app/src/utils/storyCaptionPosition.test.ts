@@ -94,7 +94,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
 
   it('no reading at all: says so under the count title', () => {
     const c = pickCaption('guns', facts({ against: 0, for: 0, split: 0, silent: 0 }, oh), oh)
-    expect(c.basis).toMatch(/No meeting in Ohio has a reading of the public's position yet\./)
+    expect(c.basis).toMatch(/No meeting in Ohio has a reading of the public's position in these counts yet\./)
   })
 
   it('a city too thin of its own names the broader scope with a conclusion', () => {
