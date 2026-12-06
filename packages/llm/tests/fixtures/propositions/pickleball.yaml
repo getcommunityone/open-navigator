@@ -2,8 +2,8 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: pickleball
 question_versions:
-  pickleball.p1-build-courts: 269c3afb41cd
-  pickleball.p2-operating-limits: f826ab966ea8
+  pickleball.p1-build-courts: b5f4b6c13425
+  pickleball.p2-operating-limits: 095d0bf06349
 items:
 - id: pickleball.p1-build-courts:plain_for:00
   passage: 'Chair Nakamura: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please build the pickleball courts at Lincoln Park. We have forty people waiting for a court. Thanks, council.'

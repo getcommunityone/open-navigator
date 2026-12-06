@@ -2,8 +2,8 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: water-fluoridation
 question_versions:
-  water-fluoridation.p1-fluoridate: 1c5b1ab2f409
-  water-fluoridation.p2-refer-to-voters: 3c1447936ac9
+  water-fluoridation.p1-fluoridate: ce3002022580
+  water-fluoridation.p2-refer-to-voters: ad0a3fcf853b
 items:
 - id: water-fluoridation.p1-fluoridate:plain_for:00
   passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please fluoridate our water. It''s the safest, cheapest way to prevent cavities for every child here. Thank you for your time.'

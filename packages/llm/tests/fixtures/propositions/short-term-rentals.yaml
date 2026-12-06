@@ -2,9 +2,9 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: short-term-rentals
 question_versions:
-  short-term-rentals.p1-permit: 292a6dc1f691
-  short-term-rentals.p2-operating-rules: a9190e67c0cd
-  short-term-rentals.p3-moratorium-cap: 267fb6d9f8db
+  short-term-rentals.p1-permit: da3a20909052
+  short-term-rentals.p2-operating-rules: c66b09fb3aed
+  short-term-rentals.p3-moratorium-cap: 3d172c3e75e4
 items:
 - id: short-term-rentals.p1-permit:plain_for:00
   passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I live next door to 14 Cedar Court and I support the permit. The owner has been a good neighbor.'
