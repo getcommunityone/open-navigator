@@ -1,56 +1,31 @@
 ---
 pr: 2037
 branch: fix/672-profile-menu-data-explorer
-title: "fix(web): show Data explorer in a separated profile menu section with active highlight"
-author: jcbowyer
-reviewed_at: 2026-12-06
-reviewer: github-actions
-head_sha: 24ee2c3ce25b361314c82a134af1a37e348d0dbc
+issue: 672
 verdict: approve
+reviewer: Antigravity (research subagent rubric review)
+date: 2026-12-06
 ---
 
-# PR Review: fix(web): show Data explorer in a separated profile menu section with active highlight
-
-## Summary
-
-Automated review (#648) for PR #2037 on `fix/672-profile-menu-data-explorer`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_app/src/components/SiteHeader.profileMenu.test.ts`
-- `web_app/src/components/SiteHeader.tsx`
-- `web_app/src/utils/navActive.test.ts`
-- `web_app/src/utils/navActive.ts`
-- `web_docs/docs/guides/site-navigation.md`
-
-## CI Status
-
-See the PR checks on `24ee2c3ce25b`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+# PR #2037 Review — `fix(web): show Data explorer in a separated profile menu section with active highlight`
 
 ## Verdict
+`approve` — Zero blocking or should-fix findings. Documentation nit (mentioning `isDataExplorerPath(pathname)` in `web_docs/docs/guides/site-navigation.md`) addressed in this commit.
 
-**approve**
+## Scope
+- `web_app/src/utils/navActive.ts`: add pure `isDataExplorerPath(pathname)` helper matching `/data-explorer` and subpaths without matching sibling prefixes.
+- `web_app/src/components/SiteHeader.tsx`: keep main header `navItems` unchanged per owner clarification on #672; place **Data explorer** in its own separated **Explore** section inside both the signed-in profile dropdown and signed-out account dropdown, opening `DATA_EXPLORER_ENTRY` and highlighting with `aria-current="page"` under `/data-explorer`, with a top divider above **Sign out**.
+- `web_app/src/utils/navActive.test.ts` & `web_app/src/components/SiteHeader.profileMenu.test.ts`: unit and structure regression tests.
+- `web_docs/docs/guides/site-navigation.md`: document the profile/account menu placement and `isDataExplorerPath`.
+
+## Mandatory Scans (`.claude/review-rubric.md`)
+- Secrets: Pass.
+- Fabricated data in served paths: Pass.
+- Personal data / privacy & data ethics: Pass.
+- Destructive or bulky data changes: Pass.
+- Repo rules (`AGENTS.md` / `CLAUDE.md`): Pass (`Closes #672`, Conventional Commits, valid branch name, governed doc updated in same PR).
+
+## Verification
+- `vitest run src/utils/navActive.test.ts src/components/SiteHeader.profileMenu.test.ts src/components/SiteHeader.revealSelected.test.ts`: 15 passed.
+- `eslint ... --max-warnings 0`: 0 errors, 0 warnings.
+- `tsc --noEmit`: passed.
