@@ -505,6 +505,8 @@ async def launch_deployment(req: LaunchDeploymentRequest) -> LaunchDeploymentRes
             status_code=400,
             detail="load steps and deploy steps cannot run in the same job",
         )
+    # argv carries only our own step constants, never the request's strings (#2144, CodeQL #30).
+    steps = [next(k for k in _STEP_KEYS if k == s) for s in steps]
     group = _STEP_GROUP[steps[0]]
 
     dry_run = bool(req.dry_run)

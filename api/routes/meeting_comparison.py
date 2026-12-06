@@ -29,6 +29,8 @@ from pydantic import BaseModel
 
 from llm.gemini.document_text import extract_text_from_bytes
 from llm.gemini.meeting_gap_analysis import analyze_gaps
+from api.routes.documents import _BlockedTargetError as BlockedTargetError
+from api.routes.documents import fetch_public_document
 from api.routes.search_postgres import get_db_pool
 from api.privacy_redaction import SNIPPET_FIELDS, redact_response
 
@@ -167,7 +169,7 @@ _DOCUMENTS_SQL = """
 
 # Ownership + SSRF guard: the (meeting, url) pair must be a document we already serve.
 _DOC_OWNED_SQL = """
-    SELECT document_type
+    SELECT document_type, document_url
     FROM event_meeting_document
     WHERE event_meeting_id = $1 AND document_url = $2
     LIMIT 1
@@ -337,14 +339,17 @@ async def analyze_document_gaps(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                document_type = await conn.fetchval(
+                owned = await conn.fetchrow(
                     _DOC_OWNED_SQL, event_meeting_id, document_url
                 )
+                document_type = owned["document_type"] if owned else None
                 if not document_type:
                     raise HTTPException(
                         status_code=404,
                         detail="Document not found for this meeting",
                     )
+                # Use the URL as stored, never the request's string (#2144, CodeQL #23).
+                document_url = str(owned["document_url"])
                 await _ensure_cache_table(conn)
 
                 # Cache hit -> return without spending a Gemini call.
@@ -368,23 +373,23 @@ async def analyze_document_gaps(
             decisions = _build_decisions(decision_rows)
             summary_text = _summary_text(meeting, decisions)
 
-            # Fetch the document bytes (same SSRF-validated pattern as the proxy).
+            # Fetch the document bytes through the proxy's per-hop SSRF check (#2144): every redirect target must
+            # resolve to a public address, so a known URL that redirects inward is refused.
             try:
-                async with httpx.AsyncClient(follow_redirects=True, timeout=20.0) as client:
-                    resp = await client.get(
-                        document_url, headers={"User-Agent": "OpenNavigator/1.0"}
-                    )
+                status, content, _ctype = await fetch_public_document(
+                    document_url, headers={"User-Agent": "OpenNavigator/1.0"}, timeout=20.0
+                )
+            except BlockedTargetError as exc:
+                logger.warning("Gap-analysis fetch blocked for {}: {}", document_url, exc)
+                raise HTTPException(status_code=403, detail="Document URL target is not allowed") from exc
             except httpx.HTTPError as exc:
                 logger.warning("Gap-analysis fetch failed for {}: {}", document_url, exc)
                 raise HTTPException(status_code=502, detail="Failed to fetch document") from exc
-            if resp.status_code != 200:
-                raise HTTPException(
-                    status_code=502, detail=f"Upstream returned {resp.status_code}"
-                )
-            content = resp.content
+            if status != 200:
+                raise HTTPException(status_code=502, detail=f"Upstream returned {status}")
             if len(content) > _MAX_BYTES:
                 raise HTTPException(status_code=413, detail="Document too large to analyze")
-            content_type = (resp.headers.get("content-type") or "").split(";")[0].strip() or None
+            content_type = (_ctype or "").split(";")[0].strip() or None
 
             document_text = extract_text_from_bytes(
                 content, url=document_url, content_type=content_type
