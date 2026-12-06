@@ -43,7 +43,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const c = pickCaption('guns', facts({ against: 10, for: 41, split: 12, silent: 0 }, oh), oh)
     expect(c.kind).toBe('position')
     expect(c.ai).toBe(true)
-    expect(captionText(c, 'gun control')).toBe('Ohio mostly favors gun control.')
+    expect(captionText(c, 'gun control')).toBe('The public in Ohio mostly favors gun control.')
     expect(c.basis).toMatch(/^Most meetings favored gun limits: 41 of 63 where the public spoke\. /)
     expect(captionText(c, 'gun control')).not.toMatch(/proposal/)
   })
@@ -51,7 +51,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
   it('national majority for short-term rentals: wanted limits (topic_lean: against = restricting)', () => {
     const c = pickCaption('short-term-rentals', facts({ against: 304, for: 102, split: 30, silent: 2444 }), nat)
     expect(captionText(c, 'short-term rentals')).toBe(
-      'America mostly wants limits on short-term rentals.',
+      'America’s public mostly wants limits on short-term rentals.',
     )
     expect(c.basis).toMatch(/^Most meetings wanted limits on short-term rentals: 304 of 436 where the public spoke\. Of 2,880 meetings read nationwide, the public spoke on short-term rentals in 436/)
     expect(c.basis).toMatch(/In 2,444 it didn't speak on it\./)
@@ -60,13 +60,13 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
 
   it('"hates" only for its topics, and only for a majority against', () => {
     expect(text('pickleball', facts({ against: 40, for: 5, split: 5, silent: 0 }), nat, 'pickleball')).toBe(
-      'America hates pickleball.',
+      'America’s public hates pickleball.',
     )
     // 191 of 206 for (93%): the strong lean the other way (#1711).
-    expect(text('pickleball', facts({ against: 5, for: 191, split: 10, silent: 3681 }), nat, 'pickleball')).toBe('America loves pickleball.')
+    expect(text('pickleball', facts({ against: 5, for: 191, split: 10, silent: 3681 }), nat, 'pickleball')).toBe('America’s public loves pickleball.')
     // 60 of 100 for (60%): a majority, not a strong one, so the topic's own words.
     expect(text('pickleball', facts({ against: 30, for: 60, split: 10, silent: 0 }), nat, 'pickleball')).toMatch(
-      /^America mostly wants the pickleball courts\.$/,
+      /^America’s public mostly wants the pickleball courts\.$/,
     )
     expect(text('water-fluoridation', facts({ against: 40, for: 5, split: 5, silent: 0 }), nat, 'water fluoridation')).not.toMatch(/hates/)
   })
@@ -75,7 +75,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const c = pickCaption('license-plate-readers', facts({ against: 6, for: 5, split: 2, silent: 30 }, oh), oh)
     expect(c.verdict).toBe('split')
     expect(captionText(c, 'Flock and license plate readers')).toBe(
-      'Ohio is divided on Flock and license plate readers.',
+      'The public in Ohio is divided on Flock and license plate readers.',
     )
     expect(c.basis).toMatch(/^The public was mixed on Flock and license plate readers in the 13 meetings where it spoke\. /)
   })
@@ -116,7 +116,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
     const s = pickCaption('data-centers', facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [alRed] }), tus)
     expect(s.kind).toBe('wider_position')
     expect(s.widerPlace).toBe('Alabama')
-    expect(captionText(s, 'data centers')).toBe('Alabama mostly opposes data centers.')
+    expect(captionText(s, 'data centers')).toBe('The public in Alabama mostly opposes data centers.')
     expect(s.basis).toMatch(/^Tuscaloosa, Alabama talked about data centers in 2 meetings\. Of its 2 meetings read, the public spoke in 1, under the 3 a conclusion of its own needs\. Across Alabama, /)
   })
 
@@ -124,15 +124,15 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
 
   it('titles are the short conclusion only (#1222, owner 2026-11-26): no counts, no "AI reading", nothing appended', () => {
     const n = pickCaption('data-centers', facts({ against: 283, for: 30, split: 28, silent: 1487 }), nat)
-    expect(captionText(n, 'data centers')).toBe('America hates data centers.')
+    expect(captionText(n, 'data centers')).toBe('America’s public hates data centers.')
     expect(n.basis).toMatch(/^The public was against data centers in 283 of 341 meetings where it spoke\. /)
     // A place too thin of its own never borrows America's conclusion (#1316): it keeps its own count title.
     const t = pickCaption('data-centers', facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, wider: [NATIONAL_DC] }), tus)
     expect(captionText(t, 'data centers')).toBe('Tuscaloosa, Alabama talked about data centers in 2 meetings.')
     const sp = pickCaption('short-term-rentals', facts({ against: 30, for: 30, split: 10, silent: 0 }), nat)
-    expect(captionText(sp, 'short-term rentals')).toBe('America is divided on short-term rentals.')
+    expect(captionText(sp, 'short-term rentals')).toBe('America’s public is divided on short-term rentals.')
     const ca: StoryScope = { stateCode: 'CA', stateName: 'California', city: null }
-    expect(text('short-term-rentals', facts({ against: 30, for: 5, split: 2, silent: 0 }, ca), ca, 'short-term rentals')).toBe('California mostly wants limits on short-term rentals.')
+    expect(text('short-term-rentals', facts({ against: 30, for: 5, split: 2, silent: 0 }, ca), ca, 'short-term rentals')).toBe('The public in California mostly wants limits on short-term rentals.')
     for (const c of [n, sp]) {
       const title = captionText(c, 'data centers')
       expect(title.length).toBeLessThanOrEqual(60)
@@ -189,18 +189,18 @@ describe('pickCaption (p) lower tier: the place named from 5 meetings where the 
     const c = pickCaption('data-centers', facts({ against: 6, for: 0, split: 2, silent: 63 }, al, { meetings: 71 }), al)
     expect(c.kind).toBe('position')
     expect(c.place).toBe('Alabama')
-    expect(captionText(c, 'data centers')).toBe('Alabama mostly opposes data centers.')
+    expect(captionText(c, 'data centers')).toBe('The public in Alabama mostly opposes data centers.')
     expect(c.basis).toMatch(/^Most meetings were against data centers: 6 of 8 where the public spoke\. /)
   })
 
   it('a majority for, in the topic words', () => {
     const c = pickCaption('guns', facts({ against: 1, for: 5, split: 1, silent: 40 }, oh), oh)
-    expect(captionText(c, 'gun control')).toBe('Ohio mostly favors gun control.')
+    expect(captionText(c, 'gun control')).toBe('The public in Ohio mostly favors gun control.')
   })
 
   it('no majority from 5 meetings is split', () => {
     const c = pickCaption('guns', facts({ against: 2, for: 2, split: 2, silent: 40 }, oh), oh)
-    expect(captionText(c, 'gun control')).toBe('Ohio is divided on gun control.')
+    expect(captionText(c, 'gun control')).toBe('The public in Ohio is divided on gun control.')
   })
 
   it('under 5 meetings where the public spoke keeps the broader fallback (the place is not the title)', () => {
@@ -210,7 +210,7 @@ describe('pickCaption (p) lower tier: the place named from 5 meetings where the 
 
   it('at or over the floor but under 20 meetings, a majority is still "mostly opposes" (#1711)', () => {
     const c = pickCaption('data-centers', facts({ against: 12, for: 1, split: 1, silent: 40 }, al), al)
-    expect(captionText(c, 'data centers')).toBe('Alabama mostly opposes data centers.')
+    expect(captionText(c, 'data centers')).toBe('The public in Alabama mostly opposes data centers.')
   })
 })
 
@@ -408,7 +408,7 @@ describe('a split title names the chosen question (#2133)', () => {
     })
     const c = pickCaption('homelessness', f, nat, site)
     const text = c.template.map((p) => (typeof p === 'string' ? p : `[${p.blank}]`)).join('')
-    expect(text).toBe('[place] on [topic] is divided over plans to approve the proposed location for a homeless shelter.')
+    expect(text).toBe('On [topic], [place]’s public is divided over plans to approve the proposed location for a homeless shelter.')
   })
   it('the counts say for/against once, not the whole question again (#2123)', () => {
     const f = facts({ for: 41, against: 40, split: 12, silent: 1929 }, nat, { topic: 'homelessness', meetings: 2022, reading: 'v4', side: 'public' })

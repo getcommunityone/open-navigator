@@ -17,14 +17,14 @@
 //      the map colours (its state, then the country) passes (a) or (p). The title is that broader conclusion as the same
 //      simple sentence ("America hates data centers.", #1234); the place's own facts open the basis ("Tuscaloosa,
 //      Alabama talked about data centers in 2 meetings. …") and the subhead starts with the place.
-//   b. disagreement ("[Place] is divided on [topic]."): officials sided against the public at volume, or
+//   b. disagreement ("In [Place], the public and officials are divided on [topic]."): officials sided against the public at volume, or
 //      counted speakers split for and against.
 //   c. state_gap: the place leads the other states by meetings per 100,000 residents (Census ACS population, #2094; a state
 //      needs STATE_GAP_MIN_MEETINGS and a population on record), or the places in its state by meetings; a near tie names both.
 //   d. volume: the place's meeting count.
 //   e. question: the topic's question.
 // Then the recorded record checks the result (#1289, utils/stanceEvidence): a stance headline whose side is the opposite of
-// the scope's recorded votes becomes "[Place] is divided on [topic]."; and with fewer than 3 decisions with a recorded vote
+// the scope's recorded votes becomes "In [Place], the public and the recorded votes are divided on [topic]."; and with fewer than 3 decisions with a recorded vote
 // and fewer than 5 hand-counted speakers, any stance headline gives way to "Not enough recorded activity to say." (kind
 // `insufficient`) with the facts in its basis.
 // No caption or basis line ever states a zero ("0 spoke for"): a zero clause is left out (owner rule).
@@ -62,14 +62,13 @@ export function isStrongLean(v: { kind: string; count?: number; of?: number }): 
 export function strongVerbNote(topicKey: string | null | undefined): string | null {
   const c = topicKey ? CAPTION_COPY[topicKey] : undefined
   if (!c?.hates) return null
-  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, it reads "is divided on".`
+  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, the title says the public and the recorded votes are divided. Where officials sided against the public at volume, it says the public and officials are divided. A title that states one side says whose view it is: the public's, the voting officials', or both together, as chosen under Compare.`
 }
 
 /** True when the title uses the topic's strong verb ("America hates data centers.", "Texas loves data centers."). */
 export function hasStrongVerb(c: Pick<Caption, 'template'>, topicKey: string): boolean {
   const copy = CAPTION_COPY[topicKey]
-  const verbs = [copy?.hates, copy?.loves].filter((v): v is string => Boolean(v))
-  return c.template.some((part) => typeof part === 'string' && verbs.includes(part.trim()))
+  return c.template.some((part) => isVerbPart(part, copy?.hates) || isVerbPart(part, copy?.loves))
 }
 /** (b) Meetings where officials sided against the public (AI reading) before "[Place] is divided on [topic]." leads. */
 export const DISAGREEMENT_MIN_MEETINGS = 10
@@ -120,6 +119,60 @@ export interface CaptionCopy {
 
 const P = { blank: 'place' } as const
 const T = { blank: 'topic' } as const
+
+// --- whose view a title states (#2135) -------------------------------------------------------------------------------
+// A title never says only "[Place] is divided": it names who is divided (the public, officials, the recorded votes) and,
+// for a one-sided title, whose view it is, matching the active Compare choice (facts.side).
+
+/** Whose reading the counts are: the public's (default), the voting officials', or both together (Compare: All). */
+export type Voice = 'public' | 'officials' | 'both'
+/** The voice of a facts response: `side=council` reads the officials, `side=all` both; a v1 topic is always the public's. */
+export function voiceOf(facts: Pick<TopicCaptionFacts, 'side' | 'reading'> | null | undefined): Voice {
+  if (!facts || facts.reading === 'v1') return 'public'
+  return facts.side === 'council' ? 'officials' : facts.side === 'all' ? 'both' : 'public'
+}
+interface Who {
+  voice: Voice
+  /** The place is the country: "America’s public", not "The public in America". */
+  national: boolean
+}
+const VOICE_NOUN: Record<Voice, string> = { public: 'public', officials: 'officials', both: 'public and officials' }
+/** The title's subject: "The public in Alabama", "Officials in Alabama", "America’s public and officials". `lead` capitalises it. */
+function subjectParts(name: StoryTitlePart, who: Who, lead: boolean): StoryTitlePart[] {
+  const noun = VOICE_NOUN[who.voice]
+  if (who.national) return [name, `’s ${noun}`]
+  const head = who.voice === 'officials' ? 'officials' : `the ${noun}`
+  return [lead ? head.charAt(0).toUpperCase() + head.slice(1) : head, ' in ', name]
+}
+/** Officials and "the public and officials" take plural verbs. */
+const isPlural = (v: Voice) => v !== 'public'
+/** "mostly opposes " -> "mostly oppose " for a plural subject; the first verb after an optional "mostly". */
+const verbFor = (verb: string, voice: Voice): string => (isPlural(voice) ? verb.replace(/^(\s*(?:mostly )?)(\w+?)s(?=\s|$)/, '$1$2') : verb)
+/** True when a title part is the topic's strong verb ("hates"), singular or plural. */
+const isVerbPart = (part: StoryTitlePart, verb: string | undefined): boolean => {
+  if (typeof part !== 'string' || !verb) return false
+  const t = part.trim()
+  return t === verb || t === verb.replace(/s$/, '')
+}
+/** "divided" or, with the public and officials together, "split" (Compare: All). */
+const dividedWord = (voice: Voice) => (voice === 'both' ? 'split' : 'divided')
+/** The title of a split: who is divided on the topic. */
+function splitParts(name: StoryTitlePart, who: Who): StoryTitlePart[] {
+  return [...subjectParts(name, who, true), ` ${isPlural(who.voice) ? 'are' : 'is'} ${dividedWord(who.voice)} on `, T, '.']
+}
+/** The Positions headline for a split (#2135): "The public in Alabama is divided on data centers." as one plain sentence. */
+export function splitSentence(place: string, topic: string, voice: Voice): string {
+  const national = place === 'America'
+  const who = subjectParts(place, { voice, national }, true).join('')
+  return `${who} ${isPlural(voice) ? 'are' : 'is'} ${dividedWord(voice)} on ${topic}.`
+}
+/** "In America, the public and officials are divided on data centers." */
+const publicVsOfficials = (name: StoryTitlePart): StoryTitlePart[] => ['In ', name, ', the public and officials are divided on ', T, '.']
+/** "In Alabama, the public and the recorded votes are divided on data centers." (voice: whose reading disagrees with the votes) */
+function publicVsVotes(name: StoryTitlePart, voice: Voice): StoryTitlePart[] {
+  const who = voice === 'officials' ? 'officials' : voice === 'both' ? 'the public, officials' : 'the public'
+  return ['In ', name, `, ${who} and the recorded votes are ${dividedWord(voice)} on `, T, '.']
+}
 const askMeetings: StoryTitlePart[] = ['What did local meetings in ', P, ' say about ', T, '?']
 const sidedAgainst = { before: 'sided against the public on ', after: '' }
 
@@ -395,7 +448,8 @@ function checkAgainstRecord(c: Caption, topicKey: string, facts: TopicCaptionFac
   if (votes && side && votes !== side) {
     return {
       kind: 'disagreement',
-      template: [P, ' is divided on ', T, '.'],
+      // #2135: the title says who disagrees with whom: the reading and the recorded votes.
+      template: publicVsVotes(P, voiceOf(facts)),
       place,
       basis: [c.basis, voteSideClause(e, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), sideOf)].filter(Boolean).join(' '),
       ai: c.ai,
@@ -449,7 +503,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
       const plain: CaptionCopy = { ...copy, hates: undefined, loves: undefined }
       lowerTier = {
         kind: 'position',
-        template: positionTemplate(plain, words, v2, null),
+        template: positionTemplate(plain, words, v2, null, { voice: voiceOf(facts), national }),
         place,
         basis: `${positionClaim(plain, words, v2, null, allSides)} ${positionBasis(own, words, where, dis, facts.lean_meetings, copy.topic, allSides)}`,
         ai: true,
@@ -461,7 +515,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
       const where2 = national ? 'nationwide' : `in ${label}`
       return {
         kind: 'position',
-        template: positionTemplate(copy, words, v, null),
+        template: positionTemplate(copy, words, v, null, { voice: voiceOf(facts), national }),
         place,
         // The title is the short conclusion (#1222); its count ("283 of 341 meetings where it spoke") leads the basis.
         basis: `${positionClaim(copy, words, v, null, allSides)} ${positionBasis(own, words, where2, dis, facts.lean_meetings, copy.topic, allSides)}`,
@@ -533,7 +587,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
         kind: 'sentiment',
         // The count is in the basis (#1222): the title is the conclusion only.
         // No share to test here, so never "hates" (#1711).
-        template: [P, ' mostly opposes ', ...object, '.'],
+        template: [...subjectParts(P, { voice: voiceOf(facts), national }, true), ` ${verbFor('mostly opposes', voiceOf(facts))} `, ...object, '.'],
         place,
         basis: [lean, counted].filter(Boolean).join(' '),
         ai: leanPasses,
@@ -548,7 +602,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
     const span = national ? (states > 1 ? ` across ${fmt(states)} states` : '') : ` ${where}`
     return {
       kind: 'disagreement',
-      template: [P, ' is divided on ', T, '.'],
+      // #2135: names both groups. (A place whose own readings say which way the public leaned gets that position title instead.)
+      template: publicVsOfficials(P),
       place,
       basis: `In ${meetingsWord(dis)}${span}, officials ${copy.officials.before}${copy.topic}${copy.officials.after}.`,
       ai: true,
@@ -558,7 +613,8 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
     const lo = Math.min(sp.for, sp.against)
     const hi = Math.max(sp.for, sp.against)
     if (lo >= SPLIT_MIN_SPEAKERS_PER_SIDE && lo / (lo + hi) >= SPLIT_MIN_MINORITY_SHARE) {
-      return { kind: 'disagreement', template: [P, ' is divided on ', T, '.'], place, basis: speakerBasis(sp, where, national), ai: false }
+      // Counted speakers split for and against: the public itself is divided (#2135).
+      return { kind: 'disagreement', template: splitParts(P, { voice: 'public', national }), place, basis: speakerBasis(sp, where, national), ai: false }
     }
   }
 
@@ -615,27 +671,32 @@ type Verdict = Exclude<ReturnType<typeof positionVerdict>, { kind: 'too_few' }>
  * place blank (the scope's own conclusion) or a broader scope's name as literal text (p2, "America hates data centers.").
  * "[California] mostly wants limits on short-term rentals." / "[America] is split on [short-term rentals]."
  */
-function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, who: string | null): StoryTitlePart[] {
+function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, who: string | null, vc: Who): StoryTitlePart[] {
   const name: StoryTitlePart = who ?? P
+  const pl = isPlural(vc.voice)
   if (v.kind === 'split') {
-    // #2133: with a chosen question, the split names it ("divided over plans to approve the shelter site"), not just the topic.
+    // #2133: with a chosen question, the split names it; #2135: and says whose split it is ("On [topic], the public in
+    // Alabama is divided over plans to ...").
     const split = words.splitTitle
     if (split?.includes('{T}')) {
       const [before, after = ''] = split.split('{T}')
-      return [name, ` ${before}`, T, `${after}.`]
+      const rest = after.replace(/^ is divided/, ` ${pl ? 'are' : 'is'} ${dividedWord(vc.voice)}`)
+      return [`${before.charAt(0).toUpperCase()}${before.slice(1)}`, T, ', ', ...subjectParts(name, vc, false), `${rest}.`]
     }
-    return [name, ' is divided on ', T, '.']
+    return splitParts(name, vc)
   }
   // #1711: the strong verbs only for a strong lean (this one place governs rules p and p2).
-  if (isStrongLean(v) && v.side === 'against' && copy.hates) return [name, ` ${copy.hates} `, T, '.']
-  if (isStrongLean(v) && v.side === 'for' && copy.loves) return [name, ` ${copy.loves} `, T, '.']
+  if (isStrongLean(v) && v.side === 'against' && copy.hates) return [...subjectParts(name, vc, true), ` ${verbFor(copy.hates, vc.voice)} `, T, '.']
+  if (isStrongLean(v) && v.side === 'for' && copy.loves) return [...subjectParts(name, vc, true), ` ${verbFor(copy.loves, vc.voice)} `, T, '.']
   const own = v.side === 'against' ? words.againstTitle : words.forTitle
   if (own) {
+    // A chosen question's title leads with the topic ("On [topic], the public in Alabama mostly opposes plans to ...").
+    if (own.startsWith('on {T} ')) return ['On ', T, ', ', ...subjectParts(name, vc, false), ` ${verbFor(own.slice('on {T} '.length), vc.voice)}.`]
     // `{T}` is the topic control's place in the sentence (#1290): "[America] mostly wants [water fluoridation] ended."
     const [before, after = ''] = own.split('{T}')
-    return own.includes('{T}') ? [name, ` ${before}`, T, `${after}.`] : [name, ` ${own}.`]
+    return own.includes('{T}') ? [...subjectParts(name, vc, true), ` ${verbFor(before, vc.voice)}`, T, `${after}.`] : [...subjectParts(name, vc, true), ` ${verbFor(own, vc.voice)}.`]
   }
-  return [name, v.side === 'against' ? ' mostly opposes ' : ' mostly supports ', T, '.']
+  return [...subjectParts(name, vc, true), ` ${verbFor(v.side === 'against' ? 'mostly opposes' : 'mostly supports', vc.voice)} `, T, '.']
 }
 
 /**
@@ -773,8 +834,9 @@ function widerPosition(
     // then the check cannot be run and the title stays without a strong verb, as before.
     const hasVotes = 'votes' in w
     const e = recordedEvidence({ votes: w.votes ?? null } as TopicCaptionFacts)
-    const template = positionTemplate(hasVotes ? copy : { ...copy, hates: undefined, loves: undefined }, words, v, name)
-    const strong = template.some((part) => typeof part === 'string' && [copy.hates, copy.loves].some((verb) => verb && part.trim() === verb))
+    const voice = voiceOf(facts)
+    const template = positionTemplate(hasVotes ? copy : { ...copy, hates: undefined, loves: undefined }, words, v, name, { voice, national: name === 'America' })
+    const strong = template.some((part) => isVerbPart(part, copy.hates) || isVerbPart(part, copy.loves))
     const sideOf = voteSide(e) == null && strong ? voteMajoritySide : voteSide
     const votes = sideOf(e)
     const claim = v.kind === 'majority' ? v.side : null
@@ -784,7 +846,7 @@ function widerPosition(
     return {
       kind: 'wider_position',
       // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis.
-      template: divided ? [name, ' is divided on ', T, '.'] : template,
+      template: divided ? publicVsVotes(name, voice) : template,
       place: label,
       widerPlace: name,
       basis: basis.filter(Boolean).join(' '),
@@ -832,7 +894,7 @@ function widerSentiment(
     // The title is the broader scope's simple conclusion (#1222); the place's own facts open the basis.
     return {
       kind: 'wider_sentiment',
-      template: [`${name} mostly opposes `, ...object, '.'],
+      template: [...subjectParts(name, { voice: allSides ? 'both' : voiceOf(facts), national: name === 'America' }, true), ` ${verbFor('mostly opposes', allSides ? 'both' : voiceOf(facts))} `, ...object, '.'],
       place: label,
       widerPlace: name,
       basis: [placeCount(copy, label, m), own, opposedBasis(against, leanWhere, fillTopic(object, copy.topic), allSides)].filter(Boolean).join(' '),

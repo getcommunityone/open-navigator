@@ -24,7 +24,7 @@ function facts(scope: StoryScope, over: Partial<TopicCaptionFacts> = {}): TopicC
 const text = (c: ReturnType<typeof pickCaption>) => captionText(c, 'Flock and license plate readers')
 
 describe('a state-scoped story never shows America (#1316)', () => {
-  it('Florida with too few meetings of its own: its own count title, not "America hates …"', () => {
+  it('Florida with too few meetings of its own: its own count title, not "America’s public hates …"', () => {
     for (const slug of ['license-plate-readers', 'flock', 'pickleball', 'guns', 'short-term-rentals']) {
       const c = pickCaption(slug, facts(fl, { topic: slug }), fl)
       expect(captionText(c, 'x')).not.toMatch(/^America/)
@@ -43,6 +43,6 @@ describe('a state-scoped story never shows America (#1316)', () => {
 
   it('nationally, America keeps its own conclusion', () => {
     const c = pickCaption('license-plate-readers', facts(nat, { meetings: 1300, lean_meetings: 1216, public_against_meetings: 186, public_for_meetings: 19, public_split_meetings: 29, public_silent_meetings: 982, wider: null }), nat)
-    expect(text(c)).toMatch(/^America /)
+    expect(text(c)).toMatch(/^America’s public /)
   })
 })

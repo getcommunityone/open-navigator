@@ -12,6 +12,8 @@ import {
   HATES_MIN_MEETINGS,
   captionSubhead,
   isAllSides,
+  splitSentence,
+  voiceOf,
   pickCaption,
   positionsMajorityClause,
   strongVerbNote,
@@ -690,7 +692,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               : verdict.kind === 'majority'
                 ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
                 : verdict.kind === 'split'
-                  ? `${placeWord} is divided on ${topicWord}.`
+                  ? splitSentence(placeWord, topicWord, voiceOf(facts))
                   : allSides
                     ? `Too few meetings where the public or officials took a side to say which way ${placeWord} leans.`
                     : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
