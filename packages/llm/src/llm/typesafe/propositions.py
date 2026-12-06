@@ -199,15 +199,15 @@ _add(
         [
             (
                 "continue-existing",
-                "continue or renew existing shelter, housing or services at the current level",
-                "existing shelter or service",
+                "continue or renew existing homeless shelter, housing or services at the current level",
+                "existing homeless shelter or service",
                 "continue",
                 'Renewing a contract, grant or program at its current level. "Renew the soup kitchen grant" is for P1.',
             ),
             (
                 "add-new-capacity",
-                "fund or add new shelter, housing or service capacity",
-                "new shelter capacity",
+                "fund or add new shelter, housing or service capacity for people experiencing homelessness",
+                "new homeless shelter capacity",
                 "policy",
                 '"Renew the grant, but don\'t add overnight beds" is for P1 and against P2. "Please fund the warming center" is for P2. Silence about enforcement says nothing about P3 or P4.',
             ),
@@ -227,8 +227,8 @@ _add(
             ),
             (
                 "site",
-                "approve the proposed location for a shelter, service site or housing project",
-                "shelter site",
+                "approve the proposed location for a homeless shelter, service site or housing project",
+                "homeless shelter site",
                 "siting",
                 '"Fund it, but use the vacant clinic" is for P2 and against P5. Never rolled into P2.',
             ),
