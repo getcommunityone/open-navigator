@@ -182,10 +182,10 @@ describe('topicStanceForMap on a v4 reading', () => {
 
 describe('the Compare menu in the URL (#2038)', () => {
   const sp = (q: string) => new URLSearchParams(q)
-  it('reads compare and neutral, defaulting to all comments with neutral excluded', () => {
-    expect(parseCompare(sp(''))).toEqual({ compare: 'all', neutral: 'exclude' })
+  it('reads compare and neutral, defaulting to public comments with neutral excluded (#2123)', () => {
+    expect(parseCompare(sp(''))).toEqual({ compare: 'public', neutral: 'exclude' })
     expect(parseCompare(sp('compare=divergence&neutral=include'))).toEqual({ compare: 'divergence', neutral: 'include' })
-    expect(parseCompare(sp('compare=nonsense&neutral=maybe'))).toEqual({ compare: 'all', neutral: 'exclude' })
+    expect(parseCompare(sp('compare=nonsense&neutral=maybe'))).toEqual({ compare: 'public', neutral: 'exclude' })
   })
   it('maps the old ?side= links', () => {
     expect(parseCompare(sp('side=public')).compare).toBe('public')
@@ -197,8 +197,8 @@ describe('the Compare menu in the URL (#2038)', () => {
   it('writes the choice, drops side, and leaves defaults out', () => {
     expect(writeCompare(sp('side=council&state=VA'), { compare: 'officials', neutral: 'exclude' }).toString()).toBe('state=VA&compare=officials')
     // neutral=include is written in every mode now (#2042); neutral=exclude (the default) is left out
-    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'all', neutral: 'include' }).toString()).toBe('neutral=include')
-    expect(writeCompare(sp('neutral=include'), { compare: 'public', neutral: 'exclude' }).toString()).toBe('compare=public')
+    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'public', neutral: 'include' }).toString()).toBe('neutral=include')
+    expect(writeCompare(sp('neutral=include'), { compare: 'all', neutral: 'exclude' }).toString()).toBe('compare=all')
     expect(writeCompare(sp(''), { compare: 'divergence', neutral: 'include' }).toString()).toBe('compare=divergence&neutral=include')
   })
   it('reads the data for the matching side, so the label and the data move together', () => {

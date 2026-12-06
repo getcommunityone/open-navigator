@@ -210,8 +210,9 @@ export const DEFAULT_NEUTRAL: TopicNeutral = 'exclude'
 
 // --- The Compare menu (#2038) -----------------------------------------------------------------------------------------
 
-/** What the map shows when the URL names nothing: all comments, as before the menu (the old default was the public's). */
-export const DEFAULT_COMPARE: TopicCompare = 'all'
+/** What the map shows when the URL names nothing: the public's comments (#2123, owner 2026-12-06 "red and green"). Officials
+ *  mostly read "for", so All comments floods the map green; disagreement shows up in public comment. */
+export const DEFAULT_COMPARE: TopicCompare = 'public'
 
 export interface CompareChoice {
   compare: TopicCompare

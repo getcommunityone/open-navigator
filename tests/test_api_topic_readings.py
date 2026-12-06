@@ -397,23 +397,52 @@ def _scoped(summary, requested=None, **scope):
     return asyncio.run(tr.resolve_proposition(conn, 100018, requested, **scope)), conn
 
 
+def c(slug: str, teal: int, red: int, f: int = 0, a: int = 0) -> dict[str, Any]:
+    return {**s(slug, f, a), "teal_areas": teal, "red_areas": red}
+
+
 def test_default_follows_the_scope_and_reads_the_right_mart():
-    c, conn = _scoped([s(P1, 30, 2), s(P3, 15, 15)])
-    assert (c.slug, c.default_reason, c.contested, c.contested_counts) == (P3, "most_contested", True, (15, 15))
-    assert c.response_fields()["contested_counts"] == {"for": 15, "against": 15}
-    assert conn.calls[0][1] == (100018, "nation", "US")
-    _, conn = _scoped([s(P2, 9, 9)], state_code="CA")
-    assert conn.calls[0][1] == (100018, "state", "CA")
+    # The nation: states coloured each way (#2123).
+    ch, conn = _scoped([c(P1, 22, 0), c(P3, 6, 9)])
+    assert (ch.slug, ch.default_reason, ch.contested, ch.contested_counts, ch.count_unit) == (
+        P3, "most_coloured", True, (6, 9), "areas"
+    )
+    assert ch.response_fields()["contested_counts"] == {"for": 6, "against": 9}
+    assert "area_level = 'state'" in conn.calls[0][0] and conn.calls[0][1] == (100018, None, tr.COLOUR_MIN_MEETINGS)
+    # A state: its places coloured each way.
+    _, conn = _scoped([c(P2, 3, 3)], state_code="CA")
+    assert "proposition_place_summary" in conn.calls[0][0] and conn.calls[0][1] == (100018, "CA", tr.COLOUR_MIN_MEETINGS)
+    # A county and a town keep the #2101 contested score on summed meetings.
     _, conn = _scoped([s(P2, 9, 9)], county_geoid="06037")
     assert conn.calls[0][1] == (100018, "county", "06037")
-    _, conn = _scoped([s(P2, 9, 9)], state_code="CA", city_like="fresno")
+    ch, conn = _scoped([s(P2, 9, 9)], state_code="CA", city_like="fresno")
     assert "proposition_place_summary" in conn.calls[0][0] and conn.calls[0][1] == (100018, "CA", "fresno")
+    assert (ch.default_reason, ch.count_unit) == ("most_contested", "meetings")
+
+
+def test_most_coloured_prefers_both_sides_then_more_colour():
+    # 6 + 9 + 2*6 = 27 beats 22 + 0 = 22: a question both colours show up on wins.
+    assert tr.pick_most_coloured([c(P1, 22, 0), c(P3, 6, 9)], SLUGS) == (P3, 6, 9)
+    # One-sided everywhere still opens on the most coloured (the map shows real green, not grey).
+    assert tr.pick_most_coloured([c(P1, 32, 0), c(P2, 11, 0)], SLUGS) == (P1, 32, 0)
+    # Ties go to the contested meeting score, then registry order.
+    assert tr.pick_most_coloured([c(P1, 3, 3, 10, 1), c(P2, 3, 3, 5, 5)], SLUGS) == (P2, 3, 3)
+    assert tr.pick_most_coloured([c(P2, 3, 3), c(P1, 3, 3)], SLUGS) == (P1, 3, 3)
+    assert tr.pick_most_coloured([c(P1, 0, 0)], SLUGS) is None
+
+
+def test_one_sided_colour_is_not_called_contested():
+    ch, _ = _scoped([c(P1, 32, 0)])
+    assert (ch.slug, ch.default_reason, ch.contested) == (P1, "most_coloured", False)
 
 
 def test_fallback_to_p1_when_nothing_is_contested():
+    for summary in ([], [c(P2, 0, 0)]):
+        ch, _ = _scoped(summary, state_code="AL")
+        assert (ch.slug, ch.default_reason, ch.contested, ch.contested_counts) == (P1, "fallback_p1", False, None)
     for summary in ([], [s(P2, 2, 2)], [s(P2, 8, 0)]):
-        c, _ = _scoped(summary, state_code="AL")
-        assert (c.slug, c.default_reason, c.contested, c.contested_counts) == (P1, "fallback_p1", False, None)
+        ch, _ = _scoped(summary, state_code="AL", city_like="selma")
+        assert (ch.slug, ch.default_reason, ch.contested, ch.contested_counts) == (P1, "fallback_p1", False, None)
 
 
 def test_explicit_proposition_wins_and_skips_the_pick():

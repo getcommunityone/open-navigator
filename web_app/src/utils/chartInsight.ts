@@ -32,6 +32,8 @@ export interface InsightInput {
   officials?: { meetings: number; read?: number | null }
   /** The public's lean: counts of speakers or of meetings read. */
   lean?: { unit: 'speakers' | 'meetings'; against: number; for: number; other: number }
+  /** What the lean finding is about when it is narrower than `subject`: a chosen question's words (#2123). */
+  leanSubject?: string
   /** The most-cited concern in the opposing or heated turns; `of` is how many such turns were read. Never a guess. */
   concern?: { label: string; count: number; of: number; basis: 'opposing' | 'heated' | 'objections' }
   topPlaces?: string[]
@@ -124,7 +126,8 @@ function leanFinding(i: InsightInput): Insight | null {
   const n = side === 'against' ? l.against : l.for
   if (n / total < 0.5) return null
   const verb = side === 'against' ? 'opposed' : 'supported'
-  let title = `The public mostly ${verb} ${i.subject}: ${fmt(n)} of ${fmt(total)} ${noun}`
+  const about = i.leanSubject ?? i.subject
+  let title = `The public mostly ${verb} ${about}: ${fmt(n)} of ${fmt(total)} ${noun}`
   let support = `${fmt(n)} of ${fmt(total)} ${noun} ${side === 'against' ? 'were against' : 'were for'}.`
   const c = i.concern
   if (side === 'against' && c && c.count >= MIN_MEETINGS && c.of > 0 && c.count / c.of >= 0.3) {
