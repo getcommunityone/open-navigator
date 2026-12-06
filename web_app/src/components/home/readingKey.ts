@@ -73,17 +73,25 @@ export function sumReadings(parts: readonly AreaReading[]): AreaReading {
 
 /**
  * The fill of an area, or null when no meeting there has been read for positions (it then stays grey by meetings).
- * Teal or red ONLY where `publishable`, by the majority of for vs against meetings; a tie, or no for/against meeting, is
- * plum. Anything read but not publishable (below the floor, not validated, no summary) is plum: talked about it, no clear
+ * Teal or red ONLY where `publishable` AND at least POSITION_FLOOR meetings had a public position, by the side that holds
+ * more than half of those; otherwise plum. Anything read but not publishable (below the floor, not validated, no summary) is plum: talked about it, no clear
  * public position, and never a side.
  */
 export function readingFill(a: AreaReading | null | undefined): ReadingFill | null {
   if (!a || a.read <= 0) return null
   if (!a.publishable) return 'neutral'
-  if (a.for > a.against) return 'for'
-  if (a.against > a.for) return 'against'
+  // A side needs its own evidence (#2016, 2026-12-05): at least POSITION_FLOOR meetings where the public took a position,
+  // and more than half of those on that side. Alabama homelessness had 148 meetings read, 145 with no public position,
+  // 2 for and 1 against: that is "talked about it", not "mostly for".
+  const positioned = a.for + a.against + a.split
+  if (positioned < POSITION_FLOOR) return 'neutral'
+  if (a.for * 2 > positioned) return 'for'
+  if (a.against * 2 > positioned) return 'against'
   return 'neutral'
 }
+
+/** Meetings with a public position an area needs before it can show a side: the same 5 as the publish floor (design 3.7). */
+export const POSITION_FLOOR = 5
 
 /** The colour of a fill (the shared `BOX_COLORS`). */
 export const readingColor = (f: ReadingFill): string => BOX_COLORS[f]

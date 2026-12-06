@@ -10,11 +10,14 @@ const r = (o: Partial<AreaReading>): AreaReading => ({ read: 5, for: 0, against:
 
 describe('readingFill: the one colour rule (#2016)', () => {
   it('colours teal or red only where publishable, by the majority of for vs against', () => {
-    expect(readingFill(r({ for: 3, against: 1 }))).toBe('for')
-    expect(readingFill(r({ for: 1, against: 3 }))).toBe('against')
+    expect(readingFill(r({ for: 4, against: 1 }))).toBe('for')
+    expect(readingFill(r({ for: 1, against: 4 }))).toBe('against')
   })
   it('is plum for a tie, a split, silence, or nothing for or against', () => {
     expect(readingFill(r({ for: 2, against: 2 }))).toBe('neutral')
+    // Alabama homelessness, 2026-12-05: 2 for, 1 against, 145 silent is talked about, not mostly for
+    expect(readingFill(r({ for: 2, against: 1, silent: 145 }))).toBe('neutral')
+    expect(readingFill(r({ for: 3, against: 1, split: 2 }))).toBe('neutral')
     expect(readingFill(r({ split: 4 }))).toBe('neutral')
     expect(readingFill(r({ silent: 5 }))).toBe('neutral')
   })
