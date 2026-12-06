@@ -24,9 +24,9 @@ export default function QuestionMenu({ propositions, value, onChange }: Props) {
       <select
         id={`${id}-question`}
         data-testid="question-select"
-        // #2133: never wider than its column (a state page's right column is narrow); a long label ends in an ellipsis and the
-        // whole label is the tooltip.
-        className="folio-select min-w-0 w-full max-w-[18rem] overflow-hidden text-ellipsis whitespace-nowrap"
+        // #2133 (owner: "drop down cut off some questions"): as wide as its label, up to the column; only a column too narrow for
+        // the label cuts it, with an ellipsis and the whole label as the tooltip.
+        className="folio-select min-w-0 max-w-full overflow-hidden text-ellipsis whitespace-nowrap"
         title={sentenceCase((propositions.find((p) => p.slug === value) ?? propositions[0]!).label)}
         value={value ?? propositions[0]!.slug}
         onChange={(e) => onChange(e.target.value)}
