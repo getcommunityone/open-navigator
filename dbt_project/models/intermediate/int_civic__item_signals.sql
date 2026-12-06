@@ -129,7 +129,15 @@ public_comment as (
 decision_fiscal_items as (
     select
         d.event_decision_id,
-        abs(f.amount)::numeric as abs_amount
+        -- #2091: an amount exactly 100x a "$x.cc" figure in the decision's own
+        -- headline/statement lost its decimal point upstream; serve the stated
+        -- figure. Repairs rows already appended to event_financial_item (which
+        -- never full-refreshes) on the next rebuild of this table.
+        case
+            when {{ civic_cents_inflated_amount('f.amount', "coalesce(d.headline, '') || ' ' || coalesce(d.decision_statement, '')") }}
+                then abs(f.amount)::numeric / 100
+            else abs(f.amount)::numeric
+        end as abs_amount
     from decisions d
     cross join lateral (
         select jsonb_array_elements_text(
