@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "communityone-scrapers"
 version = "0.1.0"
 description = "Web scrapers / crawlers that FETCH raw source data into data/cache for the communityone-ingestion pipelines to LAND into bronze. Kept separate from ingestion because crawling (httpx / BeautifulSoup / Playwright) does not fit the DataSourcePipeline cache->bronze contract and pulls heavier, optional dependencies."
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "core-lib",
     "httpx>=0.27",
