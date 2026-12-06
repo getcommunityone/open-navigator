@@ -5,7 +5,7 @@ title: "fix(stories): one colour rule for every question, states split by their 
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 1118028f6e75d0e321321eba2840c49f8ed23a3c
+head_sha: ff6f8b42d886c61cfafc64b0302aafe1a58a68a9
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2149 on `fix/2134-map-colour-rule`. Heuristic ru
 
 ## Scope of Change
 
+- `pull_requests/pr-2149-review.md`
 - `web_app/src/components/home/StoryStatesMap.tsx`
 - `web_app/src/components/home/readingKey.test.ts`
 - `web_app/src/components/home/readingKey.ts`
@@ -34,7 +35,7 @@ Automated review (#648) for PR #2149 on `fix/2134-map-colour-rule`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `1118028f6e75`.
+See the PR checks on `ff6f8b42d886`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
