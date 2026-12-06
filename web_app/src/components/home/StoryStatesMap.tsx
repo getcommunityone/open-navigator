@@ -1,10 +1,11 @@
 import { sumStances } from '../../utils/boxSplit'
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
 import { DRILL_FROM_NATIONAL } from '../stance/drillState'
-import { drillThen } from '../../utils/heroZoom'
+import { drillThen, isDrilling } from '../../utils/heroZoom'
+import { preloadStoryRoutes } from '../../utils/storyRoutePreload'
 import { useFlightProgressiveCount } from '../stance/useProgressiveCount'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -117,6 +118,8 @@ export interface StateQuote {
 }
 
 interface Props {
+  /** Called as a state drill starts (#2125), so the host can warm the story's data while the map zooms. */
+  onDrillStart?: (stateCode: string) => void
   /** Real meetings per state (meeting-mentions `counts.by_state`); null while loading. */
   byState: StateMarker[] | null | undefined
   /** Each state's real passages, by state code (speakers' own words first, then meeting passages). Its boxes cycle through
@@ -375,7 +378,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -713,16 +716,29 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const onBox = (i: number) => {
     const b = boxes[i]
     if (!b?.code) return
-    setHover(firstBox.get(b.code) ?? i)
-    if (isCurrentPage(href(b.code), location.pathname, location.search)) return
-    // The drill (#1552): the map zooms straight into the state, then its story opens.
+    if (isCurrentPage(href(b.code), location.pathname, location.search)) {
+      setHover(firstBox.get(b.code) ?? i)
+      return
+    }
+    // The drill (#1552): the map zooms straight into the state, then its story opens. #2125: the zoom starts first, with no
+    // hover re-render of the map's thousands of boxes ahead of it (that was a long task before the first frame), and the
+    // story's chunk downloads while it runs, so the switch lands on the page and not on the route's loading fallback.
     const code = b.code
+    const loaded = preloadStoryRoutes()
+    onDrillStart?.(code)
     drillThen(mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]'), { selector: `rect[data-state="${code}"]` }, () =>
-      navigate(href(code), { state: DRILL_FROM_NATIONAL }),
+      // The chunk is normally in by now. A transition keeps the zoomed map on screen until the route is ready, so the switch
+      // never shows the route's "Loading Data story…" fallback (a slow network waits at most 1.5 s, then navigates anyway).
+      // The promise holds the map at its zoomed frame until the route has swapped (drillThen restores it after).
+      Promise.race([loaded, new Promise((r) => window.setTimeout(r, 1500))]).then(() => {
+        startTransition(() => navigate(href(code), { state: DRILL_FROM_NATIONAL }))
+        return new Promise((r) => window.setTimeout(r, 600))
+      }),
     )
   }
   boxActs.current = {
     enter: (i) => {
+      if (isDrilling()) return
       keepCard()
       keyNav.pointed()
       setHover(i)
@@ -769,6 +785,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       onMouseLeave={hideSoon}
       onMouseEnter={() => {
         keepCard()
+        void preloadStoryRoutes()
         if (!grid.zoomed) prefetchCounties()
       }}
       {...keyNav.stageProps}

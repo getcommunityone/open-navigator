@@ -162,19 +162,29 @@ export function prefersLessMotion(): boolean {
 /** A drill is running: a second click, tap or Enter during its zoom is ignored, so the switch happens once. */
 let drilling = false
 
+/** Whether a drill zoom is running (hover re-renders are skipped meanwhile, #2125). */
+export function isDrilling(): boolean {
+  return drilling
+}
+
 /**
  * Zoom `svg` (if any, and motion is welcome) to the frame of the boxes matching `selector`, or to `to`, then run `go` once. A
  * map that is still on the page a moment after the switch gets its own frame back.
  */
-export function drillThen(svg: SVGSVGElement | null | undefined, target: { selector: string } | { to: ViewBox }, go: () => void): void {
+export function drillThen(svg: SVGSVGElement | null | undefined, target: { selector: string } | { to: ViewBox }, go: () => void | Promise<unknown>): void {
   if (drilling) return
   const to = svg && !prefersLessMotion() ? ('to' in target ? target.to : groupFrame(svg, target.selector)) : null
-  if (!svg || !to) return go()
+  if (!svg || !to) {
+    void go()
+    return
+  }
   drilling = true
   void zoomTo(svg, to).then(({ restore }) => {
     drilling = false
-    go()
-    // Two frames: React has committed the switch, so a replaced map is gone and a kept one shows its frame again.
-    window.requestAnimationFrame(() => window.requestAnimationFrame(restore))
+    // `go` may return a promise (a switch that waits for its page, #2125); the map holds its zoomed frame until it settles.
+    void Promise.resolve(go()).finally(() =>
+      // Two frames: React has committed the switch, so a replaced map is gone and a kept one shows its frame again.
+      window.requestAnimationFrame(() => window.requestAnimationFrame(restore)),
+    )
   })
 }
