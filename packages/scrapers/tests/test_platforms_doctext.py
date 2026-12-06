@@ -12,10 +12,16 @@ REPO = Path(__file__).resolve().parents[3]
 
 
 class _Resp:
-    def __init__(self, status: int, body: bytes = b"", ctype: str = "application/pdf") -> None:
+    def __init__(
+        self,
+        status: int,
+        body: bytes = b"",
+        ctype: str = "application/pdf",
+        headers: dict[str, str] | None = None,
+    ) -> None:
         self.status_code = status
         self.content = body
-        self.headers = {"content-type": ctype}
+        self.headers = {"content-type": ctype, **(headers or {})}
 
     def raise_for_status(self) -> None:
         if self.status_code >= 400:
@@ -106,3 +112,100 @@ def test_cli_rejects_unknown_platform() -> None:
 
 def test_civicclerk_is_an_accepted_platform() -> None:
     assert "civicclerk" in doctext.PLATFORMS
+
+
+@pytest.mark.parametrize(
+    ("src", "expected"),
+    [
+        (
+            "https://granicus_production_attachments.s3.amazonaws.com/manassascity/abc.pdf",
+            "https://s3.amazonaws.com/granicus_production_attachments/manassascity/abc.pdf",
+        ),
+        (
+            "https://granicus_production_attachments.s3.amazonaws.com/pwcgov/doc.html?v=1#top",
+            "https://s3.amazonaws.com/granicus_production_attachments/pwcgov/doc.html?v=1#top",
+        ),
+        (
+            "https://my_bucket.s3.us-east-1.amazonaws.com/a/b.pdf",
+            "https://s3.us-east-1.amazonaws.com/my_bucket/a/b.pdf",
+        ),
+        (
+            "https://my_bucket.s3-us-west-2.amazonaws.com/a/b.pdf",
+            "https://s3-us-west-2.amazonaws.com/my_bucket/a/b.pdf",
+        ),
+        # Untouched cases: no underscore, already path-style, accelerate, non-S3, spoofed suffix.
+        (
+            "https://normal-bucket.s3.amazonaws.com/a/b.pdf",
+            "https://normal-bucket.s3.amazonaws.com/a/b.pdf",
+        ),
+        (
+            "https://s3.amazonaws.com/granicus_production_attachments/a/b.pdf",
+            "https://s3.amazonaws.com/granicus_production_attachments/a/b.pdf",
+        ),
+        (
+            "https://my_bucket.s3-accelerate.amazonaws.com/a/b.pdf",
+            "https://my_bucket.s3-accelerate.amazonaws.com/a/b.pdf",
+        ),
+        (
+            "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230",
+            "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230",
+        ),
+        (
+            "https://has_underscore.example.com/file.pdf",
+            "https://has_underscore.example.com/file.pdf",
+        ),
+        (
+            "https://granicus_bucket.s3.amazonaws.com.evil.example/file.pdf",
+            "https://granicus_bucket.s3.amazonaws.com.evil.example/file.pdf",
+        ),
+    ],
+)
+def test_rewrite_s3_underscore_url(src: str, expected: str) -> None:
+    assert doctext.rewrite_s3_underscore_url(src) == expected
+
+
+def test_polite_fetcher_rewrites_granicus_s3_redirect_and_preserves_doc_key() -> None:
+    origin = "https://manassascity.granicus.com/AgendaViewer.php?view_id=1&clip_id=2230"
+    bad_s3 = "https://granicus_production_attachments.s3.amazonaws.com/manassascity/8b5b.html"
+    good_s3 = "https://s3.amazonaws.com/granicus_production_attachments/manassascity/8b5b.html"
+    html = ("<html><body><p>" + "Council agenda item. " * 25 + "</p></body></html>").encode()
+    client = _FakeClient({
+        origin: _Resp(302, headers={"location": bad_s3}),
+        good_s3: _Resp(200, html, "text/html"),
+    })
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    doc = doctext.PortalDoc(
+        "granicus", "manassas_5148952", "5148952", "VA", origin, doctext.url_sha256(origin),
+        "agenda", __import__("datetime").date(2026, 12, 1),
+    )
+    res = doctext.process(doc, f)
+    assert res is not None
+    text, pages, method = res
+    assert method == "html_text" and pages is None and "Council agenda item." in text
+    assert client.calls == [origin, good_s3]
+    # Stored key still uses the original Granicus URL.
+    assert doc.url == origin
+    assert doc.url_sha256 == doctext.url_sha256(origin)
+
+
+def test_polite_fetcher_follows_relative_redirect_and_caps_loops() -> None:
+    start = "https://portal.example/agenda?id=1"
+    hop = "https://portal.example/files/agenda.html"
+    html = ("<html><body><p>" + "Minutes approved. " * 25 + "</p></body></html>").encode()
+    client = _FakeClient({
+        start: _Resp(302, headers={"location": "/files/agenda.html"}),
+        hop: _Resp(200, html, "text/html"),
+    })
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    resp = f.get(start)
+    assert resp is not None and resp.status_code == 200
+    assert client.calls == [start, hop]
+
+    loop_url = "https://loop.example/a"
+    loop_client = _FakeClient({loop_url: _Resp(302, headers={"location": loop_url})})
+    loop_f = doctext.PoliteFetcher(loop_client, min_interval=0, sleep=lambda s: None)
+    doc = doctext.PortalDoc(
+        "granicus", "j_1", "1", "VA", loop_url, "a" * 64, "agenda",
+        __import__("datetime").date(2026, 12, 1),
+    )
+    assert doctext.process(doc, loop_f) == ("", None, "error")
