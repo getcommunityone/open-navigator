@@ -27,6 +27,10 @@ from llm.policy_questions import cluster as cl
 from llm.policy_questions import db, sources
 
 
+class IncompatibleEmbeddingError(RuntimeError):
+    """A decision embedding has a different dimension than the stored question centroids."""
+
+
 def _unassigned_detail(
     decision: Dict[str, Any],
     *,
@@ -88,7 +92,10 @@ def run(
         decisions = {r["source_id"]: r for r in sources.load_decisions(conn)}
 
         with conn.cursor() as cur:
-            cur.execute("select question_id, coarse_theme, centroid from bronze.bronze_question_centroid")
+            cur.execute(
+                "select question_id, coarse_theme, centroid from bronze.bronze_question_centroid "
+                "where centroid is not null"
+            )
             centroids = cur.fetchall()
             cur.execute(
                 "select source_id from bronze.bronze_question_instance where source_type=%s",
@@ -132,7 +139,15 @@ def run(
                         }
                     )
                 continue
-            idx, score = cl.nearest_centroid(np.asarray(vec, dtype=np.float32), mat)
+            vec_arr = np.asarray(vec, dtype=np.float32)
+            if vec_arr.ndim != 1 or vec_arr.shape[0] != mat.shape[1]:
+                raise IncompatibleEmbeddingError(
+                    f"Embedding dimension mismatch for decision {source_id}: embedding has "
+                    f"dimension {vec_arr.shape[0] if vec_arr.ndim == 1 else vec_arr.shape}, "
+                    f"but stored question centroids for theme '{theme}' have dimension {mat.shape[1]}. "
+                    "Re-embed with --full-refresh using the same encoder and re-cluster if switching models."
+                )
+            idx, score = cl.nearest_centroid(vec_arr, mat)
             if idx < 0 or score < threshold:
                 skipped += 1
                 if items is not None:

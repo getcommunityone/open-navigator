@@ -704,7 +704,7 @@ async def deployment_step_result(
             tier=str(i["tier"]) if i.get("tier") else None,
             outcome=str(i.get("outcome") or ""),
             reason=str(i.get("reason") or "unknown"),
-            detail=str(i["detail"]) if i.get("detail") else None,
+            detail=redact_secrets(str(i["detail"])) if i.get("detail") else None,
         )
         for i in matched[offset : offset + limit]
     ]

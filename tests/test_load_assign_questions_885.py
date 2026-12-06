@@ -444,3 +444,36 @@ def test_api_step_defs_stay_in_sync_with_orchestrator_and_serve_unassigned_drill
         _get("/api/deployments/load_2/result", step="assign-questions", reason="below_threshold", q="loudoun")
     ).json()
     assert filtered["total"] == 1 and filtered["rows"][0]["file"] == "dec-far"
+
+
+def test_assign_instances_raises_incompatible_embedding_on_dimension_mismatch(monkeypatch, tmp_path):
+    centroids = [("q-dc", "technology", [1.0, 0.0, 0.0])]  # 3-dim
+    mapped: list[tuple] = []
+    embs = [("dec-bad", "technology", [1.0, 0.0])]  # 2-dim mismatch
+    decisions = [
+        {
+            "source_id": "dec-bad",
+            "state_code": "AL",
+            "jurisdiction_name": "Auburn",
+            "city": "Auburn",
+            "headline": "Dimension mismatch test",
+            "outcome": "Approved",
+            "extracted_at": "2026-11-24T00:00:00Z",
+        }
+    ]
+    conn = _FakeConn([centroids, mapped, embs])
+    monkeypatch.setattr(assign_mod.db, "connect", lambda _url=None: conn)
+    monkeypatch.setattr(assign_mod.db, "ensure_tables", lambda _c: None)
+    monkeypatch.setattr(assign_mod.sources, "load_decisions", lambda _c: decisions)
+    monkeypatch.setenv("OPEN_NAVIGATOR_DATABASE_URL", "postgresql://local/db")
+
+    out = tmp_path / "dim_err.result.json"
+    rc = assign_mod.main(["--local-warehouse", "--result-json", str(out)])
+    assert rc == 1
+    assert conn.closed is True
+    data = json.loads(out.read_text())
+    assert data["counts"] == {"errors": 1}
+    assert data["items"][0]["outcome"] == "error"
+    assert data["items"][0]["reason"] == "incompatible_embedding"
+    assert "dimension 2" in data["items"][0]["detail"] and "dimension 3" in data["items"][0]["detail"]
+

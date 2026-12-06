@@ -5,7 +5,7 @@ export function hasProblems(counts?: Record<string, number> | null): boolean {
 }
 
 /**
- * dbt model counts added up over every dbt step of a run (#843: a Load run has two). `null` when no step
+ * dbt model counts added up over every dbt step of a run (#843, #885: a Load run has three). `null` when no step
  * recorded any, so the header never shows a zero it did not measure.
  */
 export function sumDbtCounts(
