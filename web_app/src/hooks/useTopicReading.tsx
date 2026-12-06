@@ -116,6 +116,12 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     <div className="inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
       <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
       <CompareMenu choice={choice} onChange={applyCompare} />
+      {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}
+      {stanceQ.data?.default_reason === 'fallback_p1' && stanceQ.data.contested === false ? (
+        <span className="text-xs text-stone-600" data-testid="nothing-contested">
+          Nothing contested here yet
+        </span>
+      ) : null}
     </div>
   ) : null
   // What the map is filtered to, and why: kept inside "How to read this map", not above it.

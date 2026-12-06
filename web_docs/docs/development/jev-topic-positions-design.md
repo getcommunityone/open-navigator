@@ -826,6 +826,26 @@ jurisdiction count, the same rule as the place and area summaries, so the captio
 agree. `lean_meetings` is meetings with a stance (enough evidence); the area summary's `meetings_read` also counts
 unclear and thin readings. Data centers keep their own marts.
 
+## The default question is the most contested one (#2101, 2026-12-06)
+
+With no `?proposition=`, the v4 topic endpoints (meetings, state map, county map, divergence, caption facts) open on the
+most contested proposition **for the scope of the request**, not on p1. Homelessness p1 ("keep existing shelters") is
+supported nearly everywhere, so a p1 map is green everywhere and hides the fight.
+
+- **Scope:** the nation (`area_level = 'nation'`) with no `state`; a state (`area_level = 'state'`, `area_id` = the state
+  code) with `state`; a town (`proposition_place_summary`) with `state` and `city`; a county (`area_level = 'county'`).
+  Both come from the `public` views `proposition_area_summary` and `proposition_place_summary`.
+- **Score**, on the `public_presence` axis: for = `for_only + both_heard`, against = `against_only + both_heard`; only
+  propositions with for + against >= 5 positioned meetings; contested = `least(for, against) / (for + against)`. The max
+  wins; ties go to more positioned meetings, then registry order (lowest pN).
+- **Fallback:** no candidate, or the best has no for or no against side, gives p1 with `contested: false`. The map then
+  says "Nothing contested here yet" beside the Question menu.
+- **Response:** `proposition`, `default_reason` (`most_contested` | `fallback_p1` | `explicit`), `contested` and
+  `contested_counts` (`{for, against}` or null). An explicit `?proposition=` always wins (`explicit`; no pick is made).
+- **One pick per request** (`api/topic_readings.py`, `resolve_proposition`), cached for five minutes per scope, so every
+  endpoint agrees for the same scope. The legend and caption already name the chosen question (`propositionLabel` in
+  `useTopicReading.tsx`), so no bare "Spoke for" appears.
+
 ## Third review (of v3)
 
 | Point | Rating | v4 |

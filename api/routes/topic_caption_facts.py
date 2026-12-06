@@ -241,6 +241,9 @@ class TopicCaptionFacts(BaseModel):
     )
     side: TopicSide = Field(TopicSide.public, description="#2016: whose position the public_* counts are (v4 only).")
     proposition: str | None = Field(None, description="#2016: the one proposition the v4 counts are read on (full slug).")
+    default_reason: str | None = Field(None, description="#2101: 'most_contested' | 'fallback_p1' | 'explicit'; null for v1.")
+    contested: bool = Field(False, description="#2101: true when the default is a contested proposition in this scope.")
+    contested_counts: dict[str, int] | None = Field(None, description="#2101: the pick's public meetings {for, against}.")
     wider: list[CaptionWiderLean] | None = Field(
         None,
         description=(
@@ -683,7 +686,7 @@ async def topic_caption_facts(
     ),
     proposition: str | None = Query(
         None,
-        description="#2016: the one proposition to read (full slug). Default: the topic's p1; 422 if it is not one of the "
+        description="#2016: the one proposition to read (full slug). Default: the most contested proposition for the scope (#2101), else p1; 422 if it is not one of the "
         "topic's propositions. Ignored for v1 topics.",
     ),
 ) -> TopicCaptionFacts:
@@ -709,7 +712,9 @@ async def topic_caption_facts(
                 is_dc = topic_id == DATA_CENTERS_TOPIC_ID
                 tid = str(topic_id)
                 # #2077: data centers read the v4 proposition readings too (the maps' source); only a topic with none keeps v1.
-                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                choice = await readings.resolve_proposition(
+                    conn, topic_id, proposition, state_code=state_code, city_like=city_like
+                )
                 dc_v4 = is_dc and choice is not None
                 span.set_attribute("caption.reading", "v4" if choice else "v1")
                 v1_rows: list[Any] | None = None
@@ -917,5 +922,6 @@ async def topic_caption_facts(
         reading="v4" if choice else "v1",
         side=side,
         proposition=choice.slug if choice else None,
+        **(choice.response_fields() if choice else {}),
         **lean,
     )

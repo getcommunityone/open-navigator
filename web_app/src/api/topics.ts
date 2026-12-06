@@ -340,6 +340,10 @@ export interface TopicStanceMap {
   /** v4: the ONE proposition read (full slug) and the topic's propositions, p1 first. */
   proposition?: string | null
   propositions?: TopicProposition[]
+  /** #2101: how the proposition was chosen; `fallback_p1` means no question is contested in this scope yet. */
+  default_reason?: 'most_contested' | 'fallback_p1' | 'explicit' | null
+  contested?: boolean
+  contested_counts?: { for: number; against: number } | null
   /** False until the AI reading (`topic_meeting_lean`, #1126) has this topic: the map shows meetings only. */
   available: boolean
   by_state: TopicStanceStateCount[]

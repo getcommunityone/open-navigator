@@ -22,6 +22,13 @@ P1 = "homelessness-and-shelters.p1-continue-existing"
 P2 = "homelessness-and-shelters.p2-add-new-capacity"
 
 
+@pytest.fixture(autouse=True)
+def _fresh_contest_cache():
+    tr._contest_cache.clear()
+    yield
+    tr._contest_cache.clear()
+
+
 def r(label: str, enough: bool = True) -> tuple[str, bool]:
     return (label, enough)
 
@@ -316,8 +323,9 @@ def test_state_map_v4_reads_the_side_and_gates(monkeypatch):
     assert al["public_against_meetings"] == 2 and al["publishable"] is False and al["publish_reason"] == "not_validated"
     count_sql, count_params = next(c for c in conn.calls if "AS read_meetings" in c[0])
     assert "r.axis IN ('officials')" in count_sql
-    gate = next(c for c in conn.calls if "proposition_area_summary" in c[0])
-    assert gate[1][3] == ["officials"] and gate[1][4] == P1  # default: the topic's p1
+    gate = next(c for c in conn.calls if "proposition_area_summary" in c[0] and "a.axis" in c[0])
+    assert gate[1][3] == ["officials"] and gate[1][4] == P1  # nothing contested in the fake summary: p1
+    assert body["default_reason"] == "fallback_p1" and body["contested"] is False
     assert count_params[2] == P1
     assert body["proposition"] == P1 and [p["slug"] for p in body["propositions"]] == [P1, P2]
 
@@ -339,3 +347,84 @@ def test_bad_side_is_rejected(monkeypatch):
 def test_default_side_is_public(monkeypatch):
     resp, _ = _get(monkeypatch, {})
     assert resp.json()["side"] == "public"
+
+
+# --- the contested default (#2101) --------------------------------------------------------------------------------
+# Counts are test stand-ins shaped like proposition_area_summary rows, not warehouse figures.
+
+SLUGS = [P1, P2, "homelessness-and-shelters.p3-x"]
+P3 = SLUGS[2]
+
+
+def s(slug: str, f: int, a: int, both: int = 0) -> dict[str, Any]:
+    return {"proposition_slug": slug, "for_only_meetings": f, "against_only_meetings": a, "both_heard_meetings": both}
+
+
+def test_pick_is_the_most_contested_and_both_heard_counts_for_each_side():
+    assert tr.pick_most_contested([s(P1, 30, 2), s(P2, 20, 10), s(P3, 5, 5)], SLUGS) == (P3, 5, 5)
+    assert tr.pick_most_contested([s(P1, 8, 0, 4), s(P2, 20, 0)], SLUGS) == (P1, 12, 4)
+
+
+def test_pick_ties_go_to_more_positioned_meetings_then_registry_order():
+    assert tr.pick_most_contested([s(P1, 5, 5), s(P2, 9, 9)], SLUGS) == (P2, 9, 9)
+    assert tr.pick_most_contested([s(P2, 6, 6), s(P1, 6, 6)], SLUGS) == (P1, 6, 6)
+
+
+def test_pick_needs_five_positioned_meetings():
+    assert tr.pick_most_contested([s(P2, 2, 2)], SLUGS) is None
+    assert tr.pick_most_contested([s(P2, 3, 2)], SLUGS) == (P2, 3, 2)
+
+
+def test_pick_with_one_empty_side_is_not_a_contest():
+    assert tr.pick_most_contested([s(P1, 8, 0)], SLUGS) is None
+    assert tr.pick_most_contested([], SLUGS) is None
+
+
+class _ScopeConn:
+    def __init__(self, slugs, summary):
+        self.slugs, self.summary, self.calls = slugs, summary, []
+
+    async def fetch(self, sql, *params):
+        if "proposition_meeting_reading" in sql:
+            return [{"proposition_slug": x} for x in self.slugs]
+        self.calls.append((sql, params))
+        return self.summary
+
+
+def _scoped(summary, requested=None, **scope):
+    tr._contest_cache.clear()
+    conn = _ScopeConn(SLUGS, summary)
+    return asyncio.run(tr.resolve_proposition(conn, 100018, requested, **scope)), conn
+
+
+def test_default_follows_the_scope_and_reads_the_right_mart():
+    c, conn = _scoped([s(P1, 30, 2), s(P3, 15, 15)])
+    assert (c.slug, c.default_reason, c.contested, c.contested_counts) == (P3, "most_contested", True, (15, 15))
+    assert c.response_fields()["contested_counts"] == {"for": 15, "against": 15}
+    assert conn.calls[0][1] == (100018, "nation", "US")
+    _, conn = _scoped([s(P2, 9, 9)], state_code="CA")
+    assert conn.calls[0][1] == (100018, "state", "CA")
+    _, conn = _scoped([s(P2, 9, 9)], county_geoid="06037")
+    assert conn.calls[0][1] == (100018, "county", "06037")
+    _, conn = _scoped([s(P2, 9, 9)], state_code="CA", city_like="fresno")
+    assert "proposition_place_summary" in conn.calls[0][0] and conn.calls[0][1] == (100018, "CA", "fresno")
+
+
+def test_fallback_to_p1_when_nothing_is_contested():
+    for summary in ([], [s(P2, 2, 2)], [s(P2, 8, 0)]):
+        c, _ = _scoped(summary, state_code="AL")
+        assert (c.slug, c.default_reason, c.contested, c.contested_counts) == (P1, "fallback_p1", False, None)
+
+
+def test_explicit_proposition_wins_and_skips_the_pick():
+    c, conn = _scoped([s(P3, 15, 15)], requested=P2)
+    assert (c.slug, c.default_reason) == (P2, "explicit")
+    assert conn.calls == []
+
+
+def test_pick_is_cached_per_scope():
+    tr._contest_cache.clear()
+    conn = _ScopeConn(SLUGS, [s(P3, 15, 15)])
+    for _ in range(2):
+        asyncio.run(tr.resolve_proposition(conn, 100018, None, state_code="CA"))
+    assert len(conn.calls) == 1

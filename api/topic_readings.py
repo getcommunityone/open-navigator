@@ -6,8 +6,8 @@ One place for three rules, so the meeting list, the state map and the county map
    keeps the v1 ``topic_meeting_lean`` path (``resolve_proposition``).
 2. **One proposition at a time.** A topic's propositions point in opposite directions (``bike-lanes.p1-add-lane`` vs
    ``p2-remove-lane``: "for" the second is against bike lanes), so nothing is ever aggregated across them. Every
-   stance, count and gate is scoped to one ``proposition_slug``: the requested one, else the topic's lowest ``pN``
-   (``resolve_proposition``). A slug that is not one of the topic's propositions is a 422.
+   stance, count and gate is scoped to one ``proposition_slug``: the requested one, else the most contested for the
+   request's scope, else the topic's lowest ``pN`` (``resolve_proposition``, #2101). A slug that is not one of the topic's propositions is a 422.
 3. **Label -> stance** (``axis_stance`` / ``combine_stances`` / ``side_stance``, and the SQL fragment
    ``v4_stance_ctes`` that builds the same thing in the database). Per meeting and axis, over the episodes of the
    proposition read with ``enough_evidence`` (a reading without enough evidence is ignored, as the publish floor does):
@@ -34,11 +34,13 @@ from __future__ import annotations
 
 import functools
 import re
+import time
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Iterable, Optional
 
 import asyncpg
+from core_lib.text import place_name_sql
 from fastapi import HTTPException
 from loguru import logger
 from opentelemetry import trace
@@ -261,18 +263,121 @@ def _registry_labels() -> dict[int, dict[str, str]]:
     return out
 
 
+#: A proposition needs this many positioned meetings (for + against) in the scope before it can be the contested pick (#2101).
+CONTESTED_FLOOR = 5
+
+DEFAULT_REASONS = ("most_contested", "fallback_p1", "explicit")
+
+
 @dataclass(frozen=True)
 class PropositionChoice:
-    """The proposition a map request reads, and the topic's propositions (slug, label), lowest pN first."""
+    """The proposition a map request reads, and the topic's propositions (slug, label), lowest pN first.
+    ``default_reason`` says how it was chosen (#2101); ``contested`` / ``contested_counts`` describe the pick."""
 
     slug: str
     propositions: tuple[tuple[str, str], ...]
+    default_reason: str = "explicit"
+    contested: bool = False
+    contested_counts: Optional[tuple[int, int]] = None  # (for, against) meetings, public axis
+
+    def response_fields(self) -> dict[str, Any]:
+        """The #2101 response fields (``default_reason``, ``contested``, ``contested_counts``) for a map payload."""
+        return {"default_reason": self.default_reason, "contested": self.contested, "contested_counts": self.counts_dict()}
+
+    def counts_dict(self) -> Optional[dict[str, int]]:
+        return None if self.contested_counts is None else {"for": self.contested_counts[0], "against": self.contested_counts[1]}
 
 
-async def resolve_proposition(conn: Any, topic_id: int, requested: Optional[str]) -> Optional[PropositionChoice]:
+def pick_most_contested(rows: Iterable[Any], order: list[str]) -> Optional[tuple[str, int, int]]:
+    """(slug, for, against) of the most contested proposition among summary ``rows`` (public_presence axis, one row per
+    slug), or None. for = for_only + both_heard, against = against_only + both_heard; at least ``CONTESTED_FLOOR``
+    positioned meetings (for + against); contested = min(for, against) / (for + against). The max wins; ties go to more
+    positioned meetings, then registry order (``order``, lowest pN first). A best pick with no for or no against side
+    is not a contest: None, so the caller falls back to p1."""
+    best: Optional[tuple[tuple[float, int, int], str, int, int]] = None
+    for r in rows:
+        slug = r.get("proposition_slug")
+        if slug not in order or r.get("for_only_meetings") is None:
+            continue
+        both = int(r.get("both_heard_meetings") or 0)
+        f = int(r.get("for_only_meetings") or 0) + both
+        a = int(r.get("against_only_meetings") or 0) + both
+        if f + a < CONTESTED_FLOOR:
+            continue
+        key = (min(f, a) / (f + a), f + a, -order.index(slug))
+        if best is None or key > best[0]:
+            best = (key, slug, f, a)
+    if best is None or best[2] == 0 or best[3] == 0:
+        return None
+    return best[1], best[2], best[3]
+
+
+_SCOPE_COLS = (
+    "proposition_slug, sum(for_only_meetings)::int AS for_only_meetings, "
+    "sum(against_only_meetings)::int AS against_only_meetings, sum(both_heard_meetings)::int AS both_heard_meetings"
+)
+_AREA_SCOPE_SQL = (
+    f"SELECT {_SCOPE_COLS} FROM proposition_area_summary WHERE topic_id = $1 AND axis = 'public_presence' "
+    "AND area_level = $2 AND area_id = $3 GROUP BY proposition_slug"
+)
+_PLACE_SCOPE_SQL = (
+    f"SELECT {_SCOPE_COLS} FROM proposition_place_summary WHERE topic_id = $1 AND axis = 'public_presence' "
+    "AND state_code = $2 AND " + place_name_sql("jurisdiction_name", "$3") + " GROUP BY proposition_slug"
+)
+
+_CONTEST_TTL_SECONDS = 300.0
+_contest_cache: dict[tuple[Any, ...], tuple[float, Optional[tuple[str, int, int]]]] = {}
+
+
+def _scope_key(topic_id: int, state_code: Optional[str], city_like: Optional[str], county_geoid: Optional[str]) -> tuple[Any, ...]:
+    return (topic_id, state_code, city_like, county_geoid)
+
+
+async def _scope_pick(
+    conn: Any, topic_id: int, order: list[str], state_code: Optional[str], city_like: Optional[str], county_geoid: Optional[str]
+) -> Optional[tuple[str, int, int]]:
+    """The scope's contested pick, read once and cached for a few minutes (the marts change on a dbt run, not per request)."""
+    key = _scope_key(topic_id, state_code, city_like, county_geoid)
+    hit = _contest_cache.get(key)
+    if hit and time.monotonic() - hit[0] < _CONTEST_TTL_SECONDS:
+        return hit[1]
+    if city_like and state_code:
+        sql, args = _PLACE_SCOPE_SQL, (topic_id, state_code, city_like)
+    elif county_geoid:
+        sql, args = _AREA_SCOPE_SQL, (topic_id, "county", county_geoid)
+    elif state_code:
+        sql, args = _AREA_SCOPE_SQL, (topic_id, "state", state_code)
+    else:
+        sql, args = _AREA_SCOPE_SQL, (topic_id, "nation", "US")
+    with tracer.start_as_current_span("topic-readings.contested-pick") as span:
+        try:
+            rows = [dict(r) for r in await conn.fetch(sql, *args)]
+        except asyncpg.exceptions.PostgresError as e:
+            logger.warning("topic readings: summary unavailable for the contested pick ({}); p1", e)
+            return None  # not cached: a missing mart may be back next request
+        pick = pick_most_contested(rows, order)
+        span.set_attribute("topics.contested", pick is not None)
+        if pick:
+            span.set_attribute("topics.contested_pick", pick[0])
+    _contest_cache[key] = (time.monotonic(), pick)
+    return pick
+
+
+async def resolve_proposition(
+    conn: Any,
+    topic_id: int,
+    requested: Optional[str],
+    *,
+    state_code: Optional[str] = None,
+    city_like: Optional[str] = None,
+    county_geoid: Optional[str] = None,
+) -> Optional[PropositionChoice]:
     """Route and scope one request. None = the topic has no v4 reading rows: the v1 ``topic_meeting_lean`` path (a
     ``requested`` slug is still checked against the proposition registry, so a typo is a 422, not silently ignored).
-    Otherwise the requested slug (422 unless it is one of the topic's propositions), else the topic's lowest pN."""
+    Otherwise the requested slug (422 unless it is one of the topic's propositions; ``default_reason`` "explicit"), else
+    the most contested proposition for the request's scope (#2101: ``city_like`` + ``state_code`` a town, ``county_geoid``
+    a county, ``state_code`` a state, none the nation), else the topic's lowest pN with ``contested`` false. This is the
+    ONE place the default is picked, called once per request, so every map endpoint agrees for the same scope."""
     with tracer.start_as_current_span("topic-readings.route") as span:
         span.set_attribute("topics.topic_id", topic_id)
         try:
@@ -290,9 +395,21 @@ async def resolve_proposition(conn: Any, topic_id: int, requested: Optional[str]
         span.set_attribute("topics.reading", "v4" if slugs else "v1")
         if not slugs:
             return None
-        chosen = requested or slugs[0]
-        span.set_attribute("topics.proposition", chosen)
-        return PropositionChoice(slug=chosen, propositions=tuple((s, labels.get(s, s)) for s in slugs))
+        props = tuple((s, labels.get(s, s)) for s in slugs)
+        if requested:
+            span.set_attribute("topics.proposition", requested)
+            return PropositionChoice(slug=requested, propositions=props)
+        pick = await _scope_pick(conn, topic_id, slugs, state_code, city_like, county_geoid)
+        if pick:
+            choice = PropositionChoice(
+                slug=pick[0], propositions=props, default_reason="most_contested", contested=True,
+                contested_counts=(pick[1], pick[2]),
+            )
+        else:
+            choice = PropositionChoice(slug=slugs[0], propositions=props, default_reason="fallback_p1")
+        span.set_attribute("topics.proposition", choice.slug)
+        span.set_attribute("topics.default_reason", choice.default_reason)
+        return choice
 
 
 # --- publish gate ------------------------------------------------------------------------------------------------
