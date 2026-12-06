@@ -5,7 +5,7 @@ title: "feat(topics): maps open on the most contested question for the scope vie
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 2686dc05634e2370673c47c53422b9915a4cad91
+head_sha: 8eaaa4d9453ab84b25919e4847049f962d0d72c6
 verdict: approve
 ---
 
@@ -22,15 +22,18 @@ Automated review (#648) for PR #2106 on `feat/2101-most-contested-default`. Heur
 - `api/routes/topic_policy.py`
 - `api/routes/topics.py`
 - `api/topic_readings.py`
+- `pull_requests/pr-2106-review.md`
 - `tests/test_api_topic_readings.py`
 - `tests/test_api_topics.py`
 - `web_app/src/api/topics.ts`
 - `web_app/src/hooks/useTopicReading.tsx`
+- `web_app/src/pages/DataStory.tsx`
+- `web_app/src/pages/TopicStory.tsx`
 - `web_docs/docs/development/jev-topic-positions-design.md`
 
 ## CI Status
 
-See the PR checks on `2686dc05634e`.
+See the PR checks on `8eaaa4d9453a`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
