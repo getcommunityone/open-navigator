@@ -640,4 +640,12 @@ case "$STEP" in
     ;;
 esac
 
+# Load the model-usage logs into bronze so llm_call_cost / llm_cost_daily see this run's calls (#2072).
+# Idempotent (rows are keyed by id); a failure here never fails the run.
+case "$STEP" in
+  analyze|analyze-light|analyze-full|reports-light|reports-full|each|all)
+    "$PYTHON" -m llm.usage.load_bronze || true
+    ;;
+esac
+
 echo "Done ($STEP, N=$N captions, MAX_VIDEOS=$MAX_VIDEOS catalog, states=$STATES)."

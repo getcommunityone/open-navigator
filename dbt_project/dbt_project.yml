@@ -94,6 +94,24 @@ models:
 seeds:
   open_navigator_dbt:
     +schema: seeds
+    llm_model_price:
+      # #2072: generated from prices.yaml by `python -m llm.usage.price_seed --write`.
+      +column_types:
+        model_key: text
+        api_mode: text
+        rate_window: text
+        input_usd_per_1m: numeric(12,6)
+        cached_input_usd_per_1m: numeric(12,6)
+        output_usd_per_1m: numeric(12,6)
+        source: text
+        read_date: date
+        valid_until: date
+    llm_price_peak_window:
+      +column_types:
+        model_key: text
+        weekday: integer
+        start_utc: time
+        end_utc: time
     governing_body_pattern:
       # #1442: meeting title -> governing body patterns, tried by priority (Python twin: ingestion.governance.body_titles).
       +column_types:

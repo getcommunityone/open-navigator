@@ -129,6 +129,33 @@ Both staging views build empty until `python -m llm.usage.load_bronze` creates t
 passes before any usage is loaded. `llm_usage_daily` has no cost column, for the reason above, and is not published
 to `public`.
 
+### Cost tables (#2072)
+
+Cost lives in two gold tables, priced in SQL from seeds that are generated from `prices.yaml`:
+
+| Model | Grain | Key |
+|---|---|---|
+| `llm_model_price` (seed) | model key, API mode, rate window (`all`, `peak`, `off_peak`) | (`model_key`, `api_mode`, `rate_window`) |
+| `llm_price_peak_window` (seed) | model key, ISO weekday, UTC start | (`model_key`, `weekday`, `start_utc`) |
+| `llm_call_cost` (gold) | one model call | `llm_call_id` |
+| `llm_cost_daily` (gold) | day (UTC), provider, model, API mode, stage | all five |
+
+- Edit `prices.yaml`, then run `python -m llm.usage.price_seed --write` and `dbt seed --select llm_model_price
+  llm_price_peak_window`. Without `--write` the command only checks and exits 1 when the CSVs are stale; a pytest
+  does the same check.
+- `llm_call_cost` prices a call the way `llm.usage.prices.call_cost_usd` does: the longest model-key prefix, the API
+  mode, `valid_until` (UTC day), the DeepSeek peak or off-peak rate at the call's UTC time, and the cached rate only
+  when cached tokens are present. `cost_usd` is null when no price applies or a needed token count is null. It is
+  never guessed. A pytest compares the seed logic with `call_cost_usd` on fixtures. Rows can differ from the Python
+  report by 0.000001 because SQL rounds half up.
+- `llm_cost_daily.cost_usd` adds up only the priced calls: read it together with `unpriced_call_count`. A null
+  provider or stage shows as `(none)`.
+- Both are admin data in `gold`, not published to `public`.
+- The tables only see what is in `bronze.bronze_llm_call`. The batch-jobs wrapper
+  (`youtube_run_priority_states_last_n.sh`) and the nightly-crawl runbook run `python -m llm.usage.load_bronze` at the
+  end, and `stg_llm__call` is a view over the bronze table, so rebuild `llm_call_cost` and `llm_cost_daily` to
+  refresh the cost.
+
 ## DeepSeek thinking mode (#866)
 
 DeepSeek turns thinking on by default, at effort `high`, and bills the thinking tokens with the output. The

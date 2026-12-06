@@ -109,6 +109,9 @@ number screened and the cost.
 - If the log says "Stopping after N consecutive blocks", or shows repeated "IP blocked" or "rate limited": don't retry
   or loop. Note the last jurisdiction and the block count, and go on to step 4 with what was saved. Blocked videos
   aren't marked done, so the next run retries them.
+- The script loads the usage logs into bronze when it ends. After any other step that called a model (steps 2b, 3b,
+  3c), run `.venv/bin/python -m llm.usage.load_bronze` (safe to repeat). Rebuild `llm_call_cost` and
+  `llm_cost_daily` in step 4 and read the cost from `gold.llm_cost_daily` (#2072).
 - Report the videos captioned and analyzed, and the Gemini cost if `packages/llm` usage reporting shows it.
 
 ## 3b. News leads to the crawl (#1803)
