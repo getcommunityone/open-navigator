@@ -501,4 +501,4 @@ curl "https://datasets-server.huggingface.co/size?dataset=CommunityOne/one-nonpr
 - **HuggingFace Datasets Docs:** https://huggingface.co/docs/datasets
 - **Datasets Server API:** https://huggingface.co/docs/datasets-server
 - **IRS EO-BMF Data Source:** https://www.irs.gov/charities-non-profits/exempt-organizations-business-master-file-extract-eo-bmf
-- **NTEE Codes Reference:** [IRS Bulk Data Integration](../data-sources/irs-bulk-data.md#ntee-national-taxonomy-of-exempt-entities)
+- **NTEE Codes Reference:** [IRS Bulk Data Integration](../data-sources/irs-bulk-data.md#ntee-codes-reference)

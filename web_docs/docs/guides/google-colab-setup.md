@@ -530,7 +530,7 @@ print(df)
 
 If you encounter issues:
 
-1. Check [Common Errors](#-troubleshooting) above
+1. Check [Common Errors](#troubleshooting) above
 2. Search [Colab FAQ](https://research.google.com/colaboratory/faq.html)
 3. Ask in [GitHub Discussions](https://github.com/getcommunityone/open-navigator/discussions)
 4. File bug report with notebook link

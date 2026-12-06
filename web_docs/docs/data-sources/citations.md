@@ -1202,8 +1202,8 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - [Grants.gov](#grantsgov)
 - [State Symbols USA (reference)](#state-symbols-usa-reference)
 - [IRS Exempt Organizations Business Master File (EO-BMF)](#irs-exempt-organizations-business-master-file-eo-bmf)
-- [Open States / Plural Policy](#open-states--plural-policy-)
-- [LegiScan](#legiscan-)
+- [Open States / Plural Policy](#open-states--plural-policy)
+- [LegiScan](#legiscan)
 
 ### U.S. Census Bureau
 
@@ -3594,7 +3594,7 @@ We are grateful to the following organizations and individuals:
 - IATI Secretariat for international aid transparency
 - U.S. Department of Education for CEDS
 
-**Enterprise Tech for Social Good:**
+### Enterprise Tech for Social Good
 - **Microsoft** - Tech for Social Impact (Nonprofit CDM)
 - **Google** - Data Commons (Knowledge Graph & Civic Data API)
 - **AWS** - Open Data for Good (Registry best practices)
