@@ -116,7 +116,7 @@ function Sparkline({ points, parent, label, parentName, fmt }: { points: [string
     {(gapPath || (parent.length > 1 && parentName)) && <p className="c1-caption" style={{ margin: '2px 0 0', display: 'flex', gap: 14, flexWrap: 'wrap' }} aria-hidden="true">
       <span><span style={{ display: 'inline-block', width: 16, height: 3, background: 'var(--c1-primary)', verticalAlign: 'middle', marginRight: 6 }} />This place</span>
       {gapPath && <span><span style={{ display: 'inline-block', width: 16, borderTop: '2px dotted var(--c1-primary)', verticalAlign: 'middle', marginRight: 6 }} />Survey gap</span>}
-      {parent.length > 1 && parentName && <span><span style={{ display: 'inline-block', width: 16, borderTop: '2px dashed var(--c1-hairline-strong)', verticalAlign: 'middle', marginRight: 6 }} />{parentName}</span>}
+      {parent.length > 1 && parentName && <span><span style={{ display: 'inline-block', width: 16, borderTop: '2px dashed var(--c1-hairline-strong)', verticalAlign: 'middle', marginRight: 6 }} />{parentName.replace(/ County$/, ' Co.')}</span>}
     </p>}
     </div>
   )

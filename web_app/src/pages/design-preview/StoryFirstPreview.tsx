@@ -192,7 +192,7 @@ const CSS = `
 .c1-c .c1-c-meetings .c1-meetings { align-items: start; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 .c1-c .c1-c-meetings .c1-meeting:first-child { padding-top: 14px; }
 @media (max-width: 760px) { .c1-c .c1-c-meetings .c1-meetings { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 1000px) { .c1-c .c1-c-masthead-inner, .c1-c .c1-c-lead-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } .c1-c .c1-c-three { gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .c1-c .c1-c-three > :last-child:nth-child(odd) { grid-column: 1 / -1; } .c1-c .c1-c-three .c1-card-media { display: none; } .c1-c .c1-c-lead-media .c1-card-media { min-height: 0; aspect-ratio: 21 / 9; height: auto; } }
+@media (max-width: 1000px) { .c1-c .c1-c-masthead-inner, .c1-c .c1-c-lead-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } .c1-c .c1-c-three { gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .c1-c .c1-c-three > :first-child { grid-column: 1 / -1; } .c1-c .c1-c-three .c1-card-media { display: none; } .c1-c .c1-c-lead-media .c1-card-media { min-height: 0; aspect-ratio: 21 / 9; height: auto; } }
 @media (max-width: 640px) {
   .c1-c .c1-c-three { grid-template-columns: minmax(0, 1fr); }
   .c1-c .c1-c-three > :nth-child(n+3) { display: none; }

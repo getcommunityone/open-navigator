@@ -320,3 +320,8 @@
 .c1 .c1-px-rank li.is-after-gap { margin-top: 14px; position: relative; }
 .c1 .c1-px-rank li.is-after-gap::before { content: '⋯'; position: absolute; top: -15px; left: 8px; color: var(--c1-muted); font-size: 13px; line-height: 1; }
 @media (max-width: 640px) { .c1 .c1-crumb { min-height: 44px; padding: 10px 6px; } }
+@media (max-width: 640px) {
+  .c1 .c1-crumb:not(.is-here) { border: 1px solid var(--c1-hairline-strong); border-radius: var(--c1-r-pill); background: var(--c1-surface); text-decoration: none; padding: 10px 12px; }
+  .c1 .c1-px-crumbs { row-gap: 6px; }
+  .c1 .c1-px-detail .c1-caption[aria-hidden='true'] { flex-direction: row !important; flex-wrap: nowrap !important; gap: 10px !important; font-size: 12px; white-space: nowrap; }
+}
