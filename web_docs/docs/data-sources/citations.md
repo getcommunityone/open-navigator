@@ -3594,7 +3594,7 @@ We are grateful to the following organizations and individuals:
 - IATI Secretariat for international aid transparency
 - U.S. Department of Education for CEDS
 
-**Enterprise Tech for Social Good:**
+### Enterprise Tech for Social Good
 - **Microsoft** - Tech for Social Impact (Nonprofit CDM)
 - **Google** - Data Commons (Knowledge Graph & Civic Data API)
 - **AWS** - Open Data for Good (Registry best practices)
