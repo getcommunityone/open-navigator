@@ -25,7 +25,7 @@ import os
 import re
 import shutil
 from collections import defaultdict
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
@@ -1013,25 +1013,33 @@ def _full_year_from_two_digit(yy: int) -> int:
     return 1900 + yy
 
 
+def _is_plausible_meeting_date(candidate: date) -> bool:
+    """Reject title typos before 1990 or more than a year in the future (#1998)."""
+    return date(1990, 1, 1) <= candidate <= date.today() + timedelta(days=365)
+
+
 def _parse_mdy_groups(month: int, day: int, year: int) -> Optional[str]:
-    if not (1990 <= int(year) <= 2035):
+    if not (1990 <= int(year) <= 9999):
         return None
     try:
-        return datetime(year, month, day).strftime("%Y-%m-%d")
+        parsed = date(year, month, day)
     except ValueError:
         return None
+    if not _is_plausible_meeting_date(parsed):
+        return None
+    return parsed.strftime("%Y-%m-%d")
 
 
 def _parse_compact_eight_digit_date(fragment: str) -> Optional[str]:
-    """Parse ``YYYYMMDD`` or ``MMDDYYYY`` when valid in ``1990..2035``."""
+    """Parse ``YYYYMMDD`` or ``MMDDYYYY`` when plausible (1990 .. today + 365d)."""
     if not re.fullmatch(r"\d{8}", fragment or ""):
         return None
     for fmt in ("%Y%m%d", "%m%d%Y"):
         try:
-            parsed = datetime.strptime(fragment, fmt)
+            parsed = datetime.strptime(fragment, fmt).date()
         except ValueError:
             continue
-        if 1990 <= parsed.year <= 2035:
+        if _is_plausible_meeting_date(parsed):
             return parsed.strftime("%Y-%m-%d")
     return None
 
@@ -1116,10 +1124,10 @@ def extract_meeting_date_from_title(title: str) -> Optional[str]:
     for match in re.finditer(r"(?<!\d)(\d{8})(?!\d)", text):
         fragment = match.group(1)
         try:
-            parsed = datetime.strptime(fragment, "%Y%m%d")
+            parsed = datetime.strptime(fragment, "%Y%m%d").date()
         except ValueError:
             continue
-        if 1990 <= parsed.year <= 2035:
+        if _is_plausible_meeting_date(parsed):
             return parsed.strftime("%Y-%m-%d")
     month_matches = list(_MONTH_DAY_YEAR_RE.finditer(text))
     if month_matches:
@@ -1154,6 +1162,16 @@ def _coerce_date_str(value: Optional[Union[str, datetime, date]]) -> Optional[st
     return None
 
 
+def _plausible_iso_date(value: Optional[str]) -> Optional[str]:
+    if not value:
+        return None
+    try:
+        parsed = date.fromisoformat(value[:10])
+    except ValueError:
+        return None
+    return value[:10] if _is_plausible_meeting_date(parsed) else None
+
+
 def resolve_meeting_event_date(
     title: str,
     event_date: Optional[Union[str, datetime, date]] = None,
@@ -1173,17 +1191,17 @@ def resolve_meeting_event_date(
     if from_title:
         return from_title
     for hint in (media_basename, audio_file_path):
-        from_name = extract_meeting_date_from_filename(hint or "")
+        from_name = _plausible_iso_date(extract_meeting_date_from_filename(hint or ""))
         if from_name:
             return from_name
-    coerced = _coerce_date_str(event_date)
+    coerced = _plausible_iso_date(_coerce_date_str(event_date))
     if coerced:
         return coerced
     if published_at is not None:
         try:
             if isinstance(published_at, datetime):
-                return published_at.date().strftime("%Y-%m-%d")
-            return _coerce_date_str(str(published_at))
+                return _plausible_iso_date(published_at.date().strftime("%Y-%m-%d"))
+            return _plausible_iso_date(_coerce_date_str(str(published_at)))
         except (ValueError, TypeError):
             pass
     return None

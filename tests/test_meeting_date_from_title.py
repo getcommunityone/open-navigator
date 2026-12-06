@@ -15,6 +15,24 @@ def test_extract_slash_date_from_council_title():
 def test_rejects_implausible_four_digit_year_in_title():
     assert extract_meeting_date_from_title("Meeting March 16, 2926") is None
     assert extract_meeting_date_from_title("North Sherborn Commission 3/16/2926") is None
+    assert extract_meeting_date_from_title("Lee County BoC Meeting August 24 1010 Part 1") is None
+    assert extract_meeting_date_from_title("Fitchburg, WI Common Council Organizational Meeting 4-21-29") is None
+    assert (
+        resolve_meeting_event_date(
+            "North Sherborn District Water Sewer Commission Meeting March 16, 2926",
+            event_date="2926-03-16",
+            published_at="2026-04-03T12:00:00Z",
+        )
+        == "2026-04-03"
+    )
+    assert (
+        resolve_meeting_event_date(
+            "Lee County BoC Meeting August 24 1010 Part 1",
+            event_date="1010-08-24",
+            published_at=None,
+        )
+        is None
+    )
 
 
 def test_resolve_uses_iso_prefix_from_audio_path():
