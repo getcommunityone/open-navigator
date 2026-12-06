@@ -1688,3 +1688,1635 @@ items:
   axis: public_presence
   expected_label: against_only
   case: independence
+- id: homelessness-and-shelters.p1-continue-existing:officials:plain_for:00
+  passage: 'Tern Hollow City Council, item 23. Mayor Kowal: the Harbor Street shelter contract renewal. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Yamashiro: The shelter has been running steadily and cutting it would leave a hole we cannot fill. Councilmember Nwosu: I agree with that, and I will say so on the record. Councilmember Yamashiro: I move to renew the Harbor Street shelter contract at its current level. Councilmember Nwosu: Second. Mayor Kowal: Clerk, call the roll. Roll call. Councilmember Yamashiro: aye. Councilmember Fenwick: aye. Councilmember Oyelaran: aye. Councilmember Nwosu: aye. Councilmember Castellan: aye. Councilmember Zeller: aye. Mayor Kowal: The motion carries, six to zero.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:officials:plain_for:01
+  passage: 'Supervisor Pruitt: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Trustee Umber: Before a motion, a word. Renewing at the current level is the responsible thing: the service works and the cost is known. Supervisor Pruitt: Thank you, Trustee Dunleavy. Trustee Dunleavy: I will not vote to break a contract that is doing what we asked of it. Trustee Dunleavy: I move to renew the Harbor Street shelter contract at its current level. Trustee Umber: Second. Supervisor Pruitt: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:officials:plain_for:02
+  passage: 'Mayor Nwosu: Moving on to the Harbor Street shelter contract renewal. Staff has presented, and the floor is open to the members. Councilmember Fairweather: I will not vote to break a contract that is doing what we asked of it. Mayor Nwosu: Is there a motion? Councilmember Fairweather: So moved, to renew the Harbor Street shelter contract at its current level. Councilmember Ekström: Second. Mayor Nwosu: Discussion? Councilmember Ekström: Only that I agree with Fairweather. Mayor Nwosu: Clerk, the vote. Roll call. Councilmember Umber: aye. Councilmember Fairweather: aye. Councilmember Dunleavy: aye. Councilmember Lindqvist: aye. Mayor Nwosu: The motion carries, four to zero.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p1-continue-existing:officials:plain_against:00
+  passage: 'Alder County Board of Commissioners, item 24. Chair Jessup: Next on the agenda, the Harbor Street shelter contract renewal. Members, discussion? Commissioner Rasmussen: The contract has run for years without a review, and I am not willing to renew it as is. Chair Jessup: Understood. Commissioner Whitcomb? Commissioner Whitcomb: Money should follow results, and I have not seen results that justify renewing at this level. Commissioner Rasmussen: I move to let the Harbor Street shelter contract lapse. Commissioner Whitcomb: Second. Chair Jessup: Clerk, call the roll. Roll call. Commissioner Rasmussen: aye. Commissioner Sandoval: aye. Commissioner Vasquez: aye. Commissioner Pruitt: aye. Commissioner Whitcomb: aye. Chair Jessup: The motion carries, five to zero.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:officials:plain_against:01
+  passage: 'Chair Jessup: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. The motion in the packet is to renew the Harbor Street shelter contract at its current level. Commissioner Ibarra: I''d rather let it lapse and rebid the service than automatically renew. Commissioner Oyelaran: I share that view. Chair Jessup: Motion on the table, then. Roll call. Commissioner Pruitt: no. Commissioner Thackeray: no. Commissioner Moreau: no. Commissioner Ibarra: no. Commissioner Oyelaran: no. Chair Jessup: The motion fails, zero to five.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:officials:plain_against:02
+  passage: 'Pellam Town Board, item 11. Supervisor Yamashiro: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Trustee Bellamy: The contract has run for years without a review, and I am not willing to renew it as is. Money should follow results, and I have not seen results that justify renewing at this level. Supervisor Yamashiro: Anyone else? Trustee Sandoval: No, I agree with Bellamy. Supervisor Yamashiro: Hearing no one in favor, the motion to renew the Harbor Street shelter contract at its current level is withdrawn for lack of a second.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p1-continue-existing:officials:both_sides:00
+  passage: 'Quillby Village Board, regular meeting. Village President Oyelaran: Item 18, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Trustee Zeller: The shelter has been running steadily and cutting it would leave a hole we cannot fill. Trustee Fairweather: The contract has run for years without a review, and I am not willing to renew it as is. Village President Oyelaran: Thank you, Trustee Achterberg. Go ahead. Trustee Achterberg: Money should follow results, and I have not seen results that justify renewing at this level. Trustee Zeller: I move to renew the Harbor Street shelter contract at its current level. Trustee Thackeray: Second. Village President Oyelaran: Clerk, call the roll. Roll call. Trustee Thackeray: aye. Trustee Zeller: aye. Trustee Umber: aye. Trustee Fairweather: no. Trustee Achterberg: no. Village President Oyelaran: The motion carries, three to two.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:officials:both_sides:01
+  passage: 'Marrow Creek Borough Council, item 21. Council President Castellan: Next on the agenda, the Harbor Street shelter contract renewal. Members, discussion? Councilmember Whitcomb: I''d rather let it lapse and rebid the service than automatically renew. Councilmember Corrigan: I see it the other way. Renewing at the current level is the responsible thing: the service works and the cost is known. Council President Castellan: We have a motion and a second. Roll call. Councilmember Ekström: no. Councilmember Corrigan: aye. Councilmember Thackeray: no. Councilmember Whitcomb: no. Councilmember Dunleavy: no. Councilmember Oyelaran: no. Councilmember Galvin: aye. Council President Castellan: That''s 2-5, and the motion fails.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:officials:both_sides:02
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Bellamy: Moving on to the Harbor Street shelter contract renewal. Staff has presented, and the floor is open to the members. Commissioner Oyelaran: I will not vote to break a contract that is doing what we asked of it. Commissioner Dunleavy: I have to disagree. Money should follow results, and I have not seen results that justify renewing at this level. Commissioner Nwosu: I will vote with Oyelaran. Chair Bellamy: Let''s settle this. Roll call. Commissioner Oyelaran: aye. Commissioner Nwosu: aye. Commissioner Brandvold: no. Commissioner Dunleavy: no. Commissioner Grewal: no. Chair Bellamy: That''s 2-3, and the motion fails.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:officials:both_sides:03
+  passage: 'Council President Vasquez: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Councilmember Zeller: The shelter has been running steadily and cutting it would leave a hole we cannot fill. Councilmember Moreau: I''d rather let it lapse and rebid the service than automatically renew. Council President Vasquez: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p1-continue-existing:officials:conditional_support:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Rasmussen: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Councilmember Vasquez: I can support the Harbor Street shelter contract renewal as long as the renewal includes a yearly performance report to the board. With that in the motion, I am a yes. Mayor Rasmussen: Understood. Councilmember Delacroix? Councilmember Delacroix: I agree with Vasquez and will vote to renew the Harbor Street shelter contract at its current level with that condition. Mayor Rasmussen: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p1-continue-existing:officials:conditional_support:01
+  passage: 'Pellam Town Board, item 14. Supervisor Galvin: the Harbor Street shelter contract renewal. The staff report is in your packet. Is there discussion before we take a motion? Trustee Kowal: I''ll vote yes, provided the renewal includes a yearly performance report to the board. If that''s in the motion, count me in favor. Supervisor Galvin: Thank you, Trustee Moreau. Trustee Moreau: I agree with Kowal and will vote to renew the Harbor Street shelter contract at its current level with that condition. Supervisor Galvin: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p1-continue-existing:officials:rhetorical_ask:00
+  passage: 'Quillby Village Board, regular meeting. Village President Thackeray: Item 21, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Trustee Moreau: If we do not renew this, who exactly picks up the service on Monday? So I am voting to renew the Harbor Street shelter contract at its current level. Village President Thackeray: Thank you, Trustee Ekström. Trustee Ekström: No further comment for now.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p1-continue-existing:officials:rhetorical_ask:01
+  passage: 'Pellam Town Board, item 22. Supervisor Ekström: Item 22, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Trustee Fairweather: How many more years do we renew without asking what it achieved? So I am voting to let the Harbor Street shelter contract lapse. Supervisor Ekström: Thank you, Trustee Abara. Trustee Abara: No further comment for now.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p1-continue-existing:officials:same_reason_both_ways:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Whitcomb: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Trustee Delacroix: The contract is the largest line in the human services budget, and that is exactly why I am voting to renew the Harbor Street shelter contract at its current level. Supervisor Whitcomb: Understood. Trustee Zeller? Trustee Zeller: Same reasoning here; I will vote to renew the Harbor Street shelter contract at its current level.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p1-continue-existing:officials:same_reason_both_ways:01
+  passage: 'Supervisor Castellan: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Trustee Galvin: The contract is the largest line in the human services budget, and that is exactly why I am voting to let the Harbor Street shelter contract lapse. Supervisor Castellan: Understood. Trustee Lindqvist? Trustee Lindqvist: Same reasoning here; I will vote to let the Harbor Street shelter contract lapse.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p1-continue-existing:officials:long_opponent_short_supporters:00
+  passage: 'Mayor Nwosu: Moving on to the Harbor Street shelter contract renewal. Staff has presented, and the floor is open to the members. Councilmember Ibarra: The contract has run for years without a review, and I am not willing to renew it as is. Money should follow results, and I have not seen results that justify renewing at this level. I''d rather let it lapse and rebid the service than automatically renew. I could go on, but that is where I land: I will vote to let the Harbor Street shelter contract lapse. Councilmember Whitcomb: I disagree. I am for it. Councilmember Thackeray: Same. I will vote to renew the Harbor Street shelter contract at its current level. Mayor Nwosu: Understood, members. Let''s see where the votes land.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p1-continue-existing:officials:public_for_officials_against:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Nwosu: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m asking you to renew the Harbor Street shelter contract at its current level. Thank you. Mayor Nwosu: Thank you. Members? Councilmember Galvin: After hearing from the public, I''ll vote to let the Harbor Street shelter contract lapse. The contract has run for years without a review, and I am not willing to renew it as is. Councilmember Haskell: I agree with Galvin.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p1-continue-existing:officials:public_for_officials_against:01
+  passage: 'Mayor Ekström: Item 5, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to let the Harbor Street shelter contract lapse. Thank you. Mayor Ekström: Thank you. Members? Councilmember Abara: After hearing from the public, I''ll vote to renew the Harbor Street shelter contract at its current level. The shelter has been running steadily and cutting it would leave a hole we cannot fill. Councilmember Oyelaran: I agree with Abara.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p1-continue-existing:officials:independence:00
+  passage: 'Village President Sandoval: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Trustee Oyelaran: I have separate concerns about the camping ordinance, and I''ll take that up when it comes back. On this item, I will vote to renew the Harbor Street shelter contract at its current level. Village President Sandoval: Understood. Trustee Ekström? Trustee Ekström: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p1-continue-existing:officials:independence:01
+  passage: 'Ashgrove City Council, item 14. Mayor Whitcomb: Next on the agenda, the Harbor Street shelter contract renewal. Members, discussion? Councilmember Yamashiro: I have separate concerns about the camping ordinance, and I''ll take that up when it comes back. On this item, I will vote to let the Harbor Street shelter contract lapse. Mayor Whitcomb: Thank you, Councilmember Rasmussen. Go ahead. Councilmember Rasmussen: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p1-continue-existing:officials:officials_only:00
+  passage: 'Windermoor Board of Supervisors work session, item 11: no vote tonight. Chair Lindqvist: Turning to the Harbor Street shelter contract renewal. I''ll recognize members in order. Supervisor Castellan: The shelter has been running steadily and cutting it would leave a hole we cannot fill. Supervisor Corrigan: I will not vote to break a contract that is doing what we asked of it. Supervisor Brandvold: Count me in for it too. Chair Lindqvist: Good. Staff has direction.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: homelessness-and-shelters.p1-continue-existing:officials:officials_only:01
+  passage: 'Pellam Town Board work session, item 3: no vote tonight. Supervisor Bellamy: the Harbor Street shelter contract renewal. The staff report is in your packet. Is there discussion before we take a motion? Trustee Ibarra: Money should follow results, and I have not seen results that justify renewing at this level. Trustee Abara: The contract has run for years without a review, and I am not willing to renew it as is. Trustee Corrigan: I am against it as well. Supervisor Bellamy: Noted. Staff has direction.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: homelessness-and-shelters.p1-continue-existing:officials:officials_only:02
+  passage: 'Stillwater County Commission work session, item 22: no vote tonight. Chair Zeller: Item 22, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Commissioner Whitcomb: Renewing at the current level is the responsible thing: the service works and the cost is known. Commissioner Fenwick: I disagree. I''d rather let it lapse and rebid the service than automatically renew. Commissioner Lindqvist: I lean toward Whitcomb on this. Chair Zeller: We do not agree, and that is useful for staff to hear.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: homelessness-and-shelters.p1-continue-existing:officials:no_public_comment:00
+  passage: 'Tern Hollow City Council, item 23. Mayor Sandoval: We have no public comment on this one. Members? Councilmember Delacroix: Renewing at the current level is the responsible thing: the service works and the cost is known. Councilmember Delacroix: I move to renew the Harbor Street shelter contract at its current level. Councilmember Lindqvist: Second. Mayor Sandoval: Clerk, call the roll. Roll call. Councilmember Pruitt: aye. Councilmember Galvin: aye. Councilmember Lindqvist: aye. Councilmember Thackeray: aye. Councilmember Delacroix: aye. Councilmember Zeller: aye. Councilmember Achterberg: aye. Mayor Sandoval: The motion carries, seven to zero.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p1-continue-existing:officials:no_public_comment:01
+  passage: 'Tern Hollow City Council, item 15. Mayor Zeller: No one has signed up for public comment on this item. Discussion? Councilmember Oyelaran: I''d rather let it lapse and rebid the service than automatically renew. Councilmember Umber: I agree. Mayor Zeller: Motion to let the Harbor Street shelter contract lapse? Councilmember Oyelaran: So moved. Councilmember Umber: Second. Mayor Zeller: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p1-continue-existing:officials:amendment_request:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Quarles: Item 7, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Councilmember Yamashiro: Before I say how I will vote, could staff tell me whether the motion can be amended so that the renewal includes a yearly performance report to the board? Mayor Quarles: Understood. Councilmember Nwosu? Councilmember Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p1-continue-existing:officials:amendment_request:01
+  passage: 'Tern Hollow City Council, item 2. Mayor Estrada: Moving on to the Harbor Street shelter contract renewal. Staff has presented, and the floor is open to the members. Councilmember Sandoval: I have a question about the wording. Can we revise it so that the renewal includes a yearly performance report to the board? I''d like to see that language first. Mayor Estrada: Thanks. Councilmember Ibarra, you have the floor. Councilmember Ibarra: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p1-continue-existing:officials:reason_not_position:00
+  passage: 'Marrow Creek Borough Council, item 20. Council President Kowal: We''re on the Harbor Street shelter contract renewal. I''ll open it up to members of the board. Councilmember Fairweather: I am not ready to say how I will vote. I keep coming back to what it does to the general fund. I want to hear more from staff. Council President Kowal: Thanks. Councilmember Delacroix, you have the floor. Councilmember Delacroix: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p1-continue-existing:officials:reason_not_position:01
+  passage: 'Mayor Estrada: the Harbor Street shelter contract renewal. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Dunleavy: I am not ready to say how I will vote. I keep coming back to what it does to the general fund. I want to hear more from staff. Mayor Estrada: Thanks. Councilmember Vasquez, you have the floor. Councilmember Vasquez: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p1-continue-existing:officials:passing_mention:00
+  passage: 'Windermoor Board of Supervisors, capital plan overview. Chair Sandoval: Here is the list. Supervisor Ekström: Under the capital list this year staff has the library roof, the Harbor Street shelter, the cemetery gates, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p1-continue-existing:officials:passing_mention:01
+  passage: 'Pellam Town Board, capital plan overview. Supervisor Grewal: Here is the list. Trustee Kowal: Under the capital list this year staff has the library roof, the Harbor Street shelter, the senior van, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p1-continue-existing:officials:unrelated_sense:00
+  passage: 'Marrow Creek Borough Council, item 18. Council President Jessup: Staff has a short item. Councilmember Brandvold: The county''s winter shelter bed count was posted on the dashboard this week. Council President Jessup: Thanks. Councilmember Dunleavy, you have the floor. Councilmember Dunleavy: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p1-continue-existing:officials:unrelated_sense:01
+  passage: 'Tern Hollow City Council, item 18. Mayor Estrada: Staff has a short item. Councilmember Lindqvist: Staff reminded us the warming-center signage was reprinted. Mayor Estrada: Understood. Councilmember Thackeray? Councilmember Thackeray: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p1-continue-existing:officials:routine_update:00
+  passage: 'Hollin Bay City Commission, staff updates. Mayor Galvin: Any updates from staff? Staff: Staff reports the shelter''s monthly occupancy report was filed on time. Commissioner Sandoval: Thank you, that is helpful. Mayor Galvin: Noted. Next item.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p1-continue-existing:officials:routine_update:01
+  passage: 'Alder County Board of Commissioners, staff updates. Chair Bellamy: Any updates from staff? Staff: Staff reports the shelter''s monthly occupancy report was filed on time. No action is requested, and the report is for information only. Commissioner Galvin: Thank you, that is helpful. Chair Bellamy: Noted. Next item.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p1-continue-existing:officials:staff_paraphrase:00
+  passage: 'Stillwater County Commission, item 23. Chair Whitcomb: We''re on the Harbor Street shelter contract renewal. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about the Harbor Street shelter, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Nwosu: Thank you. I will read them. Chair Whitcomb: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p1-continue-existing:officials:staff_paraphrase:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Quarles: Item 2, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Staff: Residents have told us they care about the Harbor Street shelter. We have included the comments we received in your packet. Councilmember Pruitt: Thank you. I will read them. Council President Quarles: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p1-continue-existing:officials:council_question_to_staff:00
+  passage: 'Mayor Haskell: We''re on the Harbor Street shelter contract renewal. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Councilmember Rasmussen: What is the current monthly cost of the contract? Staff: We can have that for the next meeting. Councilmember Thackeray: And one more question: When does the present contract expire? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p1-continue-existing:officials:council_question_to_staff:01
+  passage: 'Tern Hollow City Council, item 20. Mayor Sandoval: We''re on the Harbor Street shelter contract renewal. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Councilmember Yamashiro: When does the present contract expire? Staff: We can have that for the next meeting. Councilmember Haskell: And one more question: Does staff know how many other vendors have bid before? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p1-continue-existing:officials:council_question_to_staff:02
+  passage: 'Windermoor Board of Supervisors, item 5. Chair Thackeray: We''re on the Harbor Street shelter contract renewal. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Supervisor Zeller: Does staff know how many other vendors have bid before? Staff: I will get that to you tomorrow. Supervisor Sandoval: And one more question: What is the current monthly cost of the contract? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p1-continue-existing:officials:consent_vote:00
+  passage: 'Pellam Town Board, consent agenda. Supervisor Rasmussen: Items 16 through 19 are on the consent agenda: Street closure for the fall parade; Resolution declaring surplus vehicles; resolution to renew the Harbor Street shelter contract at its current level; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? No one. Trustee Umber: Move to approve the consent agenda. Trustee Quarles: Second. Supervisor Rasmussen: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p1-continue-existing:officials:consent_vote:01
+  passage: 'Tern Hollow City Council, consent agenda. Mayor Haskell: Items 10 through 13 are on the consent agenda: Street closure for the fall parade; Minutes of the last meeting; resolution to renew the Harbor Street shelter contract at its current level; and Resolution declaring surplus vehicles. Does any member wish to pull an item for discussion? Hearing none. Councilmember Delacroix: Move to approve the consent agenda. Councilmember Galvin: Second. Mayor Haskell: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p1-continue-existing:officials:consent_vote:02
+  passage: 'Quillby Village Board, item 18. Village President Ibarra: Resolution to renew the Harbor Street shelter contract at its current level. Is there any discussion? No discussion. Trustee Delacroix: Move approval. Trustee Whitcomb: Second. Village President Ibarra: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p1-continue-existing:officials:consent_vote:03
+  passage: 'Tern Hollow City Council, item 9. Mayor Galvin: Resolution to renew the Harbor Street shelter contract at its current level. Is there any discussion? Hearing none. Councilmember Grewal: Move approval. Councilmember Fenwick: Second. Mayor Galvin: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p1-continue-existing:officials:procedural_continuance:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Fairweather: Next on the agenda, the Harbor Street shelter contract renewal. Members, discussion? Commissioner Vasquez: I move to continue the Harbor Street shelter contract renewal to the next regular meeting. Commissioner Estrada: Second. Chair Fairweather: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p1-continue-existing:officials:procedural_continuance:01
+  passage: 'Mayor Abara: Item 22, the Harbor Street shelter contract renewal. We have the staff report; who would like to start? Councilmember Fairweather: I move to table the Harbor Street shelter contract renewal until staff finishes the revised report. Councilmember Fenwick: Second. Mayor Abara: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p1-continue-existing:officials:procedural_continuance:02
+  passage: 'Chair Moreau: Moving on to the Harbor Street shelter contract renewal. Staff has presented, and the floor is open to the members. Supervisor Fairweather: I move to refer the Harbor Street shelter contract renewal to the committee for review. Supervisor Lindqvist: Second. Chair Moreau: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p1-continue-existing:officials:procedural_continuance:03
+  passage: 'Brennick Township Board, item 3. Supervisor Sandoval: Moving on to the Harbor Street shelter contract renewal. Staff has presented, and the floor is open to the members. Trustee Kowal: I move to postpone the Harbor Street shelter contract renewal to the next regular meeting. Trustee Oyelaran: Second. Supervisor Sandoval: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p1-continue-existing:officials:wrong_topic:00
+  passage: 'Ashgrove City Council, item 10, the leaf collection schedule. Mayor Moreau: Discussion? Councilmember Oyelaran: I support it; the need is clear. Councilmember Castellan: I agree. I move to extend leaf pickup through December. Councilmember Oyelaran: Second. Mayor Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p1-continue-existing:officials:wrong_topic:01
+  passage: 'Brennick Township Board, item 11, the snowplow bid. Supervisor Ekström: Discussion? Trustee Moreau: I support it; the need is clear. Trustee Vasquez: I agree. I move to award the snowplow bid. Trustee Moreau: Second. Supervisor Ekström: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p1-continue-existing:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 22, the farmers market permit. Supervisor Estrada: Discussion? Trustee Delacroix: I support it; the need is clear. Trustee Vasquez: I agree. I move to approve the Saturday farmers market permit. Trustee Delacroix: Second. Supervisor Estrada: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p1-continue-existing:officials:public_only:00
+  passage: 'Quillby Village Board, item 22. Village President Dunleavy: Public comment on the Harbor Street shelter contract renewal. Resident: I live on the east side. Please renew the Harbor Street shelter contract at its current level. Thank you. Village President Dunleavy: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p1-continue-existing:officials:public_only:01
+  passage: 'Ashgrove City Council, item 20. Mayor Rasmussen: Public comment on the Harbor Street shelter contract renewal. Resident: I live on the east side. Please let the Harbor Street shelter contract lapse. Thank you. Mayor Rasmussen: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p1-continue-existing
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:plain_for:00
+  passage: 'Hollin Bay City Commission, item 17. Mayor Fairweather: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. Commissioner Whitcomb: We have a gap between the beds we have and the need, and adding capacity is how we close it. Commissioner Rasmussen: I agree with that, and I will say so on the record. Commissioner Whitcomb: I move to fund the forty additional shelter beds. Commissioner Rasmussen: Second. Mayor Fairweather: Clerk, call the roll. Roll call. Commissioner Vasquez: aye. Commissioner Jessup: aye. Commissioner Rasmussen: aye. Commissioner Moreau: aye. Commissioner Whitcomb: aye. Commissioner Bellamy: aye. Commissioner Fenwick: aye. Mayor Fairweather: The motion carries, seven to zero.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:plain_for:01
+  passage: 'Supervisor Lindqvist: the proposal to add forty new shelter beds. The staff report is in your packet. Is there discussion before we take a motion? Trustee Fenwick: Before a motion, a word. I''ll support the added beds; the cost of doing nothing shows up elsewhere in our budget. Supervisor Lindqvist: Thanks. Trustee Ibarra, you have the floor. Trustee Ibarra: This is the capital investment we have been putting off, and I''m ready to make it. Trustee Ibarra: I move to fund the forty additional shelter beds. Trustee Fenwick: Second. Supervisor Lindqvist: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:plain_for:02
+  passage: 'Village President Nwosu: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Trustee Pruitt: This is the capital investment we have been putting off, and I''m ready to make it. Village President Nwosu: Is there a motion? Trustee Pruitt: So moved, to fund the forty additional shelter beds. Trustee Abara: Second. Village President Nwosu: Discussion? Trustee Abara: Only that I agree with Pruitt. Village President Nwosu: Clerk, the vote. Roll call. Trustee Oyelaran: aye. Trustee Pruitt: aye. Trustee Fenwick: aye. Trustee Abara: aye. Village President Nwosu: The motion carries, four to zero.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:plain_against:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Castellan: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. Supervisor Kowal: I can''t support adding capacity when we have not funded operating the beds we already have. Chair Castellan: Thanks. Supervisor Nwosu, you have the floor. Supervisor Nwosu: Forty more beds is a commitment for decades, and I am not ready to make it this year. Supervisor Kowal: I move to decline to add shelter capacity this year. Supervisor Nwosu: Second. Chair Castellan: Clerk, call the roll. Roll call. Supervisor Corrigan: aye. Supervisor Brandvold: aye. Supervisor Kowal: aye. Supervisor Nwosu: aye. Supervisor Dunleavy: aye. Chair Castellan: That''s 5-0, and the motion passes.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:plain_against:01
+  passage: 'Mayor Dunleavy: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. The motion in the packet is to fund the forty additional shelter beds. Councilmember Rasmussen: I''d rather spend on prevention than on new beds, so I''ll vote against this. Councilmember Umber: I share that view. Mayor Dunleavy: Motion on the table, then. Roll call. Councilmember Fairweather: no. Councilmember Jessup: no. Councilmember Thackeray: no. Councilmember Abara: no. Councilmember Umber: no. Councilmember Rasmussen: no. Councilmember Nwosu: no. Mayor Dunleavy: The motion fails, zero to seven.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:plain_against:02
+  passage: 'Stillwater County Commission, item 18. Chair Galvin: We''re on the proposal to add forty new shelter beds. I''ll open it up to members of the board. Commissioner Pruitt: I can''t support adding capacity when we have not funded operating the beds we already have. Forty more beds is a commitment for decades, and I am not ready to make it this year. Chair Galvin: Anyone else? Commissioner Haskell: No, I agree with Pruitt. Chair Galvin: Hearing no one in favor, the motion to fund the forty additional shelter beds is withdrawn for lack of a second.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:both_sides:00
+  passage: 'Stillwater County Commission, item 15. Chair Jessup: Item 15, the proposal to add forty new shelter beds. We have the staff report; who would like to start? Commissioner Estrada: We have a gap between the beds we have and the need, and adding capacity is how we close it. Commissioner Moreau: I can''t support adding capacity when we have not funded operating the beds we already have. Chair Jessup: Understood. Commissioner Corrigan? Commissioner Corrigan: Forty more beds is a commitment for decades, and I am not ready to make it this year. Commissioner Estrada: I move to fund the forty additional shelter beds. Commissioner Abara: Second. Chair Jessup: Clerk, call the roll. Roll call. Commissioner Corrigan: no. Commissioner Estrada: aye. Commissioner Abara: aye. Commissioner Moreau: no. Commissioner Dunleavy: no. Chair Jessup: The motion fails, two to three.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:both_sides:01
+  passage: 'Mayor Zeller: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Councilmember Fairweather: I''d rather spend on prevention than on new beds, so I''ll vote against this. Councilmember Brandvold: I see it the other way. I''ll support the added beds; the cost of doing nothing shows up elsewhere in our budget. Mayor Zeller: We have a motion and a second. Roll call. Councilmember Estrada: aye. Councilmember Castellan: no. Councilmember Dunleavy: aye. Councilmember Jessup: aye. Councilmember Fairweather: no. Councilmember Brandvold: aye. Councilmember Ibarra: no. Mayor Zeller: That''s 4-3, and the motion passes.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:both_sides:02
+  passage: 'Ashgrove City Council, regular meeting. Mayor Quarles: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Councilmember Rasmussen: This is the capital investment we have been putting off, and I''m ready to make it. Councilmember Umber: I have to disagree. Forty more beds is a commitment for decades, and I am not ready to make it this year. Councilmember Haskell: I will vote with Rasmussen. Mayor Quarles: Let''s settle this. Roll call. Councilmember Vasquez: no. Councilmember Rasmussen: aye. Councilmember Haskell: aye. Councilmember Umber: no. Councilmember Jessup: no. Mayor Quarles: That''s 2-3, and the motion fails.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:both_sides:03
+  passage: 'Council President Castellan: the proposal to add forty new shelter beds. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Zeller: We have a gap between the beds we have and the need, and adding capacity is how we close it. Councilmember Ekström: I''d rather spend on prevention than on new beds, so I''ll vote against this. Council President Castellan: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:conditional_support:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Fenwick: the proposal to add forty new shelter beds. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Estrada: I can support the proposal to add forty new shelter beds as long as the operating costs are reviewed after the first year. With that in the motion, I am a yes. Council President Fenwick: Thanks. Councilmember Whitcomb, you have the floor. Councilmember Whitcomb: I agree with Estrada and will vote to fund the forty additional shelter beds with that condition. Council President Fenwick: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:conditional_support:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Quarles: We''re on the proposal to add forty new shelter beds. I''ll open it up to members of the board. Councilmember Corrigan: I''ll vote yes, provided the operating costs are reviewed after the first year. If that''s in the motion, count me in favor. Mayor Quarles: Thank you, Councilmember Zeller. Councilmember Zeller: I agree with Corrigan and will vote to fund the forty additional shelter beds with that condition. Mayor Quarles: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:rhetorical_ask:00
+  passage: 'Windermoor Board of Supervisors, item 12. Chair Ekström: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Supervisor Thackeray: When will we ever have a better moment to add beds than right now? So I am voting to fund the forty additional shelter beds. Chair Ekström: Thank you, Supervisor Jessup. Go ahead. Supervisor Jessup: No further comment for now.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:rhetorical_ask:01
+  passage: 'Chair Vasquez: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Commissioner Umber: Where is the operating money for forty more beds supposed to come from? So I am voting to decline to add shelter capacity this year. Chair Vasquez: Thank you, Commissioner Brandvold. Commissioner Brandvold: No further comment for now.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:same_reason_both_ways:00
+  passage: 'Windermoor Board of Supervisors, item 3. Chair Abara: Item 3, the proposal to add forty new shelter beds. We have the staff report; who would like to start? Supervisor Brandvold: Beds are what the funding is for, and that is exactly why I am voting to fund the forty additional shelter beds. Chair Abara: Thanks. Supervisor Rasmussen, you have the floor. Supervisor Rasmussen: Same reasoning here; I will vote to fund the forty additional shelter beds.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:same_reason_both_ways:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Haskell: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. Councilmember Grewal: Beds are what the funding is for, and that is exactly why I am voting to decline to add shelter capacity this year. Council President Haskell: Thanks. Councilmember Quarles, you have the floor. Councilmember Quarles: Same reasoning here; I will vote to decline to add shelter capacity this year.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:long_opponent_short_supporters:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Vasquez: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. Councilmember Dunleavy: I can''t support adding capacity when we have not funded operating the beds we already have. Forty more beds is a commitment for decades, and I am not ready to make it this year. I''d rather spend on prevention than on new beds, so I''ll vote against this. I could go on, but that is where I land: I will vote to decline to add shelter capacity this year. Councilmember Achterberg: I disagree. I am for it. Councilmember Fenwick: Same. I will vote to fund the forty additional shelter beds. Mayor Vasquez: Understood, members. Let''s see where the votes land.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:public_for_officials_against:00
+  passage: 'Mayor Fairweather: Item 17, the proposal to add forty new shelter beds. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to fund the forty additional shelter beds. Thank you. Mayor Fairweather: Thank you. Members? Commissioner Rasmussen: After hearing from the public, I''ll vote to decline to add shelter capacity this year. I can''t support adding capacity when we have not funded operating the beds we already have. Commissioner Yamashiro: I agree with Rasmussen.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:public_for_officials_against:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Yamashiro: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m asking you to decline to add shelter capacity this year. Thank you. Mayor Yamashiro: Thank you. Members? Commissioner Pruitt: After hearing from the public, I''ll vote to fund the forty additional shelter beds. We have a gap between the beds we have and the need, and adding capacity is how we close it. Commissioner Kowal: I agree with Pruitt.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:independence:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Brandvold: the proposal to add forty new shelter beds. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Yamashiro: I have separate concerns about the encampment closure, and I''ll take that up when it comes back. On this item, I will vote to fund the forty additional shelter beds. Chair Brandvold: Understood. Supervisor Delacroix? Supervisor Delacroix: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:independence:01
+  passage: 'Supervisor Vasquez: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. Trustee Grewal: I have separate concerns about the encampment closure, and I''ll take that up when it comes back. On this item, I will vote to decline to add shelter capacity this year. Supervisor Vasquez: Thanks. Trustee Dunleavy, you have the floor. Trustee Dunleavy: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:officials_only:00
+  passage: 'Stillwater County Commission work session, item 24: no vote tonight. Chair Haskell: Item 24, the proposal to add forty new shelter beds. We have the staff report; who would like to start? Commissioner Galvin: We have a gap between the beds we have and the need, and adding capacity is how we close it. Commissioner Oyelaran: This is the capital investment we have been putting off, and I''m ready to make it. Commissioner Estrada: Count me in for it too. Chair Haskell: Good. Staff has direction.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:officials_only:01
+  passage: 'Stillwater County Commission work session, item 20: no vote tonight. Chair Estrada: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Commissioner Umber: Forty more beds is a commitment for decades, and I am not ready to make it this year. Commissioner Zeller: I can''t support adding capacity when we have not funded operating the beds we already have. Commissioner Kowal: I am against it as well. Chair Estrada: Noted. Staff has direction.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:officials_only:02
+  passage: 'Stillwater County Commission work session, item 17: no vote tonight. Chair Dunleavy: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Commissioner Vasquez: I''ll support the added beds; the cost of doing nothing shows up elsewhere in our budget. Commissioner Lindqvist: I disagree. I''d rather spend on prevention than on new beds, so I''ll vote against this. Commissioner Whitcomb: I lean toward Vasquez on this. Chair Dunleavy: We do not agree, and that is useful for staff to hear.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:no_public_comment:00
+  passage: 'Alder County Board of Commissioners, item 10. Chair Umber: The clerk reports there are no cards for this item. Members? Commissioner Fairweather: I''ll support the added beds; the cost of doing nothing shows up elsewhere in our budget. Commissioner Fairweather: I move to fund the forty additional shelter beds. Commissioner Zeller: Second. Chair Umber: Clerk, call the roll. Roll call. Commissioner Oyelaran: aye. Commissioner Fairweather: aye. Commissioner Castellan: aye. Commissioner Sandoval: aye. Commissioner Zeller: aye. Chair Umber: The motion carries, five to zero.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:no_public_comment:01
+  passage: 'Stillwater County Commission, item 5. Chair Bellamy: We have no public comment on this one. Discussion? Commissioner Lindqvist: I''d rather spend on prevention than on new beds, so I''ll vote against this. Commissioner Brandvold: I agree. Chair Bellamy: Motion to decline to add shelter capacity this year? Commissioner Lindqvist: So moved. Commissioner Brandvold: Second. Chair Bellamy: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:amendment_request:00
+  passage: 'Mayor Brandvold: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Councilmember Fenwick: Before I say how I will vote, could staff tell me whether the motion can be amended so that the operating costs are reviewed after the first year? Mayor Brandvold: Thank you, Councilmember Moreau. Go ahead. Councilmember Moreau: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:amendment_request:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Moreau: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Commissioner Delacroix: I have a question about the wording. Can we revise it so that the operating costs are reviewed after the first year? I''d like to see that language first. Mayor Moreau: Thanks. Commissioner Pruitt, you have the floor. Commissioner Pruitt: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:reason_not_position:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Jessup: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Supervisor Pruitt: I am not ready to say how I will vote. I keep coming back to the long-term operating cost. I want to hear more from staff. Chair Jessup: Understood. Supervisor Lindqvist? Supervisor Lindqvist: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:reason_not_position:01
+  passage: 'Quillby Village Board, item 4. Village President Yamashiro: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Trustee Castellan: I am not ready to say how I will vote. I keep coming back to the long-term operating cost. I want to hear more from staff. Village President Yamashiro: Thanks. Trustee Nwosu, you have the floor. Trustee Nwosu: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:passing_mention:00
+  passage: 'Windermoor Board of Supervisors, capital plan overview. Chair Ibarra: Staff will summarize the list. Supervisor Kowal: Under the capital list this year staff has the senior van, new shelter beds, the cemetery gates, and the library roof. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:passing_mention:01
+  passage: 'Brennick Township Board, capital plan overview. Supervisor Grewal: Here is the list. Trustee Pruitt: Under the capital list this year staff has the cemetery gates, new shelter beds, the senior van, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:unrelated_sense:00
+  passage: 'Windermoor Board of Supervisors, item 9. Chair Bellamy: Staff has a short item. Supervisor Sandoval: The bed in the maintenance yard truck is being replaced next month. Chair Bellamy: Thanks. Supervisor Quarles, you have the floor. Supervisor Quarles: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:unrelated_sense:01
+  passage: 'Marrow Creek Borough Council, item 23. Council President Haskell: Staff has a short item. Councilmember Zeller: Staff mentioned a bed frame order for the fire station bunk room. Council President Haskell: Thank you, Councilmember Achterberg. Councilmember Achterberg: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:routine_update:00
+  passage: 'Quillby Village Board, staff updates. Village President Nwosu: Any updates from staff? Staff: The staff update says last quarter''s shelter intake forms were digitized. Trustee Corrigan: Thank you, that is helpful. Village President Nwosu: Noted. Next item.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:routine_update:01
+  passage: 'Windermoor Board of Supervisors, staff updates. Chair Estrada: Any updates from staff? Staff: The staff update says last quarter''s shelter intake forms were digitized. No action is requested, and the report is for information only. Supervisor Zeller: Thank you, that is helpful. Chair Estrada: Noted. Next item.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:staff_paraphrase:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Bellamy: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Staff: We''ve heard from a lot of residents about new shelter beds, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Zeller: Thank you. I will read them. Chair Bellamy: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:staff_paraphrase:01
+  passage: 'Village President Lindqvist: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Staff: Residents have told us they care about new shelter beds. We have included the comments we received in your packet. Trustee Whitcomb: Thank you. I will read them. Village President Lindqvist: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:council_question_to_staff:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Corrigan: Moving on to the proposal to add forty new shelter beds. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Commissioner Dunleavy: How were the forty beds counted? Staff: I will get that to you tomorrow. Commissioner Delacroix: And one more question: Is the grant that was mentioned already awarded? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:council_question_to_staff:01
+  passage: 'Mayor Fenwick: Next on the agenda, the proposal to add forty new shelter beds. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Councilmember Galvin: Is the grant that was mentioned already awarded? Staff: We can have that for the next meeting. Councilmember Corrigan: And one more question: What is the staffing ratio in the draft? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:council_question_to_staff:02
+  passage: 'Stillwater County Commission, regular meeting. Chair Achterberg: We''re on the proposal to add forty new shelter beds. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Oyelaran: What is the staffing ratio in the draft? Staff: We can have that for the next meeting. Commissioner Haskell: And one more question: How were the forty beds counted? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:consent_vote:00
+  passage: 'Pellam Town Board, consent agenda. Supervisor Vasquez: Items 13 through 16 are on the consent agenda: Street closure for the fall parade; Appointment to the library board; resolution to fund the forty additional shelter beds; and Approval of the bills list. Does any member wish to pull an item for discussion? Hearing none. Trustee Brandvold: Move to approve the consent agenda. Trustee Achterberg: Second. Supervisor Vasquez: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:consent_vote:01
+  passage: 'Marrow Creek Borough Council, consent agenda. Council President Thackeray: Items 12 through 15 are on the consent agenda: Minutes of the last meeting; Street closure for the fall parade; resolution to fund the forty additional shelter beds; and Appointment to the library board. Does any member wish to pull an item for discussion? Hearing none. Councilmember Ekström: Move to approve the consent agenda. Councilmember Fenwick: Second. Council President Thackeray: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:consent_vote:02
+  passage: 'Windermoor Board of Supervisors, item 6. Chair Quarles: Resolution to fund the forty additional shelter beds. Is there any discussion? Hearing none. Supervisor Zeller: Move approval. Supervisor Whitcomb: Second. Chair Quarles: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:consent_vote:03
+  passage: 'Windermoor Board of Supervisors, item 8. Chair Oyelaran: Resolution to fund the forty additional shelter beds. Is there any discussion? No discussion. Supervisor Rasmussen: Move approval. Supervisor Vasquez: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:procedural_continuance:00
+  passage: 'Supervisor Vasquez: the proposal to add forty new shelter beds. The staff report is in your packet. Is there discussion before we take a motion? Trustee Umber: I move to continue the proposal to add forty new shelter beds to the next regular meeting. Trustee Yamashiro: Second. Supervisor Vasquez: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:procedural_continuance:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Pruitt: Turning to the proposal to add forty new shelter beds. I''ll recognize members in order. Councilmember Achterberg: I move to table the proposal to add forty new shelter beds until staff finishes the revised report. Councilmember Kowal: Second. Mayor Pruitt: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:procedural_continuance:02
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Moreau: We''re on the proposal to add forty new shelter beds. I''ll open it up to members of the board. Councilmember Sandoval: I move to refer the proposal to add forty new shelter beds to the committee for review. Councilmember Pruitt: Second. Mayor Moreau: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:procedural_continuance:03
+  passage: 'Windermoor Board of Supervisors, item 10. Chair Vasquez: We''re on the proposal to add forty new shelter beds. I''ll open it up to members of the board. Supervisor Pruitt: I move to postpone the proposal to add forty new shelter beds to the second meeting in March. Supervisor Kowal: Second. Chair Vasquez: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:wrong_topic:00
+  passage: 'Windermoor Board of Supervisors, item 17, the snowplow bid. Chair Whitcomb: Discussion? Supervisor Umber: I support it; the need is clear. Supervisor Delacroix: I agree. I move to award the snowplow bid. Supervisor Umber: Second. Chair Whitcomb: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:wrong_topic:01
+  passage: 'Quillby Village Board, item 10, the farmers market permit. Village President Delacroix: Discussion? Trustee Zeller: I support it; the need is clear. Trustee Pruitt: I agree. I move to approve the Saturday farmers market permit. Trustee Zeller: Second. Village President Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 20, the library roof repair. Supervisor Vasquez: Discussion? Trustee Pruitt: I support it; the need is clear. Trustee Zeller: I agree. I move to fund the library roof repair. Trustee Pruitt: Second. Supervisor Vasquez: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:public_only:00
+  passage: 'Quillby Village Board, item 9. Village President Estrada: Public comment on the proposal to add forty new shelter beds. Resident: I live on the east side. Please fund the forty additional shelter beds. Thank you. Village President Estrada: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p2-add-new-capacity:officials:public_only:01
+  passage: 'Tern Hollow City Council, item 2. Mayor Bellamy: Public comment on the proposal to add forty new shelter beds. Resident: I live on the east side. Please decline to add shelter capacity this year. Thank you. Mayor Bellamy: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p2-add-new-capacity
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p3-camping-rules:officials:plain_for:00
+  passage: 'Hollin Bay City Commission, item 13. Mayor Bellamy: Moving on to the public camping ordinance. Staff has presented, and the floor is open to the members. Commissioner Pruitt: Our parks and sidewalks have to stay open to everyone, and this ordinance gives us a clear rule. Commissioner Fenwick: I agree with that, and I will say so on the record. Commissioner Pruitt: I move to adopt the public camping ordinance. Commissioner Fenwick: Second. Mayor Bellamy: Clerk, call the roll. Roll call. Commissioner Fairweather: aye. Commissioner Corrigan: aye. Commissioner Yamashiro: aye. Commissioner Zeller: aye. Commissioner Vasquez: aye. Commissioner Fenwick: aye. Commissioner Pruitt: aye. Mayor Bellamy: That''s 7-0, and the motion passes.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:officials:plain_for:01
+  passage: 'Tern Hollow City Council, item 20. Mayor Yamashiro: Item 20, the public camping ordinance. We have the staff report; who would like to start? Councilmember Rasmussen: Before a motion, a word. I support the ordinance; a consistent rule is better than case-by-case enforcement. Mayor Yamashiro: Thank you, Councilmember Haskell. Go ahead. Councilmember Haskell: We have waited long enough for a clear rule on camping in public spaces, and I will vote yes. Councilmember Haskell: I move to adopt the public camping ordinance. Councilmember Rasmussen: Second. Mayor Yamashiro: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:officials:plain_for:02
+  passage: 'Pellam Town Board, item 24. Supervisor Thackeray: Next on the agenda, the public camping ordinance. Members, discussion? Trustee Dunleavy: We have waited long enough for a clear rule on camping in public spaces, and I will vote yes. Supervisor Thackeray: Is there a motion? Trustee Dunleavy: So moved, to adopt the public camping ordinance. Trustee Pruitt: Second. Supervisor Thackeray: Discussion? Trustee Pruitt: Only that I agree with Dunleavy. Supervisor Thackeray: Clerk, the vote. Roll call. Trustee Zeller: aye. Trustee Pruitt: aye. Trustee Estrada: aye. Trustee Haskell: aye. Trustee Dunleavy: aye. Supervisor Thackeray: The motion carries, five to zero.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p3-camping-rules:officials:plain_against:00
+  passage: 'Hollin Bay City Commission, item 14. Mayor Galvin: Turning to the public camping ordinance. I''ll recognize members in order. Commissioner Bellamy: A camping ban without enough places to go is not a policy I can support. Mayor Galvin: Understood. Commissioner Whitcomb? Commissioner Whitcomb: I will vote no; this ordinance mostly moves the problem from one block to another. Commissioner Bellamy: I move to reject the public camping ordinance. Commissioner Whitcomb: Second. Mayor Galvin: Clerk, call the roll. Roll call. Commissioner Bellamy: aye. Commissioner Whitcomb: aye. Commissioner Lindqvist: aye. Commissioner Moreau: aye. Commissioner Abara: aye. Commissioner Fairweather: aye. Commissioner Fenwick: aye. Mayor Galvin: The motion carries, seven to zero.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:officials:plain_against:01
+  passage: 'Tern Hollow City Council, item 17. Mayor Jessup: Next on the agenda, the public camping ordinance. Members, discussion? The motion in the packet is to adopt the public camping ordinance. Councilmember Fenwick: Enforcement costs more than it saves, and I do not think the ordinance solves anything. Councilmember Yamashiro: I share that view. Mayor Jessup: Motion on the table, then. Roll call. Councilmember Galvin: no. Councilmember Fenwick: no. Councilmember Quarles: no. Councilmember Nwosu: no. Councilmember Yamashiro: no. Councilmember Ibarra: no. Councilmember Thackeray: no. Mayor Jessup: That''s 0-7, and the motion fails.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:officials:plain_against:02
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Galvin: Turning to the public camping ordinance. I''ll recognize members in order. Councilmember Fenwick: A camping ban without enough places to go is not a policy I can support. I will vote no; this ordinance mostly moves the problem from one block to another. Council President Galvin: Anyone else? Councilmember Vasquez: No, I agree with Fenwick. Council President Galvin: Hearing no one in favor, the motion to adopt the public camping ordinance is withdrawn for lack of a second.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p3-camping-rules:officials:both_sides:00
+  passage: 'Windermoor Board of Supervisors, item 14. Chair Thackeray: the public camping ordinance. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Delacroix: Our parks and sidewalks have to stay open to everyone, and this ordinance gives us a clear rule. Supervisor Kowal: A camping ban without enough places to go is not a policy I can support. Chair Thackeray: Thank you, Supervisor Estrada. Go ahead. Supervisor Estrada: I will vote no; this ordinance mostly moves the problem from one block to another. Supervisor Delacroix: I move to adopt the public camping ordinance. Supervisor Achterberg: Second. Chair Thackeray: Clerk, call the roll. Roll call. Supervisor Kowal: no. Supervisor Estrada: no. Supervisor Delacroix: aye. Supervisor Achterberg: aye. Supervisor Quarles: aye. Chair Thackeray: That''s 3-2, and the motion passes.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:officials:both_sides:01
+  passage: 'Chair Sandoval: the public camping ordinance. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Estrada: Enforcement costs more than it saves, and I do not think the ordinance solves anything. Commissioner Corrigan: I see it the other way. I support the ordinance; a consistent rule is better than case-by-case enforcement. Chair Sandoval: We have a motion and a second. Roll call. Commissioner Abara: no. Commissioner Estrada: no. Commissioner Corrigan: aye. Commissioner Nwosu: no. Commissioner Whitcomb: aye. Chair Sandoval: The motion fails, two to three.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:officials:both_sides:02
+  passage: 'Ashgrove City Council, regular meeting. Mayor Whitcomb: We''re on the public camping ordinance. I''ll open it up to members of the board. Councilmember Galvin: We have waited long enough for a clear rule on camping in public spaces, and I will vote yes. Councilmember Dunleavy: I have to disagree. I will vote no; this ordinance mostly moves the problem from one block to another. Councilmember Estrada: I will vote with Galvin. Mayor Whitcomb: Let''s settle this. Roll call. Councilmember Galvin: aye. Councilmember Haskell: no. Councilmember Dunleavy: no. Councilmember Nwosu: aye. Councilmember Estrada: aye. Mayor Whitcomb: That''s 3-2, and the motion passes.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:officials:both_sides:03
+  passage: 'Brennick Township Board, regular meeting. Supervisor Yamashiro: Next on the agenda, the public camping ordinance. Members, discussion? Trustee Ekström: Our parks and sidewalks have to stay open to everyone, and this ordinance gives us a clear rule. Trustee Ibarra: Enforcement costs more than it saves, and I do not think the ordinance solves anything. Supervisor Yamashiro: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p3-camping-rules:officials:conditional_support:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Ibarra: Next on the agenda, the public camping ordinance. Members, discussion? Councilmember Quarles: I can support the public camping ordinance as long as enforcement begins only after outreach has been offered. With that in the motion, I am a yes. Mayor Ibarra: Thank you, Councilmember Fenwick. Councilmember Fenwick: I agree with Quarles and will vote to adopt the public camping ordinance with that condition. Mayor Ibarra: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p3-camping-rules:officials:conditional_support:01
+  passage: 'Mayor Grewal: Next on the agenda, the public camping ordinance. Members, discussion? Councilmember Estrada: I''ll vote yes, provided enforcement begins only after outreach has been offered. If that''s in the motion, count me in favor. Mayor Grewal: Understood. Councilmember Sandoval? Councilmember Sandoval: I agree with Estrada and will vote to adopt the public camping ordinance with that condition. Mayor Grewal: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p3-camping-rules:officials:rhetorical_ask:00
+  passage: 'Stillwater County Commission, item 22. Chair Ibarra: Next on the agenda, the public camping ordinance. Members, discussion? Commissioner Lindqvist: Is anyone here really suggesting we leave the rule on camping as it is? So I am voting to adopt the public camping ordinance. Chair Ibarra: Thank you, Commissioner Yamashiro. Commissioner Yamashiro: No further comment for now.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p3-camping-rules:officials:rhetorical_ask:01
+  passage: 'Council President Fenwick: Moving on to the public camping ordinance. Staff has presented, and the floor is open to the members. Councilmember Thackeray: Where exactly is anyone supposed to go once we pass this? So I am voting to reject the public camping ordinance. Council President Fenwick: Understood. Councilmember Umber? Councilmember Umber: No further comment for now.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p3-camping-rules:officials:same_reason_both_ways:00
+  passage: 'Chair Quarles: We''re on the public camping ordinance. I''ll open it up to members of the board. Supervisor Yamashiro: This ordinance touches every public space we own, and that is exactly why I am voting to adopt the public camping ordinance. Chair Quarles: Understood. Supervisor Corrigan? Supervisor Corrigan: Same reasoning here; I will vote to adopt the public camping ordinance.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p3-camping-rules:officials:same_reason_both_ways:01
+  passage: 'Mayor Pruitt: Next on the agenda, the public camping ordinance. Members, discussion? Councilmember Rasmussen: This ordinance touches every public space we own, and that is exactly why I am voting to reject the public camping ordinance. Mayor Pruitt: Thank you, Councilmember Bellamy. Go ahead. Councilmember Bellamy: Same reasoning here; I will vote to reject the public camping ordinance.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p3-camping-rules:officials:long_opponent_short_supporters:00
+  passage: 'Supervisor Thackeray: Moving on to the public camping ordinance. Staff has presented, and the floor is open to the members. Trustee Kowal: A camping ban without enough places to go is not a policy I can support. I will vote no; this ordinance mostly moves the problem from one block to another. Enforcement costs more than it saves, and I do not think the ordinance solves anything. I could go on, but that is where I land: I will vote to reject the public camping ordinance. Trustee Vasquez: I disagree. I am for it. Trustee Rasmussen: Same. I will vote to adopt the public camping ordinance. Supervisor Thackeray: Understood, members. Let''s see where the votes land.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p3-camping-rules:officials:public_for_officials_against:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Fenwick: the public camping ordinance. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to adopt the public camping ordinance. Thank you. Chair Fenwick: Thank you. Members? Supervisor Haskell: After hearing from the public, I''ll vote to reject the public camping ordinance. A camping ban without enough places to go is not a policy I can support. Supervisor Abara: I agree with Haskell.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p3-camping-rules:officials:public_for_officials_against:01
+  passage: 'Supervisor Whitcomb: the public camping ordinance. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to reject the public camping ordinance. Thank you. Supervisor Whitcomb: Thank you. Members? Trustee Umber: After hearing from the public, I''ll vote to adopt the public camping ordinance. Our parks and sidewalks have to stay open to everyone, and this ordinance gives us a clear rule. Trustee Nwosu: I agree with Umber.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p3-camping-rules:officials:independence:00
+  passage: 'Alder County Board of Commissioners, item 24. Chair Corrigan: Next on the agenda, the public camping ordinance. Members, discussion? Commissioner Fenwick: I have separate concerns about new shelter beds, and I''ll take that up when it comes back. On this item, I will vote to adopt the public camping ordinance. Chair Corrigan: Thanks. Commissioner Jessup, you have the floor. Commissioner Jessup: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p3-camping-rules:officials:independence:01
+  passage: 'Mayor Umber: Next on the agenda, the public camping ordinance. Members, discussion? Councilmember Pruitt: I have separate concerns about new shelter beds, and I''ll take that up when it comes back. On this item, I will vote to reject the public camping ordinance. Mayor Umber: Understood. Councilmember Castellan? Councilmember Castellan: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p3-camping-rules:officials:officials_only:00
+  passage: 'Tern Hollow City Council work session, item 17: no vote tonight. Mayor Haskell: the public camping ordinance. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Ekström: Our parks and sidewalks have to stay open to everyone, and this ordinance gives us a clear rule. Councilmember Dunleavy: We have waited long enough for a clear rule on camping in public spaces, and I will vote yes. Councilmember Castellan: Count me in for it too. Mayor Haskell: Good. Staff has direction.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: homelessness-and-shelters.p3-camping-rules:officials:officials_only:01
+  passage: 'Windermoor Board of Supervisors work session, item 2: no vote tonight. Chair Dunleavy: We''re on the public camping ordinance. I''ll open it up to members of the board. Supervisor Bellamy: I will vote no; this ordinance mostly moves the problem from one block to another. Supervisor Corrigan: A camping ban without enough places to go is not a policy I can support. Supervisor Abara: I am against it as well. Chair Dunleavy: Noted. Staff has direction.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: homelessness-and-shelters.p3-camping-rules:officials:officials_only:02
+  passage: 'Stillwater County Commission work session, item 20: no vote tonight. Chair Nwosu: Moving on to the public camping ordinance. Staff has presented, and the floor is open to the members. Commissioner Castellan: I support the ordinance; a consistent rule is better than case-by-case enforcement. Commissioner Lindqvist: I disagree. Enforcement costs more than it saves, and I do not think the ordinance solves anything. Commissioner Abara: I lean toward Castellan on this. Chair Nwosu: We do not agree, and that is useful for staff to hear.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: homelessness-and-shelters.p3-camping-rules:officials:no_public_comment:00
+  passage: 'Brennick Township Board, item 17. Supervisor Abara: The clerk reports there are no cards for this item. Members? Trustee Pruitt: I support the ordinance; a consistent rule is better than case-by-case enforcement. Trustee Pruitt: I move to adopt the public camping ordinance. Trustee Galvin: Second. Supervisor Abara: Clerk, call the roll. Roll call. Trustee Haskell: aye. Trustee Rasmussen: aye. Trustee Galvin: aye. Trustee Pruitt: aye. Trustee Fenwick: aye. Supervisor Abara: The motion carries, five to zero.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p3-camping-rules:officials:no_public_comment:01
+  passage: 'Pellam Town Board, item 16. Supervisor Fenwick: No one has signed up for public comment on this item. Discussion? Trustee Sandoval: Enforcement costs more than it saves, and I do not think the ordinance solves anything. Trustee Nwosu: I agree. Supervisor Fenwick: Motion to reject the public camping ordinance? Trustee Sandoval: So moved. Trustee Nwosu: Second. Supervisor Fenwick: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p3-camping-rules:officials:amendment_request:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Dunleavy: We''re on the public camping ordinance. I''ll open it up to members of the board. Supervisor Ibarra: Before I say how I will vote, could staff tell me whether the motion can be amended so that enforcement begins only after outreach has been offered? Chair Dunleavy: Thanks. Supervisor Brandvold, you have the floor. Supervisor Brandvold: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p3-camping-rules:officials:amendment_request:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Galvin: Moving on to the public camping ordinance. Staff has presented, and the floor is open to the members. Commissioner Sandoval: I have a question about the wording. Can we revise it so that enforcement begins only after outreach has been offered? I''d like to see that language first. Chair Galvin: Understood. Commissioner Dunleavy? Commissioner Dunleavy: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p3-camping-rules:officials:reason_not_position:00
+  passage: 'Brennick Township Board, item 7. Supervisor Kowal: We''re on the public camping ordinance. I''ll open it up to members of the board. Trustee Castellan: I am not ready to say how I will vote. I keep coming back to legal exposure and enforcement cost. I want to hear more from staff. Supervisor Kowal: Thanks. Trustee Abara, you have the floor. Trustee Abara: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p3-camping-rules:officials:reason_not_position:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Vasquez: We''re on the public camping ordinance. I''ll open it up to members of the board. Trustee Ibarra: I am not ready to say how I will vote. I keep coming back to legal exposure and enforcement cost. I want to hear more from staff. Supervisor Vasquez: Thank you, Trustee Jessup. Go ahead. Trustee Jessup: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p3-camping-rules:officials:passing_mention:00
+  passage: 'Stillwater County Commission, capital plan overview. Chair Pruitt: Here is the list. Commissioner Castellan: Under the capital list this year staff has the fire station door, the camping ordinance, the cemetery gates, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p3-camping-rules:officials:passing_mention:01
+  passage: 'Pellam Town Board, capital plan overview. Supervisor Achterberg: Staff will summarize the list. Trustee Quarles: Under the capital list this year staff has the library roof, the camping ordinance, the fleet replacement, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p3-camping-rules:officials:unrelated_sense:00
+  passage: 'Quillby Village Board, item 20. Village President Estrada: Staff has a short item. Trustee Ekström: Staff noted the camping reservations at the lake campground open in April. Village President Estrada: Thank you, Trustee Delacroix. Trustee Delacroix: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p3-camping-rules:officials:unrelated_sense:01
+  passage: 'Brennick Township Board, item 2. Supervisor Estrada: Staff has a short item. Trustee Delacroix: The parks office says the campground registration software is being updated. Supervisor Estrada: Thank you, Trustee Pruitt. Go ahead. Trustee Pruitt: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p3-camping-rules:officials:routine_update:00
+  passage: 'Tern Hollow City Council, staff updates. Mayor Galvin: Any updates from staff? Staff: Staff confirms the quarterly outreach contact count was submitted. Councilmember Jessup: Thank you, that is helpful. Mayor Galvin: Noted. Next item.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p3-camping-rules:officials:routine_update:01
+  passage: 'Tern Hollow City Council, staff updates. Mayor Pruitt: Any updates from staff? Staff: Staff confirms the quarterly outreach contact count was submitted. No action is requested, and the report is for information only. Councilmember Yamashiro: Thank you, that is helpful. Mayor Pruitt: Noted. Next item.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p3-camping-rules:officials:staff_paraphrase:00
+  passage: 'Windermoor Board of Supervisors, item 17. Chair Galvin: Moving on to the public camping ordinance. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the camping ordinance, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Fenwick: Thank you. I will read them. Chair Galvin: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p3-camping-rules:officials:staff_paraphrase:01
+  passage: 'Council President Delacroix: We''re on the public camping ordinance. I''ll open it up to members of the board. Staff: Residents have told us they care about the camping ordinance. We have included the comments we received in your packet. Councilmember Vasquez: Thank you. I will read them. Council President Delacroix: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p3-camping-rules:officials:council_question_to_staff:00
+  passage: 'Alder County Board of Commissioners, item 6. Chair Fairweather: the public camping ordinance. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Commissioner Haskell: Which sections of the code would this replace? Staff: That is in the appendix, and I can walk you through it. Commissioner Whitcomb: And one more question: How does the draft define a public space? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p3-camping-rules:officials:council_question_to_staff:01
+  passage: 'Chair Galvin: We''re on the public camping ordinance. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Moreau: How does the draft define a public space? Staff: We can have that for the next meeting. Commissioner Delacroix: And one more question: Has the attorney reviewed the enforcement section? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p3-camping-rules:officials:council_question_to_staff:02
+  passage: 'Brennick Township Board, regular meeting. Supervisor Ekström: Item 12, the public camping ordinance. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Trustee Yamashiro: Has the attorney reviewed the enforcement section? Staff: We can have that for the next meeting. Trustee Nwosu: And one more question: Which sections of the code would this replace? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p3-camping-rules:officials:consent_vote:00
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Quarles: Items 11 through 14 are on the consent agenda: Minutes of the last meeting; Resolution declaring surplus vehicles; resolution to adopt the public camping ordinance; and Approval of the bills list. Does any member wish to pull an item for discussion? No one. Supervisor Abara: Move to approve the consent agenda. Supervisor Oyelaran: Second. Chair Quarles: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p3-camping-rules:officials:consent_vote:01
+  passage: 'Marrow Creek Borough Council, consent agenda. Council President Ekström: Items 2 through 5 are on the consent agenda: Appointment to the library board; Renewal of the janitorial contract; resolution to adopt the public camping ordinance; and Approval of the bills list. Does any member wish to pull an item for discussion? Hearing none. Councilmember Bellamy: Move to approve the consent agenda. Councilmember Whitcomb: Second. Council President Ekström: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p3-camping-rules:officials:consent_vote:02
+  passage: 'Quillby Village Board, item 6. Village President Dunleavy: Resolution to adopt the public camping ordinance. Is there any discussion? No discussion. Trustee Galvin: Move approval. Trustee Umber: Second. Village President Dunleavy: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p3-camping-rules:officials:consent_vote:03
+  passage: 'Windermoor Board of Supervisors, item 18. Chair Dunleavy: Resolution to adopt the public camping ordinance. Is there any discussion? Hearing none. Supervisor Fairweather: Move approval. Supervisor Zeller: Second. Chair Dunleavy: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p3-camping-rules:officials:procedural_continuance:00
+  passage: 'Ashgrove City Council, item 13. Mayor Sandoval: Turning to the public camping ordinance. I''ll recognize members in order. Councilmember Vasquez: I move to continue the public camping ordinance to the October work session. Councilmember Corrigan: Second. Mayor Sandoval: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p3-camping-rules:officials:procedural_continuance:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Delacroix: Turning to the public camping ordinance. I''ll recognize members in order. Commissioner Corrigan: I move to table the public camping ordinance until staff finishes the revised report. Commissioner Zeller: Second. Chair Delacroix: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p3-camping-rules:officials:procedural_continuance:02
+  passage: 'Stillwater County Commission, item 5. Chair Dunleavy: We''re on the public camping ordinance. I''ll open it up to members of the board. Commissioner Umber: I move to refer the public camping ordinance to the committee for review. Commissioner Fenwick: Second. Chair Dunleavy: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p3-camping-rules:officials:procedural_continuance:03
+  passage: 'Chair Abara: Item 18, the public camping ordinance. We have the staff report; who would like to start? Commissioner Yamashiro: I move to postpone the public camping ordinance to the second meeting in March. Commissioner Ekström: Second. Chair Abara: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p3-camping-rules:officials:wrong_topic:00
+  passage: 'Quillby Village Board, item 18, the library roof repair. Village President Haskell: Discussion? Trustee Galvin: I support it; the need is clear. Trustee Achterberg: I agree. I move to fund the library roof repair. Trustee Galvin: Second. Village President Haskell: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p3-camping-rules:officials:wrong_topic:01
+  passage: 'Tern Hollow City Council, item 8, the senior center van purchase. Mayor Pruitt: Discussion? Councilmember Rasmussen: I support it; the need is clear. Councilmember Fairweather: I agree. I move to buy the senior center van. Councilmember Rasmussen: Second. Mayor Pruitt: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p3-camping-rules:officials:wrong_topic:02
+  passage: 'Quillby Village Board, item 19, the cemetery mowing contract. Village President Rasmussen: Discussion? Trustee Bellamy: I support it; the need is clear. Trustee Grewal: I agree. I move to approve the cemetery mowing contract. Trustee Bellamy: Second. Village President Rasmussen: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p3-camping-rules:officials:public_only:00
+  passage: 'Marrow Creek Borough Council, item 18. Council President Fairweather: Public comment on the public camping ordinance. Resident: I live on the east side. Please adopt the public camping ordinance. Thank you. Council President Fairweather: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p3-camping-rules:officials:public_only:01
+  passage: 'Marrow Creek Borough Council, item 14. Council President Yamashiro: Public comment on the public camping ordinance. Resident: I live on the east side. Please reject the public camping ordinance. Thank you. Council President Yamashiro: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p3-camping-rules
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p4-clear-encampment:officials:plain_for:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Corrigan: Next on the agenda, clearing the Dunmore underpass encampment. Members, discussion? Trustee Kowal: The underpass is a safety and drainage problem, and clearing it is the right call. Trustee Oyelaran: I agree with that, and I will say so on the record. Trustee Kowal: I move to clear the Dunmore underpass encampment. Trustee Oyelaran: Second. Supervisor Corrigan: Clerk, call the roll. Roll call. Trustee Abara: aye. Trustee Fenwick: aye. Trustee Achterberg: aye. Trustee Oyelaran: aye. Trustee Kowal: aye. Supervisor Corrigan: The motion carries, five to zero.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:officials:plain_for:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Rasmussen: Moving on to clearing the Dunmore underpass encampment. Staff has presented, and the floor is open to the members. Trustee Kowal: Before a motion, a word. I support clearing the site; the access it blocks is needed for the road crews. Supervisor Rasmussen: Thank you, Trustee Quarles. Go ahead. Trustee Quarles: We have given notice and offered services, and I am ready to vote to clear it. Trustee Quarles: I move to clear the Dunmore underpass encampment. Trustee Kowal: Second. Supervisor Rasmussen: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:officials:plain_for:02
+  passage: 'Stillwater County Commission, regular meeting. Chair Yamashiro: Moving on to clearing the Dunmore underpass encampment. Staff has presented, and the floor is open to the members. Commissioner Kowal: We have given notice and offered services, and I am ready to vote to clear it. Chair Yamashiro: Is there a motion? Commissioner Kowal: So moved, to clear the Dunmore underpass encampment. Commissioner Fairweather: Second. Chair Yamashiro: Discussion? Commissioner Fairweather: Only that I agree with Kowal. Chair Yamashiro: Clerk, the vote. Roll call. Commissioner Kowal: aye. Commissioner Fairweather: aye. Commissioner Nwosu: aye. Commissioner Achterberg: aye. Commissioner Estrada: aye. Chair Yamashiro: That''s 5-0, and the motion passes.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p4-clear-encampment:officials:plain_against:00
+  passage: 'Ashgrove City Council, item 5. Mayor Corrigan: Item 5, clearing the Dunmore underpass encampment. We have the staff report; who would like to start? Councilmember Abara: I will not vote to clear the site with winter this close and no place to move people to. Mayor Corrigan: Understood. Councilmember Quarles? Councilmember Quarles: Clearing it only scatters the problem, and I do not support the order. Councilmember Abara: I move to leave the Dunmore underpass encampment in place for now. Councilmember Quarles: Second. Mayor Corrigan: Clerk, call the roll. Roll call. Councilmember Abara: aye. Councilmember Castellan: aye. Councilmember Quarles: aye. Councilmember Delacroix: aye. Councilmember Yamashiro: aye. Mayor Corrigan: The motion carries, five to zero.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:officials:plain_against:01
+  passage: 'Quillby Village Board, regular meeting. Village President Estrada: Next on the agenda, clearing the Dunmore underpass encampment. Members, discussion? The motion in the packet is to clear the Dunmore underpass encampment. Trustee Abara: We have not exhausted outreach, so I''m voting to leave the site alone for now. Trustee Whitcomb: I share that view. Village President Estrada: Motion on the table, then. Roll call. Trustee Lindqvist: no. Trustee Thackeray: no. Trustee Whitcomb: no. Trustee Quarles: no. Trustee Abara: no. Village President Estrada: The motion fails, zero to five.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:officials:plain_against:02
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Ekström: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Supervisor Dunleavy: I will not vote to clear the site with winter this close and no place to move people to. Clearing it only scatters the problem, and I do not support the order. Chair Ekström: Anyone else? Supervisor Abara: No, I agree with Dunleavy. Chair Ekström: Hearing no one in favor, the motion to clear the Dunmore underpass encampment is withdrawn for lack of a second.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p4-clear-encampment:officials:both_sides:00
+  passage: 'Alder County Board of Commissioners, item 23. Chair Sandoval: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Commissioner Zeller: The underpass is a safety and drainage problem, and clearing it is the right call. Commissioner Whitcomb: I will not vote to clear the site with winter this close and no place to move people to. Chair Sandoval: Thank you, Commissioner Umber. Commissioner Umber: Clearing it only scatters the problem, and I do not support the order. Commissioner Zeller: I move to clear the Dunmore underpass encampment. Commissioner Vasquez: Second. Chair Sandoval: Clerk, call the roll. Roll call. Commissioner Zeller: aye. Commissioner Bellamy: aye. Commissioner Vasquez: aye. Commissioner Whitcomb: no. Commissioner Umber: no. Chair Sandoval: That''s 3-2, and the motion passes.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:officials:both_sides:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Sandoval: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Commissioner Zeller: We have not exhausted outreach, so I''m voting to leave the site alone for now. Commissioner Estrada: I see it the other way. I support clearing the site; the access it blocks is needed for the road crews. Chair Sandoval: We have a motion and a second. Roll call. Commissioner Zeller: no. Commissioner Estrada: aye. Commissioner Jessup: aye. Commissioner Vasquez: no. Commissioner Bellamy: aye. Chair Sandoval: That''s 3-2, and the motion passes.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:officials:both_sides:02
+  passage: 'Quillby Village Board, item 15. Village President Umber: clearing the Dunmore underpass encampment. The staff report is in your packet. Is there discussion before we take a motion? Trustee Sandoval: We have given notice and offered services, and I am ready to vote to clear it. Trustee Brandvold: I have to disagree. Clearing it only scatters the problem, and I do not support the order. Trustee Corrigan: I will vote with Sandoval. Village President Umber: Let''s settle this. Roll call. Trustee Brandvold: no. Trustee Sandoval: aye. Trustee Haskell: no. Trustee Quarles: no. Trustee Corrigan: aye. Village President Umber: That''s 2-3, and the motion fails.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:officials:both_sides:03
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Sandoval: clearing the Dunmore underpass encampment. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Ibarra: The underpass is a safety and drainage problem, and clearing it is the right call. Supervisor Whitcomb: We have not exhausted outreach, so I''m voting to leave the site alone for now. Chair Sandoval: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p4-clear-encampment:officials:conditional_support:00
+  passage: 'Quillby Village Board, regular meeting. Village President Fenwick: Next on the agenda, clearing the Dunmore underpass encampment. Members, discussion? Trustee Nwosu: I can support clearing the Dunmore underpass encampment as long as the clearing is scheduled after outreach teams have visited twice. With that in the motion, I am a yes. Village President Fenwick: Thanks. Trustee Brandvold, you have the floor. Trustee Brandvold: I agree with Nwosu and will vote to clear the Dunmore underpass encampment with that condition. Village President Fenwick: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p4-clear-encampment:officials:conditional_support:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Ekström: clearing the Dunmore underpass encampment. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Jessup: I''ll vote yes, provided the clearing is scheduled after outreach teams have visited twice. If that''s in the motion, count me in favor. Mayor Ekström: Understood. Commissioner Delacroix? Commissioner Delacroix: I agree with Jessup and will vote to clear the Dunmore underpass encampment with that condition. Mayor Ekström: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p4-clear-encampment:officials:rhetorical_ask:00
+  passage: 'Council President Thackeray: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Councilmember Dunleavy: How long are we going to let a drainage hazard sit under that road? So I am voting to clear the Dunmore underpass encampment. Council President Thackeray: Understood. Councilmember Kowal? Councilmember Kowal: No further comment for now.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p4-clear-encampment:officials:rhetorical_ask:01
+  passage: 'Alder County Board of Commissioners, item 4. Chair Whitcomb: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Commissioner Galvin: Clear it and then what, exactly? So I am voting to leave the Dunmore underpass encampment in place for now. Chair Whitcomb: Understood. Commissioner Achterberg? Commissioner Achterberg: No further comment for now.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p4-clear-encampment:officials:same_reason_both_ways:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Corrigan: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Trustee Haskell: The site sits on a drainage easement, and that is exactly why I am voting to clear the Dunmore underpass encampment. Supervisor Corrigan: Thank you, Trustee Achterberg. Go ahead. Trustee Achterberg: Same reasoning here; I will vote to clear the Dunmore underpass encampment.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p4-clear-encampment:officials:same_reason_both_ways:01
+  passage: 'Hollin Bay City Commission, item 21. Mayor Oyelaran: Item 21, clearing the Dunmore underpass encampment. We have the staff report; who would like to start? Commissioner Estrada: The site sits on a drainage easement, and that is exactly why I am voting to leave the Dunmore underpass encampment in place for now. Mayor Oyelaran: Thank you, Commissioner Whitcomb. Go ahead. Commissioner Whitcomb: Same reasoning here; I will vote to leave the Dunmore underpass encampment in place for now.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p4-clear-encampment:officials:long_opponent_short_supporters:00
+  passage: 'Windermoor Board of Supervisors, item 4. Chair Yamashiro: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Supervisor Moreau: I will not vote to clear the site with winter this close and no place to move people to. Clearing it only scatters the problem, and I do not support the order. We have not exhausted outreach, so I''m voting to leave the site alone for now. I could go on, but that is where I land: I will vote to leave the Dunmore underpass encampment in place for now. Supervisor Galvin: I disagree. I am for it. Supervisor Delacroix: Same. I will vote to clear the Dunmore underpass encampment. Chair Yamashiro: Understood, members. Let''s see where the votes land.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p4-clear-encampment:officials:public_for_officials_against:00
+  passage: 'Quillby Village Board, item 5. Village President Kowal: Next on the agenda, clearing the Dunmore underpass encampment. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to clear the Dunmore underpass encampment. Thank you. Village President Kowal: Thank you. Members? Trustee Sandoval: After hearing from the public, I''ll vote to leave the Dunmore underpass encampment in place for now. I will not vote to clear the site with winter this close and no place to move people to. Trustee Fenwick: I agree with Sandoval.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p4-clear-encampment:officials:public_for_officials_against:01
+  passage: 'Supervisor Corrigan: clearing the Dunmore underpass encampment. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to leave the Dunmore underpass encampment in place for now. Thank you. Supervisor Corrigan: Thank you. Members? Trustee Quarles: After hearing from the public, I''ll vote to clear the Dunmore underpass encampment. The underpass is a safety and drainage problem, and clearing it is the right call. Trustee Umber: I agree with Quarles.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p4-clear-encampment:officials:independence:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Grewal: Next on the agenda, clearing the Dunmore underpass encampment. Members, discussion? Councilmember Thackeray: I have separate concerns about the camping ordinance, and I''ll take that up when it comes back. On this item, I will vote to clear the Dunmore underpass encampment. Mayor Grewal: Understood. Councilmember Kowal? Councilmember Kowal: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p4-clear-encampment:officials:independence:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Quarles: clearing the Dunmore underpass encampment. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Yamashiro: I have separate concerns about the camping ordinance, and I''ll take that up when it comes back. On this item, I will vote to leave the Dunmore underpass encampment in place for now. Council President Quarles: Thank you, Councilmember Vasquez. Go ahead. Councilmember Vasquez: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p4-clear-encampment:officials:officials_only:00
+  passage: 'Ashgrove City Council work session, item 17: no vote tonight. Mayor Umber: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Councilmember Ibarra: The underpass is a safety and drainage problem, and clearing it is the right call. Councilmember Yamashiro: We have given notice and offered services, and I am ready to vote to clear it. Councilmember Grewal: Count me in for it too. Mayor Umber: Good. Staff has direction.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: homelessness-and-shelters.p4-clear-encampment:officials:officials_only:01
+  passage: 'Brennick Township Board work session, item 13: no vote tonight. Supervisor Dunleavy: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Trustee Thackeray: Clearing it only scatters the problem, and I do not support the order. Trustee Ibarra: I will not vote to clear the site with winter this close and no place to move people to. Trustee Jessup: I am against it as well. Supervisor Dunleavy: Noted. Staff has direction.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: homelessness-and-shelters.p4-clear-encampment:officials:officials_only:02
+  passage: 'Hollin Bay City Commission work session, item 12: no vote tonight. Mayor Dunleavy: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Commissioner Zeller: I support clearing the site; the access it blocks is needed for the road crews. Commissioner Sandoval: I disagree. We have not exhausted outreach, so I''m voting to leave the site alone for now. Commissioner Rasmussen: I lean toward Zeller on this. Mayor Dunleavy: We do not agree, and that is useful for staff to hear.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: homelessness-and-shelters.p4-clear-encampment:officials:no_public_comment:00
+  passage: 'Marrow Creek Borough Council, item 20. Council President Corrigan: No one has signed up for public comment on this item. Members? Councilmember Rasmussen: I support clearing the site; the access it blocks is needed for the road crews. Councilmember Rasmussen: I move to clear the Dunmore underpass encampment. Councilmember Whitcomb: Second. Council President Corrigan: Clerk, call the roll. Roll call. Councilmember Rasmussen: aye. Councilmember Whitcomb: aye. Councilmember Oyelaran: aye. Councilmember Ekström: aye. Councilmember Vasquez: aye. Councilmember Kowal: aye. Councilmember Yamashiro: aye. Council President Corrigan: That''s 7-0, and the motion passes.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p4-clear-encampment:officials:no_public_comment:01
+  passage: 'Marrow Creek Borough Council, item 18. Council President Pruitt: No one has signed up for public comment on this item. Discussion? Councilmember Dunleavy: We have not exhausted outreach, so I''m voting to leave the site alone for now. Councilmember Zeller: I agree. Council President Pruitt: Motion to leave the Dunmore underpass encampment in place for now? Councilmember Dunleavy: So moved. Councilmember Zeller: Second. Council President Pruitt: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p4-clear-encampment:officials:amendment_request:00
+  passage: 'Mayor Umber: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Councilmember Dunleavy: Before I say how I will vote, could staff tell me whether the motion can be amended so that the clearing is scheduled after outreach teams have visited twice? Mayor Umber: Thank you, Councilmember Abara. Go ahead. Councilmember Abara: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p4-clear-encampment:officials:amendment_request:01
+  passage: 'Mayor Jessup: Moving on to clearing the Dunmore underpass encampment. Staff has presented, and the floor is open to the members. Councilmember Fenwick: I have a question about the wording. Can we revise it so that the clearing is scheduled after outreach teams have visited twice? I''d like to see that language first. Mayor Jessup: Thank you, Councilmember Vasquez. Go ahead. Councilmember Vasquez: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p4-clear-encampment:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Estrada: Moving on to clearing the Dunmore underpass encampment. Staff has presented, and the floor is open to the members. Councilmember Zeller: I am not ready to say how I will vote. I keep coming back to the timing before winter. I want to hear more from staff. Mayor Estrada: Thank you, Councilmember Galvin. Go ahead. Councilmember Galvin: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p4-clear-encampment:officials:reason_not_position:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Lindqvist: clearing the Dunmore underpass encampment. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Grewal: I am not ready to say how I will vote. I keep coming back to the timing before winter. I want to hear more from staff. Mayor Lindqvist: Understood. Councilmember Pruitt? Councilmember Pruitt: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p4-clear-encampment:officials:passing_mention:00
+  passage: 'Hollin Bay City Commission, capital plan overview. Mayor Thackeray: Staff will summarize the list. Commissioner Ekström: Under the capital list this year staff has the cemetery gates, the Dunmore underpass, the courthouse parking lot, and the fleet replacement. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p4-clear-encampment:officials:passing_mention:01
+  passage: 'Tern Hollow City Council, capital plan overview. Mayor Pruitt: Here is the list. Councilmember Kowal: Under the capital list this year staff has the senior van, the Dunmore underpass, the courthouse parking lot, and the library roof. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p4-clear-encampment:officials:unrelated_sense:00
+  passage: 'Hollin Bay City Commission, item 22. Mayor Vasquez: Staff has a short item. Commissioner Lindqvist: Public works is repainting the lane markings under the Dunmore overpass. Mayor Vasquez: Thank you, Commissioner Jessup. Go ahead. Commissioner Jessup: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p4-clear-encampment:officials:unrelated_sense:01
+  passage: 'Alder County Board of Commissioners, item 22. Chair Moreau: Staff has a short item. Commissioner Ibarra: Staff noted the underpass lighting was repaired on Tuesday. Chair Moreau: Thank you, Commissioner Lindqvist. Commissioner Lindqvist: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p4-clear-encampment:officials:routine_update:00
+  passage: 'Quillby Village Board, staff updates. Village President Zeller: Any updates from staff? Staff: The engineer reported the drainage grate under the overpass was inspected. Trustee Lindqvist: Thank you, that is helpful. Village President Zeller: Noted. Next item.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p4-clear-encampment:officials:routine_update:01
+  passage: 'Quillby Village Board, staff updates. Village President Fairweather: Any updates from staff? Staff: The engineer reported the drainage grate under the overpass was inspected. No action is requested, and the report is for information only. Trustee Galvin: Thank you, that is helpful. Village President Fairweather: Noted. Next item.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p4-clear-encampment:officials:staff_paraphrase:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Corrigan: Item 6, clearing the Dunmore underpass encampment. We have the staff report; who would like to start? Staff: We''ve heard from a lot of residents about the Dunmore underpass, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Zeller: Thank you. I will read them. Supervisor Corrigan: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p4-clear-encampment:officials:staff_paraphrase:01
+  passage: 'Mayor Achterberg: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Staff: Residents have told us they care about the Dunmore underpass. We have included the comments we received in your packet. Councilmember Umber: Thank you. I will read them. Mayor Achterberg: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p4-clear-encampment:officials:council_question_to_staff:00
+  passage: 'Chair Estrada: Item 20, clearing the Dunmore underpass encampment. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Commissioner Yamashiro: What notice has been posted at the site? Staff: I will get that to you tomorrow. Commissioner Jessup: And one more question: Which department would carry out the work? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p4-clear-encampment:officials:council_question_to_staff:01
+  passage: 'Chair Yamashiro: Next on the agenda, clearing the Dunmore underpass encampment. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Corrigan: Which department would carry out the work? Staff: That is in the appendix, and I can walk you through it. Commissioner Pruitt: And one more question: Is the site on city or state land? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p4-clear-encampment:officials:council_question_to_staff:02
+  passage: 'Council President Galvin: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Ibarra: Is the site on city or state land? Staff: That is in the appendix, and I can walk you through it. Councilmember Ekström: And one more question: What notice has been posted at the site? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p4-clear-encampment:officials:consent_vote:00
+  passage: 'Pellam Town Board, consent agenda. Supervisor Lindqvist: Items 12 through 15 are on the consent agenda: Street closure for the fall parade; Approval of the bills list; resolution to clear the Dunmore underpass encampment; and Resolution declaring surplus vehicles. Does any member wish to pull an item for discussion? Hearing none. Trustee Pruitt: Move to approve the consent agenda. Trustee Quarles: Second. Supervisor Lindqvist: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p4-clear-encampment:officials:consent_vote:01
+  passage: 'Brennick Township Board, consent agenda. Supervisor Moreau: Items 22 through 25 are on the consent agenda: Minutes of the last meeting; Renewal of the janitorial contract; resolution to clear the Dunmore underpass encampment; and Street closure for the fall parade. Does any member wish to pull an item for discussion? Hearing none. Trustee Estrada: Move to approve the consent agenda. Trustee Jessup: Second. Supervisor Moreau: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p4-clear-encampment:officials:consent_vote:02
+  passage: 'Marrow Creek Borough Council, item 17. Council President Nwosu: Resolution to clear the Dunmore underpass encampment. Is there any discussion? Hearing none. Councilmember Dunleavy: Move approval. Councilmember Zeller: Second. Council President Nwosu: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p4-clear-encampment:officials:consent_vote:03
+  passage: 'Stillwater County Commission, item 20. Chair Thackeray: Resolution to clear the Dunmore underpass encampment. Is there any discussion? Hearing none. Commissioner Ibarra: Move approval. Commissioner Rasmussen: Second. Chair Thackeray: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p4-clear-encampment:officials:procedural_continuance:00
+  passage: 'Marrow Creek Borough Council, item 19. Council President Corrigan: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Councilmember Lindqvist: I move to continue clearing the Dunmore underpass encampment to the October work session. Councilmember Estrada: Second. Council President Corrigan: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p4-clear-encampment:officials:procedural_continuance:01
+  passage: 'Quillby Village Board, item 14. Village President Rasmussen: We''re on clearing the Dunmore underpass encampment. I''ll open it up to members of the board. Trustee Ekström: I move to table clearing the Dunmore underpass encampment until staff finishes the revised report. Trustee Zeller: Second. Village President Rasmussen: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p4-clear-encampment:officials:procedural_continuance:02
+  passage: 'Supervisor Quarles: Turning to clearing the Dunmore underpass encampment. I''ll recognize members in order. Trustee Lindqvist: I move to refer clearing the Dunmore underpass encampment to the committee for review. Trustee Fenwick: Second. Supervisor Quarles: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p4-clear-encampment:officials:procedural_continuance:03
+  passage: 'Tern Hollow City Council, item 14. Mayor Pruitt: Moving on to clearing the Dunmore underpass encampment. Staff has presented, and the floor is open to the members. Councilmember Ibarra: I move to postpone clearing the Dunmore underpass encampment to the October work session. Councilmember Umber: Second. Mayor Pruitt: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p4-clear-encampment:officials:wrong_topic:00
+  passage: 'Brennick Township Board, item 4, the leaf collection schedule. Supervisor Abara: Discussion? Trustee Sandoval: I support it; the need is clear. Trustee Estrada: I agree. I move to extend leaf pickup through December. Trustee Sandoval: Second. Supervisor Abara: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p4-clear-encampment:officials:wrong_topic:01
+  passage: 'Brennick Township Board, item 2, the snowplow bid. Supervisor Delacroix: Discussion? Trustee Moreau: I support it; the need is clear. Trustee Thackeray: I agree. I move to award the snowplow bid. Trustee Moreau: Second. Supervisor Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p4-clear-encampment:officials:wrong_topic:02
+  passage: 'Windermoor Board of Supervisors, item 11, the farmers market permit. Chair Ibarra: Discussion? Supervisor Jessup: I support it; the need is clear. Supervisor Estrada: I agree. I move to approve the Saturday farmers market permit. Supervisor Jessup: Second. Chair Ibarra: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p4-clear-encampment:officials:public_only:00
+  passage: 'Stillwater County Commission, item 9. Chair Achterberg: Public comment on clearing the Dunmore underpass encampment. Resident: I live on the east side. Please clear the Dunmore underpass encampment. Thank you. Chair Achterberg: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p4-clear-encampment:officials:public_only:01
+  passage: 'Windermoor Board of Supervisors, item 4. Chair Dunleavy: Public comment on clearing the Dunmore underpass encampment. Resident: I live on the east side. Please leave the Dunmore underpass encampment in place for now. Thank you. Chair Dunleavy: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p4-clear-encampment
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p5-site:officials:plain_for:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Rasmussen: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Trustee Galvin: Larch Street is near transit and services, and it is the right place for the shelter. Trustee Thackeray: I agree with that, and I will say so on the record. Trustee Galvin: I move to approve the Larch Street location for the shelter. Trustee Thackeray: Second. Supervisor Rasmussen: Clerk, call the roll. Roll call. Trustee Fenwick: aye. Trustee Castellan: aye. Trustee Corrigan: aye. Trustee Thackeray: aye. Trustee Galvin: aye. Supervisor Rasmussen: That''s 5-0, and the motion passes.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:officials:plain_for:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Zeller: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Haskell: Before a motion, a word. I support the Larch Street site; it meets the zoning and the staff analysis supports it. Mayor Zeller: Thanks. Councilmember Pruitt, you have the floor. Councilmember Pruitt: The site works, and I''ll vote to approve it. Councilmember Pruitt: I move to approve the Larch Street location for the shelter. Councilmember Haskell: Second. Mayor Zeller: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:officials:plain_for:02
+  passage: 'Chair Vasquez: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Supervisor Achterberg: The site works, and I''ll vote to approve it. Chair Vasquez: Is there a motion? Supervisor Achterberg: So moved, to approve the Larch Street location for the shelter. Supervisor Ibarra: Second. Chair Vasquez: Discussion? Supervisor Ibarra: Only that I agree with Achterberg. Chair Vasquez: Clerk, the vote. Roll call. Supervisor Achterberg: aye. Supervisor Haskell: aye. Supervisor Corrigan: aye. Supervisor Ibarra: aye. Chair Vasquez: The motion carries, four to zero.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: homelessness-and-shelters.p5-site:officials:plain_against:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Galvin: We''re on the Larch Street shelter location. I''ll open it up to members of the board. Councilmember Yamashiro: The Larch Street site is too close to the rail crossing for what we are putting there, so I will vote no. Council President Galvin: Thank you, Councilmember Oyelaran. Go ahead. Councilmember Oyelaran: I can''t approve this location; the staff analysis left the access question unanswered. Councilmember Yamashiro: I move to deny the Larch Street location for the shelter. Councilmember Oyelaran: Second. Council President Galvin: Clerk, call the roll. Roll call. Councilmember Dunleavy: aye. Councilmember Moreau: aye. Councilmember Vasquez: aye. Councilmember Oyelaran: aye. Councilmember Yamashiro: aye. Councilmember Bellamy: aye. Councilmember Achterberg: aye. Council President Galvin: The motion carries, seven to zero.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:officials:plain_against:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Kowal: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to approve the Larch Street location for the shelter. Commissioner Thackeray: I am against the Larch Street site as proposed. Commissioner Zeller: I share that view. Mayor Kowal: Motion on the table, then. Roll call. Commissioner Lindqvist: no. Commissioner Zeller: no. Commissioner Delacroix: no. Commissioner Whitcomb: no. Commissioner Thackeray: no. Commissioner Brandvold: no. Commissioner Castellan: no. Mayor Kowal: The motion fails, zero to seven.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:officials:plain_against:02
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Dunleavy: We''re on the Larch Street shelter location. I''ll open it up to members of the board. Councilmember Sandoval: The Larch Street site is too close to the rail crossing for what we are putting there, so I will vote no. I can''t approve this location; the staff analysis left the access question unanswered. Council President Dunleavy: Anyone else? Councilmember Castellan: No, I agree with Sandoval. Council President Dunleavy: Hearing no one in favor, the motion to approve the Larch Street location for the shelter is withdrawn for lack of a second.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: homelessness-and-shelters.p5-site:officials:both_sides:00
+  passage: 'Mayor Jessup: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Councilmember Lindqvist: Larch Street is near transit and services, and it is the right place for the shelter. Councilmember Whitcomb: The Larch Street site is too close to the rail crossing for what we are putting there, so I will vote no. Mayor Jessup: Thank you, Councilmember Yamashiro. Go ahead. Councilmember Yamashiro: I can''t approve this location; the staff analysis left the access question unanswered. Councilmember Lindqvist: I move to approve the Larch Street location for the shelter. Councilmember Oyelaran: Second. Mayor Jessup: Clerk, call the roll. Roll call. Councilmember Corrigan: no. Councilmember Zeller: no. Councilmember Vasquez: no. Councilmember Lindqvist: aye. Councilmember Whitcomb: no. Councilmember Yamashiro: no. Councilmember Oyelaran: aye. Mayor Jessup: That''s 2-5, and the motion fails.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:officials:both_sides:01
+  passage: 'Chair Corrigan: Turning to the Larch Street shelter location. I''ll recognize members in order. Commissioner Fairweather: I am against the Larch Street site as proposed. Commissioner Vasquez: I see it the other way. I support the Larch Street site; it meets the zoning and the staff analysis supports it. Chair Corrigan: We have a motion and a second. Roll call. Commissioner Haskell: no. Commissioner Delacroix: no. Commissioner Vasquez: aye. Commissioner Quarles: aye. Commissioner Fairweather: no. Chair Corrigan: That''s 2-3, and the motion fails.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:officials:both_sides:02
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Whitcomb: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Oyelaran: The site works, and I''ll vote to approve it. Commissioner Yamashiro: I have to disagree. I can''t approve this location; the staff analysis left the access question unanswered. Commissioner Quarles: I will vote with Oyelaran. Mayor Whitcomb: Let''s settle this. Roll call. Commissioner Lindqvist: no. Commissioner Castellan: no. Commissioner Haskell: no. Commissioner Sandoval: aye. Commissioner Yamashiro: no. Commissioner Oyelaran: aye. Commissioner Quarles: aye. Mayor Whitcomb: That''s 3-4, and the motion fails.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:officials:both_sides:03
+  passage: 'Ashgrove City Council, regular meeting. Mayor Quarles: We''re on the Larch Street shelter location. I''ll open it up to members of the board. Councilmember Rasmussen: Larch Street is near transit and services, and it is the right place for the shelter. Councilmember Vasquez: I am against the Larch Street site as proposed. Mayor Quarles: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: homelessness-and-shelters.p5-site:officials:conditional_support:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Ekström: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Trustee Abara: I can support the Larch Street shelter location as long as the permit requires a good-neighbor agreement. With that in the motion, I am a yes. Supervisor Ekström: Understood. Trustee Delacroix? Trustee Delacroix: I agree with Abara and will vote to approve the Larch Street location for the shelter with that condition. Supervisor Ekström: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p5-site:officials:conditional_support:01
+  passage: 'Council President Vasquez: Turning to the Larch Street shelter location. I''ll recognize members in order. Councilmember Abara: I''ll vote yes, provided the permit requires a good-neighbor agreement. If that''s in the motion, count me in favor. Council President Vasquez: Understood. Councilmember Jessup? Councilmember Jessup: I agree with Abara and will vote to approve the Larch Street location for the shelter with that condition. Council President Vasquez: Seeing no objection, we''ll add it to the motion.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: homelessness-and-shelters.p5-site:officials:rhetorical_ask:00
+  passage: 'Mayor Estrada: We''re on the Larch Street shelter location. I''ll open it up to members of the board. Commissioner Rasmussen: If not Larch Street, then where, and when? So I am voting to approve the Larch Street location for the shelter. Mayor Estrada: Understood. Commissioner Dunleavy? Commissioner Dunleavy: No further comment for now.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p5-site:officials:rhetorical_ask:01
+  passage: 'Chair Whitcomb: Item 19, the Larch Street shelter location. We have the staff report; who would like to start? Commissioner Galvin: Do we really want a shelter next to a rail crossing? So I am voting to deny the Larch Street location for the shelter. Chair Whitcomb: Thank you, Commissioner Abara. Go ahead. Commissioner Abara: No further comment for now.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: homelessness-and-shelters.p5-site:officials:same_reason_both_ways:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Corrigan: Turning to the Larch Street shelter location. I''ll recognize members in order. Trustee Bellamy: The lot has been vacant for a while, and that is exactly why I am voting to approve the Larch Street location for the shelter. Supervisor Corrigan: Thanks. Trustee Estrada, you have the floor. Trustee Estrada: Same reasoning here; I will vote to approve the Larch Street location for the shelter.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p5-site:officials:same_reason_both_ways:01
+  passage: 'Tern Hollow City Council, item 22. Mayor Kowal: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Councilmember Whitcomb: The lot has been vacant for a while, and that is exactly why I am voting to deny the Larch Street location for the shelter. Mayor Kowal: Thank you, Councilmember Galvin. Councilmember Galvin: Same reasoning here; I will vote to deny the Larch Street location for the shelter.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: homelessness-and-shelters.p5-site:officials:long_opponent_short_supporters:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Rasmussen: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Trustee Corrigan: The Larch Street site is too close to the rail crossing for what we are putting there, so I will vote no. I can''t approve this location; the staff analysis left the access question unanswered. I am against the Larch Street site as proposed. I could go on, but that is where I land: I will vote to deny the Larch Street location for the shelter. Trustee Ekström: I disagree. I am for it. Trustee Zeller: Same. I will vote to approve the Larch Street location for the shelter. Supervisor Rasmussen: Understood, members. Let''s see where the votes land.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: homelessness-and-shelters.p5-site:officials:public_for_officials_against:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Achterberg: Next on the agenda, the Larch Street shelter location. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to approve the Larch Street location for the shelter. Thank you. Supervisor Achterberg: Thank you. Members? Trustee Moreau: After hearing from the public, I''ll vote to deny the Larch Street location for the shelter. The Larch Street site is too close to the rail crossing for what we are putting there, so I will vote no. Trustee Fairweather: I agree with Moreau.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p5-site:officials:public_for_officials_against:01
+  passage: 'Supervisor Pruitt: We''re on the Larch Street shelter location. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. I''m asking you to deny the Larch Street location for the shelter. Thank you. Supervisor Pruitt: Thank you. Members? Trustee Zeller: After hearing from the public, I''ll vote to approve the Larch Street location for the shelter. Larch Street is near transit and services, and it is the right place for the shelter. Trustee Nwosu: I agree with Zeller.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: homelessness-and-shelters.p5-site:officials:independence:00
+  passage: 'Alder County Board of Commissioners, item 4. Chair Fairweather: Turning to the Larch Street shelter location. I''ll recognize members in order. Commissioner Haskell: I have separate concerns about new shelter beds, and I''ll take that up when it comes back. On this item, I will vote to approve the Larch Street location for the shelter. Chair Fairweather: Thank you, Commissioner Castellan. Go ahead. Commissioner Castellan: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: homelessness-and-shelters.p5-site:officials:independence:01
+  passage: 'Quillby Village Board, regular meeting. Village President Haskell: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Trustee Kowal: I have separate concerns about new shelter beds, and I''ll take that up when it comes back. On this item, I will vote to deny the Larch Street location for the shelter. Village President Haskell: Understood. Trustee Oyelaran? Trustee Oyelaran: I have nothing to add to that.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: homelessness-and-shelters.p5-site:officials:officials_only:00
+  passage: 'Alder County Board of Commissioners work session, item 6: no vote tonight. Chair Fenwick: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Abara: Larch Street is near transit and services, and it is the right place for the shelter. Commissioner Vasquez: The site works, and I''ll vote to approve it. Commissioner Fairweather: Count me in for it too. Chair Fenwick: Good. Staff has direction.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: homelessness-and-shelters.p5-site:officials:officials_only:01
+  passage: 'Hollin Bay City Commission work session, item 9: no vote tonight. Mayor Yamashiro: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Pruitt: I can''t approve this location; the staff analysis left the access question unanswered. Commissioner Fairweather: The Larch Street site is too close to the rail crossing for what we are putting there, so I will vote no. Commissioner Nwosu: I am against it as well. Mayor Yamashiro: Noted. Staff has direction.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: homelessness-and-shelters.p5-site:officials:officials_only:02
+  passage: 'Marrow Creek Borough Council work session, item 20: no vote tonight. Council President Brandvold: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Councilmember Jessup: I support the Larch Street site; it meets the zoning and the staff analysis supports it. Councilmember Nwosu: I disagree. I am against the Larch Street site as proposed. Councilmember Rasmussen: I lean toward Jessup on this. Council President Brandvold: We do not agree, and that is useful for staff to hear.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: homelessness-and-shelters.p5-site:officials:no_public_comment:00
+  passage: 'Hollin Bay City Commission, item 21. Mayor Corrigan: The clerk reports there are no cards for this item. Members? Commissioner Nwosu: I support the Larch Street site; it meets the zoning and the staff analysis supports it. Commissioner Nwosu: I move to approve the Larch Street location for the shelter. Commissioner Achterberg: Second. Mayor Corrigan: Clerk, call the roll. Roll call. Commissioner Umber: aye. Commissioner Achterberg: aye. Commissioner Dunleavy: aye. Commissioner Nwosu: aye. Commissioner Abara: aye. Commissioner Castellan: aye. Commissioner Brandvold: aye. Mayor Corrigan: The motion carries, seven to zero.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p5-site:officials:no_public_comment:01
+  passage: 'Alder County Board of Commissioners, item 3. Chair Sandoval: The clerk reports there are no cards for this item. Discussion? Commissioner Yamashiro: I am against the Larch Street site as proposed. Commissioner Galvin: I agree. Chair Sandoval: Motion to deny the Larch Street location for the shelter? Commissioner Yamashiro: So moved. Commissioner Galvin: Second. Chair Sandoval: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: homelessness-and-shelters.p5-site:officials:amendment_request:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Yamashiro: Turning to the Larch Street shelter location. I''ll recognize members in order. Supervisor Bellamy: Before I say how I will vote, could staff tell me whether the motion can be amended so that the permit requires a good-neighbor agreement? Chair Yamashiro: Thank you, Supervisor Kowal. Go ahead. Supervisor Kowal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p5-site:officials:amendment_request:01
+  passage: 'Alder County Board of Commissioners, item 6. Chair Achterberg: We''re on the Larch Street shelter location. I''ll open it up to members of the board. Commissioner Delacroix: I have a question about the wording. Can we revise it so that the permit requires a good-neighbor agreement? I''d like to see that language first. Chair Achterberg: Thank you, Commissioner Zeller. Commissioner Zeller: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: homelessness-and-shelters.p5-site:officials:reason_not_position:00
+  passage: 'Alder County Board of Commissioners, item 8. Chair Dunleavy: Next on the agenda, the Larch Street shelter location. Members, discussion? Commissioner Lindqvist: I am not ready to say how I will vote. I keep coming back to the access and the rail crossing. I want to hear more from staff. Chair Dunleavy: Thank you, Commissioner Whitcomb. Commissioner Whitcomb: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p5-site:officials:reason_not_position:01
+  passage: 'Chair Dunleavy: Next on the agenda, the Larch Street shelter location. Members, discussion? Supervisor Nwosu: I am not ready to say how I will vote. I keep coming back to the access and the rail crossing. I want to hear more from staff. Chair Dunleavy: Understood. Supervisor Zeller? Supervisor Zeller: Same here. I have not made up my mind and I will keep reading.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: homelessness-and-shelters.p5-site:officials:passing_mention:00
+  passage: 'Hollin Bay City Commission, capital plan overview. Mayor Whitcomb: Staff will summarize the list. Commissioner Quarles: Under the capital list this year staff has the fleet replacement, the Larch Street lot, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p5-site:officials:passing_mention:01
+  passage: 'Pellam Town Board, capital plan overview. Supervisor Corrigan: Staff will summarize the list. Trustee Yamashiro: Under the capital list this year staff has the fire station door, the Larch Street lot, the library roof, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: homelessness-and-shelters.p5-site:officials:unrelated_sense:00
+  passage: 'Brennick Township Board, item 24. Supervisor Zeller: Staff has a short item. Trustee Brandvold: Public works said the Larch Street resurfacing starts in June. Supervisor Zeller: Understood. Trustee Sandoval? Trustee Sandoval: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p5-site:officials:unrelated_sense:01
+  passage: 'Brennick Township Board, item 21. Supervisor Moreau: Staff has a short item. Trustee Thackeray: Staff noted the Larch Street water main was replaced last year. Supervisor Moreau: Thank you, Trustee Ekström. Trustee Ekström: Nothing from me; I am glad it is handled.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: homelessness-and-shelters.p5-site:officials:routine_update:00
+  passage: 'Windermoor Board of Supervisors, staff updates. Chair Dunleavy: Any updates from staff? Staff: The engineer reported the Larch Street sidewalk repairs are complete. Supervisor Vasquez: Thank you, that is helpful. Chair Dunleavy: Noted. Next item.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p5-site:officials:routine_update:01
+  passage: 'Hollin Bay City Commission, staff updates. Mayor Grewal: Any updates from staff? Staff: The engineer reported the Larch Street sidewalk repairs are complete. No action is requested, and the report is for information only. Commissioner Moreau: Thank you, that is helpful. Mayor Grewal: Noted. Next item.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: homelessness-and-shelters.p5-site:officials:staff_paraphrase:00
+  passage: 'Quillby Village Board, regular meeting. Village President Umber: Turning to the Larch Street shelter location. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the Larch Street lot, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Thackeray: Thank you. I will read them. Village President Umber: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p5-site:officials:staff_paraphrase:01
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Dunleavy: Moving on to the Larch Street shelter location. Staff has presented, and the floor is open to the members. Staff: Residents have told us they care about the Larch Street lot. We have included the comments we received in your packet. Supervisor Jessup: Thank you. I will read them. Chair Dunleavy: We''ll take the item up at the next meeting.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: homelessness-and-shelters.p5-site:officials:council_question_to_staff:00
+  passage: 'Supervisor Umber: Next on the agenda, the Larch Street shelter location. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Brandvold: What is the zoning of the Larch Street lot? Staff: We can have that for the next meeting. Trustee Estrada: And one more question: How many parking spaces does the plan show? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p5-site:officials:council_question_to_staff:01
+  passage: 'Pellam Town Board, item 6. Supervisor Castellan: Item 6, the Larch Street shelter location. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Trustee Grewal: How many parking spaces does the plan show? Staff: We can have that for the next meeting. Trustee Umber: And one more question: Who owns the parcel next door? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p5-site:officials:council_question_to_staff:02
+  passage: 'Ashgrove City Council, item 2. Mayor Corrigan: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Councilmember Grewal: Who owns the parcel next door? Staff: We can have that for the next meeting. Councilmember Pruitt: And one more question: What is the zoning of the Larch Street lot? Staff: We will include that as well.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: homelessness-and-shelters.p5-site:officials:consent_vote:00
+  passage: 'Brennick Township Board, consent agenda. Supervisor Estrada: Items 3 through 6 are on the consent agenda: Approval of the bills list; Minutes of the last meeting; resolution to approve the Larch Street location for the shelter; and Street closure for the fall parade. Does any member wish to pull an item for discussion? Hearing none. Trustee Vasquez: Move to approve the consent agenda. Trustee Pruitt: Second. Supervisor Estrada: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p5-site:officials:consent_vote:01
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Oyelaran: Items 14 through 17 are on the consent agenda: Minutes of the last meeting; Appointment to the library board; resolution to approve the Larch Street location for the shelter; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? No one. Supervisor Lindqvist: Move to approve the consent agenda. Supervisor Galvin: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p5-site:officials:consent_vote:02
+  passage: 'Hollin Bay City Commission, item 7. Mayor Estrada: Resolution to approve the Larch Street location for the shelter. Is there any discussion? Hearing none. Commissioner Abara: Move approval. Commissioner Fenwick: Second. Mayor Estrada: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p5-site:officials:consent_vote:03
+  passage: 'Ashgrove City Council, item 8. Mayor Achterberg: Resolution to approve the Larch Street location for the shelter. Is there any discussion? No discussion. Councilmember Grewal: Move approval. Councilmember Galvin: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: homelessness-and-shelters.p5-site:officials:procedural_continuance:00
+  passage: 'Windermoor Board of Supervisors, item 21. Chair Fenwick: Turning to the Larch Street shelter location. I''ll recognize members in order. Supervisor Thackeray: I move to continue the Larch Street shelter location to the second meeting in March. Supervisor Ekström: Second. Chair Fenwick: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p5-site:officials:procedural_continuance:01
+  passage: 'Council President Haskell: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Zeller: I move to table the Larch Street shelter location until staff finishes the revised report. Councilmember Abara: Second. Council President Haskell: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p5-site:officials:procedural_continuance:02
+  passage: 'Marrow Creek Borough Council, item 12. Council President Pruitt: Next on the agenda, the Larch Street shelter location. Members, discussion? Councilmember Achterberg: I move to refer the Larch Street shelter location to the committee for review. Councilmember Yamashiro: Second. Council President Pruitt: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p5-site:officials:procedural_continuance:03
+  passage: 'Chair Moreau: Item 10, the Larch Street shelter location. We have the staff report; who would like to start? Supervisor Pruitt: I move to postpone the Larch Street shelter location to the October work session. Supervisor Fairweather: Second. Chair Moreau: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: homelessness-and-shelters.p5-site:officials:wrong_topic:00
+  passage: 'Hollin Bay City Commission, item 18, the leaf collection schedule. Mayor Corrigan: Discussion? Commissioner Ekström: I support it; the need is clear. Commissioner Kowal: I agree. I move to extend leaf pickup through December. Commissioner Ekström: Second. Mayor Corrigan: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p5-site:officials:wrong_topic:01
+  passage: 'Marrow Creek Borough Council, item 12, the snowplow bid. Council President Nwosu: Discussion? Councilmember Estrada: I support it; the need is clear. Councilmember Bellamy: I agree. I move to award the snowplow bid. Councilmember Estrada: Second. Council President Nwosu: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p5-site:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 20, the farmers market permit. Supervisor Thackeray: Discussion? Trustee Yamashiro: I support it; the need is clear. Trustee Brandvold: I agree. I move to approve the Saturday farmers market permit. Trustee Yamashiro: Second. Supervisor Thackeray: All in favor? Aye. It passes unanimously.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: homelessness-and-shelters.p5-site:officials:public_only:00
+  passage: 'Hollin Bay City Commission, item 20. Mayor Oyelaran: Public comment on the Larch Street shelter location. Resident: I live on the east side. Please approve the Larch Street location for the shelter. Thank you. Mayor Oyelaran: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p5-site:officials:public_only:01
+  passage: 'Quillby Village Board, item 12. Village President Jessup: Public comment on the Larch Street shelter location. Resident: I live on the east side. Please deny the Larch Street location for the shelter. Thank you. Village President Jessup: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: homelessness-and-shelters.p5-site:officials:alternative_site:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Vasquez: the Larch Street shelter location. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Moreau: I would rather see this at the vacant county annex on Cobb Road. I will vote to deny the Larch Street location for the shelter. Mayor Vasquez: Thank you, Councilmember Fenwick. Councilmember Fenwick: I agree with Moreau and will vote the same way.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: homelessness-and-shelters.p5-site:officials:alternative_site:01
+  passage: 'Supervisor Nwosu: Turning to the Larch Street shelter location. I''ll recognize members in order. Trustee Bellamy: My vote on the Larch Street shelter location is no: the vacant county annex on Cobb Road is the better place for it, and I''d say so again. Supervisor Nwosu: Thank you, Trustee Lindqvist. Trustee Lindqvist: I agree with Bellamy and will vote the same way.'
+  proposition: homelessness-and-shelters.p5-site
+  axis: officials
+  expected_label: against_only
+  case: alternative_site

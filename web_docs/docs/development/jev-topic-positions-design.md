@@ -450,7 +450,32 @@ Dated December 5, 2026: model name, grain, keys and columns fixed as above.
 *Added 2026-12-05 (#1792).* The written passages of item 1 live in `packages/llm/tests/fixtures/propositions/<topic_slug>.yaml`, one file per topic.
 Each item has `id`, `passage`, `proposition` (a registry slug), `axis`, `expected_label` and `case` (the section 3.1 case it covers).
 Each file records the `question_version` of every proposition it covers, so rewording a question marks the fixtures stale.
-The passages are fictional and written for this purpose. The first fixtures cover the public presence axis of the nine pilot topics of #1797. Balance, officials and outcome fixtures are still to be written.
+The passages are fictional and written for this purpose. The first fixtures cover the public presence axis of the nine pilot topics of #1797. Balance and outcome fixtures are still to be written.
+
+**Officials fixtures (#2039).** Every one of the 30 propositions of the 10 read topics also carries 54 to 56 `officials` items: 26 directional (`for_only`, `against_only`, `both_heard`) and 26 negatives (`no_stance`, `consent_vote`, `procedural_only`), plus a few `unclear`, so each meets the 25 and 20 bars (siting and per-item propositions add two `alternative_site` items). The passages are fictional meeting transcript text: a chair's procedural line first, then members named by title (Councilmember, Commissioner, Trustee), then the motion, second, roll call and tally. They are written per proposition, so direction follows that proposition's own statement: for `license-plate-readers.p3-remove` a vote to remove the readers is `for_only` and a vote to keep them is `against_only`. Cases and labels:
+
+- a recorded vote for (unanimous with a stated reason) is `for_only`; a recorded vote against, or a motion failing unanimously, is `against_only`;
+- a split vote with members on both sides, a long opponent followed by short supporters, and a divided discussion are `both_heard`;
+- conditional support, a rhetorical question with a clear ask, the same reason argued both ways, officials in a work session with no public, a vote with no public comment, public for and officials against (and the reverse), and officials who back an alternative site are directional by what the officials say or vote;
+- an amendment request, a reason without a position, a passing mention in a list, an unrelated sense of the keyword, a routine staff update, staff paraphrasing residents, and members only asking staff questions are `no_stance`;
+- an item passed on a consent agenda, or unanimously with no discussion, is `consent_vote`;
+- a motion only to continue, table, postpone or refer is `procedural_only`;
+- an item on another subject (`wrong_topic`) is `no_stance`; the wrong-topic consistency check accepts `no_stance` or `unclear` on this axis, because it has no `did_not_speak` or `no_item` label;
+- a public hearing with officials silent and no action (`public_only`) is `unclear`.
+
+A free dry run lists no fixture problems for any topic. The paid officials run is about 6,500 requests and about $0.26 at the listed Jev price, and runs only on the owner's yes.
+
+**Officials scoring: no-side labels merged (owner decision, 2026-12-06).** On the officials axis, `no_stance`, `consent_vote`, `procedural_only` and `unclear` all mean "no side taken". The harness scores them as one label, `no_side` (`OFFICIALS_NO_SIDE`, `SCORING = "officials-no-side-merged-v1"`, written into each results file). Direction labels (`for_only`, `against_only`, `both_heard`) must still match exactly. The map shows only direction, so the reason a member took no side doesn't change any color.
+
+Results from the first run ($0.51):
+
+| Axis | Scoring | Passed | Failure |
+|---|---|---|---|
+| Officials | Exact labels | 0 of 30 | Accuracy about 0.76, almost all from mixing up the no-side reasons |
+| Officials | Merged | 29 of 30 | `homelessness.p1-continue-existing` fails the wrong-topic check (0.67) |
+| Public presence | Re-scored the same run | 28 of 30 | `homelessness.p2` fails wrong-topic; `data-centers.p3-mitigation` written accuracy 0.88 < 0.90 |
+
+Each results file also keeps the raw answer of every variant (`answers`), so a scoring change can be re-scored offline without a new paid run.
 
 ```bash
 # free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing

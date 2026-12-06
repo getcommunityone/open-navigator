@@ -990,3 +990,987 @@ items:
   axis: public_presence
   expected_label: against_only
   case: independence
+- id: short-term-rentals.p1-permit:officials:plain_for:00
+  passage: 'Supervisor Zeller: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. Trustee Delacroix: The applicant has met every condition in our code, and I''ll vote to approve the permit. Trustee Quarles: I agree with that, and I will say so on the record. Trustee Delacroix: I move to approve the short-term rental permit for 14 Linden Row. Trustee Quarles: Second. Supervisor Zeller: Clerk, call the roll. Roll call. Trustee Quarles: aye. Trustee Brandvold: aye. Trustee Delacroix: aye. Trustee Lindqvist: aye. Supervisor Zeller: That''s 4-0, and the motion passes.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:officials:plain_for:01
+  passage: 'Quillby Village Board, item 21. Village President Achterberg: Item 21, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? Trustee Zeller: Before a motion, a word. I support the permit; the parking plan and the occupancy limit are in order. Village President Achterberg: Understood. Trustee Kowal? Trustee Kowal: Everything in the file checks out, and I am a yes. Trustee Kowal: I move to approve the short-term rental permit for 14 Linden Row. Trustee Zeller: Second. Village President Achterberg: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:officials:plain_for:02
+  passage: 'Stillwater County Commission, regular meeting. Chair Estrada: Next on the agenda, the short-term rental permit for 14 Linden Row. Members, discussion? Commissioner Haskell: Everything in the file checks out, and I am a yes. Chair Estrada: Is there a motion? Commissioner Haskell: So moved, to approve the short-term rental permit for 14 Linden Row. Commissioner Sandoval: Second. Chair Estrada: Discussion? Commissioner Sandoval: Only that I agree with Haskell. Chair Estrada: Clerk, the vote. Roll call. Commissioner Abara: aye. Commissioner Dunleavy: aye. Commissioner Sandoval: aye. Commissioner Haskell: aye. Commissioner Lindqvist: aye. Chair Estrada: The motion carries, five to zero.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p1-permit:officials:plain_against:00
+  passage: 'Hollin Bay City Commission, item 7. Mayor Thackeray: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Commissioner Zeller: I''ll vote to deny; this block already has several rentals and I won''t add another. Mayor Thackeray: Thank you, Commissioner Rasmussen. Commissioner Rasmussen: The applicant does not live on the property, and I am against the permit. Commissioner Zeller: I move to deny the short-term rental permit for 14 Linden Row. Commissioner Rasmussen: Second. Mayor Thackeray: Clerk, call the roll. Roll call. Commissioner Grewal: aye. Commissioner Corrigan: aye. Commissioner Lindqvist: aye. Commissioner Zeller: aye. Commissioner Rasmussen: aye. Commissioner Vasquez: aye. Commissioner Kowal: aye. Mayor Thackeray: That''s 7-0, and the motion passes.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:officials:plain_against:01
+  passage: 'Quillby Village Board, item 11. Village President Castellan: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. The motion in the packet is to approve the short-term rental permit for 14 Linden Row. Trustee Moreau: I can''t approve the permit as proposed. Trustee Jessup: I share that view. Village President Castellan: Motion on the table, then. Roll call. Trustee Fairweather: no. Trustee Lindqvist: no. Trustee Thackeray: no. Trustee Moreau: no. Trustee Jessup: no. Village President Castellan: The motion fails, zero to five.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:officials:plain_against:02
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Achterberg: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Councilmember Vasquez: I''ll vote to deny; this block already has several rentals and I won''t add another. The applicant does not live on the property, and I am against the permit. Council President Achterberg: Anyone else? Councilmember Pruitt: No, I agree with Vasquez. Council President Achterberg: Hearing no one in favor, the motion to approve the short-term rental permit for 14 Linden Row is withdrawn for lack of a second.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p1-permit:officials:both_sides:00
+  passage: 'Village President Grewal: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Trustee Moreau: The applicant has met every condition in our code, and I''ll vote to approve the permit. Trustee Haskell: I''ll vote to deny; this block already has several rentals and I won''t add another. Village President Grewal: Thanks. Trustee Umber, you have the floor. Trustee Umber: The applicant does not live on the property, and I am against the permit. Trustee Moreau: I move to approve the short-term rental permit for 14 Linden Row. Trustee Delacroix: Second. Village President Grewal: Clerk, call the roll. Roll call. Trustee Umber: no. Trustee Fenwick: no. Trustee Haskell: no. Trustee Moreau: aye. Trustee Delacroix: aye. Village President Grewal: The motion fails, two to three.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:officials:both_sides:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Castellan: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Commissioner Brandvold: I can''t approve the permit as proposed. Commissioner Nwosu: I see it the other way. I support the permit; the parking plan and the occupancy limit are in order. Mayor Castellan: We have a motion and a second. Roll call. Commissioner Whitcomb: aye. Commissioner Rasmussen: no. Commissioner Zeller: no. Commissioner Brandvold: no. Commissioner Vasquez: no. Commissioner Nwosu: aye. Commissioner Yamashiro: aye. Mayor Castellan: The motion fails, three to four.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:officials:both_sides:02
+  passage: 'Chair Yamashiro: Next on the agenda, the short-term rental permit for 14 Linden Row. Members, discussion? Supervisor Kowal: Everything in the file checks out, and I am a yes. Supervisor Ibarra: I have to disagree. The applicant does not live on the property, and I am against the permit. Supervisor Sandoval: I will vote with Kowal. Chair Yamashiro: Let''s settle this. Roll call. Supervisor Umber: no. Supervisor Ibarra: no. Supervisor Kowal: aye. Supervisor Brandvold: no. Supervisor Sandoval: aye. Chair Yamashiro: The motion fails, two to three.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:officials:both_sides:03
+  passage: 'Chair Whitcomb: Item 8, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? Supervisor Fairweather: The applicant has met every condition in our code, and I''ll vote to approve the permit. Supervisor Quarles: I can''t approve the permit as proposed. Chair Whitcomb: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p1-permit:officials:conditional_support:00
+  passage: 'Mayor Ekström: Item 2, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? Councilmember Whitcomb: I can support the short-term rental permit for 14 Linden Row as long as the permit is renewed only after an annual inspection. With that in the motion, I am a yes. Mayor Ekström: Thank you, Councilmember Corrigan. Go ahead. Councilmember Corrigan: I agree with Whitcomb and will vote to approve the short-term rental permit for 14 Linden Row with that condition. Mayor Ekström: Seeing no objection, we''ll add it to the motion.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p1-permit:officials:conditional_support:01
+  passage: 'Windermoor Board of Supervisors, item 13. Chair Whitcomb: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Supervisor Fairweather: I''ll vote yes, provided the permit is renewed only after an annual inspection. If that''s in the motion, count me in favor. Chair Whitcomb: Thank you, Supervisor Ekström. Go ahead. Supervisor Ekström: I agree with Fairweather and will vote to approve the short-term rental permit for 14 Linden Row with that condition. Chair Whitcomb: Seeing no objection, we''ll add it to the motion.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p1-permit:officials:rhetorical_ask:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Abara: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Commissioner Estrada: If the applicant meets every condition, on what ground do we say no? So I am voting to approve the short-term rental permit for 14 Linden Row. Chair Abara: Thank you, Commissioner Vasquez. Go ahead. Commissioner Vasquez: No further comment for now.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: short-term-rentals.p1-permit:officials:rhetorical_ask:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Galvin: the short-term rental permit for 14 Linden Row. The staff report is in your packet. Is there discussion before we take a motion? Trustee Ekström: How many rentals does a single block take before we stop? So I am voting to deny the short-term rental permit for 14 Linden Row. Supervisor Galvin: Understood. Trustee Kowal? Trustee Kowal: No further comment for now.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: short-term-rentals.p1-permit:officials:same_reason_both_ways:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Jessup: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. Trustee Nwosu: The property is on a residential block, and that is exactly why I am voting to approve the short-term rental permit for 14 Linden Row. Supervisor Jessup: Thanks. Trustee Delacroix, you have the floor. Trustee Delacroix: Same reasoning here; I will vote to approve the short-term rental permit for 14 Linden Row.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p1-permit:officials:same_reason_both_ways:01
+  passage: 'Council President Oyelaran: Item 3, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? Councilmember Brandvold: The property is on a residential block, and that is exactly why I am voting to deny the short-term rental permit for 14 Linden Row. Council President Oyelaran: Thank you, Councilmember Kowal. Go ahead. Councilmember Kowal: Same reasoning here; I will vote to deny the short-term rental permit for 14 Linden Row.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p1-permit:officials:long_opponent_short_supporters:00
+  passage: 'Windermoor Board of Supervisors, item 22. Chair Brandvold: Item 22, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? Supervisor Jessup: I''ll vote to deny; this block already has several rentals and I won''t add another. The applicant does not live on the property, and I am against the permit. I can''t approve the permit as proposed. I could go on, but that is where I land: I will vote to deny the short-term rental permit for 14 Linden Row. Supervisor Nwosu: I disagree. I am for it. Supervisor Grewal: Same. I will vote to approve the short-term rental permit for 14 Linden Row. Chair Brandvold: Understood, members. Let''s see where the votes land.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: short-term-rentals.p1-permit:officials:public_for_officials_against:00
+  passage: 'Mayor Moreau: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m asking you to approve the short-term rental permit for 14 Linden Row. Thank you. Mayor Moreau: Thank you. Members? Councilmember Achterberg: After hearing from the public, I''ll vote to deny the short-term rental permit for 14 Linden Row. I''ll vote to deny; this block already has several rentals and I won''t add another. Councilmember Grewal: I agree with Achterberg.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: short-term-rentals.p1-permit:officials:public_for_officials_against:01
+  passage: 'Village President Kowal: Item 15, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to deny the short-term rental permit for 14 Linden Row. Thank you. Village President Kowal: Thank you. Members? Trustee Fenwick: After hearing from the public, I''ll vote to approve the short-term rental permit for 14 Linden Row. The applicant has met every condition in our code, and I''ll vote to approve the permit. Trustee Galvin: I agree with Fenwick.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: short-term-rentals.p1-permit:officials:independence:00
+  passage: 'Mayor Quarles: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. Councilmember Dunleavy: I have separate concerns about the moratorium, and I''ll take that up when it comes back. On this item, I will vote to approve the short-term rental permit for 14 Linden Row. Mayor Quarles: Understood. Councilmember Brandvold? Councilmember Brandvold: I have nothing to add to that.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p1-permit:officials:independence:01
+  passage: 'Ashgrove City Council, item 16. Mayor Brandvold: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Councilmember Ibarra: I have separate concerns about the moratorium, and I''ll take that up when it comes back. On this item, I will vote to deny the short-term rental permit for 14 Linden Row. Mayor Brandvold: Thank you, Councilmember Whitcomb. Go ahead. Councilmember Whitcomb: I have nothing to add to that.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: short-term-rentals.p1-permit:officials:officials_only:00
+  passage: 'Brennick Township Board work session, item 5: no vote tonight. Supervisor Brandvold: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. Trustee Oyelaran: The applicant has met every condition in our code, and I''ll vote to approve the permit. Trustee Zeller: Everything in the file checks out, and I am a yes. Trustee Corrigan: Count me in for it too. Supervisor Brandvold: Good. Staff has direction.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: short-term-rentals.p1-permit:officials:officials_only:01
+  passage: 'Hollin Bay City Commission work session, item 17: no vote tonight. Mayor Bellamy: the short-term rental permit for 14 Linden Row. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Quarles: The applicant does not live on the property, and I am against the permit. Commissioner Yamashiro: I''ll vote to deny; this block already has several rentals and I won''t add another. Commissioner Lindqvist: I am against it as well. Mayor Bellamy: Noted. Staff has direction.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: short-term-rentals.p1-permit:officials:officials_only:02
+  passage: 'Brennick Township Board work session, item 16: no vote tonight. Supervisor Delacroix: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Trustee Oyelaran: I support the permit; the parking plan and the occupancy limit are in order. Trustee Nwosu: I disagree. I can''t approve the permit as proposed. Trustee Pruitt: I lean toward Oyelaran on this. Supervisor Delacroix: We do not agree, and that is useful for staff to hear.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: short-term-rentals.p1-permit:officials:no_public_comment:00
+  passage: 'Ashgrove City Council, item 22. Mayor Castellan: No one has signed up for public comment on this item. Members? Councilmember Yamashiro: I support the permit; the parking plan and the occupancy limit are in order. Councilmember Yamashiro: I move to approve the short-term rental permit for 14 Linden Row. Councilmember Lindqvist: Second. Mayor Castellan: Clerk, call the roll. Roll call. Councilmember Ekström: aye. Councilmember Corrigan: aye. Councilmember Yamashiro: aye. Councilmember Whitcomb: aye. Councilmember Lindqvist: aye. Mayor Castellan: That''s 5-0, and the motion passes.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: short-term-rentals.p1-permit:officials:no_public_comment:01
+  passage: 'Marrow Creek Borough Council, item 6. Council President Bellamy: The clerk reports there are no cards for this item. Discussion? Councilmember Yamashiro: I can''t approve the permit as proposed. Councilmember Haskell: I agree. Council President Bellamy: Motion to deny the short-term rental permit for 14 Linden Row? Councilmember Yamashiro: So moved. Councilmember Haskell: Second. Council President Bellamy: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: short-term-rentals.p1-permit:officials:amendment_request:00
+  passage: 'Council President Lindqvist: Next on the agenda, the short-term rental permit for 14 Linden Row. Members, discussion? Councilmember Moreau: Before I say how I will vote, could staff tell me whether the motion can be amended so that the permit is renewed only after an annual inspection? Council President Lindqvist: Thank you, Councilmember Grewal. Councilmember Grewal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: short-term-rentals.p1-permit:officials:amendment_request:01
+  passage: 'Tern Hollow City Council, item 19. Mayor Galvin: the short-term rental permit for 14 Linden Row. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Sandoval: I have a question about the wording. Can we revise it so that the permit is renewed only after an annual inspection? I''d like to see that language first. Mayor Galvin: Thank you, Councilmember Ibarra. Go ahead. Councilmember Ibarra: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: short-term-rentals.p1-permit:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Quarles: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Councilmember Fairweather: I am not ready to say how I will vote. I keep coming back to parking and noise on the block. I want to hear more from staff. Mayor Quarles: Thanks. Councilmember Lindqvist, you have the floor. Councilmember Lindqvist: Same here. I have not made up my mind and I will keep reading.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p1-permit:officials:reason_not_position:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Yamashiro: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. Trustee Lindqvist: I am not ready to say how I will vote. I keep coming back to parking and noise on the block. I want to hear more from staff. Supervisor Yamashiro: Thank you, Trustee Estrada. Go ahead. Trustee Estrada: Same here. I have not made up my mind and I will keep reading.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p1-permit:officials:passing_mention:00
+  passage: 'Ashgrove City Council, capital plan overview. Mayor Nwosu: Here is the list. Councilmember Thackeray: Under the capital list this year staff has the library roof, the Linden Row application, the fire station door, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: short-term-rentals.p1-permit:officials:passing_mention:01
+  passage: 'Pellam Town Board, capital plan overview. Supervisor Pruitt: Here is the list. Trustee Castellan: Under the capital list this year staff has the library roof, the Linden Row application, the senior van, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: short-term-rentals.p1-permit:officials:unrelated_sense:00
+  passage: 'Alder County Board of Commissioners, item 2. Chair Nwosu: Staff has a short item. Commissioner Oyelaran: Staff noted the rental of the community hall for the fall dance is booked. Chair Nwosu: Understood. Commissioner Jessup? Commissioner Jessup: Nothing from me; I am glad it is handled.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: short-term-rentals.p1-permit:officials:unrelated_sense:01
+  passage: 'Tern Hollow City Council, item 9. Mayor Delacroix: Staff has a short item. Councilmember Corrigan: The clerk reminded us the equipment rental contract for the leaf blowers renews in June. Mayor Delacroix: Thank you, Councilmember Yamashiro. Councilmember Yamashiro: Nothing from me; I am glad it is handled.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: short-term-rentals.p1-permit:officials:routine_update:00
+  passage: 'Tern Hollow City Council, staff updates. Mayor Haskell: Any updates from staff? Staff: The clerk''s report notes the quarterly business license fees were collected. Councilmember Rasmussen: Thank you, that is helpful. Mayor Haskell: Noted. Next item.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: short-term-rentals.p1-permit:officials:routine_update:01
+  passage: 'Hollin Bay City Commission, staff updates. Mayor Kowal: Any updates from staff? Staff: The clerk''s report notes the quarterly business license fees were collected. No action is requested, and the report is for information only. Commissioner Estrada: Thank you, that is helpful. Mayor Kowal: Noted. Next item.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: short-term-rentals.p1-permit:officials:staff_paraphrase:00
+  passage: 'Quillby Village Board, item 18. Village President Fairweather: the short-term rental permit for 14 Linden Row. The staff report is in your packet. Is there discussion before we take a motion? Staff: We''ve heard from a lot of residents about the Linden Row application, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Dunleavy: Thank you. I will read them. Village President Fairweather: We''ll take the item up at the next meeting.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: short-term-rentals.p1-permit:officials:staff_paraphrase:01
+  passage: 'Quillby Village Board, regular meeting. Village President Grewal: the short-term rental permit for 14 Linden Row. The staff report is in your packet. Is there discussion before we take a motion? Staff: Residents have told us they care about the Linden Row application. We have included the comments we received in your packet. Trustee Vasquez: Thank you. I will read them. Village President Grewal: We''ll take the item up at the next meeting.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: short-term-rentals.p1-permit:officials:council_question_to_staff:00
+  passage: 'Chair Jessup: Next on the agenda, the short-term rental permit for 14 Linden Row. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Supervisor Ekström: How many bedrooms does the permit cover? Staff: We can have that for the next meeting. Supervisor Dunleavy: And one more question: Is the host on site? Staff: We will include that as well.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p1-permit:officials:council_question_to_staff:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Thackeray: Turning to the short-term rental permit for 14 Linden Row. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Castellan: Is the host on site? Staff: That is in the appendix, and I can walk you through it. Commissioner Umber: And one more question: When does the occupancy tax get paid? Staff: We will include that as well.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p1-permit:officials:council_question_to_staff:02
+  passage: 'Brennick Township Board, item 6. Supervisor Grewal: Item 6, the short-term rental permit for 14 Linden Row. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Trustee Quarles: When does the occupancy tax get paid? Staff: I will get that to you tomorrow. Trustee Thackeray: And one more question: How many bedrooms does the permit cover? Staff: We will include that as well.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p1-permit:officials:consent_vote:00
+  passage: 'Quillby Village Board, consent agenda. Village President Dunleavy: Items 7 through 10 are on the consent agenda: Approval of the bills list; Appointment to the library board; resolution to approve the short-term rental permit for 14 Linden Row; and Minutes of the last meeting. Does any member wish to pull an item for discussion? No one. Trustee Rasmussen: Move to approve the consent agenda. Trustee Delacroix: Second. Village President Dunleavy: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p1-permit:officials:consent_vote:01
+  passage: 'Tern Hollow City Council, consent agenda. Mayor Castellan: Items 11 through 14 are on the consent agenda: Street closure for the fall parade; Renewal of the janitorial contract; resolution to approve the short-term rental permit for 14 Linden Row; and Appointment to the library board. Does any member wish to pull an item for discussion? Hearing none. Councilmember Bellamy: Move to approve the consent agenda. Councilmember Rasmussen: Second. Mayor Castellan: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p1-permit:officials:consent_vote:02
+  passage: 'Windermoor Board of Supervisors, item 20. Chair Dunleavy: Resolution to approve the short-term rental permit for 14 Linden Row. Is there any discussion? Hearing none. Supervisor Kowal: Move approval. Supervisor Fairweather: Second. Chair Dunleavy: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p1-permit:officials:consent_vote:03
+  passage: 'Quillby Village Board, item 17. Village President Castellan: Resolution to approve the short-term rental permit for 14 Linden Row. Is there any discussion? No discussion. Trustee Delacroix: Move approval. Trustee Haskell: Second. Village President Castellan: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p1-permit:officials:procedural_continuance:00
+  passage: 'Chair Estrada: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Commissioner Fairweather: I move to continue the short-term rental permit for 14 Linden Row to the first meeting in June. Commissioner Dunleavy: Second. Chair Estrada: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p1-permit:officials:procedural_continuance:01
+  passage: 'Quillby Village Board, item 12. Village President Kowal: We''re on the short-term rental permit for 14 Linden Row. I''ll open it up to members of the board. Trustee Sandoval: I move to table the short-term rental permit for 14 Linden Row until staff finishes the revised report. Trustee Dunleavy: Second. Village President Kowal: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p1-permit:officials:procedural_continuance:02
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Abara: the short-term rental permit for 14 Linden Row. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Pruitt: I move to refer the short-term rental permit for 14 Linden Row to the committee for review. Councilmember Quarles: Second. Council President Abara: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p1-permit:officials:procedural_continuance:03
+  passage: 'Alder County Board of Commissioners, item 8. Chair Abara: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Commissioner Dunleavy: I move to postpone the short-term rental permit for 14 Linden Row to the second meeting in March. Commissioner Yamashiro: Second. Chair Abara: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p1-permit:officials:wrong_topic:00
+  passage: 'Pellam Town Board, item 23, the farmers market permit. Supervisor Whitcomb: Discussion? Trustee Pruitt: I support it; the need is clear. Trustee Vasquez: I agree. I move to approve the Saturday farmers market permit. Trustee Pruitt: Second. Supervisor Whitcomb: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p1-permit:officials:wrong_topic:01
+  passage: 'Stillwater County Commission, item 17, the library roof repair. Chair Abara: Discussion? Commissioner Jessup: I support it; the need is clear. Commissioner Ekström: I agree. I move to fund the library roof repair. Commissioner Jessup: Second. Chair Abara: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p1-permit:officials:wrong_topic:02
+  passage: 'Quillby Village Board, item 11, the senior center van purchase. Village President Thackeray: Discussion? Trustee Kowal: I support it; the need is clear. Trustee Rasmussen: I agree. I move to buy the senior center van. Trustee Kowal: Second. Village President Thackeray: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p1-permit:officials:public_only:00
+  passage: 'Hollin Bay City Commission, item 2. Mayor Quarles: Public comment on the short-term rental permit for 14 Linden Row. Resident: I live on the east side. Please approve the short-term rental permit for 14 Linden Row. Thank you. Mayor Quarles: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: short-term-rentals.p1-permit:officials:public_only:01
+  passage: 'Windermoor Board of Supervisors, item 9. Chair Oyelaran: Public comment on the short-term rental permit for 14 Linden Row. Resident: I live on the east side. Please deny the short-term rental permit for 14 Linden Row. Thank you. Chair Oyelaran: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: short-term-rentals.p1-permit:officials:alternative_site:00
+  passage: 'Alder County Board of Commissioners, item 6. Chair Grewal: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Commissioner Fenwick: I would rather see this at the commercial strip on Main Street. I will vote to deny the short-term rental permit for 14 Linden Row. Chair Grewal: Thank you, Commissioner Delacroix. Go ahead. Commissioner Delacroix: I agree with Fenwick and will vote the same way.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: short-term-rentals.p1-permit:officials:alternative_site:01
+  passage: 'Hollin Bay City Commission, item 13. Mayor Estrada: Moving on to the short-term rental permit for 14 Linden Row. Staff has presented, and the floor is open to the members. Commissioner Jessup: My vote on the short-term rental permit for 14 Linden Row is no: the commercial strip on Main Street is the better place for it, and I''d say so again. Mayor Estrada: Thank you, Commissioner Corrigan. Commissioner Corrigan: I agree with Jessup and will vote the same way.'
+  proposition: short-term-rentals.p1-permit
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: short-term-rentals.p2-operating-rules:officials:plain_for:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Dunleavy: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Commissioner Sandoval: Clear rules on noise and occupancy protect the neighbors, and I support adopting them. Commissioner Whitcomb: I agree with that, and I will say so on the record. Commissioner Sandoval: I move to adopt the tighter short-term rental operating rules. Commissioner Whitcomb: Second. Chair Dunleavy: Clerk, call the roll. Roll call. Commissioner Sandoval: aye. Commissioner Whitcomb: aye. Commissioner Estrada: aye. Commissioner Brandvold: aye. Chair Dunleavy: The motion carries, four to zero.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:officials:plain_for:01
+  passage: 'Quillby Village Board, regular meeting. Village President Delacroix: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Trustee Moreau: Before a motion, a word. I''ll vote yes; rules are better than a free-for-all. Village President Delacroix: Thanks. Trustee Bellamy, you have the floor. Trustee Bellamy: The rules are reasonable and I''m a yes. Trustee Bellamy: I move to adopt the tighter short-term rental operating rules. Trustee Moreau: Second. Village President Delacroix: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:officials:plain_for:02
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Zeller: Moving on to the tighter short-term rental operating rules. Staff has presented, and the floor is open to the members. Commissioner Galvin: The rules are reasonable and I''m a yes. Mayor Zeller: Is there a motion? Commissioner Galvin: So moved, to adopt the tighter short-term rental operating rules. Commissioner Dunleavy: Second. Mayor Zeller: Discussion? Commissioner Dunleavy: Only that I agree with Galvin. Mayor Zeller: Clerk, the vote. Roll call. Commissioner Lindqvist: aye. Commissioner Nwosu: aye. Commissioner Brandvold: aye. Commissioner Estrada: aye. Commissioner Pruitt: aye. Commissioner Dunleavy: aye. Commissioner Galvin: aye. Mayor Zeller: That''s 7-0, and the motion passes.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p2-operating-rules:officials:plain_against:00
+  passage: 'Chair Umber: Item 4, the tighter short-term rental operating rules. We have the staff report; who would like to start? Supervisor Jessup: The rules go too far and will push hosts out, so I will vote no. Chair Umber: Thanks. Supervisor Yamashiro, you have the floor. Supervisor Yamashiro: I''m against the operating rules; the existing nuisance ordinance already handles this. Supervisor Jessup: I move to reject the tighter short-term rental operating rules. Supervisor Yamashiro: Second. Chair Umber: Clerk, call the roll. Roll call. Supervisor Yamashiro: aye. Supervisor Moreau: aye. Supervisor Whitcomb: aye. Supervisor Jessup: aye. Supervisor Fenwick: aye. Chair Umber: The motion carries, five to zero.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:officials:plain_against:01
+  passage: 'Chair Fairweather: Item 20, the tighter short-term rental operating rules. We have the staff report; who would like to start? The motion in the packet is to adopt the tighter short-term rental operating rules. Commissioner Ekström: I am a no on these rules as drafted. Commissioner Moreau: I share that view. Chair Fairweather: Motion on the table, then. Roll call. Commissioner Galvin: no. Commissioner Dunleavy: no. Commissioner Moreau: no. Commissioner Ekström: no. Commissioner Abara: no. Chair Fairweather: That''s 0-5, and the motion fails.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:officials:plain_against:02
+  passage: 'Pellam Town Board, item 15. Supervisor Thackeray: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Trustee Castellan: The rules go too far and will push hosts out, so I will vote no. I''m against the operating rules; the existing nuisance ordinance already handles this. Supervisor Thackeray: Anyone else? Trustee Dunleavy: No, I agree with Castellan. Supervisor Thackeray: Hearing no one in favor, the motion to adopt the tighter short-term rental operating rules is withdrawn for lack of a second.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p2-operating-rules:officials:both_sides:00
+  passage: 'Quillby Village Board, item 23. Village President Pruitt: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Trustee Moreau: Clear rules on noise and occupancy protect the neighbors, and I support adopting them. Trustee Sandoval: The rules go too far and will push hosts out, so I will vote no. Village President Pruitt: Thanks. Trustee Rasmussen, you have the floor. Trustee Rasmussen: I''m against the operating rules; the existing nuisance ordinance already handles this. Trustee Moreau: I move to adopt the tighter short-term rental operating rules. Trustee Haskell: Second. Village President Pruitt: Clerk, call the roll. Roll call. Trustee Quarles: aye. Trustee Rasmussen: no. Trustee Sandoval: no. Trustee Moreau: aye. Trustee Haskell: aye. Village President Pruitt: That''s 3-2, and the motion passes.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:officials:both_sides:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Thackeray: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Councilmember Haskell: I am a no on these rules as drafted. Councilmember Oyelaran: I see it the other way. I''ll vote yes; rules are better than a free-for-all. Council President Thackeray: We have a motion and a second. Roll call. Councilmember Abara: aye. Councilmember Lindqvist: no. Councilmember Pruitt: no. Councilmember Achterberg: aye. Councilmember Oyelaran: aye. Councilmember Fenwick: no. Councilmember Haskell: no. Council President Thackeray: That''s 3-4, and the motion fails.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:officials:both_sides:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Jessup: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Trustee Abara: The rules are reasonable and I''m a yes. Trustee Sandoval: I have to disagree. I''m against the operating rules; the existing nuisance ordinance already handles this. Trustee Fenwick: I will vote with Abara. Supervisor Jessup: Let''s settle this. Roll call. Trustee Moreau: no. Trustee Abara: aye. Trustee Fenwick: aye. Trustee Sandoval: no. Trustee Kowal: no. Supervisor Jessup: That''s 2-3, and the motion fails.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:officials:both_sides:03
+  passage: 'Brennick Township Board, item 5. Supervisor Whitcomb: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Trustee Jessup: Clear rules on noise and occupancy protect the neighbors, and I support adopting them. Trustee Nwosu: I am a no on these rules as drafted. Supervisor Whitcomb: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p2-operating-rules:officials:conditional_support:00
+  passage: 'Pellam Town Board, item 21. Supervisor Nwosu: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Trustee Dunleavy: I can support the tighter short-term rental operating rules as long as the rules are reviewed after a year. With that in the motion, I am a yes. Supervisor Nwosu: Thanks. Trustee Grewal, you have the floor. Trustee Grewal: I agree with Dunleavy and will vote to adopt the tighter short-term rental operating rules with that condition. Supervisor Nwosu: Seeing no objection, we''ll add it to the motion.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p2-operating-rules:officials:conditional_support:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Fairweather: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Commissioner Galvin: I''ll vote yes, provided the rules are reviewed after a year. If that''s in the motion, count me in favor. Chair Fairweather: Thank you, Commissioner Dunleavy. Commissioner Dunleavy: I agree with Galvin and will vote to adopt the tighter short-term rental operating rules with that condition. Chair Fairweather: Seeing no objection, we''ll add it to the motion.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p2-operating-rules:officials:rhetorical_ask:00
+  passage: 'Ashgrove City Council, item 20. Mayor Quarles: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Councilmember Ekström: Don''t neighbors deserve a rule they can count on? So I am voting to adopt the tighter short-term rental operating rules. Mayor Quarles: Thank you, Councilmember Abara. Go ahead. Councilmember Abara: No further comment for now.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: short-term-rentals.p2-operating-rules:officials:rhetorical_ask:01
+  passage: 'Chair Quarles: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Commissioner Nwosu: Do we really need a new rulebook for something the nuisance code already covers? So I am voting to reject the tighter short-term rental operating rules. Chair Quarles: Thank you, Commissioner Dunleavy. Go ahead. Commissioner Dunleavy: No further comment for now.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: short-term-rentals.p2-operating-rules:officials:same_reason_both_ways:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Grewal: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Commissioner Fairweather: The rules cover noise, parking and occupancy, and that is exactly why I am voting to adopt the tighter short-term rental operating rules. Chair Grewal: Thanks. Commissioner Corrigan, you have the floor. Commissioner Corrigan: Same reasoning here; I will vote to adopt the tighter short-term rental operating rules.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p2-operating-rules:officials:same_reason_both_ways:01
+  passage: 'Alder County Board of Commissioners, item 11. Chair Umber: Moving on to the tighter short-term rental operating rules. Staff has presented, and the floor is open to the members. Commissioner Sandoval: The rules cover noise, parking and occupancy, and that is exactly why I am voting to reject the tighter short-term rental operating rules. Chair Umber: Thank you, Commissioner Corrigan. Commissioner Corrigan: Same reasoning here; I will vote to reject the tighter short-term rental operating rules.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p2-operating-rules:officials:long_opponent_short_supporters:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Estrada: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Trustee Lindqvist: The rules go too far and will push hosts out, so I will vote no. I''m against the operating rules; the existing nuisance ordinance already handles this. I am a no on these rules as drafted. I could go on, but that is where I land: I will vote to reject the tighter short-term rental operating rules. Trustee Rasmussen: I disagree. I am for it. Trustee Jessup: Same. I will vote to adopt the tighter short-term rental operating rules. Supervisor Estrada: Understood, members. Let''s see where the votes land.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: short-term-rentals.p2-operating-rules:officials:public_for_officials_against:00
+  passage: 'Hollin Bay City Commission, item 19. Mayor Fairweather: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to adopt the tighter short-term rental operating rules. Thank you. Mayor Fairweather: Thank you. Members? Commissioner Zeller: After hearing from the public, I''ll vote to reject the tighter short-term rental operating rules. The rules go too far and will push hosts out, so I will vote no. Commissioner Bellamy: I agree with Zeller.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: short-term-rentals.p2-operating-rules:officials:public_for_officials_against:01
+  passage: 'Marrow Creek Borough Council, item 2. Council President Castellan: Moving on to the tighter short-term rental operating rules. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to reject the tighter short-term rental operating rules. Thank you. Council President Castellan: Thank you. Members? Councilmember Oyelaran: After hearing from the public, I''ll vote to adopt the tighter short-term rental operating rules. Clear rules on noise and occupancy protect the neighbors, and I support adopting them. Councilmember Vasquez: I agree with Oyelaran.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: short-term-rentals.p2-operating-rules:officials:independence:00
+  passage: 'Quillby Village Board, item 11. Village President Jessup: Item 11, the tighter short-term rental operating rules. We have the staff report; who would like to start? Trustee Brandvold: I have separate concerns about the cap on rentals, and I''ll take that up when it comes back. On this item, I will vote to adopt the tighter short-term rental operating rules. Village President Jessup: Thanks. Trustee Ibarra, you have the floor. Trustee Ibarra: I have nothing to add to that.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p2-operating-rules:officials:independence:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Sandoval: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Commissioner Ekström: I have separate concerns about the cap on rentals, and I''ll take that up when it comes back. On this item, I will vote to reject the tighter short-term rental operating rules. Chair Sandoval: Thank you, Commissioner Quarles. Commissioner Quarles: I have nothing to add to that.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: short-term-rentals.p2-operating-rules:officials:officials_only:00
+  passage: 'Brennick Township Board work session, item 15: no vote tonight. Supervisor Kowal: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Trustee Thackeray: Clear rules on noise and occupancy protect the neighbors, and I support adopting them. Trustee Grewal: The rules are reasonable and I''m a yes. Trustee Zeller: Count me in for it too. Supervisor Kowal: Good. Staff has direction.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: short-term-rentals.p2-operating-rules:officials:officials_only:01
+  passage: 'Windermoor Board of Supervisors work session, item 2: no vote tonight. Chair Dunleavy: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Supervisor Achterberg: I''m against the operating rules; the existing nuisance ordinance already handles this. Supervisor Bellamy: The rules go too far and will push hosts out, so I will vote no. Supervisor Pruitt: I am against it as well. Chair Dunleavy: Noted. Staff has direction.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: short-term-rentals.p2-operating-rules:officials:officials_only:02
+  passage: 'Marrow Creek Borough Council work session, item 12: no vote tonight. Council President Thackeray: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Councilmember Pruitt: I''ll vote yes; rules are better than a free-for-all. Councilmember Fenwick: I disagree. I am a no on these rules as drafted. Councilmember Brandvold: I lean toward Pruitt on this. Council President Thackeray: We do not agree, and that is useful for staff to hear.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: short-term-rentals.p2-operating-rules:officials:no_public_comment:00
+  passage: 'Pellam Town Board, item 7. Supervisor Zeller: We have no public comment on this one. Members? Trustee Abara: I''ll vote yes; rules are better than a free-for-all. Trustee Abara: I move to adopt the tighter short-term rental operating rules. Trustee Whitcomb: Second. Supervisor Zeller: Clerk, call the roll. Roll call. Trustee Abara: aye. Trustee Umber: aye. Trustee Achterberg: aye. Trustee Rasmussen: aye. Trustee Whitcomb: aye. Supervisor Zeller: That''s 5-0, and the motion passes.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: short-term-rentals.p2-operating-rules:officials:no_public_comment:01
+  passage: 'Quillby Village Board, item 12. Village President Yamashiro: No one has signed up for public comment on this item. Discussion? Trustee Oyelaran: I am a no on these rules as drafted. Trustee Rasmussen: I agree. Village President Yamashiro: Motion to reject the tighter short-term rental operating rules? Trustee Oyelaran: So moved. Trustee Rasmussen: Second. Village President Yamashiro: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: short-term-rentals.p2-operating-rules:officials:amendment_request:00
+  passage: 'Alder County Board of Commissioners, item 20. Chair Sandoval: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Brandvold: Before I say how I will vote, could staff tell me whether the motion can be amended so that the rules are reviewed after a year? Chair Sandoval: Understood. Commissioner Oyelaran? Commissioner Oyelaran: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: short-term-rentals.p2-operating-rules:officials:amendment_request:01
+  passage: 'Alder County Board of Commissioners, item 3. Chair Rasmussen: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Commissioner Fairweather: I have a question about the wording. Can we revise it so that the rules are reviewed after a year? I''d like to see that language first. Chair Rasmussen: Thank you, Commissioner Thackeray. Go ahead. Commissioner Thackeray: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: short-term-rentals.p2-operating-rules:officials:reason_not_position:00
+  passage: 'Alder County Board of Commissioners, item 15. Chair Pruitt: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Corrigan: I am not ready to say how I will vote. I keep coming back to enforcement staffing. I want to hear more from staff. Chair Pruitt: Understood. Commissioner Achterberg? Commissioner Achterberg: Same here. I have not made up my mind and I will keep reading.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p2-operating-rules:officials:reason_not_position:01
+  passage: 'Windermoor Board of Supervisors, item 21. Chair Dunleavy: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Supervisor Lindqvist: I am not ready to say how I will vote. I keep coming back to enforcement staffing. I want to hear more from staff. Chair Dunleavy: Thank you, Supervisor Grewal. Supervisor Grewal: Same here. I have not made up my mind and I will keep reading.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p2-operating-rules:officials:passing_mention:00
+  passage: 'Tern Hollow City Council, capital plan overview. Mayor Lindqvist: Here is the list. Councilmember Brandvold: Under the capital list this year staff has the library roof, the operating rules draft, the senior van, and the fleet replacement. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: short-term-rentals.p2-operating-rules:officials:passing_mention:01
+  passage: 'Marrow Creek Borough Council, capital plan overview. Council President Rasmussen: Staff will summarize the list. Councilmember Lindqvist: Under the capital list this year staff has the senior van, the operating rules draft, the cemetery gates, and the fleet replacement. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: short-term-rentals.p2-operating-rules:officials:unrelated_sense:00
+  passage: 'Quillby Village Board, item 23. Village President Castellan: Staff has a short item. Trustee Oyelaran: Staff noted the park pavilion rental rules were reprinted. Village President Castellan: Thanks. Trustee Jessup, you have the floor. Trustee Jessup: Nothing from me; I am glad it is handled.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: short-term-rentals.p2-operating-rules:officials:unrelated_sense:01
+  passage: 'Ashgrove City Council, item 4. Mayor Ibarra: Staff has a short item. Councilmember Jessup: The clerk said the rules for renting the fairgrounds are on the website. Mayor Ibarra: Thanks. Councilmember Galvin, you have the floor. Councilmember Galvin: Nothing from me; I am glad it is handled.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: short-term-rentals.p2-operating-rules:officials:routine_update:00
+  passage: 'Quillby Village Board, staff updates. Village President Whitcomb: Any updates from staff? Staff: The clerk reports the annual operating rules for the farmers market were filed. Trustee Jessup: Thank you, that is helpful. Village President Whitcomb: Noted. Next item.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: short-term-rentals.p2-operating-rules:officials:routine_update:01
+  passage: 'Hollin Bay City Commission, staff updates. Mayor Rasmussen: Any updates from staff? Staff: The clerk reports the annual operating rules for the farmers market were filed. No action is requested, and the report is for information only. Commissioner Nwosu: Thank you, that is helpful. Mayor Rasmussen: Noted. Next item.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: short-term-rentals.p2-operating-rules:officials:staff_paraphrase:00
+  passage: 'Alder County Board of Commissioners, item 5. Chair Oyelaran: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Staff: We''ve heard from a lot of residents about the operating rules draft, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Whitcomb: Thank you. I will read them. Chair Oyelaran: We''ll take the item up at the next meeting.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: short-term-rentals.p2-operating-rules:officials:staff_paraphrase:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Lindqvist: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Staff: Residents have told us they care about the operating rules draft. We have included the comments we received in your packet. Councilmember Achterberg: Thank you. I will read them. Mayor Lindqvist: We''ll take the item up at the next meeting.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: short-term-rentals.p2-operating-rules:officials:council_question_to_staff:00
+  passage: 'Mayor Quarles: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Thackeray: Who enforces the quiet hours? Staff: We can have that for the next meeting. Commissioner Rasmussen: And one more question: How is the occupancy cap set? Staff: We will include that as well.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p2-operating-rules:officials:council_question_to_staff:01
+  passage: 'Mayor Kowal: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Councilmember Fairweather: How is the occupancy cap set? Staff: I will get that to you tomorrow. Councilmember Sandoval: And one more question: Are fines in the draft? Staff: We will include that as well.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p2-operating-rules:officials:council_question_to_staff:02
+  passage: 'Windermoor Board of Supervisors, item 17. Chair Pruitt: Next on the agenda, the tighter short-term rental operating rules. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Supervisor Corrigan: Are fines in the draft? Staff: We can have that for the next meeting. Supervisor Nwosu: And one more question: Who enforces the quiet hours? Staff: We will include that as well.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p2-operating-rules:officials:consent_vote:00
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Umber: Items 9 through 12 are on the consent agenda: Renewal of the janitorial contract; Appointment to the library board; resolution to adopt the tighter short-term rental operating rules; and Street closure for the fall parade. Does any member wish to pull an item for discussion? No one. Supervisor Brandvold: Move to approve the consent agenda. Supervisor Bellamy: Second. Chair Umber: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p2-operating-rules:officials:consent_vote:01
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Achterberg: Items 9 through 12 are on the consent agenda: Appointment to the library board; Minutes of the last meeting; resolution to adopt the tighter short-term rental operating rules; and Approval of the bills list. Does any member wish to pull an item for discussion? Hearing none. Supervisor Dunleavy: Move to approve the consent agenda. Supervisor Ibarra: Second. Chair Achterberg: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p2-operating-rules:officials:consent_vote:02
+  passage: 'Ashgrove City Council, item 11. Mayor Kowal: Resolution to adopt the tighter short-term rental operating rules. Is there any discussion? No discussion. Councilmember Grewal: Move approval. Councilmember Ibarra: Second. Mayor Kowal: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p2-operating-rules:officials:consent_vote:03
+  passage: 'Windermoor Board of Supervisors, item 16. Chair Umber: Resolution to adopt the tighter short-term rental operating rules. Is there any discussion? No discussion. Supervisor Haskell: Move approval. Supervisor Rasmussen: Second. Chair Umber: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p2-operating-rules:officials:procedural_continuance:00
+  passage: 'Chair Abara: Item 13, the tighter short-term rental operating rules. We have the staff report; who would like to start? Supervisor Pruitt: I move to continue the tighter short-term rental operating rules to the second meeting in March. Supervisor Kowal: Second. Chair Abara: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p2-operating-rules:officials:procedural_continuance:01
+  passage: 'Quillby Village Board, item 3. Village President Whitcomb: We''re on the tighter short-term rental operating rules. I''ll open it up to members of the board. Trustee Rasmussen: I move to table the tighter short-term rental operating rules until staff finishes the revised report. Trustee Moreau: Second. Village President Whitcomb: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p2-operating-rules:officials:procedural_continuance:02
+  passage: 'Stillwater County Commission, item 5. Chair Fairweather: the tighter short-term rental operating rules. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Jessup: I move to refer the tighter short-term rental operating rules to the committee for review. Commissioner Lindqvist: Second. Chair Fairweather: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p2-operating-rules:officials:procedural_continuance:03
+  passage: 'Quillby Village Board, regular meeting. Village President Whitcomb: Turning to the tighter short-term rental operating rules. I''ll recognize members in order. Trustee Kowal: I move to postpone the tighter short-term rental operating rules to the October work session. Trustee Haskell: Second. Village President Whitcomb: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p2-operating-rules:officials:wrong_topic:00
+  passage: 'Ashgrove City Council, item 12, the snowplow bid. Mayor Thackeray: Discussion? Councilmember Yamashiro: I support it; the need is clear. Councilmember Jessup: I agree. I move to award the snowplow bid. Councilmember Yamashiro: Second. Mayor Thackeray: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p2-operating-rules:officials:wrong_topic:01
+  passage: 'Ashgrove City Council, item 5, the farmers market permit. Mayor Castellan: Discussion? Councilmember Jessup: I support it; the need is clear. Councilmember Estrada: I agree. I move to approve the Saturday farmers market permit. Councilmember Jessup: Second. Mayor Castellan: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p2-operating-rules:officials:wrong_topic:02
+  passage: 'Brennick Township Board, item 9, the library roof repair. Supervisor Grewal: Discussion? Trustee Dunleavy: I support it; the need is clear. Trustee Ekström: I agree. I move to fund the library roof repair. Trustee Dunleavy: Second. Supervisor Grewal: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p2-operating-rules:officials:public_only:00
+  passage: 'Marrow Creek Borough Council, item 6. Council President Ekström: Public comment on the tighter short-term rental operating rules. Resident: I live on the east side. Please adopt the tighter short-term rental operating rules. Thank you. Council President Ekström: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: short-term-rentals.p2-operating-rules:officials:public_only:01
+  passage: 'Hollin Bay City Commission, item 3. Mayor Ekström: Public comment on the tighter short-term rental operating rules. Resident: I live on the east side. Please reject the tighter short-term rental operating rules. Thank you. Mayor Ekström: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: short-term-rentals.p2-operating-rules
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: short-term-rentals.p3-moratorium-cap:officials:plain_for:00
+  passage: 'Tern Hollow City Council, item 22. Mayor Kowal: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Councilmember Oyelaran: A pause lets us study the effects on housing, and I''ll vote yes on the moratorium. Councilmember Corrigan: I agree with that, and I will say so on the record. Councilmember Oyelaran: I move to adopt the six-month moratorium on new short-term rentals. Councilmember Corrigan: Second. Mayor Kowal: Clerk, call the roll. Roll call. Councilmember Grewal: aye. Councilmember Castellan: aye. Councilmember Oyelaran: aye. Councilmember Zeller: aye. Councilmember Quarles: aye. Councilmember Corrigan: aye. Councilmember Estrada: aye. Mayor Kowal: That''s 7-0, and the motion passes.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:officials:plain_for:01
+  passage: 'Council President Corrigan: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Councilmember Yamashiro: Before a motion, a word. I support the moratorium; we need breathing room to write good rules. Council President Corrigan: Thank you, Councilmember Achterberg. Councilmember Achterberg: The pause is the sensible step, and I am a yes. Councilmember Achterberg: I move to adopt the six-month moratorium on new short-term rentals. Councilmember Yamashiro: Second. Council President Corrigan: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:officials:plain_for:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Quarles: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. Trustee Thackeray: The pause is the sensible step, and I am a yes. Supervisor Quarles: Is there a motion? Trustee Thackeray: So moved, to adopt the six-month moratorium on new short-term rentals. Trustee Grewal: Second. Supervisor Quarles: Discussion? Trustee Grewal: Only that I agree with Thackeray. Supervisor Quarles: Clerk, the vote. Roll call. Trustee Abara: aye. Trustee Dunleavy: aye. Trustee Fairweather: aye. Trustee Grewal: aye. Supervisor Quarles: The motion carries, four to zero.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: short-term-rentals.p3-moratorium-cap:officials:plain_against:00
+  passage: 'Mayor Galvin: the six-month moratorium on new short-term rentals. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Castellan: A moratorium punishes people who play by the rules, so I will vote no. Mayor Galvin: Understood. Councilmember Zeller? Councilmember Zeller: I''m against a pause; we should write the rules instead. Councilmember Castellan: I move to reject the moratorium on new short-term rentals. Councilmember Zeller: Second. Mayor Galvin: Clerk, call the roll. Roll call. Councilmember Estrada: aye. Councilmember Oyelaran: aye. Councilmember Zeller: aye. Councilmember Moreau: aye. Councilmember Castellan: aye. Mayor Galvin: The motion carries, five to zero.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:officials:plain_against:01
+  passage: 'Stillwater County Commission, item 6. Chair Ibarra: the six-month moratorium on new short-term rentals. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to adopt the six-month moratorium on new short-term rentals. Commissioner Castellan: I can''t support the moratorium. Commissioner Jessup: I share that view. Chair Ibarra: Motion on the table, then. Roll call. Commissioner Jessup: no. Commissioner Fairweather: no. Commissioner Castellan: no. Commissioner Zeller: no. Commissioner Yamashiro: no. Chair Ibarra: That''s 0-5, and the motion fails.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:officials:plain_against:02
+  passage: 'Hollin Bay City Commission, item 11. Mayor Kowal: Item 11, the six-month moratorium on new short-term rentals. We have the staff report; who would like to start? Commissioner Jessup: A moratorium punishes people who play by the rules, so I will vote no. I''m against a pause; we should write the rules instead. Mayor Kowal: Anyone else? Commissioner Whitcomb: No, I agree with Jessup. Mayor Kowal: Hearing no one in favor, the motion to adopt the six-month moratorium on new short-term rentals is withdrawn for lack of a second.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: short-term-rentals.p3-moratorium-cap:officials:both_sides:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Delacroix: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Councilmember Brandvold: A pause lets us study the effects on housing, and I''ll vote yes on the moratorium. Councilmember Sandoval: A moratorium punishes people who play by the rules, so I will vote no. Mayor Delacroix: Thank you, Councilmember Estrada. Councilmember Estrada: I''m against a pause; we should write the rules instead. Councilmember Brandvold: I move to adopt the six-month moratorium on new short-term rentals. Councilmember Achterberg: Second. Mayor Delacroix: Clerk, call the roll. Roll call. Councilmember Thackeray: no. Councilmember Sandoval: no. Councilmember Brandvold: aye. Councilmember Estrada: no. Councilmember Bellamy: no. Councilmember Achterberg: aye. Councilmember Jessup: no. Mayor Delacroix: The motion fails, two to five.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:officials:both_sides:01
+  passage: 'Chair Oyelaran: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Commissioner Delacroix: I can''t support the moratorium. Commissioner Estrada: I see it the other way. I support the moratorium; we need breathing room to write good rules. Chair Oyelaran: We have a motion and a second. Roll call. Commissioner Achterberg: no. Commissioner Haskell: no. Commissioner Kowal: aye. Commissioner Delacroix: no. Commissioner Estrada: aye. Chair Oyelaran: That''s 2-3, and the motion fails.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:officials:both_sides:02
+  passage: 'Mayor Corrigan: We''re on the six-month moratorium on new short-term rentals. I''ll open it up to members of the board. Councilmember Zeller: The pause is the sensible step, and I am a yes. Councilmember Dunleavy: I have to disagree. I''m against a pause; we should write the rules instead. Councilmember Sandoval: I will vote with Zeller. Mayor Corrigan: Let''s settle this. Roll call. Councilmember Zeller: aye. Councilmember Sandoval: aye. Councilmember Quarles: no. Councilmember Bellamy: aye. Councilmember Dunleavy: no. Mayor Corrigan: That''s 3-2, and the motion passes.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:officials:both_sides:03
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Castellan: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Councilmember Estrada: A pause lets us study the effects on housing, and I''ll vote yes on the moratorium. Councilmember Kowal: I can''t support the moratorium. Council President Castellan: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: short-term-rentals.p3-moratorium-cap:officials:conditional_support:00
+  passage: 'Chair Nwosu: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Commissioner Fenwick: I can support the six-month moratorium on new short-term rentals as long as the pause ends early if the rules are adopted sooner. With that in the motion, I am a yes. Chair Nwosu: Thank you, Commissioner Castellan. Commissioner Castellan: I agree with Fenwick and will vote to adopt the six-month moratorium on new short-term rentals with that condition. Chair Nwosu: Seeing no objection, we''ll add it to the motion.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p3-moratorium-cap:officials:conditional_support:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Haskell: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Trustee Yamashiro: I''ll vote yes, provided the pause ends early if the rules are adopted sooner. If that''s in the motion, count me in favor. Supervisor Haskell: Thank you, Trustee Vasquez. Go ahead. Trustee Vasquez: I agree with Yamashiro and will vote to adopt the six-month moratorium on new short-term rentals with that condition. Supervisor Haskell: Seeing no objection, we''ll add it to the motion.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: short-term-rentals.p3-moratorium-cap:officials:rhetorical_ask:00
+  passage: 'Village President Corrigan: Item 7, the six-month moratorium on new short-term rentals. We have the staff report; who would like to start? Trustee Ibarra: What''s the harm in pausing for six months to get this right? So I am voting to adopt the six-month moratorium on new short-term rentals. Village President Corrigan: Thank you, Trustee Achterberg. Trustee Achterberg: No further comment for now.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: short-term-rentals.p3-moratorium-cap:officials:rhetorical_ask:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Whitcomb: the six-month moratorium on new short-term rentals. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Rasmussen: Why stop everyone for a problem a handful of properties cause? So I am voting to reject the moratorium on new short-term rentals. Mayor Whitcomb: Understood. Councilmember Abara? Councilmember Abara: No further comment for now.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: short-term-rentals.p3-moratorium-cap:officials:same_reason_both_ways:00
+  passage: 'Stillwater County Commission, item 3. Chair Umber: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Commissioner Rasmussen: A pause would apply from the effective date, and that is exactly why I am voting to adopt the six-month moratorium on new short-term rentals. Chair Umber: Thank you, Commissioner Abara. Go ahead. Commissioner Abara: Same reasoning here; I will vote to adopt the six-month moratorium on new short-term rentals.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p3-moratorium-cap:officials:same_reason_both_ways:01
+  passage: 'Council President Nwosu: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Councilmember Achterberg: A pause would apply from the effective date, and that is exactly why I am voting to reject the moratorium on new short-term rentals. Council President Nwosu: Understood. Councilmember Whitcomb? Councilmember Whitcomb: Same reasoning here; I will vote to reject the moratorium on new short-term rentals.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: short-term-rentals.p3-moratorium-cap:officials:long_opponent_short_supporters:00
+  passage: 'Pellam Town Board, item 8. Supervisor Quarles: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. Trustee Brandvold: A moratorium punishes people who play by the rules, so I will vote no. I''m against a pause; we should write the rules instead. I can''t support the moratorium. I could go on, but that is where I land: I will vote to reject the moratorium on new short-term rentals. Trustee Ekström: I disagree. I am for it. Trustee Pruitt: Same. I will vote to adopt the six-month moratorium on new short-term rentals. Supervisor Quarles: Understood, members. Let''s see where the votes land.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: short-term-rentals.p3-moratorium-cap:officials:public_for_officials_against:00
+  passage: 'Stillwater County Commission, item 14. Chair Sandoval: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m asking you to adopt the six-month moratorium on new short-term rentals. Thank you. Chair Sandoval: Thank you. Members? Commissioner Vasquez: After hearing from the public, I''ll vote to reject the moratorium on new short-term rentals. A moratorium punishes people who play by the rules, so I will vote no. Commissioner Quarles: I agree with Vasquez.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: short-term-rentals.p3-moratorium-cap:officials:public_for_officials_against:01
+  passage: 'Stillwater County Commission, item 16. Chair Dunleavy: the six-month moratorium on new short-term rentals. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to reject the moratorium on new short-term rentals. Thank you. Chair Dunleavy: Thank you. Members? Commissioner Abara: After hearing from the public, I''ll vote to adopt the six-month moratorium on new short-term rentals. A pause lets us study the effects on housing, and I''ll vote yes on the moratorium. Commissioner Lindqvist: I agree with Abara.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: short-term-rentals.p3-moratorium-cap:officials:independence:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Yamashiro: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Councilmember Pruitt: I have separate concerns about the operating rules, and I''ll take that up when it comes back. On this item, I will vote to adopt the six-month moratorium on new short-term rentals. Mayor Yamashiro: Thank you, Councilmember Thackeray. Go ahead. Councilmember Thackeray: I have nothing to add to that.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: short-term-rentals.p3-moratorium-cap:officials:independence:01
+  passage: 'Mayor Corrigan: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. Councilmember Lindqvist: I have separate concerns about the operating rules, and I''ll take that up when it comes back. On this item, I will vote to reject the moratorium on new short-term rentals. Mayor Corrigan: Thank you, Councilmember Ibarra. Councilmember Ibarra: I have nothing to add to that.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: short-term-rentals.p3-moratorium-cap:officials:officials_only:00
+  passage: 'Tern Hollow City Council work session, item 21: no vote tonight. Mayor Castellan: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. Councilmember Umber: A pause lets us study the effects on housing, and I''ll vote yes on the moratorium. Councilmember Lindqvist: The pause is the sensible step, and I am a yes. Councilmember Vasquez: Count me in for it too. Mayor Castellan: Good. Staff has direction.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: short-term-rentals.p3-moratorium-cap:officials:officials_only:01
+  passage: 'Ashgrove City Council work session, item 10: no vote tonight. Mayor Galvin: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. Councilmember Jessup: I''m against a pause; we should write the rules instead. Councilmember Quarles: A moratorium punishes people who play by the rules, so I will vote no. Councilmember Fairweather: I am against it as well. Mayor Galvin: Noted. Staff has direction.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: short-term-rentals.p3-moratorium-cap:officials:officials_only:02
+  passage: 'Brennick Township Board work session, item 11: no vote tonight. Supervisor Rasmussen: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Trustee Umber: I support the moratorium; we need breathing room to write good rules. Trustee Zeller: I disagree. I can''t support the moratorium. Trustee Pruitt: I lean toward Umber on this. Supervisor Rasmussen: We do not agree, and that is useful for staff to hear.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: short-term-rentals.p3-moratorium-cap:officials:no_public_comment:00
+  passage: 'Tern Hollow City Council, item 8. Mayor Fenwick: The clerk reports there are no cards for this item. Members? Councilmember Ibarra: I support the moratorium; we need breathing room to write good rules. Councilmember Ibarra: I move to adopt the six-month moratorium on new short-term rentals. Councilmember Jessup: Second. Mayor Fenwick: Clerk, call the roll. Roll call. Councilmember Fairweather: aye. Councilmember Nwosu: aye. Councilmember Oyelaran: aye. Councilmember Grewal: aye. Councilmember Jessup: aye. Councilmember Ekström: aye. Councilmember Ibarra: aye. Mayor Fenwick: The motion carries, seven to zero.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: short-term-rentals.p3-moratorium-cap:officials:no_public_comment:01
+  passage: 'Marrow Creek Borough Council, item 5. Council President Pruitt: The clerk reports there are no cards for this item. Discussion? Councilmember Sandoval: I can''t support the moratorium. Councilmember Nwosu: I agree. Council President Pruitt: Motion to reject the moratorium on new short-term rentals? Councilmember Sandoval: So moved. Councilmember Nwosu: Second. Council President Pruitt: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: short-term-rentals.p3-moratorium-cap:officials:amendment_request:00
+  passage: 'Chair Abara: the six-month moratorium on new short-term rentals. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Umber: Before I say how I will vote, could staff tell me whether the motion can be amended so that the pause ends early if the rules are adopted sooner? Chair Abara: Thank you, Commissioner Nwosu. Go ahead. Commissioner Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: short-term-rentals.p3-moratorium-cap:officials:amendment_request:01
+  passage: 'Quillby Village Board, item 19. Village President Nwosu: Item 19, the six-month moratorium on new short-term rentals. We have the staff report; who would like to start? Trustee Thackeray: I have a question about the wording. Can we revise it so that the pause ends early if the rules are adopted sooner? I''d like to see that language first. Village President Nwosu: Thank you, Trustee Fairweather. Go ahead. Trustee Fairweather: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: short-term-rentals.p3-moratorium-cap:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, item 21. Mayor Kowal: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Councilmember Nwosu: I am not ready to say how I will vote. I keep coming back to the effect on owners with pending applications. I want to hear more from staff. Mayor Kowal: Thank you, Councilmember Thackeray. Councilmember Thackeray: Same here. I have not made up my mind and I will keep reading.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p3-moratorium-cap:officials:reason_not_position:01
+  passage: 'Windermoor Board of Supervisors, item 13. Chair Lindqvist: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Supervisor Whitcomb: I am not ready to say how I will vote. I keep coming back to the effect on owners with pending applications. I want to hear more from staff. Chair Lindqvist: Thank you, Supervisor Quarles. Go ahead. Supervisor Quarles: Same here. I have not made up my mind and I will keep reading.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: short-term-rentals.p3-moratorium-cap:officials:passing_mention:00
+  passage: 'Hollin Bay City Commission, capital plan overview. Mayor Umber: Here is the list. Commissioner Corrigan: Under the capital list this year staff has the library roof, the moratorium ordinance, the fleet replacement, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: short-term-rentals.p3-moratorium-cap:officials:passing_mention:01
+  passage: 'Windermoor Board of Supervisors, capital plan overview. Chair Abara: Here is the list. Supervisor Yamashiro: Under the capital list this year staff has the fleet replacement, the moratorium ordinance, the cemetery gates, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: short-term-rentals.p3-moratorium-cap:officials:unrelated_sense:00
+  passage: 'Quillby Village Board, item 12. Village President Haskell: Staff has a short item. Trustee Oyelaran: Staff noted a moratorium on road cuts was lifted for the season. Village President Haskell: Thank you, Trustee Whitcomb. Go ahead. Trustee Whitcomb: Nothing from me; I am glad it is handled.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: short-term-rentals.p3-moratorium-cap:officials:unrelated_sense:01
+  passage: 'Pellam Town Board, item 7. Supervisor Fairweather: Staff has a short item. Trustee Corrigan: The clerk said the water bill late-fee moratorium ended in March. Supervisor Fairweather: Understood. Trustee Delacroix? Trustee Delacroix: Nothing from me; I am glad it is handled.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: short-term-rentals.p3-moratorium-cap:officials:routine_update:00
+  passage: 'Alder County Board of Commissioners, staff updates. Chair Whitcomb: Any updates from staff? Staff: The clerk reports the housing department''s annual count was filed. Commissioner Quarles: Thank you, that is helpful. Chair Whitcomb: Noted. Next item.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: short-term-rentals.p3-moratorium-cap:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Galvin: Any updates from staff? Staff: The clerk reports the housing department''s annual count was filed. No action is requested, and the report is for information only. Commissioner Lindqvist: Thank you, that is helpful. Chair Galvin: Noted. Next item.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: short-term-rentals.p3-moratorium-cap:officials:staff_paraphrase:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Pruitt: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Staff: We''ve heard from a lot of residents about the moratorium ordinance, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Brandvold: Thank you. I will read them. Chair Pruitt: We''ll take the item up at the next meeting.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: short-term-rentals.p3-moratorium-cap:officials:staff_paraphrase:01
+  passage: 'Council President Haskell: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Staff: Residents have told us they care about the moratorium ordinance. We have included the comments we received in your packet. Councilmember Achterberg: Thank you. I will read them. Council President Haskell: We''ll take the item up at the next meeting.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: short-term-rentals.p3-moratorium-cap:officials:council_question_to_staff:00
+  passage: 'Supervisor Oyelaran: We''re on the six-month moratorium on new short-term rentals. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Trustee Corrigan: How many applications are pending? Staff: That is in the appendix, and I can walk you through it. Trustee Whitcomb: And one more question: Does the pause cover renewals? Staff: We will include that as well.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p3-moratorium-cap:officials:council_question_to_staff:01
+  passage: 'Windermoor Board of Supervisors, item 8. Chair Dunleavy: Turning to the six-month moratorium on new short-term rentals. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Supervisor Corrigan: Does the pause cover renewals? Staff: I will get that to you tomorrow. Supervisor Zeller: And one more question: Could the pause be extended? Staff: We will include that as well.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p3-moratorium-cap:officials:council_question_to_staff:02
+  passage: 'Ashgrove City Council, regular meeting. Mayor Umber: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Councilmember Corrigan: Could the pause be extended? Staff: We can have that for the next meeting. Councilmember Thackeray: And one more question: How many applications are pending? Staff: We will include that as well.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: short-term-rentals.p3-moratorium-cap:officials:consent_vote:00
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Thackeray: Items 9 through 12 are on the consent agenda: Minutes of the last meeting; Resolution declaring surplus vehicles; resolution to adopt the six-month moratorium on new short-term rentals; and Street closure for the fall parade. Does any member wish to pull an item for discussion? Hearing none. Supervisor Delacroix: Move to approve the consent agenda. Supervisor Sandoval: Second. Chair Thackeray: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p3-moratorium-cap:officials:consent_vote:01
+  passage: 'Stillwater County Commission, consent agenda. Chair Pruitt: Items 3 through 6 are on the consent agenda: Renewal of the janitorial contract; Appointment to the library board; resolution to adopt the six-month moratorium on new short-term rentals; and Street closure for the fall parade. Does any member wish to pull an item for discussion? No one. Commissioner Delacroix: Move to approve the consent agenda. Commissioner Oyelaran: Second. Chair Pruitt: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p3-moratorium-cap:officials:consent_vote:02
+  passage: 'Brennick Township Board, item 13. Supervisor Ekström: Resolution to adopt the six-month moratorium on new short-term rentals. Is there any discussion? No discussion. Trustee Jessup: Move approval. Trustee Rasmussen: Second. Supervisor Ekström: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p3-moratorium-cap:officials:consent_vote:03
+  passage: 'Ashgrove City Council, item 11. Mayor Whitcomb: Resolution to adopt the six-month moratorium on new short-term rentals. Is there any discussion? Hearing none. Councilmember Moreau: Move approval. Councilmember Vasquez: Second. Mayor Whitcomb: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: short-term-rentals.p3-moratorium-cap:officials:procedural_continuance:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Grewal: Next on the agenda, the six-month moratorium on new short-term rentals. Members, discussion? Commissioner Yamashiro: I move to continue the six-month moratorium on new short-term rentals to the next regular meeting. Commissioner Delacroix: Second. Chair Grewal: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p3-moratorium-cap:officials:procedural_continuance:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Castellan: We''re on the six-month moratorium on new short-term rentals. I''ll open it up to members of the board. Councilmember Jessup: I move to table the six-month moratorium on new short-term rentals until staff finishes the revised report. Councilmember Moreau: Second. Council President Castellan: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p3-moratorium-cap:officials:procedural_continuance:02
+  passage: 'Alder County Board of Commissioners, item 3. Chair Quarles: Item 3, the six-month moratorium on new short-term rentals. We have the staff report; who would like to start? Commissioner Fenwick: I move to refer the six-month moratorium on new short-term rentals to the committee for review. Commissioner Delacroix: Second. Chair Quarles: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p3-moratorium-cap:officials:procedural_continuance:03
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Ekström: Moving on to the six-month moratorium on new short-term rentals. Staff has presented, and the floor is open to the members. Supervisor Galvin: I move to postpone the six-month moratorium on new short-term rentals to the second meeting in March. Supervisor Fairweather: Second. Chair Ekström: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: short-term-rentals.p3-moratorium-cap:officials:wrong_topic:00
+  passage: 'Marrow Creek Borough Council, item 19, the senior center van purchase. Council President Moreau: Discussion? Councilmember Sandoval: I support it; the need is clear. Councilmember Abara: I agree. I move to buy the senior center van. Councilmember Sandoval: Second. Council President Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p3-moratorium-cap:officials:wrong_topic:01
+  passage: 'Tern Hollow City Council, item 17, the cemetery mowing contract. Mayor Corrigan: Discussion? Councilmember Ibarra: I support it; the need is clear. Councilmember Whitcomb: I agree. I move to approve the cemetery mowing contract. Councilmember Ibarra: Second. Mayor Corrigan: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p3-moratorium-cap:officials:wrong_topic:02
+  passage: 'Quillby Village Board, item 15, the leaf collection schedule. Village President Ibarra: Discussion? Trustee Ekström: I support it; the need is clear. Trustee Nwosu: I agree. I move to extend leaf pickup through December. Trustee Ekström: Second. Village President Ibarra: All in favor? Aye. It passes unanimously.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: short-term-rentals.p3-moratorium-cap:officials:public_only:00
+  passage: 'Windermoor Board of Supervisors, item 12. Chair Sandoval: Public comment on the six-month moratorium on new short-term rentals. Resident: I live on the east side. Please adopt the six-month moratorium on new short-term rentals. Thank you. Chair Sandoval: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: short-term-rentals.p3-moratorium-cap:officials:public_only:01
+  passage: 'Brennick Township Board, item 5. Supervisor Vasquez: Public comment on the six-month moratorium on new short-term rentals. Resident: I live on the east side. Please reject the moratorium on new short-term rentals. Thank you. Supervisor Vasquez: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: short-term-rentals.p3-moratorium-cap
+  axis: officials
+  expected_label: unclear
+  case: public_only

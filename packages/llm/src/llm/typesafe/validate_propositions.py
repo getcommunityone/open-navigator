@@ -74,7 +74,9 @@ from llm.typesafe.propositions import (
 from llm.typesafe.screen_transcripts import CHARS_PER_TOKEN
 
 SCHEMA_VERSION = 1
-FIXTURE_DIR = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "propositions"
+FIXTURE_DIR = (
+    Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "propositions"
+)
 DEFAULT_OUT_DIR = Path("data/cache/proposition_validation")
 
 AXES = ("public_presence", "public_balance", "officials", "outcome")
@@ -106,6 +108,25 @@ NEGATIVE: dict[str, frozenset[str]] = {
     "outcome": frozenset({"discussed_no_action", "no_item"}),
 }
 WRONG_TOPIC_OK = frozenset({"did_not_speak", "no_item"})
+# The officials axis has no did_not_speak or no_item label: an item on another subject leaves the officials with no
+# side on this proposition (no_stance) or nothing readable about it (unclear) (#2039).
+WRONG_TOPIC_OK_OFFICIALS = frozenset({"no_stance", "unclear"})
+
+# Owner decision 2026-12-06 (#2039): on the officials axis the map reads every non-directional label the same way (no
+# side), so scoring counts them as one answer. Directions (for_only, against_only, both_heard) must still match exactly.
+# Exact scoring failed every proposition at ~0.76 almost entirely on no_stance vs unclear vs procedural_only.
+OFFICIALS_NO_SIDE = frozenset(
+    {"no_stance", "consent_vote", "procedural_only", "unclear"}
+)
+SCORING = "officials-no-side-merged-v1"
+
+
+def scored_label(axis: str, label: str | None) -> str | None:
+    """The label as scoring compares it: officials no-side labels collapse to ``no_side``; everything else as is."""
+    if axis == "officials" and label in OFFICIALS_NO_SIDE:
+        return "no_side"
+    return label
+
 
 # Section 3.1 cases every proposition's fixtures must cover; siting and per-item propositions add alternative_site.
 REQUIRED_CASES = frozenset(
@@ -156,8 +177,15 @@ class FixtureFile:
 
 def load_fixture_file(path: Path) -> FixtureFile:
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    items = [FixtureItem(**{k: str(v) for k, v in row.items()}) for row in raw.get("items", [])]
-    return FixtureFile(str(raw.get("topic", path.stem)), dict(raw.get("question_versions") or {}), items)
+    items = [
+        FixtureItem(**{k: str(v) for k, v in row.items()})
+        for row in raw.get("items", [])
+    ]
+    return FixtureFile(
+        str(raw.get("topic", path.stem)),
+        dict(raw.get("question_versions") or {}),
+        items,
+    )
 
 
 def load_topic(topic: str, fixture_dir: Path = FIXTURE_DIR) -> FixtureFile:
@@ -190,11 +218,15 @@ def check_fixtures(ff: FixtureFile) -> list[str]:
             problems.append(f"{it.id}: unknown proposition {it.proposition}")
             continue
         if prop.topic_slug != ff.topic:
-            problems.append(f"{it.id}: proposition {it.proposition} is not in topic {ff.topic}")
+            problems.append(
+                f"{it.id}: proposition {it.proposition} is not in topic {ff.topic}"
+            )
         if it.axis not in AXES:
             problems.append(f"{it.id}: unknown axis {it.axis}")
         elif it.expected_label not in axis_labels(it.axis, prop):
-            problems.append(f"{it.id}: label {it.expected_label} is not a {it.axis} label for {it.proposition}")
+            problems.append(
+                f"{it.id}: label {it.expected_label} is not a {it.axis} label for {it.proposition}"
+            )
         if not it.passage.strip():
             problems.append(f"{it.id}: empty passage")
     for slug in {i.proposition for i in ff.items} & set(reg):
@@ -210,13 +242,19 @@ def check_fixtures(ff: FixtureFile) -> list[str]:
         directional = sum(r.expected_label in DIRECTIONAL[axis] for r in rows)
         negatives = sum(r.expected_label in NEGATIVE[axis] for r in rows)
         if directional < MIN_DIRECTIONAL:
-            problems.append(f"{slug} {axis}: {directional} directional passages, need {MIN_DIRECTIONAL}")
+            problems.append(
+                f"{slug} {axis}: {directional} directional passages, need {MIN_DIRECTIONAL}"
+            )
         if negatives < MIN_NEGATIVE:
-            problems.append(f"{slug} {axis}: {negatives} negative passages, need {MIN_NEGATIVE}")
+            problems.append(
+                f"{slug} {axis}: {negatives} negative passages, need {MIN_NEGATIVE}"
+            )
         missing = required_cases(reg[slug]) - {r.case for r in rows}
         if missing:
             problems.append(f"{slug} {axis}: missing cases {sorted(missing)}")
-    missing_props = {p.slug for p in PROPOSITIONS.get(ff.topic, ())} - {i.proposition for i in ff.items}
+    missing_props = {p.slug for p in PROPOSITIONS.get(ff.topic, ())} - {
+        i.proposition for i in ff.items
+    }
     problems += [f"{s}: no fixtures" for s in sorted(missing_props)]
     return problems
 
@@ -225,7 +263,9 @@ def check_fixtures(ff: FixtureFile) -> list[str]:
 _LEAD = re.compile(r"^(?P<lead>.+?) (?:on )?proposition (?P<n>\d+): (?P<phrase>.+)\.$")
 
 
-def paraphrase_questions(questions: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+def paraphrase_questions(
+    questions: Mapping[str, Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
     """The same questions, worded differently. The label options are unchanged."""
     out: dict[str, dict[str, Any]] = {}
     for key, q in questions.items():
@@ -240,16 +280,25 @@ def paraphrase_questions(questions: Mapping[str, Mapping[str, Any]]) -> dict[str
     return out
 
 
-def shuffle_questions(questions: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
+def shuffle_questions(
+    questions: Mapping[str, Mapping[str, Any]],
+) -> dict[str, dict[str, Any]]:
     """The same questions with the label options in reverse order."""
-    return {k: {**q, "criteria": dict(reversed(list(q["criteria"].items())))} for k, q in questions.items()}
+    return {
+        k: {**q, "criteria": dict(reversed(list(q["criteria"].items())))}
+        for k, q in questions.items()
+    }
 
 
-def build_request(item: FixtureItem, variant: str = "base") -> tuple[str, dict[str, dict[str, Any]]]:
+def build_request(
+    item: FixtureItem, variant: str = "base"
+) -> tuple[str, dict[str, dict[str, Any]]]:
     """``(state, questions)`` for one fixture item and variant: the call state for the one proposition, and only
     the item's axis question."""
     prop = _registry()[item.proposition]
-    questions, _ = questions_for([prop], balance=item.axis == "public_balance", full=True)
+    questions, _ = questions_for(
+        [prop], balance=item.axis == "public_balance", full=True
+    )
     q = {f"1.{item.axis}": questions[f"1.{item.axis}"]}
     if variant == "shuffle":
         q = shuffle_questions(q)
@@ -275,22 +324,36 @@ def estimate(items: Sequence[FixtureItem], rate_usd_per_1m: float) -> dict[str, 
 
 
 # --- Scoring ----------------------------------------------------------------------------------------------------
-def stability(a: Mapping[str, str], b: Mapping[str, str]) -> float:
-    """Share of items answered in both runs that got the same label (1.0 when none overlap)."""
+def stability(
+    a: Mapping[str, str], b: Mapping[str, str], axis_of: Mapping[str, str] | None = None
+) -> float:
+    """Share of items answered in both runs that got the same label (1.0 when none overlap). ``axis_of`` (item id ->
+    axis) applies ``scored_label``, so officials no-side labels count as one answer."""
     common = [k for k in a if k in b]
-    return sum(a[k] == b[k] for k in common) / len(common) if common else 1.0
+    ax = axis_of or {}
+    same = lambda k: (
+        scored_label(ax.get(k, ""), a[k]) == scored_label(ax.get(k, ""), b[k])
+    )
+    return sum(same(k) for k in common) / len(common) if common else 1.0
 
 
 def wrong_topic_rate(items: Sequence[FixtureItem], answers: Mapping[str, str]) -> float:
-    """Share of wrong-topic passages answered ``did_not_speak`` or ``no_item``."""
+    """Share of wrong-topic passages answered ``did_not_speak`` or ``no_item`` (``no_stance`` or ``unclear`` for the
+    officials axis)."""
     rows = [i for i in items if i.case == "wrong_topic" and i.id in answers]
-    return sum(answers[i.id] in WRONG_TOPIC_OK for i in rows) / len(rows) if rows else 1.0
+    ok = lambda i: OFFICIALS_NO_SIDE if i.axis == "officials" else WRONG_TOPIC_OK
+    return sum(answers[i.id] in ok(i) for i in rows) / len(rows) if rows else 1.0
 
 
-def score_axis(items: Sequence[FixtureItem], answers: Mapping[str, str], axis: str) -> dict[str, Any]:
+def score_axis(
+    items: Sequence[FixtureItem], answers: Mapping[str, str], axis: str
+) -> dict[str, Any]:
     """The written-passage bar (3.5) for one proposition and axis. A missing answer counts as wrong."""
     n = len(items)
-    correct = sum(answers.get(i.id) == i.expected_label for i in items)
+    hit = lambda i: (
+        scored_label(axis, answers.get(i.id)) == scored_label(axis, i.expected_label)
+    )
+    correct = sum(hit(i) for i in items)
     directional = sum(i.expected_label in DIRECTIONAL[axis] for i in items)
     negatives = [i for i in items if i.expected_label in NEGATIVE[axis]]
     false_directional = sum(answers.get(i.id) in DIRECTIONAL[axis] for i in negatives)
@@ -302,13 +365,20 @@ def score_axis(items: Sequence[FixtureItem], answers: Mapping[str, str], axis: s
     if accuracy < ACCURACY_BAR:
         failures.append(f"accuracy {accuracy:.2f} < {ACCURACY_BAR}")
     if false_directional > MAX_FALSE_DIRECTIONAL:
-        failures.append(f"{false_directional} directional labels among negatives (max {MAX_FALSE_DIRECTIONAL})")
+        failures.append(
+            f"{false_directional} directional labels among negatives (max {MAX_FALSE_DIRECTIONAL})"
+        )
     # Every item the base run answered differently from its expected label (#1991), so a failure can be read item
     # by item without paying for another run.
     misses = [
-        {"id": i.id, "case": i.case, "expected": i.expected_label, "got": answers.get(i.id)}
+        {
+            "id": i.id,
+            "case": i.case,
+            "expected": i.expected_label,
+            "got": answers.get(i.id),
+        }
         for i in items
-        if answers.get(i.id) != i.expected_label
+        if not hit(i)
     ]
     return {
         "n": n, "directional": directional, "negatives": len(negatives), "correct": correct,
@@ -317,12 +387,15 @@ def score_axis(items: Sequence[FixtureItem], answers: Mapping[str, str], axis: s
     }  # fmt: skip
 
 
-def score_consistency(items: Sequence[FixtureItem], runs: Mapping[str, Mapping[str, str]]) -> dict[str, float]:
+def score_consistency(
+    items: Sequence[FixtureItem], runs: Mapping[str, Mapping[str, str]]
+) -> dict[str, float]:
     base = runs.get("base", {})
+    axis_of = {i.id: i.axis for i in items}
     return {
-        "rerun": stability(base, runs.get("rerun", {})),
-        "shuffle": stability(base, runs.get("shuffle", {})),
-        "paraphrase": stability(base, runs.get("paraphrase", {})),
+        "rerun": stability(base, runs.get("rerun", {}), axis_of),
+        "shuffle": stability(base, runs.get("shuffle", {}), axis_of),
+        "paraphrase": stability(base, runs.get("paraphrase", {}), axis_of),
         "wrong_topic": wrong_topic_rate(items, base),
     }
 
@@ -339,7 +412,8 @@ def report(
             slug,
             {
                 "question_version": ff.question_versions.get(slug, ""),
-                "question_version_current": ff.question_versions.get(slug) == question_version(reg[slug]),
+                "question_version_current": ff.question_versions.get(slug)
+                == question_version(reg[slug]),
                 "axes": {},
             },
         )
@@ -347,14 +421,23 @@ def report(
         cons = score_consistency(rows, runs)
         cons_ok = all(v >= CONSISTENCY_BAR for v in cons.values())
         if not cons_ok:
-            sc["failures"] += [f"{k} {v:.2f} < {CONSISTENCY_BAR}" for k, v in cons.items() if v < CONSISTENCY_BAR]
+            sc["failures"] += [
+                f"{k} {v:.2f} < {CONSISTENCY_BAR}"
+                for k, v in cons.items()
+                if v < CONSISTENCY_BAR
+            ]
         sc["consistency"] = {k: round(v, 4) for k, v in cons.items()}
         sc["consistency_passed"] = cons_ok
-        sc["validation_passed"] = sc["written_passed"] and cons_ok and entry["question_version_current"]
+        sc["validation_passed"] = (
+            sc["written_passed"] and cons_ok and entry["question_version_current"]
+        )
         entry["axes"][axis] = sc
     return {
         "schema_version": SCHEMA_VERSION, "topic": ff.topic, "generated_at": datetime.now(UTC).isoformat(),
         "model": model, "estimated_usd": round(estimated_usd, 6), "input_tokens": input_tokens, "propositions": props,
+        "scoring": SCORING,
+        # Every variant's raw answers (item id -> label), so a scoring change can be re-applied without paying again.
+        "answers": {variant: dict(ans) for variant, ans in runs.items()},
     }  # fmt: skip
 
 
@@ -365,17 +448,24 @@ def _pick(resp: Any, key: str) -> str | None:
         return None
     if ans.choice:
         return str(ans.choice)
-    return max(ans.probabilities, key=ans.probabilities.get) if ans.probabilities else None
+    return (
+        max(ans.probabilities, key=ans.probabilities.get) if ans.probabilities else None
+    )
 
 
-def run_live(ff: FixtureFile, *, model: str | None = None) -> tuple[dict[str, dict[str, str]], int, str]:
+def run_live(
+    ff: FixtureFile, *, model: str | None = None
+) -> tuple[dict[str, dict[str, str]], int, str]:
     """Send every request to Jev. Paid. Returns ``(answers by variant then item id, input tokens, model)``."""
     from llm.typesafe.client import JevClient
     from llm.usage.calls import llm_call_context
 
     runs: dict[str, dict[str, str]] = {v: {} for v in VARIANTS}
     tokens, used_model = 0, ""
-    with JevClient(model=model or None) as client, llm_call_context(stage=f"validate_propositions:{ff.topic}"):
+    with (
+        JevClient(model=model or None) as client,
+        llm_call_context(stage=f"validate_propositions:{ff.topic}"),
+    ):
         for it in ff.items:
             for variant in VARIANTS:
                 state, q = build_request(it, variant)
@@ -390,10 +480,24 @@ def run_live(ff: FixtureFile, *, model: str | None = None) -> tuple[dict[str, di
 
 # --- CLI --------------------------------------------------------------------------------------------------------
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="python -m llm.typesafe.validate_propositions", description=__doc__.split("\n")[0])
-    p.add_argument("--topic", required=True, help="topic slug, or several separated by commas")
-    p.add_argument("--dry-run", action="store_true", help="check the fixtures and estimate the cost; send nothing")
-    p.add_argument("--max-usd", type=float, default=None, help="required for a live run; refuse above this estimate")
+    p = argparse.ArgumentParser(
+        prog="python -m llm.typesafe.validate_propositions",
+        description=__doc__.split("\n")[0],
+    )
+    p.add_argument(
+        "--topic", required=True, help="topic slug, or several separated by commas"
+    )
+    p.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="check the fixtures and estimate the cost; send nothing",
+    )
+    p.add_argument(
+        "--max-usd",
+        type=float,
+        default=None,
+        help="required for a live run; refuse above this estimate",
+    )
     p.add_argument("--fixtures-dir", type=Path, default=FIXTURE_DIR)
     p.add_argument("--out-dir", type=Path, default=DEFAULT_OUT_DIR)
     p.add_argument("--model", default="")
@@ -403,9 +507,13 @@ def build_parser() -> argparse.ArgumentParser:
 def _rate() -> float:
     from llm.usage.prices import load_prices, model_price
 
-    rate = (model_price("jev-", "interactive", load_prices()) or {}).get("input_usd_per_1m")
+    rate = (model_price("jev-", "interactive", load_prices()) or {}).get(
+        "input_usd_per_1m"
+    )
     if not rate:
-        raise SystemExit("No sourced Jev price in llm/usage/prices.yaml: refusing to run without a cost bound")
+        raise SystemExit(
+            "No sourced Jev price in llm/usage/prices.yaml: refusing to run without a cost bound"
+        )
     return float(rate)
 
 
@@ -413,7 +521,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     if not args.dry_run and args.max_usd is None:
-        parser.error("a live run calls Jev and is paid: pass --max-usd (or use --dry-run)")
+        parser.error(
+            "a live run calls Jev and is paid: pass --max-usd (or use --dry-run)"
+        )
     topics = [t.strip() for t in args.topic.split(",") if t.strip()]
     rate = _rate()
     files = {t: load_topic(t, args.fixtures_dir) for t in topics}
@@ -434,18 +544,30 @@ def main(argv: Sequence[str] | None = None) -> int:
             logger.warning("{}: {}", t, pr)
     logger.info(
         "All: {:,} requests, ~{:,} input tokens, ~${:,.4f} at ${}/1M input tokens. {}",
-        total["requests"], total["input_tokens"], total["usd"], rate, "Nothing sent." if args.dry_run else "",
+        total["requests"],
+        total["input_tokens"],
+        total["usd"],
+        rate,
+        "Nothing sent." if args.dry_run else "",
     )
     if args.dry_run:
         return 1 if bad else 0
     if bad:
         raise SystemExit(f"{bad} fixture problem(s): fix them before a paid run")
     if total["usd"] > args.max_usd:
-        raise SystemExit(f"estimated ${total['usd']:.4f} is above --max-usd ${args.max_usd:.4f}: refusing to run")
+        raise SystemExit(
+            f"estimated ${total['usd']:.4f} is above --max-usd ${args.max_usd:.4f}: refusing to run"
+        )
     args.out_dir.mkdir(parents=True, exist_ok=True)
     for t, ff in files.items():  # pragma: no cover - paid path, not run in tests
         runs, tokens, model = run_live(ff, model=args.model or None)
-        doc = report(ff, runs, model=model, estimated_usd=estimate(ff.items, rate)["usd"], input_tokens=tokens)
+        doc = report(
+            ff,
+            runs,
+            model=model,
+            estimated_usd=estimate(ff.items, rate)["usd"],
+            input_tokens=tokens,
+        )
         out = args.out_dir / f"{t}.json"
         out.write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8")
         logger.success("{}: wrote {}", t, out)
