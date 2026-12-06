@@ -184,3 +184,18 @@ What this does not settle: whether answers are as good without thinking. The Gem
 thinking off, but DeepSeek without thinking has not been compared on our prompts. Check a sample with
 `python -m llm.gemini.public_comment_checks` before a large run, and set `DEEPSEEK_THINKING=low` if quotes stop
 being found.
+
+## Spend panel on the batch-jobs page (#2073)
+
+`/admin/batch-jobs` shows a **Spend** panel for admins. It reads `GET /api/batch-jobs/spend?days=30`, which
+reads `gold.llm_cost_daily` (see #2072) and returns:
+
+- **Totals** for today, the last 7 days and the last 30 days (UTC days, today counting as day 1). A total sums
+  priced cost only, and comes with the number of calls that had no price.
+- **Last loaded**: the newest `called_at` in `bronze.bronze_llm_call`, that is, when the usage logs were last
+  loaded. If the logs are stale, so is every number in the panel.
+- **A table** of the last 7 days by day, stage and model, with calls and cost.
+
+A cost that is unknown shows as "—", never $0, and a note says "N calls have no price on file". Money shows two
+decimals, or four below $0.01. If `gold.llm_cost_daily` does not exist yet, the endpoint returns an empty result
+and the panel shows dashes.
