@@ -517,6 +517,17 @@ before any reading.
 
 # Part A: four big curated topics
 
+### Which wording counts (December 6, 2026, #2111)
+
+When a proposition is reworded, its readings under the old and new wording are never mixed. The served reading is the
+wording with the **most meetings read**, the newest on a tie (`stg_jev__transcript_proposition.is_current_question_version`).
+The new wording takes over only once its re-read covers as many meetings, so a sample under new wording can't shrink
+the maps. Before #2111 the newest wording won, and a 179-meeting homelessness sample would have replaced 11,925 meetings.
+
+The known-answer result is matched to the same wording: `stg_jev__proposition_validation` keeps one row per
+(proposition, axis, wording), and both summaries join on the wording their readings were made under. A pass for new
+wording does not validate readings made under old wording.
+
 ## A1. Homelessness and shelters (19,028 meetings)
 
 | # | Proposition | Notes |

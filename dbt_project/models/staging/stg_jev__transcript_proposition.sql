@@ -5,9 +5,9 @@
     per (video_id, episode_no, proposition_slug, question_version, axis). Jev is a classifier: probabilities only, no
     text, never tied to a person.
 
-    is_current_question_version: per proposition, the version screened most recently. Not hardcoded, so a reworded
-    proposition takes over as soon as its first rows land; older versions asked differently and aren't comparable
-    (the same rule as stg_jev__transcript_topic_lean).
+    is_current_question_version: per proposition, the version with the most meetings read, newest on a tie (#2111).
+    Not hardcoded, so a reworded proposition takes over once its re-read covers as many meetings as the old one; a
+    sample under new wording can't shrink the maps. Versions asked differently aren't mixed.
 
     label_p is the probability of the chosen label.
 
@@ -29,11 +29,14 @@ with src as (
 current_version as (
     select distinct on (proposition_slug) proposition_slug, question_version
     from (
-        select proposition_slug, question_version, max(screened_at) as last_screened_at
+        select proposition_slug, question_version,
+               count(distinct video_id) as meetings_read,
+               max(screened_at)         as last_screened_at
         from src
         group by proposition_slug, question_version
     ) as v
-    order by proposition_slug, last_screened_at desc
+    -- Most meetings read wins, newest on a tie (#2111): a sample under new wording must not replace a full read.
+    order by proposition_slug, meetings_read desc, last_screened_at desc
 )
 
 select
