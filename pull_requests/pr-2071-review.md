@@ -4,50 +4,29 @@ branch: feat/2069-get-involved
 title: "feat(web): Get involved section on the support page (ideas, volunteer, donate)"
 author: jcbowyer
 reviewed_at: 2026-12-06
-reviewer: github-actions
-head_sha: deee4764baf76c8bfe57be76eca8af8c55832ea9
+reviewer: claude (coordinator review); supersedes the automated #648 pass
+head_sha: deee4764
 verdict: approve
 ---
 
-# PR Review: feat(web): Get involved section on the support page (ideas, volunteer, donate)
+# PR Review: Get involved section on the support page
 
 ## Summary
+Adds three cards to `/support`: share an idea (email, subject "Idea"), volunteer (DemocracyLab project 1951, new
+tab with noopener) and donate (email, subject "Donation"; 501(c)(3), tax-deductible to the extent the law allows).
+The owner approved the wording on 2026-12-06. CI is green.
 
-Automated review (#648) for PR #2071 on `feat/2069-get-involved`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Verification
+- 3 vitest tests (the hrefs, a safe external link, no placeholders) pass, and tsc is clean for these files.
+- The facts are from the owner: DemocracyLab project 1951, and the 501(c)(3) effective May 6, 2026 (IRS letter).
+  The EIN matches `web_docs/docs/guides/starting-a-nonprofit.md`.
 
-## Scope of Change
-
-- `web_app/src/pages/Support.test.tsx`
-- `web_app/src/pages/Support.tsx`
-
-## CI Status
-
-See the PR checks on `deee4764baf7`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+Secrets: clean. Fabricated data: none, and there are no placeholder links. Personal data: only the existing public
+contact address. Destructive changes: none.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+None blocking. Nit: a donation platform link can replace the email once one exists.
 
 ## Verdict
-
-**approve**
+**approve.**
