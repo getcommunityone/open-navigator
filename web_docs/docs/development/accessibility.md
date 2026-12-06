@@ -29,25 +29,10 @@ what changes. This page covers the patterns the app uses and how to run the chec
   bright accents (`#0d9488`, `#059669`, `#ea580c`, `#2563eb`) fail as text colours. Use `#5f6b66`, `#78716c`,
   `#0f766e`, `#047857`, `#c2410c` and `#1d4ed8` instead. A lens pill darkens its accent for its text with
   `color-mix(in srgb, <accent> 70%, #000)`.
-- **Target size.** Small controls, like pager dots and the save bookmark, sit in a 24 x 24px button. The visible
+- **Target size.** Small controls, like the save bookmark, sit in a 24 x 24px button. The visible
   dot is an inner `aria-hidden` span.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, `index.css` cuts animations and transitions to
-  nothing and turns off smooth scrolling. Scripted scrolls check the same setting (for example `behavior()` in
-  `HomeTopicStrip`).
-
-## Browse Topics strip (home)
-
-The strip follows the WAI-ARIA toolbar pattern, with a **roving tabindex**:
-
-- Only one tile has `tabindex="0"`: the selected topic, or else the first. Tab enters the strip on that tile, and
-  the next Tab leaves it.
-- ←/→ move between tiles, wrapping at the ends, and Home/End jump to the first and last. The focused tile scrolls
-  into the carousel's view.
-- Enter or Space picks a tile. A guide tile is a link, and Space follows it too.
-- A "Coming soon" tile with nothing behind it is `role="button" aria-disabled="true"`, so it's announced as
-  unavailable but the arrow keys still reach it.
-- The previous and next arrows and the pager dots have labels. A hidden hint (`#home-topics-keys`) tells screen
-  readers which keys to use.
+  nothing and turns off smooth scrolling. Scripted scrolls check the same setting.
 
 ## Story maps
 

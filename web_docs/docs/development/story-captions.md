@@ -315,8 +315,7 @@ Before and after, live data 26 Nov 2026 (data centers):
 
 `pickCaption(topic, facts, scope)` in `web_app/src/utils/storyCaption.ts` returns `{kind, template, place, basis, ai}`. The
 template keeps the place and topic as blanks, so one title serves the story header on `/stories/<topic>` (`DataStory.tsx`,
-`TopicStory.tsx`), the home story card (`HomeDataStories.tsx`) and each tile on the home **Browse topics** strip
-(`HomeTopicStrip.tsx`), all scoped to `?state=&city=`. `facts` comes from
+`TopicStory.tsx`), the home story card (`HomeDataStories.tsx`) and each tile on the `/stories` index, all scoped to `?state=&city=`. `facts` comes from
 `GET /api/topics/{topic}/caption-facts?state=&city=` (`api/routes/topic_caption_facts.py`). The picker ignores facts for
 any scope other than the one shown, so the scope label and the numbers always match.
 
