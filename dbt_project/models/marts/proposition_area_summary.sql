@@ -168,8 +168,11 @@ flagged as (
         on lj.area_level = c.area_level and lj.area_id = c.area_id
        and lj.proposition_slug = c.proposition_slug and lj.axis = c.axis
     -- The #1792 harness result for this proposition and axis on its current wording (#1985), as proposition_place_summary.
+    left join (select distinct proposition_slug, question_version from {{ ref('proposition_meeting_reading') }}) as rv
+        on rv.proposition_slug = c.proposition_slug
+    -- Validation for the wording the readings were made under (#2111), not whichever wording was checked last.
     left join {{ ref('stg_jev__proposition_validation') }} as v
-        on v.proposition_slug = c.proposition_slug and v.axis = c.axis
+        on v.proposition_slug = c.proposition_slug and v.axis = c.axis and v.question_version = rv.question_version
 )
 
 select

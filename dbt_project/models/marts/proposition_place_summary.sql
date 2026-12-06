@@ -150,8 +150,11 @@ inner join place as p on p.jurisdiction_id = c.jurisdiction_id
 left join tagged as t on t.jurisdiction_id = c.jurisdiction_id and t.topic_id = c.topic_id
 left join label_json as lj
     on lj.jurisdiction_id = c.jurisdiction_id and lj.proposition_slug = c.proposition_slug and lj.axis = c.axis
+left join (select distinct proposition_slug, question_version from {{ ref('proposition_meeting_reading') }}) as rv
+    on rv.proposition_slug = c.proposition_slug
+-- Validation for the wording the readings were made under (#2111), not whichever wording was checked last.
 left join {{ ref('stg_jev__proposition_validation') }} as v
-    on v.proposition_slug = c.proposition_slug and v.axis = c.axis
+    on v.proposition_slug = c.proposition_slug and v.axis = c.axis and v.question_version = rv.question_version
 )
 
 select

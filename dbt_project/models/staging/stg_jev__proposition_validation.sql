@@ -3,8 +3,8 @@
 /*
     Staging (#1985): the #1792 known-answer result for each (proposition, axis), as the validation harness wrote it
     (llm.typesafe.validate_propositions -> llm.typesafe.proposition_validation_store). One row per (proposition_slug,
-    axis): the latest result for the proposition's CURRENT question wording. A result for older wording doesn't count
-    (the question changed, so the check no longer applies).
+    axis, question_version): the latest result for each wording. The summaries join it on the wording their readings
+    were made under (#2111), so a result for new wording never marks readings made under old wording, or the reverse.
 
     validation_passed is the harness's written-passage bar plus its consistency checks (design v4 section 3.5). The
     recorded-outcome and recorded-tally checks from minutes (#1793) are not in it yet.
@@ -19,7 +19,7 @@
 
 {% if bronze_exists %}
 
-select distinct on (proposition_slug, axis)
+select distinct on (proposition_slug, axis, question_version)
     proposition_slug::text            as proposition_slug,
     axis::text                        as axis,
     question_version::text            as question_version,
@@ -31,8 +31,7 @@ select distinct on (proposition_slug, axis)
     failures::jsonb                   as failures,
     generated_at::timestamptz         as generated_at
 from {{ bronze }}
-where question_version_current
-order by proposition_slug, axis, generated_at desc
+order by proposition_slug, axis, question_version, generated_at desc
 
 {% else %}
 

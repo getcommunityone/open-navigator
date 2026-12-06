@@ -5,7 +5,7 @@ models:
     description: >
       Jev's v4 reading of one proposition in one item episode of a meeting (#1794, epic #1788), typed. One row per
       (video_id, episode_no, proposition_slug, question_version, axis). Probabilities only; never tied to a person.
-      is_current_question_version marks, per proposition, the version screened most recently. Empty until the v4
+      is_current_question_version marks, per proposition, the version with the most meetings read (newest on a tie, #2111). Empty until the v4
       screener has run.
     columns:
       - name: video_id
@@ -40,4 +40,4 @@ models:
       - name: screened_at
         description: "When Jev answered."
       - name: is_current_question_version
-        description: "True for the proposition's most recently screened question version."
+        description: "True for the proposition's question version with the most meetings read, the newest on a tie (#2111). A partial re-read under new wording takes over only once it covers as many meetings."
