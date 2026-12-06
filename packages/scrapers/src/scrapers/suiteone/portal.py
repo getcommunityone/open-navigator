@@ -24,6 +24,8 @@ import httpx
 from bs4 import BeautifulSoup
 from loguru import logger
 
+from scrapers.net.direct import get_with_direct_fallback
+
 # Leading "2:30 p.m. " / "10 a.m. " style time prefix on a meeting title; stripped
 # to recover a clean body name ("Finance Committee") while the full title is kept.
 _TIME_PREFIX = re.compile(r"^\s*\d{1,2}(?::\d{2})?\s*[ap]\.?m\.?\s+", re.IGNORECASE)
@@ -157,7 +159,7 @@ def fetch_listing(portal_url: str, *, timeout: float = 30.0) -> str:
         )
     }
     with httpx.Client(follow_redirects=True, timeout=timeout, headers=headers) as client:
-        resp = client.get(portal_url)
+        resp = get_with_direct_fallback(client, portal_url)
         resp.raise_for_status()
         return resp.text
 
@@ -260,7 +262,7 @@ def scrape_portal_history(
     with httpx.Client(
         follow_redirects=True, timeout=timeout, headers=headers
     ) as client:
-        root_resp = client.get(portal_url)
+        root_resp = get_with_direct_fallback(client, portal_url)
         root_resp.raise_for_status()
         root_html = root_resp.text
         for d in parse_listing(root_html, portal_url):

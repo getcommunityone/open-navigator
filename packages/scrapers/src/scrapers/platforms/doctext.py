@@ -46,6 +46,7 @@ from urllib.parse import urlsplit
 import httpx
 from loguru import logger
 
+from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
@@ -173,7 +174,7 @@ class PoliteFetcher:
         if wait > 0:
             self._sleep(wait)
         self._last[host] = self._clock()
-        resp = self.client.get(url)
+        resp = get_with_direct_fallback(self.client, url)
         if resp.status_code in BLOCK_STATUSES:
             self.stopped_hosts[host] = resp.status_code
             logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, host)
