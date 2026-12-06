@@ -117,10 +117,11 @@ cause_query as (
         c.cause_name,
         c.icon,
         c.popularity_rank,
-        to_tsquery(
-            'english',
-            string_agg(distinct nullif(plainto_tsquery('english', k.keyword)::text, ''), ' | ')
-        ) as ts_query
+        -- Cast the already-stemmed plainto_tsquery fragments directly to tsquery
+        -- rather than passing them through to_tsquery('english', ...) again (#1962).
+        (
+            string_agg(distinct '(' || nullif(plainto_tsquery('english', k.keyword)::text, '') || ')', ' | ')
+        )::tsquery as ts_query
     from {{ ref('stg_everyorg__cause') }} c
     join cause_keyword k
         on k.cause_id = c.cause_id

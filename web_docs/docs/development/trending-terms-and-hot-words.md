@@ -158,8 +158,11 @@ These rules follow AGENTS.md, Privacy and data ethics.
 - A phrase with a given-name word followed by a surname word is a name too.
 - A name-shaped term is kept only in two cases: it is on the reviewed allow-list `trending_term_public_figure` (U.S.
   presidents and vice presidents, a few governors and national business leaders, "Martin Luther King"), or, for a
-  first-and-last name, it matches a public official in `int_trending_term__official_name`. A single surname is never
-  allowed through the official rule, because it is too ambiguous.
+  first-and-last name, it matches a public official in `int_trending_term__official_name` whose `state_code` is among
+  the states where the term is said (#1469; `int_trending_term__jurisdiction_year`, `int_trending_term__hot`,
+  `trending_term`, and `trending_term_evidence` all restrict `public_official` terms to meetings and speakers in the
+  official's state(s) so a private resident sharing a common name in another state cannot surface, heat-score, or be
+  quoted as evidence). A single surname is never allowed through the official rule, because it is too ambiguous.
 - Common civic words that are also names ("bill", "grant", "park", "hope") are listed in `trending_term_common_word`
   and are never treated as names.
 - This over-blocks some place names ("virginia", "montgomery"). We accept that in exchange for privacy.
@@ -174,8 +177,11 @@ These rules follow AGENTS.md, Privacy and data ethics.
   ("my name is Jane Doe" becomes "my name is Jane D.", "of 12 Elm Street" becomes "of [address]"), and the API runs the
   full redactor again on every excerpt it serves. See
   [Privacy and data ethics](./privacy-and-data-ethics.md#names-and-addresses-in-quoted-meeting-text).
-- **Minors and school boards.** School-board meetings are left out of the counts, the denominator and the quotes.
-  Possible-minor segments are never read.
+- **Minors and school boards.** School-board meetings are left out of the counts, the denominator and the quotes —
+  matching `jurisdiction_type = 'school_district'` as well as jurisdiction-name and meeting-title patterns
+  ("Board of Education", "school district", "school committee", BOE/ISD/USD, students — the same rule as
+  `meeting_speaker_intro`; #1491). An `error`-severity dbt test (`assert_trending_term_evidence_excludes_school_boards`)
+  blocks publishing if any school-board meeting reaches `trending_term_evidence`. Possible-minor segments are never read.
 - Speaker names are only ever "First L.", taken from the segment's own self-introduction (`meeting_comment`).
 
 ## Evidence (show the match)

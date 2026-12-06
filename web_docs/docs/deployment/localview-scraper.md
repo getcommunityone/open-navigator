@@ -237,4 +237,4 @@ Files to download:
 
 - [LocalView Integration Guide](../../../docs/LOCALVIEW_INTEGRATION_GUIDE.md)
 - [Meetings API Documentation](../api/meetings.md)
-- [Event Schema](../data-sources/data-model-erd.md#events)
+- [Event Schema](../data-sources/data-model-erd.md#event-categories-in-the-meeting-entity)

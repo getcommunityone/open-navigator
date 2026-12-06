@@ -301,8 +301,10 @@ def stats_contested(row: Any) -> List[LensStat]:
 
 def _stats_money(row: Any) -> List[LensStat]:
     stats: List[LensStat] = []
-    if row["net_dollar_impact"]:  # skip None and exact 0
+    if row["net_dollar_impact"]:  # non-zero plausible amount
         stats.append(LensStat(value=money_fmt(row["net_dollar_impact"]), label="Amount", tone="green"))
+    elif row["net_dollar_impact"] is None:  # unavailable / gated out as implausible (#1622)
+        stats.append(LensStat(value="—", label="Amount"))
     if row["outcome"]:
         stats.append(LensStat(value=row["outcome"][:18], label="Outcome"))
     if row["primary_theme"]:

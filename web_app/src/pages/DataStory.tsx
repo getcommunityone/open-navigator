@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import BasisLine from '../components/stance/BasisLine'
+import { questionPositions, topicPositions } from '../utils/topicPositions'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
 import '../styles/folio.css'
@@ -59,9 +60,11 @@ import {
 } from '../utils/dataStory'
 import { dataCenterStoryPlan, type LoadState } from '../utils/storyScreenOmit'
 import { fetchDataCenterPositions, type DataCenterPositionsResponse } from '../api/dataCenters'
-import { splitHeroPoints, storyHeroPoints } from '../utils/heroPoints'
+import { splitHeroPoints, storyHeroPoints, type HeroRead } from '../utils/heroPoints'
 import { placeLoadingText } from '../utils/placePhase'
-import { fetchTopicCaptionFacts } from '../api/topics'
+import { fetchTopicCaptionFacts, type TopicCaptionFacts } from '../api/topics'
+import { useTopicReading } from '../hooks/useTopicReading'
+import { DEFAULT_SIDE } from '../components/home/readingKey'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
@@ -126,6 +129,15 @@ export default function DataStory() {
   return <DataStoryForScope placeScope={placeScope ?? asked} placePending={placePending} />
 }
 
+/** The caption facts' reading counts for the points (#2077): the scope's own, and the national ones; null before the v4 reading. */
+function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | null {
+  if (!f || f.reading !== 'v4') return null
+  const counts = (x: { public_against_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
+    x ? { public_against_meetings: x.public_against_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
+  const nat = scoped ? f.wider?.find((w) => w.level === 'national') : f
+  return { national: counts(nat), place: scoped ? counts(f) : null }
+}
+
 /** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
 function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScopeState; placePending: { label: string; stateCode: string } | null }) {
   const { storyId = 'data-centers' } = useParams()
@@ -154,10 +166,14 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const { data, status, refetch } = useStoryData(stateCode, city)
   // The live stories (#1133), so the end of the story leads on to the next one, topic stories included.
   const { live: liveList } = useTopicStories()
-  // The caption's facts (#1125), keyed on the scope so the label and the numbers move together.
+  // What the maps compare (#2042): the same Compare menu, ?compare= / ?neutral= and v4 readings as the topic stories.
+  const reading = useTopicReading({ topicId: story?.topicId ?? 0, sp, setSp, scope: { stateCode, city } })
+  // #2080: the shown question's words, for every title and caption on the page.
+  const chosenWords = useMemo(() => (reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null), [reading.chosenQuestion, storyId])
+  // The caption's facts (#1125), keyed on the scope and the side the map reads, so the label and the numbers move together.
   const captionQ = useQuery({
-    queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(storyId, stateCode, city),
+    queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(storyId, stateCode, city, { side: reading.side, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
     enabled: Boolean(story),
     staleTime: 5 * 60_000,
     retry: 1,
@@ -180,11 +196,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
 
   // --- the question and the reader's two answers ------------------------------------------------------------------------
   const packId = story?.pack ?? ''
-  // National AI-reading totals for the header's points (#1134); shares its cache with the home hero's conclusion query.
+  // National AI-reading totals for the header's points (#1134).
   const nationalPositionsQ = useQuery({
-    queryKey: ['story-conclusion', 'positions', 'national'],
+    queryKey: ['story-national-positions', 'positions', 'national'],
     queryFn: () => fetchDataCenterPositions({}),
-    enabled: Boolean(story?.conclusion),
+    enabled: Boolean(story?.speakerBasis),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -195,9 +211,15 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // loading stays until known.
   // The Overview states the page's caption when it is a conclusion (#1134), the same one as the title and the home hero.
   const overviewCaption = useMemo(() => {
-    const c = pickCaption(storyId, captionQ.data, scope)
-    return { kind: c.kind, text: captionText(c, story?.topic ?? storyId) }
-  }, [storyId, captionQ.data, scope, story])
+    const c = pickCaption(storyId, captionQ.data, scope, chosenWords)
+    // #2077: the caption facts' meetings are the map's count; the Overview's headline and lead count read them, and wait for them.
+    return {
+      kind: c.kind,
+      text: captionText(c, story?.topic ?? storyId),
+      meetings: captionQ.data?.meetings ?? null,
+      loading: captionQ.isPending,
+    }
+  }, [storyId, captionQ.data, captionQ.isPending, scope, story, chosenWords])
   const allTexts = useMemo(
     () =>
       allScreens.map((s) => {
@@ -301,7 +323,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const shareCopy = (() => {
     const topic = story?.topic ?? storyId
     if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
-    const c = pickCaption(storyId, captionQ.data, scope)
+    const c = pickCaption(storyId, captionQ.data, scope, chosenWords)
     const cur = screens[active]
     const t = texts[active]
     let heading: string | undefined = t && !t.empty && !t.failed ? t.headline : undefined
@@ -432,7 +454,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // #993 / #1125: the title is the strongest statement the place's record supports (utils/storyCaption), from the caption
   // facts for exactly this scope; the home hero and the Overview state the same one. #1134: with its scoped subhead and
   // numbered points (the place's own figures where it has them, else national ones marked "Nationally:").
-  const title = pickCaption(storyId, captionQ.data, scope)
+  const title = pickCaption(storyId, captionQ.data, scope, chosenWords)
   const subhead = captionSubhead(title, storyId, scope)
   // The title names another place (a broader scope's conclusion, or nationally the leading state): the scope's place control
   // goes in this line, on its name, else as a "Showing [place]" lead (#1234, as on the home card).
@@ -441,12 +463,15 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     ? null
     : (splitTextAtPlace(subhead, scopePlaceName(scope)) ?? { before: 'Showing ', place: scopePlaceName(scope), after: subhead ? `. ${subhead}` : '.' })
   const scopedPositions = data.positions as DataCenterPositionsResponse | null | undefined
+  // #2077: the points' public-against and officials-against counts are the topic's readings (the map's meetings), not the older
+  // data-center marts, once the caption facts are on the v4 reading. "Projects are being stopped" keeps its own set and says so.
+  const heroRead = readOf(captionQ.data, Boolean(scope.stateName))
   // #1289: with too little on record to say which way the place leans, the editorial points ("Communities are saying no.")
   // would claim the lean the title just declined to; the basis states the facts instead.
   const points =
     title.kind === 'insufficient' || placePending || (scope.stateName && (status.positions ?? 'loading') === 'loading')
       ? []
-      : storyHeroPoints(scope.stateName ? nationalPositionsQ.data : scopedPositions, scope.stateName ? scopedPositions : null, scope.stateName ? label : null)
+      : storyHeroPoints(scope.stateName ? nationalPositionsQ.data : scopedPositions, scope.stateName ? scopedPositions : null, scope.stateName ? label : null, heroRead)
   const pointGroups = splitHeroPoints(points)
   const links = {
     dataCenters: `/data-centers${scopeQuery(scope)}`,
@@ -788,10 +813,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             const saidLine = overview ? optionLabel(question, before) : null
             // The overview's lead is built each render; it is drawn again only when what it says changes.
             const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
+            const readingKey = overview ? sp.toString() : ''
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), saidLine, leadKey, pendingHere?.label], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId)}
@@ -808,6 +834,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 // #1834: local-government news for this story's topic and place, after the figure.
                 after={overview && !placePending ? <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} /> : null}
                 pending={pendingHere}
+                reading={overview ? reading : undefined}
+                topicId={story.topicId}
+                topicSlug={storyId}
+                carryReading={reading.carryReading}
+                readMeetings={overview ? (captionQ.data?.meetings ?? null) : undefined}
               />
             ))
           })}

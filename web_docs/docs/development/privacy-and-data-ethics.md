@@ -88,6 +88,33 @@ We never name, quote or tag a child or student identified in a meeting or docume
 discuss individual students; FERPA protects education records, and we don't republish what a meeting let slip. We
 don't create accounts for users under 13 (COPPA).
 
+Changed 5 Dec 2026 ([#2021](https://github.com/getcommunityone/open-navigator/issues/2021)): topic passages and
+counts keep out student events, and school-district passages lose first names.
+
+- **Student events.** A recording whose title marks a student event (banquet, graduation, commencement, awards,
+  recognition ceremony, senior night, honor roll, honors night, scholarship night, signing day, student showcase or
+  celebration, prom, pep rally) serves no passage and counts as no meeting in the topic endpoints (`/api/topics/...`,
+  the story pages, topic outcomes, timeline and policy lists). A title that also names a board, council, commission,
+  committee, meeting or session is a meeting with a recognition item, so it is not dropped here; the next rule covers
+  it. The dbt mart `student_event_video` (one row per `video_id`) lists these recordings, and the API applies the same
+  title pattern (`core_lib.privacy.student_passages`) to `event_title`, so a serving copy without the mart filters the
+  same way.
+- **First names in school-district passages.** In a passage from a school-district recording (the jurisdiction or
+  title names a school board), a standalone given first name (from `news_given_names`, Title Case, a whole word, not in
+  `news_given_name_ordinary_words`) becomes "a student". A name after a title ("Dr. Maria Lopez"), a word of the
+  jurisdiction's own name and a first name of the government's own officials are left. When a religion word (church,
+  mosque, synagogue, temple, faith) shares a sentence with a removed name, the whole passage is withheld, because a
+  religion is never tied to a private person. `redact_text` in `api/privacy_redaction.py` runs it for every served
+  text field.
+- **Precomputed marts and prod sync (#2030).** `topic_meeting_year`, `topic_place_meeting`, and
+  `int_browse_entity_transcripts` (which feeds every browse count mart) anti-join `student_event_video` on their next
+  rebuild (incremental/guarded for protected `topic_place_meeting`, never rebuilt from scratch). Outcome example lists
+  (`api/routes/topic_outcomes.py`) and timeline milestones (`api/routes/topic_timeline.py`) also filter student-event
+  titles inline before returning rows. **Prod sync decision:** `student_event_video` stays warehouse-only and is **not**
+  added to `packages/hosting/src/hosting/neon/sync_public_to_neon.py`, because served API routes filter inline via
+  `core_lib.privacy.student_passages.student_event_sql_predicate` (no runtime table dependency) and precomputed count
+  marts exclude student events before syncing to Neon.
+
 ## Scraping
 
 We collect public information the way a careful person would, only faster:

@@ -170,13 +170,6 @@ def discover_misses(
     cohort_norm = (cohort or "").strip().lower() or "all"
 
     jids, states = _stage_report_filters(cohort, conn)
-    if st is None:
-        # The ALL row on the dashboard sums only the states the report lists (those that have entered the
-        # video pipeline), so read that same list rather than re-deriving it.
-        from api.batch_jobs.batch_job_db import pipeline_stage_report
-
-        report_states = list((pipeline_stage_report(conn, cohort=cohort) or {}).get("states") or [])
-        states = [x for x in report_states if states is None or x in states]
     payload: dict[str, Any] = {
         "cohort": cohort_norm,
         "state": st or "",
@@ -188,6 +181,16 @@ def discover_misses(
     }
     if jids is not None and not jids:
         return payload  # cohort resolved to no jurisdictions: nothing to show
+    if st is None:
+        # The ALL row on the dashboard sums only the states the report lists (those that have entered the
+        # video pipeline), so read that same list from the lightweight helper (#1658) rather than running
+        # the full multi-stage report.
+        from api.batch_jobs.batch_job_db import pipeline_report_states
+
+        report_states = pipeline_report_states(conn, cohort=cohort, _filters=(jids, states))
+        states = [x for x in report_states if states is None or x in states]
+        if not states:
+            return payload
 
     params: dict[str, Any] = {
         "jids": jids,

@@ -340,6 +340,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_headline
   type: table
   description: 'Public.meeting_headline (#1846): AI headline tier for a meeting recording.'
+- name: meeting_vote
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_vote
+  type: table
+  description: 'One row per vote spoken in a government meeting transcript (#1999), found without AI by llm.votes.extract_votes: a vote call ("all in favor") and/or a result ("the motion carries"), a call and its result spoken together being one vote.'
 - name: viral_meeting_signal
   version: 1.0.0
   contractId: open-navigator-public-viral_meeting_signal
@@ -565,11 +570,36 @@ outputPorts:
   contractId: open-navigator-public-topic_place_meeting
   type: table
   description: 'One row per (topic, government): the distinct topic_transcript_link meetings whose recording is attached to that government (event_youtube_with_jurisdiction), when the government is in jurisdictions, in the link''s state, and is a county with a geoid or has coordinates.'
+- name: meeting_video_jurisdiction
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_video_jurisdiction
+  type: table
+  description: 'One row per meeting video (video_id): the government its recording is attached to (event_youtube_with_jurisdiction), only when that government is in jurisdictions.'
+- name: proposition_meeting_reading
+  version: 1.0.0
+  contractId: open-navigator-public-proposition_meeting_reading
+  type: table
+  description: 'Jev''s v4 reading of one proposition in one item episode of a meeting, per axis (#1794, epic #1788).'
+- name: proposition_place_summary
+  version: 1.0.0
+  contractId: open-navigator-public-proposition_place_summary
+  type: table
+  description: 'Counts of Jev''s v4 proposition readings per place (#1794, epic #1788).'
+- name: proposition_area_summary
+  version: 1.0.0
+  contractId: open-navigator-public-proposition_area_summary
+  type: table
+  description: 'Jev''s v4 proposition readings rolled up to county, state and the nation (#1988, epic #1788).'
 - name: meeting_video_kind
   version: 1.0.0
   contractId: open-navigator-public-meeting_video_kind
   type: table
   description: 'What kind of video each quoted recording is (#1230): Jev''s meeting_kind for every video a topic link or a data-center mention quotes and that Jev screened.'
+- name: student_event_video
+  version: 1.0.0
+  contractId: open-navigator-public-student_event_video
+  type: table
+  description: 'Recordings whose title marks a student event (#2021): a banquet, graduation, commencement, awards night, honors night, senior night, signing day, prom or pep rally, and not a board, council, commission or committee meeting.'
 - name: recorded_meeting_year
   version: 1.0.0
   contractId: open-navigator-public-recorded_meeting_year

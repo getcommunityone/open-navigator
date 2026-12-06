@@ -19,7 +19,7 @@ schema:
   name: meeting_bill_link
   physicalName: public.meeting_bill_link
   logicalType: object
-  description: 'The state bills a meeting names (#1314, porting #1072''s draft). One row per (meeting_key, bill_uid). A bill identifier ("HB 288", "House Bill 288", "SB 79", "AB", "HF", "SF", "LB" forms) written in the transcript, a decision''s headline or statement, an agenda or minutes, or the AI analysis''s legislation number, matched to bills by the meeting''s state, kind and number in the meeting year''s session (else the year before). No identifier, no link. Docs: web_docs/docs/development/meeting-bill-links.md.'
+  description: 'The state bills a meeting names (#1314, porting #1072''s draft). One row per (meeting_key, bill_uid). A bill identifier ("HB 288", "House Bill 288", "SB 79", "AB", "HF", "SF", "LB" forms) written in the transcript, a decision''s headline or statement, an agenda or minutes, or the AI analysis''s legislation number, matched to bills by the meeting''s state, kind and number: a cited four-digit year or "last year" / "this year" next to the reference picks that session first (#1598), else the meeting year''s session (falling back to the year before). No identifier, no link. Docs: web_docs/docs/development/meeting-bill-links.md.'
   dataGranularityDescription: One row per (meeting_key, bill_uid).
   properties:
   - id: meeting_bill_link_id

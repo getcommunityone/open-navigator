@@ -1,0 +1,70 @@
+---
+title: Votes found in transcripts
+description: How llm.votes.extract_votes finds the votes spoken in meeting transcripts without AI, what each field means, and where it falls short.
+---
+
+# Votes found in transcripts
+
+Full AI analysis tracks decisions for about 3% of government meetings. Most meetings still contain spoken vote
+language ("all in favor", "the motion carries", "roll call"). `llm.votes.extract_votes` reads those words and writes one
+row per vote. It is deterministic: **no AI, no network, no guessing** (issue #1999).
+
+## What it finds
+
+For each government meeting transcript (LocalView rows unless the channel is junk, or a channel classified as a
+government's and not junk; the same rule as `llm.typesafe.screen_propositions`) it finds each vote from:
+
+- a **vote call**: "all in favor", "any opposed", "roll call", "call the question" (`_VOTE_CALL` in `llm.typesafe.episodes`);
+- a **result**: "the motion carries", "motion failed", "the ayes have it", "passes unanimously".
+
+A call and the result spoken after it are one vote, not two. Votes are numbered 1..n by position in the transcript.
+The transcript is read DB-first (`segments`, then `caption_text_timed`, then `raw_text`).
+
+## Fields
+
+Table `bronze.bronze_meeting_vote`, primary key `(video_id, vote_no)`. Served as `public.meeting_vote` (dbt staging
+`stg_votes__meeting_vote`, mart `meeting_vote`, key `meeting_vote_id` = `md5(video_id || '|' || vote_no)`), with
+`jurisdiction_id` (foreign key to `jurisdictions`), `state_code`, `state`, `jurisdiction_name`, `event_date` and a
+`video_url`.
+
+| Field | Meaning |
+| --- | --- |
+| `motion_text` | Verbatim nearest preceding motion ("I move...", "motion to...", or the text before "so moved"), at most 600 characters. Null when none. |
+| `result` | `carried`, `failed` or `not_stated`. Set only by a strict phrase; both phrases in one vote means `not_stated`. |
+| `ayes`, `nays`, `abstentions` | Only from a spoken tally ("5-2", "five to two", "4 ayes 1 nay") or a roll call that counts reliably. Null otherwise. |
+| `unanimous` | True only when "unanimous" is said. Never inferred from "5-0". |
+| `call_text` | Verbatim call and result words, at most 400 characters. |
+| `passage` | Verbatim window around the vote, at most 1,500 characters. |
+| `start_seconds` | Seconds into the video when the captions are timed, else null. |
+| `video_url` | YouTube link that jumps to the vote (`&t=<seconds>s`) when `start_seconds` is known. |
+| `extractor_version` | `votes-v1`. |
+
+Privacy: the episode pre-screen (`llm.typesafe.episodes._privacy_reasons`: case numbers, street addresses, a child at
+a school) runs on every kept text. A flagged motion is dropped, a flagged passage falls back to the call words, and a
+vote whose call words are flagged is dropped. Speakers are never named or tagged.
+
+## Limits
+
+- **Garbled captions.** Auto captions mishear and run sentences together ("all in favor say I"). The text is kept
+  verbatim, so a motion can read oddly.
+- **Results are often not said.** A chair may move on without "carries". Those votes are `not_stated`, never guessed.
+- **Tallies are rare.** Most voice votes are never counted aloud, so `ayes`/`nays` are mostly null.
+- **Roll calls.** Counted only when 3 to 15 aye/nay voices follow the roll call and the count agrees with the result;
+  otherwise null. Names are not kept.
+- **A bare ratio is not a tally.** "3 to 5 minutes" is ignored, and "8 to 8" with no result is ignored unless "vote"
+  just precedes it. A tally that contradicts the result said is dropped.
+- **Votes can be missed or merged.** Consent agendas voted in one breath are one vote; a vote whose words the captions
+  lost is not found.
+- A re-run upserts a video's rows. If it finds fewer votes, the older higher-numbered rows stay in bronze but are
+  hidden by staging, which keeps only each video's latest `extracted_at`.
+
+## How to run
+
+```bash
+python -m llm.votes.extract_votes --state AL --limit 200 --dry-run   # print what would be written
+python -m llm.votes.extract_votes --state AL --limit 200             # write bronze.bronze_meeting_vote
+python -m llm.votes.extract_votes --video-id VIDEO_ID                # one meeting
+cd dbt_project && dbt build --select stg_votes__meeting_vote meeting_vote
+```
+
+`--database-url` overrides `DATABASE_URL`. Tests: `packages/llm/tests/test_extract_votes.py`.

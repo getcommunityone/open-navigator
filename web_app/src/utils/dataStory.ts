@@ -95,143 +95,50 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
  * measures, is shown under Explore, not here. `question` is the story's sentence, for lists (the home page, the hub).
  */
 /**
- * A story's conclusion headline (#989): shown only while the national record backs it. `side` is the speakers it claims
- * dominate; the headline shows when that side outnumbers the other by at least `minRatio` among at least `minSpeakers`
- * speakers on record. Otherwise the story's neutral title shows. Decision: development/story-statements-where-you-sit.md.
+ * Hand-counted speaker basis thresholds and the national strong-against subhead (#989, #1714, #1781).
+ * Headlines containing "hates" / "loves" are never produced here: only `positionTemplate` in `storyCaption.ts`
+ * can emit them, and only after `isStrongLean` passes.
  */
-export interface StoryConclusion {
-  headline: string
-  /** The verb of the headline with its blanks ("[America] hates [data centers]."), for a title scoped to a place. */
-  verb: string
-  subhead: string
+export interface StorySpeakerBasis {
+  strongAgainstSubhead: string
   side: 'for' | 'against'
   minRatio: number
   minSpeakers: number
-  /**
-   * The meeting-reading gate (#1134): the headline may also pass on at least this many meetings where Jev read the
-   * public as mostly opposed (P >= 0.7). Only the "against" reading is used: hand checks found "supported" and "mixed"
-   * unreliable, so no ratio against them is claimed (development/data-center-meeting-lean.md). National, state and
-   * single-place (city) gates, since a place has far fewer meetings.
-   */
-  minLeanMeetings?: { national: number; state: number; city: number }
 }
-
-/** Jev's confident readings for the scope (#1134): AI readings of meetings, not counted speakers. */
-export interface StoryLean {
-  /** Meetings where the public mostly opposed (P >= 0.7). */
-  against: number
-  /** States with such a meeting, nationally; omitted for a place. */
-  states?: number | null
-  /** Meetings where officials sided against the public (the #1113 rule). */
-  disagreement?: number | null
-}
-
-export type StoryLevel = 'national' | 'state' | 'city'
 
 export interface StoryEntry {
+  /** The curated topic the story's maps read the v4 position readings for (#2042): `/api/topics/{topicId}/state-map`, `/places`, `/divergence`. */
+  topicId: number
   title: string
   topic: string
   pack: string
   question: string
   screens: typeof DATA_CENTER_STORY
-  conclusion?: StoryConclusion
+  speakerBasis?: StorySpeakerBasis
 }
 
 export const STORIES: Record<string, StoryEntry> = {
   'data-centers': {
+    topicId: 100001,
     // Title, topic and question live in data/seo/story-copy.json, which the server's page meta reads too (#1430).
     title: STORY_COPY.stories['data-centers'].title,
     topic: STORY_COPY.stories['data-centers'].topic,
     pack: 'data-centers',
     question: STORY_COPY.stories['data-centers'].question,
     screens: DATA_CENTER_STORY,
-    conclusion: {
-      headline: 'America hates data centers.',
-      verb: 'hates',
-      subhead:
+    speakerBasis: {
+      strongAgainstSubhead:
         "Public comments don't always match America's true sentiment, but our nation is clearly at a fever pitch of data center opposition.",
       side: 'against',
       minRatio: 2,
       minSpeakers: 10,
-      minLeanMeetings: { national: 50, state: 10, city: 3 },
     },
   },
 }
 
-export type SpeakerCounts = {
-  for: number
-  against: number
-  question: number
-  neutral: number
-  total?: number
-  /** States with any hand-counted speaker, nationally (#1134); omitted for a place. */
-  states?: number | null
-}
-
 const fmtN = (n: number) => n.toLocaleString('en-US')
-const pluralN = (n: number, one: string) => `${fmtN(n)} ${n === 1 ? one : `${one}s`}`
-const speakerTotal = (c: SpeakerCounts) => c.total ?? c.for + c.against + c.question + c.neutral
-
-/** "29 speakers counted by hand in 4 states: 18 against, 3 for." (#1134): hand counts always carry their scope. */
-function handCountSentence(c: SpeakerCounts, side: 'for' | 'against', placePhrase?: string): string | null {
-  const total = speakerTotal(c)
-  if (total <= 0) return null
-  const states = c.states ?? 0
-  const where = placePhrase ? ` ${placePhrase}` : states > 0 ? ` in ${pluralN(states, 'state')}` : ''
-  const other = side === 'against' ? 'for' : 'against'
-  const sides = countClauses(
-    [
-      { n: c[side], text: (n) => `${fmtN(n)} ${side}` },
-      { n: c[other], text: (n) => `${fmtN(n)} ${other}` },
-    ],
-    { leadLarger: true },
-  )
-  return `${pluralN(total, 'speaker')} counted by hand${where}${sides ? `: ${sides}` : ''}.`
-}
-
-/**
- * The conclusion to show, with its basis in real counts, or null when the record doesn't back it (#989, #1134). It passes
- * on the meeting reading (`lean`, confident "against" meetings at or above the scope's gate) or on the counted speakers'
- * gate. The basis leads with the meeting reading, labelled as an AI reading, and gives the hand-counted speakers only with
- * their scope ("29 speakers counted by hand in 4 states: 18 against, 3 for.").
- */
-export function storyConclusion(
-  story: StoryEntry,
-  counts: SpeakerCounts | null | undefined,
-  /** "in Washington"; omitted for the country. */
-  placePhrase?: string,
-  lean?: StoryLean | null,
-  level: StoryLevel = placePhrase ? 'state' : 'national',
-): { headline: string; subhead: string; basis: string } | null {
-  const c = story.conclusion
-  if (!c) return null
-  const total = counts ? speakerTotal(counts) : 0
-  const mine = counts ? counts[c.side] : 0
-  const other = counts ? (c.side === 'against' ? counts.for : counts.against) : 0
-  const speakerPass = Boolean(counts) && total >= c.minSpeakers && mine > 0 && mine >= c.minRatio * other
-  const minLean = c.minLeanMeetings?.[level]
-  const against = lean && Number.isFinite(lean.against) ? lean.against : 0
-  const leanPass = c.side === 'against' && minLean != null && against > 0 && against >= minLean
-  if (!speakerPass && !leanPass) return null
-  const parts: string[] = []
-  if (leanPass) {
-    const states = lean?.states ?? 0
-    const where = placePhrase ? ` ${placePhrase}` : states > 0 ? ` across ${pluralN(states, 'state')}` : ''
-    parts.push(`The public mostly opposed ${story.topic} in ${pluralN(against, 'meeting')}${where}.`)
-  }
-  const hand = counts ? handCountSentence(counts, c.side, placePhrase) : null
-  if (hand) parts.push(hand)
-  return { headline: c.headline, subhead: c.subhead, basis: parts.join(' ') }
-}
 
 export type StoryTitlePart = string | { blank: 'place' | 'topic' }
-
-/** The national meeting reading from positions `lean_totals` (#1134), or null when it isn't served. */
-export function nationalLean(res: DataCenterPositionsResponse | null | undefined): StoryLean | null {
-  const t = res?.available ? res.lean_totals : null
-  if (!t) return null
-  return { against: t.public_against_meetings ?? 0, states: t.public_against_states ?? 0, disagreement: t.disagreement_meetings ?? 0 }
-}
 
 /** States with at least one hand-counted speaker in positions `by_state` (#1134), counted from the data. */
 export function speakerStateCount(res: DataCenterPositionsResponse | null | undefined): number {
@@ -333,16 +240,21 @@ export interface StoryStat {
  * scope a count the source cannot narrow to a city (sites) keeps its own, wider scope in its label ("data center sites in
  * Alabama") instead of passing for a city figure; `statsScopeNote` says so under the row.
  */
-export function storyStats(data: StoryData, scope: StoryScope = { stateName: null, city: null }, status?: StoryStatus): StoryStat[] {
+export function storyStats(
+  data: StoryData,
+  scope: StoryScope = { stateName: null, city: null },
+  status?: StoryStatus,
+  readMeetings?: number | null,
+): StoryStat[] {
   // The lead count's own data has not loaded: no row yet. Without this the next count (agendas) briefly leads (#1705);
   // a count that loaded as zero still drops out. When the lead's request has failed there is nothing to wait for, so the
   // counts that did load are shown.
   if (data['meeting-mentions'] == null && status?.['meeting-mentions'] !== 'error') return []
-  return countedStats(data, scope)
+  return countedStats(data, scope, readMeetings)
 }
 
 /** The counts that are above zero, with no wait for the lead: the opener's text reads from what is there. */
-function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
+function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number | null): StoryStat[] {
   const mentions = data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const agendas = data['agenda-items'] as DataCenterAgendaItemsResponse | null | undefined
   const sites = data.sites as DataCenterSitesResponse | null | undefined
@@ -352,8 +264,10 @@ function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
   const sitesOnRecord = siteTotal(k)
   // Counts from meeting recordings and transcripts lead; counts from other sources follow with their source named.
   const all: StoryStat[] = [
-    { key: 'meetings', value: mentions?.counts?.meetings ?? 0, label: 'meetings where a data center came up' },
-    { key: 'passages', value: mentions?.counts?.passages ?? 0, label: 'meeting passages quoted' },
+    // #2077: the lead count is the meetings the map and the headline count (the topic's readings), when they are known; the
+    // wider mention set stays in the passages count's own words below.
+    { key: 'meetings', value: readMeetings ?? mentions?.counts?.meetings ?? 0, label: 'meetings where a data center came up' },
+    { key: 'passages', value: mentions?.counts?.passages ?? 0, label: readMeetings != null && mentions?.counts?.meetings != null ? `meeting passages quoted, from ${fmt(mentions.counts.meetings)} meetings whose records mention data centers` : 'meeting passages quoted' },
     { key: 'agendas', value: agendas?.counts ? agendas.counts.upcoming + agendas.counts.past : 0, label: 'meeting agendas that name a data center' },
     { key: 'claims', value: (claims?.totals?.construction ?? 0) + (claims?.totals?.operations ?? 0), label: 'jobs claims made in meetings' },
     { key: 'sites', value: sitesOnRecord, label: `data center sites on record${scope.city && scope.stateName ? ` in ${scope.stateName}` : ''}, from ${siteSourcesText(sites?.items, sitesOnRecord) ?? 'Epoch AI'}` },
@@ -363,12 +277,14 @@ function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
 }
 
 /** The note under a row of counts: which place they are for, and which of them are wider than that. */
-export function statsScopeNote(stats: StoryStat[], scope: StoryScope): string {
+export function statsScopeNote(stats: StoryStat[], scope: StoryScope, readMeetings?: number | null): string {
   const label = scope.stateName ? storyScopeLabel(scope) : 'the whole country'
+  // #2077: the lead count is the map's meetings; the others each name their own source in their label.
+  const lead = readMeetings != null && stats.some((s) => s.key === 'meetings') ? ' The first count is the meetings the map shows.' : ''
   if (scope.city && scope.stateName && stats.some((s) => s.key === 'sites')) {
-    return `Counts for ${label}, except sites: those are listed by state, so that count is for ${scope.stateName}.`
+    return `Counts for ${label}, except sites: those are listed by state, so that count is for ${scope.stateName}.${lead}`
   }
-  return `Counts for ${label}.`
+  return `Counts for ${label}.${lead}`
 }
 
 // --- headline and context per screen ------------------------------------------------------------------------------
@@ -826,7 +742,7 @@ export const OVERVIEW_LEAN_SHARE = 2 / 3
  */
 export function overviewLean(res: DataCenterPositionsResponse | null | undefined, place: string): string | null {
   const c = speakerCounts(res)
-  const min = STORIES['data-centers']!.conclusion!.minSpeakers
+  const min = STORIES['data-centers']!.speakerBasis!.minSpeakers
   if (!c || c.total < min) return null
   // #1289: a lean opposite the recorded votes is not stated as a lean.
   const t = res?.available ? res.totals : null
@@ -864,11 +780,13 @@ export function distinctHeadline(title: string | null | undefined, ...candidates
 }
 
 function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaption | null): ScreenText {
-  const stats = countedStats(data, { stateName: null, city: null })
+  const stats = countedStats(data, { stateName: null, city: null }, caption?.meetings)
   const place = scope.stateName ? storyScopeLabel(scope) : null
   const byKey = new Map(stats.map((s) => [s.key, s.value]))
   const context = 'First, where are they?'
-  const meetings = byKey.get('meetings')
+  // #2077: the meetings the headline counts are the ones the map counts (the caption facts' count), never the wider mention set.
+  // A caption that carries the count but has none (the facts failed): the wider set's count is not offered in its place.
+  const meetings = caption && 'meetings' in caption && caption.meetings == null ? undefined : byKey.get('meetings')
   const passages = byKey.get('passages')
   const agendas = byKey.get('agendas')
   // The opener's headline is always a claim from meeting records; sites and projects never lead it.
@@ -914,6 +832,13 @@ export const PAUSE_NOTE = 'A pause is a moratorium: no new approvals until the r
 export interface ScreenCaption {
   kind: string
   text: string
+  /**
+   * #2077: the meetings the page's map and caption count (the caption facts' `meetings`). The Overview's headline and its
+   * lead count read this, so they equal the map title; the wider mention set is only named in the counts that use it.
+   */
+  meetings?: number | null
+  /** The caption facts are still on their way: the Overview holds its place text rather than show the wider set's count. */
+  loading?: boolean
 }
 
 /**
@@ -982,7 +907,7 @@ function screenTextRaw(
   if (screen.kind === 'overview') {
     // The meeting counts are what the headline is built from (#1708). Until they are in the place is loading, and a state's
     // view says which place; if they could not be loaded that is a failure. Only a loaded place can have "no records".
-    const phase = placePhase({ settling: false, meetings: status['meeting-mentions'] })
+    const phase = placePhase({ settling: false, meetings: caption?.loading ? 'loading' : status['meeting-mentions'] })
     if (phase === 'pending') {
       return scope.stateName
         ? placeLoadingText(storyScopeLabel(scope))

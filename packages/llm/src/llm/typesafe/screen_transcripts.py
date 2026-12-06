@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Iterable, Sequence
@@ -209,7 +210,7 @@ QUESTION_VERSION = hashlib.sha256(
 
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
-    video_id                    text PRIMARY KEY,
+    video_id                    text NOT NULL,
     question_version            text NOT NULL,
     model                       text NOT NULL,
     meeting_kind                text,
@@ -236,8 +237,26 @@ CREATE TABLE IF NOT EXISTS {TABLE} (
     transcript_chars            integer NOT NULL,
     input_tokens                integer,
     answers                     jsonb NOT NULL,
-    screened_at                 timestamptz NOT NULL DEFAULT now()
+    screened_at                 timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (video_id, question_version)
 )
+"""
+
+# #1973: one reading per (meeting, question version), so a meeting screened under two wordings keeps both.
+# Tables created before #1973 have PK (video_id); widen it in place. No rows change.
+MIGRATE_PK_SQL = f"""
+DO $$
+BEGIN
+    IF (
+        SELECT count(*) FROM pg_index i
+        JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = ANY(i.indkey)
+        WHERE i.indrelid = '{TABLE}'::regclass AND i.indisprimary
+    ) = 1 THEN
+        ALTER TABLE {TABLE} DROP CONSTRAINT bronze_transcript_screen_jev_pkey;
+        ALTER TABLE {TABLE} ADD CONSTRAINT bronze_transcript_screen_jev_pkey
+            PRIMARY KEY (video_id, question_version);
+    END IF;
+END $$
 """
 
 # Additive columns for DBs created before #703 topic flags.
@@ -282,8 +301,7 @@ INSERT INTO {TABLE} (
     %(chunk_count)s, %(chunks_screened)s, %(transcript_chars)s, %(input_tokens)s,
     %(answers)s, %(screened_at)s
 )
-ON CONFLICT (video_id) DO UPDATE SET
-    question_version = EXCLUDED.question_version,
+ON CONFLICT (video_id, question_version) DO UPDATE SET
     model = EXCLUDED.model,
     meeting_kind = EXCLUDED.meeting_kind,
     meeting_kind_probabilities = EXCLUDED.meeting_kind_probabilities,
@@ -566,6 +584,27 @@ COHORTS: dict[str, str] = {
 }
 
 
+_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def read_video_ids_file(path: str) -> list[str]:
+    """YouTube ids, one per line, for ``--video-ids-file`` (#1950).
+
+    Blank lines and ``#`` comments are ignored; ids are de-duplicated in file order.
+    Raises ``ValueError`` when no valid id remains.
+    """
+    from pathlib import Path
+
+    ids: list[str] = []
+    for raw in Path(path).read_text(encoding="utf-8").splitlines():
+        vid = raw.split("#", 1)[0].strip()
+        if _VIDEO_ID_RE.match(vid) and vid not in ids:
+            ids.append(vid)
+    if not ids:
+        raise ValueError(f"no YouTube video ids in {path}")
+    return ids
+
+
 def select_sql(
     *,
     states: Iterable[str],
@@ -573,6 +612,7 @@ def select_sql(
     rescreen: bool,
     analyzed_only: bool = False,
     cohorts: Iterable[str] = (),
+    video_ids: Sequence[str] | None = None,
 ) -> tuple[str, list[Any]]:
     """Captioned videos to screen, newest first. Already screened with the current
     questions are left out unless ``rescreen``.
@@ -590,6 +630,10 @@ def select_sql(
         params.append(jurisdiction_id)
     if analyzed_only:
         where.append("e.policy_analysis_at IS NOT NULL")
+    if video_ids is not None:
+        # A chosen set, e.g. the newest meetings per place (#1950).
+        where.append("t.video_id = ANY(%s)")
+        params.append(list(video_ids))
     cohort_list = [c for c in cohorts if c]
     if cohort_list:
         where.append("(" + " OR ".join(COHORTS[c] for c in cohort_list) + ")")
@@ -882,6 +926,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         rescreen=args.rescreen,
         analyzed_only=bool(getattr(args, "analyzed_only", False)),
         cohorts=[c for part in (getattr(args, "cohort", None) or []) for c in part.split(",")],
+        video_ids=read_video_ids_file(args.video_ids_file) if getattr(args, "video_ids_file", "") else None,
     )
 
     conn = psycopg2.connect(database_url)
@@ -889,6 +934,7 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
         with conn.cursor() as cur:
             cur.execute(CREATE_SQL)
             cur.execute(ALTER_TOPIC_COLUMNS_SQL)
+            cur.execute(MIGRATE_PK_SQL)
         conn.commit()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(sql, [*params, args.limit])
@@ -988,6 +1034,11 @@ def build_parser() -> argparse.ArgumentParser:
         help="State code(s), repeatable or comma-separated",
     )
     p.add_argument("--jurisdiction-id", default="")
+    p.add_argument(
+        "--video-ids-file",
+        default="",
+        help="File of YouTube video ids, one per line: screen only these (#1950)",
+    )
     p.add_argument(
         "--cohort",
         action="append",

@@ -34,6 +34,8 @@ class _Conn:
             raise asyncpg.exceptions.UndefinedTableError('relation "meeting_comment" does not exist')
 
     async def fetch(self, sql: str, *params: Any):
+        if "SELECT DISTINCT proposition_slug" in sql:
+            return []  # no v4 readings: the v1 path
         self._said(sql)
         self.calls.append((sql, params))
         return self.rows
@@ -195,7 +197,7 @@ def test_topic_meetings_returns_highlighted_passages_in_scope(get):
 def test_topic_meetings_national_scope_passes_nulls(get):
     conn = _Conn(total=0, rows=[])
     body = get(conn, "/api/topics/51/meetings").json()
-    assert body == {"topic_id": 51, "total": 0, "items": [], "position_counts": None}
+    assert body["total"] == 0 and body["items"] == [] and body["position_counts"] is None and body["default_reason"] is None
     assert conn.calls[0][1] == (51, None, None)
 
 

@@ -1,0 +1,288 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { BOX_COLORS, MEETING_GREYS } from './storyColors'
+import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading, readingColor, readingThin } from './readingKey'
+import { topicStanceForMap } from '../../utils/topicStance'
+import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
+
+const r = (o: Partial<AreaReading>): AreaReading => ({ read: 5, for: 0, against: 0, split: 0, silent: 0, publishable: true, ...o })
+
+describe('readingFill: the one colour rule (#2016)', () => {
+  it('colours teal or red only where publishable, by the majority of for vs against', () => {
+    expect(readingFill(r({ for: 4, against: 1 }))).toBe('for')
+    expect(readingFill(r({ for: 1, against: 4 }))).toBe('against')
+  })
+  it('is plum for a tie, a split, silence, or nothing for or against', () => {
+    expect(readingFill(r({ for: 2, against: 2 }))).toBe('neutral')
+    // Alabama homelessness, 2026-12-05: 2 for, 1 against, 145 silent is talked about, not mostly for
+    expect(readingFill(r({ for: 2, against: 1, silent: 145 }))).toBe('neutral')
+    expect(readingFill(r({ for: 3, against: 1, split: 2 }))).toBe('neutral')
+    expect(readingFill(r({ split: 4 }))).toBe('neutral')
+    expect(readingFill(r({ silent: 5 }))).toBe('neutral')
+  })
+  it('never implies a side below the floor or when not validated', () => {
+    expect(readingFill(r({ for: 3, against: 0, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
+    expect(readingFill(r({ for: 3, publishable: false, publishReason: 'not_validated' }))).toBe('neutral')
+  })
+  it('is null (grey by meetings) with no meeting read', () => {
+    expect(readingFill(r({ read: 0 }))).toBeNull()
+    expect(readingFill(null)).toBeNull()
+  })
+  it('plum is the shared plum, not grey', () => {
+    expect(BOX_COLORS.neutral).not.toBe(BOX_COLORS.meetings)
+    expect(MEETING_GREYS).not.toContain(BOX_COLORS.neutral)
+  })
+  it('a county from its governments is publishable only if every read government is', () => {
+    const ok = r({ for: 3, publishable: true })
+    const low = r({ for: 1, publishable: false, publishReason: 'below_floor' })
+    expect(sumReadings([ok, ok]).publishable).toBe(true)
+    expect(sumReadings([ok, low]).publishable).toBe(false)
+    expect(sumReadings([]).publishable).toBe(false)
+  })
+  it('maps an API area row', () => {
+    const a = areaReading({ area_level: 'county', area_id: '01001', axis: 'public', meetings_read: 6, meetings_enough_evidence: 6, for_meetings: 4, against_meetings: 1, split_meetings: 1, silent_meetings: 0, publishable: true })
+    expect(readingFill(a)).toBe('for')
+  })
+})
+
+describe('thin sides: 2 to 4 meetings, all on one side, drawn light (#2070)', () => {
+  it('shows a side, marked thin, when every meeting with a position took it', () => {
+    expect(readingFill(r({ for: 2, silent: 120 }))).toBe('for')
+    expect(readingThin(r({ for: 2, silent: 120 }))).toBe(true)
+    expect(readingFill(r({ against: 4 }))).toBe('against')
+    expect(readingThin(r({ against: 4 }))).toBe(true)
+  })
+  it('stays plum with one meeting, any opposition, or a split', () => {
+    expect(readingFill(r({ for: 1, silent: 40 }))).toBe('neutral')
+    expect(readingFill(r({ for: 3, against: 1 }))).toBe('neutral')
+    expect(readingFill(r({ against: 2, split: 1 }))).toBe('neutral')
+    expect(readingThin(r({ for: 3, against: 1 }))).toBe(false)
+  })
+  it('is full colour, not thin, from 5 meetings with a position', () => {
+    expect(readingThin(r({ for: 5 }))).toBe(false)
+    expect(readingThin(r({ for: 4, against: 1 }))).toBe(false)
+  })
+  it('never shows a side when not publishable', () => {
+    expect(readingFill(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
+    expect(readingThin(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe(false)
+  })
+  it('the light colours are the side colours tinted, and the key lists them', () => {
+    expect(readingColor('for', true)).not.toBe(BOX_COLORS.for)
+    expect(readingColor('against', true)).not.toBe(BOX_COLORS.against)
+    expect(readingColor('neutral', true)).toBe(BOX_COLORS.neutral)
+    const keys = topicReadingKey().map((k) => k.key)
+    expect(keys).toEqual(expect.arrayContaining(['lean-for', 'lean-against']))
+  })
+})
+
+describe('readingLine', () => {
+  it('says not checked yet where the side is not validated', () => {
+    expect(readingLine(r({ publishable: false, publishReason: 'not_validated' }), 'council')).toMatch(/not checked yet/)
+  })
+  it('states only real counts and is null with none read', () => {
+    expect(readingLine(r({ read: 0 }), 'public')).toBeNull()
+    expect(readingLine(r({ read: 5, for: 3, against: 1, split: 1 }), 'public')).toBe(
+      '5 meetings read for the public’s position: mostly for in 3 · mostly against in 1 · split in 1.',
+    )
+  })
+})
+
+describe('one key for the national, state and county maps (#2016)', () => {
+  const entries = (k: ReturnType<typeof topicReadingKey>) => k.map((i) => ({ key: i.key, label: i.label, color: i.color }))
+  it('has the same entries, in the same order, with the shared colours', () => {
+    const national = topicReadingKey({ notChecked: false, neutral: 'include' })
+    const state = topicReadingKey({ notChecked: false, neutral: 'include' })
+    const county = topicReadingKey({ notChecked: false, neutral: 'include' })
+    expect(entries(state)).toEqual(entries(national))
+    expect(entries(county)).toEqual(entries(national))
+    expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
+    // the owner's words (#2038), in the owner's order: against, for, no side, ... didn't come up
+    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke against', 'Spoke for', READING_WORDS.leanAgainst, READING_WORDS.leanFor, 'Spoke, no side', 'We record meetings here; this didn’t come up'])
+    const byKey = Object.fromEntries(national.map((i) => [i.key, i]))
+    expect(byKey.for!.color).toBe(BOX_COLORS.for)
+    expect(byKey.against!.color).toBe(BOX_COLORS.against)
+    expect(byKey.neutral!.color).toBe(BOX_COLORS.neutral)
+    expect(byKey.meetings!.ramp).toBe(MEETING_GREYS)
+    expect(byKey.neutral!.label).toBe(READING_WORDS.neutral)
+  })
+  it('drops "Spoke, no side" and words the grey for it while neutral is excluded, the default (#2042)', () => {
+    expect(DEFAULT_NEUTRAL).toBe('exclude')
+    const ex = topicReadingKey({ notChecked: false })
+    // the light lean tint (#2070) is one-sided, so it stays in the key while neutral is excluded
+    expect(ex.map((i) => i.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'meetings', 'empty'])
+    expect(ex.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unreadOrNoSide)
+    const inc = topicReadingKey({ notChecked: false, neutral: 'include' })
+    expect(inc.map((i) => i.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
+    expect(inc.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unread)
+    // both greys stay: the ramp and the "didn't come up" colour
+    expect(ex.map((i) => i.key)).toEqual(expect.arrayContaining(['meetings', 'empty']))
+  })
+  it('shownFill: read-but-no-side is grey (null) when excluded, plum when counted; sides and not-checked are unchanged', () => {
+    const base = { read: 6, for: 1, against: 1, split: 4, silent: 0, publishable: true }
+    expect(shownFill(base)).toBeNull()
+    expect(shownFill(base, 'exclude')).toBeNull()
+    expect(shownFill(base, 'include')).toBe('neutral')
+    expect(shownFill({ ...base, for: 5, against: 0, split: 0 })).toBe('for')
+    expect(shownFill({ ...base, for: 0, against: 5, split: 1 })).toBe('against')
+    expect(shownFill({ ...base, publishable: false, publishReason: 'not_validated' })).toBe('neutral')
+    expect(shownFill({ ...base, read: 0 })).toBeNull()
+    // a thin one-sided area (2-4 meetings, all one side) keeps its light side while neutral is excluded (#2070 x #2042)
+    const thin = { ...base, for: 0, against: 3, split: 0 }
+    expect(shownFill(thin, 'exclude')).toBe('against')
+    expect(readingThin(thin)).toBe(true)
+  })
+  it('adds the same "not checked yet" entry everywhere', () => {
+    const k = topicReadingKey({ notChecked: true })
+    expect(k.map((i) => i.key)).toContain('not-checked')
+    expect(String(k.find((i) => i.key === 'not-checked')!.label)).toMatch(/not checked yet/i)
+    // its own hatched treatment, never the plum of "Spoke, no side" (#2038)
+    const nc = k.find((i) => i.key === 'not-checked')!
+    expect(nc.shape).toBe('hatch')
+    expect(nc.color).not.toBe(BOX_COLORS.neutral)
+    expect(NOT_CHECKED.fill).toBe(`url(#${NOT_CHECKED.id})`)
+  })
+  it('is what each of the three maps builds its key from', () => {
+    const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question \}\)/)
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral, question: positionReading\?\.question/)
+  })
+})
+
+describe('topicStanceForMap on a v4 reading', () => {
+  const map = (by: Partial<TopicStanceMap['by_state'][number]>[]): TopicStanceMap => ({
+    topic_id: 1,
+    available: true,
+    reading: 'v4',
+    by_state: by.map((b) => ({ state_code: 'AL', state: 'Alabama', meetings: 10, lean_meetings: 0, public_against_meetings: 0, public_for_meetings: 0, no_side_meetings: 0, disagreement_meetings: 0, ...b })),
+  })
+  it('fills teal only where publishable, plum where read but not, and omits unread states', () => {
+    const out = topicStanceForMap(
+      map([
+        { state_code: 'AL', lean_meetings: 6, public_for_meetings: 5, public_against_meetings: 1, publishable: true },
+        { state_code: 'GA', lean_meetings: 2, public_for_meetings: 2, publishable: false, publish_reason: 'below_floor' },
+        { state_code: 'TX', lean_meetings: 0, publishable: false, publish_reason: 'no_reading' },
+      ]),
+    )!
+    // neutral is excluded by default (#2042): GA was read but has no clear side, so it has no fill (grey by meetings)
+    expect(out.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', null]])
+    expect(out[1]!.speakers_for).toBe(0)
+    expect(out[1]!.readingNote).toMatch(/2 meetings read/)
+    const inc = topicStanceForMap(
+      map([
+        { state_code: 'AL', lean_meetings: 6, public_for_meetings: 5, public_against_meetings: 1, publishable: true },
+        { state_code: 'GA', lean_meetings: 2, public_for_meetings: 2, publishable: false, publish_reason: 'below_floor' },
+      ]),
+      'public',
+      { compare: 'all', neutral: 'include' },
+    )!
+    expect(inc.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', 'neutral']])
+  })
+})
+
+describe('the Compare menu in the URL (#2038)', () => {
+  const sp = (q: string) => new URLSearchParams(q)
+  it('reads compare and neutral, defaulting to all comments with neutral excluded', () => {
+    expect(parseCompare(sp(''))).toEqual({ compare: 'all', neutral: 'exclude' })
+    expect(parseCompare(sp('compare=divergence&neutral=include'))).toEqual({ compare: 'divergence', neutral: 'include' })
+    expect(parseCompare(sp('compare=nonsense&neutral=maybe'))).toEqual({ compare: 'all', neutral: 'exclude' })
+  })
+  it('maps the old ?side= links', () => {
+    expect(parseCompare(sp('side=public')).compare).toBe('public')
+    expect(parseCompare(sp('side=council')).compare).toBe('officials')
+    expect(parseCompare(sp('side=officials')).compare).toBe('officials')
+    expect(parseCompare(sp('side=all')).compare).toBe('all')
+    expect(parseCompare(sp('side=public&compare=divergence')).compare).toBe('divergence')
+  })
+  it('writes the choice, drops side, and leaves defaults out', () => {
+    expect(writeCompare(sp('side=council&state=VA'), { compare: 'officials', neutral: 'exclude' }).toString()).toBe('state=VA&compare=officials')
+    // neutral=include is written in every mode now (#2042); neutral=exclude (the default) is left out
+    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'all', neutral: 'include' }).toString()).toBe('neutral=include')
+    expect(writeCompare(sp('neutral=include'), { compare: 'public', neutral: 'exclude' }).toString()).toBe('compare=public')
+    expect(writeCompare(sp(''), { compare: 'divergence', neutral: 'include' }).toString()).toBe('compare=divergence&neutral=include')
+  })
+  it('reads the data for the matching side, so the label and the data move together', () => {
+    expect(compareSide('all')).toBe('all')
+    expect(compareSide('public')).toBe('public')
+    expect(compareSide('officials')).toBe('council')
+    expect(compareSide('divergence')).toBe('public')
+    for (const c of ['all', 'public', 'officials', 'divergence'] as const) {
+      expect(compareScopeLabel({ compare: c, neutral: 'exclude' }).length).toBeGreaterThan(0)
+    }
+    expect(COMPARE_WORDS.divergence).toBe('Public vs. Voting Officials (Divergence)')
+    expect(compareScopeLabel({ compare: 'divergence', neutral: 'include' })).toMatch(/neutral counted/)
+  })
+})
+
+describe('divergence helpers (#2038)', () => {
+  const side = (majority: 'for' | 'against' | null, pct: number | null) => ({ positioned_meetings: 10, for_meetings: 0, against_meetings: 0, neutral_meetings: 0, majority, majority_pct: pct, publishable: true })
+  const area = (id: string, divergence: boolean, o: Partial<DivergenceArea> = {}): DivergenceArea => ({
+    area_level: 'state', area_id: id, public: side('against', 82), officials: side('for', 71), officials_validated: true, meetings: 38, divergence, divergence_reason: divergence ? 'divergent' : 'same_side', ...o,
+  })
+  const div = (areas: DivergenceArea[], validated = true): TopicDivergence => ({ topic_id: 1, neutral: 'exclude', position_floor: 5, officials_validated: validated, available: true, areas })
+  it('writes the hover note from the real percentages and meetings, only for a divergent area', () => {
+    expect(divergenceNote(area('VA', true))).toBe('Public: 82% Against · Officials: 71% For (DIVERGENCE) · 38 meetings')
+    expect(divergenceNote(area('VA', false))).toBeNull()
+    expect(divergenceNote(area('VA', true, { meetings: 1 }))).toMatch(/· 1 meeting$/)
+    expect(divergenceNote(area('VA', true, { officials: side(null, null) }))).toBeNull()
+    expect(divergenceNote(null)).toBeNull()
+  })
+  it('lists divergent areas by level', () => {
+    const d = div([area('VA', true), area('AL', false), area('51001', true, { area_level: 'county' })])
+    expect([...divergentAreas(d, 'state').keys()]).toEqual(['VA'])
+    expect([...divergentAreas(d, 'county').keys()]).toEqual(['51001'])
+    expect(divergentAreas(null, 'state').size).toBe(0)
+  })
+  it('shows "not checked yet" in divergence until the officials axis is validated, and never otherwise', () => {
+    const read = r({ for: 5, publishable: true })
+    expect(readingFill(compareReading(read, 'divergence', false))).toBe('neutral')
+    expect(compareReading(read, 'divergence', false).publishReason).toBe('not_validated')
+    expect(readingFill(compareReading(read, 'divergence', true))).toBe('for')
+    expect(readingFill(compareReading(read, 'public', false))).toBe('for')
+    expect(compareReading(r({ read: 0 }), 'divergence', false).publishReason).toBeUndefined()
+  })
+  it('adds the highlight entry to the one key only in divergence, in the owner’s words', () => {
+    expect(topicReadingKey({}).map((i) => i.key)).not.toContain('divergence')
+    const k = topicReadingKey({ divergence: 'exclude' })
+    expect(k[k.length - 1]).toMatchObject({ key: 'divergence', color: DIVERGENCE_COLORS.stroke, label: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)' })
+    expect(String(topicReadingKey({ divergence: 'include' }).slice(-1)[0]!.label)).toMatch(/neutral counted/)
+  })
+  it('the stance map carries the divergent flag and note per state, and nothing before validation', () => {
+    const map: TopicStanceMap = {
+      topic_id: 1, available: true, reading: 'v4',
+      by_state: [{ state_code: 'VA', state: 'Virginia', meetings: 40, lean_meetings: 12, public_against_meetings: 9, public_for_meetings: 2, no_side_meetings: 1, disagreement_meetings: 0, publishable: true }],
+    }
+    const on = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: div([area('VA', true)]) })!
+    expect(on[0]).toMatchObject({ readingFill: 'against', readingDivergent: true })
+    expect(on[0]!.readingNote).toContain('(DIVERGENCE)')
+    const off = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: div([area('VA', false, { officials_validated: false })], false) })!
+    expect(off[0]).toMatchObject({ readingFill: 'neutral', readingDivergent: false, readingNotChecked: true })
+  })
+})
+
+describe('every read state is drawn in every compare mode (#2038)', () => {
+  const map: TopicStanceMap = {
+    topic_id: 1, available: true, reading: 'v4',
+    by_state: ['VA', 'TX', 'LA', 'AL'].map((c) => ({ state_code: c, state: c, meetings: 40, lean_meetings: 12, public_against_meetings: 2, public_for_meetings: 8, no_side_meetings: 1, disagreement_meetings: 0, publishable: true })),
+  }
+  const only = (ids: string[]): TopicDivergence => ({
+    topic_id: 1, neutral: 'exclude', position_floor: 5, officials_validated: false, available: true,
+    areas: ids.map((id) => ({ area_level: 'state' as const, area_id: id, public: { positioned_meetings: 0, for_meetings: 0, against_meetings: 0, neutral_meetings: 0, majority: null, majority_pct: null, publishable: true }, officials: { positioned_meetings: 0, for_meetings: 0, against_meetings: 0, neutral_meetings: 0, majority: null, majority_pct: null, publishable: false }, officials_validated: false, meetings: 0, divergence: false, divergence_reason: 'officials_not_validated' })),
+  })
+  it('keeps a state the divergence response does not list, and a response that is missing or empty', () => {
+    for (const d of [only(['VA']), only([]), null]) {
+      const out = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: d })!
+      expect(out.map((s) => s.state_code).sort()).toEqual(['AL', 'LA', 'TX', 'VA'])
+      expect(out.every((s) => s.readingNotChecked)).toBe(true)
+    }
+    for (const compare of ['all', 'public', 'officials'] as const) {
+      expect(topicStanceForMap(map, 'public', { compare, divergence: only([]) })!).toHaveLength(4)
+    }
+  })
+  it('All comments reads the public alone until the officials are validated', () => {
+    expect(effectiveSide('all', false)).toBe('public')
+    expect(effectiveSide('all', true)).toBe('all')
+    expect(effectiveSide('officials', false)).toBe('council')
+    expect(effectiveSide('divergence', true)).toBe('public')
+  })
+})

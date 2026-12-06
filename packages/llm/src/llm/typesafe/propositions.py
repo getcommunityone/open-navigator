@@ -199,15 +199,15 @@ _add(
         [
             (
                 "continue-existing",
-                "continue or renew existing shelter, housing or services at the current level",
-                "existing shelter or service",
+                "continue or renew existing homeless shelter, housing or services at the current level",
+                "existing homeless shelter or service",
                 "continue",
                 'Renewing a contract, grant or program at its current level. "Renew the soup kitchen grant" is for P1.',
             ),
             (
                 "add-new-capacity",
-                "fund or add new shelter, housing or service capacity",
-                "new shelter capacity",
+                "fund or add new shelter, housing or service capacity for people experiencing homelessness",
+                "new homeless shelter capacity",
                 "policy",
                 '"Renew the grant, but don\'t add overnight beds" is for P1 and against P2. "Please fund the warming center" is for P2. Silence about enforcement says nothing about P3 or P4.',
             ),
@@ -227,8 +227,8 @@ _add(
             ),
             (
                 "site",
-                "approve the proposed location for a shelter, service site or housing project",
-                "shelter site",
+                "approve the proposed location for a homeless shelter, service site or housing project",
+                "homeless shelter site",
                 "siting",
                 '"Fund it, but use the vacant clinic" is for P2 and against P5. Never rolled into P2.',
             ),
@@ -1849,11 +1849,48 @@ def questions_for(
     return questions, key_to_slug
 
 
+# Speaker turns (#1995). Most captions (about 77%) carry no ">>" speaker marks, so a resident's words run straight on
+# from the chair's call. Mark a new turn after the chair hands the floor over, and before a speaker introduces
+# themself, so the passage Jev reads shows the change the way PREAMBLE describes. Nothing else in the text changes.
+PASSAGE_FORMAT = "turns-v1"
+_TURN_AFTER = re.compile(
+    r"\b(?:next speaker|name and address for the record|you may begin|go ahead when you(?:'re| are) ready)\b[.,:;!]?",
+    re.IGNORECASE,
+)
+_TURN_BEFORE = re.compile(r"\b(?=my name is\b)", re.IGNORECASE)
+_HAS_MARK_NEAR = re.compile(r"^\s*>>")
+
+
+def mark_turns(passage: str) -> str:
+    """The passage with a ``>>`` speaker mark after each floor hand-over cue and before each "my name is", unless a
+    mark is already there. Idempotent."""
+
+    def after(m: re.Match[str]) -> str:
+        rest = passage[m.end() :]
+        return m.group(0) if _HAS_MARK_NEAR.match(rest) else m.group(0) + " >>"
+
+    out = _TURN_AFTER.sub(after, passage)
+    parts: list[str] = []
+    last = 0
+    for m in _TURN_BEFORE.finditer(out):
+        head = out[last : m.start()]
+        # A short greeting right after a mark ("... for the record. >> Good evening. My name is") is the same
+        # speaker: no second mark when at most 25 characters were said since the last one.
+        so_far = "".join(parts) + head
+        since = so_far.rsplit(">>", 1)[1] if ">>" in so_far else None
+        parts.append(head if since is not None and len(since.strip()) <= 25 else head + ">> ")
+        last = m.start()
+    parts.append(out[last:])
+    return "".join(parts)
+
+
 def question_version(prop: Proposition) -> str:
-    """12-hex sha256 of the proposition's full question wording plus :data:`PREAMBLE`, so rewording re-reads."""
+    """12-hex sha256 of the proposition's full question wording plus :data:`PREAMBLE` and :data:`PASSAGE_FORMAT`, so
+    rewording a question, or changing what the passage shows Jev, re-reads."""
     questions, _ = questions_for([prop], balance=True, full=True)
     payload = json.dumps(
         {
+            "passage_format": PASSAGE_FORMAT,
             "preamble": PREAMBLE,
             "notes": proposition_notes([prop]),
             "questions": questions,
@@ -1887,4 +1924,4 @@ def build_state(passage: str, props: Sequence[Proposition] = ()) -> str:
     passage. Pass the same ``props`` (same order) as :func:`questions_for`."""
     notes = proposition_notes(props)
     head = f"{PREAMBLE}\nPropositions:\n{notes}\n" if notes else f"{PREAMBLE}\n"
-    return f"{head}Passage:\n{passage}"
+    return f"{head}Passage:\n{mark_turns(passage)}"

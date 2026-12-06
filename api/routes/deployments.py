@@ -91,6 +91,26 @@ _STEP_DEFS: List[Dict[str, str]] = [
         "target": "local-warehouse",
     },
     {
+        "key": "assign-questions",
+        "group": "load",
+        "label": "Assign to policy questions — embeddings",
+        "description": (
+            "Embed new decisions locally and attach each to the nearest stored policy question "
+            "(no LLM calls; below-threshold decisions stay unassigned for the next full re-cluster)."
+        ),
+        "target": "local-warehouse",
+    },
+    {
+        "key": "dbt-questions",
+        "group": "load",
+        "label": "Rebuild question marts — dbt",
+        "description": (
+            "dbt run for stg_question_instance and its downstream question marts (question_instance, "
+            "policy_question rollups, browse counts), then refresh the public serving views."
+        ),
+        "target": "local-warehouse",
+    },
+    {
         "key": "database",
         "group": "deploy",
         "label": "Database — serving copy (Neon prod)",
@@ -110,7 +130,14 @@ _STEP_GROUP = {d["key"]: d["group"] for d in _STEP_DEFS}
 _DEFAULT_STEPS = ["database"]
 # Default steps per group (keep in sync with hosting.deploy.run_deployment.DEFAULT_STEPS_BY_GROUP).
 _DEFAULT_STEPS_BY_GROUP: Dict[str, List[str]] = {
-    "load": ["dbt-staging", "promote-events", "load-analysis", "dbt-gold"],
+    "load": [
+        "dbt-staging",
+        "promote-events",
+        "load-analysis",
+        "dbt-gold",
+        "assign-questions",
+        "dbt-questions",
+    ],
     "deploy": ["database"],
 }
 # Steps that publish outside this machine. Only these need DEPLOYMENTS_ALLOW_LAUNCH; the load
@@ -305,6 +332,22 @@ _REASON_INFO: Dict[str, tuple] = {
     "error": ("dbt model failed", "Read the dbt message; fix the model or its upstream data and run the step again."),
     "fail": ("dbt test failed", "Read the dbt message."),
     "skipped": ("dbt model skipped", "An upstream model failed, so this one did not run."),
+    "below_threshold": (
+        "No close policy question",
+        "This decision was below the similarity threshold for every stored question in its theme, so it was left unassigned rather than forced into one. It becomes a candidate on the next full re-cluster.",
+    ),
+    "new_theme": (
+        "No stored questions in theme",
+        "No stored policy question centroids exist for this decision's coarse theme yet, so it was left unassigned until the next full re-cluster.",
+    ),
+    "incompatible_embedding": (
+        "Incompatible embedding model",
+        "The local encoder did not match the model or dimension already stored in bronze_pq_embedding. Install torch and transformers and run the step again.",
+    ),
+    "assign_failed": (
+        "Question assignment failed",
+        "Read the error text and the step log, fix the cause, and run the step again.",
+    ),
 }
 
 
@@ -661,7 +704,7 @@ async def deployment_step_result(
             tier=str(i["tier"]) if i.get("tier") else None,
             outcome=str(i.get("outcome") or ""),
             reason=str(i.get("reason") or "unknown"),
-            detail=str(i["detail"]) if i.get("detail") else None,
+            detail=redact_secrets(str(i["detail"])) if i.get("detail") else None,
         )
         for i in matched[offset : offset + limit]
     ]

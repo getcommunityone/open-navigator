@@ -26,11 +26,13 @@ const arg = (name, dflt) => {
 const base = arg('base', 'http://localhost:5173')
 const engine = arg('browser', 'chromium')
 const HOLD_MS = 6000
-const POSITIONS = '**/api/data-centers/positions**'
-/** The two pages that draw the national map: the path, and the map's <svg>. */
+/** The two pages that draw the national map: the path, the map's <svg>, the request its colors come from (a glob, and the
+ *  same as a pattern for the page's own fetch) and the meeting counts it is drawn from. Since #2042 the story's colors are
+ *  the v4 readings (`/api/topics/{id}/state-map`), and since #2077 the home page's too. */
+const READINGS = { glob: '**/api/topics/*/state-map**', re: '\\/api\\/topics\\/\\d+\\/state-map', counts: '\\/api\\/topics\\/\\d+\\/states' }
 const PAGES = [
-  ['the story\'s Overview', '/stories/data-centers?screen=overview', 'svg[data-map="national"]'],
-  ['the home page', '/', '.home-story-map svg[data-grid-complete], .home-story-map svg'],
+  ['the story\'s Overview', '/stories/data-centers?screen=overview', 'svg[data-map="national"]', READINGS],
+  ['the home page', '/', '.home-story-map svg[data-grid-complete], .home-story-map svg', READINGS],
 ]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -50,14 +52,14 @@ const check = (label, ok, detail) => {
 }
 
 /** Records, on every frame, each box's fill the first time it is seen and how many boxes later changed theirs. */
-const recorder = (mapSvg) => {
+const recorder = ([mapSvg, countsRe]) => {
   window.__map = { firstAt: null, first: [], changed: 0, frames: 0, countsAt: null, failedAt: null }
   // When the speakers' counts reach the page, read in the page itself: a note taken from outside arrives after the page
   // has already drawn with them.
   const realFetch = window.fetch.bind(window)
   window.fetch = async (...args) => {
     const url = String(typeof args[0] === 'string' ? args[0] : (args[0]?.url ?? args[0]))
-    const counts = /\/api\/data-centers\/positions/.test(url)
+    const counts = new RegExp(countsRe).test(url)
     try {
       const res = await realFetch(...args)
       if (counts) window.__map.countsAt ??= performance.now()
@@ -87,20 +89,20 @@ const recorder = (mapSvg) => {
   requestAnimationFrame(tick)
 }
 
-async function open(fail, path, mapSvg) {
+async function open(fail, path, mapSvg, req) {
   const BOXES = mapSvg.split(',').map((sel) => `${sel.trim()} rect[data-box]`).join(', ')
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } })
   const page = await ctx.newPage()
-  await page.addInitScript(recorder, mapSvg)
+  await page.addInitScript(recorder, [mapSvg, req.re])
   let held = 0
   let drawnWhileHeld = false
   // The meeting counts the map is drawn from: the hold starts when they have arrived.
   let meetingCountsIn
   const meetingCounts = new Promise((r) => (meetingCountsIn = r))
   page.on('response', (res) => {
-    if (/\/api\/data-centers\/meeting-mentions/.test(res.url())) meetingCountsIn()
+    if (new RegExp(req.counts).test(res.url())) meetingCountsIn()
   })
-  await page.route(POSITIONS, async (route) => {
+  await page.route(req.glob, async (route) => {
     held++
     await Promise.race([meetingCounts, sleep(60_000)])
     const from = Date.now()
@@ -129,9 +131,9 @@ async function open(fail, path, mapSvg) {
   return { ...m, drawn: Boolean(drawn), held, drawnWhileHeld }
 }
 
-for (const [where, path, mapSvg] of PAGES) {
+for (const [where, path, mapSvg, req] of PAGES) {
   {
-    const m = await open(false, path, mapSvg)
+    const m = await open(false, path, mapSvg, req)
     console.log(`      ${where}, counts held: first box at ${m.firstAt == null ? 'never' : Math.round(m.firstAt) + 'ms'}, counts arrived at ${m.countsAt == null ? 'never' : Math.round(m.countsAt) + 'ms'}; ${m.boxes} boxes in ${m.fills} fills over ${m.frames} frames; ${m.changed} changed fill`)
     check(`${where}: ` + 'the request for the speakers\' counts was made and held', m.held > 0, 'no such request: the check tested nothing')
     check(`${where}: ` + 'the map draws its boxes', m.drawn && m.boxes > 0, `drawn ${m.drawn}, ${m.boxes} boxes: is the app running at ${base}?`)
@@ -140,7 +142,7 @@ for (const [where, path, mapSvg] of PAGES) {
     check(`${where}: ` + 'no box changes its fill after it is first drawn', m.boxes > 0 && m.changed === 0, `${m.changed} changes`)
   }
   {
-    const m = await open(true, path, mapSvg)
+    const m = await open(true, path, mapSvg, req)
     console.log(`      ${where}, counts fail: first box at ${m.firstAt == null ? 'never' : Math.round(m.firstAt) + 'ms'}, the request failed at ${m.failedAt == null ? 'never' : Math.round(m.failedAt) + 'ms'}; ${m.boxes} boxes in ${m.fills} fills; ${m.changed} changed fill`)
     check(`${where}: ` + 'with the counts failing, the map is still drawn', m.drawn && m.boxes > 0, `drawn ${m.drawn}, ${m.boxes} boxes`)
     check(`${where}: ` + 'with the counts failing, no box changes its fill after it is first drawn', m.boxes > 0 && m.changed === 0, `${m.changed} changes`)

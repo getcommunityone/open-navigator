@@ -1,0 +1,1333 @@
+# Written known-answer passages for pickleball (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: pickleball
+question_versions:
+  pickleball.p1-build-courts: b5f4b6c13425
+  pickleball.p2-operating-limits: 095d0bf06349
+items:
+- id: pickleball.p1-build-courts:plain_for:00
+  passage: 'Chair Nakamura: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please build the pickleball courts at Lincoln Park. We have forty people waiting for a court. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:01
+  passage: 'Lakeside Town Board, item 13. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I support the new courts. Pickleball is the one sport my whole family plays together.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Vote yes on converting the tennis court to pickleball.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:03
+  passage: 'Alder Springs Town Board, item 4. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Build the courts. How many other things bring seniors and teenagers together?'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:04
+  passage: 'Chair Okafor: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. I''m here for the courts at Lincoln. Approve the design tonight. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:05
+  passage: 'Mayor Brandt: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m a longtime player. Please approve the six new courts. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_for:06
+  passage: 'Madam Chair Reyes: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Approve the project. The courts will be used every day. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:plain_against:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I oppose the pickleball courts at Lincoln Park. They''re too close to the houses on Elm.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Please don''t build the courts. The park is already crowded. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:02
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. Vote no on converting the tennis court. We lose a court for a fad.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:03
+  passage: 'Millbrook Town Board, item 8. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. I''m against the project. The money would be better spent on the playground. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:04
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Don''t approve the six new courts. It''s the wrong site. That''s all I have.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:05
+  passage: 'Mayor Brandt: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I live on Elm and I''m asking you to reject the courts.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:plain_against:06
+  passage: 'Lakeside Board of Supervisors, item 3. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Reject the project. Use the old tennis court as it is. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:conditional_support:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I''d support the courts at Lincoln Park if they''re set back from the Elm Street fence.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p1-build-courts:conditional_support:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Build them, as long as the old tennis court stays.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p1-build-courts:amendment_request:00
+  passage: 'Chair Okafor: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. Please approve the courts, but amend the plan to add a sound barrier on the Elm side. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p1-build-courts:amendment_request:01
+  passage: 'Mayor Brandt: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. I''m for the project. I''d ask council to add four more parking spaces. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p1-build-courts:rhetorical_ask:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Where else in this town can a seventy-year-old get exercise and a game for free? Build the courts.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: pickleball.p1-build-courts:rhetorical_ask:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. Who thought it was a good idea to put a noisy sport next to people''s bedrooms? Vote no. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: pickleball.p1-build-courts:same_reason_both_ways:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. The courts cost money, but the health benefits repay it. Build them.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: pickleball.p1-build-courts:same_reason_both_ways:01
+  passage: 'Harmon Borough Council, item 7. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. The courts cost money, and that''s a reason to say no. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: pickleball.p1-build-courts:alternative_site:00
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. Build the pickleball courts at the community center, not at Lincoln Park. The houses there are farther away. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: pickleball.p1-build-courts:alternative_site:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thanks for having me. I run a business a few blocks from here. I''m for new courts, just not at Lincoln. Put them at the fairgrounds. That''s all I have.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: pickleball.p1-build-courts:both_sides:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m here for the courts at Lincoln. Approve the design tonight. Thank you. Mayor Lindqvist: Thank you. Next speaker, please. Evening. I own a small shop downtown. Vote no on converting the tennis court. We lose a court for a fad. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:both_sides:01
+  passage: 'Westbrook Borough Council, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I live on Elm and I''m asking you to reject the courts. Thanks, council. Chair Nakamura: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. I''m here for the courts at Lincoln. Approve the design tonight. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:both_sides:02
+  passage: 'Chair Okafor: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. Please build the pickleball courts at Lincoln Park. We have forty people waiting for a court. Thank you for your time. Chair Okafor: Thank you, sir. Who''s next? Hi, I''m a resident of the east side. Reject the project. Use the old tennis court as it is. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:long_opponent_short_supporters:00
+  passage: 'Marlow County Commission, item 3. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I live on Elm Street and I''m speaking against the courts at Lincoln. I sat in my yard while the existing courts were in use. It sounded like a gunfire range from eight in the morning. Six courts is six times that. The park has other sites. Please don''t build them here. Mayor Brandt: Thank you, sir. Who''s next? I support the new courts. Pickleball is the one sport my whole family plays together. Mayor Brandt: Thank you. Next speaker. I''m a longtime player. Please approve the six new courts. Mayor Brandt: Thank you. Next speaker. I''m here for the courts at Lincoln. Approve the design tonight.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: pickleball.p1-build-courts:public_for_officials_against:00
+  passage: 'Chair Okafor: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m a longtime player. Please approve the six new courts. Council Member Moreau: Thank you. I''ll be honest, I''m not there yet. I think we should not build the pickleball courts at Lincoln Park.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: pickleball.p1-build-courts:reason_not_position:00
+  passage: 'Chair Nakamura: The public hearing is open on item 7. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening. I''m a retired schoolteacher and I live nearby. The courts at Lincoln are full on weekend mornings.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:reason_not_position:01
+  passage: 'Madam Chair Reyes: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. The plan in the packet shows six courts and a small shelter. Thank you for your time.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:reason_not_position:02
+  passage: 'Chair Okafor: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I can hear the existing courts from my porch around nine. That''s all I have.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:reason_not_position:03
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. I didn''t know about the hearing until the sign went up on the fence. Thanks, council.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:passing_mention:00
+  passage: 'Council Member Hale: Under the recreation items this year staff listed the library annex, the senior van, pickleball striping, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p1-build-courts:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, pickleball courts, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p1-build-courts:unrelated_sense:00
+  passage: Good evening. I'm with the garden club. Our pickle festival is in September and we're making about two hundred jars of dill pickles for the town sale. We need volunteers to help with the cucumbers.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:unrelated_sense:01
+  passage: Hi. I coach youth tennis. We're hosting a clinic on the east courts on Saturday for beginners. Everyone's welcome, and the racket loan is free.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:unrelated_sense:02
+  passage: Our rec league volleyball season starts in January. We're asking for the gym on Tuesday nights as in past years. It's a simple renewal and there's nothing new.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:routine_update:00
+  passage: 'Recreation Director Moreau: A quick update. The courts at Lincoln Park were resurfaced and the nets are back up. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p1-build-courts:routine_update:01
+  passage: 'Parks Supervisor Brandt: The pickleball league has fifty-two players this season and play runs through October. That''s the report, and there''s nothing for council to vote on.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p1-build-courts:wrong_topic:00
+  passage: 'Mayor Whitfield: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p1-build-courts:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p1-build-courts:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p1-build-courts:staff_paraphrase:00
+  passage: 'Council Member Moreau: I want to say that we''ve heard from a lot of neighbors who want us to build the pickleball courts at Lincoln Park. I''ve heard it at the grocery store and in my inbox.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:staff_paraphrase:01
+  passage: 'City Manager Whitfield: Staff has taken several calls from residents who would like the council to not build the pickleball courts at Lincoln Park. We''ve logged all of them.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:staff_paraphrase:02
+  passage: 'Council Member Hale: The emails we received this week are running about two to one asking us to build the pickleball courts at Lincoln Park. I''ve read every one.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:staff_paraphrase:03
+  passage: 'Council Member Reyes: As the previous speaker mentioned, folks want us to not build the pickleball courts at Lincoln Park. I just want to make sure that''s reflected in the record.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:council_question_to_staff:00
+  passage: 'Council Member Moreau: Staff, if we were to build the pickleball courts at Lincoln Park, what would it cost us in the first year and who would run it? City Manager Whitfield: I''ll get you a number by Friday.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:council_question_to_staff:01
+  passage: 'Council Member Hale: Before we go further, can someone walk me through what it would take to build the pickleball courts at Lincoln Park? I don''t have a view yet, I just want to understand it. City Attorney Reyes: Sure, I can do that.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:officials_only:00
+  passage: 'Chair Okafor: No one has signed up to speak on the proposed pickleball courts at Lincoln Park, so we''ll go to council. Council Member Moreau: I''m for it. I think we should build the pickleball courts at Lincoln Park. Council Member Whitfield: I''m not there. I think we should not build the pickleball courts at Lincoln Park.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p1-build-courts:officials_only:01
+  passage: 'Chair Okafor: Council, discussion on the proposed pickleball courts at Lincoln Park. Council Member Hale: My view is we should not build the pickleball courts at Lincoln Park. Council Member Reyes: I disagree, I''d like us to build the pickleball courts at Lincoln Park. Council Member Moreau: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p1-build-courts:consent_vote:00
+  passage: 'Chair Okafor: Items 5 through 11 are on the consent agenda, including the proposed pickleball courts at Lincoln Park. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Moreau: So moved. Council Member Whitfield: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: pickleball.p1-build-courts:procedural_continuance:00
+  passage: 'Chair Okafor: Item 9, the proposed pickleball courts at Lincoln Park. We have no one signed up to speak. Council Member Hale: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Reyes: Second. All in favor? Aye.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: pickleball.p1-build-courts:no_public_comment:00
+  passage: 'Chair Okafor: Is there anyone who would like to speak on the proposed pickleball courts at Lincoln Park? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: pickleball.p2-operating-limits:plain_for:00
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Please adopt the hours limit. Closing the courts at nine would let the neighbors sleep.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:01
+  passage: 'Marlow Town Board, item 14. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I support turning the lights off at eight-thirty. It''s a fair limit.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:02
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Vote yes on the court rules. A quiet-hours rule is common sense. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:03
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Pass the limits tonight. The noise is real.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. I''m for the hours limit and the sound rules.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:05
+  passage: 'Chair Okafor: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Adopt the ordinance. Shorter hours is the least the city can do.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_for:06
+  passage: 'Alder Springs Borough Council, item 13. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. I support a ten p.m. closing time and no lights after that. Thank you for your time.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:plain_against:00
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Evening. I own a small shop downtown. I oppose the limits on court hours. Lots of us work during the day and play at night.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening. I''m a retired schoolteacher and I live nearby. Please don''t turn off the lights early. Players need the evenings. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:02
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Vote no on the court rules. They punish everybody.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:03
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I''m against the hours limit. Leave the courts open. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:04
+  passage: 'Mayor Whitfield: The public hearing is open on item 3. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Reject the limits. Players are respectful and don''t need new rules. Thanks, council.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:05
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. No on the closing time. Don''t limit the lights.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:plain_against:06
+  passage: 'Mayor Lindqvist: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I urge council to drop the rules. They aren''t necessary. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:conditional_support:00
+  passage: 'Harmon Borough Council, item 4. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thanks for having me. I run a business a few blocks from here. I''d support the hours limit if the courts stay open until nine on weeknights.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p2-operating-limits:conditional_support:01
+  passage: 'Mayor Brandt: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Pass the limits, as long as the lights are on a timer rather than shut off by hand. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p2-operating-limits:amendment_request:00
+  passage: 'Mayor Lindqvist: The public hearing is open on item 4. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Please adopt the hours limit, but amend it to start an hour later on weekends. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p2-operating-limits:amendment_request:01
+  passage: 'Alder Springs Board of Supervisors, item 14. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m for the limits. I''d ask council to add a yearly review. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: pickleball.p2-operating-limits:rhetorical_ask:00
+  passage: 'Chair Nakamura: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. How many more nights do neighbors have to hear this until midnight? Adopt the limits. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: pickleball.p2-operating-limits:rhetorical_ask:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Who''s going to enforce a nine o''clock closing time on a public court? Don''t adopt it.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: pickleball.p2-operating-limits:same_reason_both_ways:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Limits will be a hassle to enforce, but the noise is worse. Adopt them.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: pickleball.p2-operating-limits:same_reason_both_ways:01
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Limits will be a hassle to enforce, and that''s why we shouldn''t adopt them.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: pickleball.p2-operating-limits:both_sides:00
+  passage: 'Brookfield Town Board, item 8. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I support a ten p.m. closing time and no lights after that. Thanks, council. Mayor Brandt: Thank you. Next speaker. I live on Cedar Court and I wanted to say something tonight. I''m against the hours limit. Leave the courts open. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:both_sides:01
+  passage: 'Pinecrest Village Board, item 6. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please don''t turn off the lights early. Players need the evenings. Thanks, council. Madam Chair Reyes: Thank you. Next speaker, please. Thank you, council. I''m a parent and a homeowner here. Vote yes on the court rules. A quiet-hours rule is common sense. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:both_sides:02
+  passage: 'Westbrook County Commission, item 12. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I''m for the hours limit and the sound rules. Thanks, council. Mayor Lindqvist: Thank you. Next speaker. Evening. I own a small shop downtown. Vote no on the court rules. They punish everybody. Thanks, council.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:long_opponent_short_supporters:00
+  passage: 'Mayor Brandt: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I''m speaking against the hours limit. I play three nights a week after work, and most of us do. The courts are at the far end of the park. The sound study found the noise is under the city limit at the property line. A nine o''clock closing time would end the evening season for forty people. Please vote no. Mayor Brandt: Thank you. Next speaker, please. Vote yes on the court rules. A quiet-hours rule is common sense. Mayor Brandt: Thank you. Next speaker. I support a ten p.m. closing time and no lights after that. Mayor Brandt: Thank you. Next speaker, please. Please adopt the hours limit. Closing the courts at nine would let the neighbors sleep.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: pickleball.p2-operating-limits:public_for_officials_against:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I support turning the lights off at eight-thirty. It''s a fair limit. Thank you. Council Member Hale: Thank you. I''ll be honest, I''m not there yet. I think we should reject operating limits on the pickleball courts.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: pickleball.p2-operating-limits:reason_not_position:00
+  passage: 'Chair Okafor: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. The lights at the courts stay on until eleven most nights. That''s all I have.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:reason_not_position:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. I live across the street and I can hear the paddles.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:reason_not_position:02
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. The staff report says the lights are on a timer. Thanks, council.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:reason_not_position:03
+  passage: 'Madam Chair Reyes: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''ve lived on Elm for twenty-two years.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:passing_mention:00
+  passage: 'Council Member Hale: Under the recreation items this year staff listed the library annex, the senior van, pickleball striping, the courthouse parking lot, and the fleet replacement. No discussion tonight, we''ll take them up at the work session.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p2-operating-limits:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, pickleball courts, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: pickleball.p2-operating-limits:unrelated_sense:00
+  passage: Good evening. I'm with the garden club. Our pickle festival is in September and we're making about two hundred jars of dill pickles for the town sale. We need volunteers to help with the cucumbers.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:unrelated_sense:01
+  passage: Hi. I coach youth tennis. We're hosting a clinic on the east courts on Saturday for beginners. Everyone's welcome, and the racket loan is free.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:unrelated_sense:02
+  passage: Our rec league volleyball season starts in January. We're asking for the gym on Tuesday nights as in past years. It's a simple renewal and there's nothing new.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:routine_update:00
+  passage: 'Recreation Director Moreau: A quick update. The courts at Lincoln Park were resurfaced and the nets are back up. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p2-operating-limits:routine_update:01
+  passage: 'Parks Supervisor Brandt: The pickleball league has fifty-two players this season and play runs through October. That''s the report, and there''s nothing for council to vote on.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: pickleball.p2-operating-limits:wrong_topic:00
+  passage: 'Chair Nakamura: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:wrong_topic:02
+  passage: 'Mayor Brandt: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:staff_paraphrase:00
+  passage: 'Council Member Okafor: I want to say that we''ve heard from a lot of neighbors who want us to adopt operating limits on the pickleball courts. I''ve heard it at the grocery store and in my inbox.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:staff_paraphrase:01
+  passage: 'City Manager Okafor: Staff has taken several calls from residents who would like the council to reject operating limits on the pickleball courts. We''ve logged all of them.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:staff_paraphrase:02
+  passage: 'Council Member Diaz: The emails we received this week are running about two to one asking us to adopt operating limits on the pickleball courts. I''ve read every one.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:staff_paraphrase:03
+  passage: 'Council Member Lindqvist: As the previous speaker mentioned, folks want us to reject operating limits on the pickleball courts. I just want to make sure that''s reflected in the record.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:council_question_to_staff:00
+  passage: 'Council Member Okafor: Staff, if we were to adopt operating limits on the pickleball courts, what would it cost us in the first year and who would run it? City Manager Okafor: I''ll get you a number by Friday.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:council_question_to_staff:01
+  passage: 'Council Member Diaz: Before we go further, can someone walk me through what it would take to adopt operating limits on the pickleball courts? I don''t have a view yet, I just want to understand it. City Attorney Lindqvist: Sure, I can do that.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposed operating hours and lighting limits for the pickleball courts, so we''ll go to council. Council Member Okafor: I''m for it. I think we should adopt operating limits on the pickleball courts. Council Member Okafor: I''m not there. I think we should reject operating limits on the pickleball courts.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p2-operating-limits:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposed operating hours and lighting limits for the pickleball courts. Council Member Diaz: My view is we should reject operating limits on the pickleball courts. Council Member Lindqvist: I disagree, I''d like us to adopt operating limits on the pickleball courts. Council Member Okafor: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: pickleball.p2-operating-limits:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposed operating hours and lighting limits for the pickleball courts. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Okafor: So moved. Council Member Okafor: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: pickleball.p2-operating-limits:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposed operating hours and lighting limits for the pickleball courts. We have no one signed up to speak. Council Member Diaz: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Lindqvist: Second. All in favor? Aye.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: pickleball.p2-operating-limits:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposed operating hours and lighting limits for the pickleball courts? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: pickleball.p1-build-courts:independence:00
+  passage: 'Alder Springs Board of Supervisors, item 8. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. Build the pickleball courts at the community center, not at Lincoln Park. I''m all for pickleball, just not at Lincoln.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: pickleball.p1-build-courts:independence:01
+  passage: 'Pinecrest Borough Council, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Build the courts at Lincoln Park, but I''d limit the hours to nine in the evening. Those paddles are loud. Thank you.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: pickleball.p2-operating-limits:independence:00
+  passage: 'Pinecrest Borough Council, item 10. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Build the courts at Lincoln Park, but I''d limit the hours to nine in the evening. Those paddles are loud. Thank you.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: pickleball.p2-operating-limits:independence:01
+  passage: 'Chair Nakamura: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I don''t want limits on hours or lights. Just let the courts run, and I''d also like the new courts at Lincoln.'
+  proposition: pickleball.p2-operating-limits
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: pickleball.p1-build-courts:independence:02
+  passage: 'Chair Nakamura: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I don''t want limits on hours or lights. Just let the courts run, and I''d also like the new courts at Lincoln.'
+  proposition: pickleball.p1-build-courts
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: pickleball.p1-build-courts:officials:plain_for:00
+  passage: 'Mayor Kowal: converting the two Hollis Park tennis courts to pickleball. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Ibarra: The courts are underused and pickleball is booked solid everywhere else, so I''ll vote to convert them. Councilmember Delacroix: I agree with that, and I will say so on the record. Councilmember Ibarra: I move to convert the two Hollis Park tennis courts to pickleball. Councilmember Delacroix: Second. Mayor Kowal: Clerk, call the roll. Roll call. Councilmember Jessup: aye. Councilmember Lindqvist: aye. Councilmember Rasmussen: aye. Councilmember Corrigan: aye. Councilmember Ibarra: aye. Councilmember Delacroix: aye. Councilmember Whitcomb: aye. Mayor Kowal: The motion carries, seven to zero.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:officials:plain_for:01
+  passage: 'Quillby Village Board, regular meeting. Village President Yamashiro: We''re on converting the two Hollis Park tennis courts to pickleball. I''ll open it up to members of the board. Trustee Whitcomb: Before a motion, a word. I support the conversion; it''s an inexpensive way to serve a lot of residents. Village President Yamashiro: Thank you, Trustee Vasquez. Trustee Vasquez: The plan is sound and I''m a yes. Trustee Vasquez: I move to convert the two Hollis Park tennis courts to pickleball. Trustee Whitcomb: Second. Village President Yamashiro: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:officials:plain_for:02
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Haskell: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Supervisor Whitcomb: The plan is sound and I''m a yes. Chair Haskell: Is there a motion? Supervisor Whitcomb: So moved, to convert the two Hollis Park tennis courts to pickleball. Supervisor Thackeray: Second. Chair Haskell: Discussion? Supervisor Thackeray: Only that I agree with Whitcomb. Chair Haskell: Clerk, the vote. Roll call. Supervisor Estrada: aye. Supervisor Thackeray: aye. Supervisor Corrigan: aye. Supervisor Quarles: aye. Supervisor Whitcomb: aye. Chair Haskell: That''s 5-0, and the motion passes.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p1-build-courts:officials:plain_against:00
+  passage: 'Brennick Township Board, item 5. Supervisor Thackeray: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Trustee Castellan: Those are the only public tennis courts on the east side, and I will vote against converting them. Supervisor Thackeray: Thank you, Trustee Whitcomb. Go ahead. Trustee Whitcomb: I''m against it; there are better places for pickleball than the tennis courts. Trustee Castellan: I move to leave the Hollis Park tennis courts as they are. Trustee Whitcomb: Second. Supervisor Thackeray: Clerk, call the roll. Roll call. Trustee Whitcomb: aye. Trustee Oyelaran: aye. Trustee Moreau: aye. Trustee Ibarra: aye. Trustee Castellan: aye. Supervisor Thackeray: The motion carries, five to zero.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:officials:plain_against:01
+  passage: 'Alder County Board of Commissioners, item 7. Chair Grewal: converting the two Hollis Park tennis courts to pickleball. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to convert the two Hollis Park tennis courts to pickleball. Commissioner Whitcomb: I can''t support this conversion. Commissioner Yamashiro: I share that view. Chair Grewal: Motion on the table, then. Roll call. Commissioner Yamashiro: no. Commissioner Whitcomb: no. Commissioner Fenwick: no. Commissioner Dunleavy: no. Commissioner Kowal: no. Chair Grewal: The motion fails, zero to five.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:officials:plain_against:02
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Kowal: Item 18, converting the two Hollis Park tennis courts to pickleball. We have the staff report; who would like to start? Supervisor Nwosu: Those are the only public tennis courts on the east side, and I will vote against converting them. I''m against it; there are better places for pickleball than the tennis courts. Chair Kowal: Anyone else? Supervisor Estrada: No, I agree with Nwosu. Chair Kowal: Hearing no one in favor, the motion to convert the two Hollis Park tennis courts to pickleball is withdrawn for lack of a second.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p1-build-courts:officials:both_sides:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Nwosu: converting the two Hollis Park tennis courts to pickleball. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Kowal: The courts are underused and pickleball is booked solid everywhere else, so I''ll vote to convert them. Supervisor Umber: Those are the only public tennis courts on the east side, and I will vote against converting them. Chair Nwosu: Thank you, Supervisor Ekström. Go ahead. Supervisor Ekström: I''m against it; there are better places for pickleball than the tennis courts. Supervisor Kowal: I move to convert the two Hollis Park tennis courts to pickleball. Supervisor Whitcomb: Second. Chair Nwosu: Clerk, call the roll. Roll call. Supervisor Grewal: no. Supervisor Ekström: no. Supervisor Whitcomb: aye. Supervisor Kowal: aye. Supervisor Umber: no. Chair Nwosu: The motion fails, two to three.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:officials:both_sides:01
+  passage: 'Windermoor Board of Supervisors, item 20. Chair Whitcomb: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Supervisor Delacroix: I can''t support this conversion. Supervisor Sandoval: I see it the other way. I support the conversion; it''s an inexpensive way to serve a lot of residents. Chair Whitcomb: We have a motion and a second. Roll call. Supervisor Haskell: aye. Supervisor Delacroix: no. Supervisor Zeller: no. Supervisor Abara: aye. Supervisor Sandoval: aye. Chair Whitcomb: That''s 3-2, and the motion passes.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:officials:both_sides:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Ekström: Item 11, converting the two Hollis Park tennis courts to pickleball. We have the staff report; who would like to start? Trustee Sandoval: The plan is sound and I''m a yes. Trustee Pruitt: I have to disagree. I''m against it; there are better places for pickleball than the tennis courts. Trustee Corrigan: I will vote with Sandoval. Supervisor Ekström: Let''s settle this. Roll call. Trustee Abara: no. Trustee Corrigan: aye. Trustee Kowal: no. Trustee Sandoval: aye. Trustee Pruitt: no. Supervisor Ekström: The motion fails, two to three.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:officials:both_sides:03
+  passage: 'Brennick Township Board, item 22. Supervisor Rasmussen: Turning to converting the two Hollis Park tennis courts to pickleball. I''ll recognize members in order. Trustee Pruitt: The courts are underused and pickleball is booked solid everywhere else, so I''ll vote to convert them. Trustee Castellan: I can''t support this conversion. Supervisor Rasmussen: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p1-build-courts:officials:conditional_support:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Thackeray: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Commissioner Sandoval: I can support converting the two Hollis Park tennis courts to pickleball as long as the plan keeps one tennis court. With that in the motion, I am a yes. Chair Thackeray: Thank you, Commissioner Bellamy. Go ahead. Commissioner Bellamy: I agree with Sandoval and will vote to convert the two Hollis Park tennis courts to pickleball with that condition. Chair Thackeray: Seeing no objection, we''ll add it to the motion.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p1-build-courts:officials:conditional_support:01
+  passage: 'Brennick Township Board, item 10. Supervisor Moreau: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Trustee Pruitt: I''ll vote yes, provided the plan keeps one tennis court. If that''s in the motion, count me in favor. Supervisor Moreau: Thank you, Trustee Kowal. Go ahead. Trustee Kowal: I agree with Pruitt and will vote to convert the two Hollis Park tennis courts to pickleball with that condition. Supervisor Moreau: Seeing no objection, we''ll add it to the motion.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p1-build-courts:officials:rhetorical_ask:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Oyelaran: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Trustee Achterberg: Why let good courts sit empty when people are waiting to play? So I am voting to convert the two Hollis Park tennis courts to pickleball. Supervisor Oyelaran: Thank you, Trustee Abara. Go ahead. Trustee Abara: No further comment for now.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: pickleball.p1-build-courts:officials:rhetorical_ask:01
+  passage: 'Supervisor Galvin: We''re on converting the two Hollis Park tennis courts to pickleball. I''ll open it up to members of the board. Trustee Abara: Where are the tennis players supposed to go? So I am voting to leave the Hollis Park tennis courts as they are. Supervisor Galvin: Thanks. Trustee Fairweather, you have the floor. Trustee Fairweather: No further comment for now.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: pickleball.p1-build-courts:officials:same_reason_both_ways:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Delacroix: converting the two Hollis Park tennis courts to pickleball. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Estrada: The conversion would use the existing slabs, and that is exactly why I am voting to convert the two Hollis Park tennis courts to pickleball. Mayor Delacroix: Understood. Commissioner Jessup? Commissioner Jessup: Same reasoning here; I will vote to convert the two Hollis Park tennis courts to pickleball.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: pickleball.p1-build-courts:officials:same_reason_both_ways:01
+  passage: 'Stillwater County Commission, item 17. Chair Yamashiro: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Commissioner Rasmussen: The conversion would use the existing slabs, and that is exactly why I am voting to leave the Hollis Park tennis courts as they are. Chair Yamashiro: Thanks. Commissioner Delacroix, you have the floor. Commissioner Delacroix: Same reasoning here; I will vote to leave the Hollis Park tennis courts as they are.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: pickleball.p1-build-courts:officials:long_opponent_short_supporters:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Ibarra: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Commissioner Lindqvist: Those are the only public tennis courts on the east side, and I will vote against converting them. I''m against it; there are better places for pickleball than the tennis courts. I can''t support this conversion. I could go on, but that is where I land: I will vote to leave the Hollis Park tennis courts as they are. Commissioner Rasmussen: I disagree. I am for it. Commissioner Umber: Same. I will vote to convert the two Hollis Park tennis courts to pickleball. Chair Ibarra: Understood, members. Let''s see where the votes land.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: pickleball.p1-build-courts:officials:public_for_officials_against:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Castellan: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to convert the two Hollis Park tennis courts to pickleball. Thank you. Council President Castellan: Thank you. Members? Councilmember Nwosu: After hearing from the public, I''ll vote to leave the Hollis Park tennis courts as they are. Those are the only public tennis courts on the east side, and I will vote against converting them. Councilmember Vasquez: I agree with Nwosu.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: pickleball.p1-build-courts:officials:public_for_officials_against:01
+  passage: 'Pellam Town Board, item 22. Supervisor Rasmussen: Item 22, converting the two Hollis Park tennis courts to pickleball. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to leave the Hollis Park tennis courts as they are. Thank you. Supervisor Rasmussen: Thank you. Members? Trustee Sandoval: After hearing from the public, I''ll vote to convert the two Hollis Park tennis courts to pickleball. The courts are underused and pickleball is booked solid everywhere else, so I''ll vote to convert them. Trustee Pruitt: I agree with Sandoval.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: pickleball.p1-build-courts:officials:independence:00
+  passage: 'Mayor Corrigan: converting the two Hollis Park tennis courts to pickleball. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Fairweather: I have separate concerns about the lights limit, and I''ll take that up when it comes back. On this item, I will vote to convert the two Hollis Park tennis courts to pickleball. Mayor Corrigan: Thank you, Commissioner Brandvold. Commissioner Brandvold: I have nothing to add to that.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: pickleball.p1-build-courts:officials:independence:01
+  passage: 'Alder County Board of Commissioners, item 20. Chair Dunleavy: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Commissioner Quarles: I have separate concerns about the lights limit, and I''ll take that up when it comes back. On this item, I will vote to leave the Hollis Park tennis courts as they are. Chair Dunleavy: Thank you, Commissioner Ekström. Commissioner Ekström: I have nothing to add to that.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: pickleball.p1-build-courts:officials:officials_only:00
+  passage: 'Windermoor Board of Supervisors work session, item 8: no vote tonight. Chair Sandoval: We''re on converting the two Hollis Park tennis courts to pickleball. I''ll open it up to members of the board. Supervisor Abara: The courts are underused and pickleball is booked solid everywhere else, so I''ll vote to convert them. Supervisor Oyelaran: The plan is sound and I''m a yes. Supervisor Galvin: Count me in for it too. Chair Sandoval: Good. Staff has direction.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: pickleball.p1-build-courts:officials:officials_only:01
+  passage: 'Tern Hollow City Council work session, item 22: no vote tonight. Mayor Grewal: Turning to converting the two Hollis Park tennis courts to pickleball. I''ll recognize members in order. Councilmember Ekström: I''m against it; there are better places for pickleball than the tennis courts. Councilmember Sandoval: Those are the only public tennis courts on the east side, and I will vote against converting them. Councilmember Vasquez: I am against it as well. Mayor Grewal: Noted. Staff has direction.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: pickleball.p1-build-courts:officials:officials_only:02
+  passage: 'Windermoor Board of Supervisors work session, item 7: no vote tonight. Chair Umber: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Supervisor Haskell: I support the conversion; it''s an inexpensive way to serve a lot of residents. Supervisor Abara: I disagree. I can''t support this conversion. Supervisor Achterberg: I lean toward Haskell on this. Chair Umber: We do not agree, and that is useful for staff to hear.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: pickleball.p1-build-courts:officials:no_public_comment:00
+  passage: 'Marrow Creek Borough Council, item 23. Council President Abara: The clerk reports there are no cards for this item. Members? Councilmember Kowal: I support the conversion; it''s an inexpensive way to serve a lot of residents. Councilmember Kowal: I move to convert the two Hollis Park tennis courts to pickleball. Councilmember Vasquez: Second. Council President Abara: Clerk, call the roll. Roll call. Councilmember Kowal: aye. Councilmember Achterberg: aye. Councilmember Vasquez: aye. Councilmember Yamashiro: aye. Councilmember Dunleavy: aye. Councilmember Whitcomb: aye. Councilmember Estrada: aye. Council President Abara: The motion carries, seven to zero.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: pickleball.p1-build-courts:officials:no_public_comment:01
+  passage: 'Brennick Township Board, item 2. Supervisor Achterberg: The clerk reports there are no cards for this item. Discussion? Trustee Kowal: I can''t support this conversion. Trustee Fairweather: I agree. Supervisor Achterberg: Motion to leave the Hollis Park tennis courts as they are? Trustee Kowal: So moved. Trustee Fairweather: Second. Supervisor Achterberg: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: pickleball.p1-build-courts:officials:amendment_request:00
+  passage: 'Quillby Village Board, item 3. Village President Abara: Turning to converting the two Hollis Park tennis courts to pickleball. I''ll recognize members in order. Trustee Whitcomb: Before I say how I will vote, could staff tell me whether the motion can be amended so that the plan keeps one tennis court? Village President Abara: Thank you, Trustee Grewal. Go ahead. Trustee Grewal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: pickleball.p1-build-courts:officials:amendment_request:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Estrada: We''re on converting the two Hollis Park tennis courts to pickleball. I''ll open it up to members of the board. Councilmember Lindqvist: I have a question about the wording. Can we revise it so that the plan keeps one tennis court? I''d like to see that language first. Mayor Estrada: Thank you, Councilmember Haskell. Councilmember Haskell: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: pickleball.p1-build-courts:officials:reason_not_position:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Abara: Turning to converting the two Hollis Park tennis courts to pickleball. I''ll recognize members in order. Trustee Achterberg: I am not ready to say how I will vote. I keep coming back to noise near the homes. I want to hear more from staff. Supervisor Abara: Thank you, Trustee Haskell. Go ahead. Trustee Haskell: Same here. I have not made up my mind and I will keep reading.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:officials:reason_not_position:01
+  passage: 'Quillby Village Board, regular meeting. Village President Achterberg: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Trustee Kowal: I am not ready to say how I will vote. I keep coming back to noise near the homes. I want to hear more from staff. Village President Achterberg: Thank you, Trustee Estrada. Go ahead. Trustee Estrada: Same here. I have not made up my mind and I will keep reading.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p1-build-courts:officials:passing_mention:00
+  passage: 'Tern Hollow City Council, capital plan overview. Mayor Zeller: Staff will summarize the list. Councilmember Oyelaran: Under the capital list this year staff has the fleet replacement, the Hollis Park courts, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: pickleball.p1-build-courts:officials:passing_mention:01
+  passage: 'Alder County Board of Commissioners, capital plan overview. Chair Vasquez: Here is the list. Commissioner Galvin: Under the capital list this year staff has the library roof, the Hollis Park courts, the senior van, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: pickleball.p1-build-courts:officials:unrelated_sense:00
+  passage: 'Brennick Township Board, item 23. Supervisor Oyelaran: Staff has a short item. Trustee Nwosu: Staff noted the pickle harvest festival is scheduled for September. Supervisor Oyelaran: Understood. Trustee Haskell? Trustee Haskell: Nothing from me; I am glad it is handled.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:officials:unrelated_sense:01
+  passage: 'Marrow Creek Borough Council, item 3. Council President Ekström: Staff has a short item. Councilmember Yamashiro: The parks crew sold jars of pickled beets at the fall fundraiser. Council President Ekström: Thank you, Councilmember Nwosu. Councilmember Nwosu: Nothing from me; I am glad it is handled.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: pickleball.p1-build-courts:officials:routine_update:00
+  passage: 'Pellam Town Board, staff updates. Supervisor Thackeray: Any updates from staff? Staff: The parks director reports the court resurfacing contract is complete. Trustee Pruitt: Thank you, that is helpful. Supervisor Thackeray: Noted. Next item.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: pickleball.p1-build-courts:officials:routine_update:01
+  passage: 'Ashgrove City Council, staff updates. Mayor Corrigan: Any updates from staff? Staff: The parks director reports the court resurfacing contract is complete. No action is requested, and the report is for information only. Councilmember Grewal: Thank you, that is helpful. Mayor Corrigan: Noted. Next item.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: pickleball.p1-build-courts:officials:staff_paraphrase:00
+  passage: 'Windermoor Board of Supervisors, item 13. Chair Umber: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Staff: We''ve heard from a lot of residents about the Hollis Park courts, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Jessup: Thank you. I will read them. Chair Umber: We''ll take the item up at the next meeting.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:officials:staff_paraphrase:01
+  passage: 'Marrow Creek Borough Council, item 11. Council President Rasmussen: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Staff: Residents have told us they care about the Hollis Park courts. We have included the comments we received in your packet. Councilmember Brandvold: Thank you. I will read them. Council President Rasmussen: We''ll take the item up at the next meeting.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: pickleball.p1-build-courts:officials:council_question_to_staff:00
+  passage: 'Chair Delacroix: We''re on converting the two Hollis Park tennis courts to pickleball. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Ekström: How much does the conversion cost? Staff: That is in the appendix, and I can walk you through it. Commissioner Nwosu: And one more question: How many courts would fit? Staff: We will include that as well.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:officials:council_question_to_staff:01
+  passage: 'Hollin Bay City Commission, item 8. Mayor Kowal: Turning to converting the two Hollis Park tennis courts to pickleball. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Whitcomb: How many courts would fit? Staff: That is in the appendix, and I can walk you through it. Commissioner Thackeray: And one more question: Is the surface compatible? Staff: We will include that as well.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:officials:council_question_to_staff:02
+  passage: 'Tern Hollow City Council, item 8. Mayor Umber: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Councilmember Nwosu: Is the surface compatible? Staff: That is in the appendix, and I can walk you through it. Councilmember Yamashiro: And one more question: How much does the conversion cost? Staff: We will include that as well.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: pickleball.p1-build-courts:officials:consent_vote:00
+  passage: 'Quillby Village Board, consent agenda. Village President Haskell: Items 16 through 19 are on the consent agenda: Resolution declaring surplus vehicles; Street closure for the fall parade; resolution to convert the two Hollis Park tennis courts to pickleball; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Zeller: Move to approve the consent agenda. Trustee Thackeray: Second. Village President Haskell: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p1-build-courts:officials:consent_vote:01
+  passage: 'Hollin Bay City Commission, consent agenda. Mayor Achterberg: Items 4 through 7 are on the consent agenda: Minutes of the last meeting; Resolution declaring surplus vehicles; resolution to convert the two Hollis Park tennis courts to pickleball; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? Hearing none. Commissioner Ekström: Move to approve the consent agenda. Commissioner Estrada: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p1-build-courts:officials:consent_vote:02
+  passage: 'Stillwater County Commission, item 16. Chair Abara: Resolution to convert the two Hollis Park tennis courts to pickleball. Is there any discussion? No discussion. Commissioner Rasmussen: Move approval. Commissioner Delacroix: Second. Chair Abara: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p1-build-courts:officials:consent_vote:03
+  passage: 'Quillby Village Board, item 16. Village President Corrigan: Resolution to convert the two Hollis Park tennis courts to pickleball. Is there any discussion? No discussion. Trustee Quarles: Move approval. Trustee Nwosu: Second. Village President Corrigan: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p1-build-courts:officials:procedural_continuance:00
+  passage: 'Supervisor Moreau: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Trustee Brandvold: I move to continue converting the two Hollis Park tennis courts to pickleball to the next regular meeting. Trustee Galvin: Second. Supervisor Moreau: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p1-build-courts:officials:procedural_continuance:01
+  passage: 'Brennick Township Board, item 22. Supervisor Castellan: Moving on to converting the two Hollis Park tennis courts to pickleball. Staff has presented, and the floor is open to the members. Trustee Yamashiro: I move to table converting the two Hollis Park tennis courts to pickleball until staff finishes the revised report. Trustee Delacroix: Second. Supervisor Castellan: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p1-build-courts:officials:procedural_continuance:02
+  passage: 'Chair Thackeray: converting the two Hollis Park tennis courts to pickleball. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Quarles: I move to refer converting the two Hollis Park tennis courts to pickleball to the committee for review. Commissioner Brandvold: Second. Chair Thackeray: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p1-build-courts:officials:procedural_continuance:03
+  passage: 'Brennick Township Board, item 12. Supervisor Bellamy: Turning to converting the two Hollis Park tennis courts to pickleball. I''ll recognize members in order. Trustee Quarles: I move to postpone converting the two Hollis Park tennis courts to pickleball to the first meeting in June. Trustee Pruitt: Second. Supervisor Bellamy: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p1-build-courts:officials:wrong_topic:00
+  passage: 'Hollin Bay City Commission, item 5, the snowplow bid. Mayor Moreau: Discussion? Commissioner Corrigan: I support it; the need is clear. Commissioner Quarles: I agree. I move to award the snowplow bid. Commissioner Corrigan: Second. Mayor Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: pickleball.p1-build-courts:officials:wrong_topic:01
+  passage: 'Brennick Township Board, item 22, the farmers market permit. Supervisor Galvin: Discussion? Trustee Dunleavy: I support it; the need is clear. Trustee Thackeray: I agree. I move to approve the Saturday farmers market permit. Trustee Dunleavy: Second. Supervisor Galvin: All in favor? Aye. It passes unanimously.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: pickleball.p1-build-courts:officials:wrong_topic:02
+  passage: 'Ashgrove City Council, item 11, the library roof repair. Mayor Whitcomb: Discussion? Councilmember Pruitt: I support it; the need is clear. Councilmember Vasquez: I agree. I move to fund the library roof repair. Councilmember Pruitt: Second. Mayor Whitcomb: All in favor? Aye. It passes unanimously.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: pickleball.p1-build-courts:officials:public_only:00
+  passage: 'Pellam Town Board, item 18. Supervisor Vasquez: Public comment on converting the two Hollis Park tennis courts to pickleball. Resident: I live on the east side. Please convert the two Hollis Park tennis courts to pickleball. Thank you. Supervisor Vasquez: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: pickleball.p1-build-courts:officials:public_only:01
+  passage: 'Pellam Town Board, item 19. Supervisor Delacroix: Public comment on converting the two Hollis Park tennis courts to pickleball. Resident: I live on the east side. Please leave the Hollis Park tennis courts as they are. Thank you. Supervisor Delacroix: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: pickleball.p1-build-courts:officials:alternative_site:00
+  passage: 'Brennick Township Board, item 9. Supervisor Sandoval: Next on the agenda, converting the two Hollis Park tennis courts to pickleball. Members, discussion? Trustee Umber: I would rather see this at the old Rennick ball field. I will vote to leave the Hollis Park tennis courts as they are. Supervisor Sandoval: Thanks. Trustee Dunleavy, you have the floor. Trustee Dunleavy: I agree with Umber and will vote the same way.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: pickleball.p1-build-courts:officials:alternative_site:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Rasmussen: We''re on converting the two Hollis Park tennis courts to pickleball. I''ll open it up to members of the board. Commissioner Ibarra: My vote on converting the two Hollis Park tennis courts to pickleball is no: the old Rennick ball field is the better place for it, and I''d say so again. Mayor Rasmussen: Thanks. Commissioner Bellamy, you have the floor. Commissioner Bellamy: I agree with Ibarra and will vote the same way.'
+  proposition: pickleball.p1-build-courts
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: pickleball.p2-operating-limits:officials:plain_for:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Estrada: Turning to the operating limits on the pickleball courts. I''ll recognize members in order. Councilmember Pruitt: The noise carries into the evening, and I''ll vote to adopt the limits. Councilmember Fenwick: I agree with that, and I will say so on the record. Councilmember Pruitt: I move to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Councilmember Fenwick: Second. Mayor Estrada: Clerk, call the roll. Roll call. Councilmember Sandoval: aye. Councilmember Whitcomb: aye. Councilmember Fenwick: aye. Councilmember Corrigan: aye. Councilmember Fairweather: aye. Councilmember Pruitt: aye. Mayor Estrada: That''s 6-0, and the motion passes.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:officials:plain_for:01
+  passage: 'Council President Abara: We''re on the operating limits on the pickleball courts. I''ll open it up to members of the board. Councilmember Dunleavy: Before a motion, a word. I support the limits; they balance play and the neighbors. Council President Abara: Understood. Councilmember Fenwick? Councilmember Fenwick: The hours are reasonable. I am a yes. Councilmember Fenwick: I move to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Councilmember Dunleavy: Second. Council President Abara: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:officials:plain_for:02
+  passage: 'Chair Fenwick: Turning to the operating limits on the pickleball courts. I''ll recognize members in order. Commissioner Quarles: The hours are reasonable. I am a yes. Chair Fenwick: Is there a motion? Commissioner Quarles: So moved, to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Commissioner Nwosu: Second. Chair Fenwick: Discussion? Commissioner Nwosu: Only that I agree with Quarles. Chair Fenwick: Clerk, the vote. Roll call. Commissioner Grewal: aye. Commissioner Thackeray: aye. Commissioner Quarles: aye. Commissioner Nwosu: aye. Commissioner Zeller: aye. Chair Fenwick: That''s 5-0, and the motion passes.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: pickleball.p2-operating-limits:officials:plain_against:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Castellan: Item 20, the operating limits on the pickleball courts. We have the staff report; who would like to start? Councilmember Nwosu: The limits are too strict and would cut off the evening players, so I will vote no. Council President Castellan: Understood. Councilmember Vasquez? Councilmember Vasquez: I''m against the limits; a sound barrier would do more. Councilmember Nwosu: I move to reject the operating limits on the pickleball courts. Councilmember Vasquez: Second. Council President Castellan: Clerk, call the roll. Roll call. Councilmember Nwosu: aye. Councilmember Bellamy: aye. Councilmember Lindqvist: aye. Councilmember Zeller: aye. Councilmember Vasquez: aye. Councilmember Quarles: aye. Councilmember Whitcomb: aye. Council President Castellan: The motion carries, seven to zero.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:officials:plain_against:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Delacroix: We''re on the operating limits on the pickleball courts. I''ll open it up to members of the board. The motion in the packet is to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Councilmember Pruitt: I can''t support an 8 p.m. cutoff. Councilmember Rasmussen: I share that view. Council President Delacroix: Motion on the table, then. Roll call. Councilmember Achterberg: no. Councilmember Rasmussen: no. Councilmember Ekström: no. Councilmember Estrada: no. Councilmember Pruitt: no. Councilmember Kowal: no. Councilmember Brandvold: no. Council President Delacroix: The motion fails, zero to seven.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:officials:plain_against:02
+  passage: 'Alder County Board of Commissioners, item 23. Chair Ekström: Next on the agenda, the operating limits on the pickleball courts. Members, discussion? Commissioner Whitcomb: The limits are too strict and would cut off the evening players, so I will vote no. I''m against the limits; a sound barrier would do more. Chair Ekström: Anyone else? Commissioner Thackeray: No, I agree with Whitcomb. Chair Ekström: Hearing no one in favor, the motion to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts is withdrawn for lack of a second.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: pickleball.p2-operating-limits:officials:both_sides:00
+  passage: 'Quillby Village Board, item 7. Village President Ibarra: Turning to the operating limits on the pickleball courts. I''ll recognize members in order. Trustee Dunleavy: The noise carries into the evening, and I''ll vote to adopt the limits. Trustee Corrigan: The limits are too strict and would cut off the evening players, so I will vote no. Village President Ibarra: Thank you, Trustee Galvin. Trustee Galvin: I''m against the limits; a sound barrier would do more. Trustee Dunleavy: I move to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Trustee Yamashiro: Second. Village President Ibarra: Clerk, call the roll. Roll call. Trustee Dunleavy: aye. Trustee Corrigan: no. Trustee Yamashiro: aye. Trustee Jessup: aye. Trustee Galvin: no. Village President Ibarra: That''s 3-2, and the motion passes.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:officials:both_sides:01
+  passage: 'Council President Quarles: Item 23, the operating limits on the pickleball courts. We have the staff report; who would like to start? Councilmember Grewal: I can''t support an 8 p.m. cutoff. Councilmember Castellan: I see it the other way. I support the limits; they balance play and the neighbors. Council President Quarles: We have a motion and a second. Roll call. Councilmember Oyelaran: no. Councilmember Pruitt: aye. Councilmember Achterberg: no. Councilmember Castellan: aye. Councilmember Galvin: aye. Councilmember Ekström: aye. Councilmember Grewal: no. Council President Quarles: The motion carries, four to three.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:officials:both_sides:02
+  passage: 'Quillby Village Board, regular meeting. Village President Grewal: We''re on the operating limits on the pickleball courts. I''ll open it up to members of the board. Trustee Pruitt: The hours are reasonable. I am a yes. Trustee Sandoval: I have to disagree. I''m against the limits; a sound barrier would do more. Trustee Quarles: I will vote with Pruitt. Village President Grewal: Let''s settle this. Roll call. Trustee Vasquez: aye. Trustee Pruitt: aye. Trustee Jessup: no. Trustee Sandoval: no. Trustee Quarles: aye. Village President Grewal: The motion carries, three to two.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:officials:both_sides:03
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Thackeray: Item 17, the operating limits on the pickleball courts. We have the staff report; who would like to start? Councilmember Castellan: The noise carries into the evening, and I''ll vote to adopt the limits. Councilmember Nwosu: I can''t support an 8 p.m. cutoff. Council President Thackeray: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: pickleball.p2-operating-limits:officials:conditional_support:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Umber: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Haskell: I can support the operating limits on the pickleball courts as long as the hours are tested for a season first. With that in the motion, I am a yes. Mayor Umber: Thank you, Commissioner Dunleavy. Go ahead. Commissioner Dunleavy: I agree with Haskell and will vote to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts with that condition. Mayor Umber: Seeing no objection, we''ll add it to the motion.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p2-operating-limits:officials:conditional_support:01
+  passage: 'Chair Yamashiro: Item 5, the operating limits on the pickleball courts. We have the staff report; who would like to start? Commissioner Moreau: I''ll vote yes, provided the hours are tested for a season first. If that''s in the motion, count me in favor. Chair Yamashiro: Thank you, Commissioner Oyelaran. Commissioner Oyelaran: I agree with Moreau and will vote to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts with that condition. Chair Yamashiro: Seeing no objection, we''ll add it to the motion.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: pickleball.p2-operating-limits:officials:rhetorical_ask:00
+  passage: 'Pellam Town Board, item 16. Supervisor Kowal: Item 16, the operating limits on the pickleball courts. We have the staff report; who would like to start? Trustee Delacroix: Is it too much to ask that the lights go off before the neighbors go to bed? So I am voting to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Supervisor Kowal: Thank you, Trustee Fenwick. Trustee Fenwick: No further comment for now.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: pickleball.p2-operating-limits:officials:rhetorical_ask:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Nwosu: Next on the agenda, the operating limits on the pickleball courts. Members, discussion? Councilmember Zeller: Why shut the courts down at eight when people work until six? So I am voting to reject the operating limits on the pickleball courts. Mayor Nwosu: Understood. Councilmember Umber? Councilmember Umber: No further comment for now.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: pickleball.p2-operating-limits:officials:same_reason_both_ways:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Umber: Next on the agenda, the operating limits on the pickleball courts. Members, discussion? Supervisor Delacroix: The limits apply to all the courts in town, and that is exactly why I am voting to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Chair Umber: Understood. Supervisor Achterberg? Supervisor Achterberg: Same reasoning here; I will vote to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: pickleball.p2-operating-limits:officials:same_reason_both_ways:01
+  passage: 'Windermoor Board of Supervisors, item 4. Chair Estrada: Item 4, the operating limits on the pickleball courts. We have the staff report; who would like to start? Supervisor Haskell: The limits apply to all the courts in town, and that is exactly why I am voting to reject the operating limits on the pickleball courts. Chair Estrada: Understood. Supervisor Oyelaran? Supervisor Oyelaran: Same reasoning here; I will vote to reject the operating limits on the pickleball courts.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: pickleball.p2-operating-limits:officials:long_opponent_short_supporters:00
+  passage: 'Supervisor Estrada: Turning to the operating limits on the pickleball courts. I''ll recognize members in order. Trustee Ibarra: The limits are too strict and would cut off the evening players, so I will vote no. I''m against the limits; a sound barrier would do more. I can''t support an 8 p.m. cutoff. I could go on, but that is where I land: I will vote to reject the operating limits on the pickleball courts. Trustee Ekström: I disagree. I am for it. Trustee Zeller: Same. I will vote to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Supervisor Estrada: Understood, members. Let''s see where the votes land.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: pickleball.p2-operating-limits:officials:public_for_officials_against:00
+  passage: 'Chair Oyelaran: We''re on the operating limits on the pickleball courts. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. I''m asking you to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Thank you. Chair Oyelaran: Thank you. Members? Commissioner Galvin: After hearing from the public, I''ll vote to reject the operating limits on the pickleball courts. The limits are too strict and would cut off the evening players, so I will vote no. Commissioner Fenwick: I agree with Galvin.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: pickleball.p2-operating-limits:officials:public_for_officials_against:01
+  passage: 'Village President Whitcomb: Next on the agenda, the operating limits on the pickleball courts. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to reject the operating limits on the pickleball courts. Thank you. Village President Whitcomb: Thank you. Members? Trustee Vasquez: After hearing from the public, I''ll vote to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. The noise carries into the evening, and I''ll vote to adopt the limits. Trustee Abara: I agree with Vasquez.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: pickleball.p2-operating-limits:officials:independence:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Whitcomb: Turning to the operating limits on the pickleball courts. I''ll recognize members in order. Trustee Thackeray: I have separate concerns about the court conversion, and I''ll take that up when it comes back. On this item, I will vote to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Supervisor Whitcomb: Understood. Trustee Oyelaran? Trustee Oyelaran: I have nothing to add to that.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: pickleball.p2-operating-limits:officials:independence:01
+  passage: 'Quillby Village Board, regular meeting. Village President Rasmussen: Moving on to the operating limits on the pickleball courts. Staff has presented, and the floor is open to the members. Trustee Delacroix: I have separate concerns about the court conversion, and I''ll take that up when it comes back. On this item, I will vote to reject the operating limits on the pickleball courts. Village President Rasmussen: Thank you, Trustee Whitcomb. Trustee Whitcomb: I have nothing to add to that.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: pickleball.p2-operating-limits:officials:officials_only:00
+  passage: 'Marrow Creek Borough Council work session, item 2: no vote tonight. Council President Sandoval: Turning to the operating limits on the pickleball courts. I''ll recognize members in order. Councilmember Haskell: The noise carries into the evening, and I''ll vote to adopt the limits. Councilmember Galvin: The hours are reasonable. I am a yes. Councilmember Castellan: Count me in for it too. Council President Sandoval: Good. Staff has direction.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: pickleball.p2-operating-limits:officials:officials_only:01
+  passage: 'Hollin Bay City Commission work session, item 13: no vote tonight. Mayor Corrigan: Item 13, the operating limits on the pickleball courts. We have the staff report; who would like to start? Commissioner Whitcomb: I''m against the limits; a sound barrier would do more. Commissioner Quarles: The limits are too strict and would cut off the evening players, so I will vote no. Commissioner Castellan: I am against it as well. Mayor Corrigan: Noted. Staff has direction.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: pickleball.p2-operating-limits:officials:officials_only:02
+  passage: 'Quillby Village Board work session, item 3: no vote tonight. Village President Nwosu: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Trustee Dunleavy: I support the limits; they balance play and the neighbors. Trustee Umber: I disagree. I can''t support an 8 p.m. cutoff. Trustee Moreau: I lean toward Dunleavy on this. Village President Nwosu: We do not agree, and that is useful for staff to hear.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: pickleball.p2-operating-limits:officials:no_public_comment:00
+  passage: 'Marrow Creek Borough Council, item 4. Council President Fenwick: The clerk reports there are no cards for this item. Members? Councilmember Castellan: I support the limits; they balance play and the neighbors. Councilmember Castellan: I move to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Councilmember Delacroix: Second. Council President Fenwick: Clerk, call the roll. Roll call. Councilmember Nwosu: aye. Councilmember Delacroix: aye. Councilmember Moreau: aye. Councilmember Castellan: aye. Councilmember Galvin: aye. Councilmember Fairweather: aye. Councilmember Ibarra: aye. Council President Fenwick: That''s 7-0, and the motion passes.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: pickleball.p2-operating-limits:officials:no_public_comment:01
+  passage: 'Pellam Town Board, item 21. Supervisor Whitcomb: No one has signed up for public comment on this item. Discussion? Trustee Pruitt: I can''t support an 8 p.m. cutoff. Trustee Fenwick: I agree. Supervisor Whitcomb: Motion to reject the operating limits on the pickleball courts? Trustee Pruitt: So moved. Trustee Fenwick: Second. Supervisor Whitcomb: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: pickleball.p2-operating-limits:officials:amendment_request:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Rasmussen: Moving on to the operating limits on the pickleball courts. Staff has presented, and the floor is open to the members. Commissioner Kowal: Before I say how I will vote, could staff tell me whether the motion can be amended so that the hours are tested for a season first? Chair Rasmussen: Thanks. Commissioner Pruitt, you have the floor. Commissioner Pruitt: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: pickleball.p2-operating-limits:officials:amendment_request:01
+  passage: 'Marrow Creek Borough Council, item 9. Council President Delacroix: Moving on to the operating limits on the pickleball courts. Staff has presented, and the floor is open to the members. Councilmember Haskell: I have a question about the wording. Can we revise it so that the hours are tested for a season first? I''d like to see that language first. Council President Delacroix: Thank you, Councilmember Jessup. Go ahead. Councilmember Jessup: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: pickleball.p2-operating-limits:officials:reason_not_position:00
+  passage: 'Mayor Fenwick: We''re on the operating limits on the pickleball courts. I''ll open it up to members of the board. Commissioner Umber: I am not ready to say how I will vote. I keep coming back to the noise complaints. I want to hear more from staff. Mayor Fenwick: Thank you, Commissioner Lindqvist. Go ahead. Commissioner Lindqvist: Same here. I have not made up my mind and I will keep reading.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:officials:reason_not_position:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Umber: Next on the agenda, the operating limits on the pickleball courts. Members, discussion? Commissioner Ibarra: I am not ready to say how I will vote. I keep coming back to the noise complaints. I want to hear more from staff. Chair Umber: Thank you, Commissioner Galvin. Go ahead. Commissioner Galvin: Same here. I have not made up my mind and I will keep reading.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: pickleball.p2-operating-limits:officials:passing_mention:00
+  passage: 'Marrow Creek Borough Council, capital plan overview. Council President Abara: Staff will summarize the list. Councilmember Galvin: Under the capital list this year staff has the cemetery gates, the court hours, the courthouse parking lot, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: pickleball.p2-operating-limits:officials:passing_mention:01
+  passage: 'Windermoor Board of Supervisors, capital plan overview. Chair Kowal: Staff will summarize the list. Supervisor Achterberg: Under the capital list this year staff has the fleet replacement, the court hours, the courthouse parking lot, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: pickleball.p2-operating-limits:officials:unrelated_sense:00
+  passage: 'Alder County Board of Commissioners, item 23. Chair Umber: Staff has a short item. Commissioner Dunleavy: Staff noted the light bulbs at the old gym were replaced. Chair Umber: Understood. Commissioner Oyelaran? Commissioner Oyelaran: Nothing from me; I am glad it is handled.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:officials:unrelated_sense:01
+  passage: 'Windermoor Board of Supervisors, item 12. Chair Haskell: Staff has a short item. Supervisor Ekström: The crew said the hours at the swimming pool change in September. Chair Haskell: Thanks. Supervisor Whitcomb, you have the floor. Supervisor Whitcomb: Nothing from me; I am glad it is handled.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: pickleball.p2-operating-limits:officials:routine_update:00
+  passage: 'Marrow Creek Borough Council, staff updates. Council President Kowal: Any updates from staff? Staff: The parks director reports the noise monitor installed last year was returned. Councilmember Rasmussen: Thank you, that is helpful. Council President Kowal: Noted. Next item.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: pickleball.p2-operating-limits:officials:routine_update:01
+  passage: 'Pellam Town Board, staff updates. Supervisor Fairweather: Any updates from staff? Staff: The parks director reports the noise monitor installed last year was returned. No action is requested, and the report is for information only. Trustee Oyelaran: Thank you, that is helpful. Supervisor Fairweather: Noted. Next item.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: pickleball.p2-operating-limits:officials:staff_paraphrase:00
+  passage: 'Marrow Creek Borough Council, item 19. Council President Corrigan: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Staff: We''ve heard from a lot of residents about the court hours, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Yamashiro: Thank you. I will read them. Council President Corrigan: We''ll take the item up at the next meeting.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:officials:staff_paraphrase:01
+  passage: 'Hollin Bay City Commission, item 8. Mayor Kowal: Item 8, the operating limits on the pickleball courts. We have the staff report; who would like to start? Staff: Residents have told us they care about the court hours. We have included the comments we received in your packet. Commissioner Fairweather: Thank you. I will read them. Mayor Kowal: We''ll take the item up at the next meeting.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: pickleball.p2-operating-limits:officials:council_question_to_staff:00
+  passage: 'Mayor Kowal: Item 9, the operating limits on the pickleball courts. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Councilmember Pruitt: How many complaints came in last year? Staff: We can have that for the next meeting. Councilmember Thackeray: And one more question: What hours do the other courts follow? Staff: We will include that as well.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:officials:council_question_to_staff:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Quarles: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Trustee Zeller: What hours do the other courts follow? Staff: I will get that to you tomorrow. Trustee Castellan: And one more question: Who turns the lights off? Staff: We will include that as well.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:officials:council_question_to_staff:02
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Achterberg: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Councilmember Haskell: Who turns the lights off? Staff: I will get that to you tomorrow. Councilmember Pruitt: And one more question: How many complaints came in last year? Staff: We will include that as well.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: pickleball.p2-operating-limits:officials:consent_vote:00
+  passage: 'Brennick Township Board, consent agenda. Supervisor Dunleavy: Items 24 through 27 are on the consent agenda: Street closure for the fall parade; Appointment to the library board; resolution to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? Hearing none. Trustee Oyelaran: Move to approve the consent agenda. Trustee Vasquez: Second. Supervisor Dunleavy: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p2-operating-limits:officials:consent_vote:01
+  passage: 'Hollin Bay City Commission, consent agenda. Mayor Achterberg: Items 21 through 24 are on the consent agenda: Resolution declaring surplus vehicles; Appointment to the library board; resolution to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Dunleavy: Move to approve the consent agenda. Commissioner Haskell: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p2-operating-limits:officials:consent_vote:02
+  passage: 'Windermoor Board of Supervisors, item 17. Chair Haskell: Resolution to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Is there any discussion? No discussion. Supervisor Lindqvist: Move approval. Supervisor Jessup: Second. Chair Haskell: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p2-operating-limits:officials:consent_vote:03
+  passage: 'Alder County Board of Commissioners, item 8. Chair Whitcomb: Resolution to adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Is there any discussion? Hearing none. Commissioner Haskell: Move approval. Commissioner Quarles: Second. Chair Whitcomb: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: pickleball.p2-operating-limits:officials:procedural_continuance:00
+  passage: 'Supervisor Brandvold: Item 3, the operating limits on the pickleball courts. We have the staff report; who would like to start? Trustee Grewal: I move to continue the operating limits on the pickleball courts to the next regular meeting. Trustee Nwosu: Second. Supervisor Brandvold: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p2-operating-limits:officials:procedural_continuance:01
+  passage: 'Pellam Town Board, item 10. Supervisor Umber: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Trustee Bellamy: I move to table the operating limits on the pickleball courts until staff finishes the revised report. Trustee Corrigan: Second. Supervisor Umber: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p2-operating-limits:officials:procedural_continuance:02
+  passage: 'Brennick Township Board, item 15. Supervisor Grewal: the operating limits on the pickleball courts. The staff report is in your packet. Is there discussion before we take a motion? Trustee Abara: I move to refer the operating limits on the pickleball courts to the committee for review. Trustee Jessup: Second. Supervisor Grewal: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p2-operating-limits:officials:procedural_continuance:03
+  passage: 'Brennick Township Board, regular meeting. Supervisor Rasmussen: Next on the agenda, the operating limits on the pickleball courts. Members, discussion? Trustee Castellan: I move to postpone the operating limits on the pickleball courts to the October work session. Trustee Grewal: Second. Supervisor Rasmussen: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: pickleball.p2-operating-limits:officials:wrong_topic:00
+  passage: 'Marrow Creek Borough Council, item 24, the snowplow bid. Council President Fairweather: Discussion? Councilmember Whitcomb: I support it; the need is clear. Councilmember Lindqvist: I agree. I move to award the snowplow bid. Councilmember Whitcomb: Second. Council President Fairweather: All in favor? Aye. It passes unanimously.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:officials:wrong_topic:01
+  passage: 'Hollin Bay City Commission, item 18, the farmers market permit. Mayor Quarles: Discussion? Commissioner Abara: I support it; the need is clear. Commissioner Oyelaran: I agree. I move to approve the Saturday farmers market permit. Commissioner Abara: Second. Mayor Quarles: All in favor? Aye. It passes unanimously.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:officials:wrong_topic:02
+  passage: 'Tern Hollow City Council, item 9, the library roof repair. Mayor Delacroix: Discussion? Councilmember Umber: I support it; the need is clear. Councilmember Kowal: I agree. I move to fund the library roof repair. Councilmember Umber: Second. Mayor Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: pickleball.p2-operating-limits:officials:public_only:00
+  passage: 'Tern Hollow City Council, item 20. Mayor Vasquez: Public comment on the operating limits on the pickleball courts. Resident: I live on the east side. Please adopt the 8 p.m. lights-out and quiet-hours limits on the pickleball courts. Thank you. Mayor Vasquez: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: pickleball.p2-operating-limits:officials:public_only:01
+  passage: 'Stillwater County Commission, item 16. Chair Corrigan: Public comment on the operating limits on the pickleball courts. Resident: I live on the east side. Please reject the operating limits on the pickleball courts. Thank you. Chair Corrigan: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: pickleball.p2-operating-limits
+  axis: officials
+  expected_label: unclear
+  case: public_only

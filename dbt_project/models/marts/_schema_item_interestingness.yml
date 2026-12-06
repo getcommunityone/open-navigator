@@ -136,7 +136,11 @@ models:
       - name: public_comment_speaker_count
         data_type: integer
       - name: net_dollar_impact
-        description: "Sum of |amount| over the decision's financial_item_refs."
+        description: >
+          Largest plausible fiscal |amount| among the decision's financial_item_refs
+          (max, not sum), after filtering non-monetary units, macroeconomic projections,
+          hyperbole, amounts contradicting a stated dollar figure in the decision text,
+          and uncorroborated >= $1B figures (#1622). Nullable: NULL means unavailable.
         data_type: numeric
       - name: appearance_idx
         description: "1-based ordinal of this subject's appearances for the body (recency order)."

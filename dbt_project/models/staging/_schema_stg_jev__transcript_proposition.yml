@@ -1,0 +1,43 @@
+version: 2
+
+models:
+  - name: stg_jev__transcript_proposition
+    description: >
+      Jev's v4 reading of one proposition in one item episode of a meeting (#1794, epic #1788), typed. One row per
+      (video_id, episode_no, proposition_slug, question_version, axis). Probabilities only; never tied to a person.
+      is_current_question_version marks, per proposition, the version with the most meetings read (newest on a tie, #2111). Empty until the v4
+      screener has run.
+    columns:
+      - name: video_id
+        description: "Meeting video."
+      - name: episode_no
+        description: "Item episode within the meeting."
+      - name: proposition_slug
+        description: "Proposition, '<topic slug>.<p-number>-<name>' (llm.typesafe.propositions)."
+      - name: question_version
+        description: "Hash of the proposition's question wording."
+      - name: axis
+        description: "public_presence, public_balance, officials or outcome."
+        tests:
+          - accepted_values:
+              values: ['public_presence', 'public_balance', 'officials', 'outcome']
+      - name: topic_id
+        description: "Curated topic id (civicsearch_topic)."
+      - name: label
+        description: "Jev's top label for the axis."
+      - name: probabilities
+        description: "Jev's probability for every label of the axis."
+      - name: label_p
+        description: "The probability of the chosen label."
+      - name: regime
+        description: "sides_heard (speaker turns not separable) or turn_balance, for the public axes; null otherwise."
+      - name: coverage_ok
+        description: "The episode passed the coverage gate."
+      - name: decision_id
+        description: "The paid-analysis decision the episode was anchored to, if any."
+      - name: model
+        description: "The Jev model that answered."
+      - name: screened_at
+        description: "When Jev answered."
+      - name: is_current_question_version
+        description: "True for the proposition's question version with the most meetings read, the newest on a tie (#2111). A partial re-read under new wording takes over only once it covers as many meetings."

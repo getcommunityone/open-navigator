@@ -258,7 +258,7 @@ These platforms are accessed via web scraping (no API):
 - **Roper: Full data requires institutional membership; metadata is free
 
 ** Full Terms:** [Data Provider Terms](./data-provider-terms.md)
-** Provider Contacts:** [Contact Information](./data-provider-terms.md#-contact-information-for-providers)
+** Provider Contacts:** [Contact Information](./data-provider-terms.md#contact-information-for-providers)
 
 ---
 

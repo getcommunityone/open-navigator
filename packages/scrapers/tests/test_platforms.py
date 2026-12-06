@@ -378,6 +378,238 @@ def test_public_portals_read_the_vendor_list():
     assert meeting.meeting_date == date(2026, 3, 2)
 
 
+def test_swagit_parses_dates_from_table_rows_and_cells():
+    """#2013: classic Swagit puts dates in a sibling <td>; new.swagit.com puts them after <br>."""
+    from scrapers.platforms.public_portals import meetings_from_swagit
+
+    classic = """
+    <table>
+      <tr>
+        <td><a href="/videos/410848">Commissioners Court</a></td>
+        <td nowrap="">Nov 24, 2026</td>
+        <td>01h 19m</td>
+        <td><a href="/videos/410848">Video</a> <a href="/videos/410848/agenda">Agenda</a></td>
+      </tr>
+      <tr>
+        <td><a href="/videos/408247">Special Commissioners Court</a></td>
+        <td>11/10/2026</td>
+        <td>31m 11s</td>
+        <td><a href="/videos/408247/agenda">Agenda</a></td>
+      </tr>
+    </table>
+    """
+    rows = {m.video_clip_id: m for m in meetings_from_swagit(classic, "https://elliscountytx.swagit.com/")}
+    assert rows["410848"].meeting_date == date(2026, 11, 24)
+    assert rows["410848"].agenda_url == "https://elliscountytx.swagit.com/videos/410848/agenda"
+    assert rows["408247"].meeting_date == date(2026, 11, 10)
+    assert rows["408247"].agenda_url == "https://elliscountytx.swagit.com/videos/408247/agenda"
+
+    new_swagit = """
+    <table>
+      <tr>
+        <td><a href="/videos/96767">Commissioners Court</a><br/>Sep 22, 2014</td>
+        <td>01h 48m<br/>33 items</td>
+      </tr>
+    </table>
+    """
+    (m_new,) = meetings_from_swagit(new_swagit, "https://elliscountytx.new.swagit.com/")
+    assert m_new.video_clip_id == "96767"
+    assert m_new.meeting_date == date(2014, 9, 22)
+
+    # Multi-meeting containers must never bleed one meeting's date onto another.
+    mixed = """
+    <li>
+      <a href="/videos/1">Meeting A</a>
+      <a href="/videos/2">Meeting B</a>
+      <span>Dec 1, 2026</span>
+    </li>
+    """
+    mixed_rows = {m.video_clip_id: m for m in meetings_from_swagit(mixed, "https://example.swagit.com/")}
+    assert mixed_rows["1"].meeting_date is None and mixed_rows["2"].meeting_date is None
+
+    # ISO-8601 <time datetime="...">, <li> numeric dates, and backfilling date on a second link.
+    extra_html = """
+    <article>
+      <a href="/videos/501">Council</a>
+      <time datetime="2026-11-24T18:00:00Z">Yesterday</time>
+    </article>
+    <li><a href="/videos/502">Workshop</a> <span>11/25/2026</span></li>
+    <div><a href="/videos/503">Budget Hearing</a></div>
+    <tr><td><a href="/videos/503/agenda">Agenda</a></td><td>Nov 26, 2026</td></tr>
+    """
+    extra_rows = {m.video_clip_id: m for m in meetings_from_swagit(extra_html, "https://example.swagit.com/")}
+    assert extra_rows["501"].meeting_date == date(2026, 11, 24)
+    assert extra_rows["502"].meeting_date == date(2026, 11, 25)
+    assert extra_rows["503"].meeting_date == date(2026, 11, 26)
+    assert extra_rows["503"].agenda_url == "https://example.swagit.com/videos/503/agenda"
+
+
+def test_civicclerk_maps_published_files_to_agenda_and_minutes_urls():
+    """#2011: Agenda / Agenda Packet -> agenda_url; Minutes / Synopsis -> minutes_url; Presentation ignored."""
+    from scrapers.platforms.public_portals import meetings_from_civicclerk
+
+    events = [
+        {
+            "id": 952,
+            "eventName": "City Council",
+            "startDateTime": "2026-11-24T17:00:00Z",
+            "isDeleted": False,
+            "publishedFiles": [
+                {"type": "Agenda Packet", "name": "City Council", "fileId": 311, "url": "stream/TUSCALOOSAAL/a.pdf"},
+                {"type": "Other", "name": "Synopsis ", "fileId": 314, "url": "stream/TUSCALOOSAAL/b.pdf"},
+            ],
+        },
+        {
+            "id": 2032,
+            "eventName": "Board of Supervisors",
+            "startDateTime": "2026-11-18T14:00:00Z",
+            "isDeleted": False,
+            "publishedFiles": [
+                {"type": "Agenda Packet", "name": "Full Packet", "fileId": 5409, "url": "stream/X/p.pdf"},
+                {"type": "Agenda", "name": "Agenda", "fileId": 5408, "url": "stream/X/a.pdf"},
+                {"type": "Other", "name": "CPC Presentation", "fileId": 5416, "url": "stream/X/pres.pdf"},
+                {"type": "Minutes", "name": "Approved Minutes", "fileId": 5420, "url": "stream/X/min.pdf"},
+            ],
+        },
+        {
+            "id": 2033,
+            "eventName": "Fallback URL Event",
+            "startDateTime": "2026-11-10T14:00:00Z",
+            "isDeleted": False,
+            "publishedFiles": [
+                {"type": "Agenda", "name": "Agenda", "fileId": 0, "streamUrl": "https://files.example/agenda.pdf"},
+                {"type": "Other", "name": "Draft Minutes", "fileId": None, "url": "https://files.example/min.pdf"},
+            ],
+        },
+    ]
+    by_id = {
+        m.meeting_uid: m
+        for m in meetings_from_civicclerk(events, tenant="tuscaloosaal", since=date(2025, 1, 1))
+    }
+    m1 = by_id["tuscaloosaal.portal.civicclerk.com:952"]
+    assert m1.agenda_url == "https://tuscaloosaal.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=311,plainText=false)"
+    assert m1.minutes_url == "https://tuscaloosaal.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=314,plainText=false)"
+
+    # Standalone "Agenda" preferred over "Agenda Packet"; "Minutes" preferred; "Presentation" ignored.
+    m2 = by_id["tuscaloosaal.portal.civicclerk.com:2032"]
+    assert m2.agenda_url == "https://tuscaloosaal.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=5408,plainText=false)"
+    assert m2.minutes_url == "https://tuscaloosaal.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=5420,plainText=false)"
+
+    # When fileId is missing/zero, fall back to already-absolute streamUrl/url.
+    m3 = by_id["tuscaloosaal.portal.civicclerk.com:2033"]
+    assert m3.agenda_url == "https://files.example/agenda.pdf"
+    assert m3.minutes_url == "https://files.example/min.pdf"
+
+
+def test_civicclerk_follows_odata_nextlink_and_stops_at_since():
+    """#2011: _read_civicclerk follows @odata.nextLink across pages until --since, upgrades http->https, and rejects off-host."""
+    from scrapers.platforms.public_portals import _read_civicclerk
+
+    page1_url = "https://tuscaloosaal.api.civicclerk.com/v1/Events?%24orderby=startDateTime+desc"
+    # Proxy emits http:// nextLink -> reader upgrades to https:// before fetching.
+    page2_raw = "http://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p2"
+    page2_https = "https://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p2"
+    page3_url = "https://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p3"
+
+    pages = {
+        page1_url: json.dumps({
+            "value": [
+                {"id": 101, "eventName": "Council Nov", "startDateTime": "2026-11-24T17:00:00Z", "publishedFiles": [{"type": "Agenda Packet", "fileId": "1"}]},
+            ],
+            "@odata.nextLink": page2_raw,
+        }),
+        page2_https: json.dumps({
+            "value": [
+                {"id": 100, "eventName": "Council Jan", "startDateTime": "2025-02-01T17:00:00Z", "publishedFiles": [{"type": "Synopsis", "fileId": 2}]},
+                {"id": 99, "eventName": "Council Old", "startDateTime": "2024-12-15T17:00:00Z", "publishedFiles": [{"type": "Agenda Packet", "fileId": 3}]},
+            ],
+            "@odata.nextLink": page3_url,
+        }),
+        page3_url: json.dumps({
+            "value": [{"id": 98, "eventName": "Too Old", "startDateTime": "2024-11-01T17:00:00Z"}],
+            "@odata.nextLink": "https://evil.example/v1/Events",
+        }),
+    }
+
+    class _FakePage:
+        def __init__(self, text: str) -> None:
+            self.text = text
+
+    class _FakeHttp:
+        def __init__(self) -> None:
+            self.requested: list[str] = []
+
+        async def get(self, url: str) -> _FakePage:
+            self.requested.append(url)
+            return _FakePage(pages[url])
+
+    http = _FakeHttp()
+    meetings = asyncio.run(
+        _read_civicclerk(
+            http,
+            "https://tuscaloosaal.portal.civicclerk.com/",
+            since=date(2025, 1, 1),
+            jurisdiction_id="tuscaloosa_0177256",
+            state_code="AL",
+        )
+    )
+    assert [m.meeting_uid for m in meetings] == [
+        "tuscaloosaal.portal.civicclerk.com:101",
+        "tuscaloosaal.portal.civicclerk.com:100",
+    ]
+    assert meetings[0].agenda_url.endswith("fileId=1,plainText=false)")
+    assert meetings[1].minutes_url.endswith("fileId=2,plainText=false)")
+    # Page 2 had one in-range and one older event, so page 3 was checked and stopped when all dates < since.
+    assert http.requested == [page1_url, page2_https, page3_url]
+
+    # Off-host nextLink is ignored even without --since.
+    http2 = _FakeHttp()
+    pages_offhost = {
+        page1_url: json.dumps({
+            "value": [{"id": 101, "eventName": "Council", "startDateTime": "2026-11-24T17:00:00Z"}],
+            "@odata.nextLink": "https://attacker.example/v1/Events",
+        }),
+    }
+
+    async def _get_offhost(url: str) -> _FakePage:
+        http2.requested.append(url)
+        return _FakePage(pages_offhost[url])
+
+    http2.get = _get_offhost  # type: ignore[method-assign]
+    asyncio.run(_read_civicclerk(http2, "https://tuscaloosaal.portal.civicclerk.com/", since=None, jurisdiction_id=None, state_code=None))
+    assert http2.requested == [page1_url]
+
+
+def test_civicclerk_file_url_and_cli_tenant_validation():
+    """#2011: fileId edge cases and --civicclerk-tenant validation."""
+    from scrapers.platforms.public_portals import civicclerk_file_url
+    from scrapers.platforms.run import resolve_civicclerk_tenant
+
+    assert civicclerk_file_url({"fileId": True, "url": "stream/X/a.pdf"}, "tuscaloosaal") is None
+    assert civicclerk_file_url({"fileId": -5, "url": "stream/X/a.pdf"}, "tuscaloosaal") is None
+    assert civicclerk_file_url({"fileId": "42"}, "tuscaloosaal").endswith("fileId=42,plainText=false)")
+
+    assert resolve_civicclerk_tenant("tuscaloosaal") == "tuscaloosaal"
+    assert resolve_civicclerk_tenant("https://tuscaloosaal.portal.civicclerk.com/") == "tuscaloosaal"
+    for bad in ("", "   ", "https://www.civicclerk.com/", "https://example.com/", "api"):
+        with pytest.raises(SystemExit):
+            resolve_civicclerk_tenant(bad)
+
+
+def test_registered_portals_includes_tuscaloosa_civicclerk():
+    """#2011: Tuscaloosa is registered as a CivicClerk portal."""
+    from scrapers.platforms.discover import registered_targets
+
+    al_cc = registered_targets(state_code="AL", platforms=["civicclerk"])
+    assert any(
+        t.portal == "tuscaloosaal.portal.civicclerk.com"
+        and t.jurisdiction_id == "tuscaloosa_0177256"
+        and t.state_code == "AL"
+        for t in al_cc
+    )
+    assert registered_targets(state_code="TX", platforms=["civicclerk"]) == []
+
+
 def test_vimeo_archive_keeps_dated_videos_and_skips_junk():
     from scrapers.platforms.public_video import meetings_from_vimeo, vimeo_key
 

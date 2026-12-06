@@ -22,13 +22,17 @@
 */
 
 with link as (
-    select topic_id, video_id, state_code
-    from {{ ref('topic_transcript_link') }}
-    where state_code is not null
+    select l.topic_id, l.video_id, l.state_code
+    from {{ ref('topic_transcript_link') }} as l
+    where l.state_code is not null
+      -- #2030: exclude student-event recordings on incremental/guarded rebuilds (never rebuild protected table from scratch).
+      and not exists (
+          select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = l.video_id
+      )
     {% if is_incremental() %}
     -- Only topics with no rows yet (#1776): Traffic safety and 14 other topics were added after the table was last
     -- built, so their maps had no counties or towns. Topics already placed keep their rows.
-      and topic_id not in (select distinct topic_id from {{ this }})
+      and l.topic_id not in (select distinct topic_id from {{ this }})
     {% endif %}
 ),
 

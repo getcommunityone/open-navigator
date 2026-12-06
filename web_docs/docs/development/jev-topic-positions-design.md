@@ -380,6 +380,117 @@ can publish its outcomes and official votes while holding back its public-commen
     It helps, but nothing waits on it.
 12. **The six existing readings are re-read** under this design before new readings are published beside them (Part D).
 
+## 3.1 Where the readings are stored, and which publish bars are live (#1794)
+
+v4 readings are per video, episode, proposition and axis, so they do not fit `bronze_transcript_topic_lean_jev`.
+
+| Layer | Name | Grain | Keys |
+|---|---|---|---|
+| bronze | `bronze.bronze_transcript_proposition_jev` (`llm.typesafe.proposition_store`) | video_id, episode_no, proposition_slug, question_version, axis | PK is the grain. `topic_id` is carried as an extra column (outside the key) so staging needs no registry lookup. Billed: protected in the [bronze rebuild plan](bronze-rebuild-plan-2026-11-30.md) |
+| staging | `stg_jev__transcript_proposition` (view) | same; `is_current_question_version` per proposition | none |
+| gold, `public` | `proposition_meeting_reading` | video_id, episode_no, proposition_slug, axis (current question version) | PK `proposition_meeting_reading_id` = md5 of the grain. FK (topic_id, video_id) to `topic_transcript_link`, FK topic_id to `civicsearch_topic`, FK jurisdiction_id to `jurisdictions` |
+| gold, `public` | `proposition_place_summary` | jurisdiction_id, proposition_slug, axis | PK `proposition_place_summary_id` = md5 of the grain. FKs topic_id, jurisdiction_id |
+
+The model keeps only readings whose (topic_id, video_id) is in `topic_transcript_link`. That pair is not a declared foreign key: `topic_transcript_link` has no unique key on it, and the protected table isn't rebuilt to add one (found on the first build, December 5, 2026).
+
+`proposition_place_summary` carries the denominators of 3.8 (`meetings_tagged`, `meetings_read`,
+`meetings_enough_evidence`), per-side meeting counts, the regime split and `label_counts`. `publishable` is
+`meets_floor and validation_passed`:
+
+| Bar | State |
+|---|---|
+| 3.7 floor: at least 5 meetings with enough evidence in the place | **Live** in SQL (`meets_floor`) |
+| 3.8 denominators and regime split | **Live** (counts) |
+| 3.5 written passages (at least 90%, at most 1 directional label among 20 or more negatives) and consistency (at least 95%) | **Live** once the #1792 harness has run: `python -m llm.typesafe.proposition_validation_store` loads its results files into `bronze.bronze_proposition_validation`, and `stg_jev__proposition_validation` feeds `validation_passed` (#1985) |
+| 3.5 recorded outcomes (at least 85% on at least 30 meetings), recorded public tallies (at least 80% on at least 20 meetings), and the extra check for the public axes | Not included yet (#1793, minutes) |
+
+With no result for a proposition and axis, or a result for older wording, `validation_passed` is false, so
+`publishable` is false. The thresholds live in the harness (`llm.typesafe.validate_propositions`); no threshold is
+invented in SQL.
+
+### Area roll-ups: county, state, nation (December 5, 2026, #1988)
+
+`proposition_area_summary` (gold, `public`) adds the readings up to the areas the story maps draw.
+
+- **Grain:** `area_level` (`county`, `state`, `nation`), `area_id` (5-digit county geoid, state code, or `US`), `proposition_slug`, `axis`.
+- **Keys:** PK `proposition_area_summary_id` = md5 of the grain. FK `topic_id` to `civicsearch_topic`. `area_id` is not an FK because it mixes geoids and codes.
+- **Columns:** `area_name`, `state_code`, `state` (both null for the nation), and the same denominators, per-side counts, regime split and `label_counts` as `proposition_place_summary`. `meets_floor` needs 5 meetings with enough evidence **in the area**; `validation_passed` is false until the harness (#1986); `publishable` is both.
+- **Counting:** meetings are distinct by `video_id` at every level.
+- **County placement:** a county government is placed by its own geoid; a city or town by `jurisdiction_county_crosswalk`. School districts and places the crosswalk lacks are left out of county rows (never guessed) but count in the state and nation rows (#1918 tracks a full link). To list the unplaced meetings per state, run this read-only query:
+
+```sql
+select j.state_code, count(distinct r.video_id) as unplaced_meetings
+from public.proposition_meeting_reading r
+join public.jurisdictions j using (jurisdiction_id)
+left join public.jurisdiction_county_crosswalk x on x.geoid = j.geoid and j.jurisdiction_type in ('city', 'town')
+where j.jurisdiction_type <> 'county' and x.geoid is null
+group by 1 order by 2 desc;
+```
+
+- **Balance gating (#1983):** a `public_balance` reading counts only where the same video, episode and proposition has `public_presence` of `for_only`, `against_only` or `both_heard`. `proposition_place_summary` needs the same gate (follow-up after #1986).
+
+Dated December 5, 2026: model name, grain, keys and columns fixed as above.
+
+## 3.2 Running the v4 screen (December 5, 2026, #1951)
+
+`python -m llm.typesafe.screen_propositions --topic <topic-slug>[,<topic-slug>...] [--limit N] [--dry-run] [--max-usd X]`
+
+- **Meetings:** captioned meetings linked to the topic in `public.topic_transcript_link`, newest first, `--limit` per topic, read only when they are LocalView meetings (unless the channel is junk) or come from a channel classified as a government's and not junk. Everything else is reported by reason: junk, no channel on record, channel undecided, channel not a government's. A protest video filed under a town was in the first sample, which is why. The transcript is read DB-first, as v1 does.
+- **Speaker turns (#1995):** about 77% of captions carry no `>>` speaker marks, so a resident's words can run straight on from the chair's call. `build_state` passes the passage through `propositions.mark_turns`, which adds `>>` after a floor hand-over ("next speaker", "name and address for the record", "you may begin", "go ahead when you're ready") and before "my name is", unless a mark is already there. Nothing else in the text changes. `PASSAGE_FORMAT` ("turns-v1") is part of `question_version`, so readings made before it are re-read, and the known-answer fixtures carry the new versions. The harness sends passages through the same `build_state`, so it tests what the screen sends.
+- **One passage, one call:** a passage that hits several requested topics is sent once with every question that applies (1.9). The per-topic rows of the dry-run table are each topic alone, so they can add up to more than the total.
+- **Skip:** a (video, episode, proposition, question version) already in `bronze.bronze_transcript_proposition_jev` is not read again. A missing table counts as nothing screened.
+- **`--dry-run`:** counts meetings, episodes, requests and estimated input tokens, prices them at Jev's listed rate (`llm/usage/prices.yaml`) and prints a table. It sends nothing and writes nothing (no DDL).
+- **Paid run:** needs `--max-usd`, refuses when the estimate is over it, reads Jev usage before and after, stops at the first 402 or 429 and keeps what is stored. It starts only on the owner's yes for that run (AGENTS.md).
+- **Estimate is a ceiling:** the cheap pre-filter of 1.9 is not built yet, so every applicable episode gets the full questions.
+
+**Changed 5 Dec 2026 ([#1983](https://github.com/getcommunityone/open-navigator/issues/1983)):** `proposition_place_summary` counts a `public_balance` reading only where the same item's `public_presence` reading says the public spoke (`for_only`, `against_only` or `both_heard`), as `proposition_area_summary` does (#1988). In the pilot readings, balance rows went from 833 places (922 meetings) to 72 places (73 meetings): the rest said "about even" where nobody spoke.
+
+## 3.13 Running the known-answer harness
+
+*Added 2026-12-05 (#1792).* The written passages of item 1 live in `packages/llm/tests/fixtures/propositions/<topic_slug>.yaml`, one file per topic.
+Each item has `id`, `passage`, `proposition` (a registry slug), `axis`, `expected_label` and `case` (the section 3.1 case it covers).
+Each file records the `question_version` of every proposition it covers, so rewording a question marks the fixtures stale.
+The passages are fictional and written for this purpose. The first fixtures cover the public presence axis of the nine pilot topics of #1797. Balance and outcome fixtures are still to be written.
+
+**Officials fixtures (#2039).** Every one of the 30 propositions of the 10 read topics also carries 54 to 56 `officials` items: 26 directional (`for_only`, `against_only`, `both_heard`) and 26 negatives (`no_stance`, `consent_vote`, `procedural_only`), plus a few `unclear`, so each meets the 25 and 20 bars (siting and per-item propositions add two `alternative_site` items). The passages are fictional meeting transcript text: a chair's procedural line first, then members named by title (Councilmember, Commissioner, Trustee), then the motion, second, roll call and tally. They are written per proposition, so direction follows that proposition's own statement: for `license-plate-readers.p3-remove` a vote to remove the readers is `for_only` and a vote to keep them is `against_only`. Cases and labels:
+
+- a recorded vote for (unanimous with a stated reason) is `for_only`; a recorded vote against, or a motion failing unanimously, is `against_only`;
+- a split vote with members on both sides, a long opponent followed by short supporters, and a divided discussion are `both_heard`;
+- conditional support, a rhetorical question with a clear ask, the same reason argued both ways, officials in a work session with no public, a vote with no public comment, public for and officials against (and the reverse), and officials who back an alternative site are directional by what the officials say or vote;
+- an amendment request, a reason without a position, a passing mention in a list, an unrelated sense of the keyword, a routine staff update, staff paraphrasing residents, and members only asking staff questions are `no_stance`;
+- an item passed on a consent agenda, or unanimously with no discussion, is `consent_vote`;
+- a motion only to continue, table, postpone or refer is `procedural_only`;
+- an item on another subject (`wrong_topic`) is `no_stance`; the wrong-topic consistency check accepts `no_stance` or `unclear` on this axis, because it has no `did_not_speak` or `no_item` label;
+- a public hearing with officials silent and no action (`public_only`) is `unclear`.
+
+A free dry run lists no fixture problems for any topic. The paid officials run is about 6,500 requests and about $0.26 at the listed Jev price, and runs only on the owner's yes.
+
+**Officials scoring: no-side labels merged (owner decision, 2026-12-06).** On the officials axis, `no_stance`, `consent_vote`, `procedural_only` and `unclear` all mean "no side taken". The harness scores them as one label, `no_side` (`OFFICIALS_NO_SIDE`, `SCORING = "officials-no-side-merged-v1"`, written into each results file). Direction labels (`for_only`, `against_only`, `both_heard`) must still match exactly. The map shows only direction, so the reason a member took no side doesn't change any color.
+
+Results from the first run ($0.51):
+
+| Axis | Scoring | Passed | Failure |
+|---|---|---|---|
+| Officials | Exact labels | 0 of 30 | Accuracy about 0.76, almost all from mixing up the no-side reasons |
+| Officials | Merged | 29 of 30 | `homelessness.p1-continue-existing` fails the wrong-topic check (0.67) |
+| Public presence | Re-scored the same run | 28 of 30 | `homelessness.p2` fails wrong-topic; `data-centers.p3-mitigation` written accuracy 0.88 < 0.90 |
+
+Each results file also keeps the raw answer of every variant (`answers`), so a scoring change can be re-scored offline without a new paid run.
+
+**Topic anchoring (#2089, 2026-12-06).** Every proposition's wording must name its topic. Three homelessness propositions said only "shelter, housing or services": `p1-continue-existing`, `p2-add-new-capacity` and `p5-site`. On that wording Jev read a leaf-pickup vote as "for continuing existing services" and "please fund the senior center roof" as "for new service capacity", which failed the wrong-topic check. All three now say "homeless shelter" or "for people experiencing homelessness", which changes their `question_version`. Their readings are re-read under the new wording, and the old readings stay current until the new ones are screened.
+
+```bash
+# free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing
+python -m llm.typesafe.validate_propositions --topic <topic-slug>[,<topic-slug>] --dry-run
+
+# paid: needs the owner's yes for the run, and refuses above the cap
+python -m llm.typesafe.validate_propositions --topic <topic-slug> --max-usd <cap>
+```
+
+A live run sends four requests per passage (the question, the same again, the label options reversed, the question reworded) and writes `data/cache/proposition_validation/<topic_slug>.json`.
+The file holds, per proposition and axis, the accuracy and the number of directional labels among the negatives (the 3.5 bars), the four consistency rates, and `validation_passed`.
+The publish rule reads that flag. The schema is in the module docstring of `llm.typesafe.validate_propositions`.
+
 ---
 
 # 4. Scope: all 107 topics
@@ -405,6 +516,17 @@ before any reading.
 ---
 
 # Part A: four big curated topics
+
+### Which wording counts (December 6, 2026, #2111)
+
+When a proposition is reworded, its readings under the old and new wording are never mixed. The served reading is the
+wording with the **most meetings read**, the newest on a tie (`stg_jev__transcript_proposition.is_current_question_version`).
+The new wording takes over only once its re-read covers as many meetings, so a sample under new wording can't shrink
+the maps. Before #2111 the newest wording won, and a 179-meeting homelessness sample would have replaced 11,925 meetings.
+
+The known-answer result is matched to the same wording: `stg_jev__proposition_validation` keeps one row per
+(proposition, axis, wording), and both summaries join on the wording their readings were made under. A pass for new
+wording does not validate readings made under old wording.
 
 ## A1. Homelessness and shelters (19,028 meetings)
 
@@ -640,6 +762,108 @@ These were read under the v1 design. **All six are re-read under v4, and their e
 ---
 
 # Appendix: review points and what we did
+
+## Serving the readings to the maps (#2016)
+
+The topic story maps used to colour places only from `topic_meeting_lean` (the v1 reading, five topics). A topic with
+any row in `proposition_meeting_reading` now reads the v4 readings instead; every other topic keeps the v1 path
+unchanged. The rules live in one module, `api/topic_readings.py`, so the meeting list, the state map and the county map
+agree. Endpoints: `GET /api/topics/{id}/meetings`, `/state-map` and `/places` take `side=public|council|all`
+(default `public`; an unknown value is a 422).
+
+**One proposition at a time.** A topic's propositions point in opposite directions (`bike-lanes.p1-add-lane` vs
+`p2-remove-lane`: "for" the second is against bike lanes), so nothing is merged across them. Every stance, count and
+gate is scoped to one `proposition_slug`. The three endpoints take `proposition=<full slug>`; the default is the topic's
+lowest `pN` slug in `proposition_meeting_reading` (the registry's list when a topic has no rows yet). A slug that is not
+one of the topic's propositions is a 422. `state-map` and `places` return `proposition` (the slug in use) and
+`propositions` (`[{slug, label}]`, label = the registry's verb phrase, else the slug) for a picker.
+
+**Label to stance, per meeting.** Over the episodes of that proposition read with `enough_evidence` (a reading without
+it is ignored, as the publish floor does):
+
+| Side | Axis | for / against / split | silent | not read (`null`) |
+|---|---|---|---|---|
+| public | `public_presence` | `for_only` = for, `against_only` = against, `both_heard` = split, or `for_only` and `against_only` both present = split | `did_not_speak`, `no_stance` | all `unclear` |
+| council | `officials` | same three labels | `no_stance`, `consent_vote`, `procedural_only` | all `unclear` |
+| all | both | split if the two disagree or either is split; else whichever has a position; else silent | either is silent | both not read |
+
+The response keeps `public_stance` with `for | against | split | silent`. For a v4 topic the five-position reading and
+the vote chip are `null` (the v4 readings carry no such field).
+
+**Side choice.** Public is the public's position, Council is the officials' position, All is either. Counts for
+state and places are meetings derived with the mapping above for the chosen side.
+
+**Area colours.** `/places?state=` adds `state_area` and `by_county`, each an area rolled up from
+`proposition_area_summary` with `area_level` (`county` | `state`), `area_id` (county geoid or state code), the axis it
+was read on, the meeting counts (for, against, split, silent), `publishable` and `publish_reason`. `/state-map`
+carries `area_level: "state"`, `publishable` and `publish_reason` per state. Each area row is the requested
+proposition's own row, never a best-of across propositions. For side `all` an area has two rows (public_presence and
+officials) for that proposition: it shows one, the publishable axis, else the one that meets the floor, else the one with
+the most evidence (the `axis` field says which); county counts cannot be merged across axes without double counting.
+`publishable` for `all` is true when either axis is.
+
+**Gating.** Colour a place, county or state only where `publishable` is true (at least 5 meetings with enough
+evidence AND validation passed) for the side's axis; for `all`, either axis. Where it is not, the real counts are still
+returned with `publishable: false` and a reason:
+
+| `publish_reason` | Meaning | Map label |
+|---|---|---|
+| `below_floor` | fewer than 5 meetings with enough evidence | "talked about it" (the silent shade) |
+| `not_validated` | floor met, the known-answer check has not passed (today `officials`) | "not checked yet" |
+| `no_reading` | no summary row for the area (or the summary is not served) | no colour |
+
+`publishable` is `null` for a topic on the v1 reading (no gate). Nothing is estimated or invented.
+
+**Which side a publishable area shows** (`readingFill` in `web_app/src/components/home/readingKey.ts`; the national, state and county maps share it):
+
+| Meetings with a position (for + against + both sides) | Fill |
+|---|---|
+| 0 or 1 | plum: talked about it, no position heard |
+| 2 to 4, **all** on one side | that side, **light** (`readingThin`): "Leans for" / "Leans against" in the key |
+| 2 to 4, any opposition or both sides heard | plum |
+| 5 or more, one side holding more than half | that side, full colour |
+| 5 or more, no side holding more than half | plum |
+
+*Added 2026-12-06 (#2070, owner).* The public takes a side in only 3–7% of the meetings read: guns 125 of 3,982, homelessness 393 of 10,631. So with only the 5-meeting rule most states were plum even where every position heard was on one side. The light tier needs every meeting with a position on the same side, so 2 for and 1 against stays plum. That was the Alabama homelessness case on 2026-12-05.
+
+**Question picker (#2080, 2026-12-06).** Each topic map shows a **Question:** menu next to Compare, listing the topic's propositions (`propositions[].label` from `/state-map`), and sets `?proposition=`. The key's for/against entries name the question ("Against: clear or close a specific encampment"). Every map's subtitle starts with the question ("Teal = for, red = against: Clear or close a specific encampment"), and the title, caption and legend take their words from the shown question's label (`questionPositions`), the default first question included (owner, 2026-12-06: "it needs to be more obvious the question they are for or against in title or subtitle with conclusion on all maps"). The topic-wide strong verbs ("hates", "loves") are dropped, because red means against *that* question and a topic's questions point different ways: against a camping ban is not against shelter beds. Most opposition is on questions other than the first. For homelessness, the first question has 311 meetings for and 70 against. Camping rules have 101 for and 147 against, and clearing encampments 94 for and 138 against.
+
+**Captions read the same counts (#2016).** `GET /api/topics/{topic}/caption-facts` and `/positions` take the same `side` and
+`proposition` and, for a topic with v4 readings, count meetings per stance with the mapping above for that one
+proposition (`reading: "v4"`; the caption fields keep their names: `public_for_meetings`, `public_against_meetings`,
+`public_split_meetings`, `public_silent_meetings`, and `official_*` from the officials axis). In `/positions`, for maps to
+`mostly_supportive`, split to `mixed`, against to `mostly_opposed`, silent to `did_not_speak`. Only readings with a
+jurisdiction count, the same rule as the place and area summaries, so the caption, the state map and the area panel
+agree. `lean_meetings` is meetings with a stance (enough evidence); the area summary's `meetings_read` also counts
+unclear and thin readings. Data centers keep their own marts.
+
+## The default question is the most contested one (#2101, 2026-12-06)
+
+With no `?proposition=`, the v4 topic endpoints (meetings, state map, county map, divergence, caption facts) open on the
+most contested proposition **for the scope of the request**, not on p1. Homelessness p1 ("keep existing shelters") is
+supported nearly everywhere, so a p1 map is green everywhere and hides the fight.
+
+- **Scope:** the nation (`area_level = 'nation'`) with no `state`; a state (`area_level = 'state'`, `area_id` = the state
+  code) with `state`; a town (`proposition_place_summary`) with `state` and `city`; a county (`area_level = 'county'`).
+  Both come from the `public` views `proposition_area_summary` and `proposition_place_summary`.
+- **Only publishable rows** (`publishable` = floor met and validation passed) are candidates, so a map never opens on a
+  question it would then gate blank.
+- **Score**, on the `public_presence` axis: for = `for_only + both_heard`, against = `against_only + both_heard`; only
+  propositions with for + against >= 5 positioned meetings; contested = `least(for, against) / (for + against)`. The max
+  wins; ties go to more positioned meetings, then registry order (lowest pN).
+- **Fallback:** no candidate, or the best has no for or no against side, gives p1 with `contested: false`. The map then
+  says "Nothing contested here yet" beside the Question menu.
+- **Unreadable summary:** p1 with `default_reason: unavailable`. This is not reported as "nothing contested".
+- **One question per page:** a page asks `GET /api/topics/{id}/default-proposition?state=&city=` once for its own scope,
+  then sends that slug as `proposition=` to its state map, divergence, county map, caption and meetings requests. Those
+  requests are scoped differently (the state map is national, the county map is per state, the caption is per town), so
+  letting each pick for itself would mix three questions on one page. Links carry only a question the reader chose; a
+  default is re-picked for the next page's scope.
+- **Response:** `proposition`, `default_reason` (`most_contested` | `fallback_p1` | `explicit` | `unavailable`), `contested` and
+  `contested_counts` (`{for, against}` or null). An explicit `?proposition=` always wins (`explicit`; no pick is made).
+- **One pick per request** (`api/topic_readings.py`, `resolve_proposition`), cached for five minutes per scope (at most 512 scopes; town scopes come from `?city=`), so every
+  endpoint agrees for the same scope. The legend and caption already name the chosen question (`propositionLabel` in
+  `useTopicReading.tsx`), so no bare "Spoke for" appears.
 
 ## Third review (of v3)
 

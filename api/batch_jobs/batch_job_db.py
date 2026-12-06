@@ -532,6 +532,52 @@ def discover_last_at_sql(conn: Any) -> str:
     return "discovered_at"
 
 
+_PIPELINE_REPORT_ATTEMPTED_PREDICATE = (
+    "(y.transcript_download_at IS NOT NULL OR y.transcript_file_error IS NOT NULL)"
+)
+
+
+def pipeline_report_states(
+    conn: Any,
+    cohort: str | None = None,
+    *,
+    _filters: tuple[list[str] | None, list[str] | None] | None = None,
+) -> list[str]:
+    """Sorted 2-letter state codes surfaced by ``pipeline_stage_report`` for ``cohort`` (#1658).
+
+    Uses the same attempted-YouTube predicate as ``pipeline_stage_report`` without
+    running the full multi-stage aggregates, scraped-table counts, transcript join,
+    or timing percentiles.
+    """
+    jid_filter, state_filter = (
+        _filters if _filters is not None else _stage_report_filters(cohort, conn)
+    )
+    if jid_filter is not None and not jid_filter:
+        return []
+    if state_filter is not None and not state_filter:
+        return []
+    try:
+        with conn.cursor() as cur:
+            cur.execute(
+                f"""
+                SELECT DISTINCT y.state_code
+                FROM bronze.bronze_event_youtube y
+                WHERE NULLIF(y.state_code, '') IS NOT NULL
+                  AND y.state_code <> '??'
+                  AND {_PIPELINE_REPORT_ATTEMPTED_PREDICATE}
+                  AND (%s::text[] IS NULL OR y.jurisdiction_id = ANY(%s))
+                  AND (%s::text[] IS NULL OR y.state_code = ANY(%s))
+                ORDER BY 1
+                """,
+                (jid_filter, jid_filter, state_filter, state_filter),
+            )
+            return [str(r[0]) for r in cur.fetchall() if r and r[0]]
+    except Exception as exc:
+        conn.rollback()
+        logger.debug("pipeline_report_states unavailable: %s", exc)
+        return []
+
+
 def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, Any]:
     """
     Long-format per-state pipeline coverage from the bronze per-event stamps.
@@ -734,7 +780,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
     try:
         with conn.cursor() as cur:
             cur.execute(
-                """
+                f"""
                 SELECT
                     COALESCE(NULLIF(y.state_code, ''), '??')   AS st,
                     COUNT(*)::int                              AS total,
@@ -743,8 +789,7 @@ def pipeline_stage_report(conn: Any, *, cohort: str | None = None) -> Dict[str, 
                 FROM bronze.bronze_event_youtube y
                 LEFT JOIN bronze.bronze_event_youtube_transcript t
                     ON t.video_id = y.video_id
-                WHERE (y.transcript_download_at IS NOT NULL
-                       OR y.transcript_file_error IS NOT NULL)
+                WHERE {_PIPELINE_REPORT_ATTEMPTED_PREDICATE}
                   AND (%s::text[] IS NULL OR y.jurisdiction_id = ANY(%s))
                   AND (%s::text[] IS NULL OR y.state_code = ANY(%s))
                 GROUP BY 1

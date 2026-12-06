@@ -31,10 +31,10 @@ export function prefetchHeroTopic(qc: QueryClient, t: PrefetchTarget, stateCode?
   } else if (t.topicId != null) {
     const id = t.topicId
     jobs.push(p(['topic-story', id, 'states', 3], () => fetchTopicStates(id, { quotes_per_state: 3 })))
-    if (st) jobs.push(p(['topic-story', id, 'places', st], () => fetchTopicPlaces(id, st)))
+    if (st) jobs.push(p(['topic-story', id, 'places', st, 'public', ''], () => fetchTopicPlaces(id, st)))
     if (t.story) {
       jobs.push(p(['caption-facts', t.id, st ?? '', c ?? ''], () => fetchTopicCaptionFacts(t.id, st, c)))
-      jobs.push(p(['topic-story', id, 'state-map'], () => fetchTopicStanceMap(id)))
+      jobs.push(p(['topic-story', id, 'state-map', 'public', ''], () => fetchTopicStanceMap(id)))
     }
   }
   return Promise.allSettled(jobs)

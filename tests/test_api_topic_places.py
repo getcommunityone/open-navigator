@@ -46,17 +46,39 @@ ROWS = [
 
 
 class _Conn:
-    def __init__(self, total: int, rows: list[dict[str, Any]] | None, error: bool = False):
+    def __init__(
+        self,
+        total: int,
+        rows: list[dict[str, Any]] | None,
+        error: bool = False,
+        yoy_missing: bool = False,
+        lean_missing: bool = False,
+    ):
         self.total, self.rows, self.error = total, rows, error
+        self.yoy_missing, self.lean_missing = yoy_missing, lean_missing
+        self.calls: list[str] = []
 
     async def fetchval(self, sql: str, *params: Any):
+        self.calls.append(sql)
+        if "topic_meeting_year" in sql:
+            if self.yoy_missing:
+                raise asyncpg.exceptions.UndefinedTableError('relation "topic_meeting_year" does not exist')
+            return self.total
         assert "topic_transcript_link" in sql
         return self.total
 
     async def fetch(self, sql: str, *params: Any):
-        assert "topic_place_meeting" in sql
-        if self.error:
-            raise asyncpg.exceptions.UndefinedTableError('relation "topic_place_meeting" does not exist')
+        self.calls.append(sql)
+        if "SELECT DISTINCT proposition_slug" in sql:
+            return []  # no v4 readings: the v1 path
+        if "topic_place_meeting" in sql:
+            if self.error or self.lean_missing:
+                raise asyncpg.exceptions.UndefinedTableError('relation "topic_place_meeting" does not exist')
+            return self.rows or []
+        if "topic_meeting_year" in sql:
+            if self.error:
+                raise asyncpg.exceptions.UndefinedTableError('relation "jurisdictions" does not exist')
+            return self.rows or []
         return self.rows or []
 
 
@@ -123,12 +145,163 @@ def test_missing_mart_keeps_the_outline_not_an_error(get):
     assert body["available"] is False and body["by_place"] == [] and body["unplaced_meetings"] == 7
 
 
+def test_missing_lean_mart_still_serves_yoy_places(get):
+    """When topic_place_meeting is absent, /places still draws places from topic_meeting_year + jurisdictions (#1449)."""
+    conn = _Conn(15, ROWS, lean_missing=True)
+    body = get(conn, 109, {"state": "GA"}).json()
+    assert body["available"] is True and body["total_meetings"] == 15 and len(body["by_place"]) == 3
+    assert any("topic_meeting_year" in s and "topic_place_meeting" not in s for s in conn.calls)
+
+
+def test_fallback_to_transcript_link_when_yoy_mart_missing(get):
+    conn = _Conn(12, ROWS, yoy_missing=True)
+    body = get(conn, 100002, {"state": "AL"}).json()
+    assert body["available"] is True and body["total_meetings"] == 12
+    assert any("topic_transcript_link" in s for s in conn.calls)
+
+
+def test_fallback_to_transcript_link_when_yoy_returns_zero(get):
+    """When topic_meeting_year has 0 rows for a newly promoted topic, /places falls back to topic_transcript_link +
+    topic_place_meeting just like /states does (#1449)."""
+
+    class _ZeroYoyConn(_Conn):
+        async def fetchval(self, sql: str, *params: Any):
+            self.calls.append(sql)
+            if "topic_meeting_year" in sql:
+                return 0
+            assert "topic_transcript_link" in sql
+            return self.total
+
+    conn = _ZeroYoyConn(12, ROWS)
+    body = get(conn, 100103, {"state": "AL"}).json()
+    assert body["available"] is True and body["total_meetings"] == 12 and len(body["by_place"]) == 3
+    assert any("topic_transcript_link" in s for s in conn.calls)
+
+
 def test_state_is_required(get):
     assert get(_Conn(0, []), 100002, {}).status_code == 422
 
 
+def test_yoy_states_and_places_read_the_same_source_and_agree(monkeypatch):
+    """#1449: /api/topics/yoy, /api/topics/{id}/states, and /api/topics/{id}/places all count from topic_meeting_year
+    so a place's map and headline agree for both curated topics and CivicSearch themes."""
+    from datetime import date
+
+    from api.routes import topic_yoy
+
+    # Simulated topic_meeting_year data for topic 100015 (fire-and-ems) in FL:
+    # 2025: 22 meetings; 2026: 32 meetings -> 54 total across two Florida places.
+    class _ParityConn:
+        def __init__(self) -> None:
+            self.queries: list[str] = []
+
+        async def fetchval(self, sql: str, *params: Any):
+            self.queries.append(sql)
+            assert "topic_meeting_year" in sql
+            return 54
+
+        async def fetch(self, sql: str, *params: Any):
+            self.queries.append(sql)
+            if "recorded_meeting_year" in sql:
+                return [
+                    {
+                        "topic_id": 100015,
+                        "slug": "fire-and-ems",
+                        "name": "Fire and EMS",
+                        "source": "curated",
+                        "has_story": False,
+                        "meetings_a": 22,
+                        "meetings_b": 32,
+                        "recorded_a": 500,
+                        "recorded_b": 600,
+                        "share_a": 22 / 500,
+                        "share_b": 32 / 600,
+                        "through": date(2026, 11, 20),
+                    }
+                ]
+            if "meeting_speaker_topic_side" in sql:
+                return []
+            if "FROM topic_meeting_year m" in sql and "GROUP BY m.state_code" in sql:
+                return [{"state_code": "FL", "state": "Florida", "meetings": 54}]
+            if "FROM topic_meeting_year m" in sql and "j_cand" in sql:
+                return [
+                    _row("duval_12031", "county", 26, name="Duval County", geoid="12031"),
+                    _row("orlando_1253000", "city", 28, name="Orlando", lat=28.54, lon=-81.38),
+                ]
+            return []
+
+    conn = _ParityConn()
+
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(topics, "get_db_pool", pool)
+    monkeypatch.setattr(topic_yoy, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(topic_yoy.router)
+    app.include_router(topics.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            r_yoy = await c.get("/api/topics/yoy", params={"state": "FL"})
+            r_states = await c.get("/api/topics/100015/states", params={"state": "FL"})
+            r_places = await c.get("/api/topics/100015/places", params={"state": "FL"})
+            return r_yoy.json(), r_states.json(), r_places.json()
+
+    yoy_body, states_body, places_body = asyncio.run(go())
+    yoy_topic = next(t for t in yoy_body["topics"] if t["topic_id"] == 100015)
+    yoy_sum = yoy_topic["meetings_a"] + yoy_topic["meetings_b"]
+    state_count = states_body["states"][0]["meetings"]
+    placed_sum = sum(p["meetings"] for p in places_body["by_place"]) + places_body["unplaced_meetings"]
+    assert state_count == places_body["total_meetings"] == placed_sum == yoy_sum == 54
+    assert any("topic_meeting_year" in q for q in conn.queries)
+
+
 def _dsn() -> str | None:
     return os.environ.get("OPEN_NAVIGATOR_DATABASE_URL")
+
+
+@pytest.mark.skipif(not _dsn(), reason="local warehouse not configured")
+def test_warehouse_yoy_states_and_places_agree_for_curated_and_theme():
+    """Against the real warehouse (#1449): for fire-and-ems (FL), stormwater-management (GA),
+    guns (MA — checks city vs town tie-breaking), and backyard-chickens (AL — checks yoy=0 fallback),
+    /states and /places agree, placed + unplaced == total, and total >= yoy (meetings_a + meetings_b)."""
+    from datetime import date
+
+    from api.routes import topic_yoy
+
+    async def go():
+        try:
+            conn = await asyncpg.connect(_dsn(), timeout=5)
+        except Exception as e:  # noqa: BLE001
+            pytest.skip(f"warehouse unreachable: {e}")
+        try:
+            yb = date.today().year
+            ya = yb - 1
+            for tid, st in ((100015, "FL"), (109, "GA"), (100005, "MA"), (100103, "AL")):
+                yoy_sql, yoy_params = topic_yoy.yoy_sql(topic_yoy.build_scope(st, None), ya, yb)
+                yoy_rows = await conn.fetch(yoy_sql, *yoy_params)
+                yoy_row = next((r for r in yoy_rows if int(r["topic_id"]) == tid), None)
+                yoy_2yr = int(yoy_row["meetings_a"]) + int(yoy_row["meetings_b"]) if yoy_row else 0
+
+                states_rows = await topics._fetch_topic_state_counts(conn, tid, st)
+                state_total = sum(int(r["meetings"]) for r in states_rows)
+                total, place_rows = await topics._fetch_topic_places(conn, tid, st)
+                shaped = topics.shape_topic_places(tid, st, total, place_rows)
+
+                assert state_total > 0, (tid, st)
+                assert shaped.total_meetings == state_total, (tid, st, shaped.total_meetings, state_total)
+                assert shaped.total_meetings >= yoy_2yr, (tid, st, shaped.total_meetings, yoy_2yr)
+                assert len(shaped.by_place) > 0, (tid, st)
+                if yoy_2yr > 0:
+                    assert sum(p.meetings for p in shaped.by_place) + shaped.unplaced_meetings == state_total
+                if (tid, st) == (100005, "MA"):
+                    boston = next((p for p in shaped.by_place if p.jurisdiction_id == "boston_2507000"), None)
+                    assert boston is not None and boston.lean_meetings > 0, shaped.by_place[:5]
+        finally:
+            await conn.close()
+
+    asyncio.run(go())
 
 
 @pytest.mark.skipif(not _dsn(), reason="local warehouse not configured")

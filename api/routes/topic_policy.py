@@ -37,7 +37,10 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel
 
+from api import topic_readings as readings
 from api.routes.search_postgres import STATE_NAME_TO_CODE, get_db_pool
+from api.student_events import not_student_event
+from api.topic_readings import TopicSide
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -333,6 +336,10 @@ class TopicPositions(BaseModel):
     did_not_speak: int = 0
     states: int = 0
     options: list[PositionCount] = []
+    # #2016: "v4" when the counts come from the proposition readings (side and proposition apply), else "v1".
+    reading: str = "v1"
+    side: TopicSide = TopicSide.public
+    proposition: str | None = None
 
 
 _POSITIONS_SQL = """
@@ -357,6 +364,50 @@ _POSITIONS_STATES_SQL = """
       AND coalesce(l.public_position, l.public_lean) <> 'did_not_speak'
       AND ($2::text IS NULL OR l.state_code = $2::text)
 """
+
+
+_TOPIC_ID_SQL = "SELECT t.topic_id FROM civicsearch_topic t WHERE t.query_id = $1::text OR t.topic_id::text = $1::text LIMIT 1"
+
+#: v4 stance -> the shared lean keys the caption reads (api/topic_readings.py maps labels to stances).
+_V4_LEAN_KEY = {"for": "mostly_supportive", "split": "mixed", "against": "mostly_opposed"}
+
+
+def v4_positions_sql(side: TopicSide) -> str:
+    """Meetings per v4 stance for ONE proposition ($1 topic id, $2 proposition slug, $3 optional state), one row per
+    stance, with how many states each stance appears in. Same mapping as the maps (api/topic_readings.py)."""
+    st = readings.SIDE_STANCE_COLUMN[side]
+    return (
+        f"WITH {readings.v4_stance_ctes(TopicSide.all, '$2')} "
+        f"SELECT {st} AS stance, count(*)::int AS meetings, "
+        f"(SELECT count(DISTINCT s2.state_code) FROM v4_stance s2 WHERE {st.replace('s.', 's2.')} IN ('for', 'against', 'split') "
+        "AND s2.state_code IS NOT NULL AND ($3::text IS NULL OR s2.state_code = $3::text))::int AS spoke_states "
+        f"FROM v4_stance s WHERE {st} IS NOT NULL AND s.state_code IS NOT NULL "
+        "AND ($3::text IS NULL OR s.state_code = $3::text) GROUP BY 1"
+    )
+
+
+def shape_v4_positions(
+    key: str, state_code: str | None, rows: list[Any], side: TopicSide, proposition: str
+) -> TopicPositions:
+    """The caption's PositionCounts from v4 stance rows: for -> mostly_supportive, split -> mixed, against ->
+    mostly_opposed, silent -> did_not_speak. ``read_meetings`` counts every meeting with a stance."""
+    by = {r["stance"]: int(r["meetings"]) for r in rows}
+    spoke_states = max((int(r["spoke_states"]) for r in rows), default=0)
+    counts = {_V4_LEAN_KEY[k]: v for k, v in by.items() if k in _V4_LEAN_KEY}
+    return TopicPositions(
+        topic=key,
+        state_code=state_code,
+        available=bool(rows),
+        scale="lean" if rows else None,
+        read_meetings=sum(by.values()),
+        spoke_meetings=sum(counts.values()),
+        did_not_speak=by.get("silent", 0),
+        states=spoke_states,
+        options=[PositionCount(key=k, meetings=counts.get(k, 0)) for k in LEAN_POSITIONS],
+        reading="v4",
+        side=side,
+        proposition=proposition,
+    )
 
 
 def shape_positions(key: str, state_code: str | None, rows: list[Any], states: int) -> TopicPositions:
@@ -390,8 +441,18 @@ def shape_positions(key: str, state_code: str | None, rows: list[Any], states: i
 async def topic_positions(
     topic: str = Path(..., description="Topic slug (e.g. water-fluoridation) or numeric topic id."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
+    side: TopicSide = Query(
+        TopicSide.public,
+        description="#2016: whose position, for topics with v4 proposition readings: 'public', 'council' or 'all'.",
+    ),
+    proposition: str | None = Query(
+        None,
+        description="#2016: the one proposition to read (full slug); default the most contested proposition for the scope (#2101); 422 if it is not one of the "
+        "topic's propositions. Ignored for v1 topics.",
+    ),
 ) -> TopicPositions:
-    """Meetings per public position, from the AI reading of each meeting (#1274)."""
+    """Meetings per public position, from the AI reading of each meeting (#1274). A topic with v4 proposition readings
+    reads them for the one proposition and side (the same as the maps and caption facts, #2016)."""
     key = _topic_key(topic)
     state_code = _state_code(state)
     with tracer.start_as_current_span("topics.positions") as span:
@@ -400,11 +461,23 @@ async def topic_positions(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
+                tid = await conn.fetchval(_TOPIC_ID_SQL, key)
+                choice = (
+                    await readings.resolve_proposition(conn, int(tid), proposition, state_code=state_code)
+                    if tid is not None
+                    else None
+                )
+                if choice:
+                    span.set_attribute("topics.proposition", choice.slug)
+                    v4_rows = list(await conn.fetch(v4_positions_sql(side), int(tid), choice.slug, state_code))
+                    return shape_v4_positions(key, state_code, v4_rows, side, choice.slug)
                 rows = await conn.fetch(_POSITIONS_SQL, key, state_code)
                 srow = await conn.fetchrow(_POSITIONS_STATES_SQL, key, state_code)
         except asyncpg.exceptions.UndefinedTableError:
             span.set_attribute("topics.relation_missing", True)
             return TopicPositions(topic=key, state_code=state_code)
+        except HTTPException:
+            raise
         except Exception as exc:
             logger.exception("topic positions failed")
             span.record_exception(exc)
@@ -471,6 +544,7 @@ _ACTIONS_SQL = """
       AND l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')
       AND NOT coalesce(l.excluded_no_item, false)
       AND ($2::text IS NULL OR l.state_code = $2::text)
+      AND """ + not_student_event("k") + """
     ORDER BY l.meeting_date DESC NULLS LAST, l.video_id
 """
 

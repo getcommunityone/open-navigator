@@ -34,6 +34,22 @@ center passages already used (#445). The flag still passes through as a column.
 fill in titles and places, so 156 junk transcripts (gameplay, vlogs, music videos, a land-sale ad) were searchable.
 They are now excluded. Videos with no classification are kept: an unscored channel is never dropped.
 
+**An undecided answer is kept too (#1641).** `classify_channel_purpose.py --llm` asks Jev for the probability that a
+channel belongs to a government. At 0.85 or above the channel is government and at 0.15 or below it is junk. An answer in
+between is stored as `classification_method = 'jev'` with `is_government` and `is_junk` both NULL, `confidence` = that
+probability, and `flag_reason = 'jev: undecided, p_gov=…'`. The gate reads it as unscored, so the channel's videos are
+kept, and the next `--llm` run does not pay to ask about that channel again. `--readjudicate` asks every channel
+again. A call that failed stores nothing and is retried on the next run.
+
+**In-between junk re-checks stay junk and are not asked again (#1748).** `classify_channel_purpose.py --llm --recheck-junk`
+(#1639) re-asks Jev about heuristic-junk channels. At 0.85 or above the channel is cleared to government, at 0.50 to 0.85
+the junk flag is cleared to undecided (`is_government` and `is_junk` both NULL, `flag_reason = 'jev: junk cleared, p_gov=…'`),
+and at 0.15 or below it is confirmed non-government junk (`is_government = FALSE`, `is_junk = TRUE`). Between 0.15 and 0.50
+the answer is stored as `classification_method = 'jev'` with `is_junk = TRUE`, `is_government` NULL, `confidence` =
+P(government), and `flag_reason = 'jev: junk kept, p_gov=…'`. Because `is_junk` remains `TRUE`, the gate keeps the channel
+excluded, while `classification_method = 'jev'` lets later `--llm --recheck-junk` runs skip it unless `--readjudicate` is
+passed. As with undecided adjudication, a failed call stores nothing and is retried on the next run.
+
 **Canadian meetings stay out.** CivicSearch also indexes Canadian municipal meetings (Toronto, Ottawa, Halifax and
 others). The jurisdiction model is US-only, so they would appear in national search and in topic and question counts
 with no place. They are identified by a CivicSearch `location` that ends in a Canadian province or territory

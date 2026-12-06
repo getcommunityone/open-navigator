@@ -434,8 +434,8 @@ def retry_after_seconds(response: httpx.Response, attempt: int) -> float:
             wait = float(raw)
         except ValueError:
             try:
-                from email.utils import parsedate_to_datetime
                 from datetime import datetime, timezone
+                from email.utils import parsedate_to_datetime
 
                 when = parsedate_to_datetime(raw)
                 if when.tzinfo is None:
@@ -483,6 +483,29 @@ async def _direct_get(
 
 
 async def async_get_with_vpn_bypass(
+    client: httpx.AsyncClient,
+    url: str,
+    **kwargs: Any,
+) -> httpx.Response:
+    """The shared website GET, plus the network-level direct retry (#2014).
+
+    A connection-level failure that survives the retries below gets one more try
+    over the home line (``scrapers.net.direct``). YouTube hosts never do.
+    """
+    from scrapers.net.direct import _retry_direct, is_connection_failure
+    from scrapers.youtube.vpn_guard import is_youtube_url
+
+    try:
+        return await _async_get_with_vpn_bypass(client, url, **kwargs)
+    except Exception as exc:  # noqa: BLE001
+        if is_youtube_url(url) or not is_connection_failure(exc):
+            raise
+        import asyncio
+
+        return await asyncio.to_thread(_retry_direct, client, url, kwargs, exc)
+
+
+async def _async_get_with_vpn_bypass(
     client: httpx.AsyncClient,
     url: str,
     **kwargs: Any,

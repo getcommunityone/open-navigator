@@ -1,5 +1,5 @@
 import { sumStances } from '../../utils/boxSplit'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
@@ -24,10 +24,13 @@ import {
   leanFill,
   leanLine,
   type LeanCounts,
+  MEETING_GREYS,
   OFFICIAL_ACTION_NOTE_LABEL,
   OFFICIAL_COLORS,
+  byStateHasOfficialActionFields,
   hasOfficialAction,
   officialBands,
+  resolveStateOfficialAction,
   type OfficialSide,
 } from './storyColors'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
@@ -48,11 +51,16 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
+import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
+import NotCheckedPattern from './NotCheckedPattern'
 
 export interface StateMarker {
   state_code: string
   state?: string | null
   meetings: number
+  /** #1603: filtered per-state official-action counts from meeting-mentions `by_state` (same site/strength filter as `meetings`). */
+  official_action_for_meetings?: number | null
+  official_action_against_meetings?: number | null
 }
 
 /** One state's real speaker counts (positions `by_state`, #1087), plus Jev's public-against / disagreement meeting
@@ -63,6 +71,15 @@ export interface StateStance extends StanceCounts, LeanCounts {
   meetings?: number
   /** Topic stories (#1200): meetings the AI read where the public didn't speak on the topic (missing, never split). */
   silent_meetings?: number
+  /** v4 readings (#2016): the state's whole fill (teal or red only where publishable, else plum), its hover sentence, and
+   *  whether its side is "not checked yet". Absent on a v1 topic and on speaker maps. */
+  readingFill?: Stance | null
+  /** #2070: the side rests on 2–4 meetings with a position, so it is drawn light. */
+  readingThin?: boolean
+  readingNote?: string | null
+  readingNotChecked?: boolean
+  /** Divergence (#2038): the state's public and voting officials took opposite sides (its note is in `readingNote`). */
+  readingDivergent?: boolean
 }
 
 /** One real meeting passage for a state's card: verbatim, with where and when it was said. */
@@ -127,6 +144,13 @@ interface Props {
   /** The topic's own position words (#1200, utils/topicPositions) for an AI-read meeting split: legend, hover line and
    *  table headers say "Want limits on short-term rentals" instead of "Public mostly opposed". */
   positions?: TopicPositions
+  /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
+   *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null } | null
+  /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
+  compareControl?: ReactNode
+  /** What the map is filtered to and why (#2038), shown in "How to read this map". */
+  readingNotes?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
   strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
@@ -173,7 +197,7 @@ const ZOOM_COLS = 44
 
 export { BOX_COLORS, STANCE_LABEL, PUBLIC_AGAINST_COLOR, PUBLIC_AGAINST_LABEL, DISAGREEMENT_LABEL, DISAGREEMENT_STROKE }
 /** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
-export const MEETING_GREYS = ['#D2D8DA', '#B3BCC0', '#8F9A9F', '#6B777D'] as const
+export { MEETING_GREYS }
 /** A state's fill on a map with no reading of sides (#1818): grey by its real meeting count, never a stance colour. */
 export const noSidesFill = (n: number, max: number): string => meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings)
 
@@ -291,6 +315,10 @@ interface Box {
   bandCount: number
   /** #1136: what officials did, for a state with no speakers and no public-against reading; null → grey. */
   official: OfficialSide | null
+  /** #2038: the state's reading is "not checked yet": drawn hatched, never plum. */
+  notChecked?: boolean
+  /** #2070: a v4 side from few meetings, drawn light. */
+  thin?: boolean
 }
 
 /**
@@ -347,13 +375,13 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
   // Topic words (#1200) only for an AI-read meeting split; the speaker map keeps its own words.
   const words = byMeetings ? positions : undefined
-  const lineOf = (st: StateStance | undefined) => (words ? positionLine(st, words) : stanceLine(st, stanceUnit))
+  const lineOf = (st: StateStance | undefined) => (st?.readingNote ? st.readingNote : words ? positionLine(st, words) : stanceLine(st, stanceUnit))
   const navigate = useNavigate()
   const location = useLocation()
   const mapWrapRef = useRef<HTMLDivElement>(null)
@@ -400,8 +428,27 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   // The boxes mount a slice per frame, not all in one task (#1458).
   const totalDots = grid && !grid.zoomed ? grid.dots.length : 0
   const drawn = useFlightProgressiveCount(totalDots)
-  const gridPending = revealFullGrid && drawn < totalDots
-  const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
+  // Never shown half-mounted (#2068): a partial national grid reads as a thin band. The `revealFullGrid` prop now always holds.
+  const gridPending = drawn < totalDots
+  const byStateBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s])), [byState])
+  const byStateProvidesOfficial = useMemo(() => byStateHasOfficialActionFields(byState), [byState])
+  const stanceBy = useMemo(() => {
+    const out = new Map<string, StateStance>()
+    const raw = new Map((stance ?? []).map((s) => [s.state_code, s]))
+    const codes = new Set<string>([...raw.keys(), ...(byStateProvidesOfficial ? byStateBy.keys() : [])])
+    for (const code of codes) {
+      const merged = resolveStateOfficialAction(byStateBy.get(code), raw.get(code), byStateProvidesOfficial, () => ({
+        state_code: code,
+        meetings: 0,
+        speakers_for: 0,
+        speakers_against: 0,
+        speakers_question: 0,
+        speakers_neutral: 0,
+      }))
+      if (merged) out.set(code, merged)
+    }
+    return out
+  }, [stance, byStateBy, byStateProvidesOfficial])
   const meetingsBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
   // #1693: recorded meetings for the states with no meeting on the topic, to tell "we record it and it didn't come up" from
   // "we have no recordings". Only the national map; a zoomed state is one outline.
@@ -424,7 +471,8 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       // Left to right, then top to bottom, so each side fills one contiguous band of the state.
       const sorted = [...ds].sort((a, b) => a.x - b.x || a.y - b.y)
       const st = code ? stanceBy.get(code) : undefined
-      const sides = bandSides(st, sorted.length)
+      // A v4 reading fills the whole state in one colour (#2016); a v1 or speaker reading is banded by its counts.
+      const sides = st?.readingFill ? new Array<Stance | null>(sorted.length).fill(st.readingFill) : bandSides(st, sorted.length)
       // #1136 (data centers only): no speakers and no public-against reading → band by what officials did, in proportion
       // to the state's real meetings; the rest stays grey.
       const officials =
@@ -440,7 +488,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
         const side = sides[rank] ?? null
         const bandRank = side ? (seen[side] = (seen[side] ?? -1) + 1) : rank
         const bandCount = side ? (bandTotals[side] ?? sorted.length) : sorted.length
-        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null })
+        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null, notChecked: st?.readingNotChecked === true, thin: st?.readingThin === true })
       })
     }
     return out
@@ -514,9 +562,15 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const speakersTotal = split.reduce((n, s) => n + speakersOf(s), 0)
   const silentTotal = (stance ?? []).reduce((n, s) => n + Math.max(0, s.silent_meetings ?? 0), 0)
   const stateName = (code: string) => byState.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
+  /** The zoomed state's whole fill: its v4 side, light where it rests on few meetings (#2070). */
+  const zoomFill = (st: StateStance): string => {
+    const f = st.readingFill!
+    return st.readingThin && (f === 'for' || f === 'against') ? readingColor(f, true) : BOX_COLORS[f]
+  }
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
-    if (b.side) return BOX_COLORS[b.side]
+    if (b.notChecked) return NOT_CHECKED.fill
+    if (b.side) return b.thin && (b.side === 'for' || b.side === 'against') ? readingColor(b.side, true) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
@@ -534,16 +588,19 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   // #1117: Jev's reading, only where it is served (public against at P >= 0.7; the refined disagreement rule).
   const leanStates = byMeetings ? [] : (stance ?? []).filter((s) => (s.public_against_meetings ?? 0) > 0 && speakersOf(s) === 0)
   const disagreeStates = (stance ?? []).filter((s) => hasDisagreement(s))
-  // #1136: states banded by what officials did (no speakers, no public-against reading, at least one action).
+  // #1136, #1603: states banded by what officials did (no speakers, no public-against reading, at least one action),
+  // using the filtered official-action counts from `stanceBy` (which prefers `byState` when served).
+  const resolvedStance = [...stanceBy.values()]
   const officialStates = byMeetings
     ? []
-    : (stance ?? []).filter(
+    : resolvedStance.filter(
         (s) => speakersOf(s) === 0 && (s.public_against_meetings ?? 0) <= 0 && hasOfficialAction(s) && (meetings.get(s.state_code) ?? 0) > 0,
       )
-  const hasOfficial = hasStance && !byMeetings && (stance ?? []).some((s) => hasOfficialAction(s))
+  const hasOfficial = hasStance && !byMeetings && resolvedStance.some((s) => hasOfficialAction(s))
   const hasLean = hasStance && (leanStates.length > 0 || disagreeStates.length > 0 || hasOfficial)
   const tableStances = byMeetings ? STANCE_ORDER.filter((k) => k !== 'question') : STANCE_ORDER
 
+  const divergentFeats = grid.feats.filter((f) => stanceBy.get(STATE_FIPS_TO_CODE[f.id] ?? '')?.readingDivergent)
   const shown = hover != null ? boxes[hover] : undefined
   const shownCode = shown?.code ?? null
   // The card (#1277, #1357): moving across a state's stance bands or zones walks through its real speaker/meeting
@@ -599,6 +656,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     (officialStates.length
       ? ` In ${plural(officialStates.length, 'state', 'states')} where the public didn't comment, lighter tints show what officials did (approved a project, or denied, paused or tabled it): ${officialStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
+    (divergentFeats.length ? ` Highlighted in orange, where the public and the voting officials took opposite sides: ${divergentFeats.map((f) => stateName(STATE_FIPS_TO_CODE[f.id] ?? '')).join(', ')}.` : '') +
     ' The data table below lists every state; its links open each state’s story.'
 
   // The desktop hover card (#1277): never over the map. On the home page it fills the slot in the text column under Start
@@ -688,11 +746,13 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     heatByYear: insightExtras?.heatByYear,
     concern: insightExtras?.concern,
     officials: officialsMeetings > 0 ? { meetings: officialsMeetings } : undefined,
-    lean: split.length > 0 && !grid.zoomed ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
+    lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
-  const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
-  const legend: LegendItem[] = [
+  const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
+  // #2080: the question every colour is for or against, first.
+  const caption = [questionCaption(positionReading?.question), placeCaption].filter(Boolean).join(' · ')
+  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -713,7 +773,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' ? undefined : caption} legend={legend}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -721,11 +781,14 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
         className="block h-auto w-full"
         style={grid.zoomed ? { maxHeight: 'min(60vh, 520px)' } : gridPending ? { visibility: 'hidden' } : undefined}
         data-national-grid={grid.zoomed ? undefined : gridPending ? 'building' : 'ready'}
+        // The Data Center Story's national map is this one since #2042; the story's checks (drill-zoom, map-taps, hover-counts...) find it by data-map.
+        data-map={grid.zoomed ? undefined : 'national'}
         data-grid-complete={grid.zoomed || drawn >= totalDots ? '' : undefined}
         data-zoom={grid.zoomed ? zoom?.stateCode : undefined}
         aria-label={grid.zoomed ? `Map of ${stateName(zoom!.stateCode)} drawn as small boxes${zoom?.pin ? `, with ${zoom.pin.name} marked` : ''}. ${summary}` : summary}
         {...keyNav.svgProps}
       >
+        <NotCheckedPattern />
         {/* Zoomed (#1307): no county or town data for this map, so the state is its outline only, never a uniform box grid
             that looks like data. Hover shows its card; a click opens its story. */}
         {grid.zoomed && zoom && grid.feats[0] && (
@@ -733,7 +796,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
             d={featPath(grid.feats[0])}
             data-state={zoom.stateCode}
             data-active={shownCode ? '' : undefined}
-            fill={shownCode ? '#e7e5e4' : '#f5f5f4'}
+            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? zoomFill(stanceBy.get(zoom.stateCode)!) : shownCode ? '#e7e5e4' : '#f5f5f4'}
             stroke="#57534e"
             strokeWidth={grid.step * 0.12}
             strokeLinejoin="round"
@@ -783,6 +846,18 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
             <path key={f.id} d={featPath(f)} />
           ))}
         </g>
+        {/* Divergence (#2038): an orange outline on a white halo and a soft tint over each state where the public and the voting
+            officials took opposite sides. Never drawn without those real readings. */}
+        {divergentFeats.length > 0 && (
+          <g fill="none" strokeLinejoin="round" pointerEvents="none" data-divergence-overlay="">
+            {divergentFeats.map((f) => (
+              <g key={f.id} data-divergent={STATE_FIPS_TO_CODE[f.id]}>
+                <path d={featPath(f)} fill={DIVERGENCE_COLORS.tint} fillOpacity={DIVERGENCE_COLORS.tintOpacity} stroke="#ffffff" strokeWidth={grid.step * 0.42} />
+                <path d={featPath(f)} stroke={DIVERGENCE_COLORS.stroke} strokeWidth={grid.step * 0.24} />
+              </g>
+            ))}
+          </g>
+        )}
         {/* The hovered (or keyboard-chosen) state's outline, raised: dark and thick over everything else (#1277). */}
         {shownFeat && (
           <path d={featPath(shownFeat)} fill="none" stroke="#1c1917" strokeWidth={grid.step * 0.2} strokeLinejoin="round" pointerEvents="none" data-active-outline="" />
@@ -883,6 +958,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
           data table. No "(AI reading)" in visible labels (owner, #1277): the method note below names the classifier. */}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
+        {readingNotes}
         {hasStance && (
           <p className="mt-1 text-xs text-stone-500">
           {byMeetings

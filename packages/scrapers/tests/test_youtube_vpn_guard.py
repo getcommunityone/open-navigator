@@ -279,6 +279,79 @@ def test_flap_grace_env_parsing(monkeypatch):
     assert vg._flap_poll_seconds() == 1.0
 
 
+# --- wait_until_vpn_up (#700) -------------------------------------------------------
+
+
+def test_wait_poll_env_parsing(monkeypatch):
+    monkeypatch.delenv("VPN_WAIT_POLL_SECONDS", raising=False)
+    assert vg._wait_poll_seconds() == vg.DEFAULT_WAIT_POLL_SECONDS == 30.0
+    monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "12")
+    assert vg._wait_poll_seconds() == 12.0
+    monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "bad")
+    assert vg._wait_poll_seconds() == 30.0
+    monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "inf")
+    assert vg._wait_poll_seconds() == 30.0
+    monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "0")
+    assert vg._wait_poll_seconds() == 1.0
+
+
+def test_wait_until_vpn_up_stops_when_stop_event_is_set(monkeypatch):
+    import threading
+
+    _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    stop = threading.Event()
+    timer = threading.Timer(0.05, stop.set)
+    timer.start()
+    try:
+        with pytest.raises(vg.VpnRequiredError, match="cancelled"):
+            vg.wait_until_vpn_up("discover GA", poll_seconds=30.0, stop_event=stop)
+    finally:
+        timer.cancel()
+
+
+def test_wait_until_vpn_up_polls_and_honors_env(monkeypatch, clock, warnings):
+    net = _Net(routes=ROUTES_VPN_DOWN).install(monkeypatch)
+    monkeypatch.setenv("VPN_WAIT_POLL_SECONDS", "25")
+    # Even with flap grace enabled, wait_until_vpn_up sleeps once per poll interval.
+    monkeypatch.setenv("VPN_FLAP_GRACE_SECONDS", "90")
+
+    def restore(n: int) -> None:
+        if n == 2:
+            net.routes = ROUTES_VPN_UP
+
+    sleeper = _Sleeper(clock, restore)
+    monkeypatch.setattr(vg, "_sleep", sleeper)
+    vg.wait_until_vpn_up("discover Coffee County, AL")
+    assert sleeper.naps == [25.0, 25.0]
+    assert net.public_calls == 1
+    assert any("Surfshark is off" in w and "discover Coffee County, AL" in w for w in warnings)
+
+
+def test_wait_until_vpn_up_returns_immediately_when_up(monkeypatch, clock, warnings):
+    _Net().install(monkeypatch)
+    sleeper = _Sleeper(clock)
+    monkeypatch.setattr(vg, "_sleep", sleeper)
+    vg.wait_until_vpn_up("discover startup", poll_seconds=5)
+    assert sleeper.naps == []
+    assert not warnings
+
+
+def test_wait_until_vpn_up_works_with_mocked_require_vpn(monkeypatch, clock):
+    calls = {"n": 0}
+
+    def fake_require() -> None:
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise vg.VpnRequiredError("Surfshark is off: connect it, then re-run")
+
+    sleeper = _Sleeper(clock)
+    monkeypatch.setattr(vg, "require_vpn", fake_require)
+    monkeypatch.setattr(vg, "_sleep", sleeper)
+    vg.wait_until_vpn_up("discover GA", poll_seconds=7)
+    assert calls["n"] == 3
+    assert sleeper.naps == [7.0, 7.0]
+
+
 # --- opt-out -----------------------------------------------------------------------
 
 

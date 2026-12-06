@@ -279,7 +279,7 @@ def select_sql(
             "JOIN intermediate.int_jurisdictions j ON j.geoid = s.geoid AND j.jurisdiction_type::text = %s "
             f"JOIN LATERAL (SELECT ws.website_url FROM {WEBSITES} ws "
             "WHERE ws.jurisdiction_id = j.jurisdiction_id AND BTRIM(COALESCE(ws.website_url, '')) <> '' "
-            "ORDER BY (ws.domain_name ILIKE '%%.gov') DESC, ws.website_url LIMIT 1) w ON TRUE"
+            "ORDER BY (ws.website_source = 'override') DESC, (ws.domain_name ILIKE '%%.gov') DESC, ws.website_url LIMIT 1) w ON TRUE"
         )
     elif source == "scraped":
         homepage = "COALESCE(s.homepage_final_url, s.homepage_url)"

@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTopicPlaces } from '../../api/topics'
+import type { ReactNode } from 'react'
+import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
 import StoryCountyMap from './StoryCountyMap'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
@@ -24,12 +24,28 @@ interface Props {
   onPickState: (stateCode: string | null) => void
   /** A ring or a county opens the story at that town (null: the state). */
   onDrill?: (city: string | null) => void
+  /**
+   * A county click lists its meetings on the topic (#1925, the Data Center Story's pattern) and each town in it is a
+   * button that narrows the story to that town. Used in place of `onDrill`, which opens the story straight from a click.
+   */
+  onTown?: (city: string) => void
   /** At the click, before the drill's zoom (#1578): warm what the next view needs. */
   onDrillStart?: (city: string | null) => void
   /** Drawn when no meeting in the state can be placed, or the place counts can't be read: the honest state outline. */
   fallback: ReactNode
   /** Forwarded to `StoryCountyMap` (#1374): home passes false to drop the side legend panel. */
   chrome?: boolean
+  /** Whose position the map shows (#2016); the API default is the public's. Part of the query key, so a change refetches. */
+  side?: TopicSide
+  /** The Compare menu's choice (#2038); divergence also reads `/divergence` for the state's counties. */
+  compare?: TopicCompare
+  neutral?: TopicNeutral
+  compareControl?: ReactNode
+  readingNotes?: ReactNode
+  /** A proposition slug from the URL (#2016); absent: the API's default (the topic's first). */
+  proposition?: string
+  /** The question's label (#2080), so the key names it. */
+  question?: string | null
   /** The topic's slug: its meetings per year feed the map's takeaway title (#1409). */
   topicSlug?: string
 }
@@ -53,24 +69,44 @@ export default function TopicCountyMap({
   onPickState,
   onDrill,
   onDrillStart,
+  onTown,
   fallback,
   chrome = true,
   topicSlug,
+  side = 'public',
+  proposition,
+  question = null,
+  compare = 'all',
+  neutral = 'exclude',
+  compareControl = null,
+  readingNotes = null,
 }: Props) {
   const years = useInsightYears(topicSlug, stateCode)
   const heatConcern = useInsightHeatConcern(topicSlug, stateCode)
   const aspect = useStateAspect(stateCode)
   const places = useQuery({
-    queryKey: ['topic-story', topicId, 'places', stateCode],
-    queryFn: () => fetchTopicPlaces(topicId, stateCode),
+    queryKey: ['topic-story', topicId, 'places', stateCode, side, proposition ?? ''],
+    queryFn: () => fetchTopicPlaces(topicId, stateCode, { side, ...(proposition ? { proposition } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  if (places.isPending) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  const divergence = useQuery({
+    queryKey: ['topic-story', topicId, 'divergence', stateCode, neutral, proposition ?? ''],
+    queryFn: () => fetchTopicDivergence(topicId, { state: stateCode, neutral, ...(proposition ? { proposition } : {}) }),
+    enabled: compare === 'divergence',
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
+  if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
+  // that note would be false when the places exist and the request only timed out.
+  if (places.isError) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
-  if (places.isError || !data || !data.available || data.by_place.length === 0) return <>{fallback}</>
+  if (!data || !data.available || data.by_place.length === 0) return <>{fallback}</>
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.
   const read = data.by_place.some((p) => p.lean_meetings > 0)
+  // The v4 reading (#2016): its own colours and key, whatever the topic's old position words are. by_county may be empty.
+  const v4 = data.reading === 'v4'
   return (
     <StoryCountyMap
       stateCode={stateCode}
@@ -79,13 +115,18 @@ export default function TopicCountyMap({
       byPlace={data.by_place}
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
-      positions={read ? positions : undefined}
+      positions={read && !v4 ? positions : undefined}
+      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question } : null}
+      compareControl={compareControl}
+      readingNotes={readingNotes}
       passages={passages}
       cardSlot={cardSlot}
       labelledBy={labelledBy}
       onPickState={onPickState}
       onDrill={onDrill}
       onDrillStart={onDrillStart}
+      onTown={onTown}
+      meetingsTopic={onTown ? topicId : undefined}
       chrome={chrome}
       insightExtras={{ years, ...heatConcern }}
     />

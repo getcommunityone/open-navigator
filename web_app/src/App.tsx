@@ -50,7 +50,6 @@ import MeetingChat from './pages/MeetingChat'
 import JurisdictionsSearch from './pages/JurisdictionsSearch'
 import PolicyMap from './pages/PolicyMap'
 import DecisionsMapPage from './pages/DecisionsMapPage'
-import CensusMapPage from './pages/CensusMapPage'
 import CensusDrilldownMapPage from './pages/CensusDrilldownMapPage'
 import DataExplorerLayout from './components/DataExplorerLayout'
 import AdminLayout from './components/AdminLayout'
@@ -65,7 +64,7 @@ import MeetingDocuments from './pages/MeetingDocuments'
 import MeetingCompare from './pages/MeetingCompare'
 import EventBillDetail from './pages/EventBillDetail'
 import NotFound from './pages/NotFound'
-import { DATA_EXPLORER_MAP_BASE } from './utils/dataExplorerPaths'
+import { DATA_EXPLORER_MAP_BASE, resolveMapLegacyRedirect } from './utils/dataExplorerPaths'
 import { storyRoute } from './utils/topicStories'
 import { recordLocation } from './lib/pageClose'
 import { STORIES } from './utils/dataStory'
@@ -94,6 +93,12 @@ function MapV2AliasRedirect() {
   const { pathname, search } = useLocation()
   const next = pathname.replace(/^\/data-explorer\/map-v2/, DATA_EXPLORER_MAP_BASE)
   return <Navigate to={`${next}${search}`} replace />
+}
+
+/** Retired `/map-legacy/...` rollback routes redirect to the canonical `/map/...` routes (#1942). */
+function MapLegacyAliasRedirect() {
+  const { pathname, search } = useLocation()
+  return <Navigate to={resolveMapLegacyRedirect(pathname, search)} replace />
 }
 
 /** Old bookmarked URLs used `/census-map/county/...`; national view is now state-level under Data explorer. */
@@ -307,10 +312,8 @@ function App() {
           {/* Legacy staging URLs while the drilldown lived alongside the old page.
               Anyone with a bookmark to /map-v2/... lands on the canonical /map/... now. */}
           <Route path="map-v2/*" element={<MapV2AliasRedirect />} />
-          {/* Old CensusMapPage retained at `/map-legacy/...` for one-click rollback if needed. */}
-          <Route path="map-legacy/us/:vintage/:metric" element={<CensusMapPage />} />
-          <Route path="map-legacy/state/:stateFips/:vintage/:metric" element={<CensusMapPage />} />
-          <Route path="map-legacy/place/:stateFips/:vintage/:metric" element={<CensusMapPage />} />
+          {/* Retired `/map-legacy/...` rollback routes redirect to canonical `/map/...` (#1942). */}
+          <Route path="map-legacy/*" element={<MapLegacyAliasRedirect />} />
         </Route>
         {/* Admin area — operational tools, reachable from the logged-in profile menu. */}
         <Route path="admin" element={<AdminLayout />}>

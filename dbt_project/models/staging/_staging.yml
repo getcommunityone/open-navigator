@@ -784,11 +784,16 @@ sources:
               assigned to a jurisdiction); NULL/FALSE = not flagged. Folded into
               int_events_channels_registry.flagged_as_junk.
           - name: flag_reason
-            description: "Human-readable reason the channel was flagged junk/non-gov."
+            description: >
+              Human-readable reason for the verdict. 'jev: undecided, p_gov=…' marks a Jev answer between the
+              thresholds (#1641): is_government and is_junk are both NULL.
           - name: classification_method
-            description: "How the classification was produced (e.g. heuristic, llm, manual_seed)."
+            description: >
+              How the classification was produced (e.g. heuristic, jev, llm, manual_seed). A 'jev' or 'llm' row is a
+              paid answer; the classifier's --llm pass does not ask about that channel again, also when the answer was
+              undecided (#1641).
           - name: confidence
-            description: "Classifier confidence 0-1."
+            description: "Classifier confidence 0-1. On an undecided 'jev' row, Jev's probability that the channel is a government's."
           - name: classified_at
             description: "When this channel was classified."
 
@@ -2411,6 +2416,77 @@ sources:
           - name: answers
             description: "Jev's per-chunk answers (probabilities only)."
           - name: screened_at
+      - name: bronze_proposition_validation
+        description: >
+          The #1792 known-answer harness result per (proposition, axis, question_version, generated_at), loaded from
+          data/cache/proposition_validation/<topic>.json by llm.typesafe.proposition_validation_store (#1985), values
+          as written. Until the first load, stg_jev__proposition_validation builds empty.
+        columns:
+          - name: proposition_slug
+          - name: axis
+          - name: question_version
+          - name: generated_at
+          - name: validation_passed
+      - name: bronze_transcript_proposition_jev
+        description: >
+          Jev (TypeSafe) v4 reading of one proposition in one item episode of a meeting, per axis (#1794, epic #1788;
+          design jev-topic-positions-design.md). PK (video_id, episode_no, proposition_slug, question_version, axis).
+          Landed by the v4 screener through ``llm.typesafe.proposition_store`` (whose CREATE_SQL defines these columns;
+          a test keeps this list in step). Classifier probabilities only; never tied to a person. Billed Jev output:
+          unrecoverable, on the protected list of the bronze rebuild plan. Until the first run creates the table,
+          stg_jev__transcript_proposition builds empty.
+        columns:
+          - name: video_id
+            description: "Meeting video (first part of the primary key)."
+          - name: episode_no
+            description: "Item episode within the meeting (llm.typesafe.episodes)."
+          - name: proposition_slug
+            description: "Proposition (llm.typesafe.propositions), '<topic slug>.<p-number>-<name>'."
+          - name: question_version
+            description: "Hash of the proposition's question wording (llm.typesafe.propositions.question_version)."
+          - name: axis
+            description: "public_presence, public_balance, officials or outcome."
+          - name: topic_id
+            description: "Curated topic id (civicsearch_topic) the proposition belongs to; not part of the key."
+          - name: label
+            description: "Jev's top label for the axis."
+          - name: probabilities
+            description: "Jev's probability for every label of the axis."
+          - name: regime
+            description: "sides_heard (speaker turns not separable) or turn_balance, for the public axes; null otherwise."
+          - name: coverage_ok
+            description: "The episode passed the coverage gate (llm.typesafe.episodes)."
+          - name: decision_id
+            description: "The paid-analysis decision the episode was anchored to, if any."
+          - name: model
+          - name: screened_at
+      - name: bronze_meeting_vote
+        description: >
+          One vote spoken in a meeting transcript (#1999), found without AI by ``llm.votes.extract_votes`` (the vote-call
+          and vote-close phrases of the item episodes). PK (video_id, vote_no). Verbatim text only; result, tallies and
+          unanimous are set only when spoken. Until the extractor first runs, stg_votes__meeting_vote builds empty.
+        columns:
+          - name: video_id
+            description: "Meeting video (first part of the primary key)."
+          - name: vote_no
+            description: "Position of the vote in the transcript, from 1."
+          - name: start_seconds
+            description: "Seconds into the video, from timed captions; null when the captions are untimed."
+          - name: motion_text
+            description: "Verbatim nearest preceding motion, at most 600 characters; null when none."
+          - name: result
+            description: "carried, failed or not_stated."
+          - name: ayes
+          - name: nays
+          - name: abstentions
+          - name: unanimous
+            description: "True only when 'unanimous' is said."
+          - name: call_text
+            description: "Verbatim words of the call and the result, at most 400 characters."
+          - name: passage
+            description: "Verbatim window around the vote, at most 1,500 characters."
+          - name: extractor_version
+          - name: extracted_at
       - name: bronze_bls_qcew_industry
         description: >
           BLS Quarterly Census of Employment and Wages, annual averages for one industry (default NAICS 518210,

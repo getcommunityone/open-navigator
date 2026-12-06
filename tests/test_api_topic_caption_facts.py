@@ -468,3 +468,119 @@ def test_the_nation_counts_only_meetings_in_a_state() -> None:
     for topic_id in (tcf.DATA_CENTERS_TOPIC_ID, 100005):
         sql, _ = tcf.build_lean_sql(topic_id, None, None)
         assert "l.state_code IS NOT NULL" in sql
+
+
+# --- caption counts from the v4 readings (#2016) ------------------------------------------------------------------
+
+from api.topic_readings import TopicSide  # noqa: E402
+
+P1 = "homelessness-and-shelters.p1-continue-existing"
+P2 = "homelessness-and-shelters.p2-add-new-capacity"
+
+
+def test_v4_lean_sql_has_the_v1_columns_and_the_side():
+    cols = ("lean_meetings", "public_against_meetings", "public_against_states", "public_for_meetings",
+            "public_silent_meetings", "public_split_meetings", "disagreement_meetings", "disagreement_states",
+            "official_against_meetings", "official_for_meetings", "official_divided_meetings", "position_meetings",
+            "both_position_meetings")
+    v1, _ = tcf.build_lean_sql(100018, "AL", None)
+    for side, col in (("public", "s.pub"), ("council", "s.cou"), ("all", "s.stance")):
+        sql, params = tcf.build_v4_lean_sql(100018, "AL", None, TopicSide(side), P1)
+        assert all(f"AS {c}" in sql and f"AS {c}" in v1 for c in cols)
+        assert f"FILTER (WHERE {col} = 'for')" in sql
+        assert "r.proposition_slug = $2" in sql
+        assert params == [100018, P1, "AL"]
+    # City scope adds a name filter on the meeting's jurisdiction.
+    _, p = tcf.build_v4_lean_sql(100018, "AL", "mobile", TopicSide.public, P1)
+    assert p == [100018, P1, "AL", "mobile"]
+
+
+def v4_conn(lean_row: dict[str, Any]) -> _Conn:
+    return topic_conn(routes={
+        "SELECT DISTINCT proposition_slug": [{"proposition_slug": P2}, {"proposition_slug": P1}],
+        "AS lean_meetings": [lean_row],
+    })
+
+
+LEAN_ROW = {
+    "lean_meetings": 148, "public_against_meetings": 1, "public_against_states": 1, "public_for_meetings": 2,
+    "public_silent_meetings": 145, "public_split_meetings": 0, "disagreement_meetings": 0, "disagreement_states": 0,
+    "official_against_meetings": 0, "official_for_meetings": 0, "official_divided_meetings": 0,
+    "position_meetings": 3, "both_position_meetings": 0,
+}
+
+
+def test_v4_topic_caption_reads_the_proposition_counts(get):
+    conn = v4_conn(LEAN_ROW)
+    d = get(conn, "short-term-rentals", {"state": "CA", "side": "council", "proposition": P2}).json()
+    assert d["reading"] == "v4" and d["side"] == "council" and d["proposition"] == P2
+    assert d["lean_meetings"] == 148 and d["public_for_meetings"] == 2 and d["public_silent_meetings"] == 145
+    sql, params = next(c for c in conn.calls if "AS lean_meetings" in c[0] and "v4_stance" in c[0])
+    assert params[:2] == (100003, P2) and "FROM topic_meeting_lean" not in sql
+    # The wider (national) scope reads the same proposition and side.
+    assert d["wider"][0]["level"] == "national"
+
+
+def test_v4_topic_caption_defaults_to_p1_and_rejects_a_foreign_slug(get):
+    d = get(v4_conn(LEAN_ROW), "short-term-rentals").json()
+    assert d["proposition"] == P1 and d["side"] == "public"
+    assert get(v4_conn(LEAN_ROW), "short-term-rentals", {"proposition": "bike-lanes.p1-add-lane"}).status_code == 422
+
+
+def test_v1_topic_caption_is_unchanged(get):
+    d = get(topic_conn(fail=("topic_meeting_lean",)), "short-term-rentals").json()
+    assert d["reading"] == "v1" and d["proposition"] is None
+
+
+# --- #2077: data centers read the v4 readings, as the maps do ---------------------------------------------------------
+
+DC_P1 = "data-centers.p1-approve-project"
+DC_P2 = "data-centers.p2-siting"
+
+
+def dc_v4_conn(**extra) -> _Conn:
+    """Stand-in rows: the map's counts (topic_meeting_year) are the narrower set, the v1 mention marts the wider one."""
+    routes = {
+        "FROM topic_meeting_year": [
+            {"state_code": "VA", "state": "Virginia", "meetings": 46},
+            {"state_code": "GA", "state": "Georgia", "meetings": 30},
+        ],
+        "SELECT DISTINCT proposition_slug": [{"proposition_slug": DC_P2}, {"proposition_slug": DC_P1}],
+        "AS lean_meetings": [LEAN_ROW],
+    }
+    routes.update(extra.pop("routes", {}))
+    base = dc_conn(routes=routes, **extra)
+    # The v4 routes must win over dc_conn's looser markers ("GROUP BY m.state_code" is in both state queries).
+    base.routes = {**routes, **{k: v for k, v in base.routes.items() if k not in routes}}
+    return base
+
+
+def test_data_centers_meetings_are_the_maps_count_not_the_mention_count(get):
+    d = get(dc_v4_conn(), "data-centers").json()
+    assert d["reading"] == "v4" and d["proposition"] == DC_P1 and d["side"] == "public"
+    # The headline count is the states' sum (the map title); the wider mention set is named, never mixed in.
+    assert d["meetings"] == 76
+    assert d["v1_basis"]["meetings"] == 1859
+    assert d["v1_basis"]["covers"] == ["speakers", "votes", "caption_comments", "classifier_speakers"]
+    assert [s["state_code"] for s in d["states"]] == ["VA", "GA"]
+    assert d["lean_meetings"] == 148
+
+
+def test_data_centers_state_scope_reads_the_map_state_count(get):
+    d = get(dc_v4_conn(), "data-centers", {"state": "va"}).json()
+    assert d["meetings"] == 46 and d["scope"]["level"] == "state"
+
+
+def test_data_centers_honour_side_and_proposition(get):
+    conn = dc_v4_conn()
+    d = get(conn, "data-centers", {"state": "VA", "side": "council", "proposition": DC_P2}).json()
+    assert d["side"] == "council" and d["proposition"] == DC_P2
+    sql, params = next(c for c in conn.calls if "AS lean_meetings" in c[0] and "v4_stance" in c[0])
+    assert params[:2] == (100001, DC_P2) and "data_center_meeting_lean" not in sql
+    assert d["wider"][0]["level"] == "national"
+    assert get(dc_v4_conn(), "data-centers", {"proposition": "bike-lanes.p1-add-lane"}).status_code == 422
+
+
+def test_data_centers_without_v4_readings_keep_the_v1_count_and_lean(get):
+    d = get(dc_conn(), "data-centers").json()
+    assert d["reading"] == "v1" and d["v1_basis"] is None and d["meetings"] == 1859

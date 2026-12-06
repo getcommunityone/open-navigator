@@ -2,17 +2,18 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
+import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStates } from '../api/topics'
 import { decisionsSummary, saidSummary } from '../utils/saidCards'
 import { DecisionPanel, SaidQuoteCard } from '../components/stance/TopicRecordCards'
 import { companySearchTerm } from '../utils/companySearchTerm'
-import { topicStanceForMap } from '../utils/topicStance'
-import { positionVerdict, quoteStanceNote, spokeOf, topicPositions } from '../utils/topicPositions'
+import { positionVerdict, spokeOf, questionPositions, topicPositions } from '../utils/topicPositions'
 import {
   CAPTION_COPY,
   HATES_MIN_MEETINGS,
   captionSubhead,
+  isAllSides,
   pickCaption,
+  positionsMajorityClause,
   strongVerbNote,
   positionCounts,
   withTopicBlank,
@@ -42,8 +43,11 @@ import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import MapSkeleton from '../components/stance/MapSkeleton'
-import StoryStatesMap, { type StateQuote } from '../components/home/StoryStatesMap'
-import { stanceFromPublicLean } from '../utils/mapQuote'
+import ReadingScope from '../components/stance/ReadingScope'
+import { DEFAULT_SIDE } from '../components/home/readingKey'
+import { useTopicReading } from '../hooks/useTopicReading'
+import { topicStateQuotes } from '../utils/topicStateQuotes'
+import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
@@ -108,8 +112,6 @@ const fmtDate = (d?: string | null) => {
   const t = new Date(`${d.slice(0, 10)}T12:00:00`)
   return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
-/** "were against the courts" -> "was against the courts"; "mostly opposed it" -> "opposed <topic>" (after "the public mostly"). */
-const publicVerb = (verb: string, topic: string) => verb.replace(/^were /, 'was ').replace(/^mostly /, '').replace(/ it$/, ` ${topic}`)
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 
 interface PlatformCompany {
@@ -260,7 +262,15 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const screenParam = sp.get('screen') ?? ''
   const subject = def.subject.toLowerCase()
   const topicWord = CAPTION_COPY[def.slug]?.topic ?? subject
-  const words = topicPositions(def.slug)
+
+  // What the map compares (#2038): ?compare=all|public|officials|divergence and &neutral=exclude|include (old ?side= links
+  // still work), carried in the URL so the label, the data and a refresh agree. The data is read for the side that matches
+  // (all -> all, public -> public, officials -> council; divergence colours by the public and highlights where the officials
+  // took the opposite side). ?proposition= is honoured when present; the API default (the topic's first) otherwise.
+  const reading = useTopicReading({ topicId: def.topicId, sp, setSp, scope: { stateCode, city } })
+  const { choice, compare, propositionParam, side, carryReading, v4, stance, positionReading, statusLine, compareControl, readingNotes } = reading
+  // A chosen question (#2080) brings its own words: on it, for and against mean for or against that action.
+  const words = reading.chosenQuestion ? questionPositions(topicPositions(def.slug), reading.chosenQuestion) : topicPositions(def.slug)
 
   const [placeOpen, setPlaceOpen] = useState(false)
   const applyPlace = useCallback(
@@ -288,48 +298,28 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     queryFn: () => fetchTopicStates(def.topicId, { quotes_per_state: 3 }),
     staleTime: 5 * 60_000,
   })
-  // The four-colour split (#1127): the AI reading of each state's meetings, national like the map.
-  const stanceQ = useQuery({
-    queryKey: ['topic-story', def.topicId, 'state-map'],
-    queryFn: () => fetchTopicStanceMap(def.topicId),
-    staleTime: 5 * 60_000,
-  })
-  const stance = useMemo(() => topicStanceForMap(stanceQ.data), [stanceQ.data])
   // The headline's facts (#1125), keyed on the scope so the label and the numbers move together (#1186).
   const captionQ = useQuery({
-    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city),
+    // The default reading shares the home strip's cache key; a chosen side or proposition gets its own (the label and the data move together).
+    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? '', ...(side !== DEFAULT_SIDE || propositionParam ? [side, propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const quotes = useMemo(() => {
-    const out = new Map<string, StateQuote[]>()
-    for (const m of national.data?.newest ?? []) {
-      if (!m.state_code || !m.excerpt) continue
-      const list = out.get(m.state_code) ?? []
-      if (!out.has(m.state_code)) out.set(m.state_code, list)
-      list.push({
-        place: [m.jurisdiction_name ?? m.city, m.state_code].filter(Boolean).join(', '),
-        band: stanceFromPublicLean(m.public_stance),
-        text: m.excerpt,
-        date: m.date ?? null,
-        meeting: m.title ?? null,
-        // Where the public stood at the quoted meeting (#1230): the API picks a meeting where it took a side first.
-        stanceNote: quoteStanceNote(def.slug, topicWord, m.public_stance),
-        url: m.video_url ?? null,
-        videoId: m.video_id ?? null,
-        // Named only where the speaker introduced themselves on the record (#1231).
-        speakerName: m.speaker_display_name ?? null,
-        role: m.speaker_display_name ? (m.speaker_role ?? null) : null,
-      })
-    }
-    return out
-  }, [national.data, def.slug, topicWord])
+  const quotes = useMemo(() => topicStateQuotes(national.data?.newest, def.slug, topicWord), [national.data, def.slug, topicWord])
   const meetings = useInfiniteQuery({
     // People first (#1293): meetings where the public took a position, then a vote or a named person, then the rest.
-    queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', city ?? '', 'people'],
+    queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', city ?? '', 'people', side, propositionParam ?? ''],
     queryFn: ({ pageParam }) =>
-      fetchTopicMeetings(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: PAGE, offset: pageParam, sort: 'people' }),
+      fetchTopicMeetings(def.topicId, {
+        state: stateCode ?? undefined,
+        city: city ?? undefined,
+        limit: PAGE,
+        offset: pageParam,
+        sort: 'people',
+        side,
+        ...(propositionParam ? { proposition: propositionParam } : {}),
+      }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const seen = pages.reduce((a, p) => a + p.items.length, 0)
@@ -450,7 +440,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   useIdleNudge({ rootRef, screen: `[data-panel="${active}"]`, resetKey: active, entranceMs: NUDGE_ENTRANCE_MS })
 
   // --- the title --------------------------------------------------------------------------------------------------------
-  const caption: Caption = pickCaption(def.slug, facts, scope)
+  const caption: Caption = pickCaption(def.slug, facts, scope, reading.chosenQuestion ? words : null)
   const noMeetings = captionQ.isSuccess && facts?.meetings === 0
   // Place first at a place scope: "California has no meetings on record about pickleball."
   const template: Caption['template'] = noMeetings
@@ -488,10 +478,13 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       zoom={stateCode ? { stateCode } : null}
       // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
       officialsTotal={facts?.disagreement_meetings ?? null}
-      href={(code) => `/stories/${def.slug}?state=${encodeURIComponent(code)}&screen=overview`}
+      href={(code) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`}
       subject={subject}
       stance={stance}
-      stanceLoading={stanceQ.isLoading}
+      positionReading={positionReading}
+      compareControl={compareControl}
+      readingNotes={readingNotes}
+      stanceLoading={reading.loading}
       stanceUnit="meetings"
       positions={words}
       strongVerbNote={strongVerbNote(def.slug)}
@@ -557,6 +550,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           ),
           right: (
             <>
+              {v4 && <ReadingScope status={statusLine} />}
 {national.isError ? (
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
@@ -567,6 +561,13 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 <TopicCountyMap
                   topicId={def.topicId}
                   topicSlug={def.slug}
+                  side={side}
+                  compare={compare}
+                  neutral={choice.neutral}
+                  compareControl={compareControl}
+                  readingNotes={readingNotes}
+                  proposition={propositionParam}
+                  question={reading.propositionLabel}
                   stateCode={stateCode}
                   scopeCity={city ?? cityAsked}
                   scopeLabel={stateLabel}
@@ -575,8 +576,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   passages={mapPassages}
                   labelledBy="story-h-overview"
                   onPickState={(code) => applyPlace(code, null)}
-                  onDrill={(c) => {
-                    const p = new URLSearchParams({ state: stateCode, screen: 'overview' })
+                  // #1978 (owner: "like data explorer"): a county click lists the county's meetings on the topic, as on the
+                  // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
+                  onTown={(c) => {
+                    const p = carryReading(new URLSearchParams({ state: stateCode, screen: 'overview' }))
                     if (c) p.set('city', c)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
                   }}
@@ -663,32 +666,39 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
       case 'positions': {
         const spoke = counts ? spokeOf(counts) : 0
+        const allSides = isAllSides(facts)
         // A short conclusion, no counts (owner 2026-11-26); the numbers are in the line under it and the bars.
         const h = loadingOr(captionQ, 'who spoke', () =>
           !verdict || !counts
-            ? `No position of the public is on record for these meetings yet.`
+            ? allSides
+              ? `No position of the public or officials is on record for these meetings yet.`
+              : `No position of the public is on record for these meetings yet.`
             : spoke === 0
-              ? `The public didn't speak on ${topicWord} in the meetings read ${where}.`
+              ? allSides
+                ? `Neither the public nor officials took a side on ${topicWord} in the meetings read ${where}.`
+                : `The public didn't speak on ${topicWord} in the meetings read ${where}.`
               : verdict.kind === 'majority'
-                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, the public mostly ${publicVerb(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord)}.`
+                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
                 : verdict.kind === 'split'
                   ? `${placeWord} is divided on ${topicWord}.`
-                  : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
+                  : allSides
+                    ? `Too few meetings where the public or officials took a side to say which way ${placeWord} leans.`
+                    : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
         )
         const line =
           counts && verdict && spoke > 0
             ? verdict.kind === 'majority'
-              ? `${fmt(verdict.count)} of ${meetingsWord(verdict.of)} where the public spoke. `
-              : `The public spoke in ${meetingsWord(spoke)}. `
+              ? `${fmt(verdict.count)} of ${meetingsWord(verdict.of)} ${allSides ? 'where the public or officials took a side' : 'where the public spoke'}. `
+              : `${allSides ? 'The public or officials took a side' : 'The public spoke'} in ${meetingsWord(spoke)}. `
             : ''
         return {
           headline: h,
-          context: `${line}An AI read each meeting's transcript for the public's position: these are meetings, never counted speakers.`,
+          context: `${line}An AI read each meeting's transcript for ${allSides ? "the public's and officials'" : "the public's"} position: these are meetings, never counted speakers.`,
           right: counts ? (
             <>
-              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" />
+              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" allSides={allSides} />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
-              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly />
+              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>
           ) : null,
         }

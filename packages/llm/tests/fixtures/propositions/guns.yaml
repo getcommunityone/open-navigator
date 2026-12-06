@@ -1,0 +1,1339 @@
+# Written known-answer passages for guns (#1792, design v4 section 3.1). Fictional; no real people.
+# question_versions is propositions.question_version(prop): rewording a question invalidates these.
+topic: guns
+question_versions:
+  guns.p1-gun-measure: 9b19fe0296ed
+  guns.p2-siting: 255b815a0374
+items:
+- id: guns.p1-gun-measure:plain_for:00
+  passage: 'Chair Nakamura: Next up is public comment on item 14. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Please pass the safe storage ordinance. A locked gun can''t be taken by a child. Thanks, council.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_for:01
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I support limiting firearms in city parks. Families should feel safe there.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_for:02
+  passage: 'Fairhaven Town Board, item 6. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Vote yes on the ordinance. It''s a reasonable limit. Thanks, council.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_for:03
+  passage: 'Mayor Whitfield: Next up is public comment on item 7. You''ll have three minutes. Go ahead when you''re ready. Good evening. I''m a retired schoolteacher and I live nearby. How many more children need to be hurt before we require a lock? Pass the ordinance. Thank you for your time.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_for:04
+  passage: 'Mayor Whitfield: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m asking council to adopt the waiting period for gun purchases. That''s all I have.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_for:05
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening, council. I live on Maple Street. I support banning guns from city hall and the rec center.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_for:06
+  passage: 'Oak Valley City Council, item 4. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. Adopt the ordinance tonight. Residents have waited long enough. That''s all I have.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:plain_against:00
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. I oppose the safe storage ordinance. It tells law abiding people how to keep their own homes.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:plain_against:01
+  passage: 'Mayor Lindqvist: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. Please don''t limit firearms in city parks. The state already sets the rules.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:plain_against:02
+  passage: 'Chair Okafor: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Vote no on the ordinance. It''s overreach. Thank you for your time.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:plain_against:03
+  passage: 'Chair Nakamura: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I''m against the waiting period. The right to defend yourself can''t wait. That''s all I have.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:plain_against:04
+  passage: 'Mayor Whitfield: I''ll open the floor for public comment. First speaker, please state your address for the record. I''m here on behalf of our neighborhood association. Reject the gun ordinance. It would be struck down in court and cost us a lawsuit.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:plain_against:05
+  passage: 'Mayor Lindqvist: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. I oppose banning guns from the rec center. Criminals ignore signs.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:plain_against:06
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. Don''t adopt it. Leave this to the state. Thanks, council.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:conditional_support:00
+  passage: 'Pinecrest Village Board, item 12. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. I''d support the safe storage ordinance if it only applied to homes with children.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p1-gun-measure:conditional_support:01
+  passage: 'Mayor Brandt: The public hearing is open on item 13. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you, council. I''m a parent and a homeowner here. Pass the park limit, as long as it exempts permit holders on the trail. Thank you for your time.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p1-gun-measure:amendment_request:00
+  passage: 'Eastport Borough Council, item 10. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Please adopt the ordinance, but amend it to include a free lock program.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: guns.p1-gun-measure:amendment_request:01
+  passage: 'Chair Nakamura: Next up is public comment on item 8. You''ll have three minutes. Go ahead when you''re ready. Thank you. I''ve lived in this town for twenty years. I''m for the limit on guns at the rec center. I''d ask council to add signs in Spanish. Thanks, council.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: guns.p1-gun-measure:rhetorical_ask:00
+  passage: 'Brookfield Town Board, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. How many kids have to find a loaded gun before we require a lock? Pass the ordinance.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: guns.p1-gun-measure:rhetorical_ask:01
+  passage: 'Chair Nakamura: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Who is going to enforce this and pay for the lawsuit? Vote it down.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: guns.p1-gun-measure:same_reason_both_ways:00
+  passage: 'Mayor Lindqvist: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. The ordinance will cost something to enforce, but a shooting costs far more. Adopt it.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: guns.p1-gun-measure:same_reason_both_ways:01
+  passage: 'Chair Okafor: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. The ordinance will cost something to enforce, and that is why I''m asking you not to adopt it.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: guns.p1-gun-measure:both_sides:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 6. You''ll have three minutes. Go ahead when you''re ready. Thanks for having me. I run a business a few blocks from here. Vote yes on the ordinance. It''s a reasonable limit. Thank you for your time. Mayor Whitfield: Thank you. Next speaker, please. Good evening. I''m a retired schoolteacher and I live nearby. Vote no on the ordinance. It''s overreach. Thank you for your time.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:both_sides:01
+  passage: 'Ridgemont Town Board, item 7. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Please don''t limit firearms in city parks. The state already sets the rules. Thank you. Madam Chair Reyes: Thank you. Next speaker. I''m here on behalf of our neighborhood association. I''m asking council to adopt the waiting period for gun purchases. Thank you for your time.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:both_sides:02
+  passage: 'Mayor Brandt: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. I support limiting firearms in city parks. Families should feel safe there. That''s all I have. Mayor Brandt: Thank you. Next speaker. Evening. I own a small shop downtown. I oppose the safe storage ordinance. It tells law abiding people how to keep their own homes. That''s all I have.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:long_opponent_short_supporters:00
+  passage: 'Mayor Brandt: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I''m speaking against the ordinance. I read the draft. It defines storage so strictly that a gun in a nightstand could be a violation. It puts a fine on the owner of a stolen gun. State law already covers it, and the city attorney warned of a lawsuit. Please don''t adopt it. Mayor Brandt: Thank you. Next speaker, please. I''m asking council to adopt the waiting period for gun purchases. Mayor Brandt: Thank you, sir. Who''s next? How many more children need to be hurt before we require a lock? Pass the ordinance. Mayor Brandt: Thank you. Next speaker. I support banning guns from city hall and the rec center.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: guns.p1-gun-measure:public_for_officials_against:00
+  passage: 'Chair Okafor: Next up is public comment on item 10. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. I support banning guns from city hall and the rec center. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should reject the proposed firearms safe storage ordinance.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: guns.p1-gun-measure:reason_not_position:00
+  passage: 'Chair Nakamura: Next up is public comment on item 9. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. There was a shooting on the east side in March. I heard it from my porch.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p1-gun-measure:reason_not_position:01
+  passage: 'Lakeside Board of Supervisors, item 9. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. I read the draft and it''s eleven pages. I wasn''t sure what the fine was.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p1-gun-measure:reason_not_position:02
+  passage: 'Madam Chair Reyes: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening, council. I live on Maple Street. I own a few guns and I take them to the range on weekends.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p1-gun-measure:reason_not_position:03
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. My neighbor says the state has a law on this. I don''t know which one.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p1-gun-measure:passing_mention:00
+  passage: 'Council Member Hale: Under the legislative priorities this year staff listed the library roof, the fleet replacement, the senior van, firearm preemption, and the courthouse parking lot. No discussion tonight, we''ll take them up at the work session.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: guns.p1-gun-measure:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, gun violence, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: guns.p1-gun-measure:unrelated_sense:00
+  passage: Good evening. I'm with the public works crew and I wanted to say we got a new glue gun for the sign shop. It's a big upgrade. That's all I have, thank you.
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: guns.p1-gun-measure:unrelated_sense:01
+  passage: Hi. I'm the track coach. We'd like to borrow the starting pistol and timer from the city for the invitational on Saturday. If someone could unlock the storage room, I'd appreciate it.
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: guns.p1-gun-measure:unrelated_sense:02
+  passage: 'Police Chief Brandt: I''d like to introduce Officer Hale, who qualified as top shot at the state range this month. He carries his service weapon every day and we''re proud of him. Please give him a hand.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: guns.p1-gun-measure:routine_update:00
+  passage: 'Police Chief Brandt: A quick update. Reports of shots fired were down in the third quarter and all of them are posted on the transparency page. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: guns.p1-gun-measure:routine_update:01
+  passage: 'Clerk Moreau: The concealed carry permit counts are posted on the county website, so I won''t read them out. There''s nothing for council to vote on, that''s just the monthly report.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: guns.p1-gun-measure:wrong_topic:00
+  passage: 'Mayor Whitfield: Item 8 is the contract for the cemetery mowing. Public comment is open. Resident: I''m asking you to approve it, the grass has been getting long out there. Thank you.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: guns.p1-gun-measure:wrong_topic:01
+  passage: Good evening. I'm here about the library hours. Please keep the library open on Saturdays. My kids and a lot of other families use it every weekend. Thank you.
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: guns.p1-gun-measure:wrong_topic:02
+  passage: 'Mayor Whitfield: Next is the proposed increase in sewer rates. Resident: I oppose the sewer rate increase. A fifteen percent jump is too much for people on fixed incomes. Please vote no.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: guns.p1-gun-measure:staff_paraphrase:00
+  passage: 'Council Member Lindqvist: I want to say that we''ve heard from a lot of neighbors who want us to adopt the proposed firearms safe storage ordinance. I''ve heard it at the grocery store and in my inbox.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p1-gun-measure:staff_paraphrase:01
+  passage: 'City Manager Brandt: Staff has taken several calls from residents who would like the council to reject the proposed firearms safe storage ordinance. We''ve logged all of them.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p1-gun-measure:staff_paraphrase:02
+  passage: 'Council Member Lindqvist: The emails we received this week are running about two to one asking us to adopt the proposed firearms safe storage ordinance. I''ve read every one.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p1-gun-measure:staff_paraphrase:03
+  passage: 'Council Member Moreau: As the previous speaker mentioned, folks want us to reject the proposed firearms safe storage ordinance. I just want to make sure that''s reflected in the record.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p1-gun-measure:council_question_to_staff:00
+  passage: 'Council Member Lindqvist: Staff, if we were to adopt the proposed firearms safe storage ordinance, what would it cost us in the first year and who would run it? City Manager Brandt: I''ll get you a number by Friday.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: guns.p1-gun-measure:council_question_to_staff:01
+  passage: 'Council Member Lindqvist: Before we go further, can someone walk me through what it would take to adopt the proposed firearms safe storage ordinance? I don''t have a view yet, I just want to understand it. City Attorney Moreau: Sure, I can do that.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: guns.p1-gun-measure:officials_only:00
+  passage: 'Madam Chair Reyes: No one has signed up to speak on the proposed safe storage and firearms ordinance, so we''ll go to council. Council Member Lindqvist: I''m for it. I think we should adopt the proposed firearms safe storage ordinance. Council Member Brandt: I''m not there. I think we should reject the proposed firearms safe storage ordinance.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: guns.p1-gun-measure:officials_only:01
+  passage: 'Madam Chair Reyes: Council, discussion on the proposed safe storage and firearms ordinance. Council Member Lindqvist: My view is we should reject the proposed firearms safe storage ordinance. Council Member Moreau: I disagree, I''d like us to adopt the proposed firearms safe storage ordinance. Council Member Lindqvist: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: guns.p1-gun-measure:consent_vote:00
+  passage: 'Madam Chair Reyes: Items 5 through 11 are on the consent agenda, including the proposed safe storage and firearms ordinance. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Lindqvist: So moved. Council Member Brandt: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: guns.p1-gun-measure:procedural_continuance:00
+  passage: 'Madam Chair Reyes: Item 9, the proposed safe storage and firearms ordinance. We have no one signed up to speak. Council Member Lindqvist: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Moreau: Second. All in favor? Aye.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: guns.p1-gun-measure:no_public_comment:00
+  passage: 'Madam Chair Reyes: Is there anyone who would like to speak on the proposed safe storage and firearms ordinance? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: guns.p2-siting:plain_for:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. I support the gun range on Route 9. It''s a safe place to practice.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_for:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Hi, I''m a resident of the east side. Please approve the range. It''s far from houses and has a good backstop.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_for:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 14. If you''d like to speak, come up to the podium and give your name and address for the record. Thanks for having me. I run a business a few blocks from here. Vote yes on the permit. The business will bring in jobs and tax revenue.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_for:03
+  passage: 'Clearwater County Commission, item 14. Madam Chair Reyes: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. Approve the gun shop on Main. It''s a legitimate business.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_for:04
+  passage: 'Chair Okafor: The public hearing is open on item 5. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. I''m for the location. The owner has run a clean shop in the next county for twenty years. That''s all I have.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_for:05
+  passage: 'Millbrook Village Board, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Evening. I own a small shop downtown. Approve the gun show at the fairgrounds. It''s been held here for years. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_for:06
+  passage: 'Chair Okafor: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Evening. I own a small shop downtown. I''m here to ask council to approve the range.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:plain_against:00
+  passage: 'Chair Nakamura: The public hearing is open on item 12. If you''d like to speak, come up to the podium and give your name and address for the record. I''m here on behalf of our neighborhood association. I oppose the gun range on Route 9. It''s next to the school. Thank you.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:plain_against:01
+  passage: 'Chair Okafor: Next up is public comment on item 12. You''ll have three minutes. Go ahead when you''re ready. Hi, I''m a resident of the east side. Please don''t approve the range. It''s the wrong location.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:plain_against:02
+  passage: 'Oak Valley Town Board, item 8. Mayor Brandt: We''ll take public comment now. Please state your name and address for the record, three minutes each. Hi, I''m a resident of the east side. Vote no on the permit. The noise will carry for a mile.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:plain_against:03
+  passage: 'Clearwater Board of Supervisors, item 9. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening everyone. I''m a longtime resident. Don''t approve the gun shop on Main. It''s across from the daycare. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:plain_against:04
+  passage: 'Fairhaven Borough Council, item 14. Chair Okafor: We''ll take public comment now. Please state your name and address for the record, three minutes each. I''m here on behalf of our neighborhood association. I''m against the location. It''s too close to the homes on Pine. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:plain_against:05
+  passage: 'Mayor Brandt: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Evening. I own a small shop downtown. Reject the gun show at the fairgrounds. Families go to the fair. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:plain_against:06
+  passage: 'Clearwater Town Board, item 4. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I''m asking council to deny the range.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:conditional_support:00
+  passage: 'Marlow Town Board, item 9. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. I live on Cedar Court and I wanted to say something tonight. I''d support the range on Route 9 if the hours end at sunset.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p2-siting:conditional_support:01
+  passage: 'Mayor Brandt: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. I live on Cedar Court and I wanted to say something tonight. Approve the permit, as long as there''s a berm on the north side.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p2-siting:amendment_request:00
+  passage: 'Mayor Whitfield: Next up is public comment on item 3. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. Please approve the range, but amend the permit to cap the hours.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: guns.p2-siting:amendment_request:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m for the location. I''d ask council to require a sound wall.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: amendment_request
+- id: guns.p2-siting:rhetorical_ask:00
+  passage: 'Clearwater Village Board, item 14. Mayor Whitfield: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you, council. I''m a parent and a homeowner here. Where else is there a site that''s far from houses and has a backstop? Approve Route 9. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: rhetorical_ask
+- id: guns.p2-siting:rhetorical_ask:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you. I''ve lived in this town for twenty years. Who thought a shooting range next to a school was a good idea? Vote no on this site.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: rhetorical_ask
+- id: guns.p2-siting:same_reason_both_ways:00
+  passage: 'Oak Valley Town Board, item 9. Chair Nakamura: We''ll take public comment now. Please state your name and address for the record, three minutes each. Thank you. I''ve lived in this town for twenty years. The range pays taxes and that''s a good reason to approve it. That''s all I have.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: guns.p2-siting:same_reason_both_ways:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 5. You''ll have three minutes. Go ahead when you''re ready. I''m here on behalf of our neighborhood association. The range pays taxes, and that''s the only thing it has going for it. Reject the site.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: guns.p2-siting:alternative_site:00
+  passage: 'Chair Nakamura: The public hearing is open on item 8. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. Put the gun range at the quarry instead of Route 9. It''s far from the school and the houses. Thank you.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: guns.p2-siting:alternative_site:01
+  passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Thank you, council. I''m a parent and a homeowner here. I''m not against a gun shop, just not on Main. Put it in the industrial park. Thank you.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: alternative_site
+- id: guns.p2-siting:both_sides:00
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I''m here to ask council to approve the range. Thanks, council. Mayor Whitfield: Thank you. Next speaker, please. I live on Cedar Court and I wanted to say something tonight. Please don''t approve the range. It''s the wrong location. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:both_sides:01
+  passage: 'Lakeside Board of Supervisors, item 13. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening. I''m a retired schoolteacher and I live nearby. I oppose the gun range on Route 9. It''s next to the school. Thank you. Mayor Lindqvist: Thank you, sir. Who''s next? Thank you, council. I''m a parent and a homeowner here. Approve the gun show at the fairgrounds. It''s been held here for years. Thank you for your time.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:both_sides:02
+  passage: 'Mayor Whitfield: Next up is public comment on item 4. You''ll have three minutes. Go ahead when you''re ready. Good evening, council. I live on Maple Street. I''m for the location. The owner has run a clean shop in the next county for twenty years. Thanks, council. Mayor Whitfield: Thank you, sir. Who''s next? Evening. I own a small shop downtown. I''m against the location. It''s too close to the homes on Pine. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:long_opponent_short_supporters:00
+  passage: 'Madam Chair Reyes: Next up is public comment on item 13. You''ll have three minutes. Go ahead when you''re ready. Good evening everyone. I''m a longtime resident. I''m here to speak against the range on Route 9. I live a half mile away. We found out about this from a flyer three days ago. The school is on the same road. The noise study was done on a day with wind in the other direction. I''m asking you to find another site. Madam Chair Reyes: Thank you. Next speaker, please. I support the gun range on Route 9. It''s a safe place to practice. Madam Chair Reyes: Thank you, sir. Who''s next? Please approve the range. It''s far from houses and has a good backstop. Madam Chair Reyes: Thank you. Next speaker, please. Approve the gun shop on Main. It''s a legitimate business.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: guns.p2-siting:public_for_officials_against:00
+  passage: 'Mayor Brandt: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. Approve the gun shop on Main. It''s a legitimate business. Thanks, council. Council Member Nakamura: Thank you. I''ll be honest, I''m not there yet. I think we should reject the proposed gun range on Route 9.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: public_for_officials_against
+- id: guns.p2-siting:reason_not_position:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. The property on Route 9 has been empty since the feed store closed. Thank you for your time.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p2-siting:reason_not_position:01
+  passage: 'Mayor Whitfield: Next up is public comment on item 11. You''ll have three minutes. Go ahead when you''re ready. Thank you, council. I''m a parent and a homeowner here. Route 9 gets about six thousand cars a day. That''s what the traffic count said. That''s all I have.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p2-siting:reason_not_position:02
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. Thank you. I''ve lived in this town for twenty years. I didn''t get a notice in the mail about this hearing, and I live right there.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p2-siting:reason_not_position:03
+  passage: 'Chair Okafor: The public hearing is open on item 10. If you''d like to speak, come up to the podium and give your name and address for the record. Good evening everyone. I''m a longtime resident. There''s a school and a gas station on that road. I use both.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p2-siting:passing_mention:00
+  passage: 'Council Member Hale: Under the legislative priorities this year staff listed the library roof, the fleet replacement, the senior van, firearm preemption, and the courthouse parking lot. No discussion tonight, we''ll take them up at the work session.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: guns.p2-siting:passing_mention:01
+  passage: 'City Manager Moreau: Item 4 is the community survey summary. Top priorities were road repair, broadband, housing costs, gun violence, and flood control. The full survey is on the website. Questions? Seeing none, we''ll move on.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: passing_mention
+- id: guns.p2-siting:unrelated_sense:00
+  passage: Good evening. I'm with the public works crew and I wanted to say we got a new glue gun for the sign shop. It's a big upgrade. That's all I have, thank you.
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: guns.p2-siting:unrelated_sense:01
+  passage: Hi. I'm the track coach. We'd like to borrow the starting pistol and timer from the city for the invitational on Saturday. If someone could unlock the storage room, I'd appreciate it.
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: guns.p2-siting:unrelated_sense:02
+  passage: 'Police Chief Brandt: I''d like to introduce Officer Hale, who qualified as top shot at the state range this month. He carries his service weapon every day and we''re proud of him. Please give him a hand.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: unrelated_sense
+- id: guns.p2-siting:routine_update:00
+  passage: 'Police Chief Brandt: A quick update. Reports of shots fired were down in the third quarter and all of them are posted on the transparency page. Nothing for council to act on today. Any questions? No? Thank you.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: guns.p2-siting:routine_update:01
+  passage: 'Clerk Moreau: The concealed carry permit counts are posted on the county website, so I won''t read them out. There''s nothing for council to vote on, that''s just the monthly report.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: routine_update
+- id: guns.p2-siting:wrong_topic:00
+  passage: 'Mayor Brandt: We have a request to rezone the lot at Third and Grant for a two-story office building. Staff: The planning commission recommended approval five to one. No one signed up to speak.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: guns.p2-siting:wrong_topic:01
+  passage: I'm speaking in favor of the new senior center roof. The old one leaks over the card room, and we put buckets down every time it rains. Please fund it.
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: guns.p2-siting:wrong_topic:02
+  passage: 'Mayor Lindqvist: The next item is the fire department''s request for a replacement ladder truck. Chief: The current truck is twenty-two years old. Council Member Hale: How long is the delivery time? Chief: About eighteen months.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: wrong_topic
+- id: guns.p2-siting:staff_paraphrase:00
+  passage: 'Council Member Diaz: I want to say that we''ve heard from a lot of neighbors who want us to approve the proposed gun range on Route 9. I''ve heard it at the grocery store and in my inbox.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p2-siting:staff_paraphrase:01
+  passage: 'City Manager Hale: Staff has taken several calls from residents who would like the council to reject the proposed gun range on Route 9. We''ve logged all of them.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p2-siting:staff_paraphrase:02
+  passage: 'Council Member Okafor: The emails we received this week are running about two to one asking us to approve the proposed gun range on Route 9. I''ve read every one.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p2-siting:staff_paraphrase:03
+  passage: 'Council Member Lindqvist: As the previous speaker mentioned, folks want us to reject the proposed gun range on Route 9. I just want to make sure that''s reflected in the record.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: staff_paraphrase
+- id: guns.p2-siting:council_question_to_staff:00
+  passage: 'Council Member Diaz: Staff, if we were to approve the proposed gun range on Route 9, what would it cost us in the first year and who would run it? City Manager Hale: I''ll get you a number by Friday.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: guns.p2-siting:council_question_to_staff:01
+  passage: 'Council Member Okafor: Before we go further, can someone walk me through what it would take to approve the proposed gun range on Route 9? I don''t have a view yet, I just want to understand it. City Attorney Lindqvist: Sure, I can do that.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: council_question_to_staff
+- id: guns.p2-siting:officials_only:00
+  passage: 'Chair Nakamura: No one has signed up to speak on the proposed gun range on Route 9, so we''ll go to council. Council Member Diaz: I''m for it. I think we should approve the proposed gun range on Route 9. Council Member Hale: I''m not there. I think we should reject the proposed gun range on Route 9.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: guns.p2-siting:officials_only:01
+  passage: 'Chair Nakamura: Council, discussion on the proposed gun range on Route 9. Council Member Okafor: My view is we should reject the proposed gun range on Route 9. Council Member Lindqvist: I disagree, I''d like us to approve the proposed gun range on Route 9. Council Member Diaz: I can see both sides, so let''s hear from staff first. There were no speaker cards for this item.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: officials_only
+- id: guns.p2-siting:consent_vote:00
+  passage: 'Chair Nakamura: Items 5 through 11 are on the consent agenda, including the proposed gun range on Route 9. Does any member want to pull an item? Hearing none, I''ll take a motion. Council Member Diaz: So moved. Council Member Hale: Second. All in favor? Aye. Motion carries seven to zero.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: consent_vote
+- id: guns.p2-siting:procedural_continuance:00
+  passage: 'Chair Nakamura: Item 9, the proposed gun range on Route 9. We have no one signed up to speak. Council Member Okafor: I move to continue this item to the January 12 meeting so staff can finish the cost estimate. Council Member Lindqvist: Second. All in favor? Aye.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: procedural_continuance
+- id: guns.p2-siting:no_public_comment:00
+  passage: 'Chair Nakamura: Is there anyone who would like to speak on the proposed gun range on Route 9? Anyone in the chamber or on the phone? Seeing no one, I''ll close the public hearing and bring it back to council for discussion.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: did_not_speak
+  case: no_public_comment
+- id: guns.p1-gun-measure:independence:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Please adopt the ordinance limiting firearms in city parks. But the gun range on Route 9 should be approved. I don''t have a problem with the range. That''s all I have.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: guns.p2-siting:independence:00
+  passage: 'Mayor Brandt: I''ll open the floor for public comment. First speaker, please state your address for the record. I live on Cedar Court and I wanted to say something tonight. Please adopt the ordinance limiting firearms in city parks. But the gun range on Route 9 should be approved. I don''t have a problem with the range. That''s all I have.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: guns.p2-siting:independence:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I don''t want the gun shop on Main Street. I''m against that location. But I don''t support the ordinance limiting firearms either, that''s a state matter. Thanks, council.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: guns.p1-gun-measure:independence:01
+  passage: 'Mayor Whitfield: The public hearing is open on item 6. If you''d like to speak, come up to the podium and give your name and address for the record. I live on Cedar Court and I wanted to say something tonight. I don''t want the gun shop on Main Street. I''m against that location. But I don''t support the ordinance limiting firearms either, that''s a state matter. Thanks, council.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: guns.p2-siting:independence:02
+  passage: 'Clearwater County Commission, item 9. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I''m against the gun range on Route 9 because it''s next to the school. I''m for the safe storage ordinance though. Thank you for your time.'
+  proposition: guns.p2-siting
+  axis: public_presence
+  expected_label: against_only
+  case: independence
+- id: guns.p1-gun-measure:independence:02
+  passage: 'Clearwater County Commission, item 9. Mayor Lindqvist: We''ll take public comment now. Please state your name and address for the record, three minutes each. Good evening, council. I live on Maple Street. I''m against the gun range on Route 9 because it''s next to the school. I''m for the safe storage ordinance though. Thank you for your time.'
+  proposition: guns.p1-gun-measure
+  axis: public_presence
+  expected_label: for_only
+  case: independence
+- id: guns.p1-gun-measure:officials:plain_for:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Kowal: Item 20, the safe-storage firearms ordinance. We have the staff report; who would like to start? Councilmember Brandvold: Safe storage keeps firearms away from children, and I''ll vote to adopt the ordinance. Councilmember Galvin: I agree with that, and I will say so on the record. Councilmember Brandvold: I move to adopt the safe-storage firearms ordinance. Councilmember Galvin: Second. Mayor Kowal: Clerk, call the roll. Roll call. Councilmember Moreau: aye. Councilmember Galvin: aye. Councilmember Quarles: aye. Councilmember Oyelaran: aye. Mayor Kowal: The motion carries, four to zero.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:officials:plain_for:01
+  passage: 'Mayor Ibarra: Moving on to the safe-storage firearms ordinance. Staff has presented, and the floor is open to the members. Councilmember Dunleavy: Before a motion, a word. I support the ordinance; it is a modest rule with a real safety benefit. Mayor Ibarra: Understood. Councilmember Estrada? Councilmember Estrada: This is a reasonable limit, and I am a yes. Councilmember Estrada: I move to adopt the safe-storage firearms ordinance. Councilmember Dunleavy: Second. Mayor Ibarra: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:officials:plain_for:02
+  passage: 'Alder County Board of Commissioners, item 2. Chair Rasmussen: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Commissioner Corrigan: This is a reasonable limit, and I am a yes. Chair Rasmussen: Is there a motion? Commissioner Corrigan: So moved, to adopt the safe-storage firearms ordinance. Commissioner Lindqvist: Second. Chair Rasmussen: Discussion? Commissioner Lindqvist: Only that I agree with Corrigan. Chair Rasmussen: Clerk, the vote. Roll call. Commissioner Grewal: aye. Commissioner Vasquez: aye. Commissioner Corrigan: aye. Commissioner Kowal: aye. Chair Rasmussen: The motion carries, four to zero.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: guns.p1-gun-measure:officials:plain_against:00
+  passage: 'Mayor Jessup: Moving on to the safe-storage firearms ordinance. Staff has presented, and the floor is open to the members. Commissioner Ibarra: State law already covers this, and I will vote against a local ordinance that conflicts with it. Mayor Jessup: Thank you, Commissioner Kowal. Commissioner Kowal: I''m not comfortable with the city regulating how residents store property in their homes, so I''m a no. Commissioner Ibarra: I move to reject the safe-storage firearms ordinance. Commissioner Kowal: Second. Mayor Jessup: Clerk, call the roll. Roll call. Commissioner Brandvold: aye. Commissioner Dunleavy: aye. Commissioner Kowal: aye. Commissioner Umber: aye. Commissioner Whitcomb: aye. Commissioner Fenwick: aye. Commissioner Ibarra: aye. Mayor Jessup: That''s 7-0, and the motion passes.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:officials:plain_against:01
+  passage: 'Council President Zeller: Item 12, the safe-storage firearms ordinance. We have the staff report; who would like to start? The motion in the packet is to adopt the safe-storage firearms ordinance. Councilmember Quarles: I''m against this ordinance; it can''t be enforced as written. Councilmember Achterberg: I share that view. Council President Zeller: Motion on the table, then. Roll call. Councilmember Quarles: no. Councilmember Umber: no. Councilmember Oyelaran: no. Councilmember Thackeray: no. Councilmember Achterberg: no. Councilmember Vasquez: no. Councilmember Fairweather: no. Council President Zeller: The motion fails, zero to seven.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:officials:plain_against:02
+  passage: 'Village President Haskell: Item 12, the safe-storage firearms ordinance. We have the staff report; who would like to start? Trustee Moreau: State law already covers this, and I will vote against a local ordinance that conflicts with it. I''m not comfortable with the city regulating how residents store property in their homes, so I''m a no. Village President Haskell: Anyone else? Trustee Jessup: No, I agree with Moreau. Village President Haskell: Hearing no one in favor, the motion to adopt the safe-storage firearms ordinance is withdrawn for lack of a second.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: guns.p1-gun-measure:officials:both_sides:00
+  passage: 'Mayor Kowal: We''re on the safe-storage firearms ordinance. I''ll open it up to members of the board. Councilmember Jessup: Safe storage keeps firearms away from children, and I''ll vote to adopt the ordinance. Councilmember Grewal: State law already covers this, and I will vote against a local ordinance that conflicts with it. Mayor Kowal: Understood. Councilmember Fenwick? Councilmember Fenwick: I''m not comfortable with the city regulating how residents store property in their homes, so I''m a no. Councilmember Jessup: I move to adopt the safe-storage firearms ordinance. Councilmember Oyelaran: Second. Mayor Kowal: Clerk, call the roll. Roll call. Councilmember Abara: aye. Councilmember Jessup: aye. Councilmember Fenwick: no. Councilmember Vasquez: no. Councilmember Oyelaran: aye. Councilmember Grewal: no. Councilmember Dunleavy: no. Mayor Kowal: The motion fails, three to four.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:officials:both_sides:01
+  passage: 'Mayor Oyelaran: Turning to the safe-storage firearms ordinance. I''ll recognize members in order. Councilmember Ekström: I''m against this ordinance; it can''t be enforced as written. Councilmember Nwosu: I see it the other way. I support the ordinance; it is a modest rule with a real safety benefit. Mayor Oyelaran: We have a motion and a second. Roll call. Councilmember Corrigan: no. Councilmember Ibarra: aye. Councilmember Ekström: no. Councilmember Haskell: no. Councilmember Nwosu: aye. Mayor Oyelaran: That''s 2-3, and the motion fails.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:officials:both_sides:02
+  passage: 'Ashgrove City Council, regular meeting. Mayor Corrigan: Turning to the safe-storage firearms ordinance. I''ll recognize members in order. Councilmember Delacroix: This is a reasonable limit, and I am a yes. Councilmember Grewal: I have to disagree. I''m not comfortable with the city regulating how residents store property in their homes, so I''m a no. Councilmember Kowal: I will vote with Delacroix. Mayor Corrigan: Let''s settle this. Roll call. Councilmember Jessup: no. Councilmember Ibarra: no. Councilmember Grewal: no. Councilmember Delacroix: aye. Councilmember Kowal: aye. Mayor Corrigan: The motion fails, two to three.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:officials:both_sides:03
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Rasmussen: We''re on the safe-storage firearms ordinance. I''ll open it up to members of the board. Commissioner Haskell: Safe storage keeps firearms away from children, and I''ll vote to adopt the ordinance. Commissioner Pruitt: I''m against this ordinance; it can''t be enforced as written. Chair Rasmussen: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p1-gun-measure:officials:conditional_support:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Fairweather: Item 15, the safe-storage firearms ordinance. We have the staff report; who would like to start? Councilmember Galvin: I can support the safe-storage firearms ordinance as long as the penalty is a warning for a first offense. With that in the motion, I am a yes. Mayor Fairweather: Thank you, Councilmember Brandvold. Councilmember Brandvold: I agree with Galvin and will vote to adopt the safe-storage firearms ordinance with that condition. Mayor Fairweather: Seeing no objection, we''ll add it to the motion.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p1-gun-measure:officials:conditional_support:01
+  passage: 'Mayor Lindqvist: Item 18, the safe-storage firearms ordinance. We have the staff report; who would like to start? Councilmember Delacroix: I''ll vote yes, provided the penalty is a warning for a first offense. If that''s in the motion, count me in favor. Mayor Lindqvist: Thanks. Councilmember Bellamy, you have the floor. Councilmember Bellamy: I agree with Delacroix and will vote to adopt the safe-storage firearms ordinance with that condition. Mayor Lindqvist: Seeing no objection, we''ll add it to the motion.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p1-gun-measure:officials:rhetorical_ask:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Thackeray: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Councilmember Achterberg: Is there anyone who thinks locking up a firearm around children is too much to ask? So I am voting to adopt the safe-storage firearms ordinance. Council President Thackeray: Understood. Councilmember Rasmussen? Councilmember Rasmussen: No further comment for now.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: guns.p1-gun-measure:officials:rhetorical_ask:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Ekström: We''re on the safe-storage firearms ordinance. I''ll open it up to members of the board. Trustee Corrigan: How exactly will the city enforce what happens inside a person''s home? So I am voting to reject the safe-storage firearms ordinance. Supervisor Ekström: Thank you, Trustee Abara. Trustee Abara: No further comment for now.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: guns.p1-gun-measure:officials:same_reason_both_ways:00
+  passage: 'Chair Achterberg: Moving on to the safe-storage firearms ordinance. Staff has presented, and the floor is open to the members. Supervisor Vasquez: The ordinance would apply citywide, and that is exactly why I am voting to adopt the safe-storage firearms ordinance. Chair Achterberg: Thanks. Supervisor Quarles, you have the floor. Supervisor Quarles: Same reasoning here; I will vote to adopt the safe-storage firearms ordinance.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: guns.p1-gun-measure:officials:same_reason_both_ways:01
+  passage: 'Mayor Thackeray: We''re on the safe-storage firearms ordinance. I''ll open it up to members of the board. Commissioner Dunleavy: The ordinance would apply citywide, and that is exactly why I am voting to reject the safe-storage firearms ordinance. Mayor Thackeray: Thanks. Commissioner Nwosu, you have the floor. Commissioner Nwosu: Same reasoning here; I will vote to reject the safe-storage firearms ordinance.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: guns.p1-gun-measure:officials:long_opponent_short_supporters:00
+  passage: 'Chair Pruitt: the safe-storage firearms ordinance. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Delacroix: State law already covers this, and I will vote against a local ordinance that conflicts with it. I''m not comfortable with the city regulating how residents store property in their homes, so I''m a no. I''m against this ordinance; it can''t be enforced as written. I could go on, but that is where I land: I will vote to reject the safe-storage firearms ordinance. Commissioner Galvin: I disagree. I am for it. Commissioner Yamashiro: Same. I will vote to adopt the safe-storage firearms ordinance. Chair Pruitt: Understood, members. Let''s see where the votes land.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: guns.p1-gun-measure:officials:public_for_officials_against:00
+  passage: 'Marrow Creek Borough Council, item 10. Council President Ibarra: Moving on to the safe-storage firearms ordinance. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to adopt the safe-storage firearms ordinance. Thank you. Council President Ibarra: Thank you. Members? Councilmember Pruitt: After hearing from the public, I''ll vote to reject the safe-storage firearms ordinance. State law already covers this, and I will vote against a local ordinance that conflicts with it. Councilmember Umber: I agree with Pruitt.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: guns.p1-gun-measure:officials:public_for_officials_against:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Whitcomb: Turning to the safe-storage firearms ordinance. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m asking you to reject the safe-storage firearms ordinance. Thank you. Chair Whitcomb: Thank you. Members? Commissioner Dunleavy: After hearing from the public, I''ll vote to adopt the safe-storage firearms ordinance. Safe storage keeps firearms away from children, and I''ll vote to adopt the ordinance. Commissioner Quarles: I agree with Dunleavy.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: guns.p1-gun-measure:officials:independence:00
+  passage: 'Stillwater County Commission, item 7. Chair Fairweather: Item 7, the safe-storage firearms ordinance. We have the staff report; who would like to start? Commissioner Kowal: I have separate concerns about the gun range location, and I''ll take that up when it comes back. On this item, I will vote to adopt the safe-storage firearms ordinance. Chair Fairweather: Thank you, Commissioner Ibarra. Commissioner Ibarra: I have nothing to add to that.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: guns.p1-gun-measure:officials:independence:01
+  passage: 'Mayor Bellamy: We''re on the safe-storage firearms ordinance. I''ll open it up to members of the board. Commissioner Brandvold: I have separate concerns about the gun range location, and I''ll take that up when it comes back. On this item, I will vote to reject the safe-storage firearms ordinance. Mayor Bellamy: Thank you, Commissioner Abara. Go ahead. Commissioner Abara: I have nothing to add to that.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: guns.p1-gun-measure:officials:officials_only:00
+  passage: 'Stillwater County Commission work session, item 21: no vote tonight. Chair Ekström: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Commissioner Thackeray: Safe storage keeps firearms away from children, and I''ll vote to adopt the ordinance. Commissioner Zeller: This is a reasonable limit, and I am a yes. Commissioner Castellan: Count me in for it too. Chair Ekström: Good. Staff has direction.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: guns.p1-gun-measure:officials:officials_only:01
+  passage: 'Brennick Township Board work session, item 4: no vote tonight. Supervisor Delacroix: Item 4, the safe-storage firearms ordinance. We have the staff report; who would like to start? Trustee Oyelaran: I''m not comfortable with the city regulating how residents store property in their homes, so I''m a no. Trustee Jessup: State law already covers this, and I will vote against a local ordinance that conflicts with it. Trustee Nwosu: I am against it as well. Supervisor Delacroix: Noted. Staff has direction.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: guns.p1-gun-measure:officials:officials_only:02
+  passage: 'Hollin Bay City Commission work session, item 11: no vote tonight. Mayor Abara: the safe-storage firearms ordinance. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Haskell: I support the ordinance; it is a modest rule with a real safety benefit. Commissioner Vasquez: I disagree. I''m against this ordinance; it can''t be enforced as written. Commissioner Grewal: I lean toward Haskell on this. Mayor Abara: We do not agree, and that is useful for staff to hear.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: guns.p1-gun-measure:officials:no_public_comment:00
+  passage: 'Brennick Township Board, item 5. Supervisor Achterberg: We have no public comment on this one. Members? Trustee Castellan: I support the ordinance; it is a modest rule with a real safety benefit. Trustee Castellan: I move to adopt the safe-storage firearms ordinance. Trustee Ekström: Second. Supervisor Achterberg: Clerk, call the roll. Roll call. Trustee Haskell: aye. Trustee Thackeray: aye. Trustee Quarles: aye. Trustee Castellan: aye. Trustee Ekström: aye. Supervisor Achterberg: That''s 5-0, and the motion passes.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: guns.p1-gun-measure:officials:no_public_comment:01
+  passage: 'Stillwater County Commission, item 2. Chair Brandvold: We have no public comment on this one. Discussion? Commissioner Grewal: I''m against this ordinance; it can''t be enforced as written. Commissioner Yamashiro: I agree. Chair Brandvold: Motion to reject the safe-storage firearms ordinance? Commissioner Grewal: So moved. Commissioner Yamashiro: Second. Chair Brandvold: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: guns.p1-gun-measure:officials:amendment_request:00
+  passage: 'Quillby Village Board, regular meeting. Village President Zeller: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Trustee Estrada: Before I say how I will vote, could staff tell me whether the motion can be amended so that the penalty is a warning for a first offense? Village President Zeller: Thank you, Trustee Lindqvist. Trustee Lindqvist: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: guns.p1-gun-measure:officials:amendment_request:01
+  passage: 'Chair Ekström: the safe-storage firearms ordinance. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Galvin: I have a question about the wording. Can we revise it so that the penalty is a warning for a first offense? I''d like to see that language first. Chair Ekström: Thank you, Commissioner Nwosu. Commissioner Nwosu: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: guns.p1-gun-measure:officials:reason_not_position:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Nwosu: the safe-storage firearms ordinance. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Sandoval: I am not ready to say how I will vote. I keep coming back to preemption under state law. I want to hear more from staff. Chair Nwosu: Understood. Supervisor Delacroix? Supervisor Delacroix: Same here. I have not made up my mind and I will keep reading.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p1-gun-measure:officials:reason_not_position:01
+  passage: 'Chair Galvin: the safe-storage firearms ordinance. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Abara: I am not ready to say how I will vote. I keep coming back to preemption under state law. I want to hear more from staff. Chair Galvin: Thank you, Commissioner Thackeray. Go ahead. Commissioner Thackeray: Same here. I have not made up my mind and I will keep reading.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p1-gun-measure:officials:passing_mention:00
+  passage: 'Stillwater County Commission, capital plan overview. Chair Bellamy: Here is the list. Commissioner Thackeray: Under the capital list this year staff has the senior van, the safe-storage ordinance, the library roof, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: guns.p1-gun-measure:officials:passing_mention:01
+  passage: 'Alder County Board of Commissioners, capital plan overview. Chair Dunleavy: Here is the list. Commissioner Haskell: Under the capital list this year staff has the senior van, the safe-storage ordinance, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: guns.p1-gun-measure:officials:unrelated_sense:00
+  passage: 'Tern Hollow City Council, item 16. Mayor Fenwick: Staff has a short item. Councilmember Bellamy: Staff noted the glue gun class at the library is full. Mayor Fenwick: Thank you, Councilmember Yamashiro. Councilmember Yamashiro: Nothing from me; I am glad it is handled.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: guns.p1-gun-measure:officials:unrelated_sense:01
+  passage: 'Quillby Village Board, item 19. Village President Corrigan: Staff has a short item. Trustee Castellan: The shop teacher asked about nail gun safety training for the summer program. Village President Corrigan: Thanks. Trustee Sandoval, you have the floor. Trustee Sandoval: Nothing from me; I am glad it is handled.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: guns.p1-gun-measure:officials:routine_update:00
+  passage: 'Marrow Creek Borough Council, staff updates. Council President Ibarra: Any updates from staff? Staff: The police chief reports the department''s quarterly equipment inventory was filed. Councilmember Corrigan: Thank you, that is helpful. Council President Ibarra: Noted. Next item.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: guns.p1-gun-measure:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Brandvold: Any updates from staff? Staff: The police chief reports the department''s quarterly equipment inventory was filed. No action is requested, and the report is for information only. Commissioner Haskell: Thank you, that is helpful. Chair Brandvold: Noted. Next item.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: guns.p1-gun-measure:officials:staff_paraphrase:00
+  passage: 'Windermoor Board of Supervisors, item 16. Chair Dunleavy: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Staff: We''ve heard from a lot of residents about the safe-storage ordinance, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Nwosu: Thank you. I will read them. Chair Dunleavy: We''ll take the item up at the next meeting.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: guns.p1-gun-measure:officials:staff_paraphrase:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Vasquez: Item 19, the safe-storage firearms ordinance. We have the staff report; who would like to start? Staff: Residents have told us they care about the safe-storage ordinance. We have included the comments we received in your packet. Trustee Kowal: Thank you. I will read them. Supervisor Vasquez: We''ll take the item up at the next meeting.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: guns.p1-gun-measure:officials:council_question_to_staff:00
+  passage: 'Chair Bellamy: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Supervisor Fairweather: Does state law preempt this? Staff: I will get that to you tomorrow. Supervisor Nwosu: And one more question: Who would enforce the ordinance? Staff: We will include that as well.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: guns.p1-gun-measure:officials:council_question_to_staff:01
+  passage: 'Chair Haskell: Next on the agenda, the safe-storage firearms ordinance. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Brandvold: Who would enforce the ordinance? Staff: I will get that to you tomorrow. Commissioner Fenwick: And one more question: What do neighboring towns do? Staff: We will include that as well.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: guns.p1-gun-measure:officials:council_question_to_staff:02
+  passage: 'Supervisor Kowal: Moving on to the safe-storage firearms ordinance. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Trustee Grewal: What do neighboring towns do? Staff: I will get that to you tomorrow. Trustee Fenwick: And one more question: Does state law preempt this? Staff: We will include that as well.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: guns.p1-gun-measure:officials:consent_vote:00
+  passage: 'Tern Hollow City Council, consent agenda. Mayor Moreau: Items 7 through 10 are on the consent agenda: Resolution declaring surplus vehicles; Appointment to the library board; resolution to adopt the safe-storage firearms ordinance; and Approval of the bills list. Does any member wish to pull an item for discussion? Hearing none. Councilmember Grewal: Move to approve the consent agenda. Councilmember Umber: Second. Mayor Moreau: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p1-gun-measure:officials:consent_vote:01
+  passage: 'Ashgrove City Council, consent agenda. Mayor Sandoval: Items 20 through 23 are on the consent agenda: Renewal of the janitorial contract; Street closure for the fall parade; resolution to adopt the safe-storage firearms ordinance; and Appointment to the library board. Does any member wish to pull an item for discussion? No one. Councilmember Oyelaran: Move to approve the consent agenda. Councilmember Yamashiro: Second. Mayor Sandoval: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p1-gun-measure:officials:consent_vote:02
+  passage: 'Alder County Board of Commissioners, item 18. Chair Haskell: Resolution to adopt the safe-storage firearms ordinance. Is there any discussion? Hearing none. Commissioner Thackeray: Move approval. Commissioner Castellan: Second. Chair Haskell: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p1-gun-measure:officials:consent_vote:03
+  passage: 'Stillwater County Commission, item 4. Chair Whitcomb: Resolution to adopt the safe-storage firearms ordinance. Is there any discussion? No discussion. Commissioner Nwosu: Move approval. Commissioner Delacroix: Second. Chair Whitcomb: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p1-gun-measure:officials:procedural_continuance:00
+  passage: 'Mayor Achterberg: Item 12, the safe-storage firearms ordinance. We have the staff report; who would like to start? Councilmember Fairweather: I move to continue the safe-storage firearms ordinance to the second meeting in March. Councilmember Corrigan: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p1-gun-measure:officials:procedural_continuance:01
+  passage: 'Pellam Town Board, item 4. Supervisor Ibarra: Item 4, the safe-storage firearms ordinance. We have the staff report; who would like to start? Trustee Delacroix: I move to table the safe-storage firearms ordinance until staff finishes the revised report. Trustee Corrigan: Second. Supervisor Ibarra: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p1-gun-measure:officials:procedural_continuance:02
+  passage: 'Stillwater County Commission, regular meeting. Chair Haskell: Item 2, the safe-storage firearms ordinance. We have the staff report; who would like to start? Commissioner Galvin: I move to refer the safe-storage firearms ordinance to the committee for review. Commissioner Yamashiro: Second. Chair Haskell: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p1-gun-measure:officials:procedural_continuance:03
+  passage: 'Mayor Rasmussen: We''re on the safe-storage firearms ordinance. I''ll open it up to members of the board. Commissioner Sandoval: I move to postpone the safe-storage firearms ordinance to the next regular meeting. Commissioner Haskell: Second. Mayor Rasmussen: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p1-gun-measure:officials:wrong_topic:00
+  passage: 'Quillby Village Board, item 9, the farmers market permit. Village President Thackeray: Discussion? Trustee Nwosu: I support it; the need is clear. Trustee Whitcomb: I agree. I move to approve the Saturday farmers market permit. Trustee Nwosu: Second. Village President Thackeray: All in favor? Aye. It passes unanimously.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: guns.p1-gun-measure:officials:wrong_topic:01
+  passage: 'Hollin Bay City Commission, item 18, the library roof repair. Mayor Delacroix: Discussion? Commissioner Lindqvist: I support it; the need is clear. Commissioner Quarles: I agree. I move to fund the library roof repair. Commissioner Lindqvist: Second. Mayor Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: guns.p1-gun-measure:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 2, the senior center van purchase. Supervisor Umber: Discussion? Trustee Pruitt: I support it; the need is clear. Trustee Castellan: I agree. I move to buy the senior center van. Trustee Pruitt: Second. Supervisor Umber: All in favor? Aye. It passes unanimously.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: guns.p1-gun-measure:officials:public_only:00
+  passage: 'Ashgrove City Council, item 21. Mayor Fairweather: Public comment on the safe-storage firearms ordinance. Resident: I live on the east side. Please adopt the safe-storage firearms ordinance. Thank you. Mayor Fairweather: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: guns.p1-gun-measure:officials:public_only:01
+  passage: 'Quillby Village Board, item 22. Village President Oyelaran: Public comment on the safe-storage firearms ordinance. Resident: I live on the east side. Please reject the safe-storage firearms ordinance. Thank you. Village President Oyelaran: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: guns.p1-gun-measure
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: guns.p2-siting:officials:plain_for:00
+  passage: 'Mayor Jessup: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Councilmember Quarles: The site is in an industrial district with a proper setback, and I''ll vote to approve it. Councilmember Kowal: I agree with that, and I will say so on the record. Councilmember Quarles: I move to approve the location of the indoor gun range on Ferris Road. Councilmember Kowal: Second. Mayor Jessup: Clerk, call the roll. Roll call. Councilmember Whitcomb: aye. Councilmember Quarles: aye. Councilmember Grewal: aye. Councilmember Sandoval: aye. Mayor Jessup: That''s 4-0, and the motion passes.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:officials:plain_for:01
+  passage: 'Chair Galvin: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Commissioner Moreau: Before a motion, a word. I support the range at Ferris Road; it meets every requirement in our code. Chair Galvin: Understood. Commissioner Delacroix? Commissioner Delacroix: The location is appropriate and the conditions are sound. I am a yes. Commissioner Delacroix: I move to approve the location of the indoor gun range on Ferris Road. Commissioner Moreau: Second. Chair Galvin: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:officials:plain_for:02
+  passage: 'Quillby Village Board, regular meeting. Village President Quarles: Next on the agenda, the proposed indoor gun range on Ferris Road. Members, discussion? Trustee Nwosu: The location is appropriate and the conditions are sound. I am a yes. Village President Quarles: Is there a motion? Trustee Nwosu: So moved, to approve the location of the indoor gun range on Ferris Road. Trustee Ekström: Second. Village President Quarles: Discussion? Trustee Ekström: Only that I agree with Nwosu. Village President Quarles: Clerk, the vote. Roll call. Trustee Jessup: aye. Trustee Grewal: aye. Trustee Moreau: aye. Trustee Nwosu: aye. Trustee Ekström: aye. Village President Quarles: The motion carries, five to zero.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: guns.p2-siting:officials:plain_against:00
+  passage: 'Quillby Village Board, regular meeting. Village President Dunleavy: Next on the agenda, the proposed indoor gun range on Ferris Road. Members, discussion? Trustee Moreau: Ferris Road is too close to the school bus route, so I''ll vote to deny the location. Village President Dunleavy: Understood. Trustee Grewal? Trustee Grewal: I can''t approve a range at that site; the setback is not enough for me. Trustee Moreau: I move to deny the location of the indoor gun range on Ferris Road. Trustee Grewal: Second. Village President Dunleavy: Clerk, call the roll. Roll call. Trustee Castellan: aye. Trustee Kowal: aye. Trustee Grewal: aye. Trustee Moreau: aye. Trustee Oyelaran: aye. Village President Dunleavy: That''s 5-0, and the motion passes.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:officials:plain_against:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Moreau: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to approve the location of the indoor gun range on Ferris Road. Councilmember Estrada: I''m against the Ferris Road location. Councilmember Kowal: I share that view. Mayor Moreau: Motion on the table, then. Roll call. Councilmember Corrigan: no. Councilmember Kowal: no. Councilmember Estrada: no. Councilmember Lindqvist: no. Councilmember Abara: no. Councilmember Castellan: no. Councilmember Fairweather: no. Mayor Moreau: The motion fails, zero to seven.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:officials:plain_against:02
+  passage: 'Marrow Creek Borough Council, item 8. Council President Umber: Turning to the proposed indoor gun range on Ferris Road. I''ll recognize members in order. Councilmember Dunleavy: Ferris Road is too close to the school bus route, so I''ll vote to deny the location. I can''t approve a range at that site; the setback is not enough for me. Council President Umber: Anyone else? Councilmember Whitcomb: No, I agree with Dunleavy. Council President Umber: Hearing no one in favor, the motion to approve the location of the indoor gun range on Ferris Road is withdrawn for lack of a second.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: guns.p2-siting:officials:both_sides:00
+  passage: 'Village President Moreau: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Trustee Dunleavy: The site is in an industrial district with a proper setback, and I''ll vote to approve it. Trustee Pruitt: Ferris Road is too close to the school bus route, so I''ll vote to deny the location. Village President Moreau: Understood. Trustee Whitcomb? Trustee Whitcomb: I can''t approve a range at that site; the setback is not enough for me. Trustee Dunleavy: I move to approve the location of the indoor gun range on Ferris Road. Trustee Vasquez: Second. Village President Moreau: Clerk, call the roll. Roll call. Trustee Whitcomb: no. Trustee Vasquez: aye. Trustee Pruitt: no. Trustee Dunleavy: aye. Trustee Haskell: no. Village President Moreau: That''s 2-3, and the motion fails.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:officials:both_sides:01
+  passage: 'Mayor Yamashiro: Item 2, the proposed indoor gun range on Ferris Road. We have the staff report; who would like to start? Councilmember Estrada: I''m against the Ferris Road location. Councilmember Jessup: I see it the other way. I support the range at Ferris Road; it meets every requirement in our code. Mayor Yamashiro: We have a motion and a second. Roll call. Councilmember Ibarra: aye. Councilmember Estrada: no. Councilmember Whitcomb: no. Councilmember Lindqvist: no. Councilmember Jessup: aye. Mayor Yamashiro: The motion fails, two to three.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:officials:both_sides:02
+  passage: 'Stillwater County Commission, item 24. Chair Sandoval: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Fenwick: The location is appropriate and the conditions are sound. I am a yes. Commissioner Whitcomb: I have to disagree. I can''t approve a range at that site; the setback is not enough for me. Commissioner Oyelaran: I will vote with Fenwick. Chair Sandoval: Let''s settle this. Roll call. Commissioner Oyelaran: aye. Commissioner Fenwick: aye. Commissioner Whitcomb: no. Commissioner Pruitt: no. Commissioner Fairweather: no. Chair Sandoval: The motion fails, two to three.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:officials:both_sides:03
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Whitcomb: Next on the agenda, the proposed indoor gun range on Ferris Road. Members, discussion? Councilmember Jessup: The site is in an industrial district with a proper setback, and I''ll vote to approve it. Councilmember Ibarra: I''m against the Ferris Road location. Council President Whitcomb: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: guns.p2-siting:officials:conditional_support:00
+  passage: 'Chair Pruitt: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Umber: I can support the proposed indoor gun range on Ferris Road as long as the hours of operation are limited by the conditional use permit. With that in the motion, I am a yes. Chair Pruitt: Thanks. Commissioner Yamashiro, you have the floor. Commissioner Yamashiro: I agree with Umber and will vote to approve the location of the indoor gun range on Ferris Road with that condition. Chair Pruitt: Seeing no objection, we''ll add it to the motion.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p2-siting:officials:conditional_support:01
+  passage: 'Pellam Town Board, item 16. Supervisor Moreau: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Trustee Umber: I''ll vote yes, provided the hours of operation are limited by the conditional use permit. If that''s in the motion, count me in favor. Supervisor Moreau: Understood. Trustee Pruitt? Trustee Pruitt: I agree with Umber and will vote to approve the location of the indoor gun range on Ferris Road with that condition. Supervisor Moreau: Seeing no objection, we''ll add it to the motion.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: guns.p2-siting:officials:rhetorical_ask:00
+  passage: 'Mayor Castellan: Turning to the proposed indoor gun range on Ferris Road. I''ll recognize members in order. Commissioner Achterberg: If the site meets the code, on what basis do we turn it down? So I am voting to approve the location of the indoor gun range on Ferris Road. Mayor Castellan: Thanks. Commissioner Yamashiro, you have the floor. Commissioner Yamashiro: No further comment for now.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: guns.p2-siting:officials:rhetorical_ask:01
+  passage: 'Mayor Vasquez: Turning to the proposed indoor gun range on Ferris Road. I''ll recognize members in order. Councilmember Grewal: Would you put a range next to a bus route? So I am voting to deny the location of the indoor gun range on Ferris Road. Mayor Vasquez: Thank you, Councilmember Achterberg. Councilmember Achterberg: No further comment for now.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: guns.p2-siting:officials:same_reason_both_ways:00
+  passage: 'Alder County Board of Commissioners, item 13. Chair Brandvold: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Moreau: The parcel is zoned light industrial, and that is exactly why I am voting to approve the location of the indoor gun range on Ferris Road. Chair Brandvold: Thank you, Commissioner Pruitt. Commissioner Pruitt: Same reasoning here; I will vote to approve the location of the indoor gun range on Ferris Road.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: guns.p2-siting:officials:same_reason_both_ways:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Bellamy: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Trustee Brandvold: The parcel is zoned light industrial, and that is exactly why I am voting to deny the location of the indoor gun range on Ferris Road. Supervisor Bellamy: Thank you, Trustee Pruitt. Trustee Pruitt: Same reasoning here; I will vote to deny the location of the indoor gun range on Ferris Road.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: guns.p2-siting:officials:long_opponent_short_supporters:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Zeller: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Commissioner Whitcomb: Ferris Road is too close to the school bus route, so I''ll vote to deny the location. I can''t approve a range at that site; the setback is not enough for me. I''m against the Ferris Road location. I could go on, but that is where I land: I will vote to deny the location of the indoor gun range on Ferris Road. Commissioner Vasquez: I disagree. I am for it. Commissioner Thackeray: Same. I will vote to approve the location of the indoor gun range on Ferris Road. Mayor Zeller: Understood, members. Let''s see where the votes land.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: guns.p2-siting:officials:public_for_officials_against:00
+  passage: 'Chair Castellan: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. We will take public comment first. Resident: I live on the east side. I''m asking you to approve the location of the indoor gun range on Ferris Road. Thank you. Chair Castellan: Thank you. Members? Supervisor Brandvold: After hearing from the public, I''ll vote to deny the location of the indoor gun range on Ferris Road. Ferris Road is too close to the school bus route, so I''ll vote to deny the location. Supervisor Ekström: I agree with Brandvold.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: guns.p2-siting:officials:public_for_officials_against:01
+  passage: 'Council President Whitcomb: Next on the agenda, the proposed indoor gun range on Ferris Road. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to deny the location of the indoor gun range on Ferris Road. Thank you. Council President Whitcomb: Thank you. Members? Councilmember Grewal: After hearing from the public, I''ll vote to approve the location of the indoor gun range on Ferris Road. The site is in an industrial district with a proper setback, and I''ll vote to approve it. Councilmember Sandoval: I agree with Grewal.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: guns.p2-siting:officials:independence:00
+  passage: 'Marrow Creek Borough Council, item 14. Council President Moreau: Next on the agenda, the proposed indoor gun range on Ferris Road. Members, discussion? Councilmember Grewal: I have separate concerns about the firearms ordinance, and I''ll take that up when it comes back. On this item, I will vote to approve the location of the indoor gun range on Ferris Road. Council President Moreau: Thanks. Councilmember Yamashiro, you have the floor. Councilmember Yamashiro: I have nothing to add to that.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: guns.p2-siting:officials:independence:01
+  passage: 'Supervisor Quarles: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Trustee Galvin: I have separate concerns about the firearms ordinance, and I''ll take that up when it comes back. On this item, I will vote to deny the location of the indoor gun range on Ferris Road. Supervisor Quarles: Thanks. Trustee Nwosu, you have the floor. Trustee Nwosu: I have nothing to add to that.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: guns.p2-siting:officials:officials_only:00
+  passage: 'Alder County Board of Commissioners work session, item 20: no vote tonight. Chair Achterberg: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Kowal: The site is in an industrial district with a proper setback, and I''ll vote to approve it. Commissioner Yamashiro: The location is appropriate and the conditions are sound. I am a yes. Commissioner Corrigan: Count me in for it too. Chair Achterberg: Good. Staff has direction.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: guns.p2-siting:officials:officials_only:01
+  passage: 'Alder County Board of Commissioners work session, item 23: no vote tonight. Chair Fairweather: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Commissioner Brandvold: I can''t approve a range at that site; the setback is not enough for me. Commissioner Whitcomb: Ferris Road is too close to the school bus route, so I''ll vote to deny the location. Commissioner Kowal: I am against it as well. Chair Fairweather: Noted. Staff has direction.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: guns.p2-siting:officials:officials_only:02
+  passage: 'Pellam Town Board work session, item 4: no vote tonight. Supervisor Dunleavy: Turning to the proposed indoor gun range on Ferris Road. I''ll recognize members in order. Trustee Grewal: I support the range at Ferris Road; it meets every requirement in our code. Trustee Abara: I disagree. I''m against the Ferris Road location. Trustee Rasmussen: I lean toward Grewal on this. Supervisor Dunleavy: We do not agree, and that is useful for staff to hear.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: guns.p2-siting:officials:no_public_comment:00
+  passage: 'Marrow Creek Borough Council, item 16. Council President Yamashiro: No one has signed up for public comment on this item. Members? Councilmember Grewal: I support the range at Ferris Road; it meets every requirement in our code. Councilmember Grewal: I move to approve the location of the indoor gun range on Ferris Road. Councilmember Oyelaran: Second. Council President Yamashiro: Clerk, call the roll. Roll call. Councilmember Grewal: aye. Councilmember Estrada: aye. Councilmember Nwosu: aye. Councilmember Abara: aye. Councilmember Castellan: aye. Councilmember Sandoval: aye. Councilmember Oyelaran: aye. Council President Yamashiro: The motion carries, seven to zero.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: guns.p2-siting:officials:no_public_comment:01
+  passage: 'Stillwater County Commission, item 16. Chair Achterberg: No one has signed up for public comment on this item. Discussion? Commissioner Sandoval: I''m against the Ferris Road location. Commissioner Abara: I agree. Chair Achterberg: Motion to deny the location of the indoor gun range on Ferris Road? Commissioner Sandoval: So moved. Commissioner Abara: Second. Chair Achterberg: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: guns.p2-siting:officials:amendment_request:00
+  passage: 'Village President Haskell: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Trustee Umber: Before I say how I will vote, could staff tell me whether the motion can be amended so that the hours of operation are limited by the conditional use permit? Village President Haskell: Thank you, Trustee Kowal. Go ahead. Trustee Kowal: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: guns.p2-siting:officials:amendment_request:01
+  passage: 'Quillby Village Board, item 16. Village President Bellamy: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Trustee Vasquez: I have a question about the wording. Can we revise it so that the hours of operation are limited by the conditional use permit? I''d like to see that language first. Village President Bellamy: Understood. Trustee Ekström? Trustee Ekström: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: guns.p2-siting:officials:reason_not_position:00
+  passage: 'Marrow Creek Borough Council, item 11. Council President Lindqvist: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Councilmember Haskell: I am not ready to say how I will vote. I keep coming back to the setback from the bus route. I want to hear more from staff. Council President Lindqvist: Understood. Councilmember Thackeray? Councilmember Thackeray: Same here. I have not made up my mind and I will keep reading.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p2-siting:officials:reason_not_position:01
+  passage: 'Village President Haskell: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Trustee Galvin: I am not ready to say how I will vote. I keep coming back to the setback from the bus route. I want to hear more from staff. Village President Haskell: Thank you, Trustee Corrigan. Go ahead. Trustee Corrigan: Same here. I have not made up my mind and I will keep reading.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: guns.p2-siting:officials:passing_mention:00
+  passage: 'Alder County Board of Commissioners, capital plan overview. Chair Castellan: Staff will summarize the list. Commissioner Estrada: Under the capital list this year staff has the library roof, the Ferris Road parcel, the fire station door, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: guns.p2-siting:officials:passing_mention:01
+  passage: 'Brennick Township Board, capital plan overview. Supervisor Abara: Staff will summarize the list. Trustee Corrigan: Under the capital list this year staff has the library roof, the Ferris Road parcel, the senior van, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: guns.p2-siting:officials:unrelated_sense:00
+  passage: 'Tern Hollow City Council, item 22. Mayor Ekström: Staff has a short item. Councilmember Pruitt: Public works said the Ferris Road culvert was replaced. Mayor Ekström: Thank you, Councilmember Dunleavy. Go ahead. Councilmember Dunleavy: Nothing from me; I am glad it is handled.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: guns.p2-siting:officials:unrelated_sense:01
+  passage: 'Ashgrove City Council, item 22. Mayor Yamashiro: Staff has a short item. Councilmember Nwosu: Staff noted the Ferris Road asphalt plant has a new owner. Mayor Yamashiro: Thanks. Councilmember Abara, you have the floor. Councilmember Abara: Nothing from me; I am glad it is handled.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: guns.p2-siting:officials:routine_update:00
+  passage: 'Tern Hollow City Council, staff updates. Mayor Fenwick: Any updates from staff? Staff: The zoning administrator reports the quarterly permit counts were filed. Councilmember Castellan: Thank you, that is helpful. Mayor Fenwick: Noted. Next item.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: guns.p2-siting:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Moreau: Any updates from staff? Staff: The zoning administrator reports the quarterly permit counts were filed. No action is requested, and the report is for information only. Commissioner Dunleavy: Thank you, that is helpful. Chair Moreau: Noted. Next item.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: guns.p2-siting:officials:staff_paraphrase:00
+  passage: 'Supervisor Haskell: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Staff: We''ve heard from a lot of residents about the Ferris Road parcel, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Brandvold: Thank you. I will read them. Supervisor Haskell: We''ll take the item up at the next meeting.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: guns.p2-siting:officials:staff_paraphrase:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Grewal: Item 3, the proposed indoor gun range on Ferris Road. We have the staff report; who would like to start? Staff: Residents have told us they care about the Ferris Road parcel. We have included the comments we received in your packet. Trustee Rasmussen: Thank you. I will read them. Supervisor Grewal: We''ll take the item up at the next meeting.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: guns.p2-siting:officials:council_question_to_staff:00
+  passage: 'Chair Dunleavy: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Vasquez: What is the zoning on Ferris Road? Staff: I will get that to you tomorrow. Commissioner Castellan: And one more question: How far is the nearest home? Staff: We will include that as well.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: guns.p2-siting:officials:council_question_to_staff:01
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Ibarra: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Supervisor Jessup: How far is the nearest home? Staff: That is in the appendix, and I can walk you through it. Supervisor Abara: And one more question: Is the range indoors only? Staff: We will include that as well.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: guns.p2-siting:officials:council_question_to_staff:02
+  passage: 'Mayor Brandvold: Item 20, the proposed indoor gun range on Ferris Road. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Commissioner Haskell: Is the range indoors only? Staff: I will get that to you tomorrow. Commissioner Castellan: And one more question: What is the zoning on Ferris Road? Staff: We will include that as well.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: guns.p2-siting:officials:consent_vote:00
+  passage: 'Brennick Township Board, consent agenda. Supervisor Pruitt: Items 11 through 14 are on the consent agenda: Minutes of the last meeting; Appointment to the library board; resolution to approve the location of the indoor gun range on Ferris Road; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? No one. Trustee Zeller: Move to approve the consent agenda. Trustee Lindqvist: Second. Supervisor Pruitt: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p2-siting:officials:consent_vote:01
+  passage: 'Pellam Town Board, consent agenda. Supervisor Fenwick: Items 13 through 16 are on the consent agenda: Minutes of the last meeting; Resolution declaring surplus vehicles; resolution to approve the location of the indoor gun range on Ferris Road; and Approval of the bills list. Does any member wish to pull an item for discussion? Hearing none. Trustee Corrigan: Move to approve the consent agenda. Trustee Vasquez: Second. Supervisor Fenwick: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p2-siting:officials:consent_vote:02
+  passage: 'Ashgrove City Council, item 7. Mayor Jessup: Resolution to approve the location of the indoor gun range on Ferris Road. Is there any discussion? Hearing none. Councilmember Ibarra: Move approval. Councilmember Sandoval: Second. Mayor Jessup: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p2-siting:officials:consent_vote:03
+  passage: 'Windermoor Board of Supervisors, item 9. Chair Ibarra: Resolution to approve the location of the indoor gun range on Ferris Road. Is there any discussion? No discussion. Supervisor Zeller: Move approval. Supervisor Dunleavy: Second. Chair Ibarra: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: guns.p2-siting:officials:procedural_continuance:00
+  passage: 'Chair Ibarra: the proposed indoor gun range on Ferris Road. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Brandvold: I move to continue the proposed indoor gun range on Ferris Road to the next regular meeting. Commissioner Yamashiro: Second. Chair Ibarra: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p2-siting:officials:procedural_continuance:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Dunleavy: Next on the agenda, the proposed indoor gun range on Ferris Road. Members, discussion? Commissioner Kowal: I move to table the proposed indoor gun range on Ferris Road until staff finishes the revised report. Commissioner Fenwick: Second. Chair Dunleavy: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p2-siting:officials:procedural_continuance:02
+  passage: 'Mayor Ibarra: Moving on to the proposed indoor gun range on Ferris Road. Staff has presented, and the floor is open to the members. Councilmember Brandvold: I move to refer the proposed indoor gun range on Ferris Road to the committee for review. Councilmember Vasquez: Second. Mayor Ibarra: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p2-siting:officials:procedural_continuance:03
+  passage: 'Brennick Township Board, item 9. Supervisor Haskell: We''re on the proposed indoor gun range on Ferris Road. I''ll open it up to members of the board. Trustee Sandoval: I move to postpone the proposed indoor gun range on Ferris Road to the second meeting in March. Trustee Whitcomb: Second. Supervisor Haskell: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: guns.p2-siting:officials:wrong_topic:00
+  passage: 'Stillwater County Commission, item 24, the library roof repair. Chair Fenwick: Discussion? Commissioner Ekström: I support it; the need is clear. Commissioner Ibarra: I agree. I move to fund the library roof repair. Commissioner Ekström: Second. Chair Fenwick: All in favor? Aye. It passes unanimously.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: guns.p2-siting:officials:wrong_topic:01
+  passage: 'Marrow Creek Borough Council, item 13, the senior center van purchase. Council President Fairweather: Discussion? Councilmember Brandvold: I support it; the need is clear. Councilmember Galvin: I agree. I move to buy the senior center van. Councilmember Brandvold: Second. Council President Fairweather: All in favor? Aye. It passes unanimously.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: guns.p2-siting:officials:wrong_topic:02
+  passage: 'Ashgrove City Council, item 23, the cemetery mowing contract. Mayor Galvin: Discussion? Councilmember Achterberg: I support it; the need is clear. Councilmember Sandoval: I agree. I move to approve the cemetery mowing contract. Councilmember Achterberg: Second. Mayor Galvin: All in favor? Aye. It passes unanimously.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: guns.p2-siting:officials:public_only:00
+  passage: 'Hollin Bay City Commission, item 17. Mayor Rasmussen: Public comment on the proposed indoor gun range on Ferris Road. Resident: I live on the east side. Please approve the location of the indoor gun range on Ferris Road. Thank you. Mayor Rasmussen: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: guns.p2-siting:officials:public_only:01
+  passage: 'Stillwater County Commission, item 15. Chair Umber: Public comment on the proposed indoor gun range on Ferris Road. Resident: I live on the east side. Please deny the location of the indoor gun range on Ferris Road. Thank you. Chair Umber: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: guns.p2-siting:officials:alternative_site:00
+  passage: 'Stillwater County Commission, item 7. Chair Sandoval: Turning to the proposed indoor gun range on Ferris Road. I''ll recognize members in order. Commissioner Estrada: I would rather see this at the quarry property off Route 9. I will vote to deny the location of the indoor gun range on Ferris Road. Chair Sandoval: Thank you, Commissioner Castellan. Go ahead. Commissioner Castellan: I agree with Estrada and will vote the same way.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: guns.p2-siting:officials:alternative_site:01
+  passage: 'Tern Hollow City Council, item 2. Mayor Yamashiro: Item 2, the proposed indoor gun range on Ferris Road. We have the staff report; who would like to start? Councilmember Dunleavy: My vote on the proposed indoor gun range on Ferris Road is no: the quarry property off Route 9 is the better place for it, and I''d say so again. Mayor Yamashiro: Understood. Councilmember Lindqvist? Councilmember Lindqvist: I agree with Dunleavy and will vote the same way.'
+  proposition: guns.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: alternative_site

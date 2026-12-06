@@ -21,7 +21,7 @@ This page documents all data sources, standards, and research contributions used
 ## Quick Navigation
 
 <div style={{display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '15px', margin: '20px 0'}}>
- <a href="#-academic-research" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #2196F3'}}>
+ <a href="#academic-research" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #2196F3'}}>
  <strong> Academic Research</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>MeetingBank, LocalView, Opportunity Insights, CivicSearch, Datamuse API, Roper Center, CDP, City Scrapers</span>
  </a>
@@ -57,19 +57,19 @@ This page documents all data sources, standards, and research contributions used
  <strong> Nonprofit & Philanthropy</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>IRS EO-BMF (1.9M+ orgs), Google BigQuery (5M+ Form 990s), GivingTuesday Data Lake (5.4M+ raw XMLs), ProPublica (Nonprofits, Congress, Campaign Finance, Vital Signs), Every.org, Findhelp, 211, Microsoft CDM, ARDA, HIFLD, NCS</span>
  </a>
- <a href="#-fact-checking" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #8BC34A'}}>
- <strong>Yes Fact-Checking</strong><br/>
+ <a href="#fact-checking" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #8BC34A'}}>
+ <strong>Fact-Checking</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Google, PolitiFact, FactCheck.org</span>
  </a>
- <a href="#-civic-tech--open-source" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #673AB7'}}>
+ <a href="#civic-tech--open-source" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #673AB7'}}>
  <strong> Civic Tech & Open Source</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>GitHub, Code for America, Splink, Aleph, Datashare, Neo4j, NetworkX, hackathons, cloud platforms</span>
  </a>
- <a href="#-community-solutions--use-cases" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #FFEB3B'}}>
+ <a href="#community-solutions--use-cases" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #FFEB3B'}}>
  <strong> Community Solutions & Use Cases</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Spectrum of Engagement, Harvard, Brookings, Reason Foundation, Open Data Impact, Tableau Data Equity Hub, PolicyMap, IATI</span>
  </a>
- <a href="#-civic-engagement-frameworks" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00BCD4'}}>
+ <a href="#civic-engagement-frameworks" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00BCD4'}}>
  <strong> Civic Engagement Frameworks</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Maine Township digital community programs (CivicPlus case study)</span>
  </a>
@@ -1202,8 +1202,8 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - [Grants.gov](#grantsgov)
 - [State Symbols USA (reference)](#state-symbols-usa-reference)
 - [IRS Exempt Organizations Business Master File (EO-BMF)](#irs-exempt-organizations-business-master-file-eo-bmf)
-- [Open States / Plural Policy](#open-states--plural-policy-)
-- [LegiScan](#legiscan-)
+- [Open States / Plural Policy](#open-states--plural-policy)
+- [LegiScan](#legiscan)
 
 ### U.S. Census Bureau
 
@@ -2699,7 +2699,7 @@ https://www.arcgis.com/home/item.html?id=333a74c8e9c64cb6870689d31e8836af
 
 ---
 
-## Yes Fact-Checking
+## Fact-Checking
 
 **In this section:**
 - [Google Fact Check Tools API](#google-fact-check-tools-api)
@@ -3594,7 +3594,7 @@ We are grateful to the following organizations and individuals:
 - IATI Secretariat for international aid transparency
 - U.S. Department of Education for CEDS
 
-**Enterprise Tech for Social Good:**
+### Enterprise Tech for Social Good
 - **Microsoft** - Tech for Social Impact (Nonprofit CDM)
 - **Google** - Data Commons (Knowledge Graph & Civic Data API)
 - **AWS** - Open Data for Good (Registry best practices)

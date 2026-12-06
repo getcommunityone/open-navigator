@@ -14,7 +14,7 @@ import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, type NavKey } from '../utils/navActive'
+import { activeNavKey, isDataExplorerPath, searchFiltersTarget, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
@@ -220,8 +220,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       if (selected) {
         const viewport = scroll.getBoundingClientRect()
         const pill = selected.getBoundingClientRect()
-        if (pill.left < viewport.left) scroll.scrollLeft += Math.floor(pill.left - viewport.left)
-        else if (pill.right > viewport.right) scroll.scrollLeft += Math.ceil(pill.right - viewport.right)
+        // Align any clipped pill to its start snap point (scroll-snap-align: start) so CSS
+        // scroll-snap-type: x proximity never snaps scrollLeft back to an earlier pill and
+        // leaves the selected pill clipped, and repeated ResizeObserver runs stay idempotent (#1567).
+        if (pill.left < viewport.left || pill.right > viewport.right) {
+          scroll.scrollLeft += Math.floor(pill.left - viewport.left)
+        }
       }
       updateEdges()
     }
@@ -234,7 +238,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       observer.disconnect()
       scroll.removeEventListener('scroll', updateEdges)
     }
-  }, [rowPills])
+  }, [rowPills, currentTopic])
   const scrollTopics = (direction: -1 | 1) => {
     const scroll = trendScroll.current
     scroll?.scrollBy({ left: direction * scroll.clientWidth * 0.8, behavior: reducedMotion ? 'auto' : 'smooth' })
@@ -361,7 +365,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     const query = params.toString()
     return query ? `/search?${query}` : '/search'
   }
-  const onSearchPage = location.pathname === '/search'
+  const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
@@ -374,6 +378,27 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   }
 
   const userName = user ? user.full_name || user.username || user.email.split('@')[0] : ''
+  const onDataExplorer = isDataExplorerPath(location.pathname)
+
+  /** Data explorer sits in its own separated section of the profile/account menu, not the main nav (#672). */
+  const dataExplorerSection = (style: CSSProperties, done: () => void) => (
+    <>
+      <div style={menuSectionLabel}>Explore</div>
+      <button
+        type="button"
+        aria-current={onDataExplorer ? 'page' : undefined}
+        style={{
+          ...style,
+          fontWeight: onDataExplorer ? 700 : 600,
+          color: TEAL_DARK,
+          background: onDataExplorer ? TEAL_TINT : 'none',
+        }}
+        onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}
+      >
+        Data explorer
+      </button>
+    </>
+  )
 
   /** The signed-in account's links in the account dropdown. */
   const accountLinks = (style: CSSProperties, done: () => void) =>
@@ -383,7 +408,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
         <button type="button" style={style} onClick={() => { done(); navigate('/settings?section=account&tab=profile') }}>Settings</button>
         <button type="button" style={style} onClick={() => { done(); navigate('/chat') }}>Chat & Contact</button>
         <a href={DOCS_INTRO} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>Documentation ↗</a>
-        <button type="button" style={{ ...style, fontWeight: 600, color: TEAL_DARK }} onClick={() => { done(); navigate(DATA_EXPLORER_ENTRY) }}>Data explorer</button>
+        {dataExplorerSection(style, done)}
         {user.is_admin && (
           <>
             <div style={menuSectionLabel}>Databricks</div>
@@ -391,7 +416,9 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             <a href={DATABRICKS_APP_URL} target="_blank" rel="noopener noreferrer" style={style} onClick={done}>App ↗</a>
           </>
         )}
-        <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
+        <div style={{ borderTop: '1px solid #f5f5f4', marginTop: 4, paddingTop: 4 }}>
+          <button type="button" style={{ ...style, color: '#dc2626', fontWeight: 600 }} onClick={() => { done(); logout() }}>Sign out</button>
+        </div>
       </>
     ) : null
   /** On phones the account menu leads with the site links and search (#1566); hidden from 640px up by CSS. */
@@ -488,9 +515,23 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             <Search size={18} strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <Link
-            to={{ pathname: '/search', search: onSearchPage ? location.search : carried }}
-            replace={onSearchPage}
-            state={onSearchPage ? { ...location.state, openSearchFilters: true } : { fromHome: location.pathname === '/', openSearchFilters: true }}
+            to={filtersLink.to}
+            replace={filtersLink.replace}
+            state={filtersLink.state}
+            onClick={onNavClick(() => {
+              setShowLoginMenu(false)
+              const liveState = (window.history.state as { usr?: unknown } | null)?.usr
+              const target = searchFiltersTarget(
+                location.pathname,
+                location.search,
+                location.state,
+                carried,
+                window.location.pathname,
+                window.location.search,
+                liveState,
+              )
+              navigate(target.to, { replace: target.replace, state: target.state })
+            })}
             className="sh-search-control sh-search-filters"
             aria-label="Open search filters"
             aria-haspopup="dialog"
@@ -546,6 +587,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
                     Chat & Contact
                   </button>
                   {soundItem}
+                  {dataExplorerSection(menuBtn, () => setShowLoginMenu(false))}
                   <div style={{ fontSize: 12, fontWeight: 600, color: '#78716c', padding: '8px 8px 8px', borderTop: '1px solid #f5f5f4', marginTop: 4 }}>Sign in with:</div>
                   {providers.map((provider) => (
                     <button

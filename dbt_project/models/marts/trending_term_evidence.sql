@@ -42,17 +42,19 @@ with served as materialized (
 ),
 
 term as (
-    select c.term_key, c.term, c.term_tsquery::tsquery as q, c.is_sensitive
+    select c.term_key, c.term, c.n_words, c.name_allowed_as, c.term_tsquery::tsquery as q, c.is_sensitive
     from {{ ref('int_trending_term__candidate') }} as c
     where c.term_key in (select term_key from served)
 ),
 
 -- Each government's newest meeting that says the term is already known from the counting step
 -- (int_trending_term__jurisdiction_year.latest_meeting_date), so no transcript is searched blindly here.
+-- For public_official terms, restrict evidence to states where an official of that name serves (#1469).
 gov as materialized (
     select jy.term_key, jy.state_code, jy.jurisdiction_key, max(jy.latest_meeting_date) as latest
     from {{ ref('int_trending_term__jurisdiction_year') }} as jy
-    where jy.term_key in (select term_key from served)
+    inner join term as t on t.term_key = jy.term_key
+    where {{ trending_official_state_match('t.term', 't.n_words', 't.name_allowed_as', 'jy.state_code') }}
     group by jy.term_key, jy.state_code, jy.jurisdiction_key
 ),
 

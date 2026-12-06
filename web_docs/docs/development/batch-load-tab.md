@@ -25,15 +25,15 @@ The Analysis light launch count applies per jurisdiction and selects the newest 
 
 ## Tab 2: Load
 
-Four steps run in order. A failing step stops the run, and **Stop** ends the running step.
+Six steps run in order. A failing step stops the run, and **Stop** ends the running step.
 
 0. **Prepare video names - dbt** (#843) runs `dbt run --select stg_youtube__event`. The promotion step reads each
    video's jurisdiction name from that staging view (#501), and nothing else in a Load run builds it. When the view
    was missing (never built, or dropped when its bronze table was recreated) promotion failed with
    `relation "staging.stg_youtube__event" does not exist` and the rest of the run was skipped. It is one view, so the
-   step takes seconds. Its row shows dbt counts like "Rebuild gold", and the run header adds the two dbt steps
+   step takes seconds. Its row shows dbt counts like "Rebuild gold", and the run header adds the dbt steps
    together.
-Both dbt steps use the profile in `dbt_project/profiles.yml` when that file exists (#875), the same one
+All dbt steps use the profile in `dbt_project/profiles.yml` when that file exists (#875), the same one
 `./scripts/dbt.sh` uses, so a Load run and a run by hand write to the same database. An explicit `DBT_PROFILES_DIR`
 in the environment wins. Each dbt step's log starts with the profiles directory it used.
 
@@ -58,6 +58,23 @@ in the environment wins. Each dbt step's log starts with the profiles directory 
    `bronze_*_from_ai` model must be added to the step; a test fails until it is. That rebuilds
    `event_decision`, `event_meeting`, `event_topic`, `event_place` and the other marts that read the analysis, then the
    `on-run-end` hook refreshes the `public` views the website reads.
+4. **Assign to policy questions - embeddings** (#885, #2007) runs
+   `python -m llm.policy_questions.assign_instances --embed --local-warehouse`. It embeds any new or changed decisions
+   locally (`embed_instances`, no LLM calls) into `bronze.bronze_pq_embedding`, seeds missing unit centroids for curated
+   featured questions from their embedded exemplars into `bronze.bronze_question_centroid` (also populated on full
+   re-cluster by `cluster_questions`), skips decisions already mapped in `bronze.bronze_question_instance`,
+   `curated_question_instance`, or `public.question_instance`, then matches each remaining unmapped decision to
+   the nearest stored question centroid in its coarse theme (`assign_instances`) and upserts matches into
+   `bronze.bronze_question_instance`. Decisions whose best similarity is below the threshold (`below_threshold`) or
+   whose coarse theme has no stored centroids yet (`new_theme`) are counted as **unassigned** and listed in the step's
+   drill-down rather than forced into a wrong question; they wait for the next full re-cluster. `--local-warehouse`
+   uses `llm.policy_questions.db.local_warehouse_url()` (`OPEN_NAVIGATOR_DATABASE_URL`, else `NEON_DATABASE_URL_DEV`),
+   matching promotion and the analysis loader so it can never fall back to `NEON_DATABASE_URL`.
+5. **Rebuild question marts - dbt** (#885, #2007) runs `dbt run --select stg_question_instance+`. `stg_question_instance`
+   deduplicates on `instance_id` (curated rows winning on collision), then refreshes
+   `question_instance`, `int_policy_question_rollup`, `policy_question`, `policy_question_trend`,
+   `meeting_question_link`, and the browse count marts, then the `on-run-end` hook refreshes the `public` views so
+   question pages and their header rollups match the newly assigned decisions.
 
 The **Dry run** box logs the commands without running them. The Load tab has no production switch: it never touches
 production. A real **Deploy** still needs `DEPLOYMENTS_ALLOW_LAUNCH=1` on the API.
@@ -74,8 +91,8 @@ Each step of a Load run records what it did, and the tab shows it the way tab 1 
 
 | Where | What you see |
 |---|---|
-| A run's header | `N files read · N loaded · N skipped · N file errors`, then `N of N models built` once dbt has run |
-| A step's row | count chips: videos, events, recordings for promotion; read, loaded, skipped, errors for the loader; models, built, skipped, failed for dbt |
+| A run's header | `N files read · N loaded · N skipped · N file errors`, `N assigned · N unassigned`, then `N of N models built` once dbt has run |
+| A step's row | count chips: videos, events, recordings for promotion; read, loaded, skipped, errors for the loader; embedded, assigned, unassigned for policy-question assignment; models, built, skipped, failed for dbt |
 | An opened step | every reason with its count and what to do about it, a search box, and a paged table of the items: outcome, reason, file (with a link to the video), and the error text |
 
 Click a reason to filter the table to it. Errors are listed before skips, in the reasons and in the table. The log tail stays below the table.
@@ -87,8 +104,12 @@ How it works:
 
 - The loader takes `--result-json PATH` and writes its counts plus one entry for every file it did **not** load. The
   job runner passes the path, `data/cache/batch_jobs/deployments/<job_id>_load-analysis.result.json`, next to the log.
+- The question-assignment step takes `--result-json PATH` and writes its counts (`embedded`, `assigned`, `unassigned`)
+  plus one entry for every decision left unassigned (or any embedding/assignment error) to
+  `data/cache/batch_jobs/deployments/<job_id>_assign-questions.result.json`.
 - After each dbt step, the runner reads dbt's own `dbt_project/target/run_results.json` and writes
-  `<job_id>_dbt-gold.result.json` (and `<job_id>_dbt-staging.result.json` for the first step) with each model that failed or was skipped and dbt's message. If that file is older
+  `<job_id>_dbt-gold.result.json` (plus `<job_id>_dbt-staging.result.json` and `<job_id>_dbt-questions.result.json`)
+  with each model that failed or was skipped and dbt's message. If that file is older
   than the step (left by another dbt run), nothing is recorded.
 - `GET /api/deployments/{job_id}/result?step=&outcome=&reason=&q=&limit=&offset=` serves a step's counts, its reasons
   with counts, and the filtered, paged items.
@@ -150,6 +171,18 @@ excluded transcript or a low Jev keep-score still skips it.
 The loader's summary line counts how many `Other` videos were kept by each kind of evidence. For one that is still
 skipped, the drill-down's detail column shows the stored type and the title, so a real meeting that slipped through
 can be spotted and marked on the Meeting kinds tab.
+
+### Choosing which "Other" videos to analyze (#627)
+
+The analysis step has its own, earlier filter. `python -m llm.gemini.meeting_transcript_policy` (and the browser drip)
+select a jurisdiction's videos with `fetch_videos` in `llm/gemini/browser_policy_analysis.py`, which by default leaves
+out every video typed OTHER, UNKNOWN or blank, to save model quota. With `--include-untyped-meetings`, which is **on by
+default with `--newest`**, such a video is selected when its title matches
+`meeting|council|commission|committee|board|hearing|briefing` (case-insensitive; `UNTYPED_MEETING_TITLE_RE`), so a
+"Finance Committee Meeting" typed `Other` is analyzed and "Varsity Football Highlights" is not. Junk channels, excluded
+transcripts and LocalView rows stay out as before, and a single `--video-id` still bypasses the filter. The list is
+narrower than the loader's title rule above; `tests/db/test_fetch_videos_untyped_meetings_627.py` runs the query on
+Postgres.
 
 The first matching reason in that order is the one counted. A video with no `bronze_event_youtube` row cannot be judged
 and is loaded, and counted as `unchecked_no_bronze_row`. `--no-gate` turns the skip rules off, `--tier light|full|both`

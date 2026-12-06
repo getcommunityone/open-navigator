@@ -77,6 +77,11 @@ if ! [[ "$PARALLEL" =~ ^[0-9]+$ ]] || (( PARALLEL < 1 )); then
   PARALLEL=1
 fi
 PROXY_ARG="${PROXY:-${YOUTUBE_TRANSCRIPT_PROXY:-}}"
+# Gemini prepaid credits gone (#773): analyze_one writes this file when the analysis exits 4, and run_analyze starts no
+# new jurisdiction once it exists. A file, not a variable, so PARALLEL workers (subshells) share it. Without RUN_DIR
+# the name carries this run's PID, so two stages running at once do not stop each other.
+ANALYZE_BILLING_STOP_FILE="${RUN_DIR:+$RUN_DIR/analyze_billing_stop}"
+ANALYZE_BILLING_STOP_FILE="${ANALYZE_BILLING_STOP_FILE:-${TMPDIR:-/tmp}/analyze_billing_stop.$$}"
 
 if [[ ! -x "$PYTHON" ]]; then
   echo "Missing $PYTHON — create .venv first." >&2
@@ -462,7 +467,13 @@ analyze_one() {
   local ec=0
   "$PYTHON" -m llm.gemini.meeting_transcript_policy "${ana_args[@]}" || ec=$?
   if (( ec != 0 )); then
-    if (( ec == 1 )); then
+    if (( ec == 4 )); then
+      # Exit 4 = Gemini prepaid credits depleted (402). It will not clear until credits are added, so every later
+      # jurisdiction would fail the same way (#773). One worker prints the line; the rest only see the file.
+      if ( set -o noclobber; : > "$ANALYZE_BILLING_STOP_FILE" ) 2>/dev/null; then
+        echo "STOP: Gemini billing exhausted (402); skipping the remaining jurisdictions" >&2
+      fi
+    elif (( ec == 1 )); then
       echo "WARN: ${label} skipped for $jid (usually no captions/analysis yet)" >&2
     else
       echo "WARN: ${label} failed for $jid (exit $ec)" >&2
@@ -473,7 +484,11 @@ analyze_one() {
 run_analyze() {
   local jid st name
   local running=0
+  rm -f "$ANALYZE_BILLING_STOP_FILE"  # a stop left by an earlier run or stage does not block this one
   while IFS=$'\t' read -r st jid name _jtype; do
+    if [[ -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
+      break  # Gemini billing exhausted (#773): start no new jurisdiction
+    fi
     if (( PARALLEL > 1 )); then
       analyze_one "$st" "$jid" "$name" &
       if (( ++running >= PARALLEL )); then
@@ -507,6 +522,7 @@ run_reports_full() {
 
 # One jurisdiction at a time (round-robin list order): catalog (optional) → captions → analyze.
 run_each_jurisdiction() {
+  rm -f "$ANALYZE_BILLING_STOP_FILE"  # a stop left by an earlier run does not block this one (#773)
   local -a cat_extra=()
   local processed=0
   if [[ -n "$DAYS" ]]; then
@@ -583,10 +599,15 @@ run_each_jurisdiction() {
         "$PYTHON" packages/scrapers/src/scrapers/youtube/backfill_jurisdiction_transcripts.py "${cap_args[@]}" \
         || true
     fi
-    echo "--- Analyze light: $st — $name ($jid) ---"
-    ANALYZE_TIER=light PART2_ONLY= analyze_one "$st" "$jid" "$name"
-    echo "--- Reports light: $st — $name ($jid) ---"
-    ANALYZE_TIER=light PART2_ONLY=1 analyze_one "$st" "$jid" "$name"
+    # Gemini billing exhausted (#773): captions go on, analysis and reports wait for credits.
+    if [[ ! -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
+      echo "--- Analyze light: $st — $name ($jid) ---"
+      ANALYZE_TIER=light PART2_ONLY= analyze_one "$st" "$jid" "$name"
+    fi
+    if [[ ! -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
+      echo "--- Reports light: $st — $name ($jid) ---"
+      ANALYZE_TIER=light PART2_ONLY=1 analyze_one "$st" "$jid" "$name"
+    fi
     ((processed+=1))
   done < <(export STATES DATABASE_URL="${DATABASE_URL:-}" ROUND_ROBIN="${ROUND_ROBIN:-1}"; list_jurisdictions)
 }
@@ -616,6 +637,14 @@ case "$STEP" in
     echo "  each — round-robin: per jurisdiction, captions then light analyze/report" >&2
     echo "  all  — catalog → captions → analyze-light → reports-light (#755)" >&2
     exit 1
+    ;;
+esac
+
+# Load the model-usage logs into bronze so llm_call_cost / llm_cost_daily see this run's calls (#2072).
+# Idempotent (rows are keyed by id); a failure here never fails the run.
+case "$STEP" in
+  analyze|analyze-light|analyze-full|reports-light|reports-full|each|all)
+    "$PYTHON" -m llm.usage.load_bronze || true
     ;;
 esac
 

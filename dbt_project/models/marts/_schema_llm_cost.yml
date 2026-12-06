@@ -1,0 +1,156 @@
+version: 2
+
+# Cost per LLM call and per day (#2072). Admin data: built into gold, not published to public
+# (publish_public_serving lists the served relations; these are not on it). The grain's key is
+# declared as a constraint; stg_llm__call is a view, which Postgres cannot reference by foreign key.
+
+models:
+  - name: llm_call_cost
+    description: >
+      One row per model call (stg_llm__call) with its cost in USD, priced from the llm_model_price and
+      llm_price_peak_window seeds the way llm.usage.prices.call_cost_usd does. cost_usd is null when no
+      price applies or a needed token count is missing.
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['llm_usage']
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [llm_call_id]
+    columns:
+      - name: llm_call_id
+        description: "Primary key: the id llm.usage gave the call (stg_llm__call.llm_call_id)."
+        data_type: uuid
+        constraints: [{type: not_null}]
+      - name: called_at
+        description: "When the call was made."
+        data_type: timestamptz
+        constraints: [{type: not_null}]
+      - name: provider
+        description: "gemini, deepseek or huggingface_local."
+        data_type: text
+      - name: model
+        description: "Model id as sent."
+        data_type: text
+      - name: api_mode
+        description: "interactive, batch or local."
+        data_type: text
+      - name: stage
+        description: "Pipeline stage that made the call."
+        data_type: text
+      - name: video_id
+        description: "Video the call was about."
+        data_type: text
+      - name: jurisdiction_id
+        description: "Jurisdiction the call was about."
+        data_type: text
+      - name: run_id
+        description: "Run that made the call."
+        data_type: text
+      - name: input_token_count
+        description: "Prompt tokens, cached included; null when not reported."
+        data_type: integer
+      - name: cached_input_token_count
+        description: "Prompt tokens served from the cache."
+        data_type: integer
+      - name: output_token_count
+        description: "Answer tokens, thinking excluded."
+        data_type: integer
+      - name: thinking_token_count
+        description: "Thinking tokens, billed at the output rate."
+        data_type: integer
+      - name: total_token_count
+        description: "Total tokens as reported."
+        data_type: integer
+      - name: latency_seconds
+        description: "Wall time including retries."
+        data_type: double precision
+      - name: attempt_count
+        description: "Tries the call needed."
+        data_type: integer
+      - name: is_ok
+        description: "Whether the call returned an answer."
+        data_type: boolean
+      - name: error_type
+        description: "Error class when it failed."
+        data_type: text
+      - name: host_name
+        description: "Machine that made the call."
+        data_type: text
+      - name: price_model_key
+        description: "llm_model_price.model_key that priced the call; null when no price applies."
+        data_type: text
+      - name: rate_window
+        description: "all, peak or off_peak; null when no price applies."
+        data_type: text
+      - name: price_read_date
+        description: "read_date of the price used (prices.yaml)."
+        data_type: date
+      - name: cost_usd
+        description: "Cost in USD; null when no price applies or a needed token count is missing. Never guessed."
+        data_type: numeric(12,6)
+
+  - name: llm_cost_daily
+    description: >
+      One row per (usage_date UTC, provider, model, api_mode, stage): call counts, token sums and cost_usd,
+      rolled up from llm_call_cost. cost_usd covers only the priced calls (unpriced_call_count says how many
+      it leaves out).
+    config:
+      materialized: table
+      on_schema_change: fail
+      tags: ['llm_usage']
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [usage_date, provider, model, api_mode, stage]
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [usage_date, provider, model, api_mode, stage]
+    columns:
+      - name: usage_date
+        description: "Day of the calls, UTC."
+        data_type: date
+        constraints: [{type: not_null}]
+      - name: provider
+        description: "Provider, or (none)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: model
+        description: "Model id, or (none)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: api_mode
+        description: "interactive, batch, local or (none)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: stage
+        description: "Pipeline stage, or (none)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: call_count
+        description: "Calls in the group."
+        data_type: integer
+      - name: priced_call_count
+        description: "Calls with a cost."
+        data_type: integer
+      - name: unpriced_call_count
+        description: "Calls with no cost (no price or a missing token count); cost_usd leaves them out."
+        data_type: integer
+      - name: input_token_count
+        description: "Prompt tokens, cached included."
+        data_type: bigint
+      - name: cached_input_token_count
+        description: "Cached prompt tokens."
+        data_type: bigint
+      - name: output_token_count
+        description: "Answer tokens."
+        data_type: bigint
+      - name: thinking_token_count
+        description: "Thinking tokens."
+        data_type: bigint
+      - name: cost_usd
+        description: "Sum of the priced calls' cost; null when none was priced."
+        data_type: numeric(14,6)

@@ -87,7 +87,7 @@ it('honors ?city= when the city has enough meetings: label, queries, and onward 
   expect(text).toContain('Period comparison is counted by state, so it shows Alabama.')
 
   // Meetings and decisions queries include the city key.
-  expect(client.getQueryCache().find({ queryKey: ['topic-story', 2, 'meetings', 'AL', 'Tuscaloosa', 'people'] })).toBeDefined()
+  expect(client.getQueryCache().find({ queryKey: ['topic-story', 2, 'meetings', 'AL', 'Tuscaloosa', 'people', 'public', ''] })).toBeDefined()
   expect(client.getQueryCache().find({ queryKey: ['topic-story', 2, 'decisions', 'AL', 'Tuscaloosa', 'split'] })).toBeDefined()
   client.clear()
 })
@@ -113,6 +113,6 @@ it('steps up to the state and explains why when a city has too few meetings (#11
   expect(text).toContain('Where gun control came up in Alabama.')
   expect(text).toContain('Showing Alabama · Why?')
   expect(html).toContain('/browse-topics?state=AL"')
-  expect(client.getQueryCache().find({ queryKey: ['topic-story', 2, 'meetings', 'AL', '', 'people'] })).toBeDefined()
+  expect(client.getQueryCache().find({ queryKey: ['topic-story', 2, 'meetings', 'AL', '', 'people', 'public', ''] })).toBeDefined()
   client.clear()
 })

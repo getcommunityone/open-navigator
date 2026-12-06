@@ -31,7 +31,12 @@ Python, not dbt):
 * Everything in between is left UNDECIDED (``is_government``/``is_junk`` NULL) —
   deliberately, because some zero-civic channels are legit municipal ones that
   post non-meeting content (police PR, public works, city events). Better NULL
-  than a wrong purge; an optional ``--llm`` pass adjudicates the middle.
+  than a wrong purge; an optional ``--llm`` pass adjudicates the middle. A Jev
+  answer that is itself in the middle band is stored as a ``jev`` row with both
+  flags NULL (#1641), so a later ``--llm`` run does not pay for it again. Under
+  ``--recheck-junk``, an in-between answer below the clear threshold is stored
+  as ``jev`` with ``is_junk=True`` and ``is_government=None`` (#1748), keeping
+  the junk flag in place without paying to ask again.
 
 Seeds (``classification_method = 'seed'``) are never downgraded by a weaker
 heuristic verdict, so curated known-junk rows survive re-runs.
@@ -493,6 +498,15 @@ def verdict_from_probability(
     return None
 
 
+def undecided_jev_verdict(p: float) -> Verdict:
+    """The row stored for a Jev answer between the thresholds (#1641).
+
+    Neither government nor junk (both flags NULL), with ``classification_method='jev'`` so ``load_paid_verdicts``
+    finds it and the next ``--llm`` run does not pay to ask again. ``confidence`` holds P(government).
+    """
+    return Verdict(None, None, "jev", round(p, 4), f"jev: undecided, p_gov={p:.3f}")
+
+
 def jev_probability(stats: ChannelStats, client) -> Optional[float]:
     """Ask Jev for P(government) for one channel; None on any error (stays undecided)."""
     from llm.typesafe.client import noul  # type: ignore
@@ -515,19 +529,29 @@ def recheck_junk_verdict(
     nongov_threshold: float = DEFAULT_JEV_NONGOV_THRESHOLD,
     clear_threshold: float = DEFAULT_JUNK_CLEAR_THRESHOLD,
 ) -> Optional[Verdict]:
-    """Verdict for a heuristic-junk channel re-checked by Jev (#1639).
+    """Verdict for a heuristic-junk channel re-checked by Jev (#1639, #1748).
 
     Undoing a junk flag needs less evidence than declaring a channel government:
-    p >= gov_threshold means government; p >= clear_threshold means no longer junk
-    but undecided (not claimed as government); p <= nongov_threshold confirms junk;
-    anything else leaves the heuristic row alone.
+      * ``p is None`` (call failed): return ``None`` so the heuristic row stays
+        and the next run retries it.
+      * ``p >= gov_threshold``: government (``is_government=True, is_junk=False``).
+      * ``clear_threshold <= p < gov_threshold``: junk cleared to undecided
+        (``is_government=None, is_junk=None``).
+      * ``p <= nongov_threshold``: confirmed non-government junk
+        (``is_government=False, is_junk=True``).
+      * ``nongov_threshold < p < clear_threshold``: keep the junk flag in place
+        (``is_government=None, is_junk=True, confidence=p``) as a ``jev`` row so
+        ``load_paid_verdicts`` skips the channel on later runs unless
+        ``--readjudicate`` is passed (#1748).
     """
+    if p is None:
+        return None
     v = verdict_from_probability(p, gov_threshold=gov_threshold, nongov_threshold=nongov_threshold)
     if v is not None:
         return v
-    if p is not None and p >= clear_threshold:
+    if p >= clear_threshold:
         return Verdict(None, None, "jev", round(p, 4), f"jev: junk cleared, p_gov={p:.3f}")
-    return None
+    return Verdict(None, True, "jev", round(p, 4), f"jev: junk kept, p_gov={p:.3f}")
 
 
 def _jev_recheck_junk(
@@ -574,11 +598,16 @@ def _adjudicate(
 
     with JevClient() as client:
         for i, c in enumerate(undecided, 1):
+            p = jev_probability(c, client)
             v = verdict_from_probability(
-                jev_probability(c, client),
+                p,
                 gov_threshold=gov_threshold,
                 nongov_threshold=nongov_threshold,
             )
+            if v is None and p is not None:
+                # Jev answered, in the middle band: keep the answer so it is not bought again (#1641).
+                # A failed call (p is None) stores nothing and is asked again next run.
+                v = undecided_jev_verdict(p)
             if v is not None:
                 out[c.channel_id] = v
             if i % 100 == 0:
@@ -697,13 +726,18 @@ def classify(
         )
         for cid, lv in adjudicated.items():
             verdicts[cid] = lv
+            if not lv.decided:
+                # Asked and still undecided (#1641): stays in the undecided count.
+                counts[f"{llm_provider}_undecided"] += 1
+                continue
             counts["undecided"] -= 1
             counts[f"{llm_provider}_gov" if lv.is_government else f"{llm_provider}_junk"] += 1
 
     if use_llm and recheck_junk:
-        # #1639: heuristic junk is never revisited otherwise, and the rules mis-flag some
-        # real government channels. Ask the provider again; only a confident "government"
-        # (or a confirmed junk) replaces the heuristic row. Already-paid channels are skipped.
+        # #1639 / #1748: heuristic junk is never revisited otherwise, and the rules mis-flag
+        # some real government channels. Ask the provider again; every non-failed Jev answer
+        # replaces the heuristic row (gov, junk cleared, junk kept, or confirmed junk) so
+        # later runs skip it unless --readjudicate is passed. Already-paid channels are skipped.
         already = set() if readjudicate else load_paid_verdicts(conn)
         heur_junk = [
             c
@@ -732,7 +766,7 @@ def classify(
             for cid, v in rechecked.items():
                 verdicts[cid] = v
                 if v.is_junk:
-                    counts["junk_confirmed"] += 1
+                    counts["junk_confirmed" if v.is_government is False else "junk_kept"] += 1
                 else:
                     counts["junk"] -= 1
                     counts["junk_cleared_gov" if v.is_government else "junk_cleared_undecided"] += 1

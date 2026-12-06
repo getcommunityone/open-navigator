@@ -34,6 +34,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.student_events import not_student_event
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
     get_db_pool,
@@ -62,9 +63,15 @@ DC_OUTCOME_KIND: dict[str, MilestoneKind] = {
     "tabled_or_deferred": "tabled",
     "moratorium": "moratorium",
 }
-#: topic_meeting_lean.outcome → milestone kind (other topics; #1126/#1166 use the same outcome labels as data centers:
-#: approved, denied, tabled_or_deferred, moratorium, discussed_no_action, no_item).
-TOPIC_OUTCOME_KIND: dict[str, MilestoneKind] = dict(DC_OUTCOME_KIND)
+#: topic_meeting_lean.outcome_group → milestone kind (other topics, #1278). ``outcome`` keeps each topic question's own
+#: labels (advanced / blocked; water fluoridation: voted_to_keep_or_start / voted_to_end_fluoridation), and
+#: ``outcome_group`` rolls them up to advanced / blocked / tabled_or_deferred / discussed_no_action / no_item. The last
+#: two are not milestones.
+TOPIC_OUTCOME_KIND: dict[str, MilestoneKind] = {
+    "advanced": "approved",
+    "blocked": "denied",
+    "tabled_or_deferred": "tabled",
+}
 
 
 class TimelineScope(BaseModel):
@@ -181,15 +188,15 @@ def topic_years_sql(slug: str, topic_id: int | None, scope: TimelineScope) -> tu
     """Per-year distinct topic meetings (and passages for data centers); year NULL = undated."""
     params: list[Any] = []
     if slug == DATA_CENTERS:
-        w = _where(scope, "m.state_code", ("m.jurisdiction_name",), params)
+        w = [*_where(scope, "m.state_code", ("m.jurisdiction_name",), params), not_student_event("m", "meeting_title")]
         sql = (
             "SELECT extract(year FROM m.meeting_date)::int AS y, count(DISTINCT m.video_id)::int AS meetings, "
             "count(*)::int AS passages FROM data_center_meeting_mention m "
-            f"WHERE {' AND '.join(w) or 'TRUE'} GROUP BY 1 ORDER BY 1"
+            f"WHERE {' AND '.join(w)} GROUP BY 1 ORDER BY 1"
         )
         return sql, params
     params.append(topic_id)
-    w = ["l.topic_id = $1", *_where(scope, "l.state_code", ("l.jurisdiction_name",), params)]
+    w = ["l.topic_id = $1", *_where(scope, "l.state_code", ("l.jurisdiction_name",), params), not_student_event("l")]
     sql = (
         "SELECT extract(year FROM CASE WHEN l.event_date > current_date THEN NULL ELSE l.event_date END)::int AS y, "
         "count(DISTINCT l.video_id)::int AS meetings, NULL::int AS passages FROM topic_transcript_link l "
@@ -214,6 +221,9 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
     Reads only columns in the lean models' contracts (``_schema_data_center_meeting_lean.yml``,
     ``_schema_topic_meeting_lean.yml``): a column that exists only in one warehouse makes the serving copy's query fail,
     and the track silently empties (#1207). ``dc_outcome IN (...)`` already leaves out meetings with no data center item.
+
+    Other topics read ``topic_meeting_lean.outcome_group``, not ``outcome``: ``outcome`` holds the topic's own labels,
+    so the data-center words matched only ``tabled_or_deferred`` and no vote reached the track (#1278).
     """
     params: list[Any] = []
     if slug == DATA_CENTERS:
@@ -221,6 +231,7 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
             "l.meeting_date IS NOT NULL",
             "l.dc_outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')",
             *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
+            not_student_event("t", "meeting_title"),
         ]
         sql = (
             "SELECT l.meeting_date, l.dc_outcome AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
@@ -234,11 +245,12 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
     w = [
         "l.topic_id = $1",
         "l.meeting_date IS NOT NULL",
-        "l.outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')",
+        "l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')",
         *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
+        not_student_event("t"),
     ]
     sql = (
-        "SELECT l.meeting_date, l.outcome, l.jurisdiction_name, l.state_code, l.video_id, "
+        "SELECT l.meeting_date, l.outcome_group AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
         "t.event_title AS title, t.video_url FROM topic_meeting_lean l "
         "LEFT JOIN LATERAL (SELECT k.event_title, k.video_url FROM topic_transcript_link k "
         "WHERE k.video_id = l.video_id AND k.topic_id = l.topic_id LIMIT 1) t ON TRUE "
@@ -266,7 +278,11 @@ def period_sql(slug: str, topic_id: int | None, scope: TimelineScope, y0: int, y
     params: list[Any] = [y0, y1]
     if slug == DATA_CENTERS:
         tkey = "m.jurisdiction_name" if grain == "place" else "m.state_code"
-        tw = ["extract(year FROM m.meeting_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL"]
+        tw = [
+            "extract(year FROM m.meeting_date)::int IN ($1, $2)",
+            f"{tkey} IS NOT NULL",
+            not_student_event("m", "meeting_title"),
+        ]
         if scope.state_code:
             params.append(scope.state_code)
             tw.append(f"m.state_code = ${len(params)}")
@@ -280,7 +296,7 @@ def period_sql(slug: str, topic_id: int | None, scope: TimelineScope, y0: int, y
         tkey = "l.jurisdiction_name" if grain == "place" else "l.state_code"
         tw = [
             f"l.topic_id = ${tid}", "l.event_date <= current_date",
-            "extract(year FROM l.event_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL",
+            "extract(year FROM l.event_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL", not_student_event("l"),
         ]
         if scope.state_code:
             params.append(scope.state_code)

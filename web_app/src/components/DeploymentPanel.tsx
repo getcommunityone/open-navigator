@@ -114,6 +114,11 @@ function stepSummary(job: DeploymentJob): string {
     if (load.skipped) parts.push(`${load.skipped.toLocaleString()} skipped`)
     if (load.errors) parts.push(`${load.errors.toLocaleString()} file ${load.errors === 1 ? 'error' : 'errors'}`)
   }
+  const pq = job.steps.find((s) => s.counts && typeof s.counts.assigned === 'number')?.counts
+  if (pq) {
+    parts.push(`${(pq.assigned ?? 0).toLocaleString()} assigned`)
+    if (pq.unassigned) parts.push(`${pq.unassigned.toLocaleString()} unassigned`)
+  }
   const dbt = sumDbtCounts(job.steps)
   if (dbt) {
     parts.push(`${dbt.success.toLocaleString()} of ${dbt.models.toLocaleString()} models built`)
@@ -192,8 +197,9 @@ const COPY: Record<
   load: {
     heading: 'Load analyses into the database',
     blurb:
-      'Runs the selected steps in order: analysed videos get their event rows, saved analysis files → bronze, then dbt rebuilds the gold tables and ' +
-      'refreshes the public views the website reads. Local warehouse only; nothing is published. A failing step stops the run.',
+      'Runs the selected steps in order: analysed videos get their event rows, saved analysis files → bronze, dbt rebuilds the gold tables, ' +
+      'new decisions are embedded and assigned to policy questions, then dbt rebuilds the question marts and refreshes the public views the website reads. ' +
+      'Local warehouse only; nothing is published. A failing step stops the run.',
     realLabel: '▶ Run load',
     confirm: (steps) =>
       `Run the load (${steps.join(', ')}) against the local warehouse?\n\n` +

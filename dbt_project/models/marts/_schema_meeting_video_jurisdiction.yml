@@ -1,0 +1,41 @@
+version: 2
+
+# #1925: which government each meeting video belongs to, so a topic's per-place meetings list and the story map agree.
+# Built into gold and published to public (publish_public_serving's served list).
+
+models:
+  - name: meeting_video_jurisdiction
+    description: >
+      One row per meeting video (video_id): the government its recording is attached to
+      (event_youtube_with_jurisdiction), only when that government is in jurisdictions. The same attribution
+      topic_place_meeting counts, so a meetings list joined to it equals the map's totals.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'topics', 'serving']
+      indexes:
+        - columns: [jurisdiction_id]
+    constraints:
+      - type: primary_key
+        columns: [video_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: video_id
+        description: "The recording's video id (matches topic_transcript_link.video_id). Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The government the recording is attached to (jurisdictions)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [not_null]
+      - name: state_code
+        description: "2-letter state code of that government."
+        data_type: text

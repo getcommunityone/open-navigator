@@ -210,6 +210,7 @@ Honor robots.txt, identify as `open-navigator`, back off on 403/429.
 | bronze_video_meta_screen_jev | billed | `gold.meeting_video_kind` |
 | bronze_speaker_topic_stance_jev | billed | `gold.meeting_speaker_topic_side` (12,895) |
 | bronze_transcript_topic_lean_jev | billed | `gold.topic_meeting_lean` (16,894) |
+| bronze_transcript_proposition_jev | billed, unrecoverable once the v4 screener has run (#1794). Protected: never drop, never rebuild from scratch. Created empty by `llm.typesafe.proposition_store.create_table` (CREATE IF NOT EXISTS) | `gold.proposition_meeting_reading` holds outputs; reverse-map only if needed |
 | bronze_events_cdp | CDP backend sunset; was structural-only | create empty table |
 | bronze_ordinances | loader (CORE-1.1.2) never written; stg builds empty | create empty from `_staging.yml` columns |
 | bronze_ordinance_amendments | same | create empty |
@@ -634,3 +635,5 @@ It runs inside the build's transaction and raises if the new table has fewer tha
 (for tables of 50 rows or more). The raise rolls back the swap, so the old table stays. A deliberate shrink passes
 `--vars '{allow_shrink: true}'`. The rule above still stands: don't select the Jev views or these marts while their bronze
 input is short.
+
+**2026-12-05 (#1925):** `meeting_video_jurisdiction` (one row per `video_id`, with `jurisdiction_id` and `state_code`, built from `event_youtube_with_jurisdiction`) is a new, small projection and is **not** on the protected list: it is safe to rebuild at any time, and nothing else is built from it. `topic_transcript_link` is left as it was, so no protected table is rebuilt for this change.

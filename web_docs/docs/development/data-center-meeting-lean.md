@@ -67,8 +67,10 @@ Most meetings used to be grey "no position": the public didn't comment on a data
   - `none`: discussed with no action, approved rules, no item, or the public commented (the public reading governs).
 
 The API counts them as `official_action_for_meetings` and `official_action_against_meetings` per state (positions
-`by_state`), per government (meeting-mentions `by_place`) and nationally (`lean_totals`, `scope_lean_totals`, with
-`excluded_no_item_meetings`). They are named apart from `official_for_meetings` / `official_against_meetings`, which
+`by_state`, and meeting-mentions `by_state` filtered by `site_id` / `strength` / `exclude_no_item`, #1603), per
+government (meeting-mentions `by_place`) and nationally (`lean_totals`, `scope_lean_totals`, with
+`excluded_no_item_meetings`). `StoryStatesMap` prefers meeting-mentions `by_state` when it carries those fields so
+officials'-action bands always match the active filter. They are named apart from `official_for_meetings` / `official_against_meetings`, which
 #1549 already serves per government from the officials' **lean** (`official_lean`, how officials spoke), not from what
 they did. The counts read the columns through `to_jsonb(l) ->> '…'` (the #1207 rule), so a serving copy built before
 this change counts 0 instead of failing. The meeting-mentions list, its counts and the maps leave out

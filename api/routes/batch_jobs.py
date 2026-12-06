@@ -51,7 +51,7 @@ _VPN_DOWN_RE = re.compile(
 # Gemini prepaid billing exhaustion in launch logs (#699) — not free-tier daily 429.
 _BILLING_EXHAUSTED_RE = re.compile(
     r"402\s*RESOURCE_EXHAUSTED|prepayment credits are depleted|credits are depleted|"
-    r"billing exhaustion \(402|ClientError:\s*402|prepaid credits depleted",
+    r"billing exhaustion \(402|billing exhausted \(402|ClientError:\s*402|prepaid credits depleted",
     re.IGNORECASE,
 )
 
@@ -1465,7 +1465,7 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
         step=step or None,
     )
 
-    if not stopped_pids and cancelled_rows == 0:
+    if not stopped_pids and not steps and cancelled_rows == 0:
         scope = f"step '{step}'" if step else "any step"
         return StopResponse(detail=f"No running launch found for {scope}.")
     how = "SIGKILL" if req.force else "SIGTERM"
@@ -1479,8 +1479,14 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
             f"Stopped {len(stopped_pids)} launch(es) ({', '.join(steps) or 'unknown'}). "
             "Auto-resume disabled for those steps"
         )
+    elif steps:
+        parts.append(
+            f"Stopped {len(steps)} queued launch(es) ({', '.join(steps)}). "
+            "Auto-resume disabled for those steps"
+        )
     if cancelled_rows:
-        parts.append(f"cancelled {cancelled_rows} running batch row(s)")
+        prefix = "cancelled" if parts else "Cancelled"
+        parts.append(f"{prefix} {cancelled_rows} running batch row(s)")
     return StopResponse(
         stopped=len(steps),
         steps=steps,
@@ -1628,6 +1634,132 @@ async def list_cohorts() -> CohortsResponse:
             status_code=500,
             detail=f"Batch jobs cohorts failed: {exc}",
         ) from exc
+
+
+class SpendTotal(BaseModel):
+    """Spend over a window. ``cost_usd`` sums priced calls only; null when none were priced."""
+
+    cost_usd: Optional[float] = None
+    call_count: int = 0
+    unpriced_call_count: int = 0
+
+
+class SpendTotals(BaseModel):
+    today: SpendTotal
+    last_7d: SpendTotal
+    last_30d: SpendTotal
+
+
+class SpendRow(BaseModel):
+    usage_date: str
+    stage: str
+    model: str
+    api_mode: str
+    call_count: int
+    cost_usd: Optional[float] = None
+    unpriced_call_count: int
+
+
+class SpendResponse(BaseModel):
+    as_of: Optional[str] = None
+    totals: SpendTotals
+    rows: List[SpendRow]
+
+
+def _empty_spend() -> SpendResponse:
+    return SpendResponse(
+        as_of=None,
+        totals=SpendTotals(today=SpendTotal(), last_7d=SpendTotal(), last_30d=SpendTotal()),
+        rows=[],
+    )
+
+
+def _spend_total(row: Optional[tuple]) -> SpendTotal:
+    # row = (cost_usd, priced_calls, call_count, unpriced_calls); cost stays null when nothing was priced.
+    if not row or row[2] is None:
+        return SpendTotal()
+    cost, priced, calls, unpriced = row
+    return SpendTotal(
+        cost_usd=float(cost) if cost is not None and (priced or 0) > 0 else None,
+        call_count=int(calls or 0),
+        unpriced_call_count=int(unpriced or 0),
+    )
+
+
+def load_spend(conn: Any, days: int) -> SpendResponse:
+    """Read gold.llm_cost_daily and the last bronze load time. Missing tables give an empty result."""
+    import psycopg2
+
+    out = _empty_spend()
+    cur = conn.cursor()
+    try:
+        cur.execute("SELECT max(called_at) FROM bronze.bronze_llm_call")
+        ts = cur.fetchone()
+        if ts and ts[0] is not None:
+            out.as_of = ts[0].isoformat() if hasattr(ts[0], "isoformat") else str(ts[0])
+    except psycopg2.errors.UndefinedTable:
+        conn.rollback()
+    try:
+        totals: Dict[str, SpendTotal] = {}
+        for key, span in (("today", 1), ("last_7d", 7), ("last_30d", 30)):
+            cur.execute(
+                "SELECT sum(cost_usd), sum(priced_call_count), sum(call_count), sum(unpriced_call_count) "
+                "FROM gold.llm_cost_daily "
+                "WHERE usage_date > (now() AT TIME ZONE 'UTC')::date - %s",
+                (span,),
+            )
+            totals[key] = _spend_total(cur.fetchone())
+        cur.execute(
+            "SELECT usage_date, stage, model, api_mode, sum(call_count), "
+            "CASE WHEN sum(priced_call_count) > 0 THEN sum(cost_usd) END, sum(unpriced_call_count) "
+            "FROM gold.llm_cost_daily "
+            "WHERE usage_date > (now() AT TIME ZONE 'UTC')::date - %s "
+            "GROUP BY usage_date, stage, model, api_mode "
+            "ORDER BY usage_date DESC, stage, model, api_mode",
+            (days,),
+        )
+        rows = [
+            SpendRow(
+                usage_date=str(r[0]), stage=r[1], model=r[2], api_mode=r[3],
+                call_count=int(r[4] or 0),
+                cost_usd=float(r[5]) if r[5] is not None else None,
+                unpriced_call_count=int(r[6] or 0),
+            )
+            for r in cur.fetchall()
+        ]
+    except psycopg2.errors.UndefinedTable:
+        conn.rollback()
+        return out
+    return SpendResponse(as_of=out.as_of, totals=SpendTotals(**totals), rows=rows)
+
+
+@router.get(
+    "/spend",
+    response_model=SpendResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def spend_route(
+    days: int = Query(30, ge=1, le=365, description="Days of by-stage rows to return"),
+) -> SpendResponse:
+    """Model spend from ``gold.llm_cost_daily`` (admin, #2073).
+
+    Totals sum priced cost only and report the unpriced call count beside it; ``cost_usd`` is null
+    when unknown, never 0. ``as_of`` is the newest ``called_at`` in ``bronze.bronze_llm_call``.
+    """
+    from api.batch_jobs.batch_job_db import get_db_connection
+
+    def _run() -> SpendResponse:
+        conn = get_db_connection()
+        try:
+            return load_spend(conn, days)
+        finally:
+            conn.close()
+
+    try:
+        return await asyncio.to_thread(_run)
+    except Exception as exc:
+        logger.exception("batch-jobs spend failed")
+        raise HTTPException(status_code=500, detail=f"Batch jobs spend failed: {exc}") from exc
 
 
 @router.get("/failed-videos", response_model=FailedVideosListResponse)

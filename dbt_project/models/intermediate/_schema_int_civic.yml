@@ -21,8 +21,14 @@ models:
         description: "Jurisdiction population quartile (1-4); 0 when population unresolved. Peer-window partition."
         tests:
           - not_null
+      - name: net_dollar_impact
+        description: >
+          Largest plausible fiscal |amount| among the decision's financial_item_refs
+          after dropping non-monetary units, macroeconomic projections, hyperbole,
+          amounts contradicting decision text, and uncorroborated >= $1B figures (#1622).
+          Nullable: NULL when absent or gated out.
       - name: money_metric
-        description: "ln(1 + |net_dollar_impact|), log-compressed value percentile-ranked downstream."
+        description: "ln(1 + coalesce(net_dollar_impact, 0)), log-compressed value percentile-ranked downstream."
         tests:
           - not_null
 

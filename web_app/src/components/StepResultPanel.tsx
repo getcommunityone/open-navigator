@@ -12,8 +12,11 @@ const COUNT_LABELS: Array<[key: string, label: string, tone: 'plain' | 'good' | 
   ['read', 'read', 'plain'],
   ['models', 'models', 'plain'],
   ['loaded', 'loaded', 'good'],
+  ['embedded', 'embedded', 'plain'],
+  ['assigned', 'assigned', 'good'],
   ['success', 'built', 'good'],
   ['skipped', 'skipped', 'warn'],
+  ['unassigned', 'unassigned', 'warn'],
   ['errors', 'errors', 'bad'],
   ['error', 'failed', 'bad'],
 ]

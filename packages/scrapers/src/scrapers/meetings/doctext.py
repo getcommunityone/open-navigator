@@ -34,6 +34,7 @@ from pathlib import Path
 import httpx
 from loguru import logger
 
+from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
@@ -120,7 +121,7 @@ def text_for(doc: CrawledDoc, client: httpx.Client, repo_root: Path) -> tuple[st
     try:
         data = local_pdf_bytes(doc.local_path, repo_root)
         if data is None:
-            resp = client.get(doc.url)
+            resp = get_with_direct_fallback(client, doc.url)
             resp.raise_for_status()
             ctype = resp.headers.get("content-type", "").lower()
             if "pdf" not in ctype and not resp.content[:5].startswith(b"%PDF"):
@@ -277,7 +278,7 @@ def run_ocr(
                 try:
                     data = local_pdf_bytes(local_path, repo_root)
                     if data is None:
-                        resp = client.get(url)
+                        resp = get_with_direct_fallback(client, url)
                         resp.raise_for_status()
                         data = resp.content
                     text, pages = tesseract_pdf_text(data, dpi=dpi, max_pages=max_pages)

@@ -35,10 +35,11 @@ with topic_query as (
     select
         t.topic_id,
         t.name as topic_name,
-        to_tsquery(
-            'english',
-            string_agg(distinct nullif(kw.fragment, ''), ' | ')
-        ) as ts_query
+        -- Cast the already-stemmed phraseto/plainto fragments directly to tsquery
+        -- rather than passing them through to_tsquery('english', ...) again (#1962).
+        (
+            string_agg(distinct '(' || nullif(kw.fragment, '') || ')', ' | ')
+        )::tsquery as ts_query
     from {{ ref('civicsearch_topic') }} t
     cross join lateral (
         -- CivicSearch: plainto (AND of lexemes). Curated topics (issue #500):

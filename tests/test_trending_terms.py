@@ -174,6 +174,31 @@ def test_dbt_privacy_guards_are_error_severity() -> None:
     assert "speaker_display_name is not null" in ev_test
 
 
+def test_dbt_school_board_title_guard_matches_speaker_intro() -> None:
+    """#1491: int_trending_term__meeting and the trending_term_evidence dbt guard match
+    meeting_speaker_intro's school-board jurisdiction-name and meeting-title patterns."""
+    root = Path(__file__).resolve().parent.parent / "dbt_project"
+    meeting_sql = (root / "models" / "intermediate" / "trending_terms" / "int_trending_term__meeting.sql").read_text(
+        encoding="utf-8"
+    )
+    ev_test_sql = (root / "tests" / "assert_trending_term_evidence_excludes_school_boards.sql").read_text(
+        encoding="utf-8"
+    )
+    intro_sql = (root / "models" / "marts" / "meeting_speaker_intro.sql").read_text(encoding="utf-8")
+
+    jur_pat = r"(school|\misd\M|\musd\M|board\s+of\s+ed)"
+    title_pat_part1 = r"(schools?\s+board|school\s+district|school\s+committee|board\s+of\s+ed"
+    title_pat_part2 = r"|\mboe\M|\musd\M|\misd\M|board\s+of\s+trustees.*school|student)"
+
+    for sql in (intro_sql, meeting_sql, ev_test_sql):
+        assert jur_pat in sql
+        assert title_pat_part1 in sql
+        assert title_pat_part2 in sql
+
+    assert "severity='error'" in ev_test_sql
+    assert "not c.is_school_board and c.has_transcript_text" in meeting_sql
+
+
 # --- the live warehouse ---------------------------------------------------------------------------------------------
 
 _DB = {
@@ -228,6 +253,7 @@ def test_mart_counts_match_a_direct_recount() -> None:
         row = await c.fetchrow(
             "SELECT term_key, term_tsquery, meetings_a, meetings_b, recorded_a, recorded_b, year_a, year_b "
             "FROM gold.trending_term WHERE scope_code = 'US' AND is_served AND rank_rising IS NOT NULL "
+            "AND name_allowed_as IS DISTINCT FROM 'public_official' "
             "ORDER BY meetings_b LIMIT 1")
         if row is None:
             return None
@@ -304,3 +330,20 @@ def test_sensitive_terms_never_carry_a_speaker_and_minimums_hold() -> None:
     named, thin, served_mb = _live(q)
     assert named == 0 and thin == 0
     assert served_mb / 1e6 <= 3  # the whole public serving data: terms + evidence
+
+
+def test_trending_evidence_excludes_school_board_titles() -> None:
+    """#1491: no trending_term_evidence row comes from a meeting whose title or jurisdiction names a school board."""
+    async def q(c):
+        return await c.fetchval(
+            "SELECT count(*) FROM gold.trending_term_evidence e "
+            "LEFT JOIN intermediate.int_trending_term__meeting m ON m.video_id = e.video_id "
+            "WHERE coalesce(m.is_school_board, false) "
+            "   OR coalesce(m.jurisdiction_type, '') = 'school_district' "
+            "   OR coalesce(e.jurisdiction_name, '') ~* '(school|\\misd\\M|\\musd\\M|board\\s+of\\s+ed)' "
+            "   OR coalesce(e.meeting_title, '') ~* "
+            "      '(schools?\\s+board|school\\s+district|school\\s+committee|board\\s+of\\s+ed"
+            "|\\mboe\\M|\\musd\\M|\\misd\\M|board\\s+of\\s+trustees.*school|student)'"
+        )
+
+    assert _live(q) == 0

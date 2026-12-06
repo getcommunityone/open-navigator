@@ -158,7 +158,7 @@ export interface TopicMeetingList {
 
 export async function fetchTopicMeetings(
   topicId: number,
-  params: { state?: string; city?: string; limit?: number; offset?: number; sort?: 'newest' | 'people' } = {},
+  params: { state?: string; city?: string; limit?: number; offset?: number; sort?: 'newest' | 'people'; side?: TopicSide; proposition?: string } = {},
 ): Promise<TopicMeetingList> {
   const res = await api.get<TopicMeetingList>(`/topics/${topicId}/meetings`, { params })
   return res.data
@@ -245,6 +245,73 @@ export async function fetchTopicStates(
   return res.data
 }
 
+/** Whose position a topic map shows (#2016): the public's, the council's (officials), or either. The API default is public. */
+export type TopicSide = 'public' | 'council' | 'all'
+export const TOPIC_SIDES: readonly TopicSide[] = ['public', 'council', 'all']
+
+/** What the Compare menu shows (#2038): all comments, the public's, the voting officials', or where the two took opposite sides. */
+export type TopicCompare = 'all' | 'public' | 'officials' | 'divergence'
+export const TOPIC_COMPARES: readonly TopicCompare[] = ['all', 'public', 'officials', 'divergence']
+/** Whether meetings where a side was heard but took no position count in a side's base (divergence only). */
+export type TopicNeutral = 'exclude' | 'include'
+
+/** One axis in one area of the divergence view (#2038): all counts are meetings. */
+export interface DivergenceSide {
+  positioned_meetings: number
+  for_meetings: number
+  against_meetings: number
+  neutral_meetings: number
+  majority: 'for' | 'against' | null
+  /** The majority side's share of `positioned_meetings`, whole percent. */
+  majority_pct: number | null
+  publishable: boolean
+}
+
+export interface DivergenceArea {
+  area_level: 'county' | 'state'
+  /** 5-digit county geoid, or the 2-letter state code. */
+  area_id: string
+  area_name?: string | null
+  public: DivergenceSide
+  officials: DivergenceSide
+  officials_validated: boolean
+  /** Meetings read in the area (the larger of the two axes'). */
+  meetings: number
+  divergence: boolean
+  divergence_reason: string
+}
+
+export interface TopicDivergence {
+  topic_id: number
+  proposition?: string | null
+  neutral: TopicNeutral
+  position_floor: number
+  officials_validated: boolean
+  available: boolean
+  areas: DivergenceArea[]
+}
+
+/** `GET /api/topics/{id}/divergence` (#2038): public vs. voting officials per state (or per county of `state`). */
+export async function fetchTopicDivergence(
+  topicId: number,
+  params: { state?: string; neutral?: TopicNeutral; proposition?: string } = {},
+): Promise<TopicDivergence> {
+  const res = await api.get<TopicDivergence>(`/topics/${topicId}/divergence`, { params })
+  return res.data
+}
+
+/** One of a topic's v4 propositions (#2016): its full slug and the label shown under the map title. */
+export interface TopicProposition {
+  slug: string
+  label: string
+}
+
+/** Why a state, county or place is not coloured with a side (#2016). `null`/absent when it is publishable. */
+export type PublishReason = 'below_floor' | 'not_validated' | 'no_reading'
+
+/** Which reading fed a map: 'v4' (proposition readings; side and proposition apply) or 'v1' (topic_meeting_lean). */
+export type TopicReadingVersion = 'v1' | 'v4'
+
 /** One state's meetings and the AI reading of them (#1127): distinct meetings, never counted speakers. */
 export interface TopicStanceStateCount {
   state_code: string
@@ -259,17 +326,55 @@ export interface TopicStanceStateCount {
   silent_meetings?: number
   /** The public mostly opposed while officials mostly supported it. */
   disagreement_meetings: number
+  /** v4 (#2016): always 'state' on this map. */
+  area_level?: 'state'
+  /** v4: true only where the state meets the floor and the side's reading was validated; null on a v1 topic (no gate). */
+  publishable?: boolean | null
+  publish_reason?: PublishReason | null
 }
 
 export interface TopicStanceMap {
   topic_id: number
+  reading?: TopicReadingVersion
+  side?: TopicSide
+  /** v4: the ONE proposition read (full slug) and the topic's propositions, p1 first. */
+  proposition?: string | null
+  propositions?: TopicProposition[]
+  /** #2101: how the proposition was chosen; `fallback_p1` means no question is contested in this scope yet. */
+  default_reason?: TopicDefaultReason | null
+  contested?: boolean
+  contested_counts?: { for: number; against: number } | null
   /** False until the AI reading (`topic_meeting_lean`, #1126) has this topic: the map shows meetings only. */
   available: boolean
   by_state: TopicStanceStateCount[]
 }
 
 /** Meetings per state with the AI reading behind a topic story's four-colour box map (#1127). */
-export async function fetchTopicStanceMap(topicId: number, params: { state?: string } = {}): Promise<TopicStanceMap> {
+/** #2101: how a page's question was chosen. `unavailable` = p1 because the summary could not be read (not "nothing contested"). */
+export type TopicDefaultReason = 'most_contested' | 'fallback_p1' | 'explicit' | 'unavailable'
+
+/** The question a topic page opens on for its scope (#2101), asked once per page so every map, caption and list agree. */
+export interface TopicDefaultProposition {
+  topic_id: number
+  proposition: string | null
+  propositions: { slug: string; label: string }[]
+  default_reason: TopicDefaultReason | null
+  contested: boolean
+  contested_counts: { for: number; against: number } | null
+}
+
+export async function fetchTopicDefaultProposition(
+  topicId: number,
+  params: { state?: string; city?: string } = {},
+): Promise<TopicDefaultProposition> {
+  const res = await api.get<TopicDefaultProposition>(`/topics/${topicId}/default-proposition`, { params })
+  return res.data
+}
+
+export async function fetchTopicStanceMap(
+  topicId: number,
+  params: { state?: string; side?: TopicSide; proposition?: string } = {},
+): Promise<TopicStanceMap> {
   const res = await api.get<TopicStanceMap>(`/topics/${topicId}/state-map`, { params })
   return res.data
 }
@@ -295,10 +400,36 @@ export interface TopicPlaceCount {
   silent_meetings: number
   public_against_meetings: number
   disagreement_meetings: number
+  /** v4 (#2016): true only where this government meets the floor and the side was validated; null on a v1 topic. */
+  publishable?: boolean | null
+  publish_reason?: PublishReason | null
+}
+
+/** A county, or the state, rolled up from `proposition_area_summary` for one topic and side (#2016). */
+export interface TopicAreaReading {
+  area_level: 'county' | 'state'
+  /** 5-digit county geoid, or the 2-letter state code. */
+  area_id: string
+  area_name?: string | null
+  axis: string
+  meetings_read: number
+  meetings_enough_evidence: number
+  for_meetings: number
+  against_meetings: number
+  split_meetings: number
+  silent_meetings: number
+  publishable: boolean
+  publish_reason?: PublishReason | null
 }
 
 export interface TopicPlaces {
   topic_id: number
+  reading?: TopicReadingVersion
+  side?: TopicSide
+  proposition?: string | null
+  propositions?: TopicProposition[]
+  state_area?: TopicAreaReading | null
+  by_county?: TopicAreaReading[]
   state_code: string
   /** Distinct meetings on the topic in the state (the same count as /states for it). */
   total_meetings: number
@@ -310,8 +441,12 @@ export interface TopicPlaces {
 }
 
 /** `GET /api/topics/{id}/places?state=` (#1349): a topic's meetings per government for the state's county map. */
-export async function fetchTopicPlaces(topicId: number, state: string): Promise<TopicPlaces> {
-  const res = await api.get<TopicPlaces>(`/topics/${topicId}/places`, { params: { state } })
+export async function fetchTopicPlaces(
+  topicId: number,
+  state: string,
+  opts: { side?: TopicSide; proposition?: string } = {},
+): Promise<TopicPlaces> {
+  const res = await api.get<TopicPlaces>(`/topics/${topicId}/places`, { params: { state, ...opts } })
   return res.data
 }
 
@@ -424,6 +559,16 @@ export interface TopicCaptionFacts {
    * An entry is left out when no reading is loaded for it. Absent on older servers.
    */
   wider?: CaptionWiderLean[] | null
+  /** #2016: which reading the lean fields come from, whose position (`side`) and which proposition (v4 only); absent on older servers. */
+  reading?: 'v1' | 'v4'
+  side?: TopicSide
+  proposition?: string | null
+  /**
+   * #2077 (data centers only): the speaker, vote, comment and classifier-speaker fields above count this wider set (meetings
+   * whose records mention data centers), not the topic's readings the headline and the map count. `meetings` is that set's
+   * size in scope. Null for other topics and for a data-centers answer on the v1 reading.
+   */
+  v1_basis?: { source: string; meetings: number | null; covers: string[] } | null
 }
 
 /** Recorded votes in scope (#1289). */
@@ -453,11 +598,21 @@ export interface CaptionWiderLean {
   votes?: CaptionVotes | null
 }
 
-/** `GET /api/topics/{topic}/caption-facts?state=&city=` (#1125). */
-export async function fetchTopicCaptionFacts(topic: string, state?: string, city?: string | null): Promise<TopicCaptionFacts> {
+/**
+ * `GET /api/topics/{topic}/caption-facts?state=&city=&side=&proposition=` (#1125, #2016). `side` and `proposition` choose
+ * the v4 reading the counts come from, the same as the map's fetchers; the server ignores them for a v1 topic.
+ */
+export async function fetchTopicCaptionFacts(
+  topic: string,
+  state?: string,
+  city?: string | null,
+  reading: { side?: TopicSide; proposition?: string } = {},
+): Promise<TopicCaptionFacts> {
   const params: Record<string, string> = {}
   if (state) params.state = state
   if (state && city) params.city = city
+  if (reading.side) params.side = reading.side
+  if (reading.proposition) params.proposition = reading.proposition
   const res = await api.get<TopicCaptionFacts>(`/topics/${encodeURIComponent(topic)}/caption-facts`, { params })
   return res.data
 }

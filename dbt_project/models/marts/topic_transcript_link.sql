@@ -2,7 +2,8 @@
     config(
         materialized='table',
         indexes=[
-          {'columns': ["topic_id, state_code"], 'type': 'btree'}
+          {'columns': ["topic_id, state_code"], 'type': 'btree'},
+          {'columns': ["video_id"], 'type': 'btree'}
         ],
         on_schema_change='fail',
         tags=['marts', 'civic', 'meeting-browse', 'topic', 'transcript', 'keyword-fts'],
@@ -43,6 +44,9 @@ FK   : topic_id -> civicsearch_topic (enforced).
 
 SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents.
 TARGET : public.topic_transcript_link (served via publish_public_serving).
+
+PERF (#2050): an index on video_id. The served meeting_comment view filters on video_id IN (SELECT video_id FROM
+topic_transcript_link); without it the topic meetings list rescanned all ~556k rows per comment (30-60 s a page).
 */
 
 {%- set hl_opts = "'MaxFragments=2, MinWords=12, MaxWords=35, FragmentDelimiter=\" … \", StartSel=<mark>, StopSel=</mark>'" -%}

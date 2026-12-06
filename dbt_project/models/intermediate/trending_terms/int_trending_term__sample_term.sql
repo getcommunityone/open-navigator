@@ -30,9 +30,9 @@ with meeting_text as (
 ),
 
 sample as (
-    select s.video_id, s.jurisdiction_key, mt.txt
+    select s.video_id, s.state_code, s.jurisdiction_key, mt.txt
     from (
-        select m.video_id, m.jurisdiction_key,
+        select m.video_id, m.state_code, m.jurisdiction_key,
                row_number() over (partition by m.meeting_year order by md5(m.video_id)) as rn
         from {{ ref('int_trending_term__meeting') }} as m
         where m.counted and m.has_turns and m.video_id in (select video_id from meeting_text)
@@ -47,7 +47,7 @@ sample_size as (
 
 -- Per meeting: its distinct 1-3 word terms (computed inside the lateral, one meeting at a time).
 meeting_term as (
-    select s.video_id, s.jurisdiction_key, g.term, g.n_words
+    select s.video_id, s.state_code, s.jurisdiction_key, g.term, g.n_words
     from sample as s
     cross join lateral (
         select distinct u.term, u.n_words
@@ -70,13 +70,19 @@ meeting_term as (
 surface as (
     select term, n_words,
            count(*)::int                          as sample_meetings,
-           count(distinct jurisdiction_key)::int   as sample_jurisdictions
+           count(distinct jurisdiction_key)::int   as sample_jurisdictions,
+           coalesce(
+               array_agg(distinct upper(btrim(state_code)) order by upper(btrim(state_code)))
+                   filter (where nullif(btrim(state_code), '') is not null),
+               array[]::text[]
+           )                                      as sample_states
     from meeting_term
     group by term, n_words
     having count(*) >= 3
 )
 
 select term::text as term, n_words::int as n_words, sample_meetings::int as sample_meetings,
-       sample_jurisdictions::int as sample_jurisdictions, ss.n::int as sample_size
+       sample_jurisdictions::int as sample_jurisdictions, sample_states::text[] as sample_states,
+       ss.n::int as sample_size
 from surface
 cross join sample_size as ss

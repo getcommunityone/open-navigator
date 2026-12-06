@@ -180,6 +180,9 @@ from llm.gemini.diarize_postprocess import (
     merge_caption_speakers,
 )
 from llm.gemini.genai_text_client import (
+    BILLING_EXHAUSTED_EXIT_CODE,
+    BILLING_EXHAUSTED_MESSAGE,
+    GeminiBillingExhausted,
     GenAIDailyQuotaGiveUp,
     GenAIModelUnavailableGiveUp,
     GenAIServerOverloadGiveUp,
@@ -1617,6 +1620,8 @@ def select_bronze_videos(
         only_has_transcript=getattr(args, "only_has_transcript", False),
         dedupe_duplicate_meetings=not newest_n,
         include_localview=getattr(args, "include_localview", False),
+        # Untyped videos with a meeting title (#627): opt-in, and on for --newest.
+        include_untyped_meetings=bool(getattr(args, "include_untyped_meetings", False) or newest_n),
     )
     if not videos:
         hint = ""
@@ -2028,6 +2033,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="Also analyze LocalView videos (datasource='localview'); off by default (#1660)",
     )
     parser.add_argument(
+        "--include-untyped-meetings",
+        action="store_true",
+        help="Also analyze videos typed OTHER/UNKNOWN whose title names a meeting (meeting, council, commission, "
+        "committee, board, hearing, briefing); on by default with --newest (#627)",
+    )
+    parser.add_argument(
         "--include-no-transcript",
         action="store_true",
         help="Opt out of the transcript-only default: also process bronze rows with "
@@ -2299,7 +2310,12 @@ def main() -> None:
     install_log_redaction()  # no credential in any log line of this run (#882)
     parser = build_parser()
     args = parser.parse_args()
-    run_pipeline(args)
+    try:
+        run_pipeline(args)
+    except GeminiBillingExhausted:
+        # One line and exit 4, so the crawl script stops the stage instead of trying every jurisdiction (#773).
+        print(BILLING_EXHAUSTED_MESSAGE, file=sys.stderr)
+        raise SystemExit(BILLING_EXHAUSTED_EXIT_CODE) from None
 
 
 if __name__ == "__main__":

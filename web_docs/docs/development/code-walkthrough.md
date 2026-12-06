@@ -142,6 +142,17 @@ Moving Fast, Watch Next) are views over that score.
   unusual-pattern flags in [marts/item_flags.sql](https://github.com/getcommunityone/open-navigator/blob/main/dbt_project/models/marts/item_flags.sql).
 - Serves: `/api/lenses` ([lenses.py](https://github.com/getcommunityone/open-navigator/blob/main/api/routes/lenses.py)), which only reads the
   table: no scoring in the API.
+- **Money plausibility gate ([#1622](https://github.com/getcommunityone/open-navigator/issues/1622)):**
+  `int_civic__item_signals` takes the largest plausible fiscal `|amount|` among a decision's `financial_item_refs`
+  (never summing restated budget options), after dropping non-monetary units (FTEs, percentages), macroeconomic
+  projections (`Economic Impact` / `Economic Activity`), and rhetorical hyperbole. If a decision's title states a
+  non-rate dollar figure (`>= $100`, ignoring per-unit rates like `$60/month` or `$150,000 per unit`) and the largest
+  attached item exceeds `10x` that figure, only the attached fiscal item closest to the title figure (`0.5x`–`1.5x`)
+  is kept (else `NULL`). Any remaining amount `>= $1B` is kept only when the decision is a budget/capital/bond/tax-levy
+  subject, is not a statewide/national/class-action opt-in, and states a `>= $500M` figure in its own title or summary
+  (and when a `>= $1B` attachment exceeds `2x` a summary figure, the closest summary-matching fiscal item is used).
+  Gated-out or missing amounts stay `NULL` (rendered as `—` in the Money Moves lens rather than an implausible figure),
+  enforced by the dbt test `assert_item_interestingness_money_plausible`.
 - The home page asks for `window=auto` until the reader picks a period. The API returns the narrowest window that has
   decisions for the place, and its chip is highlighted. A place whose newest analysed decision is months old, such as
   Alabama (newest 2026-06-10), opens on **Past year**, not an empty **Past month**

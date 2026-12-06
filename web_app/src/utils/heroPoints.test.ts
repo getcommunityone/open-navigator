@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handCountLine, heroPoints, plural, splitHeroPoints } from './heroPoints'
+import { handCountLine, heroPoints, plural, splitHeroPoints, storyHeroPoints } from './heroPoints'
 
 // Test-only counts: nothing here is served by the app.
 const lean = {
@@ -116,5 +116,39 @@ describe('splitHeroPoints: a state list holds only the state numbers (#1708)', (
     const { own, across } = splitHeroPoints(flat)
     expect(across).toEqual([])
     expect(own).toEqual(flat)
+  })
+})
+
+
+describe('storyHeroPoints reads the topic\'s readings for the map\'s meetings (#2077)', () => {
+  // Test-only counts. The older positions response carries a wider set than the readings.
+  const positions = {
+    available: true,
+    totals: speakers,
+    lean_totals: lean,
+    scope_lean_totals: { public_against_meetings: 300, stopped_meetings: 7, disagreement_meetings: 20 },
+    by_state: [],
+  } as never
+
+  it('takes public-against and disagreement from the readings and says where "stopped" comes from', () => {
+    const p = storyHeroPoints(positions, null, null, {
+      national: { public_against_meetings: 55, public_against_states: 9, disagreement_meetings: 6, disagreement_states: 3 },
+      place: null,
+    })
+    expect(p[0]!.line).toBe('55 meetings across 9 states where the public mostly opposed data centers.')
+    expect(p[1]!.line).toBe('42 meetings tabled, denied or paused a data center (counted from recorded decisions, a different set from the map’s).')
+    expect(p[2]!.line).toBe('Officials sided against the public in 6 meetings across 3 states.')
+  })
+
+  it('never falls back to the older set\'s count when the reading has none', () => {
+    const p = storyHeroPoints(positions, null, null, { national: { public_against_meetings: 0, disagreement_meetings: null }, place: null })
+    // The public-against point falls to the hand count (its own sentence names it), never to the older set's 1,234 meetings.
+    expect(p[0]!.line).toMatch(/counted by hand/)
+    expect(p.some((x) => x.line.includes('1,234'))).toBe(false)
+    expect(p.map((x) => x.icon)).toEqual(['quote', 'stop'])
+  })
+
+  it('keeps the older counts when no reading is given', () => {
+    expect(storyHeroPoints(positions, null, null)[0]!.line).toContain('1,234 meetings')
   })
 })

@@ -274,6 +274,15 @@ def parse_rss(body: str | bytes) -> list[dict[str, Any]]:
     return out
 
 
+def feed_item_metadata(item: dict[str, Any]) -> dict[str, Any]:
+    """The feed item's named metadata for ``raw``: title, link, pubDate and source, never ``description``.
+
+    A feed's description can be the whole text of a release or article; the pipeline keeps only the whole
+    sentences that match a tracked term (#1669), so the description is never stored in ``raw``.
+    """
+    return {k: item.get(k) for k in ("title", "link", "pubDate", "source")}
+
+
 def gdelt_queries(project_names: Iterable[str] = ()) -> list[str]:
     """One query per meeting word ("data center" + word, US sources), plus one per project name."""
     queries = [f'"data center" "{term}" sourcecountry:US' for term in KIND_TERMS]
@@ -427,7 +436,7 @@ def fetch_google_news(fetcher: PoliteFetcher, query: str) -> list[NewsItem]:
                 publisher=it["source"],
                 published_at=parse_rss_datetime(it["pubDate"]),
                 snippet=strip_html(it["description"]) or it["title"],
-                raw=it,
+                raw=feed_item_metadata(it),
             )
         )
     return items
@@ -478,7 +487,7 @@ def fetch_company_feed(fetcher: PoliteFetcher, feed: CompanyFeed, *, max_pages: 
                 published_at=parse_rss_datetime(it["pubDate"]),
                 snippet=" … ".join(snippet_parts) or title,
                 company_key=feed.company_key,
-                raw={**it, "page_chars": len(page_text)},
+                raw={**feed_item_metadata(it), "page_chars": len(page_text)},
             )
         )
     return items

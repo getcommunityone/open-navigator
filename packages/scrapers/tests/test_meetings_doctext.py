@@ -38,6 +38,22 @@ def test_local_pdf_bytes_reads_only_real_pdfs(tmp_path: Path) -> None:
     assert doctext.local_pdf_bytes(None, tmp_path) is None
 
 
+def _is_disposable_dsn(dsn: str) -> bool:
+    """True only when the DSN's database name (before any ?query) ends in 'test' (#2056)."""
+    return bool(dsn) and dsn.split("?", 1)[0].rsplit("/", 1)[-1].endswith("test")
+
+
+def test_is_disposable_dsn_strips_query_before_path_split() -> None:
+    assert not _is_disposable_dsn("")
+    assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator")
+    assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator?sslmode=disable")
+    assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator?host=/tmp/fake_test")
+    assert not _is_disposable_dsn("postgresql://postgres@localhost:5433/test_open_navigator")
+    assert _is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator_test")
+    assert _is_disposable_dsn("postgresql://postgres@localhost:5433/doctext_test?sslmode=disable")
+    assert _is_disposable_dsn("postgresql://postgres@/doctext_test?host=/tmp/onav/sock&port=5432")
+
+
 def _disposable_dsn() -> str:
     """TEST_DATABASE_URL, only when its database name ends in 'test'.
 
@@ -45,7 +61,7 @@ def _disposable_dsn() -> str:
     own DROP ... CASCADE), so it must never point at a real warehouse.
     """
     dsn = os.getenv("TEST_DATABASE_URL", "")
-    if not dsn.rsplit("/", 1)[-1].split("?", 1)[0].endswith("test"):
+    if not _is_disposable_dsn(dsn):
         pytest.skip("needs TEST_DATABASE_URL naming a disposable database whose name ends in 'test'")
     return dsn
 

@@ -1062,3 +1062,55 @@ seeds:
         tests: [unique, not_null]
       - name: case_sensitive
         tests: [not_null]
+
+  - name: llm_model_price
+    description: >
+      Model prices in USD per 1M tokens, one row per (model_key, api_mode, rate_window), generated from
+      packages/llm/src/llm/usage/prices.yaml by `python -m llm.usage.price_seed --write` (#2072); a pytest fails
+      when it drifts. model_key is a prefix: a call uses the longest key its model name starts with.
+      rate_window is all, or peak / off_peak for a model priced by time of day (see llm_price_peak_window).
+      valid_until is the last day the rate applies.
+    config:
+      tags: ['llm_usage']
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [model_key, api_mode, rate_window]
+    columns:
+      - name: model_key
+        tests: [not_null]
+      - name: api_mode
+        tests: [not_null, {accepted_values: {values: ['interactive', 'batch']}}]
+      - name: rate_window
+        tests: [not_null, {accepted_values: {values: ['all', 'peak', 'off_peak']}}]
+      - name: input_usd_per_1m
+        tests: [not_null]
+      - name: cached_input_usd_per_1m
+        description: "Null when the source lists no cached rate."
+      - name: output_usd_per_1m
+        tests: [not_null]
+      - name: source
+        tests: [not_null]
+      - name: read_date
+        tests: [not_null]
+      - name: valid_until
+        description: "Last day the rate applies; null when open-ended."
+
+  - name: llm_price_peak_window
+    description: >
+      Peak-rate windows (UTC) for models priced by time of day, one row per (model_key, ISO weekday, start).
+      A call is peak when its UTC weekday matches and start_utc <= time < end_utc (#2072).
+    config:
+      tags: ['llm_usage']
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          combination_of_columns: [model_key, weekday, start_utc]
+    columns:
+      - name: model_key
+        tests: [not_null]
+      - name: weekday
+        description: "ISO weekday, 1 = Monday."
+        tests: [not_null, {accepted_values: {values: [1, 2, 3, 4, 5, 6, 7], quote: false}}]
+      - name: start_utc
+        tests: [not_null]
+      - name: end_utc
+        tests: [not_null]
