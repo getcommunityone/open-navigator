@@ -110,7 +110,10 @@ def test_google_and_youtube_hosts_never_get_the_direct_retry() -> None:
 
     for url in ("https://www.youtube.com/watch?v=x", "https://youtu.be/x", "https://i.ytimg.com/a.jpg",
                 "https://www.googleapis.com/youtube/v3/videos", "https://docs.google.com/x",
-                "https://rr1---sn.googlevideo.com/v"):
+                "https://rr1---sn.googlevideo.com/v",
+                "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent",
+                "https://us-central1-aiplatform.googleapis.com/v1/x", "https://ai.google.dev/gemini-api",
+                "https://gemini.google.com/app", "https://aistudio.google.com/"):
         assert direct.is_excluded_host(url), url
     for url in ("https://elliscountytx.gov/AgendaCenter", "https://tuscaloosaal.api.civicclerk.com/v1/Events",
                 "https://notgoogle.com.example.org/"):
