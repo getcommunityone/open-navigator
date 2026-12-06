@@ -5,6 +5,7 @@ import hashlib
 import re
 from pathlib import Path
 
+import httpx
 import pytest
 from scrapers.platforms import doctext
 
@@ -133,6 +134,10 @@ def test_civicclerk_is_an_accepted_platform() -> None:
             "https://my_bucket.s3-us-west-2.amazonaws.com/a/b.pdf",
             "https://s3-us-west-2.amazonaws.com/my_bucket/a/b.pdf",
         ),
+        (
+            "HTTPS://Granicus_Bucket.S3.AmazonAWS.com:443",
+            "https://s3.amazonaws.com:443/granicus_bucket/",
+        ),
         # Untouched cases: no underscore, already path-style, accelerate, non-S3, spoofed suffix.
         (
             "https://normal-bucket.s3.amazonaws.com/a/b.pdf",
@@ -204,8 +209,37 @@ def test_polite_fetcher_follows_relative_redirect_and_caps_loops() -> None:
     loop_url = "https://loop.example/a"
     loop_client = _FakeClient({loop_url: _Resp(302, headers={"location": loop_url})})
     loop_f = doctext.PoliteFetcher(loop_client, min_interval=0, sleep=lambda s: None)
+    with pytest.raises(httpx.TooManyRedirects):
+        loop_f.get(loop_url)
+    assert len(loop_client.calls) == doctext.MAX_REDIRECTS + 1
+
+    loop_client2 = _FakeClient({loop_url: _Resp(302, headers={"location": loop_url})})
+    loop_f2 = doctext.PoliteFetcher(loop_client2, min_interval=0, sleep=lambda s: None)
     doc = doctext.PortalDoc(
         "granicus", "j_1", "1", "VA", loop_url, "a" * 64, "agenda",
         __import__("datetime").date(2026, 12, 1),
     )
-    assert doctext.process(doc, loop_f) == ("", None, "error")
+    assert doctext.process(doc, loop_f2) == ("", None, "error")
+
+
+def test_polite_fetcher_missing_location_and_redirect_hop_429() -> None:
+    no_loc = "https://portal.example/missing-loc"
+    client = _FakeClient({no_loc: _Resp(302)})
+    f = doctext.PoliteFetcher(client, min_interval=0, sleep=lambda s: None)
+    resp = f.get(no_loc)
+    assert resp is not None and resp.status_code == 302
+
+    a = "https://city-a.example/agenda"
+    b = "https://city-b.example/agenda"
+    cdn = "https://cdn.example/file.pdf"
+    c2 = _FakeClient({
+        a: _Resp(302, headers={"location": cdn}),
+        b: _Resp(302, headers={"location": cdn}),
+        cdn: _Resp(429),
+    })
+    f2 = doctext.PoliteFetcher(c2, min_interval=0, sleep=lambda s: None)
+    assert f2.get(a) is None
+    assert f2.stopped_hosts == {"cdn.example": 429}
+    # Second city redirecting to the already-stopped CDN does not hit cdn.example again.
+    assert f2.get(b) is None
+    assert c2.calls == [a, cdn, b]

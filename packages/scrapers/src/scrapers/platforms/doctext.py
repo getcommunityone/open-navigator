@@ -206,6 +206,9 @@ class PoliteFetcher:
         self._last[host] = self._clock()
         current = rewrite_s3_underscore_url(url)
         for _ in range(MAX_REDIRECTS + 1):
+            hop_host = host_of(current)
+            if hop_host in self.stopped_hosts:
+                return None
             resp = get_with_direct_fallback(self.client, current)
             if resp.status_code in REDIRECT_STATUSES:
                 location = resp.headers.get("location")
@@ -214,8 +217,8 @@ class PoliteFetcher:
                 current = rewrite_s3_underscore_url(urljoin(current, location))
                 continue
             if resp.status_code in BLOCK_STATUSES:
-                self.stopped_hosts[host] = resp.status_code
-                logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, host)
+                self.stopped_hosts[hop_host] = resp.status_code
+                logger.warning("HTTP {} from {}: no more requests to this host in this run", resp.status_code, hop_host)
                 return None
             resp.raise_for_status()
             return resp
