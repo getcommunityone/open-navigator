@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
 import { captionSubhead, captionText, pickCaption, withTopicBlank } from './storyCaption'
+import { questionPositions, topicPositions } from './topicPositions'
 
 // Test stand-ins: shapes of the caption-facts response (#1200), not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -233,5 +234,93 @@ describe('withTopicBlank (#1224)', () => {
   it('leaves a title that already has the control alone', () => {
     const t = [{ blank: 'place' as const }, ' hates ', { blank: 'topic' as const }, '.']
     expect(withTopicBlank(t, 'data centers')).toBe(t)
+  })
+})
+
+describe('pickCaption with side=all names both the public and officials (#2085)', () => {
+  const clearEncampment = questionPositions(topicPositions('homelessness'), 'Clear homeless encampments from public spaces')
+
+  it('v4 side=all says "where the public or officials took a side" matching the combined 343 count', () => {
+    const f = facts({ for: 172, against: 138, split: 33, silent: 8238 }, nat, {
+      topic: 'homelessness',
+      meetings: 8581,
+      reading: 'v4',
+      side: 'all',
+      proposition: 'p4-clear-encampment',
+    })
+    const c = pickCaption('homelessness', f, nat, clearEncampment)
+    expect(c.kind).toBe('position')
+    expect(c.allSides).toBe(true)
+    expect(c.basis).toContain('172 of 343 where the public or officials took a side.')
+    expect(c.basis).toContain('Of 8,581 meetings read nationwide, the public or officials took a side on homelessness in 343')
+    expect(c.basis).toContain('In 8,238 neither took a side.')
+    expect(c.basis).not.toContain('where the public spoke')
+    expect(c.basis).not.toContain("it didn't speak on it")
+    expect(captionSubhead(c, 'homelessness', nat)).toBe(
+      "How the public and officials leaned on homelessness at local meetings, read from each meeting's transcript.",
+    )
+  })
+
+  it('side=public and side=council captions remain unchanged', () => {
+    const pub = facts({ for: 94, against: 138, split: 13, silent: 8336 }, nat, {
+      topic: 'homelessness',
+      meetings: 8581,
+      reading: 'v4',
+      side: 'public',
+      proposition: 'p4-clear-encampment',
+    })
+    const council = { ...pub, side: 'council' as const }
+    const cp = pickCaption('homelessness', pub, nat, clearEncampment)
+    const cc = pickCaption('homelessness', council, nat, clearEncampment)
+    expect(cp.allSides).toBeUndefined()
+    expect(cc.allSides).toBeUndefined()
+    expect(cp.basis).toContain('138 of 245 where the public spoke.')
+    expect(cp.basis).toContain("In 8,336 it didn't speak on it.")
+    expect(cc.basis).toBe(cp.basis)
+    expect(captionSubhead(cp, 'homelessness', nat)).toBe(
+      "How the public leaned on homelessness at local meetings, read from each meeting's transcript.",
+    )
+  })
+
+  it('v1 reading with side=all keeps public-only wording because v1 ignores side', () => {
+    const f = facts({ against: 304, for: 102, split: 30, silent: 2444 }, nat, {
+      topic: 'short-term-rentals',
+      reading: 'v1',
+      side: 'all',
+    })
+    const c = pickCaption('short-term-rentals', f, nat)
+    expect(c.allSides).toBeUndefined()
+    expect(c.basis).toMatch(/^Most meetings wanted limits on short-term rentals: 304 of 436 where the public spoke\. /)
+  })
+
+  it('v4 side=all updates split, generic, wider_position, and readingSoFar wording consistently', () => {
+    const splitC = pickCaption(
+      'license-plate-readers',
+      facts({ against: 6, for: 5, split: 2, silent: 30 }, oh, { reading: 'v4', side: 'all' }),
+      oh,
+    )
+    expect(splitC.basis).toMatch(/^The public and officials were mixed on Flock and license plate readers in the 13 meetings where either took a side\. /)
+    expect(splitC.basis).toContain('In 30 neither took a side.')
+
+    const thinC = pickCaption(
+      'guns',
+      facts({ against: 0, for: 1, split: 0, silent: 19 }, nat, { reading: 'v4', side: 'all' }),
+      nat,
+    )
+    expect(thinC.basis).toMatch(/the public or officials took a side on gun control in 1, too few for a conclusion\.$/)
+
+    const alRed = { level: 'state' as const, state_code: 'AL', state: 'Alabama', lean_meetings: 40, public_against_meetings: 12, public_against_states: 1, public_for_meetings: 1, public_split_meetings: 1, public_silent_meetings: 26, disagreement_meetings: 0 }
+    const widerC = pickCaption(
+      'data-centers',
+      facts({ against: 0, for: 1, split: 0, silent: 1 }, tus, { meetings: 2, reading: 'v4', side: 'all', wider: [alRed] }),
+      tus,
+    )
+    expect(widerC.kind).toBe('wider_position')
+    expect(widerC.allSides).toBe(true)
+    expect(widerC.basis).toContain('Of its 2 meetings read, the public or officials took a side in 1, under the 3 a conclusion of its own needs.')
+    expect(widerC.basis).toContain('Across Alabama, the public or officials were against data centers in 12 of 14 meetings where either took a side.')
+    expect(captionSubhead(widerC, 'data-centers', tus)).toBe(
+      "Tuscaloosa, Alabama hasn't had enough meetings where the public or officials took a side on data centers to call. Showing Alabama.",
+    )
   })
 })

@@ -11,6 +11,8 @@ interface Props {
   /** Exactly the scope the counts are for ("National", "California"). */
   scopeLabel: string
   labelledBy?: string
+  /** True when `counts` combine the public's and officials' readings (v4 `side=all`, #2085). */
+  allSides?: boolean
 }
 
 /**
@@ -18,12 +20,12 @@ interface Props {
  * (utils/topicPositions, #1200). One bar per position, sized by its share of the meetings read; every count is a meeting
  * the AI (Jev) read, never a counted speaker. Meetings on record outside the four (not read yet, or a label outside the question, #1201) are said in a line, not drawn.
  */
-export default function TopicPositionsBreakdown({ counts, words, scopeLabel, labelledBy }: Props) {
+export default function TopicPositionsBreakdown({ counts, words, scopeLabel, labelledBy, allSides = false }: Props) {
   const rows = [
     { key: 'against', label: words.against, n: counts.against, color: BOX_COLORS.against },
     { key: 'for', label: words.for, n: counts.for, color: BOX_COLORS.for },
     { key: 'split', label: words.split, n: counts.split, color: BOX_COLORS.neutral },
-    { key: 'silent', label: words.silent, n: counts.silent, color: BOX_COLORS.meetings },
+    { key: 'silent', label: allSides ? 'Neither took a side' : words.silent, n: counts.silent, color: BOX_COLORS.meetings },
   ]
   // The shared display rule (#1289, applied here by #1290): no zero rows and no percentages; a few meetings read are a
   // sentence, 20 or more sorted count bars.
@@ -38,7 +40,7 @@ export default function TopicPositionsBreakdown({ counts, words, scopeLabel, lab
     <figure className="topic-positions" aria-labelledby={labelledBy}>
       {display.kind === 'empty' ? (
         <p className="stance-nodata" role="status">
-          No recorded positions yet: no meeting {scopeLabel === 'National' ? 'nationally' : `in ${scopeLabel}`} has a reading of the public&apos;s position in these counts.
+          No recorded positions yet: no meeting {scopeLabel === 'National' ? 'nationally' : `in ${scopeLabel}`} has a reading of {allSides ? "the public's or officials'" : "the public's"} position in these counts.
         </p>
       ) : asSentence ? (
         <p className="stance-fit-lead" data-display="sentence">
