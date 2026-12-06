@@ -85,15 +85,19 @@ select set_config('swap_guard.lock_timeout', '', true)
          DROP ... __dbt_backup CASCADE, and readers never see a "does not exist" window.
 -#}
   {% set target_name = adapter.quote_as_configured(to_relation.identifier, 'identifier') %}
+  {#- Match dbt-postgres's postgres__make_relation_with_suffix truncation (63-byte NAMEDATALEN):
+      a model > 51 chars gets identifier[:max_len - 12] ~ '__dbt_backup', and > 54 chars gets
+      identifier[:max_len - 9] ~ '__dbt_tmp'. -#}
+  {% set max_len = from_relation.relation_max_name_length() %}
   {% set is_backup_rename = (
       from_relation.schema is not none
       and from_relation.identifier is not none
-      and to_relation.identifier == (from_relation.identifier ~ '__dbt_backup')
+      and to_relation.identifier == (from_relation.identifier[:max_len - 12] ~ '__dbt_backup')
   ) %}
   {% set is_swap_in_rename = (
       to_relation.schema is not none
       and to_relation.identifier is not none
-      and from_relation.identifier == (to_relation.identifier ~ '__dbt_tmp')
+      and from_relation.identifier == (to_relation.identifier[:max_len - 9] ~ '__dbt_tmp')
   ) %}
   {% call statement('rename_relation') -%}
     select set_config('lock_timeout', current_setting('swap_guard.lock_timeout', true), true)

@@ -39,6 +39,7 @@ def _render_preserve_macro(macro_name: str, schema: str, name: str) -> str:
 
 # --------------------------------------------------------------------------- static / unit checks (always run in CI)
 def test_rename_relation_captures_on_backup_and_rebinds_on_swap_in():
+    jinja2 = pytest.importorskip("jinja2")
     body = _extract_macro_body(SWAP_GUARD_SQL, "postgres__rename_relation")
     assert "__dbt_backup" in body
     assert "__dbt_tmp" in body
@@ -49,11 +50,57 @@ def test_rename_relation_captures_on_backup_and_rebinds_on_swap_in():
     assert body.index("capture_dependent_views_sql") < body.index("alter table")
     assert body.index("alter table") < body.index("rebind_dependent_views_sql")
 
+    # Render postgres__rename_relation with normal and >51 / >54-char truncated identifiers.
+    body_no_call = re.sub(r"\{%-?\s*call\s+statement\([^)]*\)\s*-?%\}", "", body)
+    body_no_call = re.sub(r"\{%-?\s*endcall\s*-?%\}", "", body_no_call)
+    tmpl = jinja2.Template(body_no_call)
+
+    class _Rel:
+        def __init__(self, schema: str, identifier: str):
+            self.schema = schema
+            self.identifier = identifier
+
+        def relation_max_name_length(self) -> int:
+            return 63
+
+        def render(self) -> str:
+            return f'"{self.schema}"."{self.identifier}"'
+
+    class _Adapter:
+        def quote_as_configured(self, ident: str, _kind: str) -> str:
+            return f'"{ident}"'
+
+    def _render(f_name: str, t_name: str) -> str:
+        return tmpl.render(
+            from_relation=_Rel("gold", f_name),
+            to_relation=_Rel("gold", t_name),
+            adapter=_Adapter(),
+            capture_dependent_views_sql=lambda s, n: f"-- CAPTURE {s}.{n}",
+            rebind_dependent_views_sql=lambda s, n: f"-- REBIND {s}.{n}",
+        )
+
+    # Normal length
+    assert "-- CAPTURE gold.event" in _render("event", "event__dbt_backup")
+    assert "-- REBIND gold.event" in _render("event__dbt_tmp", "event")
+    # 54-char name (e.g. dq_jurisdiction_mapping_summary_by_acs_population_tier) truncates backup to [:51]
+    n54 = "a" * 54
+    assert f"-- CAPTURE gold.{n54}" in _render(n54, n54[:51] + "__dbt_backup")
+    assert f"-- REBIND gold.{n54}" in _render(n54 + "__dbt_tmp", n54)
+    # 58-char name truncates both backup ([:51]) and tmp ([:54])
+    n58 = "b" * 58
+    assert f"-- CAPTURE gold.{n58}" in _render(n58, n58[:51] + "__dbt_backup")
+    assert f"-- REBIND gold.{n58}" in _render(n58[:54] + "__dbt_tmp", n58)
+    # Plain non-swap rename runs neither capture nor rebind
+    plain = _render("foo", "bar")
+    assert "-- CAPTURE" not in plain and "-- REBIND" not in plain
+
 
 def test_capture_and_rebind_sql_render_and_propagate_lock_timeouts():
     cap = _render_preserve_macro("capture_dependent_views_sql", "gold", "event")
     reb = _render_preserve_macro("rebind_dependent_views_sql", "gold", "event")
     assert "pg_catalog.pg_get_viewdef" in cap
+    assert "d.refclassid = 'pg_catalog.pg_class'::regclass" in cap
+    assert "d.classid = 'pg_catalog.pg_rewrite'::regclass" in cap
     assert "dep_depth desc" in cap  # outermost-first pre-lock matches reader lock order
     assert "dep_depth asc" in reb   # innermost-first rebind
     assert "when lock_not_available or query_canceled or deadlock_detected then" in cap
@@ -70,7 +117,7 @@ def test_publish_public_serving_uses_atomic_create_or_replace_for_views():
 # --------------------------------------------------------------------------- live Postgres integration tests
 def _pg_connect():
     psycopg2 = pytest.importorskip("psycopg2")
-    url = (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or os.getenv("NEON_DATABASE_URL_DEV") or "").strip()
+    url = (os.getenv("OPEN_NAVIGATOR_DATABASE_URL") or "").strip()
     if not url:
         env_file = ROOT / ".env"
         if env_file.is_file():
@@ -153,12 +200,32 @@ def test_live_rebuild_preserves_public_and_dbt_views_under_concurrent_reads(scra
             cur.execute(f'create view "{s}".v_stage as select id, label, extra from "{s}".base_t')
             # Transitive view over v_stage (does not reference base_t directly)
             cur.execute(f'create view "{s}".v_mart as select id, upper(label) as ulabel from "{s}".v_stage')
-            # Diamond view referencing BOTH base_t and v_stage
+            # Direct diamond view referencing BOTH base_t and v_stage
             cur.execute(
                 f'create view "{s}".v_diamond as '
                 f'select b.id, st.extra from "{s}".base_t b join "{s}".v_stage st on st.id = b.id'
             )
+            # Indirect diamond: v_indirect_diamond -> v_mart -> v_stage -> base_t AND v_indirect_diamond -> base_t
+            cur.execute(
+                f'create view "{s}".v_indirect_diamond as '
+                f'select b.id, m.ulabel from "{s}".base_t b join "{s}".v_mart m on m.id = b.id'
+            )
         setup.commit()
+
+        # Verify dep_depth orders v_indirect_diamond (2) > v_diamond (1) > v_stage (0)
+        cap_sql = _render_preserve_macro("capture_dependent_views_sql", s, "base_t")
+        with setup.cursor() as cur:
+            cur.execute(cap_sql)
+            cur.execute(
+                "select view_name, dep_depth from pg_temp._dbt_swap_dependent_views "
+                "where target_schema = %s and target_name = 'base_t'",
+                (s,),
+            )
+            depths = dict(cur.fetchall())
+        setup.rollback()
+        assert depths["v_stage"] == 0
+        assert depths["v_diamond"] == 1
+        assert depths["v_indirect_diamond"] == 2
 
         # Background reader polling views continuously while we rebuild 4 times
         stop = threading.Event()
@@ -171,7 +238,7 @@ def test_live_rebuild_preserves_public_and_dbt_views_under_concurrent_reads(scra
             try:
                 with rconn.cursor() as rcur:
                     while not stop.is_set():
-                        for v in ("v_public", "v_stage", "v_mart", "v_diamond"):
+                        for v in ("v_public", "v_stage", "v_mart", "v_diamond", "v_indirect_diamond"):
                             try:
                                 rcur.execute(f'select count(*) from "{s}"."{v}"')
                                 cnt = rcur.fetchone()[0]

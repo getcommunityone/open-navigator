@@ -59,35 +59,38 @@ begin
             join pg_catalog.pg_rewrite r on r.oid = d.objid
             join pg_catalog.pg_class vc on vc.oid = r.ev_class
             join pg_catalog.pg_namespace vn on vn.oid = vc.relnamespace
-            where d.refobjid = v_target_oid
+            where d.refclassid = 'pg_catalog.pg_class'::regclass
+              and d.refobjid = v_target_oid
+              and d.classid = 'pg_catalog.pg_rewrite'::regclass
               and d.deptype = 'n'
               and vc.oid <> v_target_oid
               and vc.relkind = 'v'
               and vn.nspname not in ('pg_catalog', 'information_schema')
-              and vn.nspname not like 'pg_temp_%'
+              and vn.nspname not like 'pg\_temp\_%' escape '\'
         ),
-        edges as (
-            select distinct
-                d.refobjid as parent_oid,
-                r.ev_class as child_oid
-            from pg_catalog.pg_depend d
-            join pg_catalog.pg_rewrite r on r.oid = d.objid
-            where d.deptype = 'n'
-              and d.refobjid in (select view_oid from direct)
-              and r.ev_class in (select view_oid from direct)
-              and r.ev_class <> d.refobjid
-        ),
+        -- Walk all regular-view edges reachable from direct (including indirect diamonds
+        -- V3 -> V2 -> V1 -> T where V3 also reads T directly) so dep_depth strictly orders
+        -- outer views above every captured inner view they transitively depend on.
         walk as (
             select view_oid, 0 as depth from direct
             union all
-            select e.child_oid, w.depth + 1
+            select vc.oid, w.depth + 1
             from walk w
-            join edges e on e.parent_oid = w.view_oid
-            where w.depth < 20
+            join pg_catalog.pg_depend d
+              on d.refclassid = 'pg_catalog.pg_class'::regclass
+             and d.refobjid = w.view_oid
+             and d.classid = 'pg_catalog.pg_rewrite'::regclass
+             and d.deptype = 'n'
+            join pg_catalog.pg_rewrite r on r.oid = d.objid
+            join pg_catalog.pg_class vc on vc.oid = r.ev_class
+            where vc.relkind = 'v'
+              and vc.oid <> w.view_oid
+              and w.depth < 20
         ),
         depths as (
             select view_oid, max(depth) as dep_depth
             from walk
+            where view_oid in (select view_oid from direct)
             group by view_oid
         )
         select
