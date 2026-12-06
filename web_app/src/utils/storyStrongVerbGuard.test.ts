@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest'
 
 // #1714: A story headline containing "hates" or "loves" may only be produced by
 // positionTemplate() in storyCaption.ts (gated on isStrongLean). This guard fails if
-// any other source file introduces a fixed or ungated "hates" / "loves" headline, or if
-// storyCaption.ts emits copy.hates / copy.loves outside positionTemplate().
+// any other source or copy file introduces a fixed or ungated "hates" / "loves" headline,
+// or if storyCaption.ts emits a strong verb into a template outside positionTemplate().
 
 const SRC_ROOT = fileURLToPath(new URL('..', import.meta.url))
 const STORY_CAPTION_PATH = fileURLToPath(new URL('./storyCaption.ts', import.meta.url))
@@ -17,7 +17,7 @@ function listSourceFiles(dir: string): string[] {
     const full = join(dir, name)
     if (statSync(full).isDirectory()) {
       out.push(...listSourceFiles(full))
-    } else if (/\.(?:ts|tsx)$/.test(name) && !/\.test\.(?:ts|tsx)$/.test(name)) {
+    } else if (/\.(?:ts|tsx|json)$/.test(name) && !/\.test\.(?:ts|tsx)$/.test(name)) {
       out.push(full)
     }
   }
@@ -44,25 +44,38 @@ describe('strong-verb headline guard (#1714)', () => {
     const fnMatch = src.match(/function positionTemplate\([\s\S]*?\n\}/)
     expect(fnMatch).not.toBeNull()
     const fnBody = fnMatch![0]
-    expect(fnBody).toContain('if (isStrongLean(v) && v.side === \'against\' && copy.hates)')
-    expect(fnBody).toContain('if (isStrongLean(v) && v.side === \'for\' && copy.loves)')
+    expect(fnBody).toMatch(/isStrongLean\([\s\S]*copy\.hates/)
+    expect(fnBody).toMatch(/isStrongLean\([\s\S]*copy\.loves/)
 
-    // Outside positionTemplate, storyCaption.ts must not interpolate copy.hates / copy.loves into a template array.
+    // Outside positionTemplate, no template array in storyCaption.ts may contain hates/loves, copy.hates/loves, or stanceVerb.
     const outside = stripComments(src.replace(fnBody, ''))
-    expect(outside).not.toMatch(/\[\s*[^[\]]*(?:\$\{copy\.(?:hates|loves)\}|['"`]\s*(?:hates|loves)\s*['"`])/)
+    const templates = outside.match(/template\s*:\s*\[[^\]]*\]/g) ?? []
+    expect(templates.length).toBeGreaterThan(0)
+    const badTemplates = templates.filter((t) =>
+      /\b(?:hates|loves|stanceVerb)\b|copy\.(?:hates|loves)/i.test(t),
+    )
+    expect(badTemplates).toEqual([])
   })
 
-  it('has no non-test source file outside storyCaption.ts producing a "hates" or "loves" headline', () => {
+  it('has no non-test source or copy file outside storyCaption.ts producing a "hates" or "loves" headline', () => {
     const offenders: string[] = []
+    const literalRe = /'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"|`(?:\\.|[^`\\])*`/g
+    const jsxTextRe = />([^<>{}]*\b(?:hates|loves)\b[^<>{}]*)</gi
+
     for (const file of listSourceFiles(SRC_ROOT)) {
       const rel = relative(SRC_ROOT, file)
       if (rel === 'utils/storyCaption.ts' || rel === 'lib/api.types.ts') continue
-      const stripped = stripComments(readFileSync(file, 'utf8'))
-      // Match any quoted string or template literal containing standalone word "hates" or "loves".
-      const strings = stripped.match(/(?:'[^'\n]*'|"[^"\n]*"|`[^`]*`)/g) ?? []
-      for (const literal of strings) {
+      const raw = readFileSync(file, 'utf8')
+      const stripped = file.endsWith('.json') ? raw : stripComments(raw)
+
+      for (const literal of stripped.match(literalRe) ?? []) {
         if (/\b(?:hates|loves)\b/i.test(literal)) {
           offenders.push(`${rel}: ${literal}`)
+        }
+      }
+      if (file.endsWith('.tsx')) {
+        for (const m of stripped.matchAll(jsxTextRe)) {
+          offenders.push(`${rel} (JSX): ${m[1].trim()}`)
         }
       }
     }

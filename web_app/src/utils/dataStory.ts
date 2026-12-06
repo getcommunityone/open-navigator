@@ -106,8 +106,6 @@ export interface StorySpeakerBasis {
   minSpeakers: number
 }
 
-export type StoryLevel = 'national' | 'state' | 'city'
-
 export interface StoryEntry {
   title: string
   topic: string

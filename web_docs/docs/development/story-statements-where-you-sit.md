@@ -57,8 +57,10 @@ Change a lean only with a reason written here: it is an editorial judgment about
 The owner (25 Nov 2026) wants every data story to lead with a compelling conclusion as its title, with a subtitle. A
 conclusion is a claim, so it is **data-gated**. It shows only while the national speaker record backs it: the side it
 names must outnumber the other by at least 2:1, among at least 10 speakers on record. A basis line under it states the
-real counts. When the record stops backing it, the story's neutral title shows instead. The gate is
-`storyConclusion()` in `web_app/src/utils/dataStory.ts`, with tests.
+real counts. When the record stops backing it, the story's neutral title shows instead. The original `storyConclusion()`
+helper in `web_app/src/utils/dataStory.ts` was superseded by `pickCaption()` / `positionTemplate()` (`isStrongLean`,
+#1711) in `web_app/src/utils/storyCaption.ts` and removed in #1714 so `"hates"` / `"loves"` can only come through
+`positionTemplate()`.
 
 | Story | Headline | Subtitle | Gate | Today (local warehouse) |
 | --- | --- | --- | --- | --- |
