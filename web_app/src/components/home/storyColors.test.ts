@@ -103,16 +103,36 @@ describe('resolveStateOfficialAction (#1603)', () => {
       official_action_against_meetings: 0,
     })
 
-    // State only in byState (no stance row) still carries its filtered counts.
-    expect(resolveStateOfficialAction(byState[0], undefined, true)).toEqual({
+    // State only in byState (no stance row) carries its filtered counts via makeEmpty (no unsafe cast).
+    const empty = () => ({
+      state_code: 'AL',
+      meetings: 0,
+      speakers_for: 0,
+      speakers_against: 0,
+      speakers_question: 0,
+      speakers_neutral: 0,
+      official_action_for_meetings: 0,
+      official_action_against_meetings: 0,
+    })
+    expect(resolveStateOfficialAction(byState[0], undefined, true, empty)).toEqual({
+      state_code: 'AL',
+      meetings: 0,
+      speakers_for: 0,
+      speakers_against: 0,
+      speakers_question: 0,
+      speakers_neutral: 0,
       official_action_for_meetings: 1,
       official_action_against_meetings: 0,
     })
-    expect(resolveStateOfficialAction(byState[1], undefined, true)).toBeUndefined()
+    expect(resolveStateOfficialAction(byState[1], undefined, true, empty)).toBeUndefined()
+
+    // Empty filtered byState ([]) also counts as providing filtered official-action counts (0 everywhere).
+    expect(byStateHasOfficialActionFields([])).toBe(true)
   })
 
-  it('falls back to stance counts when byState does not provide official-action fields', () => {
+  it('falls back to stance counts when a non-empty byState does not provide official-action fields', () => {
     expect(byStateHasOfficialActionFields([{ state_code: 'AL', meetings: 4 } as never])).toBe(false)
+    expect(byStateHasOfficialActionFields(null)).toBe(false)
     const stance = { state_code: 'AL', official_action_for_meetings: 2, official_action_against_meetings: 1 }
     expect(resolveStateOfficialAction(undefined, stance, false)).toBe(stance)
   })

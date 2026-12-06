@@ -432,8 +432,15 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     const raw = new Map((stance ?? []).map((s) => [s.state_code, s]))
     const codes = new Set<string>([...raw.keys(), ...(byStateProvidesOfficial ? byStateBy.keys() : [])])
     for (const code of codes) {
-      const merged = resolveStateOfficialAction(byStateBy.get(code), raw.get(code), byStateProvidesOfficial)
-      if (merged) out.set(code, merged.state_code ? merged : { ...merged, state_code: code })
+      const merged = resolveStateOfficialAction(byStateBy.get(code), raw.get(code), byStateProvidesOfficial, () => ({
+        state_code: code,
+        meetings: 0,
+        speakers_for: 0,
+        speakers_against: 0,
+        speakers_question: 0,
+        speakers_neutral: 0,
+      }))
+      if (merged) out.set(code, merged)
     }
     return out
   }, [stance, byStateBy, byStateProvidesOfficial])
