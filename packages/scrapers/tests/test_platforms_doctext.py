@@ -102,3 +102,7 @@ def test_read_document_sniffs_html_and_unknown() -> None:
 def test_cli_rejects_unknown_platform() -> None:
     with pytest.raises(SystemExit):
         doctext.main(["--platform", "nope"])
+
+
+def test_civicclerk_is_an_accepted_platform() -> None:
+    assert "civicclerk" in doctext.PLATFORMS

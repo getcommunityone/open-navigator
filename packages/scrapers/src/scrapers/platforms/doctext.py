@@ -49,7 +49,7 @@ from loguru import logger
 from scrapers.suiteone.doctext import _DDL, _TEXT_TABLE, _UA, _UPSERT, extract_pdf_text
 from scrapers.suiteone.scrape import _resolve_dsn
 
-PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit")
+PLATFORMS: tuple[str, ...] = ("legistar", "granicus", "civicplus_agenda_center", "swagit", "civicclerk")
 DOC_TYPES: tuple[str, ...] = ("agenda", "minutes")
 BLOCK_STATUSES: frozenset[int] = frozenset({403, 429})
 # Below this many characters a rendered HTML page is a shell (script/menu), not a document.
