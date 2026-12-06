@@ -11,6 +11,19 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (6 Dec 2026, #2085): `side=all` captions name both the public and officials
+
+[#2085](https://github.com/getcommunityone/open-navigator/issues/2085). Under Compare **All comments** (`side=all` on v4
+proposition topics), `GET /api/topics/{topic}/caption-facts?side=all` folds voting officials' readings into the
+`public_*` meeting counts. Calling those combined counts meetings "where the public spoke" broke the site-wide scope
+label rule (`web_app/CLAUDE.md`): for homelessness `p4-clear-encampment`, `side=all` counted 343 meetings (172 for, 138
+against, 33 split) when the public alone took a side in only 245.
+
+- When `facts.side === 'all'` on a v4 reading (`isAllSides(facts)` in `storyCaption.ts`), the caption basis, subhead,
+  fallback, and `TopicStory` positions screen name both groups ("where the public or officials took a side", "neither
+  took a side", "How the public and officials leaned").
+- `side=public`, `side=council`, and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+
 ## Decision (4 Dec 2026, #1774): a screen's headline says what there is first
 
 [#1774](https://github.com/getcommunityone/open-navigator/issues/1774). The owner, on the Alabama story's Agendas screen:

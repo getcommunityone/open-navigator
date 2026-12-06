@@ -11,7 +11,9 @@ import {
   CAPTION_COPY,
   HATES_MIN_MEETINGS,
   captionSubhead,
+  isAllSides,
   pickCaption,
+  positionsMajorityClause,
   strongVerbNote,
   positionCounts,
   withTopicBlank,
@@ -110,8 +112,6 @@ const fmtDate = (d?: string | null) => {
   const t = new Date(`${d.slice(0, 10)}T12:00:00`)
   return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
-/** "were against the courts" -> "was against the courts"; "mostly opposed it" -> "opposed <topic>" (after "the public mostly"). */
-const publicVerb = (verb: string, topic: string) => verb.replace(/^were /, 'was ').replace(/^mostly /, '').replace(/ it$/, ` ${topic}`)
 const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
 
 interface PlatformCompany {
@@ -666,30 +666,37 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
         }
       case 'positions': {
         const spoke = counts ? spokeOf(counts) : 0
+        const allSides = isAllSides(facts)
         // A short conclusion, no counts (owner 2026-11-26); the numbers are in the line under it and the bars.
         const h = loadingOr(captionQ, 'who spoke', () =>
           !verdict || !counts
-            ? `No position of the public is on record for these meetings yet.`
+            ? allSides
+              ? `No position of the public or officials is on record for these meetings yet.`
+              : `No position of the public is on record for these meetings yet.`
             : spoke === 0
-              ? `The public didn't speak on ${topicWord} in the meetings read ${where}.`
+              ? allSides
+                ? `Neither the public nor officials took a side on ${topicWord} in the meetings read ${where}.`
+                : `The public didn't speak on ${topicWord} in the meetings read ${where}.`
               : verdict.kind === 'majority'
-                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, the public mostly ${publicVerb(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord)}.`
+                ? `${city && stateName ? `In ${city}, ${stateName}` : stateName ? `In ${stateName}` : 'Across America'}, ${positionsMajorityClause(verdict.side === 'against' ? words.againstVerb : words.forVerb, topicWord, allSides)}.`
                 : verdict.kind === 'split'
                   ? `${placeWord} is divided on ${topicWord}.`
-                  : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
+                  : allSides
+                    ? `Too few meetings where the public or officials took a side to say which way ${placeWord} leans.`
+                    : `Too few meetings where the public spoke to say which way ${placeWord} leans.`,
         )
         const line =
           counts && verdict && spoke > 0
             ? verdict.kind === 'majority'
-              ? `${fmt(verdict.count)} of ${meetingsWord(verdict.of)} where the public spoke. `
-              : `The public spoke in ${meetingsWord(spoke)}. `
+              ? `${fmt(verdict.count)} of ${meetingsWord(verdict.of)} ${allSides ? 'where the public or officials took a side' : 'where the public spoke'}. `
+              : `${allSides ? 'The public or officials took a side' : 'The public spoke'} in ${meetingsWord(spoke)}. `
             : ''
         return {
           headline: h,
-          context: `${line}An AI read each meeting's transcript for the public's position: these are meetings, never counted speakers.`,
+          context: `${line}An AI read each meeting's transcript for ${allSides ? "the public's and officials'" : "the public's"} position: these are meetings, never counted speakers.`,
           right: counts ? (
             <>
-              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" />
+              <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" allSides={allSides} />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
               <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly />
             </>
