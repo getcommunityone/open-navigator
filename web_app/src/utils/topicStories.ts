@@ -25,9 +25,9 @@ export interface TopicStoryDef {
  */
 const TOPIC_COPY: Record<string, Partial<Pick<TopicStoryDef, 'title' | 'subject' | 'lede' | 'companiesPath'>>> = STORY_COPY.topics
 
-/** True for a curated topic with linked meetings: it can be told as a story. */
-export function isLiveTopic(t: Pick<TopicSummary, 'source' | 'meeting_count' | 'query_id'>): boolean {
-  return t.source === 'curated' && Boolean(t.query_id) && (t.meeting_count ?? 0) > 0
+/** True for an active curated topic with linked meetings (#2100: inactive ones are not published): it can be told as a story. */
+export function isLiveTopic(t: Pick<TopicSummary, 'source' | 'meeting_count' | 'query_id' | 'status'>): boolean {
+  return (t.status === undefined || t.status === 'active') && t.source === 'curated' && Boolean(t.query_id) && (t.meeting_count ?? 0) > 0
 }
 
 /** The topic stories, keyed by slug: curated topics with meetings, minus the registry's own stories (data centers). */

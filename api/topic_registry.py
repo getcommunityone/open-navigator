@@ -6,20 +6,28 @@ Pure module, no DB access. Every CivicSearch theme (``civicsearch_topic.source =
   Two sources: the 12 design-C1 reuse themes, and each theme listed in ``curated_topics.csv`` column
   ``replaces_civicsearch_id`` (themes promoted to curated topics 100112-100143).
 * ``retired``: the 28 design-C4 descriptive-only themes. Gone from pills and browse, still found by search.
-* ``active``: anything else (every curated topic, ids >= 100000).
+* ``inactive``: a curated topic (id >= 100000) not listed ``active`` in ``topic_activation.csv`` (#2100). The owner's
+  first-release switch: not in pills, browse or stories; search still finds its meetings. If that file is missing,
+  every curated topic stays active so nothing disappears by accident.
+* ``active``: anything else.
 
 Design: ``web_docs/docs/development/jev-topic-positions-design.md`` Part C.
 """
 from __future__ import annotations
 
 import csv
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
-Status = Literal["active", "merged", "retired"]
+Status = Literal["active", "merged", "retired", "inactive"]
 
 _SEED = Path(__file__).resolve().parent.parent / "dbt_project" / "seeds" / "curated_topics.csv"
+_ACTIVATION_SEED = _SEED.with_name("topic_activation.csv")
+CURATED_MIN_ID = 100000
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -90,7 +98,27 @@ def load_seed_merges(path: Path = _SEED) -> tuple[dict[int, str], set[str]]:
     return merges, slugs
 
 
+def load_curated_ids(path: Path = _SEED) -> dict[int, str]:
+    """Curated topic id -> slug (``query_id``) from the curated-topics seed."""
+    with path.open(newline="", encoding="utf-8") as fh:
+        return {int(r["topic_id"]): r["query_id"].strip() for r in csv.DictReader(fh)}
+
+
+def load_activation(path: Path = _ACTIVATION_SEED) -> frozenset[str] | None:
+    """Slugs listed ``active = true`` in ``topic_activation.csv`` (#2100); None if the file is missing."""
+    try:
+        with path.open(newline="", encoding="utf-8") as fh:
+            return frozenset(
+                r["query_id"].strip() for r in csv.DictReader(fh) if (r.get("active") or "").strip().lower() == "true"
+            )
+    except FileNotFoundError:
+        logger.warning("topic activation seed missing (%s): treating every curated topic as active", path)
+        return None
+
+
 _SEED_MERGES, CURATED_SLUGS = load_seed_merges()
+CURATED_IDS: dict[int, str] = load_curated_ids()
+ACTIVE_CURATED: frozenset[str] | None = load_activation()
 
 TOPIC_STATUS: dict[int, TopicStatus] = {}
 for _tid in THEME_SLUGS:
@@ -104,12 +132,17 @@ for _tid in THEME_SLUGS:
         TOPIC_STATUS[_tid] = TopicStatus("active")
 
 _ACTIVE = TopicStatus("active")
+_INACTIVE = TopicStatus("inactive")
 _SLUG_TO_ID = {slug: tid for tid, slug in THEME_SLUGS.items()}
 
 
 def topic_status(topic_id: int) -> TopicStatus:
-    """Status of a topic id. Curated ids (and anything unlisted) are active."""
-    return TOPIC_STATUS.get(topic_id, _ACTIVE)
+    """Status of a topic id. A curated topic is ``inactive`` unless ``topic_activation.csv`` lists it active (#2100)."""
+    if topic_id in TOPIC_STATUS:
+        return TOPIC_STATUS[topic_id]
+    if topic_id >= CURATED_MIN_ID and ACTIVE_CURATED is not None and CURATED_IDS.get(topic_id) not in ACTIVE_CURATED:
+        return _INACTIVE
+    return _ACTIVE
 
 
 def resolve_slug(slug_or_id: str) -> tuple[str, TopicStatus]:

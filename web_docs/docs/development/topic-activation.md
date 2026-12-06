@@ -1,0 +1,47 @@
+---
+title: Topic activation
+description: How the active flag decides which curated topics the site shows, and how to switch one on.
+---
+
+# Topic activation
+
+Issue #2100. A curated topic can be switched on or off. A topic that is off is called inactive.
+
+## What the flag does
+
+The file `dbt_project/seeds/topic_activation.csv` lists the topics that are published. A curated topic is active only
+when it has a row with `active` set to `true`. A topic that is not listed, or is listed as `false`, is inactive.
+
+An inactive topic is left out of the topic pills, Browse Topics, the home topic switcher, the story lists, the story
+sitemap and the year-over-year view. Its story page (`/stories/<topic>`) says "This topic isn't published yet."
+
+`GET /api/topics` lists only active topics. `?include_inactive=true` returns every topic with its status
+(`active`, `merged`, `retired` or `inactive`), for admin pages and search.
+
+Search is not affected. Search still finds meetings that discuss an inactive topic.
+
+CivicSearch themes keep their own statuses (merged or retired). The flag only touches curated topics.
+
+## The five active topics
+
+On December 6, 2026 the owner decided to publish five topics for the first release, while the maps are audited:
+
+- Data centers (`data-centers`)
+- Flock and license plate readers (`license-plate-readers`)
+- Short-term rentals (`short-term-rentals`)
+- Homelessness and shelters (`homelessness-and-shelters`)
+- Traffic safety (`traffic-safety`)
+
+The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
+auditing those first is safer than showing all of them.
+
+## How to switch a topic on
+
+1. Add a row to `dbt_project/seeds/topic_activation.csv` with the topic's `query_id`, `active` = `true`, the date and a
+   short note.
+2. Restart the API. It reads the file at start and keeps it in memory.
+
+No dbt rebuild is needed. If the file is missing, every curated topic counts as active and the API logs a warning, so
+nothing disappears by accident.
+
+The code is in `api/topic_registry.py`.

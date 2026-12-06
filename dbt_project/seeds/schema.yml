@@ -15,6 +15,26 @@ seeds:
       - name: label
       - name: description
 
+  - name: topic_activation
+    description: >
+      Which curated topics are published (#2100). A curated topic (topic_id >= 100000 in curated_topics) is
+      active only when listed here with active = true; unlisted or false means inactive: hidden from pills, browse,
+      stories and the year-over-year view, while search still finds its meetings. Read directly by
+      api/topic_registry.py (no database), so a change needs an API restart, not a dbt rebuild.
+    columns:
+      - name: query_id
+        description: "Curated topic slug (curated_topics.query_id). Primary key."
+        tests:
+          - unique
+          - not_null
+      - name: active
+        description: "true = published; false = switched off."
+        tests: [not_null]
+      - name: decided_on
+        description: "Date the owner made the call (ISO date)."
+      - name: note
+        description: "Why, in a few words."
+
   - name: topic_legislation_rule
     description: >
       Ordered keyword rules that pick a state bill's category. pattern is a Postgres regex matched against the

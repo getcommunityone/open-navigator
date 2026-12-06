@@ -24,7 +24,8 @@ export interface TopicSummary {
   merged_into?: string | null
 }
 
-export type TopicStatus = 'active' | 'merged' | 'retired'
+/** `inactive`: a curated topic not yet published (#2100). */
+export type TopicStatus = 'active' | 'merged' | 'retired' | 'inactive'
 
 /** `GET /api/topics/{ref}/status` (#1851). `name` is null for merged and retired themes. */
 export interface TopicDetail {
