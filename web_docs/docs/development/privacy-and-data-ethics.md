@@ -106,9 +106,14 @@ counts keep out student events, and school-district passages lose first names.
   mosque, synagogue, temple, faith) shares a sentence with a removed name, the whole passage is withheld, because a
   religion is never tied to a private person. `redact_text` in `api/privacy_redaction.py` runs it for every served
   text field.
-- **Limit.** `topic_meeting_year`, `topic_place_meeting` and the browse counts are precomputed marts that are not
-  rebuilt for this change, so they still count the student-event videos (46 recordings on 5 Dec 2026). Their
-  next scheduled rebuild should read `student_event_video` ([#2021](https://github.com/getcommunityone/open-navigator/issues/2021)).
+- **Precomputed marts and prod sync (#2030).** `topic_meeting_year`, `topic_place_meeting`, and
+  `int_browse_entity_transcripts` (which feeds every browse count mart) anti-join `student_event_video` on their next
+  rebuild (incremental/guarded for protected `topic_place_meeting`, never rebuilt from scratch). Outcome example lists
+  (`api/routes/topic_outcomes.py`) and timeline milestones (`api/routes/topic_timeline.py`) also filter student-event
+  titles inline before returning rows. **Prod sync decision:** `student_event_video` stays warehouse-only and is **not**
+  added to `packages/hosting/src/hosting/neon/sync_public_to_neon.py`, because served API routes filter inline via
+  `core_lib.privacy.student_passages.student_event_sql_predicate` (no runtime table dependency) and precomputed count
+  marts exclude student events before syncing to Neon.
 
 ## Scraping
 

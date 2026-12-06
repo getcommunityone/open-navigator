@@ -174,16 +174,25 @@ topic_viral as (
         v.video_id::text                    as video_id
     from {{ ref('viral_meeting_signal') }} v
     where v.state_code is not null
+),
+
+unioned as (
+    select * from place
+    union all
+    select * from topic
+    union all
+    select * from topic_keyword
+    union all
+    select * from topic_viral
+    union all
+    select * from cause_keyword
+    union all
+    select * from question
 )
 
-select * from place
-union all
-select * from topic
-union all
-select * from topic_keyword
-union all
-select * from topic_viral
-union all
-select * from cause_keyword
-union all
-select * from question
+-- #2030: keep student-event recordings out of all downstream browse count marts (AGENTS.md, Minors and students).
+select u.*
+from unioned as u
+where not exists (
+    select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = u.video_id
+)
