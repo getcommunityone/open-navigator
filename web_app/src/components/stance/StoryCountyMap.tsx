@@ -212,6 +212,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // The county a click or Enter chose (#1707), whose places are listed under the map; a ring hovered or focused names itself.
   const [picked, setPicked] = useState<string | null>(null)
   const [ringHover, setRingHover] = useState<string | null>(null)
+  // Whether the pointer is on the map or its card (#2068). The rest of the map dims around the county shown only while it is:
+  // a county kept open by a click keeps its card and outline once the pointer leaves, but never leaves the map faded.
+  const [over, setOver] = useState(false)
   // The pinned county again as state, so the card's wrapper can say it is pinned (a ref alone doesn't re-render).
   const [pinnedId, setPinnedId] = useState<string | null>(null)
   const pin = (id: string | null) => {
@@ -219,6 +222,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     setPinnedId(id)
   }
   const leaveMap = () => {
+    setOver(false)
     keepCard()
     if (!slot) setHover(pinned.current)
     else hideTimer.current = setTimeout(() => setHover(pinned.current), CARD_HOLD_MS)
@@ -357,6 +361,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     }
   }, [placed])
   const touch = isTouchOnly()
+  // A click keeps a county's card open (and the rest of the map dimmed) only when it has a card to keep (#2068). A county with
+  // no passage to show is just hovered: it clears as the pointer leaves, and the map is never left faded around it.
+  const hasCard = (id: string) =>
+    (passages ?? []).some((m) => m.evidence && (placed?.byCounty.get(id) ?? []).some((p) => norm(p.jurisdiction_name) === norm(m.jurisdiction_name)))
+  const pinCounty = (id: string) => pin(!touch && keepOpen && hasCard(id) ? id : null)
   const keyNav = useMapKeyboard<string>({
     keys: order,
     active: hover,
@@ -365,7 +374,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // Enter drills like a click (#1307), when the page drills.
     onActivate: !onDrill
       ? (id) => {
-          if (!touch && keepOpen) pin(id)
+          if (!touch && keepOpen) pinCounty(id)
           if (onTown) setPicked(id)
           setHover(id)
         }
@@ -446,6 +455,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const hoverNames = new Set((hover ? byCounty.get(hover) ?? [] : []).map((p) => norm(p.jurisdiction_name)))
   const passage = hover && !touch ? (passages ?? []).find((m) => m.evidence && hoverNames.has(norm(m.jurisdiction_name))) : undefined
   const [bx0, by0, bx1, by1] = grid.bbox
+  const dims = (id: string) => Boolean(hover) && hover !== id && (over || touch || keyNav.keyed)
   const hoverFeat = hover ? grid.feats.find((f) => f.id === hover) : undefined
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   // The pointer entered a county. With a card up in the slot, a county that has no card of its own waits a moment before it
@@ -473,7 +483,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
   const clickCounty = (id: string) => {
     if (!onDrill) {
-      if (!touch && keepOpen) pin(id)
+      if (!touch && keepOpen) pinCounty(id)
       if (onTown) setPicked(id)
       return setHover(id)
     }
@@ -526,7 +536,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       // StoryClose leaves Escape alone while focus is inside an active map; the card is part of it.
       data-map-keys={keepOpen ? '' : undefined}
       data-map-active={keepOpen ? '' : undefined}
-      onMouseEnter={keepCard}
+      onMouseEnter={() => {
+        keepCard()
+        setOver(true)
+      }}
       onMouseLeave={leaveMap}
     >
       {card}
@@ -656,7 +669,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       className="stance-map stance-map--county map-fade-in"
       aria-labelledby={labelledBy}
       onMouseLeave={leaveMap}
-      onMouseEnter={keepCard}
+      onMouseEnter={() => {
+        keepCard()
+        setOver(true)
+      }}
       onKeyDownCapture={(e) => {
         if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
         // Escape unpins here; the map's own key handler (useMapKeyboard) then hides the card, clears what it announced and
@@ -732,7 +748,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 y={d.y - s / 2}
                 size={s}
                 fill={colorFor(i, n)}
-                opacity={(hover && hover !== d.id) || !mine ? 0.3 : 1}
+                opacity={dims(d.id) || !mine ? 0.3 : 1}
                 active={hover === d.id}
                 pointer
                 hoverable={!touch}
@@ -754,7 +770,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               strokeWidth: grid.step * (mine ? 0.34 : 0.18),
               'data-scope-city': mine ? '' : undefined,
               'data-kind': school ? 'school-district' : 'town',
-              opacity: hover && hover !== g.county && ringHover !== g.place.jurisdiction_id ? 0.3 : 1,
+              opacity: dims(g.county) && ringHover !== g.place.jurisdiction_id ? 0.3 : 1,
               style: onDrill || onTown ? { cursor: 'pointer' } : undefined,
               onMouseEnter: () => {
                 hoverIn(g.county)?.()
@@ -832,7 +848,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 y={l.y}
                 textAnchor={l.anchor}
                 dominantBaseline="central"
-                opacity={hover && hover !== l.county ? 0.3 : 1}
+                opacity={dims(l.county) ? 0.3 : 1}
                 style={
                   l.ring
                     ? {

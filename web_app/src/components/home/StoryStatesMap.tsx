@@ -375,7 +375,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -428,7 +428,8 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   // The boxes mount a slice per frame, not all in one task (#1458).
   const totalDots = grid && !grid.zoomed ? grid.dots.length : 0
   const drawn = useFlightProgressiveCount(totalDots)
-  const gridPending = revealFullGrid && drawn < totalDots
+  // Never shown half-mounted (#2068): a partial national grid reads as a thin band. The `revealFullGrid` prop now always holds.
+  const gridPending = drawn < totalDots
   const byStateBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s])), [byState])
   const byStateProvidesOfficial = useMemo(() => byStateHasOfficialActionFields(byState), [byState])
   const stanceBy = useMemo(() => {
