@@ -141,6 +141,11 @@ class PeriodCompareResponse(BaseModel):
     min_recorded_meetings: int
     min_topic_meetings: int
     hidden_rows: int = Field(..., description="Rows left out under the thresholds.")
+    coverage_available: bool = Field(
+        ...,
+        description="False when recorded_meeting_year can't be read, so empty rows mean 'counts not loaded', "
+        "not 'no meetings on the topic' (#1202).",
+    )
     rows: list[PeriodRow]
 
 
@@ -532,7 +537,8 @@ async def topic_period_compare(
                 topic_id, _ = await _topic(conn, slug)
                 grain = "place" if scope.state_code else "state"
                 rows: list[dict[str, Any]] = []
-                if await _exists(conn, "recorded_meeting_year"):
+                coverage = await _exists(conn, "recorded_meeting_year")
+                if coverage:
                     sql, p, grain = period_sql(slug, topic_id, scope, y0, y1)
                     rows = [dict(r) for r in await conn.fetch(sql, *p)]
         except HTTPException:
@@ -545,5 +551,5 @@ async def topic_period_compare(
     return PeriodCompareResponse(
         topic=slug, scope=scope, from_year=str(y0), to_year=str(y1), grain=grain,  # type: ignore[arg-type]
         min_recorded_meetings=MIN_RECORDED_MEETINGS, min_topic_meetings=MIN_TOPIC_MEETINGS,
-        hidden_rows=hidden, rows=kept,
+        hidden_rows=hidden, coverage_available=coverage, rows=kept,
     )

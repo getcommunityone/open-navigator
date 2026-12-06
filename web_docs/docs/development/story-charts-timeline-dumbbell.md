@@ -83,6 +83,12 @@ Rows under them are counted in `hidden_rows` (places where the topic never came 
 how many were left out. At state scope most towns record fewer than 20 meetings a year today (Texas: 18 towns with data
 center meetings, none qualifies), so the chart says no town can be compared yet and points to the national view.
 
+`coverage_available` (#1202) is false when `recorded_meeting_year` can't be read, the same flag as `/timeline`. With no
+rows and none hidden, the chart then says which reason applies (`noComparisonNote`, `web_app/src/utils/periodCompareNote.ts`):
+"the yearly counts of recorded meetings per state (or town) have not been loaded" when it is false, "no meetings on the
+topic are on record for 2025 or 2026" when it is true. Before #1202 both cases returned the same empty response and the
+chart named both reasons.
+
 ### Meeting passages carry their meeting's AI reading
 
 `GET /api/data-centers/meeting-mentions` items gain `ai_outcome` and `ai_public_lean` from `data_center_meeting_lean`

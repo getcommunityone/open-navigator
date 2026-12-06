@@ -225,6 +225,22 @@ def test_period_compare_state_scope_groups_by_town(monkeypatch) -> None:
     assert "m.jurisdiction_name AS k" in sql and "r.jurisdiction_name AS k" in sql
 
 
+def test_period_compare_says_when_the_yearly_counts_are_not_loaded(monkeypatch) -> None:
+    """#1202: with no recorded_meeting_year the rows are empty for a different reason than "no meetings"."""
+    conn = _Conn({}, DC_TOPIC, set())
+    body = _get(monkeypatch, conn, "/api/topics/data-centers/period-compare", {"from": 2025, "to": 2026}).json()
+    assert body["rows"] == [] and body["hidden_rows"] == 0
+    assert body["coverage_available"] is False
+    assert not any("WITH t AS" in s for s, _ in conn.calls)  # nothing queried against a missing relation
+
+
+def test_period_compare_with_counts_but_no_meetings_on_the_topic(monkeypatch) -> None:
+    conn = _Conn({"WITH t AS": []}, DC_TOPIC, {"recorded_meeting_year"})
+    body = _get(monkeypatch, conn, "/api/topics/data-centers/period-compare", {"from": 2025, "to": 2026}).json()
+    assert body["rows"] == [] and body["hidden_rows"] == 0
+    assert body["coverage_available"] is True
+
+
 def test_period_compare_rejects_reversed_years(monkeypatch) -> None:
     conn = _Conn({}, DC_TOPIC, ALL)
     assert _get(monkeypatch, conn, "/api/topics/data-centers/period-compare", {"from": 2026, "to": 2025}).status_code == 422
