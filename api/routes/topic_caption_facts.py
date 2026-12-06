@@ -20,7 +20,7 @@ Story shows); every other topic reads the browse transcript-count marts, which e
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 import asyncpg
 from core_lib.text import normalize_place_name, place_name_sql
@@ -29,7 +29,9 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api import topic_readings as readings
 from api.routes.search_postgres import get_db_pool
+from api.topic_readings import TopicSide
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
 tracer = trace.get_tracer(__name__)
@@ -208,6 +210,11 @@ class TopicCaptionFacts(BaseModel):
     both_position_meetings: int | None = Field(
         None, description="#1330: meetings where both the public and officials took a position. Null when not loaded."
     )
+    reading: Literal["v1", "v4"] = Field(
+        "v1", description="#2016: which reading the lean fields come from (v4 = proposition readings, see side/proposition)."
+    )
+    side: TopicSide = Field(TopicSide.public, description="#2016: whose position the public_* counts are (v4 only).")
+    proposition: str | None = Field(None, description="#2016: the one proposition the v4 counts are read on (full slug).")
     wider: list[CaptionWiderLean] | None = Field(
         None,
         description=(
@@ -400,6 +407,45 @@ def build_lean_sql(topic_id: int, state_code: str | None, city_like: str | None)
         f"count(*) FILTER (WHERE {PUBLIC_ANY_SQL} OR {OFFICIAL_ANY_SQL})::int AS position_meetings, "
         f"count(*) FILTER (WHERE {PUBLIC_ANY_SQL} AND {OFFICIAL_ANY_SQL})::int AS both_position_meetings "
         f"FROM {table} l WHERE {' AND '.join(where) or 'TRUE'}"
+    )
+    return sql, params
+
+
+def build_v4_lean_sql(
+    topic_id: int, state_code: str | None, city_like: str | None, side: TopicSide, proposition: str
+) -> tuple[str, list[Any]]:
+    """The same counts as ``build_lean_sql`` (same column names) from the v4 proposition readings (#2016), per meeting
+    for ONE proposition. ``public_*`` are the chosen side's stance (public, council or all, api/topic_readings.py);
+    ``official_*`` are the officials axis; a disagreement is a meeting where the public and officials each took a side
+    and differ. Only meetings in a state, as on the maps."""
+    params: list[Any] = [topic_id, proposition]
+    where = ["s.state_code IS NOT NULL"]
+    if state_code:
+        params.append(state_code)
+        where.append(f"s.state_code = ${len(params)}")
+    if city_like:
+        params.append(city_like)
+        where.append(place_name_sql("s.jurisdiction_name", f"${len(params)}"))
+    st = readings.SIDE_STANCE_COLUMN[side]
+    taken = "('for', 'against', 'split')"
+    sided = "('for', 'against')"
+    disagree = f"s.pub IN {sided} AND s.cou IN {sided} AND s.pub <> s.cou"
+    sql = (
+        f"WITH {readings.v4_stance_ctes(TopicSide.all, '$2')} "
+        f"SELECT count(*) FILTER (WHERE {st} IS NOT NULL)::int AS lean_meetings, "
+        f"count(*) FILTER (WHERE {st} = 'against')::int AS public_against_meetings, "
+        f"count(DISTINCT s.state_code) FILTER (WHERE {st} = 'against')::int AS public_against_states, "
+        f"count(*) FILTER (WHERE {st} = 'for')::int AS public_for_meetings, "
+        f"count(*) FILTER (WHERE {st} = 'silent')::int AS public_silent_meetings, "
+        f"count(*) FILTER (WHERE {st} = 'split')::int AS public_split_meetings, "
+        f"count(*) FILTER (WHERE {disagree})::int AS disagreement_meetings, "
+        f"count(DISTINCT s.state_code) FILTER (WHERE {disagree})::int AS disagreement_states, "
+        "count(*) FILTER (WHERE s.cou = 'against')::int AS official_against_meetings, "
+        "count(*) FILTER (WHERE s.cou = 'for')::int AS official_for_meetings, "
+        "count(*) FILTER (WHERE s.cou = 'split')::int AS official_divided_meetings, "
+        f"count(*) FILTER (WHERE {st} IN {taken} OR s.cou IN {taken})::int AS position_meetings, "
+        f"count(*) FILTER (WHERE {st} IN {taken} AND s.cou IN {taken})::int AS both_position_meetings "
+        f"FROM v4_stance s WHERE {' AND '.join(where)}"
     )
     return sql, params
 
@@ -604,8 +650,20 @@ async def topic_caption_facts(
     topic: str = Path(..., description="Topic query slug (e.g. short-term-rentals) or topic id."),
     state: str | None = Query(None, description="Optional 2-letter state code."),
     city: str | None = Query(None, description="Optional city (with a state); case-insensitive name match."),
+    side: TopicSide = Query(
+        TopicSide.public,
+        description="#2016: whose position the public_* counts are for topics with v4 proposition readings: 'public', "
+        "'council' or 'all'. Ignored for v1 topics.",
+    ),
+    proposition: str | None = Query(
+        None,
+        description="#2016: the one proposition to read (full slug). Default: the topic's p1; 422 if it is not one of the "
+        "topic's propositions. Ignored for v1 topics and data centers.",
+    ),
 ) -> TopicCaptionFacts:
-    """The real counts behind a topic caption, for one scope. Missing optional data is null, never a guess."""
+    """The real counts behind a topic caption, for one scope. Missing optional data is null, never a guess. A topic with
+    v4 proposition readings reads them (the same side, proposition and stance mapping as the map), so the caption and
+    the map agree."""
     slug = TOPIC_ALIASES.get(topic.strip().lower(), topic.strip().lower())
     state_code = state.strip().upper() if state and state.strip() else None
     city_clean = city.strip() if city and city.strip() and state_code else None
@@ -624,6 +682,8 @@ async def topic_caption_facts(
                 query_id = found[0]["query_id"] or slug
                 is_dc = topic_id == DATA_CENTERS_TOPIC_ID
                 tid = str(topic_id)
+                choice = None if is_dc else await readings.resolve_proposition(conn, topic_id, proposition)
+                span.set_attribute("caption.reading", "v4" if choice else "v1")
                 if is_dc:
                     national_rows = await conn.fetch(DC_NATIONAL_SQL)
                     state_rows = await conn.fetch(DC_STATES_SQL)
@@ -655,11 +715,17 @@ async def topic_caption_facts(
                 clf_rows = await _optional(
                     conn, "meeting_speaker_topic_side", CLASSIFIER_SPEAKERS_SQL, topic_id, state_code, city_like
                 )
-                lean_sql, lean_params = build_lean_sql(topic_id, state_code, city_like)
+                if choice:
+                    lean_sql, lean_params = build_v4_lean_sql(topic_id, state_code, city_like, side, choice.slug)
+                else:
+                    lean_sql, lean_params = build_lean_sql(topic_id, state_code, city_like)
                 lean_rows = await _optional(conn, "meeting lean", lean_sql, *lean_params)
                 wider_rows: list[tuple[str, str | None, list[Any] | None, CaptionVotes | None]] = []
                 for w_level, w_state in wider_scopes(state_code, city_like):
-                    w_sql, w_params = build_lean_sql(topic_id, w_state, None)
+                    if choice:
+                        w_sql, w_params = build_v4_lean_sql(topic_id, w_state, None, side, choice.slug)
+                    else:
+                        w_sql, w_params = build_lean_sql(topic_id, w_state, None)
                     w_lean = await _optional(conn, f"{w_level} lean", w_sql, *w_params)
                     w_votes: CaptionVotes | None = None
                     if is_dc:
@@ -780,5 +846,8 @@ async def topic_caption_facts(
         caption_comments=caption_comments,
         classifier_speakers=classifier_speakers(clf_rows),
         wider=wider,
+        reading="v4" if choice else "v1",
+        side=side,
+        proposition=choice.slug if choice else None,
         **lean,
     )

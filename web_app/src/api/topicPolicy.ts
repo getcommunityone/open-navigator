@@ -129,8 +129,15 @@ export async function fetchTopicStateBills(
   return res.data
 }
 
-export async function fetchTopicPositions(topic: string, state?: string): Promise<TopicPositionsResponse> {
-  const res = await api.get<TopicPositionsResponse>(`/topics/${encodeURIComponent(topic)}/positions`, { params: params(state) })
+/** `side` and `proposition` (#2016) choose the v4 reading, as on the map's fetchers; the server ignores them for a v1 topic. */
+export async function fetchTopicPositions(
+  topic: string,
+  state?: string,
+  reading: { side?: 'public' | 'council' | 'all'; proposition?: string } = {},
+): Promise<TopicPositionsResponse> {
+  const res = await api.get<TopicPositionsResponse>(`/topics/${encodeURIComponent(topic)}/positions`, {
+    params: { ...params(state), ...(reading.side ? { side: reading.side } : {}), ...(reading.proposition ? { proposition: reading.proposition } : {}) },
+  })
   return res.data
 }
 

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTopicPlaces } from '../../api/topics'
+import { fetchTopicPlaces, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
 import StoryCountyMap from './StoryCountyMap'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
@@ -35,6 +35,10 @@ interface Props {
   fallback: ReactNode
   /** Forwarded to `StoryCountyMap` (#1374): home passes false to drop the side legend panel. */
   chrome?: boolean
+  /** Whose position the map shows (#2016); the API default is the public's. Part of the query key, so a change refetches. */
+  side?: TopicSide
+  /** A proposition slug from the URL (#2016); absent: the API's default (the topic's first). */
+  proposition?: string
   /** The topic's slug: its meetings per year feed the map's takeaway title (#1409). */
   topicSlug?: string
 }
@@ -62,13 +66,15 @@ export default function TopicCountyMap({
   fallback,
   chrome = true,
   topicSlug,
+  side = 'public',
+  proposition,
 }: Props) {
   const years = useInsightYears(topicSlug, stateCode)
   const heatConcern = useInsightHeatConcern(topicSlug, stateCode)
   const aspect = useStateAspect(stateCode)
   const places = useQuery({
-    queryKey: ['topic-story', topicId, 'places', stateCode],
-    queryFn: () => fetchTopicPlaces(topicId, stateCode),
+    queryKey: ['topic-story', topicId, 'places', stateCode, side, proposition ?? ''],
+    queryFn: () => fetchTopicPlaces(topicId, stateCode, { side, ...(proposition ? { proposition } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -77,6 +83,8 @@ export default function TopicCountyMap({
   if (places.isError || !data || !data.available || data.by_place.length === 0) return <>{fallback}</>
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.
   const read = data.by_place.some((p) => p.lean_meetings > 0)
+  // The v4 reading (#2016): its own colours and key, whatever the topic's old position words are. by_county may be empty.
+  const v4 = data.reading === 'v4'
   return (
     <StoryCountyMap
       stateCode={stateCode}
@@ -85,7 +93,8 @@ export default function TopicCountyMap({
       byPlace={data.by_place}
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
-      positions={read ? positions : undefined}
+      positions={read && !v4 ? positions : undefined}
+      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null } : null}
       passages={passages}
       cardSlot={cardSlot}
       labelledBy={labelledBy}

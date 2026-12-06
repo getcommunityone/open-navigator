@@ -2,7 +2,7 @@ import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
-import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates } from '../api/topics'
+import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTopicMeetings, fetchTopicStanceMap, fetchTopicStates, type TopicSide } from '../api/topics'
 import { decisionsSummary, saidSummary } from '../utils/saidCards'
 import { DecisionPanel, SaidQuoteCard } from '../components/stance/TopicRecordCards'
 import { companySearchTerm } from '../utils/companySearchTerm'
@@ -42,6 +42,8 @@ import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import MapSkeleton from '../components/stance/MapSkeleton'
+import ReadingScope from '../components/stance/ReadingScope'
+import { DEFAULT_SIDE, anyNotChecked, parseSide, stateReading } from '../components/home/readingKey'
 import StoryStatesMap, { type StateQuote } from '../components/home/StoryStatesMap'
 import { stanceFromPublicLean } from '../utils/mapQuote'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
@@ -262,6 +264,30 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const topicWord = CAPTION_COPY[def.slug]?.topic ?? subject
   const words = topicPositions(def.slug)
 
+  // Whose position the map shows (#2016), carried in the URL (?side=public|council|all, default public) so the label, the
+  // data and a refresh agree. ?proposition= is honoured when present; the API default (the topic's first) otherwise.
+  const side = parseSide(sp.get('side'))
+  const propositionParam = sp.get('proposition') || undefined
+  const applySide = useCallback(
+    (next: TopicSide) =>
+      setSp(
+        (prev) => {
+          const n = new URLSearchParams(prev)
+          if (next === DEFAULT_SIDE) n.delete('side')
+          else n.set('side', next)
+          return n
+        },
+        { replace: true },
+      ),
+    [setSp],
+  )
+  // The side and proposition travel with the story's own links (a state's story, a town's story).
+  const carryReading = (n: URLSearchParams) => {
+    if (side !== DEFAULT_SIDE) n.set('side', side)
+    if (propositionParam) n.set('proposition', propositionParam)
+    return n
+  }
+
   const [placeOpen, setPlaceOpen] = useState(false)
   const applyPlace = useCallback(
     (code: string | null, community: string | null) => {
@@ -290,15 +316,20 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   })
   // The four-colour split (#1127): the AI reading of each state's meetings, national like the map.
   const stanceQ = useQuery({
-    queryKey: ['topic-story', def.topicId, 'state-map'],
-    queryFn: () => fetchTopicStanceMap(def.topicId),
+    queryKey: ['topic-story', def.topicId, 'state-map', side, propositionParam ?? ''],
+    queryFn: () => fetchTopicStanceMap(def.topicId, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
   })
-  const stance = useMemo(() => topicStanceForMap(stanceQ.data), [stanceQ.data])
+  const stance = useMemo(() => topicStanceForMap(stanceQ.data, side), [stanceQ.data, side])
+  // The v4 reading (#2016): its key, its side choice and its proposition line. A v1 topic has none of them.
+  const v4 = stanceQ.data?.reading === 'v4'
+  const positionReading = v4 ? { notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => stateReading(st))) } : null
+  const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
   // The headline's facts (#1125), keyed on the scope so the label and the numbers move together (#1186).
   const captionQ = useQuery({
-    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city),
+    // The default reading shares the home strip's cache key; a chosen side or proposition gets its own (the label and the data move together).
+    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? '', ...(side !== DEFAULT_SIDE || propositionParam ? [side, propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
@@ -327,9 +358,17 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   }, [national.data, def.slug, topicWord])
   const meetings = useInfiniteQuery({
     // People first (#1293): meetings where the public took a position, then a vote or a named person, then the rest.
-    queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', city ?? '', 'people'],
+    queryKey: ['topic-story', def.topicId, 'meetings', stateCode ?? '', city ?? '', 'people', side, propositionParam ?? ''],
     queryFn: ({ pageParam }) =>
-      fetchTopicMeetings(def.topicId, { state: stateCode ?? undefined, city: city ?? undefined, limit: PAGE, offset: pageParam, sort: 'people' }),
+      fetchTopicMeetings(def.topicId, {
+        state: stateCode ?? undefined,
+        city: city ?? undefined,
+        limit: PAGE,
+        offset: pageParam,
+        sort: 'people',
+        side,
+        ...(propositionParam ? { proposition: propositionParam } : {}),
+      }),
     initialPageParam: 0,
     getNextPageParam: (last, pages) => {
       const seen = pages.reduce((a, p) => a + p.items.length, 0)
@@ -488,9 +527,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       zoom={stateCode ? { stateCode } : null}
       // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
       officialsTotal={facts?.disagreement_meetings ?? null}
-      href={(code) => `/stories/${def.slug}?state=${encodeURIComponent(code)}&screen=overview`}
+      href={(code) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`}
       subject={subject}
       stance={stance}
+      positionReading={positionReading}
       stanceLoading={stanceQ.isLoading}
       stanceUnit="meetings"
       positions={words}
@@ -557,6 +597,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           ),
           right: (
             <>
+              {v4 && <ReadingScope side={side} onSide={applySide} propositionLabel={propositionLabel} />}
 {national.isError ? (
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
@@ -567,6 +608,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 <TopicCountyMap
                   topicId={def.topicId}
                   topicSlug={def.slug}
+                  side={side}
+                  proposition={propositionParam}
                   stateCode={stateCode}
                   scopeCity={city ?? cityAsked}
                   scopeLabel={stateLabel}
@@ -578,7 +621,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   // #1978 (owner: "like data explorer"): a county click lists the county's meetings on the topic, as on the
                   // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
                   onTown={(c) => {
-                    const p = new URLSearchParams({ state: stateCode, screen: 'overview' })
+                    const p = carryReading(new URLSearchParams({ state: stateCode, screen: 'overview' }))
                     if (c) p.set('city', c)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
                   }}
