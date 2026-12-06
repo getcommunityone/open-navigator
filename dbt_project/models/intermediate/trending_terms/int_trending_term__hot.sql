@@ -61,13 +61,13 @@ speaker as materialized (
 term as (
     select c.term_key, c.term, c.n_words, c.name_allowed_as, c.term_tsquery::tsquery as q
     from {{ ref('int_trending_term__candidate') }} as c
+    inner join {{ ref('int_trending_term__jurisdiction_year') }} as jy
+        on jy.term_key = c.term_key
+       and jy.meeting_year = {{ var('trending_year_b', 2026) }}
     where c.drop_reason is null
-      and c.term_key in (
-          select jy.term_key from {{ ref('int_trending_term__jurisdiction_year') }} as jy
-          where jy.meeting_year = {{ var('trending_year_b', 2026) }}
-            and {{ trending_official_state_match('c.term', 'c.n_words', 'c.name_allowed_as', 'jy.state_code') }}
-          group by jy.term_key having sum(jy.meetings) >= {{ min_b }}
-      )
+      and {{ trending_official_state_match('c.term', 'c.n_words', 'c.name_allowed_as', 'jy.state_code') }}
+    group by c.term_key, c.term, c.n_words, c.name_allowed_as, c.term_tsquery
+    having sum(jy.meetings) >= {{ min_b }}
 ),
 
 hits as (
