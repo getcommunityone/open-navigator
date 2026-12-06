@@ -74,7 +74,8 @@ _STUDENT_EVENT_TITLE_PAT = (
     r"weekly\s+hot\s+news|hot\s+news\s+weekly|weekly\s+podcast)"
 )
 _GOVERNING_MEETING_PAT = (
-    r"(board\s+(?:of\s+education\s+meeting|meeting|work\s*session|workshop|retreat|special|regular)|"
+    r"(board\s+(?:of\s+education\s+(?:meeting|work\s*session|workshop|retreat|special|regular|session)|"
+    r"meeting|work\s*session|workshop|retreat|special|regular)|"
     r"school\s+(?:board|committee)\s+(?:meeting|regular|special|session|workshop|work\s*session)|"
     r"subcommittee|city\s+council|county\s+(?:board|commission)|"
     r"board\s+of\s+(?:supervisors|commissioners|aldermen|selectmen|trustees)|"
@@ -90,9 +91,21 @@ GOVERNING_MEETING_RE = re.compile(_GOVERNING_MEETING_PAT, re.I)
 # at the start of a sentence in school transcripts ("Ward 3", "Case in point", "Max capacity", "Dean of students").
 _LONE_GIVEN_EXCLUDE = frozenset(
     """
-    ward case dean drew earl ford gene glen grace charity mercy max rush skip sue wade
+    ally ed red manly ward case dean drew earl ford gene glen grace charity mercy max rush skip sue wade
     forest brook cliff stone clay sage robin jay dale patriot liberty freedom christian
     summer spring winter fall west north south east
+    """.split()
+)
+
+# Narrow set of place/body words that follow a jurisdiction name ("Madison schools", "Austin district", "Jackson county")
+# without exempting family/religion/calendar words ("Maria Monday spoke", "Maria's teacher", "Maria's church").
+_PLACE_FOLLOW_WORDS = frozenset(
+    "school schools district county city town village state township board committee commission department".split()
+)
+_CALENDAR_WORDS = frozenset(
+    """
+    january february march april may june july august september october november december
+    monday tuesday wednesday thursday friday saturday sunday
     """.split()
 )
 
@@ -407,7 +420,8 @@ class NameRedactor:
                 taken.update(range(a, b + 1))
                 continue
             if school:
-                new = NAME_MASK
+                _, poss = _possessive(words[-1].text)
+                new = NAME_MASK + poss
             elif len(words) == 1:
                 new = _initial(words[0].text)
             else:
@@ -438,7 +452,8 @@ class NameRedactor:
 
         # 3. Bare names: a known given name + capitalised surname(s), anywhere.
         # In school-board/district text (#2021), an uncued capitalised lone given name ("Maria also volunteers…",
-        # "Maria's coach") may also identify a student and is masked as [name] unless it names an entity/place/role.
+        # "Maria's church", "Emily spoke") may also identify a student and is masked as [name] unless it names
+        # an official, an entity/place phrase, or the jurisdiction itself.
         for i, t in enumerate(toks):
             if i in taken or not _is_cap(t.text):
                 continue
@@ -451,13 +466,13 @@ class NameRedactor:
             span = self._span(plain, toks, i, strong=False, need_cap=True) if not poss else (i, i)
             if span and span[1] > span[0]:
                 self._shorten(plain, toks, span, officials, edits, taken, school=school)
-            elif school and span and base_low not in _LONE_GIVEN_EXCLUDE and base_low not in place_words:
-                if self._keep(plain, toks, i, i, officials):
+            elif school and base_low not in _LONE_GIVEN_EXCLUDE and base_low not in place_words:
+                if self._keep(plain, toks, i, i, officials, skip_following_cap=bool(poss)):
                     taken.add(i)
                     continue
-                if i + 1 < len(toks) and plain[t.end:toks[i + 1].start].strip() == "":
+                if not poss and i + 1 < len(toks) and plain[t.end:toks[i + 1].start].strip() == "":
                     nxt_low = toks[i + 1].low
-                    if _is_entity(nxt_low) or nxt_low in ROLE_WORDS:
+                    if _is_entity(nxt_low) or nxt_low in _PLACE_FOLLOW_WORDS:
                         taken.add(i)
                         continue
                 edits.append((t.start, t.end, NAME_MASK + poss))
@@ -479,7 +494,8 @@ class NameRedactor:
         if i >= len(toks):
             return None
         first = toks[i]
-        if not _nameish(first.low) or len(first.low) < 2 or _is_entity(first.low):
+        first_is_given = first.low in self.given and first.low not in STOPWORDS and first.low not in ROLE_WORDS
+        if (not _nameish(first.low) and not first_is_given) or len(first.low) < 2 or _is_entity(first.low):
             return None
         if not strong and not after_title and not (_is_cap(first.text) or first.low in self.given):
             return None
@@ -518,7 +534,17 @@ class NameRedactor:
             return None
         return i, j
 
-    def _keep(self, plain: str, toks: list[_Tok], a: int, b: int, officials: frozenset[str], *, courtesy: bool = False) -> bool:
+    def _keep(
+        self,
+        plain: str,
+        toks: list[_Tok],
+        a: int,
+        b: int,
+        officials: frozenset[str],
+        *,
+        courtesy: bool = False,
+        skip_following_cap: bool = False,
+    ) -> bool:
         words = [toks[k].low for k in range(a, b + 1) if toks[k].low.rstrip(".") not in _SUFFIXES]
         full = " ".join(words)
         key = f"{words[0]} {words[-1]}" if len(words) >= 2 else None
@@ -539,14 +565,22 @@ class NameRedactor:
             if gap.strip() == "" or (toks[a - 1].low == "rep" and gap.strip() == "."):
                 return True
         # An entity's name ("John Smith Park", "Cheyenne Senior Center"), or a Title Case phrase that carries on past
-        # the name ("Crawford Prevention Programs"): the next word is capitalised too.
-        nb = b + 1
-        while nb < len(toks) and toks[nb].low.rstrip(".") in _SUFFIXES:
-            nb += 1
-        if nb < len(toks) and nb == b + 1 and _is_cap(toks[nb].text) and toks[nb].low not in STOPWORDS:
-            gap = plain[toks[b].end:toks[nb].start]
-            if gap.strip() == "":
-                return True
+        # the name ("Crawford Prevention Programs"): the next word is capitalised too. Skipped for possessives under
+        # school=True ("Maria's IEP", "Maria's Baptist church") so student possessives stay masked (#2021).
+        if not skip_following_cap:
+            nb = b + 1
+            while nb < len(toks) and toks[nb].low.rstrip(".") in _SUFFIXES:
+                nb += 1
+            if (
+                nb < len(toks)
+                and nb == b + 1
+                and _is_cap(toks[nb].text)
+                and toks[nb].low not in STOPWORDS
+                and toks[nb].low not in _CALENDAR_WORDS
+            ):
+                gap = plain[toks[b].end:toks[nb].start]
+                if gap.strip() == "":
+                    return True
         return False
 
     def _shorten(
@@ -571,7 +605,11 @@ class NameRedactor:
         if self._keep(plain, toks, a, b, officials):
             return
         # The last real word (generational suffixes trimmed by _span) is the surname.
-        new = NAME_MASK if school else _first_l(toks[a].text, toks[b].text)
+        if school:
+            _, poss = _possessive(toks[b].text)
+            new = NAME_MASK + poss
+        else:
+            new = _first_l(toks[a].text, toks[b].text)
         edits.append((toks[a].start, toks[b].end, new))
 
 

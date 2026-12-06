@@ -37,10 +37,17 @@ from api.meeting_type import (
     meeting_type_by_video_sql,
     meeting_type_label,
 )
+from api.privacy_redaction import (
+    DECISION_JSON_FIELDS,
+    SNIPPET_FIELDS,
+    _place_words,
+    ensure_officials,
+    officials_for,
+    redact_response,
+)
 from api.provenance import Provenance, build_provenance
 from api.routes.search_postgres import get_db_pool
-from core_lib.privacy import default_redactor, is_school_board
-from api.privacy_redaction import DECISION_JSON_FIELDS, ensure_officials, officials_for, SNIPPET_FIELDS, redact_response
+from core_lib.privacy import default_redactor, is_school_board, is_student_event
 
 router = APIRouter(prefix="/meeting", tags=["meeting"])
 
@@ -144,6 +151,16 @@ async def get_meeting_transcript(
                 return MeetingTranscript(video_id=video_id, has_transcript=False)
 
             span.set_attribute("meeting.found", True)
+            # Non-governing school/student events are never served as verbatim transcript cues (#2021).
+            if is_student_event(row.get("event_title"), row.get("jurisdiction_name"), row.get("jurisdiction_type")):
+                span.set_attribute("meeting.segment_count", 0)
+                return MeetingTranscript(
+                    video_id=row["video_id"],
+                    has_transcript=False,
+                    language=row["language"],
+                    segment_count=0,
+                    segments=[],
+                )
             segments = _coerce_segments(row["segments"])
             # Private residents' full names -> "First L.", home addresses -> "[address]" (#1468).
             await ensure_officials()
@@ -151,6 +168,7 @@ async def get_meeting_transcript(
                 [c.text for c in segments],
                 official_names=officials_for(row.get("state_code"), row.get("jurisdiction_name")),
                 school=is_school_board(row.get("jurisdiction_name"), row.get("jurisdiction_type"), row.get("event_title")),
+                place_words=_place_words(row.get("jurisdiction_name")),
             )
             segments = [TranscriptCue(start=c.start, text=t) for c, t in zip(segments, cleaned)]
             span.set_attribute("meeting.segment_count", len(segments))

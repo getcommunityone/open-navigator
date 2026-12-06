@@ -363,7 +363,8 @@ def test_school_board_rows_serve_no_name_at_all(no_officials) -> None:
 
 def test_student_event_evidence_is_suppressed_and_school_first_names_masked(no_officials) -> None:
     """#2021: student-event rows drop verbatim evidence; school board meetings mask uncued student first names."""
-    from api.routes.topics import TopicPlaceMeeting, TopicPlaceMeetings
+    from api.routes import meetings, search, search_postgres
+    from api.routes.topics import TopicDecision, TopicMeeting, TopicPlaceMeeting, TopicPlaceMeetings
 
     banquet_passage = (
         "scholastic bowl and JV soccer teams. Maria also volunteers with her church helping with the "
@@ -398,6 +399,70 @@ def test_student_event_evidence_is_suppressed_and_school_first_names_masked(no_o
     assert "Maria" not in (resp.items[1].snippet or "")
     assert "[name] spoke about the <mark>homeless</mark> shelter." in (resp.items[1].snippet or "")
     assert "Madison schools" in (resp.items[1].snippet or "")
+
+    # TopicMeeting stores the meeting title in `title` (no meeting_title/event_title): still detected as school board.
+    tm = TopicMeeting(
+        video_id="brk_1",
+        title="Brockton School Committee Meeting",
+        jurisdiction_name="Brockton",
+        state_code="MA",
+        excerpt="Maria spoke about the budget.",
+    )
+    pr.redact_payload(tm)
+    assert tm.excerpt == "[name] spoke about the budget."
+
+    # TopicDecision has `meeting_name` + decision `title`: a council vote on a high school stadium is NOT a student event.
+    td = TopicDecision(
+        event_decision_id="1",
+        event_meeting_id=42,
+        title="Approve High School Football Stadium Lighting",
+        meeting_name="City Council Regular Meeting",
+        jurisdiction_name="Tuscaloosa",
+        state_code="AL",
+        excerpt="Council approved the lighting contract 7-0.",
+        decision_url="/decision/1",
+        relevance="on_topic",
+        relevance_basis="keyword",
+    )
+    pr.redact_payload(td, pr.SNIPPET_FIELDS)
+    assert td.excerpt == "Council approved the lighting contract 7-0."
+
+    # /api/search convert_pg_result suppresses student-event snippets even on municipality jurisdictions.
+    for s_title, juris in (
+        ("Hampton City Schools - 2025/2026 Academic Excellence Banquet - May 19, 2026", "Hampton"),
+        ("2026 Valedictorian Luncheon", "Boston"),
+    ):
+        pg = search_postgres.SearchResult(
+            result_type="meeting",
+            title=s_title,
+            subtitle="",
+            description=banquet_passage,
+            url="/m/1",
+            score=1.0,
+            metadata={"state_code": "VA", "jurisdiction": juris, "jurisdiction_type": "municipality"},
+        )
+        converted = search.convert_pg_result(pg)
+        assert converted.description == "", s_title
+
+    # /api/meeting/{video_id}/transcript returns no segments for a student event.
+    banquet_row = {
+        "video_id": "wL_uTzOSvt0",
+        "language": "en",
+        "has_transcript": True,
+        "state_code": "VA",
+        "jurisdiction_name": "Hampton",
+        "jurisdiction_type": "municipality",
+        "event_title": "Hampton City Schools - 2025/2026 Academic Excellence Banquet - May 19, 2026",
+        "segments": [{"start": 1.0, "text": banquet_passage}],
+    }
+    monkeypatch_cls = pytest.MonkeyPatch()
+    try:
+        r = _get(meetings, meetings.router, "/api/meeting/wL_uTzOSvt0/transcript", _Conn([], banquet_row), monkeypatch_cls)
+        assert r.status_code == 200
+        assert r.json()["has_transcript"] is False
+        assert r.json()["segments"] == []
+    finally:
+        monkeypatch_cls.undo()
 
 
 def test_topics_queries_exclude_student_events() -> None:

@@ -19,7 +19,7 @@ from __future__ import annotations
 import asyncio
 import re
 import time
-from typing import Any, Iterable, Optional
+from typing import Any, Iterable, Optional, get_args
 
 from core_lib.privacy import (
     default_redactor,
@@ -220,8 +220,8 @@ def shorten_name(
 
 
 Ctx = tuple[Optional[str], Optional[str], bool, bool]
-_SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name")
-_TITLE_KEYS = ("meeting_title", "event_title", "title")
+_EXPLICIT_TITLE_KEYS = ("meeting_title", "event_title", "meeting_name")
+_SCHOOL_META_KEYS = ("jurisdiction_type", "body_name")
 
 
 def _redact_value(
@@ -259,12 +259,21 @@ def _context(obj: Any, inherited: Ctx) -> Ctx:
             if isinstance(v, str) and v:
                 juris = v
                 break
-        school = school or is_school_board(juris, *(_get(src, k) for k in _SCHOOL_KEYS))
+        explicit_titles = [tv for tk in _EXPLICIT_TITLE_KEYS if isinstance(tv := _get(src, tk), str) and tv]
+        generic_title = tv if isinstance(tv := _get(src, "title"), str) and tv else None
+        # Prefer explicit meeting-title fields (meeting_title, event_title, meeting_name) over generic `title`
+        # so a decision headline on a council meeting (e.g. TopicDecision.title) does not override `meeting_name`,
+        # while objects that store the meeting title in `title` (TopicMeeting, MeetingCard) are still checked (#2021).
+        title_candidates = explicit_titles or ([generic_title] if generic_title else [])
+        school = school or is_school_board(
+            juris,
+            *(_get(src, k) for k in _SCHOOL_META_KEYS),
+            *title_candidates,
+        )
         if not student_event:
             ctx_labels = (juris, _get(src, "jurisdiction_type"), _get(src, "body_name"))
-            for tk in _TITLE_KEYS:
-                tv = _get(src, tk)
-                if isinstance(tv, str) and is_student_event(tv, *ctx_labels):
+            for tv in title_candidates:
+                if is_student_event(tv, *ctx_labels):
                     student_event = True
                     school = True
                     break
@@ -277,8 +286,7 @@ def _model_allows_none(model_cls: type[BaseModel], field_name: str) -> bool:
         return True
     if info.default is None:
         return True
-    ann = info.annotation
-    return type(None) in getattr(ann, "__args__", ())
+    return type(None) in get_args(info.annotation)
 
 
 def redact_payload(

@@ -30,7 +30,7 @@ from scripts.utils.calendar_year_util import calendar_year_label
 # Import PostgreSQL search functions (primary)
 from api.routes import search_postgres
 from api.privacy_redaction import ensure_officials, redact_text
-from core_lib.privacy import is_school_board
+from core_lib.privacy import is_school_board, is_student_event
 
 # Import HuggingFace Search helpers
 # (search_contacts_hf removed: officials now come from contact_official via
@@ -296,10 +296,14 @@ def convert_pg_result(pg_result: search_postgres.SearchResult) -> 'SearchResult'
     if pg_result.result_type in _MEETING_TEXT_TYPES:
         meta = pg_result.metadata or {}
         juris = meta.get("jurisdiction") or meta.get("jurisdiction_name")
+        # Non-governing school/student events never serve verbatim passages (#2021).
+        student_event = is_student_event(
+            pg_result.title, juris, meta.get("jurisdiction_type"), meta.get("body_name"), pg_result.subtitle
+        )
         # A school board's meeting: names become "[name]" (a resident there may be a student).
-        school = is_school_board(juris, meta.get("jurisdiction_type"), pg_result.title, pg_result.subtitle)
+        school = student_event or is_school_board(juris, meta.get("jurisdiction_type"), pg_result.title, pg_result.subtitle)
         place = (meta.get("state_code"), juris, school)
-        description = redact_text(description, *place)
+        description = "" if student_event else redact_text(description, *place)
         if pg_result.result_type in ("decision", "topic", "news"):
             title = redact_text(title, *place)
     return SearchResult(

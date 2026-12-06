@@ -195,13 +195,27 @@ def test_school_text_masks_uncued_student_first_names_and_keeps_places_and_ordin
     assert "[name]'s coach praised [name] and [name]." in out
     assert "<mark>homeless</mark>" in out
 
+    # Possessives tied to religion/family/health/school/capitalized words stay masked, and -ly/-ed names
+    # (Emily, Jared, Fred, Mohammed, Ahmed) are masked too.
+    sensitive = (
+        "Maria's church, Maria's parents, Maria's IEP, Maria's ADHD, Maria's Baptist church, "
+        "Maria's school, and Maria's scholarship. Emily, Jared, Fred, and Mohammed won awards. "
+        "Maria Monday morning spoke."
+    )
+    out_sens = R.redact(sensitive, school=True)
+    for leaked in ("Maria", "Emily", "Jared", "Fred", "Mohammed"):
+        assert leaked not in out_sens, out_sens
+    assert "[name]'s church, [name]'s parents, [name]'s IEP, [name]'s ADHD" in out_sens
+    assert "[name] Monday morning spoke." in out_sens
+
     # Jurisdiction place names, entity phrases, ordinary sentence-start nouns, and officials stay intact.
     board = (
-        "Madison schools discussed Ward 3 buses. Case in point: Max capacity grew in Austin district, "
-        "while Maria spoke and Superintendent Dana Whitley replied."
+        "Madison schools discussed Ward 3 buses. Madison's schools grew. Case in point: Max capacity grew "
+        "in Austin district, while Maria spoke and Superintendent Dana Whitley replied."
     )
     out_board = R.redact(board, school=True, place_words={"madison"})
     assert "Madison schools" in out_board
+    assert "Madison's schools" in out_board
     assert "Ward 3" in out_board
     assert "Case in point: Max capacity" in out_board
     assert "Austin district" in out_board
@@ -236,6 +250,7 @@ def test_is_student_event_flags_non_governing_school_events(title, context):
     "title,context",
     [
         ("Board of Education Regular Meeting - May 19, 2026", ("Hampton", "school_district")),
+        ("Board of Education Special Session - Student Recognition", ("Hampton", "school_district")),
         ("June 12, 2025 - Special Public Board of Education Meeting - Quarterly Award Meeting", ("Hampton", "school_district")),
         ("Brockton School Committee Meeting & Awards 6-6-17", ("Brockton", "municipality")),
         ("Brockton School Committee Athletic, Arts, Music & Extra Curricular Subcommittee Meeting", ("Brockton", "municipality")),

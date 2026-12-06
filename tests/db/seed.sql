@@ -12,6 +12,7 @@ create table topic_transcript_link (
     topic_transcript_link_id bigint primary key,
     topic_id int not null,
     video_id text not null,
+    event_title text,
     state_code text,
     city text,
     jurisdiction_name text
