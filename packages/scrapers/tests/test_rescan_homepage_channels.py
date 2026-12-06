@@ -305,3 +305,12 @@ def test_select_sql_can_be_limited_to_one_jurisdiction():
     assert params[-1] == "wheeling_5486452"
     sql_all, params_all = r.select_sql([], include_rescanned=True, jtype="municipality", source="websites")
     assert "j.jurisdiction_id = %s" not in sql_all and "wheeling_5486452" not in params_all
+
+
+def test_websites_source_puts_a_curated_override_first():
+    """#2018: Wheeling's override (wheelingwv.gov) must beat bethlehemwv.gov, which sorts first by name."""
+    from scrapers.youtube import rescan_homepage_channels as r
+
+    sql, _ = r.select_sql([], include_rescanned=True, jtype="municipality", source="websites")
+    order = sql[sql.index("ORDER BY (ws.website_source"):]
+    assert order.index("'override'") < order.index(".gov")
