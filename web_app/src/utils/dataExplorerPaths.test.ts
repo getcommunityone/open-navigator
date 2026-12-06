@@ -6,6 +6,12 @@ describe('resolveMapLegacyRedirect (#1942)', () => {
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/us/2024/median_household_income')).toBe(
       '/data-explorer/map/us/2024/median_household_income',
     )
+    expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/us/2024/median_household_income/')).toBe(
+      '/data-explorer/map/us/2024/median_household_income',
+    )
+    expect(resolveMapLegacyRedirect('/data-explorer/Map-Legacy/us/2024/median_household_income')).toBe(
+      '/data-explorer/map/us/2024/median_household_income',
+    )
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/us/2024/median_household_income', '?mode=trend')).toBe(
       '/data-explorer/map/us/2024/median_household_income?mode=trend',
     )
@@ -13,6 +19,9 @@ describe('resolveMapLegacyRedirect (#1942)', () => {
 
   it('redirects state and place legacy drilldown URLs directly to /data-explorer/map/us/:vintage/:metric in one hop', () => {
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/state/13/2024/median_household_income')).toBe(
+      '/data-explorer/map/us/2024/median_household_income',
+    )
+    expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/state/13/2024/median_household_income/')).toBe(
       '/data-explorer/map/us/2024/median_household_income',
     )
     expect(resolveMapLegacyRedirect('/data-explorer/map-legacy/place/13/2024/poverty_rate', '?tab=table')).toBe(

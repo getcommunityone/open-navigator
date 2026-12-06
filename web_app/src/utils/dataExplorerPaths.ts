@@ -51,11 +51,11 @@ export function mapPathPlace(prefix: string, stateFips: string, vintage: string,
  */
 export function resolveMapLegacyRedirect(pathname: string, search = ''): string {
   const q = search && search.length > 0 ? (search.startsWith('?') ? search : `?${search}`) : ''
-  const drilldown = pathname.match(/^\/data-explorer\/map-legacy\/(?:state|place)\/[^/]+\/([^/]+)\/([^/]+)\/?$/)
+  const drilldown = pathname.match(/^\/data-explorer\/map-legacy\/(?:state|place)\/[^/]+\/([^/]+)\/([^/]+)\/?$/i)
   if (drilldown) {
     const [, vintage, metric] = drilldown
     return `${DATA_EXPLORER_MAP_BASE}/us/${vintage}/${metric}${q}`
   }
-  const rest = pathname.replace(/^\/data-explorer\/map-legacy\/?/, '')
+  const rest = pathname.replace(/^\/data-explorer\/map-legacy\/?/i, '').replace(/\/+$/, '')
   return rest ? `${DATA_EXPLORER_MAP_BASE}/${rest}${q}` : `${DATA_EXPLORER_MAP_BASE}${q}`
 }
