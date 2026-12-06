@@ -617,7 +617,15 @@ type Verdict = Exclude<ReturnType<typeof positionVerdict>, { kind: 'too_few' }>
  */
 function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, who: string | null): StoryTitlePart[] {
   const name: StoryTitlePart = who ?? P
-  if (v.kind === 'split') return [name, ' is divided on ', T, '.']
+  if (v.kind === 'split') {
+    // #2133: with a chosen question, the split names it ("divided over plans to approve the shelter site"), not just the topic.
+    const split = words.splitTitle
+    if (split?.includes('{T}')) {
+      const [before, after = ''] = split.split('{T}')
+      return [name, ` ${before}`, T, `${after}.`]
+    }
+    return [name, ' is divided on ', T, '.']
+  }
   // #1711: the strong verbs only for a strong lean (this one place governs rules p and p2).
   if (isStrongLean(v) && v.side === 'against' && copy.hates) return [name, ` ${copy.hates} `, T, '.']
   if (isStrongLean(v) && v.side === 'for' && copy.loves) return [name, ` ${copy.loves} `, T, '.']
