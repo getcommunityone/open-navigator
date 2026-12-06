@@ -317,3 +317,5 @@
   .c1 .c1-scope button { padding: 8px 10px; }
 }
 .c1 .c1-crumb-step { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.c1 .c1-px-rank li.is-after-gap { margin-top: 14px; position: relative; }
+.c1 .c1-px-rank li.is-after-gap::before { content: '⋯'; position: absolute; top: -15px; left: 8px; color: var(--c1-muted); font-size: 13px; line-height: 1; }

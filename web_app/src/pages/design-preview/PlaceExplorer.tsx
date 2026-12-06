@@ -344,11 +344,11 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       </div>
 
       <nav className="c1-px-crumbs" aria-label="Drill-down level">
-        {crumb('United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
+        {crumb(phone && countyRow ? 'US' : 'United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
         {fips && (
           <span className="c1-crumb-step">
             <ChevronRight size={14} aria-hidden="true" />
-            {crumb(scope.stateLabel ?? '', level !== 'state' || scope.city ? () => setParam({ county: null, city: null }) : undefined)}
+            {crumb(phone && placeRow ? scope.state ?? '' : scope.stateLabel ?? '', level !== 'state' || scope.city ? () => setParam({ county: null, city: null }) : undefined)}
           </span>
         )}
         {countyRow && (
@@ -560,11 +560,11 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
             ) : (
               <ol>
                 {shown.map((a, i) => (
-                  <li key={a.id}>
+                  <li key={a.id} className={i > 0 && ranked.indexOf(a) !== ranked.indexOf(shown[i - 1]!) + 1 ? 'is-after-gap' : undefined}>
                     <button type="button" onClick={() => pick(a)} aria-current={a.id === countyGeoid || a.id === cityGeoid || a.id === scope.state ? 'true' : undefined}>
                       <span className="c1-px-bar" style={{ width: `calc((100% - 72px) * ${scale.max ? Math.max(0.04, (a.value ?? 0) / scale.max).toFixed(3) : 0})` }} aria-hidden="true" />
                       <span className="c1-px-name">
-                        <span className="c1-px-num">{i + 1}.</span> {a.name}
+                        <span className="c1-px-num">{ranked.indexOf(a) + 1}.</span> {a.name}
                       </span>
                       <span className="c1-px-val">{fmtC(a.value)}</span>
                     </button>

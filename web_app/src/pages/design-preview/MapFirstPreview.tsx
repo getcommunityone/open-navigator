@@ -128,7 +128,7 @@ export default function MapFirstPreview() {
                 <h2 id="b-upcoming" className="c1-h3">
                   Upcoming meetings · {scope.label}
                 </h2>
-                <p className="c1-caption" style={{ margin: '4px 0 0' }}>Upcoming meetings exist for data centers and license plate cameras; this list covers both.</p>
+                <p className="c1-caption" style={{ margin: '4px 0 0' }}>All topics: upcoming meetings are published for data centers and license plate cameras.</p>
               </div>
               <Link to={`/search${scope.query({ type: 'meetings' })}`} className="c1-btn c1-btn-quiet c1-btn-sm">
                 All meetings <ArrowRight size={14} aria-hidden="true" />
@@ -172,7 +172,7 @@ export default function MapFirstPreview() {
         )}
 
       </main>
-      <PreviewFooter asOf={upcoming.asOf} />
+      <PreviewFooter asOf={view === 'topics' ? upcoming.asOf : null} />
     </div>
   )
 }

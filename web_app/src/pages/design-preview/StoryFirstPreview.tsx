@@ -45,7 +45,11 @@ export default function StoryFirstPreview() {
             <h1 id="c-title" className="c1-c-title">
               What's being decided near you?
             </h1>
-            <p className="c1-lead c1-c-sub">Enter your address to see what your local council and county are discussing, with links to the meeting record.</p>
+            <p className="c1-lead c1-c-sub">
+              {scope.state
+                ? `Showing what's on local agendas ${scope.where}, with links to each meeting record. Change the place any time.`
+                : 'Enter your address to see what your local council and county are discussing, with links to the meeting record.'}
+            </p>
             <div className="c1-c-search">
               <AddressSearch scope={scope} hero label="Your address, city or ZIP code" placeholder="Address, city or ZIP code" cta="Show my area" />
               <p className="c1-search-note">We use your address once to find your area, and don't store it.</p>
