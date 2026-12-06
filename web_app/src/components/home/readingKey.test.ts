@@ -144,8 +144,8 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral \}\)/)
-    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral, question: positionReading\.question \}\)/)
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral, question: positionReading\?\.question/)
   })
 })
 

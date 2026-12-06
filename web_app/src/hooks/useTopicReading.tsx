@@ -14,6 +14,7 @@ import {
   type CompareChoice,
 } from '../components/home/readingKey'
 import CompareMenu from '../components/stance/CompareMenu'
+import QuestionMenu from '../components/stance/QuestionMenu'
 import { topicStanceForMap } from '../utils/topicStance'
 
 /**
@@ -50,6 +51,19 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
       ),
     [setSp],
   )
+  /** The Question menu (#2080): `?proposition=` names the question the map, caption and meetings read. */
+  const applyProposition = useCallback(
+    (slug: string) =>
+      setSp(
+        (prev) => {
+          const n = new URLSearchParams(prev)
+          n.set('proposition', slug)
+          return n
+        },
+        { replace: true },
+      ),
+    [setSp],
+  )
   /** The compare choice and proposition travel with the story's own links (a state's story, a town's story). */
   const carryReading = (n: URLSearchParams) => {
     writeCompare(n, choice)
@@ -64,6 +78,8 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     queryFn: () => fetchTopicStanceMap(topicId, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
+    // #2080: keep the previous question's map while the next loads, so the Question menu stays mounted and focused.
+    placeholderData: keepPreviousData,
     enabled: topicId > 0 && sideSettled,
   })
   const v4 = stanceQ.data?.reading === 'v4'
@@ -71,11 +87,18 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     () => topicStanceForMap(stanceQ.data, side, { compare, divergence, neutral: choice.neutral }),
     [stanceQ.data, side, compare, divergence, choice.neutral],
   )
+  const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
+  /** The label of the question the map shows, the default one included (#2080, owner 2026-12-06: the title and subtitle say
+   *  which question every conclusion is for or against). Null on a v1 topic. */
+  // Only while the map's data is the question the URL names: during a switch the page keeps neither question's words.
+  const showingAsked = !propositionParam || stanceQ.data?.proposition === propositionParam
+  const chosenQuestion = v4 && showingAsked ? propositionLabel : null
   const positionReading = v4
     ? {
         notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),
         divergence: compare === 'divergence' && officialsValidated ? choice.neutral : null,
         neutral: choice.neutral,
+        question: propositionLabel,
       }
     : null
   // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).
@@ -89,8 +112,12 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
       : officialsNotChecked
         ? 'Officials’ readings not checked yet'
         : null
-  const compareControl: ReactNode = v4 ? <CompareMenu choice={choice} onChange={applyCompare} /> : null
-  const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
+  const compareControl: ReactNode = v4 ? (
+    <div className="inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
+      <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
+      <CompareMenu choice={choice} onChange={applyCompare} />
+    </div>
+  ) : null
   // What the map is filtered to, and why: kept inside "How to read this map", not above it.
   const readingNotes: ReactNode = v4 ? (
     <p className="mt-1 text-xs text-stone-600" data-testid="reading-side-label">
@@ -109,6 +136,7 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     officialsValidated,
     side,
     applyCompare,
+    applyProposition,
     carryReading,
     stanceQ,
     v4,
@@ -117,6 +145,7 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     statusLine,
     compareControl,
     propositionLabel,
+    chosenQuestion,
     readingNotes,
     /** True while the map's reading is still on its way (the national map keeps its loading box until it answers). */
     loading: !sideSettled || stanceQ.isLoading || (compare === 'divergence' && v4 && divergenceQ.isLoading),

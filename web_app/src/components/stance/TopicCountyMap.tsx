@@ -44,6 +44,8 @@ interface Props {
   readingNotes?: ReactNode
   /** A proposition slug from the URL (#2016); absent: the API's default (the topic's first). */
   proposition?: string
+  /** The question's label (#2080), so the key names it. */
+  question?: string | null
   /** The topic's slug: its meetings per year feed the map's takeaway title (#1409). */
   topicSlug?: string
 }
@@ -73,6 +75,7 @@ export default function TopicCountyMap({
   topicSlug,
   side = 'public',
   proposition,
+  question = null,
   compare = 'all',
   neutral = 'exclude',
   compareControl = null,
@@ -110,7 +113,7 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 ? positions : undefined}
-      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null } : null}
+      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question } : null}
       compareControl={compareControl}
       readingNotes={readingNotes}
       passages={passages}

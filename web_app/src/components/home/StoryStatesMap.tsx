@@ -51,7 +51,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
-import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 
 export interface StateMarker {
@@ -146,7 +146,7 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include' } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null; neutral?: 'exclude' | 'include'; question?: string | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
   /** What the map is filtered to and why (#2038), shown in "How to read this map". */
@@ -749,8 +749,10 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
-  const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
-  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral }) : [
+  const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
+  // #2080: the question every colour is for or against, first.
+  const caption = [questionCaption(positionReading?.question), placeCaption].filter(Boolean).join(' · ')
+  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -771,7 +773,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' ? undefined : caption} legend={legend} controls={compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg

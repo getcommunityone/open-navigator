@@ -172,10 +172,23 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * The key of a v4 topic map: the same entries, words and order on the national, state and county maps. Each map adds only
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
-export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral } = {}): LegendItem[] {
+/** The key's for / against words for one question (#2080): red and teal mean against or for THAT question. */
+export function questionWords(question?: string | null): { against: string; for: string } {
+  const q = question?.trim()
+  return q ? { against: `Against: ${q}`, for: `For: ${q}` } : { against: READING_WORDS.against, for: READING_WORDS.for }
+}
+
+/** The map's subtitle line for one question (#2080): what teal and red mean, on every map. */
+export function questionCaption(question?: string | null): string | null {
+  const q = question?.trim()
+  return q ? `Teal = for, red = against: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
+}
+
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null } = {}): LegendItem[] {
+  const words = questionWords(opts.question)
   return [
-    { key: 'against', label: READING_WORDS.against, color: BOX_COLORS.against },
-    { key: 'for', label: READING_WORDS.for, color: BOX_COLORS.for },
+    { key: 'against', label: words.against, color: BOX_COLORS.against },
+    { key: 'for', label: words.for, color: BOX_COLORS.for },
     // The light tint (#2070) is a one-sided signal, not neutral: it stays in the key whatever "Exclude neutral" says.
     { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true) },
     { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true) },

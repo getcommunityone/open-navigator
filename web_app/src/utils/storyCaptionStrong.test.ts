@@ -3,6 +3,7 @@ import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
 import { CAPTION_COPY, STRONG_MIN_MEETINGS, STRONG_MIN_SHARE, captionSubhead, captionText, isStrongLean, pickCaption, strongVerbNote } from './storyCaption'
 import { recordedEvidence, voteMajoritySide, voteSide } from './stanceEvidence'
+import { questionPositions, topicPositions } from './topicPositions'
 
 // "hates" / "loves" only for a strong lean (#1711, owner 2026-12-03). Test stand-ins, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -230,5 +231,21 @@ describe('a strong verb gives way when most recorded votes went the other way (#
     const mostly = pickCaption('data-centers', facts({ against: 60, for: 25, split: 15, silent: 400 }, nat), nat)
     expect(captionText(mostly, 'data centers')).toBe('America mostly opposes data centers.')
     expect(captionSubhead(mostly, 'data-centers', nat)).not.toContain('fever pitch')
+  })
+})
+
+describe('a chosen question brings its own words (#2080)', () => {
+  const q = questionPositions(topicPositions('data-centers'), 'approve the proposed location for a data center')
+  it('names the question, never the topic-wide strong verb', () => {
+    const f = facts({ against: 16, for: 2, split: 2, silent: 50 }, tx)
+    expect(title('data-centers', f, tx)).toBe('Texas hates data centers.')
+    const chosen = captionText(pickCaption('data-centers', f, tx, q), CAPTION_COPY['data-centers'].topic)
+    expect(chosen).toBe('Texas on data centers mostly opposes plans to approve the proposed location for a data center.')
+    expect(chosen).not.toMatch(/hates|loves/)
+  })
+  it('for and against in the words say which action', () => {
+    expect(q.for).toBe('For: approve the proposed location for a data center')
+    expect(q.against).toBe('Against: approve the proposed location for a data center')
+    expect(q.forVerb).toBe('wanted to approve the proposed location for a data center')
   })
 })
