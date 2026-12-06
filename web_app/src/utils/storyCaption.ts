@@ -310,10 +310,14 @@ function speakerBasis(sp: Speakers, where: string, national: boolean): string {
  * for exactly that scope (null while loading or when it failed): with no facts the topic asks its question. Every number in
  * the result comes from `facts`.
  */
-export function pickCaption(topicKey: string, facts: TopicCaptionFacts | null | undefined, scope: StoryScope): Caption {
-  const c = pickFromReading(topicKey, facts, scope)
+/**
+ * `words` (#2080): the wording of the question the reader chose, when it isn't the topic's first. The topic's own words and
+ * its strong verbs ("hates", "loves") describe the topic as a whole, so a chosen question replaces them.
+ */
+export function pickCaption(topicKey: string, facts: TopicCaptionFacts | null | undefined, scope: StoryScope, words?: TopicPositions | null): Caption {
+  const c = pickFromReading(topicKey, facts, scope, words ?? null)
   if (!facts || !factsMatchScope(facts, scope)) return c
-  return checkAgainstRecord(c, topicKey, facts, scope)
+  return checkAgainstRecord(c, topicKey, facts, scope, words ?? null)
 }
 
 /** Captions that claim which way a place leans (or that it is divided): the ones the recorded activity must back. */
@@ -350,14 +354,14 @@ function readingLine(c: PositionCounts, topic: string, words: TopicPositions): s
  * #1289: the stance headline agrees with every kind of recorded evidence. Below the minimum it says there is not enough to
  * say, with the facts; a side opposite the recorded votes becomes "divided", with both in the basis.
  */
-function checkAgainstRecord(c: Caption, topicKey: string, facts: TopicCaptionFacts, scope: StoryScope): Caption {
+function checkAgainstRecord(c: Caption, topicKey: string, facts: TopicCaptionFacts, scope: StoryScope, words: TopicPositions | null = null): Caption {
   if (!STANCE_KINDS.has(c.kind)) return c
   const e = recordedEvidence(facts)
   const national = !scope.stateName
   const place = national ? 'America' : storyScopeLabel(scope)
   if (belowStanceMinimum(e, topicKey)) {
     const own = positionCounts(facts, facts.meetings)
-    const reading = own ? readingLine(own, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), topicPositions(topicKey)) : ''
+    const reading = own ? readingLine(own, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), words ?? topicPositions(topicKey)) : ''
     return { kind: 'insufficient', template: NOT_ENOUGH_TEMPLATE, place, basis: [evidenceFacts(e), reading].filter(Boolean).join(' '), ai: Boolean(reading) }
   }
   // One rule for every level (#1781, owner 2026-12-04). A title without a strong verb gives way to "divided" when two
@@ -379,8 +383,8 @@ function checkAgainstRecord(c: Caption, topicKey: string, facts: TopicCaptionFac
 }
 
 /** The caption from the AI reading and counts alone (rules p to e), before the recorded record checks it. */
-function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | undefined, scope: StoryScope): Caption {
-  const copy: CaptionCopy = CAPTION_COPY[topicKey] ?? {
+function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | undefined, scope: StoryScope, chosen: TopicPositions | null = null): Caption {
+  const topicCopy: CaptionCopy = CAPTION_COPY[topicKey] ?? {
     topic: topicKey.replace(/-/g, ' '),
     story: topicKey.replace(/-/g, ' '),
     pronoun: 'them',
@@ -389,6 +393,8 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
     officials: sidedAgainst,
     question: askMeetings,
   }
+  // A chosen question (#2080) drops the topic-wide strong verbs.
+  const copy: CaptionCopy = chosen ? { ...topicCopy, hates: undefined, loves: undefined, opposed: undefined } : topicCopy
   const national = !scope.stateName
   const level: keyof typeof HATES_MIN_MEETINGS = national ? 'national' : scope.city ? 'city' : 'state'
   const label = storyScopeLabel(scope)
@@ -404,7 +410,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
   if (!copy.facts || !facts || !factsMatchScope(facts, scope)) return question
   const sp = facts.speakers
   const dis = facts.disagreement_meetings ?? 0
-  const words = topicPositions(topicKey)
+  const words = chosen ?? topicPositions(topicKey)
 
   // (p) The place's conclusion from the AI reading, in the topic's words (#1200).
   const own = positionCounts(facts, facts.meetings)

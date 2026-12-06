@@ -477,6 +477,25 @@ export function topicPositions(slug: string | null | undefined): TopicPositions 
   return (slug && TOPIC_POSITIONS[slug]) || GENERIC_POSITIONS
 }
 
+/**
+ * The words for one question (#2080), from its label (an action: "clear or close a specific encampment"). Used when the
+ * reader picks a question other than the topic's first, whose meaning the topic's own words don't carry: on that question,
+ * "for" is for that action, and red is against it.
+ */
+export function questionPositions(base: TopicPositions, label: string): TopicPositions {
+  const q = label.trim()
+  return {
+    ...base,
+    against: `Against: ${q}`,
+    for: `For: ${q}`,
+    againstVerb: `were against plans to ${q}`,
+    forVerb: `wanted to ${q}`,
+    againstTitle: `on {T} mostly opposes plans to ${q}`,
+    forTitle: `on {T} mostly wants to ${q}`,
+    forMeans: `For = wanting to ${q}; against = opposing it`,
+  }
+}
+
 /** True when the topic has its own words (a topic Jev reads with its own stance). */
 export const hasTopicPositions = (slug: string | null | undefined) => Boolean(slug && TOPIC_POSITIONS[slug])
 

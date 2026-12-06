@@ -813,6 +813,8 @@ returned with `publishable: false` and a reason:
 
 *Added 2026-12-06 (#2070, owner).* The public takes a side in only 3–7% of the meetings read: guns 125 of 3,982, homelessness 393 of 10,631. So with only the 5-meeting rule most states were plum even where every position heard was on one side. The light tier needs every meeting with a position on the same side, so 2 for and 1 against stays plum. That was the Alabama homelessness case on 2026-12-05.
 
+**Question picker (#2080, 2026-12-06).** Each topic map shows a **Question:** menu next to Compare, listing the topic's propositions (`propositions[].label` from `/state-map`), and sets `?proposition=`. The key's for/against entries name the question ("Against: clear or close a specific encampment"). When the chosen question is not the topic's first, the title, caption and legend take their words from the question's label (`questionPositions`) instead of the topic's own words. The topic-wide strong verbs ("hates", "loves") are dropped, because red means against *that* question and a topic's questions point different ways: against a camping ban is not against shelter beds. Most opposition is on questions other than the first. For homelessness, the first question has 311 meetings for and 70 against. Camping rules have 101 for and 147 against, and clearing encampments 94 for and 138 against.
+
 **Captions read the same counts (#2016).** `GET /api/topics/{topic}/caption-facts` and `/positions` take the same `side` and
 `proposition` and, for a topic with v4 readings, count meetings per stance with the mapping above for that one
 proposition (`reading: "v4"`; the caption fields keep their names: `public_for_meetings`, `public_against_meetings`,

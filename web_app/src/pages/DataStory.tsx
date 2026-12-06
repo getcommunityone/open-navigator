@@ -1,3 +1,4 @@
+import { questionPositions, topicPositions } from '../utils/topicPositions'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import BasisLine from '../components/stance/BasisLine'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -199,7 +200,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // loading stays until known.
   // The Overview states the page's caption when it is a conclusion (#1134), the same one as the title and the home hero.
   const overviewCaption = useMemo(() => {
-    const c = pickCaption(storyId, captionQ.data, scope)
+    const c = pickCaption(storyId, captionQ.data, scope, reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null)
     return { kind: c.kind, text: captionText(c, story?.topic ?? storyId) }
   }, [storyId, captionQ.data, scope, story])
   const allTexts = useMemo(
@@ -305,7 +306,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const shareCopy = (() => {
     const topic = story?.topic ?? storyId
     if (placePending) return composeShareCopy({ topic, placeLabel: placePending.label })
-    const c = pickCaption(storyId, captionQ.data, scope)
+    const c = pickCaption(storyId, captionQ.data, scope, reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null)
     const cur = screens[active]
     const t = texts[active]
     let heading: string | undefined = t && !t.empty && !t.failed ? t.headline : undefined
@@ -436,7 +437,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // #993 / #1125: the title is the strongest statement the place's record supports (utils/storyCaption), from the caption
   // facts for exactly this scope; the home hero and the Overview state the same one. #1134: with its scoped subhead and
   // numbered points (the place's own figures where it has them, else national ones marked "Nationally:").
-  const title = pickCaption(storyId, captionQ.data, scope)
+  const title = pickCaption(storyId, captionQ.data, scope, reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null)
   const subhead = captionSubhead(title, storyId, scope)
   // The title names another place (a broader scope's conclusion, or nationally the leading state): the scope's place control
   // goes in this line, on its name, else as a "Showing [place]" lead (#1234, as on the home card).
