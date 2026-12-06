@@ -47,7 +47,8 @@ import { stateBoxesFromSquares } from './smallStates'
 import { missingLegend, SPLIT_NOTE, type TopicPositions } from '../../utils/topicPositions'
 import { pickInsight, type InsightInput } from '../../utils/chartInsight'
 import { officialsMeetingsFor } from './officialsCount'
-import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
+import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
+import { splitCountyKey } from '../stance/countyMapKey'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
@@ -752,7 +753,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
   const caption = [questionCaption(positionReading?.question), placeCaption].filter(Boolean).join(' · ')
-  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
+  const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -760,6 +761,10 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
     ...(anyQuiet || anyNone ? [...(anyQuiet ? [stanceMapKey.quiet()] : []), ...(anyNone ? [stanceMapKey.noRecordings()] : [])] : [stanceMapKey.empty()]),
   ]
+  // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
+  // "How to read this map"; it stays in the key when it is the map's only colour scale.
+  const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
+  const { key: legend, reading: readingKey } = splitCountyKey(fullKey, anySide)
 
   return (
     // The map, its lines and its card: leaving all of them (not moving between them) hides the card and stops its recording.
@@ -958,6 +963,16 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
           data table. No "(AI reading)" in visible labels (owner, #1277): the method note below names the classifier. */}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
+        {readingKey.length > 0 && (
+          <ul aria-label="More of the key" className="stance-map-reading-key">
+            {readingKey.map((it) => (
+              <li key={it.key}>
+                <Swatch item={it} />
+                <span>{it.label}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {readingNotes}
         {hasStance && (
           <p className="mt-1 text-xs text-stone-500">
