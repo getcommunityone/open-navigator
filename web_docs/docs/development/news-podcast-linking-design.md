@@ -260,7 +260,8 @@ in `gold` only, not served from `public`. A nightly step hands the top of it to 
 - Then, as subprocesses, the catalog of the newest `--max-videos` videos (default 10), Jev's title screen, captions
   for the newest videos, and Jev's transcript screen. It adds no attachment rule of its own: the website search, the
   catalog's channel gate and Jev's title screen decide what belongs to a place. A `find_channel` place where no
-  channel turns up ends `no_channel_found`.
+  channel turns up ends `no_channel_found`. Captions come from the caption API only (#2023): yt-dlp's subtitle endpoint was blocked twice on the VPN while
+  the caption API kept working, so a video with no API captions is left for the caption backfill.
 - **It makes no Gemini call.** Only the two Jev screens spend money (about $0.042 per million input tokens), and the
   step stops when the night's Jev cost in `bronze.bronze_llm_call` reaches `--max-usd` (default 1.00).
 - YouTube is reached only through the VPN, with the runner's 10 second caption delay. If `vpn_guard` fails, a child

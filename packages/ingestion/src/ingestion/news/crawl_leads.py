@@ -188,6 +188,10 @@ def build_steps(
     captions = [
         python, CAPTIONS_SCRIPT, "--jurisdiction-id", jid, "--state", place.state_code,
         "--newest", n, "--order-by", "published_at", "--delay", str(DELAY_SECONDS),
+        # The caption API only (#2023): on December 5, 2026 yt-dlp's subtitle endpoint was blocked twice on the
+        # VPN exit while the caption API kept working for the backfill on the same exit. A video with no API
+        # captions is left for the backfill rather than fetched with yt-dlp.
+        "--transcript-source", "api-only",
     ]
     if cookies:
         captions += ["--cookies", COOKIES_FILE]
