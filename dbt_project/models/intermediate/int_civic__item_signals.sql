@@ -98,22 +98,47 @@ public_comment as (
     group by 1
 ),
 
--- money referenced by each decision: the LARGEST |amount| among its
--- financial_item_refs, resolved within the same analysis_id.
+-- money referenced by each decision: the LARGEST plausible fiscal |amount|
+-- among its financial_item_refs, resolved within the same analysis_id.
 --
 -- NOT sum(): the AI extracts a single budget as several mutually-exclusive
 -- framings (e.g. FY27 Budget Scenario 1/2/3) plus restated totals, all tagged
 -- amount_type='budget'. Summing them multiplied one real ~$251.6M Brockton
 -- budget into a phantom $1.04B (and dominated the money lens, which orders by
 -- this). max(abs()) takes the decision's headline magnitude without
--- double-counting alternatives/restatements (No Fabricated Data). Tradeoff:
--- a decision bundling several genuinely-distinct transactions reports only its
--- largest line item — acceptable vs. fabricating an inflated total.
-decision_money as (
+-- double-counting alternatives/restatements (No Fabricated Data).
+--
+-- Plausibility gate (#1622): attached financial items also sometimes pull in
+-- non-monetary units (FTEs, percentages), macroeconomic projections ("Economic
+-- Impact"), rhetorical hyperbole, or federal/statewide totals from background
+-- discussion (e.g. $4.8B FEMA BRIC on a $79,200 advocacy contract, or $20B
+-- national opioid settlement on a local opt-in). Rather than emit an amount
+-- that contradicts the decision's own text:
+--   1. Drop non-monetary units, macroeconomic projections, and hyperbole.
+--   2. If the title states a non-rate dollar figure (>= $100) and the largest
+--      attached amount exceeds 10x that figure, prefer the attached fiscal item
+--      closest to the title figure (within 0.5x-1.5x), else NULL.
+--   3. If the largest attached amount is >= $1B and the summary states a
+--      dollar figure that it exceeds by > 2x (e.g. $10.3B state school fund
+--      attached to a "$1.3 billion budget" review), prefer the attached fiscal
+--      item closest to the summary figure (within 0.5x-1.5x), else NULL.
+--   4. Any remaining >= $1B amount must pass civic_is_plausible_billion_decision
+--      (fiscal budget/capital/bond subject, not a statewide/national/class-action
+--      opt-in, and corroborated by a >= $500M figure in title or summary);
+--      otherwise net_dollar_impact is NULL (rendered as unavailable).
+decision_text_bounds as (
     select
         d.event_decision_id,
-        max(abs(f.amount)) as net_dollar_impact,
-        count(f.amount)    as financial_item_count
+        {{ civic_max_stated_dollar('d.headline') }}           as title_max_dollar,
+        {{ civic_max_stated_dollar('d.decision_statement') }} as summary_max_dollar,
+        {{ civic_is_plausible_billion_decision('d.headline', 'd.decision_statement') }} as allows_billion
+    from decisions d
+),
+
+decision_fiscal_items as (
+    select
+        d.event_decision_id,
+        abs(f.amount)::numeric as abs_amount
     from decisions d
     cross join lateral (
         select jsonb_array_elements_text(
@@ -125,7 +150,73 @@ decision_money as (
       on f.analysis_id = d.analysis_id
      and f.financial_item_id = refs.fin_ref
      and f.amount is not null
+    where lower(trim(coalesce(f.amount_type, ''))) not in (
+            'fte', 'percentage', 'percent', 'jobs', 'units', 'acres',
+            'square_feet', 'sqft', 'miles', 'hours', 'days', 'months', 'years'
+          )
+      and lower(coalesce(f.amount_type, '')) !~ '(economic impact|economic activity|economic burden|claimed_damages|annual waste)'
+      and lower(coalesce(f.event_description, '')) !~ '(hyperbole|exaggerat|projected total economic impact|projected annual .*economic activity)'
+),
+
+decision_title_match as (
+    select distinct on (fi.event_decision_id)
+        fi.event_decision_id,
+        fi.abs_amount as title_matched_amount
+    from decision_fiscal_items fi
+    join decision_text_bounds b on b.event_decision_id = fi.event_decision_id
+    where b.title_max_dollar is not null
+      and fi.abs_amount between 0.5 * b.title_max_dollar and 1.5 * b.title_max_dollar
+    order by fi.event_decision_id, abs(fi.abs_amount - b.title_max_dollar), fi.abs_amount desc
+),
+
+decision_summary_match as (
+    select distinct on (fi.event_decision_id)
+        fi.event_decision_id,
+        fi.abs_amount as summary_matched_amount
+    from decision_fiscal_items fi
+    join decision_text_bounds b on b.event_decision_id = fi.event_decision_id
+    where b.summary_max_dollar is not null
+      and fi.abs_amount between 0.5 * b.summary_max_dollar and 1.5 * b.summary_max_dollar
+    order by fi.event_decision_id, abs(fi.abs_amount - b.summary_max_dollar), fi.abs_amount desc
+),
+
+decision_money_raw as (
+    select
+        fi.event_decision_id,
+        max(fi.abs_amount) as raw_max,
+        count(*)           as financial_item_count
+    from decision_fiscal_items fi
     group by 1
+),
+
+decision_money as (
+    select
+        r.event_decision_id,
+        case
+            when candidate_impact is null then null
+            when candidate_impact >= 1000000000 and not b.allows_billion then null
+            else candidate_impact
+        end as net_dollar_impact,
+        r.financial_item_count
+    from (
+        select
+            r.event_decision_id,
+            case
+                when b.title_max_dollar is not null and r.raw_max > 10 * b.title_max_dollar
+                    then tm.title_matched_amount
+                when r.raw_max >= 1000000000
+                     and b.summary_max_dollar is not null
+                     and r.raw_max > 2 * b.summary_max_dollar
+                    then sm.summary_matched_amount
+                else r.raw_max
+            end as candidate_impact,
+            r.financial_item_count
+        from decision_money_raw r
+        join decision_text_bounds b on b.event_decision_id = r.event_decision_id
+        left join decision_title_match tm on tm.event_decision_id = r.event_decision_id
+        left join decision_summary_match sm on sm.event_decision_id = r.event_decision_id
+    ) r
+    join decision_text_bounds b on b.event_decision_id = r.event_decision_id
 ),
 
 -- primary geocoded point for the decision (proximity is exposed, NOT scored here)
@@ -193,8 +284,8 @@ assembled as (
         coalesce(pc.public_comment_speaker_count, 0)    as public_comment_speaker_count,
         pc.public_comment_duration_sec,
 
-        -- money
-        coalesce(dm.net_dollar_impact, 0)               as net_dollar_impact,
+        -- money (nullable: NULL when absent or gated out as implausible, #1622)
+        dm.net_dollar_impact                            as net_dollar_impact,
         coalesce(dm.financial_item_count, 0)            as financial_item_count,
 
         -- MISSING-source stubs (gated downstream by feature-flag vars)
@@ -270,7 +361,7 @@ select
     public_comment_duration_sec,
     net_dollar_impact,
     financial_item_count,
-    ln(1 + net_dollar_impact)                           as money_metric,
+    ln(1 + coalesce(net_dollar_impact, 0))              as money_metric,
     is_new_or_increased_fee_tax,
     is_consent_agenda,
     debate_duration_sec,

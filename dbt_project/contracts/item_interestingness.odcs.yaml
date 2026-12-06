@@ -264,7 +264,7 @@ schema:
     name: net_dollar_impact
     logicalType: number
     physicalType: numeric
-    description: Sum of |amount| over the decision's financial_item_refs.
+    description: 'Largest plausible fiscal |amount| among the decision''s financial_item_refs (max, not sum), after filtering non-monetary units, macroeconomic projections, hyperbole, amounts contradicting a stated dollar figure in the decision text, and uncorroborated >= $1B figures (#1622). Nullable: NULL means unavailable.'
   - id: appearance_idx
     name: appearance_idx
     logicalType: integer
