@@ -541,8 +541,8 @@ def pipeline_report_states(
     conn: Any,
     cohort: str | None = None,
     *,
-    _filters: tuple[Optional[List[str]], Optional[List[str]]] | None = None,
-) -> List[str]:
+    _filters: tuple[list[str] | None, list[str] | None] | None = None,
+) -> list[str]:
     """Sorted 2-letter state codes surfaced by ``pipeline_stage_report`` for ``cohort`` (#1658).
 
     Uses the same attempted-YouTube predicate as ``pipeline_stage_report`` without

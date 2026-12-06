@@ -57,6 +57,7 @@ def test_pipeline_report_states_matches_stage_report(
                         ('v_tx_unattempted', 'travis_48453', 'TX', NULL, NULL),
                         ('v_unknown', 'unknown_00000', '??', NOW(), NULL),
                         ('v_blank', 'blank_00000', '', NOW(), NULL),
+                        ('v_null', 'null_00000', NULL, NOW(), NULL),
                         ('v_va', 'loudoun_51107', 'VA', NOW(), NULL);
                     INSERT INTO bronze.bronze_event_youtube_transcript (video_id, created_at, last_updated)
                     VALUES ('v_al', NOW(), NOW());
@@ -79,6 +80,13 @@ def test_pipeline_report_states_matches_stage_report(
                 report = pipeline_stage_report(conn, cohort=cohort)
                 assert states == expected
                 assert states == report["states"]
+
+            monkeypatch.setattr(
+                "api.batch_jobs.cohorts.data_center_jurisdiction_ids",
+                lambda _conn: set(),
+            )
+            assert pipeline_report_states(conn, cohort="data_centers") == []
+            assert pipeline_stage_report(conn, cohort="data_centers")["states"] == []
         finally:
             conn.close()
     finally:
