@@ -34,6 +34,24 @@ def database_url(explicit: Optional[str] = None) -> str:
     return url
 
 
+def local_warehouse_url() -> str:
+    """The database the Load tab writes to: ``OPEN_NAVIGATOR_DATABASE_URL`` or
+    ``NEON_DATABASE_URL_DEV``. Never ``NEON_DATABASE_URL`` (production).
+
+    Mirrors ``ingestion.youtube.promote_to_c1_event.local_warehouse_url`` and
+    ``llm.enrichment.load_analysis_cache_to_bronze._resolve_database_url`` so
+    every step of a Load run writes to the same local warehouse and can never
+    resolve to production (#885, #827, #1936).
+    """
+    for var in ("OPEN_NAVIGATOR_DATABASE_URL", "NEON_DATABASE_URL_DEV"):
+        dev = (os.getenv(var) or "").strip()
+        if dev:
+            return dev
+    raise RuntimeError(
+        "No dev database URL configured: set OPEN_NAVIGATOR_DATABASE_URL or NEON_DATABASE_URL_DEV."
+    )
+
+
 def connect(explicit: Optional[str] = None):
     conn = psycopg2.connect(database_url(explicit))
     conn.autocommit = False
