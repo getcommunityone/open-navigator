@@ -465,6 +465,18 @@ The passages are fictional and written for this purpose. The first fixtures cove
 
 A free dry run lists no fixture problems for any topic. The paid officials run is about 6,500 requests and about $0.26 at the listed Jev price, and runs only on the owner's yes.
 
+**Officials scoring: no-side labels merged (owner decision, 2026-12-06).** On the officials axis, `no_stance`, `consent_vote`, `procedural_only` and `unclear` all mean "no side taken". The harness scores them as one label, `no_side` (`OFFICIALS_NO_SIDE`, `SCORING = "officials-no-side-merged-v1"`, written into each results file). Direction labels (`for_only`, `against_only`, `both_heard`) must still match exactly. The map shows only direction, so the reason a member took no side doesn't change any color.
+
+Results from the first run ($0.51):
+
+| Axis | Scoring | Passed | Failure |
+|---|---|---|---|
+| Officials | Exact labels | 0 of 30 | Accuracy about 0.76, almost all from mixing up the no-side reasons |
+| Officials | Merged | 29 of 30 | `homelessness.p1-continue-existing` fails the wrong-topic check (0.67) |
+| Public presence | Re-scored the same run | 28 of 30 | `homelessness.p2` fails wrong-topic; `data-centers.p3-mitigation` written accuracy 0.88 < 0.90 |
+
+Each results file also keeps the raw answer of every variant (`answers`), so a scoring change can be re-scored offline without a new paid run.
+
 ```bash
 # free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing
 python -m llm.typesafe.validate_propositions --topic <topic-slug>[,<topic-slug>] --dry-run

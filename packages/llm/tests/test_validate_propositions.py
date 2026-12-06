@@ -27,19 +27,35 @@ def test_every_proposition_has_the_minimums_and_cases(files, topic) -> None:
     rows = vp.group(files[topic].items)
     for prop in PROPOSITIONS[topic]:
         group = rows[(prop.slug, "public_presence")]
-        assert sum(r.expected_label in vp.DIRECTIONAL["public_presence"] for r in group) >= 25
-        assert sum(r.expected_label in vp.NEGATIVE["public_presence"] for r in group) >= 20
+        assert (
+            sum(r.expected_label in vp.DIRECTIONAL["public_presence"] for r in group)
+            >= 25
+        )
+        assert (
+            sum(r.expected_label in vp.NEGATIVE["public_presence"] for r in group) >= 20
+        )
         assert vp.required_cases(prop) <= {r.case for r in group}
 
 
-def test_check_fixtures_flags_bad_label_unknown_proposition_and_stale_version(files) -> None:
+def test_check_fixtures_flags_bad_label_unknown_proposition_and_stale_version(
+    files,
+) -> None:
     ff = files["guns"]
     bad = vp.FixtureFile(
         ff.topic,
         {**ff.question_versions, "guns.p1-gun-measure": "000000000000"},
         [
-            vp.FixtureItem("a", "x", "guns.p1-gun-measure", "public_presence", "mostly_for", "plain_for"),
-            vp.FixtureItem("b", "x", "guns.nope", "public_presence", "for_only", "plain_for"),
+            vp.FixtureItem(
+                "a",
+                "x",
+                "guns.p1-gun-measure",
+                "public_presence",
+                "mostly_for",
+                "plain_for",
+            ),
+            vp.FixtureItem(
+                "b", "x", "guns.nope", "public_presence", "for_only", "plain_for"
+            ),
         ],
     )
     text = "\n".join(vp.check_fixtures(bad))
@@ -53,9 +69,14 @@ def test_requests_carry_the_state_and_only_the_axis_question(files) -> None:
     state, q = vp.build_request(item)
     assert mark_turns(item.passage) in state and list(q) == [f"1.{item.axis}"]
     _, shuffled = vp.build_request(item, "shuffle")
-    assert list(shuffled["1.public_presence"]["criteria"]) == list(reversed(list(q["1.public_presence"]["criteria"])))
+    assert list(shuffled["1.public_presence"]["criteria"]) == list(
+        reversed(list(q["1.public_presence"]["criteria"]))
+    )
     _, para = vp.build_request(item, "paraphrase")
-    assert para["1.public_presence"]["instructions"] != q["1.public_presence"]["instructions"]
+    assert (
+        para["1.public_presence"]["instructions"]
+        != q["1.public_presence"]["instructions"]
+    )
     assert para["1.public_presence"]["criteria"] == q["1.public_presence"]["criteria"]
 
 
@@ -67,7 +88,9 @@ def test_estimate_counts_four_requests_per_item(files) -> None:
 
 def _items(labels: list[tuple[str, str]]) -> list[vp.FixtureItem]:
     return [
-        vp.FixtureItem(f"i{n}", "p", "guns.p1-gun-measure", "public_presence", exp, case)
+        vp.FixtureItem(
+            f"i{n}", "p", "guns.p1-gun-measure", "public_presence", exp, case
+        )
         for n, (exp, case) in enumerate(labels)
     ]
 
@@ -82,13 +105,21 @@ def test_score_bars() -> None:
     two_false = {**one_false, items[-2].id: "against_only"}
     s = vp.score_axis(items, two_false, "public_presence")
     assert not s["written_passed"] and s["false_directional"] == 2
-    low = {i.id: "unclear" for i in items[:6]} | {i.id: i.expected_label for i in items[6:]}
-    assert not vp.score_axis(items, low, "public_presence")["written_passed"]  # 39/45 = 0.867
-    assert not vp.score_axis(items[:30], perfect, "public_presence")["written_passed"]  # too few
+    low = {i.id: "unclear" for i in items[:6]} | {
+        i.id: i.expected_label for i in items[6:]
+    }
+    assert not vp.score_axis(items, low, "public_presence")[
+        "written_passed"
+    ]  # 39/45 = 0.867
+    assert not vp.score_axis(items[:30], perfect, "public_presence")[
+        "written_passed"
+    ]  # too few
 
 
 def test_consistency_checks() -> None:
-    items = _items([("did_not_speak", "wrong_topic")] * 4 + [("for_only", "plain_for")] * 16)
+    items = _items(
+        [("did_not_speak", "wrong_topic")] * 4 + [("for_only", "plain_for")] * 16
+    )
     base = {i.id: i.expected_label for i in items}
     assert vp.stability(base, dict(base)) == 1.0
     flipped = {**base, items[5].id: "against_only"}
@@ -106,7 +137,9 @@ def test_report_marks_validation_passed(files) -> None:
     ax = doc["propositions"]["guns.p1-gun-measure"]["axes"]["public_presence"]
     assert ax["validation_passed"] and doc["schema_version"] == 1
     runs["base"][ff.items[0].id] = "unclear"
-    ax = vp.report(ff, runs)["propositions"]["guns.p1-gun-measure"]["axes"]["public_presence"]
+    ax = vp.report(ff, runs)["propositions"]["guns.p1-gun-measure"]["axes"][
+        "public_presence"
+    ]
     assert ax["consistency"]["rerun"] < 1.0
 
 
@@ -122,9 +155,22 @@ def test_dry_run_sends_nothing_and_live_run_needs_max_usd(monkeypatch, capsys) -
 
 
 def test_live_run_refuses_above_max_usd(monkeypatch, tmp_path) -> None:
-    monkeypatch.setattr(vp, "run_live", lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")))
+    monkeypatch.setattr(
+        vp,
+        "run_live",
+        lambda *a, **k: (_ for _ in ()).throw(AssertionError("must not run")),
+    )
     with pytest.raises(SystemExit, match="refusing to run"):
-        vp.main(["--topic", "water-fluoridation", "--max-usd", "0.0001", "--out-dir", str(tmp_path)])
+        vp.main(
+            [
+                "--topic",
+                "water-fluoridation",
+                "--max-usd",
+                "0.0001",
+                "--out-dir",
+                str(tmp_path),
+            ]
+        )
     assert list(tmp_path.iterdir()) == []
 
 
@@ -132,15 +178,47 @@ def test_score_axis_lists_every_miss() -> None:
     """#1991: the results file names each item the base run got wrong, with what Jev answered."""
     items = [
         vp.FixtureItem("a", "p", "x.p1", "public_presence", "for_only", "plain_for"),
-        vp.FixtureItem("b", "p", "x.p1", "public_presence", "did_not_speak", "officials_only"),
+        vp.FixtureItem(
+            "b", "p", "x.p1", "public_presence", "did_not_speak", "officials_only"
+        ),
     ]
     sc = vp.score_axis(items, {"a": "for_only", "b": "no_stance"}, "public_presence")
-    assert sc["misses"] == [{"id": "b", "case": "officials_only", "expected": "did_not_speak", "got": "no_stance"}]
+    assert sc["misses"] == [
+        {
+            "id": "b",
+            "case": "officials_only",
+            "expected": "did_not_speak",
+            "got": "no_stance",
+        }
+    ]
 
 
 def test_wrong_topic_on_the_officials_axis_accepts_no_stance_or_unclear() -> None:
     items = [
-        vp.FixtureItem(f"o{n}", "p", "guns.p1-gun-measure", "officials", "no_stance", "wrong_topic") for n in range(4)
+        vp.FixtureItem(
+            f"o{n}", "p", "guns.p1-gun-measure", "officials", "no_stance", "wrong_topic"
+        )
+        for n in range(4)
     ]
     answers = {"o0": "no_stance", "o1": "unclear", "o2": "no_stance", "o3": "for_only"}
     assert vp.wrong_topic_rate(items, answers) == 0.75
+
+
+def test_officials_no_side_labels_score_as_one_answer() -> None:
+    """#2039 owner decision: no_stance / consent_vote / procedural_only / unclear are one answer on officials."""
+    assert (
+        vp.scored_label("officials", "unclear")
+        == vp.scored_label("officials", "no_stance")
+        == "no_side"
+    )
+    assert vp.scored_label("officials", "procedural_only") == "no_side"
+    assert vp.scored_label("officials", "for_only") == "for_only"
+    assert (
+        vp.scored_label("public_presence", "unclear") == "unclear"
+    )  # public axis unchanged
+
+
+def test_stability_merges_officials_no_side_only() -> None:
+    a = {"x": "no_stance", "y": "unclear"}
+    b = {"x": "unclear", "y": "no_stance"}
+    assert vp.stability(a, b, {"x": "officials", "y": "public_presence"}) == 0.5
