@@ -54,3 +54,10 @@ None from automated heuristics.
 ## Verdict
 
 **approve**
+
+## Agent review (Claude, 2026-12-06)
+- Verified: the gap fetch now goes through `fetch_public_document`, which checks every redirect hop against `_validate_public_url`; tests cover inward (127.0.0.1, 169.254.169.254) and public redirects.
+- Both fetch paths use the URL stored in `event_meeting_document`, not request input.
+- Argv in `deployments.py` and `batch_job_sources.py` now comes from module constants or registry keys only.
+- Scans: no secrets, no fabricated data, no personal data, no destructive data changes.
+- Verdict stays **approve**.
