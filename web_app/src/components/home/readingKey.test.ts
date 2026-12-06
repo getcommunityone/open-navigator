@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
+import { COMPARE_WORDS, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingColor, readingFill, readingLine, readingThin, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
@@ -46,6 +46,36 @@ describe('readingFill: the one colour rule (#2016)', () => {
   })
 })
 
+describe('thin sides: 2 to 4 meetings, all on one side, drawn light (#2070)', () => {
+  it('shows a side, marked thin, when every meeting with a position took it', () => {
+    expect(readingFill(r({ for: 2, silent: 120 }))).toBe('for')
+    expect(readingThin(r({ for: 2, silent: 120 }))).toBe(true)
+    expect(readingFill(r({ against: 4 }))).toBe('against')
+    expect(readingThin(r({ against: 4 }))).toBe(true)
+  })
+  it('stays plum with one meeting, any opposition, or a split', () => {
+    expect(readingFill(r({ for: 1, silent: 40 }))).toBe('neutral')
+    expect(readingFill(r({ for: 3, against: 1 }))).toBe('neutral')
+    expect(readingFill(r({ against: 2, split: 1 }))).toBe('neutral')
+    expect(readingThin(r({ for: 3, against: 1 }))).toBe(false)
+  })
+  it('is full colour, not thin, from 5 meetings with a position', () => {
+    expect(readingThin(r({ for: 5 }))).toBe(false)
+    expect(readingThin(r({ for: 4, against: 1 }))).toBe(false)
+  })
+  it('never shows a side when not publishable', () => {
+    expect(readingFill(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe('neutral')
+    expect(readingThin(r({ against: 3, publishable: false, publishReason: 'below_floor' }))).toBe(false)
+  })
+  it('the light colours are the side colours tinted, and the key lists them', () => {
+    expect(readingColor('for', true)).not.toBe(BOX_COLORS.for)
+    expect(readingColor('against', true)).not.toBe(BOX_COLORS.against)
+    expect(readingColor('neutral', true)).toBe(BOX_COLORS.neutral)
+    const keys = topicReadingKey().map((k) => k.key)
+    expect(keys).toEqual(expect.arrayContaining(['lean-for', 'lean-against']))
+  })
+})
+
 describe('readingLine', () => {
   it('says not checked yet where the side is not validated', () => {
     expect(readingLine(r({ publishable: false, publishReason: 'not_validated' }), 'council')).toMatch(/not checked yet/)
@@ -66,9 +96,9 @@ describe('one key for the national, state and county maps (#2016)', () => {
     const county = topicReadingKey({ notChecked: false })
     expect(entries(state)).toEqual(entries(national))
     expect(entries(county)).toEqual(entries(national))
-    expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'neutral', 'meetings', 'empty'])
+    expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
     // the owner's words (#2038), in the owner's order: against, for, no side, ... didn't come up
-    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke against', 'Spoke for', 'Spoke, no side', 'We record meetings here; this didn’t come up'])
+    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke against', 'Spoke for', READING_WORDS.leanAgainst, READING_WORDS.leanFor, 'Spoke, no side', 'We record meetings here; this didn’t come up'])
     const byKey = Object.fromEntries(national.map((i) => [i.key, i]))
     expect(byKey.for!.color).toBe(BOX_COLORS.for)
     expect(byKey.against!.color).toBe(BOX_COLORS.against)

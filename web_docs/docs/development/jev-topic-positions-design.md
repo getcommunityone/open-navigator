@@ -801,6 +801,18 @@ returned with `publishable: false` and a reason:
 
 `publishable` is `null` for a topic on the v1 reading (no gate). Nothing is estimated or invented.
 
+**Which side a publishable area shows** (`readingFill` in `web_app/src/components/home/readingKey.ts`; the national, state and county maps share it):
+
+| Meetings with a position (for + against + both sides) | Fill |
+|---|---|
+| 0 or 1 | plum: talked about it, no position heard |
+| 2 to 4, **all** on one side | that side, **light** (`readingThin`): "Leans for" / "Leans against" in the key |
+| 2 to 4, any opposition or both sides heard | plum |
+| 5 or more, one side holding more than half | that side, full colour |
+| 5 or more, no side holding more than half | plum |
+
+*Added 2026-12-06 (#2070, owner).* The public takes a side in only 3–7% of the meetings read: guns 125 of 3,982, homelessness 393 of 10,631. So with only the 5-meeting rule most states were plum even where every position heard was on one side. The light tier needs every meeting with a position on the same side, so 2 for and 1 against stays plum. That was the Alabama homelessness case on 2026-12-05.
+
 **Captions read the same counts (#2016).** `GET /api/topics/{topic}/caption-facts` and `/positions` take the same `side` and
 `proposition` and, for a topic with v4 readings, count meetings per stance with the mapping above for that one
 proposition (`reading: "v4"`; the caption fields keep their names: `public_for_meetings`, `public_against_meetings`,
