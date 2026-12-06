@@ -1,0 +1,50 @@
+{
+  "model": "grok",
+  "model_version": "Grok 4.7",
+  "started_at": "2026-12-06T12:52:55-06:00",
+  "finished_at": "2026-12-06T16:55:00-06:00",
+  "minutes": 242,
+  "tokens_or_cost": null,
+  "recommended": "stories",
+  "final": {
+    "search": {"visual": 7, "usability": 6, "trust": 6, "discoverability": 6, "mobile": 5, "engagement": 7},
+    "map": {"visual": 6, "usability": 6, "trust": 6, "discoverability": 6, "mobile": 4, "engagement": 6},
+    "stories": {"visual": 7, "usability": 7, "trust": 6, "discoverability": 6, "mobile": 6, "engagement": 7}
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "reviewer": "independent reviewer (fresh generalPurpose sub-agent, given screenshots only, no author scores or reasoning)",
+      "scores": {
+        "search": {"visual": 7, "usability": 6, "trust": 6, "discoverability": 6, "mobile": 5, "engagement": 7},
+        "map": {"visual": 6, "usability": 6, "trust": 6, "discoverability": 6, "mobile": 4, "engagement": 6},
+        "stories": {"visual": 7, "usability": 7, "trust": 6, "discoverability": 6, "mobile": 6, "engagement": 7}
+      },
+      "top_findings": [
+        "explorer-*-390 screenshots were 528px wide: the page scrolled sideways and the Measure select was cut off",
+        "scope chips in the header stacked and clipped beside the wordmark on phones (search-scoped-390, explorer-state-390)",
+        "Upcoming meetings cards quoted meeting-day speech for meetings not yet held, with no source type shown",
+        "scoped pages (Tuscaloosa) showed a column of out-of-scope upcoming meetings (Mississippi, Arizona, New Jersey) without a clear banner",
+        "the same Pittsburgh meeting appeared under both data centers and Flock cameras",
+        "national tile map: 'Not in the meetings we have recorded' grey was hard to tell from the low end of the ramp; legend text about 9px",
+        "caption 'Red, green, and purple are only for what people said' sat under a map with no stance colours",
+        "county explorer: Year select said 2024 while the scope said 2022; Tuscaloosa fill matched the 'no figure' grey",
+        "Flock quote highlighted 'Safety' for the word 'cameras'; healthcare quote highlighted 'Healthcare' inside an agency name"
+      ],
+      "changes": [
+        "Header wraps and the scope chip goes full width below sm; chips no longer clip",
+        "Topic pills wrap instead of scrolling off the phone edge",
+        "Upcoming meetings: quotes removed from the rail; duplicate meetings dropped by date+title+place; scope label reads 'National' or the state when widened; wider-scope note in an amber box; rail shows 3 items when widened",
+        "Scoped pages with a widened card show one sentence saying some counts are for a wider area",
+        "Quote cleaner keeps only highlights on topic words (data, centers, flock, cameras, plates, property, tax, health), so 'Safety' and agency names are no longer marked",
+        "Stance caption rewritten: grey and darker-means-more first; red, green, purple only when the record has a for-or-against reading",
+        "Explorer Year select now shows the year actually drawn, with a note when a city figure falls back to 2009-2012 or 2022",
+        "'See the numbers' card gained an explicit 'Open the place explorer' link",
+        "Overflow fixed: .lab-grok clips horizontal overflow; scrollWidth at 390px now equals 390"
+      ]
+    }
+  ],
+  "axe": {"violations_desktop": 0, "violations_phone": 0},
+  "checks": {"tsc": "pass", "lint": "pass", "build": "pass"},
+  "ceilings": "Recommended concept (stories) scored 6-7 on the first independent round, so the 9+ bar is not met. A second independent review was not run after the round-1 fixes. The fixes above target round-1 findings, but nothing has been re-scored, so the scores above are round 1 only. Search and map stay below 7 on mobile. The map concept's explorer is a separate view (?view=numbers), and the search and stories concepts link to it rather than embed it. Data-center stance colours are all grey on the national map because the production state-map has no side counts (every by_state row has public_for/against 0), so the map cannot show stance on the national view. Production returns 404 for default-proposition, divergence and recorded-meetings coverage; the concepts render without them. axe ran on the build before the final round of fixes."
+}

@@ -1,0 +1,52 @@
+.lab-grok {
+  background: #fafaf9;
+  color: #1c1917;
+  min-height: 100vh;
+  max-width: 100%;
+  overflow-x: clip;
+  font-family: "Source Sans 3", system-ui, sans-serif;
+}
+
+.lab-grok h1,
+.lab-grok h2,
+.lab-grok h3 {
+  text-wrap: balance;
+}
+
+.lab-grok mark {
+  background: #fde68a;
+  color: #1c1917;
+  border-radius: 2px;
+  padding: 0 0.15em;
+}
+
+.lab-grok :focus-visible {
+  outline: 3px solid #115e59;
+  outline-offset: 2px;
+}
+
+.lab-grok .lab-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.lab-grok .lab-menu[hidden] {
+  display: none;
+}
+
+.lab-grok [id] {
+  scroll-margin-top: 4.5rem;
+}
+
+.lab-grok .lab-quote {
+  font-family: "Playfair Display", Georgia, serif;
+  font-size: 1.35rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 767px) {
+  .lab-grok .lab-map-select {
+    display: block;
+  }
+}
