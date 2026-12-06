@@ -271,6 +271,10 @@ const fmtDate = (d: string | null) => {
   return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
+const NAME_TO_CODE = new Map(TILE_GRID.map(([code]) => [stateName(code) ?? code, code]))
+/** "Brewton, Alabama" → "Brewton, AL", so every source line names places the same way. */
+const shortState = (place: string) => place.replace(/,\s*([A-Z][A-Za-z .]+)$/, (m, name: string) => (NAME_TO_CODE.has(name.trim()) ? `, ${NAME_TO_CODE.get(name.trim())}` : m))
+
 export function Citation({ quote }: { quote: PreviewQuote }) {
   const Icon = quote.source.startsWith('Meeting') ? Video : FileText
   const inner = (
@@ -297,7 +301,7 @@ export function Citation({ quote }: { quote: PreviewQuote }) {
       )}
       {(quote.place || quote.date) && (
         <span className="c1-cite-meta">
-          {quote.place && <span>{quote.place}</span>}
+          {quote.place && <span>{shortState(quote.place)}</span>}
           {quote.date && <span className="c1-nowrap">{fmtDate(quote.date)}</span>}
         </span>
       )}
@@ -561,7 +565,7 @@ export function StateTileMap({
             >
               {/* The accessible name starts with the visible text (WCAG 2.5.3), then spells it out. */}
               {code}
-              {v > 0 && <small>{v.toLocaleString('en-US')}</small>}
+              <small>{v.toLocaleString('en-US')}</small>
               <span className="c1-sr">
                 {`, ${row?.state ?? stateName(code) ?? code}, ${v.toLocaleString('en-US')} meeting${v === 1 ? '' : 's'}${sample ? ', sample' : ''}`}
               </span>

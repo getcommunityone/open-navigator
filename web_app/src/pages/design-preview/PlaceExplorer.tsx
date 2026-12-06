@@ -262,7 +262,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       const ids = new Set(placeAreas.map((p) => p.id))
       const shapes = (placeGeo.data?.features ?? []).filter((f) => ids.has(f.properties.GEOID)).map((f) => ({ id: f.properties.GEOID, f }))
       // Zoom to the towns rather than the whole county, so small places stay big enough to tap.
-      const target = shapes.length ? { type: 'FeatureCollection', features: shapes.map((x) => x.f) } : countyFeature
+      const target = countyFeature
       const proj = geoAlbersUsa().fitExtent([[24, 24], [W - 24, H - 24]], target)
       const path = geoPath(proj)
       return { path, shapes, outline: countyFeature, box: boxOf(path.bounds(target)) }
@@ -348,7 +348,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       </nav>
 
       <div className="c1-px-grid">
-        <figure className="c1-px-stage">
+        <figure className="c1-px-stage" hidden={level === 'county' && phone}>
           <figcaption className="c1-px-stage-title">
             <strong>
               {label}, {level === 'nation' ? 'by state' : level === 'state' ? `by county in ${scope.stateLabel}` : `by city in ${countyRow?.NAME.replace(/,.*$/, '')}`}
@@ -404,8 +404,6 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                 )
               })}
             </div>
-          ) : level === 'county' && phone ? (
-            <p className="c1-caption" style={{ margin: 0 }}>Town shapes are too small to tap on a phone. Use the ranked list below.</p>
           ) : loadingMap ? (
             <div className="c1-skel" style={{ aspectRatio: `${W} / ${H}` }} />
           ) : geo ? (
@@ -419,8 +417,9 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                     key={id}
                     d={geo.path(f) ?? ''}
                     fill={scale.fill(a?.value ?? null)}
-                    stroke={on ? 'var(--c1-ink)' : '#ffffff'}
-                    strokeWidth={on ? (level === 'county' ? 1.4 : 2) : level === 'county' ? 0.3 : 0.6}
+                    stroke={on ? 'var(--c1-civic)' : '#ffffff'}
+                    strokeWidth={on ? 2.5 : level === 'county' ? 0.3 : 0.6}
+                    strokeLinejoin="round"
                     style={{ cursor: a ? 'pointer' : 'default' }}
                     onMouseEnter={() => setHover(id)}
                     onMouseLeave={() => setHover(null)}

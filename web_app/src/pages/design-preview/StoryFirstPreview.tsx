@@ -45,7 +45,7 @@ export default function StoryFirstPreview() {
             <h1 id="c-title" className="c1-c-title">
               What's being decided near you?
             </h1>
-            <p className="c1-lead c1-c-sub">Enter your address to see what your council, county and school board are discussing, with links to the meeting record.</p>
+            <p className="c1-lead c1-c-sub">Enter your address to see what your local council and county are discussing, with links to the meeting record.</p>
             <div className="c1-c-search">
               <AddressSearch scope={scope} hero label="Your address, city or ZIP code" placeholder="Address, city or ZIP code" cta="Show my area" />
               <p className="c1-search-note">We use your address once to find your city and state. We don't store it.</p>
@@ -74,7 +74,7 @@ export default function StoryFirstPreview() {
                 </div>
                 <h2 id="c-lead" className="c1-c-lead-title">
                   <Link to={lead.href} style={{ textDecoration: 'none' }}>
-                    {scope.stateLabel ? `Data centers are on the agenda across ${scope.stateLabel}.` : 'Data centers are on local agendas across the country.'}
+                    {scope.city ? `Near ${scope.city}: data centers are on the agenda across ${scope.stateLabel}.` : scope.stateLabel ? `Data centers are on the agenda across ${scope.stateLabel}.` : 'Data centers are on local agendas across the country.'}
                   </Link>
                 </h2>
                 <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, color: "var(--c1-body)" }}>
@@ -108,6 +108,9 @@ export default function StoryFirstPreview() {
           <div className="c1-c-three">
             {loading ? [0, 1, 2].map((i) => <StoryCardSkeleton key={i} />) : rest.map((s) => <StoryCard key={s.key} story={s} />)}
           </div>
+          <Link to={`/stories${scope.query()}`} className="c1-btn c1-btn-secondary c1-c-more">
+            More stories <ArrowRight size={16} aria-hidden="true" />
+          </Link>
         </section>
 
         <section className="c1-c-band" aria-labelledby="c-numbers">
@@ -173,6 +176,11 @@ const CSS = `
 .c1-c .c1-c-lead { padding-top: 32px; padding-bottom: 24px; }
 .c1-c .c1-c-lead-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
 .c1-c .c1-c-place { white-space: nowrap; }
+.c1-c .c1-c-more { display: none; margin-top: 16px; }
+.c1-c .c1-card .c1-cite-meta { flex-basis: 100%; }
+.c1-c .c1-c-lead-grid { align-items: stretch; }
+.c1-c .c1-c-lead-media { display: flex; }
+.c1-c .c1-c-lead-media .c1-card-media { aspect-ratio: auto; min-height: 320px; width: 100%; height: 100%; }
 .c1-c .c1-c-lead-media .c1-card-media { border-radius: var(--c1-r-lg); aspect-ratio: 16 / 10; }
 .c1-c .c1-c-lead-media .c1-card-media .c1-media-icon svg { width: 96px; height: 96px; }
 .c1-c .c1-c-lead-text { display: flex; flex-direction: column; gap: 16px; }
@@ -185,6 +193,9 @@ const CSS = `
 @media (max-width: 640px) {
   .c1-c .c1-c-three { grid-template-columns: minmax(0, 1fr); }
   .c1-c .c1-c-sep { display: none; }
+  .c1-c .c1-c-three > :nth-child(n+3) { display: none; }
+  .c1-c .c1-c-more { display: inline-flex; }
+  .c1-c .c1-c-lead-media .c1-card-media { min-height: 0; aspect-ratio: 16 / 9; height: auto; }
   .c1-c .c1-c-place { display: block; font-size: .8em; color: var(--c1-body); }
   .c1-c .c1-c-meetings .c1-meeting:nth-child(n+4) { display: none; }
   .c1-c .c1-c-masthead-inner { text-align: left; align-items: stretch; }

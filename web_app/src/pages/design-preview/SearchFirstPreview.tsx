@@ -114,7 +114,7 @@ export default function SearchFirstPreview() {
                 Upcoming meetings · {scope.label}
               </h2>
               <p className="c1-caption" style={{ margin: '4px 0 12px' }}>
-                Meetings with data centers or license plate cameras on the agenda.
+                Soonest first: meetings with data centers or license plate cameras on the agenda.
               </p>
               <MeetingList
                 meetings={upcoming.meetings}
@@ -127,7 +127,7 @@ export default function SearchFirstPreview() {
               </Link>
             </section>
 
-            <section className="c1-panel" aria-labelledby="a-act">
+            <section className="c1-panel" aria-labelledby="a-act" style={{ order: upcoming.sample ? -1 : 0 }}>
               <h2 id="a-act" className="c1-h3">
                 Take part
               </h2>

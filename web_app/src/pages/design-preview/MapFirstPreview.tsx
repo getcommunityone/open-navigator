@@ -117,9 +117,7 @@ export default function MapFirstPreview() {
             )}
             {map.available && !map.loading && (
               <p className="c1-caption" style={{ margin: '10px 0 0' }}>
-                {selectedRow
-                  ? `${selectedRow.state ?? selectedRow.state_code}: ${selectedRow.meetings.toLocaleString('en-US')} meetings discussed ${def.pill.toLowerCase()}.`
-                  : 'Counts are meetings whose record mentions the topic.'}
+                Counts are meetings whose record mentions the topic.
               </p>
             )}
           </div>

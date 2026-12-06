@@ -300,6 +300,6 @@
 .c1 .c1-px-detail .c1-stat-label { max-width: none; }
 @media (max-width: 640px) {
   .c1 .c1-scope button { min-height: 44px; padding: 8px 14px; }
-  .c1 .c1-px-crumbs { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
-  .c1 .c1-px-crumbs::-webkit-scrollbar { display: none; }
+  .c1 .c1-px-detail .c1-caption[aria-hidden='true'] { flex-direction: column; gap: 4px !important; }
 }
+@media (min-width: 1001px) { .c1 .c1-px-detail { position: sticky; top: 16px; } }
