@@ -57,8 +57,9 @@ export const rhetoricGapData = {
 
 ```
 web_app/policy-dashboards/
-├── public/
-│   └── index.html
+├── public/             # Static files served at / (logo)
+├── index.html          # Vite entry page
+├── vite.config.js
 ├── src/
 │   ├── components/
 │   │   ├── shared/           # Reusable components
@@ -74,7 +75,7 @@ web_app/policy-dashboards/
 │   ├── data/
 │   │   └── dashboardData.js  # All dashboard data (UPDATE THIS)
 │   ├── App.jsx
-│   └── index.js
+│   └── index.jsx
 ├── package.json
 └── README.md
 ```
@@ -222,10 +223,10 @@ Show all four to demonstrate:
 
 ### Available Scripts
 
-- `npm start` - Development server
-- `npm run build` - Production build
-- `npm test` - Run tests
-- `npm run eject` - Eject from Create React App
+- `npm start` (or `npm run dev`) - Vite development server on port 3000
+- `npm run build` - Production build into `build/`
+- `npm run preview` - Serve the production build locally
+- `npm test` - Run tests (Vitest; name test files `*.smoke.jsx`, since `web_app/` Vitest would also collect `*.test.*` files here)
 
 ### Adding New Dashboards
 
