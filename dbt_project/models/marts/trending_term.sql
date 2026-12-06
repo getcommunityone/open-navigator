@@ -47,6 +47,18 @@ with jy as (
     select j.*
     from {{ ref('int_trending_term__jurisdiction_year') }} as j
     inner join {{ ref('int_trending_term__candidate') }} as c on c.term_key = j.term_key and c.drop_reason is null
+    where c.name_allowed_as is distinct from 'public_official'
+       or exists (
+           select 1
+           from {{ ref('int_trending_term__official_name') }} as o
+           where (o.name_key = c.term
+                  or (c.n_words = 3
+                      and o.name_key in (
+                          (string_to_array(c.term, ' '))[1] || ' ' || (string_to_array(c.term, ' '))[2],
+                          (string_to_array(c.term, ' '))[2] || ' ' || (string_to_array(c.term, ' '))[3]
+                      )))
+             and o.state_code = upper(btrim(j.state_code))
+       )
 ),
 
 scoped as (

@@ -14,12 +14,18 @@ models:
       - name: word
         data_tests: [unique, not_null]
   - name: int_trending_term__official_name
-    description: "One row per public official's first+last name (person_government, legislator)."
+    description: "One row per (first+last name, state_code) of a public official (person_government, legislator) (#1469)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [name_key, state_code]
     columns:
       - name: name_key
-        data_tests: [unique, not_null]
+        data_tests: [not_null]
+      - name: state_code
+        data_tests: [not_null]
   - name: int_trending_term__sample_term
-    description: "One row per (surface term, n_words) said in public-comment turns of the fixed meeting sample, with sampled meetings and governments."
+    description: "One row per (surface term, n_words) said in public-comment turns of the fixed meeting sample, with sampled meetings, governments, and states (sample_states)."
   - name: int_trending_term__candidate
     description: "One row per candidate term key from sampled public-comment turns, with drop_reason (null = kept) and the sensitive flag."
     columns:

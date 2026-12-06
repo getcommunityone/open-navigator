@@ -25,10 +25,10 @@
       person_name       shaped like a person's name (privacy, blocking): a single name word (see name_word below:
                         name data int_trending_term__name_lexicon, weighed against how often the word is said), or a
                         phrase with a given-name word followed by a surname word. Kept only when it is a reviewed public figure
-                        (trending_term_public_figure) or, for a first+last name, a public official's name
-                        (int_trending_term__official_name); a word on trending_term_common_word ("bill", "park") is
-                        not treated as a name. Counted after the other filters, so the number dropped for privacy
-                        is the number of otherwise-eligible candidates.
+                        (trending_term_public_figure) or, for a first+last name, a public official's name in a state
+                        where the term is said (int_trending_term__official_name, #1469); a word on
+                        trending_term_common_word ("bill", "park") is not treated as a name. Counted after the other
+                        filters, so the number dropped for privacy is the number of otherwise-eligible candidates.
       place_name        the name of a place with var trending_place_min_population (20,000) people or more (a city, or
                         a county without "County"): it rises when we start recording that place, not with talk.
     is_sensitive marks terms naming a health condition, religion, immigration status, sexual orientation, disability,
@@ -42,7 +42,8 @@
 {%- set name_ratio = var('trending_name_ratio', 0.25) %}
 
 with surface as (
-    select term, n_words, sample_meetings, sample_jurisdictions from {{ ref('int_trending_term__sample_term') }}
+    select term, n_words, sample_meetings, sample_jurisdictions, sample_states
+    from {{ ref('int_trending_term__sample_term') }}
 ),
 
 sample_size as (
@@ -56,17 +57,29 @@ keyed as (
     from surface as s
 ),
 
+term_states as (
+    select
+        k.tsq,
+        array_agg(distinct st order by st) as sample_states
+    from keyed as k
+    cross join lateral unnest(coalesce(k.sample_states, array[]::text[])) as st
+    where k.tsq is not null
+    group by k.tsq
+),
+
 -- One row per stemmed key; the display form is its most-said surface form.
 term as (
     select
-        tsq,
-        (array_agg(term order by sample_meetings desc, length(term), term))[1]      as term,
-        max(n_words)                                                                 as n_words,
-        max(sample_meetings)                                                         as sample_meetings,
-        max(sample_jurisdictions)                                                    as sample_jurisdictions
-    from keyed
-    where tsq is not null
-    group by tsq
+        k.tsq,
+        (array_agg(k.term order by k.sample_meetings desc, length(k.term), k.term))[1] as term,
+        max(k.n_words)                                                                  as n_words,
+        max(k.sample_meetings)                                                          as sample_meetings,
+        max(k.sample_jurisdictions)                                                     as sample_jurisdictions,
+        coalesce(ts.sample_states, array[]::text[])                                     as sample_states
+    from keyed as k
+    left join term_states as ts on ts.tsq = k.tsq
+    where k.tsq is not null
+    group by k.tsq, ts.sample_states
 ),
 
 words as (
@@ -123,9 +136,10 @@ flags as (
             as excluded_phrase,
         exists (select 1 from {{ ref('trending_term_public_figure') }} p where p.term = t.term) as public_figure,
         exists (select 1 from {{ ref('int_trending_term__official_name') }} o
-                where o.name_key = t.term
-                   or (array_length(wd.w, 1) = 3
-                       and o.name_key in (wd.w[1] || ' ' || wd.w[2], wd.w[2] || ' ' || wd.w[3]))) as official_name,
+                where (o.name_key = t.term
+                       or (array_length(wd.w, 1) = 3
+                           and o.name_key in (wd.w[1] || ' ' || wd.w[2], wd.w[2] || ' ' || wd.w[3])))
+                  and o.state_code = any(t.sample_states)) as official_name,
         (sn1.word is not null)                                                          as single_name,
         exists (select 1 from place_name pl where pl.term = t.term)                     as place_name,
         (np.tsq is not null)                                                            as name_pair,
