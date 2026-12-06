@@ -3,9 +3,9 @@ pr: 1972
 branch: fix/1971-place-map-error-state
 title: "fix(stories): a failed place request shows an error with retry, not 'not mapped yet'"
 author: jcbowyer
-reviewed_at: 2026-12-05
+reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 751c5813cfee79f02b95e575c432bd38b66c068e
+head_sha: 481cc908cd16ba67bd46ff667f3190f3884c3595
 verdict: approve
 ---
 
@@ -18,11 +18,13 @@ Automated review (#648) for PR #1972 on `fix/1971-place-map-error-state`. Heuris
 
 ## Scope of Change
 
-- `web_app/src/components/home/HomeDataStories.tsx`
+- `pull_requests/pr-1972-review.md`
+- `web_app/src/components/stance/TopicCountyMap.test.tsx`
+- `web_app/src/components/stance/TopicCountyMap.tsx`
 
 ## CI Status
 
-See the PR checks on `751c5813cfee`.
+See the PR checks on `481cc908cd16`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
