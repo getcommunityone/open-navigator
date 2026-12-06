@@ -2,9 +2,9 @@
 // shape the box map splits by. The counts are meetings, not speakers: the public mostly opposed, mostly supported, or split. Meetings
 // the AI didn't read stay grey. Pure, so the rule is tested without rendering.
 
-import type { TopicSide, TopicStanceMap } from '../api/topics'
+import type { TopicCompare, TopicDivergence, TopicSide, TopicStanceMap } from '../api/topics'
 import type { StateStance } from '../components/home/StoryStatesMap'
-import { readingFill, readingLine, stateReading } from '../components/home/readingKey'
+import { compareReading, divergenceNote, divergentAreas, readingFill, readingLine, stateReading } from '../components/home/readingKey'
 
 /**
  * The map's `stance` prop for a topic story.
@@ -12,10 +12,14 @@ import { readingFill, readingLine, stateReading } from '../components/home/readi
  * - Loaded, but the topic has no AI reading yet: [] (grey meetings, with the "no AI reading yet" note).
  * - Loaded with a reading: one entry per state that has one; its boxes split against / for / mixed by meeting counts.
  */
-export function topicStanceForMap(map: TopicStanceMap | null | undefined, side: TopicSide = 'public'): StateStance[] | undefined {
+export function topicStanceForMap(
+  map: TopicStanceMap | null | undefined,
+  side: TopicSide = 'public',
+  compare?: { compare: TopicCompare; divergence?: TopicDivergence | null },
+): StateStance[] | undefined {
   if (!map) return undefined
   if (!map.available) return []
-  if (map.reading === 'v4') return v4StanceForMap(map, side)
+  if (map.reading === 'v4') return v4StanceForMap(map, side, compare)
   return map.by_state
     .filter((s) => s.lean_meetings > 0)
     .map((s) => ({
@@ -38,10 +42,18 @@ export function topicStanceForMap(map: TopicStanceMap | null | undefined, side: 
  * otherwise). The for / against / split counts are carried only where publishable, so nothing below the floor reaches a
  * band, a headline or a count; the hover line (`readingNote`) states the real counts either way.
  */
-function v4StanceForMap(map: TopicStanceMap, side: TopicSide): StateStance[] {
+function v4StanceForMap(
+  map: TopicStanceMap,
+  side: TopicSide,
+  compare?: { compare: TopicCompare; divergence?: TopicDivergence | null },
+): StateStance[] {
   const out: StateStance[] = []
+  const mode = compare?.compare ?? 'all'
+  // Divergence (#2038): colours are the public's reading, and are "not checked yet" until the officials axis is validated.
+  const validated = compare?.divergence?.officials_validated === true
+  const divergent = mode === 'divergence' ? divergentAreas(compare?.divergence, 'state') : new Map()
   for (const s of map.by_state) {
-    const r = stateReading(s)
+    const r = compareReading(stateReading(s), mode, validated)
     const fill = readingFill(r)
     if (!fill) continue
     out.push({
@@ -54,7 +66,8 @@ function v4StanceForMap(map: TopicStanceMap, side: TopicSide): StateStance[] {
       silent_meetings: r.silent,
       disagreement_meetings: 0,
       readingFill: fill,
-      readingNote: readingLine(r, side),
+      readingNote: [readingLine(r, side), divergenceNote(divergent.get(s.state_code))].filter(Boolean).join(' '),
+      readingDivergent: divergent.has(s.state_code),
       readingNotChecked: r.publishReason === 'not_validated',
     })
   }

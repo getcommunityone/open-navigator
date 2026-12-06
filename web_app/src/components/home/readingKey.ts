@@ -3,7 +3,19 @@
 // imports), so the rule and the key are tested without rendering a map.
 
 import type { LegendItem } from '../chart/ChartFrame'
-import { TOPIC_SIDES, type PublishReason, TopicAreaReading, TopicPlaceCount, TopicSide, TopicStanceStateCount } from '../../api/topics'
+import {
+  TOPIC_COMPARES,
+  TOPIC_SIDES,
+  type DivergenceArea,
+  type PublishReason,
+  type TopicAreaReading,
+  type TopicCompare,
+  type TopicDivergence,
+  type TopicNeutral,
+  type TopicPlaceCount,
+  type TopicSide,
+  type TopicStanceStateCount,
+} from '../../api/topics'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
 
@@ -99,13 +111,22 @@ export const readingColor = (f: ReadingFill): string => BOX_COLORS[f]
 
 /** The one set of words every map's key uses (owner, #2016). */
 export const READING_WORDS = {
-  against: 'The public was mostly against',
-  for: 'The public was mostly for',
-  neutral: 'Talked about it, no clear public position',
+  against: 'Spoke against',
+  for: 'Spoke for',
+  neutral: 'Spoke, no side',
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
-  empty: 'Didn’t come up',
+  empty: 'We record meetings here; this didn’t come up',
+  divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
+  divergenceIncl: 'Highlighted: Significant divergence (Public vs. Officials, neutral counted)',
 } as const
+
+/** The divergence highlight (#2038): an orange outline over a soft orange tint. The outline is drawn on a white halo, so it
+ *  reads on teal, red, plum and grey alike; #c2410c is 5.2:1 on white. */
+/** "Not checked yet" (#2038): a light neutral with a diagonal hatch, on every map and in the key; never plum. */
+export const NOT_CHECKED = { id: 'not-checked-hatch', fill: 'url(#not-checked-hatch)', base: '#f5f5f4', stripe: '#78716c' } as const
+
+export const DIVERGENCE_COLORS = { stroke: '#c2410c', tint: '#f97316', tintOpacity: 0.22 } as const
 
 /** Where a side's readings are not validated yet: its areas carry `not_validated`. */
 export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason | null }>): boolean => rs.some((r) => r.publishReason === 'not_validated')
@@ -114,30 +135,135 @@ export const anyNotChecked = (rs: ReadonlyArray<{ publishReason?: PublishReason 
  * The key of a v4 topic map: the same entries, words and order on the national, state and county maps. Each map adds only
  * what is its own geometry (a ring for a town, a focus county) after these. `notChecked` adds the "not checked yet" entry.
  */
-export function topicReadingKey(opts: { notChecked?: boolean } = {}): LegendItem[] {
+export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null } = {}): LegendItem[] {
   return [
     { key: 'against', label: READING_WORDS.against, color: BOX_COLORS.against },
     { key: 'for', label: READING_WORDS.for, color: BOX_COLORS.for },
     { key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral },
-    ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: BOX_COLORS.neutral }] : []),
+    ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
     { key: 'meetings', label: READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
+    ...(opts.divergence
+      ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
+      : []),
   ]
 }
 
 export const DEFAULT_SIDE: TopicSide = 'public'
+
+// --- The Compare menu (#2038) -----------------------------------------------------------------------------------------
+
+/** What the map shows when the URL names nothing: all comments, as before the menu (the old default was the public's). */
+export const DEFAULT_COMPARE: TopicCompare = 'all'
+
+export interface CompareChoice {
+  compare: TopicCompare
+  /** Meetings with no side taken left out of a side's base (the checkbox). Only read in divergence. */
+  neutral: TopicNeutral
+}
+
+/**
+ * The compare choice from the URL: `?compare=all|public|officials|divergence` and `&neutral=exclude|include`. Old links with
+ * `?side=public|council|officials|all` still work (public -> public, council or officials -> officials, all -> all); an
+ * explicit `compare` wins. Neutral is excluded by default; it only means anything in divergence.
+ */
+export function parseCompare(sp: Pick<URLSearchParams, 'get'>): CompareChoice {
+  const raw = sp.get('compare')
+  const side = sp.get('side')
+  let compare: TopicCompare = DEFAULT_COMPARE
+  if ((TOPIC_COMPARES as readonly string[]).includes(raw ?? '')) compare = raw as TopicCompare
+  else if (side === 'public') compare = 'public'
+  else if (side === 'council' || side === 'officials') compare = 'officials'
+  else if (side === 'all') compare = 'all'
+  return { compare, neutral: sp.get('neutral') === 'include' ? 'include' : 'exclude' }
+}
+
+/** Writes the choice into URL params (default values are left out) and drops the old `side`. */
+export function writeCompare(params: URLSearchParams, choice: CompareChoice): URLSearchParams {
+  params.delete('side')
+  if (choice.compare === DEFAULT_COMPARE) params.delete('compare')
+  else params.set('compare', choice.compare)
+  if (choice.compare === 'divergence' && choice.neutral === 'include') params.set('neutral', 'include')
+  else params.delete('neutral')
+  return params
+}
+
+/** The `side` the page's data (state map, county map, meetings, positions, caption facts) is read for, so the label and the
+ *  data move together: all -> all, public -> public, officials -> council. Divergence colours by the public's reading
+ *  (the officials' position is what the highlight compares it with). */
+export const compareSide = (c: TopicCompare): TopicSide => (c === 'all' ? 'all' : c === 'officials' ? 'council' : 'public')
+
+/**
+ * The side the page reads (#2038, owner): "All comments" folds in the officials only once their readings are validated;
+ * until then it is the public's alone, and the page says so. It switches back to `all` by itself when they validate.
+ */
+export const effectiveSide = (c: TopicCompare, officialsValidated: boolean): TopicSide =>
+  c === 'all' && !officialsValidated ? 'public' : compareSide(c)
+
+export const COMPARE_WORDS: Record<TopicCompare, string> = {
+  all: 'All comments',
+  public: 'Public comments',
+  officials: 'Voting officials',
+  divergence: 'Public vs. Voting Officials (Divergence)',
+}
+
+/** The label next to the map's title: what the map is filtered to (CLAUDE.md, scope label rule). */
+export function compareScopeLabel(c: CompareChoice): string {
+  switch (c.compare) {
+    case 'all':
+      return 'All comments: the public’s or the voting officials’ position'
+    case 'public':
+      return 'Public comments: the public’s position'
+    case 'officials':
+      return 'Voting officials: the voting officials’ position'
+    default:
+      return `Public vs. Voting Officials: where they took opposite sides (${c.neutral === 'exclude' ? 'neutral excluded' : 'neutral counted'})`
+  }
+}
+
+/**
+ * In divergence the officials' readings decide what can be said. Until that axis is validated, a read area is "not checked
+ * yet" (no side, no highlight) rather than coloured as fact; once it is, the reading stands unchanged.
+ */
+export function compareReading(r: AreaReading, compare: TopicCompare, officialsValidated: boolean): AreaReading {
+  if (compare !== 'divergence' || officialsValidated || r.read <= 0) return r
+  return { ...r, publishable: false, publishReason: 'not_validated' }
+}
+
+const pctSide = (side: 'for' | 'against' | null, pct: number | null) =>
+  side && pct != null ? `${pct}% ${side === 'for' ? 'For' : 'Against'}` : null
+
+/**
+ * The hover / tap note of a highlighted area, from its real counts: "Public: 82% Against · Officials: 71% For (DIVERGENCE) ·
+ * 38 meetings". Null where the area is not divergent: no note is made up for the others.
+ */
+export function divergenceNote(a: DivergenceArea | null | undefined): string | null {
+  if (!a || !a.divergence) return null
+  const pub = pctSide(a.public.majority, a.public.majority_pct)
+  const off = pctSide(a.officials.majority, a.officials.majority_pct)
+  if (!pub || !off) return null
+  return `Public: ${pub} · Officials: ${off} (DIVERGENCE) · ${meetingsOf(a.meetings)}`
+}
+
+/** The divergent areas of one level, by area id; empty unless the officials axis is validated. */
+export function divergentAreas(d: TopicDivergence | null | undefined, level: 'state' | 'county'): Map<string, DivergenceArea> {
+  const out = new Map<string, DivergenceArea>()
+  if (!d || !d.available) return out
+  for (const a of d.areas) if (a.divergence && a.area_level === level) out.set(a.area_id, a)
+  return out
+}
 
 /** The side in the URL (?side=), the public's when absent or not one of the three. */
 export function parseSide(raw: string | null | undefined): TopicSide {
   return (TOPIC_SIDES as readonly string[]).includes(raw ?? '') ? (raw as TopicSide) : DEFAULT_SIDE
 }
 
-const SIDE_NOUN: Record<TopicSide, string> = { public: 'public', council: 'council', all: 'public and council' }
+const SIDE_NOUN: Record<TopicSide, string> = { public: 'public', council: 'voting officials', all: 'public and voting officials' }
 /** "public", "council" or "public and council": the side a reading is of, in a sentence. */
 export const sideNoun = (s: TopicSide): string => SIDE_NOUN[s]
 /** The label next to the title: which side the map shows. */
 export const sideScopeLabel = (s: TopicSide): string =>
-  s === 'public' ? 'The public’s position' : s === 'council' ? 'The council’s position' : 'The public’s or the council’s position'
+  s === 'public' ? 'The public’s position' : s === 'council' ? 'The voting officials’ position' : 'The public’s or the voting officials’ position'
 
 const fmt = (n: number) => n.toLocaleString('en-US')
 const meetingsOf = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`

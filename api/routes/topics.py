@@ -42,7 +42,7 @@ from api.privacy_redaction import (
 from api.routes.decision_people import DecisionPeople
 from api.routes.search_postgres import get_db_pool
 from api.student_events import not_student_event
-from api.topic_readings import TopicSide
+from api.topic_readings import NeutralMode, TopicSide
 from api.topic_registry import resolve_slug, topic_status
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
@@ -1671,6 +1671,113 @@ async def topic_places(
         span.set_attribute("topics.places", len(out.by_place))
         span.set_attribute("topics.unplaced", out.unplaced_meetings)
         return out
+
+
+class DivergenceSide(BaseModel):
+    """One axis (the public, or the voting officials) in one area for the divergence view (#2038). All counts are meetings."""
+
+    positioned_meetings: int = 0  # meetings with a position (for + against, plus no-side ones when neutral=include)
+    for_meetings: int = 0
+    against_meetings: int = 0
+    neutral_meetings: int = 0  # heard, but no side taken
+    majority: Optional[Literal["for", "against"]] = None  # the side holding more than half of positioned_meetings
+    majority_pct: Optional[int] = None  # that side's share of positioned_meetings, whole percent
+    publishable: bool = False
+
+
+class DivergenceArea(BaseModel):
+    area_level: Literal["county", "state"]
+    area_id: str  # 5-digit county geoid, or the 2-letter state code
+    area_name: Optional[str] = None
+    public: DivergenceSide
+    officials: DivergenceSide
+    officials_validated: bool = False
+    # Meetings read in the area: the larger of the two axes' meetings with enough evidence (the same meeting is read on both).
+    meetings: int = 0
+    # True only when both axes are publishable, each has >= position_floor meetings with a position and a majority side, and
+    # the two majorities are opposite. ``divergence_reason`` is "divergent", or why not.
+    divergence: bool = False
+    divergence_reason: str
+
+
+class TopicDivergence(BaseModel):
+    topic_id: int
+    proposition: Optional[str] = None
+    neutral: NeutralMode = NeutralMode.exclude
+    position_floor: int = readings.DIVERGENCE_FLOOR
+    # False until the officials axis passes its known-answer validation: nothing is then highlighted (areas say "not checked yet").
+    officials_validated: bool = False
+    available: bool = False
+    areas: List[DivergenceArea] = []
+
+
+def _divergence_side(r: Any, p: str) -> DivergenceSide:
+    return DivergenceSide(
+        positioned_meetings=int(r[f"{p}_positioned"] or 0),
+        for_meetings=int(r[f"{p}_for"] or 0),
+        against_meetings=int(r[f"{p}_against"] or 0),
+        neutral_meetings=int(r[f"{p}_neutral"] or 0),
+        majority=r[f"{p}_majority"],
+        majority_pct=int(r[f"{p}_pct"]) if r[f"{p}_pct"] is not None else None,
+        publishable=bool(r[f"{p}_publishable"]),
+    )
+
+
+def shape_divergence(
+    topic_id: int, choice: Optional[readings.PropositionChoice], neutral: NeutralMode, rows: Optional[List[Any]]
+) -> TopicDivergence:
+    """Assemble the divergence rows (``readings.divergence_sql``, where the rule is computed). ``rows`` None = summary not served."""
+    if rows is None or choice is None:
+        return TopicDivergence(topic_id=topic_id, neutral=neutral, proposition=choice.slug if choice else None)
+    areas = [
+        DivergenceArea(
+            area_level=r["area_level"], area_id=str(r["area_id"]), area_name=r["area_name"],
+            public=_divergence_side(r, "pub"), officials=_divergence_side(r, "off"),
+            officials_validated=bool(r["off_validated"]), meetings=int(r["meetings"] or 0),
+            divergence=bool(r["divergence"]), divergence_reason=r["divergence_reason"],
+        )
+        for r in rows
+    ]
+    return TopicDivergence(
+        topic_id=topic_id, proposition=choice.slug, neutral=neutral, available=True, areas=areas,
+        officials_validated=any(a.officials_validated for a in areas),
+    )
+
+
+@router.get("/{topic_id}/divergence", response_model=TopicDivergence)
+async def topic_divergence(
+    topic_id: int = Path(..., description="Topic id."),
+    state: Optional[str] = Query(None, description="2-letter state: its counties and the state. Absent: every state."),
+    neutral: NeutralMode = Query(
+        NeutralMode.exclude,
+        description="'exclude' (default): a side's base is meetings that took a side; 'include': meetings heard with no side "
+        "taken count in the base too (#2038).",
+    ),
+    proposition: Optional[str] = Query(None, description="The one proposition to compare on (full slug). Default: the topic's p1."),
+) -> TopicDivergence:
+    """Public vs. voting officials on ONE proposition per area (#2038): each side's meetings with a position and majority,
+    and ``divergence`` where both have a majority of opposite sides (rule in ``readings.divergence_sql``)."""
+    with tracer.start_as_current_span("topic-divergence") as span:
+        state_code = state.strip().upper() if state and state.strip() else None
+        span.set_attribute("topics.topic_id", topic_id)
+        span.set_attribute("topics.neutral", neutral.value)
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                rows = None
+                if choice:
+                    levels = ["county", "state"] if state_code else ["state"]
+                    rows = await readings.fetch_gate(
+                        conn, readings.divergence_sql(), topic_id, state_code, levels, choice.slug, neutral is NeutralMode.include
+                    )
+        except HTTPException:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            logger.exception("topic divergence failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="The divergence view is unavailable right now.") from exc
+        return shape_divergence(topic_id, choice, neutral, rows)
 
 
 @router.get("/{topic_id}/states", response_model=TopicStates)

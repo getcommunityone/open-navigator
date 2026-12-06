@@ -249,6 +249,57 @@ export async function fetchTopicStates(
 export type TopicSide = 'public' | 'council' | 'all'
 export const TOPIC_SIDES: readonly TopicSide[] = ['public', 'council', 'all']
 
+/** What the Compare menu shows (#2038): all comments, the public's, the voting officials', or where the two took opposite sides. */
+export type TopicCompare = 'all' | 'public' | 'officials' | 'divergence'
+export const TOPIC_COMPARES: readonly TopicCompare[] = ['all', 'public', 'officials', 'divergence']
+/** Whether meetings where a side was heard but took no position count in a side's base (divergence only). */
+export type TopicNeutral = 'exclude' | 'include'
+
+/** One axis in one area of the divergence view (#2038): all counts are meetings. */
+export interface DivergenceSide {
+  positioned_meetings: number
+  for_meetings: number
+  against_meetings: number
+  neutral_meetings: number
+  majority: 'for' | 'against' | null
+  /** The majority side's share of `positioned_meetings`, whole percent. */
+  majority_pct: number | null
+  publishable: boolean
+}
+
+export interface DivergenceArea {
+  area_level: 'county' | 'state'
+  /** 5-digit county geoid, or the 2-letter state code. */
+  area_id: string
+  area_name?: string | null
+  public: DivergenceSide
+  officials: DivergenceSide
+  officials_validated: boolean
+  /** Meetings read in the area (the larger of the two axes'). */
+  meetings: number
+  divergence: boolean
+  divergence_reason: string
+}
+
+export interface TopicDivergence {
+  topic_id: number
+  proposition?: string | null
+  neutral: TopicNeutral
+  position_floor: number
+  officials_validated: boolean
+  available: boolean
+  areas: DivergenceArea[]
+}
+
+/** `GET /api/topics/{id}/divergence` (#2038): public vs. voting officials per state (or per county of `state`). */
+export async function fetchTopicDivergence(
+  topicId: number,
+  params: { state?: string; neutral?: TopicNeutral; proposition?: string } = {},
+): Promise<TopicDivergence> {
+  const res = await api.get<TopicDivergence>(`/topics/${topicId}/divergence`, { params })
+  return res.data
+}
+
 /** One of a topic's v4 propositions (#2016): its full slug and the label shown under the map title. */
 export interface TopicProposition {
   slug: string

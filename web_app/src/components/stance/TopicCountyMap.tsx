@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTopicPlaces, type TopicSide } from '../../api/topics'
+import type { ReactNode } from 'react'
+import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
 import StoryCountyMap from './StoryCountyMap'
 import MapSkeleton, { useStateAspect } from './MapSkeleton'
@@ -37,6 +37,11 @@ interface Props {
   chrome?: boolean
   /** Whose position the map shows (#2016); the API default is the public's. Part of the query key, so a change refetches. */
   side?: TopicSide
+  /** The Compare menu's choice (#2038); divergence also reads `/divergence` for the state's counties. */
+  compare?: TopicCompare
+  neutral?: TopicNeutral
+  compareControl?: ReactNode
+  readingNotes?: ReactNode
   /** A proposition slug from the URL (#2016); absent: the API's default (the topic's first). */
   proposition?: string
   /** The topic's slug: its meetings per year feed the map's takeaway title (#1409). */
@@ -68,6 +73,10 @@ export default function TopicCountyMap({
   topicSlug,
   side = 'public',
   proposition,
+  compare = 'all',
+  neutral = 'exclude',
+  compareControl = null,
+  readingNotes = null,
 }: Props) {
   const years = useInsightYears(topicSlug, stateCode)
   const heatConcern = useInsightHeatConcern(topicSlug, stateCode)
@@ -78,7 +87,14 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  if (places.isPending) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  const divergence = useQuery({
+    queryKey: ['topic-story', topicId, 'divergence', stateCode, neutral, proposition ?? ''],
+    queryFn: () => fetchTopicDivergence(topicId, { state: stateCode, neutral, ...(proposition ? { proposition } : {}) }),
+    enabled: compare === 'divergence',
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
+  if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   const data = places.data
   if (places.isError || !data || !data.available || data.by_place.length === 0) return <>{fallback}</>
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.
@@ -94,7 +110,9 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 ? positions : undefined}
-      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null } : null}
+      positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null } : null}
+      compareControl={compareControl}
+      readingNotes={readingNotes}
       passages={passages}
       cardSlot={cardSlot}
       labelledBy={labelledBy}
