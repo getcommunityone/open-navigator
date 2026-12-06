@@ -19,7 +19,7 @@ import json
 import re
 from datetime import date, datetime
 from typing import Any, Optional
-from urllib.parse import parse_qs, urlencode, urljoin, urlsplit
+from urllib.parse import parse_qs, urlencode, urljoin, urlsplit, urlunsplit
 
 from bs4 import BeautifulSoup
 from loguru import logger
@@ -84,8 +84,13 @@ def civicclerk_file_url(file_entry: dict[str, Any], tenant: str) -> Optional[str
     returns the SPA HTML shell). Falls back to an already-absolute ``streamUrl`` / ``url``
     only when ``fileId`` is absent.
     """
-    file_id = file_entry.get("fileId")
-    if isinstance(file_id, int) and not isinstance(file_id, bool) and file_id > 0:
+    raw_id = file_entry.get("fileId")
+    file_id: Optional[int] = None
+    if isinstance(raw_id, int) and not isinstance(raw_id, bool) and raw_id > 0:
+        file_id = raw_id
+    elif isinstance(raw_id, str) and raw_id.strip().isdigit() and int(raw_id.strip()) > 0:
+        file_id = int(raw_id.strip())
+    if file_id is not None:
         return (
             f"https://{tenant}.api.civicclerk.com/v1/Meetings/"
             f"GetMeetingFileStream(fileId={file_id},plainText=false)"
@@ -111,6 +116,8 @@ def _civicclerk_event_files(event: dict[str, Any], tenant: str) -> tuple[Optiona
         fname = " ".join(str(entry.get("name") or "").lower().split())
         if "minute" in ftype:
             minutes_cands.append((0, url))
+        elif "synopsis" in ftype:
+            minutes_cands.append((1, url))
         elif ftype == "agenda":
             agenda_cands.append((0, url))
         elif ftype == "agenda packet":
@@ -530,6 +537,7 @@ async def _read_civicclerk(
     meetings: list[PlatformMeeting] = []
     seen_uids: set[str] = set()
     seen_urls: set[str] = set()
+    truncated = False
     for _ in range(max_pages):
         if not next_url or next_url in seen_urls:
             break
@@ -539,8 +547,11 @@ async def _read_civicclerk(
             payload = json.loads(page.text)
         except ValueError as exc:
             raise PlatformFetchError(f"{next_url}: not JSON") from exc
+        if not isinstance(payload, dict):
+            raise PlatformFetchError(f"{next_url}: expected a JSON object")
         events = payload.get("value") or []
         if not events:
+            next_url = None
             break
         batch = meetings_from_civicclerk(
             events, tenant=tenant, since=since, jurisdiction_id=jurisdiction_id, state_code=state_code,
@@ -549,18 +560,29 @@ async def _read_civicclerk(
             if m.meeting_uid not in seen_uids:
                 seen_uids.add(m.meeting_uid)
                 meetings.append(m)
-        dates = [_civicclerk_date(e.get("startDateTime") or e.get("eventDate")) for e in events]
-        dated = [d for d in dates if d]
-        if since and dated and min(dated) < since:
+        # Stop once every startDateTime on the page (the OData sort key) is older than `since`.
+        # Checking startDateTime (all < since) tolerates an isolated null/out-of-order row.
+        sort_dates = [_civicclerk_date(e.get("startDateTime")) for e in events if isinstance(e, dict)]
+        dated = [d for d in sort_dates if d]
+        if since and dated and all(d < since for d in dated):
+            next_url = None
             break
         raw_next = payload.get("@odata.nextLink")
         if not isinstance(raw_next, str) or not raw_next.strip():
+            next_url = None
             break
         candidate = _abs(raw_next.strip(), next_url)
-        if _host(candidate) != api_host:
-            logger.warning("civicclerk {}: ignoring off-host nextLink {}", tenant, candidate)
+        parts = urlsplit(candidate)
+        if parts.scheme not in ("https", "http") or (parts.hostname or "").lower() != api_host:
+            logger.warning("civicclerk {}: ignoring off-host/non-HTTP nextLink {}", tenant, candidate)
+            next_url = None
             break
-        next_url = candidate
+        # Normalize http -> https so an Azure proxy nextLink never downgrades TLS or splits robots cache.
+        next_url = urlunsplit(("https", parts.netloc, parts.path, parts.query, ""))
+    else:
+        truncated = bool(next_url and next_url not in seen_urls)
+    if truncated:
+        logger.warning("civicclerk {}: stopped at max_pages={} with more pages available", tenant, max_pages)
     logger.info("civicclerk {}: {} meetings since {} ({} pages)", tenant, len(meetings), since, len(seen_urls))
     return meetings
 

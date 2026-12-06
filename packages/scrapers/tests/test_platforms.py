@@ -502,28 +502,33 @@ def test_civicclerk_maps_published_files_to_agenda_and_minutes_urls():
 
 
 def test_civicclerk_follows_odata_nextlink_and_stops_at_since():
-    """#2011: _read_civicclerk follows @odata.nextLink across pages until --since."""
+    """#2011: _read_civicclerk follows @odata.nextLink across pages until --since, upgrades http->https, and rejects off-host."""
     from scrapers.platforms.public_portals import _read_civicclerk
 
     page1_url = "https://tuscaloosaal.api.civicclerk.com/v1/Events?%24orderby=startDateTime+desc"
-    page2_url = "https://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p2"
+    # Proxy emits http:// nextLink -> reader upgrades to https:// before fetching.
+    page2_raw = "http://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p2"
+    page2_https = "https://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p2"
     page3_url = "https://tuscaloosaal.api.civicclerk.com/v1/Events?$orderby=startDateTime%20desc&$skiptoken=p3"
 
     pages = {
         page1_url: json.dumps({
             "value": [
-                {"id": 101, "eventName": "Council Nov", "startDateTime": "2026-11-24T17:00:00Z", "publishedFiles": [{"type": "Agenda Packet", "fileId": 1}]},
+                {"id": 101, "eventName": "Council Nov", "startDateTime": "2026-11-24T17:00:00Z", "publishedFiles": [{"type": "Agenda Packet", "fileId": "1"}]},
             ],
-            "@odata.nextLink": page2_url,
+            "@odata.nextLink": page2_raw,
         }),
-        page2_url: json.dumps({
+        page2_https: json.dumps({
             "value": [
-                {"id": 100, "eventName": "Council Jan", "startDateTime": "2025-02-01T17:00:00Z", "publishedFiles": [{"type": "Agenda Packet", "fileId": 2}]},
+                {"id": 100, "eventName": "Council Jan", "startDateTime": "2025-02-01T17:00:00Z", "publishedFiles": [{"type": "Synopsis", "fileId": 2}]},
                 {"id": 99, "eventName": "Council Old", "startDateTime": "2024-12-15T17:00:00Z", "publishedFiles": [{"type": "Agenda Packet", "fileId": 3}]},
             ],
             "@odata.nextLink": page3_url,
         }),
-        page3_url: json.dumps({"value": [{"id": 98, "eventName": "Too Old", "startDateTime": "2024-11-01T17:00:00Z"}]}),
+        page3_url: json.dumps({
+            "value": [{"id": 98, "eventName": "Too Old", "startDateTime": "2024-11-01T17:00:00Z"}],
+            "@odata.nextLink": "https://evil.example/v1/Events",
+        }),
     }
 
     class _FakePage:
@@ -552,7 +557,43 @@ def test_civicclerk_follows_odata_nextlink_and_stops_at_since():
         "tuscaloosaal.portal.civicclerk.com:101",
         "tuscaloosaal.portal.civicclerk.com:100",
     ]
-    assert http.requested == [page1_url, page2_url]
+    assert meetings[0].agenda_url.endswith("fileId=1,plainText=false)")
+    assert meetings[1].minutes_url.endswith("fileId=2,plainText=false)")
+    # Page 2 had one in-range and one older event, so page 3 was checked and stopped when all dates < since.
+    assert http.requested == [page1_url, page2_https, page3_url]
+
+    # Off-host nextLink is ignored even without --since.
+    http2 = _FakeHttp()
+    pages_offhost = {
+        page1_url: json.dumps({
+            "value": [{"id": 101, "eventName": "Council", "startDateTime": "2026-11-24T17:00:00Z"}],
+            "@odata.nextLink": "https://attacker.example/v1/Events",
+        }),
+    }
+
+    async def _get_offhost(url: str) -> _FakePage:
+        http2.requested.append(url)
+        return _FakePage(pages_offhost[url])
+
+    http2.get = _get_offhost  # type: ignore[method-assign]
+    asyncio.run(_read_civicclerk(http2, "https://tuscaloosaal.portal.civicclerk.com/", since=None, jurisdiction_id=None, state_code=None))
+    assert http2.requested == [page1_url]
+
+
+def test_civicclerk_file_url_and_cli_tenant_validation():
+    """#2011: fileId edge cases and --civicclerk-tenant validation."""
+    from scrapers.platforms.public_portals import civicclerk_file_url
+    from scrapers.platforms.run import resolve_civicclerk_tenant
+
+    assert civicclerk_file_url({"fileId": True, "url": "stream/X/a.pdf"}, "tuscaloosaal") is None
+    assert civicclerk_file_url({"fileId": -5, "url": "stream/X/a.pdf"}, "tuscaloosaal") is None
+    assert civicclerk_file_url({"fileId": "42"}, "tuscaloosaal").endswith("fileId=42,plainText=false)")
+
+    assert resolve_civicclerk_tenant("tuscaloosaal") == "tuscaloosaal"
+    assert resolve_civicclerk_tenant("https://tuscaloosaal.portal.civicclerk.com/") == "tuscaloosaal"
+    for bad in ("", "   ", "https://www.civicclerk.com/", "https://example.com/", "api"):
+        with pytest.raises(SystemExit):
+            resolve_civicclerk_tenant(bad)
 
 
 def test_registered_portals_includes_tuscaloosa_civicclerk():

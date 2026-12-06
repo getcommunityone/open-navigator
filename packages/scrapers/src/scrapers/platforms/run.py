@@ -26,6 +26,7 @@ import argparse
 import asyncio
 import csv
 import json
+import re
 from collections import Counter
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -148,6 +149,27 @@ def export_whisper_queue(store: Any, out: Path) -> int:
     return len(rows)
 
 
+_CIVICCLERK_SLUG_RE = re.compile(r"^[a-z0-9-]+$")
+
+
+def _portal_dedup_key(t: PortalTarget) -> tuple[str, str]:
+    if t.platform == "civicclerk":
+        return (t.platform, public_portals.civicclerk_tenant(t.portal) or t.portal)
+    return (t.platform, t.portal)
+
+
+def resolve_civicclerk_tenant(value: str) -> str:
+    """Validate and normalize a ``--civicclerk-tenant`` argument (bare slug or CivicClerk URL)."""
+    raw = (value or "").strip()
+    slug = public_portals.civicclerk_tenant(raw)
+    if slug is None:
+        low = raw.lower()
+        if not low or not _CIVICCLERK_SLUG_RE.fullmatch(low) or low in {"www", "api", "portal"}:
+            raise SystemExit(f"invalid --civicclerk-tenant: {value!r}")
+        slug = low
+    return slug
+
+
 async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     targets: list[PortalTarget] = []
     cur = store._conn.cursor() if store is not None else None  # noqa: SLF001
@@ -161,18 +183,19 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             wanted = {p.lower() for p in args.platform}
             survey = [r for r in survey if (r.get("platform") or "").lower() in wanted]
         targets += survey_targets(survey)
-        seen_keys = {(t.platform, t.portal) for t in targets}
+        seen_keys = {_portal_dedup_key(t) for t in targets}
         for reg in registered_targets(state_code=args.state_code, platforms=args.platform):
-            if (reg.platform, reg.portal) not in seen_keys:
+            key = _portal_dedup_key(reg)
+            if key not in seen_keys:
                 targets.append(reg)
-                seen_keys.add((reg.platform, reg.portal))
+                seen_keys.add(key)
     for client in args.legistar_client or []:
         targets.append(PortalTarget("legistar", client, args.jurisdiction_id, args.state_code, found_via="manual"))
     for host in args.granicus_host or []:
         targets.append(PortalTarget("granicus", granicus.portal_host(host), args.jurisdiction_id, args.state_code,
                                     found_via="manual"))
     for tenant in getattr(args, "civicclerk_tenant", None) or []:
-        slug = public_portals.civicclerk_tenant(tenant) or tenant.strip().lower()
+        slug = resolve_civicclerk_tenant(tenant)
         portal_host = f"{slug}.portal.civicclerk.com"
         targets.append(
             PortalTarget(
