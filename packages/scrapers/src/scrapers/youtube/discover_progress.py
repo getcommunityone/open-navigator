@@ -16,8 +16,22 @@ from loguru import logger
 COUNTIES_TABLE = "bronze.bronze_jurisdictions_counties_scraped"
 MUNICIPALITIES_TABLE = "bronze.bronze_jurisdictions_municipalities_scraped"
 SCRAPED_TABLES = (COUNTIES_TABLE, MUNICIPALITIES_TABLE)
+ENTITY_TABLES = {
+    "counties": COUNTIES_TABLE,
+    "county": COUNTIES_TABLE,
+    "municipalities": MUNICIPALITIES_TABLE,
+    "municipality": MUNICIPALITIES_TABLE,
+}
 
 _COLUMN_READY: set[str] = set()
+
+
+def _table_for_entity(entity: str) -> str:
+    key = (entity or "").strip().lower()
+    table = ENTITY_TABLES.get(key)
+    if table is None:
+        raise ValueError(f"Unknown discover entity: {entity!r} (expected 'counties' or 'municipalities')")
+    return table
 
 
 def ensure_channel_checked_column(conn: Any) -> None:
@@ -51,8 +65,11 @@ def ensure_channel_checked_column(conn: Any) -> None:
         cur.close()
 
 
-def stamp_channel_checked(conn: Any, *, state_code: str, geoid: str) -> bool:
-    """Stamp the county's scraped row; True when a row was updated."""
+def stamp_channel_checked(
+    conn: Any, *, state_code: str, geoid: str, entity: str = "counties"
+) -> bool:
+    """Stamp the scraped row for ``entity`` ('counties' or 'municipalities'); True when a row was updated (#1593)."""
+    table = _table_for_entity(entity)
     st, gid = (state_code or "").strip().upper(), (geoid or "").strip()
     if not st or not gid:
         return False
@@ -62,7 +79,7 @@ def stamp_channel_checked(conn: Any, *, state_code: str, geoid: str) -> bool:
         try:
             cur.execute(
                 f"""
-                UPDATE {COUNTIES_TABLE}
+                UPDATE {table}
                 SET channel_checked_at = NOW()
                 WHERE usps = %s AND geoid = %s
                 """,
@@ -75,7 +92,13 @@ def stamp_channel_checked(conn: Any, *, state_code: str, geoid: str) -> bool:
         return updated
     except Exception as exc:  # noqa: BLE001 - progress bookkeeping never stops a run
         _rollback(conn)
-        logger.warning("channel_checked_at not stamped state={} geoid={}: {}", st, gid, exc)
+        logger.warning(
+            "channel_checked_at not stamped entity={} state={} geoid={}: {}",
+            entity,
+            st,
+            gid,
+            exc,
+        )
         return False
 
 
