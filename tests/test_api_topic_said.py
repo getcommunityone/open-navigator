@@ -44,7 +44,7 @@ class _Conn:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
-        if "proposition_meeting_reading" in sql and "LIMIT 1" in sql:
+        if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         self.calls.append((sql, params))
         if "event_meeting e WHERE e.video_id" in sql:
@@ -142,7 +142,7 @@ def test_unknown_sort_is_newest():
 
         topics.get_db_pool, old = pool, topics.get_db_pool  # type: ignore[assignment]
         try:
-            return await topics.list_topic_meetings(topic_id=1, state=None, city=None, limit=5, offset=0, sort="drop table", side=TopicSide.public)
+            return await topics.list_topic_meetings(topic_id=1, state=None, city=None, limit=5, offset=0, sort="drop table", side=TopicSide.public, proposition=None)
         finally:
             topics.get_db_pool = old  # type: ignore[assignment]
 

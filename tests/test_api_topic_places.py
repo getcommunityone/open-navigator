@@ -69,7 +69,7 @@ class _Conn:
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append(sql)
-        if "proposition_meeting_reading" in sql and "LIMIT 1" in sql:
+        if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         if "topic_place_meeting" in sql:
             if self.error or self.lean_missing:

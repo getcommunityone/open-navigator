@@ -42,7 +42,7 @@ class _Conn:
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
-        if "proposition_meeting_reading" in sql and "LIMIT 1" in sql:
+        if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         if "topic_meeting_lean" in sql:
             if self.lean_error:

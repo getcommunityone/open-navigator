@@ -732,8 +732,15 @@ unchanged. The rules live in one module, `api/topic_readings.py`, so the meeting
 agree. Endpoints: `GET /api/topics/{id}/meetings`, `/state-map` and `/places` take `side=public|council|all`
 (default `public`; an unknown value is a 422).
 
-**Label to stance, per meeting.** Over the episodes and propositions read with `enough_evidence` (a reading without it
-is ignored, as the publish floor does):
+**One proposition at a time.** A topic's propositions point in opposite directions (`bike-lanes.p1-add-lane` vs
+`p2-remove-lane`: "for" the second is against bike lanes), so nothing is merged across them. Every stance, count and
+gate is scoped to one `proposition_slug`. The three endpoints take `proposition=<full slug>`; the default is the topic's
+lowest `pN` slug in `proposition_meeting_reading` (the registry's list when a topic has no rows yet). A slug that is not
+one of the topic's propositions is a 422. `state-map` and `places` return `proposition` (the slug in use) and
+`propositions` (`[{slug, label}]`, label = the registry's verb phrase, else the slug) for a picker.
+
+**Label to stance, per meeting.** Over the episodes of that proposition read with `enough_evidence` (a reading without
+it is ignored, as the publish floor does):
 
 | Side | Axis | for / against / split | silent | not read (`null`) |
 |---|---|---|---|---|
@@ -750,10 +757,11 @@ state and places are meetings derived with the mapping above for the chosen side
 **Area colours.** `/places?state=` adds `state_area` and `by_county`, each an area rolled up from
 `proposition_area_summary` with `area_level` (`county` | `state`), `area_id` (county geoid or state code), the axis it
 was read on, the meeting counts (for, against, split, silent), `publishable` and `publish_reason`. `/state-map`
-carries `area_level: "state"`, `publishable` and `publish_reason` per state. Where a topic has several propositions,
-the area row shown is the best one (publishable first, then floor met, then most evidence). For side `all`, an area
-shows the axis that is publishable, else the one with the most evidence (the `axis` field says which); county counts
-cannot be merged across axes without double counting.
+carries `area_level: "state"`, `publishable` and `publish_reason` per state. Each area row is the requested
+proposition's own row, never a best-of across propositions. For side `all` an area has two rows (public_presence and
+officials) for that proposition: it shows one, the publishable axis, else the one that meets the floor, else the one with
+the most evidence (the `axis` field says which); county counts cannot be merged across axes without double counting.
+`publishable` for `all` is true when either axis is.
 
 **Gating.** Colour a place, county or state only where `publishable` is true (at least 5 meetings with enough
 evidence AND validation passed) for the side's axis; for `all`, either axis. Where it is not, the real counts are still

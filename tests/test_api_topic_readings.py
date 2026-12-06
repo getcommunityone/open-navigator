@@ -18,6 +18,8 @@ from api.routes import topics
 from api.topic_readings import TopicSide
 
 P, C = tr.PUBLIC_AXIS, tr.COUNCIL_AXIS
+P1 = "homelessness-and-shelters.p1-continue-existing"
+P2 = "homelessness-and-shelters.p2-add-new-capacity"
 
 
 def r(label: str, enough: bool = True) -> tuple[str, bool]:
@@ -89,19 +91,92 @@ def test_side_stance_picks_the_axis():
 
 
 def test_sql_is_built_from_the_same_label_sets():
-    sql = tr.v4_stance_ctes(TopicSide.all)
+    sql = tr.v4_stance_ctes(TopicSide.all, "$3")
     for label in (*tr.FOR_LABELS, *tr.AGAINST_LABELS, *tr.SILENT_LABELS[P], *tr.SILENT_LABELS[C]):
         assert f"'{label}'" in sql
     assert "r.topic_id = $1" in sql and "r.enough_evidence" in sql
+    assert "r.proposition_slug = $3" in sql  # scoped to one proposition
     assert "'public_presence', 'officials'" in sql
-    assert "r.axis IN ('public_presence')" in tr.v4_stance_ctes(TopicSide.public)
-    assert "v4_pc" not in tr.v4_stance_ctes(TopicSide.council)
+    assert "r.axis IN ('public_presence')" in tr.v4_stance_ctes(TopicSide.public, "$3")
+    assert "v4_pc" not in tr.v4_stance_ctes(TopicSide.council, "$3")
 
 
 def test_side_is_an_enum_and_axes_follow_the_side():
     assert tr.SIDE_AXES[TopicSide.public] == (P,)
     assert tr.SIDE_AXES[TopicSide.council] == (C,)
     assert set(tr.SIDE_AXES[TopicSide.all]) == {P, C}
+
+
+# --- one proposition at a time -----------------------------------------------------------------------------------
+
+
+def test_other_propositions_never_make_a_split():
+    """A for_only on p1 and an against_only on p2 are different questions (p2 may point the other way): not a split."""
+    rows = [(P1, P, "for_only", True), (P2, P, "against_only", True)]
+    assert tr.proposition_side_stance(TopicSide.public, rows, P1) == "for"
+    assert tr.proposition_side_stance(TopicSide.public, rows, P2) == "against"
+    # Within one proposition the same two readings are a split.
+    same = [(P1, P, "for_only", True), (P1, P, "against_only", True)]
+    assert tr.proposition_side_stance(TopicSide.public, same, P1) == "split"
+
+
+def test_all_side_stays_inside_the_proposition():
+    rows = [(P1, P, "for_only", True), (P2, C, "against_only", True)]
+    assert tr.proposition_side_stance(TopicSide.all, rows, P1) == "for"
+    assert tr.proposition_side_stance(TopicSide.all, rows, P2) == "against"
+    assert tr.proposition_side_stance(TopicSide.council, rows, P1) is None
+
+
+def test_gates_and_counts_filter_on_the_proposition():
+    assert "p.proposition_slug = $4" in tr.PLACE_GATE_SQL
+    assert "a.proposition_slug = $5" in tr.AREA_GATE_SQL
+    assert "proposition_slug = $3" in tr.v4_counts_by("state_code", TopicSide.public)
+    assert "r.proposition_slug = $3" in topics._places_v4_sql(TopicSide.public)
+
+
+def test_proposition_order_is_numeric_and_literals_are_checked():
+    slugs = ["t.p10-x", "t.p2-b", "t.p1-a"]
+    assert sorted(slugs, key=tr.proposition_order) == ["t.p1-a", "t.p2-b", "t.p10-x"]
+    assert tr.proposition_literal(P1) == f"'{P1}'"
+    with pytest.raises(ValueError):
+        tr.proposition_literal("x'; select 1 --")
+
+
+class _RouteConn:
+    def __init__(self, slugs):
+        self.slugs = slugs
+
+    async def fetch(self, sql, *params):
+        return [{"proposition_slug": s} for s in self.slugs]
+
+
+def _resolve(slugs, requested, topic_id=100018):
+    return asyncio.run(tr.resolve_proposition(_RouteConn(slugs), topic_id, requested))
+
+
+def test_default_is_the_lowest_pn_and_picker_lists_all():
+    choice = _resolve([P2, "homelessness-and-shelters.p10-z", P1], None)
+    assert choice.slug == P1
+    assert [s for s, _ in choice.propositions] == [P1, P2, "homelessness-and-shelters.p10-z"]
+    assert dict(choice.propositions)[P1]  # a label: the registry phrase, else the slug
+
+
+def test_requested_proposition_must_belong_to_the_topic():
+    assert _resolve([P1, P2], P2).slug == P2
+    from fastapi import HTTPException
+
+    with pytest.raises(HTTPException) as e:
+        _resolve([P1, P2], "bike-lanes.p1-add-lane")
+    assert e.value.status_code == 422
+
+
+def test_no_rows_means_v1_but_a_bad_slug_is_still_422():
+    from fastapi import HTTPException
+
+    assert _resolve([], None) is None
+    assert _resolve([], P1) is None  # registry knows the topic's slug; no readings yet: v1 path
+    with pytest.raises(HTTPException):
+        _resolve([], "nope.p1-x")
 
 
 # --- publish gate ------------------------------------------------------------------------------------------------
@@ -125,10 +200,11 @@ def test_silent_counts_from_label_counts():
 
 def test_said_sql_routes_v1_and_v4():
     v1_items, _ = topics.said_sql(None)
-    v4_items, v4_counts = topics.said_sql(TopicSide.council)
+    v4_items, v4_counts = topics.said_sql(TopicSide.council, P1)
     assert "topic_meeting_lean" in v1_items and "proposition_meeting_reading" not in v1_items
     assert "proposition_meeting_reading" in v4_items and "topic_meeting_lean" not in v4_items
     assert "proposition_meeting_reading" in v4_counts
+    assert f"r.proposition_slug = '{P1}'" in v4_items and f"r.proposition_slug = '{P1}'" in v4_counts
     assert topics._SAID_ITEMS_SQL == v1_items
 
 
@@ -160,11 +236,13 @@ def test_shape_v4_gates_places_and_areas_and_keeps_counts():
     out = topics.shape_topic_places(
         1, "AL", 6, [_place("a"), _place("b")], reading="v4", side=TopicSide.public,
         place_gate=place_gate, area_gate=area_gate,
+        choice=tr.PropositionChoice(P1, ((P1, "x"), (P2, "y"))),
     )
     a, b = out.by_place
     assert (a.publishable, a.publish_reason) == (True, None)
     assert (b.publishable, b.publish_reason) == (False, "no_reading")
     assert b.speakers_against == 1  # counts stay, never zeroed by the gate
+    assert out.proposition == P1 and [p.slug for p in out.propositions] == [P1, P2]
     assert out.state_area.publishable is True and out.state_area.silent_meetings == 3
     assert [(c.area_id, c.publish_reason) for c in out.by_county] == [("01073", "not_validated"), ("01001", "below_floor")]
 
@@ -191,8 +269,8 @@ class _Conn:
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
-        if "LIMIT 1" in sql and "proposition_meeting_reading" in sql:
-            return [{"?column?": 1}]
+        if "SELECT DISTINCT proposition_slug" in sql:
+            return [{"proposition_slug": P2}, {"proposition_slug": P1}]
         if "AS read_meetings" in sql:
             return [{"state_code": "AL", "read_meetings": 4, "for_meetings": 1, "against_meetings": 2, "split_meetings": 0, "silent_meetings": 1}]
         if "proposition_area_summary" in sql:
@@ -236,10 +314,21 @@ def test_state_map_v4_reads_the_side_and_gates(monkeypatch):
     assert resp.status_code == 200 and body["reading"] == "v4" and body["side"] == "council"
     al = body["by_state"][0]
     assert al["public_against_meetings"] == 2 and al["publishable"] is False and al["publish_reason"] == "not_validated"
-    count_sql, _ = next(c for c in conn.calls if "AS read_meetings" in c[0])
+    count_sql, count_params = next(c for c in conn.calls if "AS read_meetings" in c[0])
     assert "r.axis IN ('officials')" in count_sql
     gate = next(c for c in conn.calls if "proposition_area_summary" in c[0])
-    assert gate[1][3] == ["officials"]
+    assert gate[1][3] == ["officials"] and gate[1][4] == P1  # default: the topic's p1
+    assert count_params[2] == P1
+    assert body["proposition"] == P1 and [p["slug"] for p in body["propositions"]] == [P1, P2]
+
+
+def test_requested_proposition_is_used_and_a_foreign_one_is_422(monkeypatch):
+    resp, conn = _get(monkeypatch, {"proposition": P2})
+    assert resp.json()["proposition"] == P2
+    _, params = next(c for c in conn.calls if "AS read_meetings" in c[0])
+    assert params[2] == P2
+    resp, _ = _get(monkeypatch, {"proposition": "bike-lanes.p1-add-lane"})
+    assert resp.status_code == 422
 
 
 def test_bad_side_is_rejected(monkeypatch):

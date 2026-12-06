@@ -473,10 +473,10 @@ _LEAN_V1_CTE = """    lean AS (
 """
 
 
-def _lean_v4_cte(side: TopicSide) -> str:
+def _lean_v4_cte(side: TopicSide, proposition: str) -> str:
     """The meeting's stance for ``side`` from the v4 readings (#2016, api/topic_readings.py) in place of the
     topic_meeting_lean CTE. No five-position reading and no vote there, so those stay NULL."""
-    return f"""    {readings.v4_stance_ctes(side)},
+    return f"""    {readings.v4_stance_ctes(side, readings.proposition_literal(proposition))},
     lean AS (
         SELECT s.video_id, s.stance AS public_stance, NULL::text AS public_position, NULL::text AS vote
         FROM v4_stance s WHERE s.video_id IN (SELECT video_id FROM scoped)
@@ -514,15 +514,17 @@ _SAID_COUNTS_TAIL = """
 
 
 
-def said_sql(side: Optional[TopicSide] = None) -> tuple[str, str]:
+def said_sql(side: Optional[TopicSide] = None, proposition: Optional[str] = None) -> tuple[str, str]:
     """(items SQL, counts SQL) for the "What was said" list. ``side`` None = the v1 topic_meeting_lean reading; a side
-    reads the v4 proposition readings for that side (topics with v4 propositions)."""
-    return _said_sql_cached(side)
+    reads the v4 readings of ONE ``proposition`` (a slug already checked against the topic) for that side."""
+    if side is not None and proposition is None:
+        raise ValueError("a v4 reading needs the proposition")
+    return _said_sql_cached(side, proposition)
 
 
-@functools.lru_cache(maxsize=8)
-def _said_sql_cached(side: Optional[TopicSide]) -> tuple[str, str]:
-    lean = _LEAN_V1_CTE if side is None else _lean_v4_cte(side)
+@functools.lru_cache(maxsize=256)
+def _said_sql_cached(side: Optional[TopicSide], proposition: Optional[str]) -> tuple[str, str]:
+    lean = _LEAN_V1_CTE if side is None or proposition is None else _lean_v4_cte(side, proposition)
     cte = _SAID_CTE_TMPL.replace("@@LEAN@@", lean)
     return cte + _SAID_ITEMS_TAIL, cte + _SAID_COUNTS_TAIL
 
@@ -655,6 +657,12 @@ async def list_topic_meetings(
         description="Whose position the card's stance chip shows (#2016): 'public', 'council' or 'all'. Read only for "
         "topics with v4 proposition readings; other topics keep the v1 reading and ignore it.",
     ),
+    proposition: Optional[str] = Query(
+        None,
+        description="The one proposition the stance chip is read on (full slug, e.g. "
+        "'homelessness-and-shelters.p2-add-new-capacity'; #2016). Default: the topic's p1. 422 if it is not one of the "
+        "topic's propositions. Propositions point in opposite directions and are never merged.",
+    ),
 ) -> TopicMeetingList:
     """Meetings whose transcript matched a curated topic's keywords, each with its highlighted verbatim passage, who said
     it where the record names them, and the card's position chip from the most specific real source (#1293). Empty
@@ -710,8 +718,10 @@ async def list_topic_meetings(
                     )
                 try:
                     with tracer.start_as_current_span("topic-meetings.said"):
-                        v4 = topic_id != VIRAL_TOPIC_ID and await readings.topic_has_v4(conn, topic_id)
-                        items_sql, counts_sql = said_sql(side if v4 else None)
+                        choice = None if topic_id == VIRAL_TOPIC_ID else await readings.resolve_proposition(
+                            conn, topic_id, proposition
+                        )
+                        items_sql, counts_sql = said_sql(side, choice.slug) if choice else said_sql(None)
                         # The counts (and the total) are the scope's: read with the first page; later pages count only.
                         counts_row = (
                             await fetchrow_tier_aware(conn, counts_sql, topic_id, state_code, city_like, what="topic meetings")
@@ -742,6 +752,8 @@ async def list_topic_meetings(
                 rows = await conn.fetch(
                     _TOPIC_MEETINGS_SQL, topic_id, state_code, city_like, limit, offset
                 )
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic meetings failed")
             span.record_exception(exc)
@@ -1023,6 +1035,13 @@ async def fetch_newest_per_state(
         return list(await conn.fetch(_TOPIC_NEWEST_PER_STATE_FALLBACK_SQL, topic_id, state_code))
 
 
+class PropositionRef(BaseModel):
+    """One proposition of a topic: its full slug and a label (the registry's verb phrase, else the slug)."""
+
+    slug: str
+    label: str
+
+
 class TopicStanceStateCount(BaseModel):
     """One state's meetings and the AI reading of them (#1127). The counts are distinct meetings in
     ``topic_meeting_lean`` (#1126), never counted speakers; 0 where the state has no reading."""
@@ -1057,6 +1076,10 @@ class TopicStanceMap(BaseModel):
     reading: Literal["v1", "v4"] = "v1"
     # The side the counts are for (#2016); echoes the request. Ignored for "v1".
     side: TopicSide = TopicSide.public
+    # v4 only: the ONE proposition the counts and gate are read on (full slug), and all the topic's propositions, p1
+    # first, so the page can offer a picker. Propositions point in opposite directions and are never merged.
+    proposition: Optional[str] = None
+    propositions: List[PropositionRef] = []
     # False when topic_meeting_lean isn't in this database yet or has no row for the topic: the map shows
     # meetings only and says so. Never a 0 that would read as "the public took no side anywhere".
     available: bool
@@ -1147,6 +1170,11 @@ async def topic_state_map(
         description="Whose position the counts and the publish gate are for (#2016): 'public' (public_presence), "
         "'council' (officials) or 'all' (either). Read only for topics with v4 proposition readings.",
     ),
+    proposition: Optional[str] = Query(
+        None,
+        description="The one proposition to read (full slug; #2016). Default: the topic's p1. 422 if it is not one of "
+        "the topic's propositions.",
+    ),
 ) -> TopicStanceMap:
     """Meetings per state for a topic story's box map, with the AI reading of those meetings (#1127): how many the
     public mostly opposed, mostly supported or was split on, from ``topic_meeting_lean`` (#1126). Until that table has the
@@ -1160,20 +1188,26 @@ async def topic_state_map(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
-                if await readings.topic_has_v4(conn, topic_id):
+                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                if choice:
+                    span.set_attribute("topics.proposition", choice.slug)
                     with tracer.start_as_current_span("topic-state-map.v4"):
                         try:
-                            v4 = list(await conn.fetch(readings.v4_counts_by("state_code", side), topic_id, state_code))
+                            v4 = list(
+                                await conn.fetch(readings.v4_counts_by("state_code", side), topic_id, state_code, choice.slug)
+                            )
                         except asyncpg.exceptions.PostgresError as e:
                             logger.warning("topic state-map: v4 readings unavailable ({}); meetings only", e)
                             v4 = []
                         gate = await readings.fetch_gate(
-                            conn, readings.AREA_GATE_SQL, topic_id, state_code, ["state"], list(readings.SIDE_AXES[side])
+                            conn, readings.AREA_GATE_SQL, topic_id, state_code, ["state"], list(readings.SIDE_AXES[side]),
+                            choice.slug,
                         )
                     by_state_v4 = merge_v4_stance_by_state(list(counts), v4, gate)
                     span.set_attribute("topics.lean_available", bool(v4))
                     return TopicStanceMap(
-                        topic_id=topic_id, reading="v4", side=side, available=bool(v4), by_state=by_state_v4
+                        topic_id=topic_id, reading="v4", side=side, available=bool(v4), by_state=by_state_v4,
+                        proposition=choice.slug, propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions],
                     )
                 try:
                     lean: Optional[List[Any]] = list(await conn.fetch(_TOPIC_LEAN_BY_STATE_SQL, topic_id, state_code))
@@ -1181,6 +1215,8 @@ async def topic_state_map(
                     # Not built yet (#1126) or a column is missing: meetings only, never a 500.
                     logger.warning("topic state-map: topic_meeting_lean unavailable ({}); meetings only", e)
                     lean = None
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic state-map failed")
             span.record_exception(exc)
@@ -1244,6 +1280,9 @@ class TopicPlaces(BaseModel):
     # Which reading fed the counts: "v4" (proposition readings; side applies) or "v1" (topic_meeting_lean).
     reading: Literal["v1", "v4"] = "v1"
     side: TopicSide = TopicSide.public
+    # v4 only: the ONE proposition read (full slug) and the topic's propositions, p1 first (see TopicStanceMap).
+    proposition: Optional[str] = None
+    propositions: List[PropositionRef] = []
     # v4 only: the state, and each county in it, from proposition_area_summary with the publish gate.
     state_area: Optional[TopicAreaReading] = None
     by_county: List[TopicAreaReading] = []
@@ -1394,7 +1433,7 @@ _TOPIC_PLACES_YOY_NO_LEAN_SQL = (
 """
 )
 
-def _places_v4_sql(side: TopicSide) -> str:
+def _places_v4_sql(side: TopicSide) -> str:  # $3 = the proposition slug
     """The places query for a v4 topic (#2016): the same matched governments and meeting counts as the no-lean query,
     with each government's stance counts from the v4 readings for ``side`` (api/topic_readings.py)."""
     base = _TOPIC_PLACES_YOY_NO_LEAN_SQL
@@ -1402,7 +1441,7 @@ def _places_v4_sql(side: TopicSide) -> str:
     return (
         base[:cut].rstrip()
         + f""",
-    {readings.v4_stance_ctes(side)},
+    {readings.v4_stance_ctes(side, '$3')},
     v4p AS (
         SELECT s.jurisdiction_id,
                count(*) FILTER (WHERE s.stance IS NOT NULL)::int AS read_meetings,
@@ -1459,7 +1498,7 @@ async def _fetch_topic_places_fallback(
 
 
 async def _fetch_topic_places(
-    conn: Any, topic_id: int, state_code: str, v4_side: Optional[TopicSide] = None
+    conn: Any, topic_id: int, state_code: str, v4_side: Optional[TopicSide] = None, proposition: Optional[str] = None
 ) -> tuple[int, list[Any] | None]:
     """Fetch (state_total, per_place_rows) from topic_meeting_year + jurisdictions (same source and dating
     as /api/topics/yoy, #1449), overlaying topic_place_meeting AI readings when available. Falls back to
@@ -1474,7 +1513,8 @@ async def _fetch_topic_places(
         return await _fetch_topic_places_fallback(conn, topic_id, state_code)
     try:
         sql = _TOPIC_PLACES_YOY_SQL if v4_side is None else _places_v4_sql(v4_side)
-        rows: list[Any] | None = list(await conn.fetch(sql, topic_id, state_code))
+        extra = () if v4_side is None else (proposition,)
+        rows: list[Any] | None = list(await conn.fetch(sql, topic_id, state_code, *extra))
     except asyncpg.exceptions.PostgresError as e:
         logger.warning("topic places: lean overlay unavailable ({}); meetings only", e)
         try:
@@ -1512,6 +1552,7 @@ def shape_topic_places(
     *,
     reading: Literal["v1", "v4"] = "v1",
     side: TopicSide = TopicSide.public,
+    choice: Optional[readings.PropositionChoice] = None,
     place_gate: Optional[List[Any]] = None,
     area_gate: Optional[List[Any]] = None,
 ) -> TopicPlaces:
@@ -1520,7 +1561,8 @@ def shape_topic_places(
     if rows is None:
         return TopicPlaces(
             topic_id=topic_id, state_code=state_code, total_meetings=total, unplaced_meetings=total, available=False,
-            by_place=[], reading=reading, side=side,
+            by_place=[], reading=reading, side=side, proposition=choice.slug if choice else None,
+            propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions] if choice else [],
         )
     v4 = reading == "v4"
     gate_by = {str(g["jurisdiction_id"]): g for g in (place_gate or [])}
@@ -1553,6 +1595,8 @@ def shape_topic_places(
     return TopicPlaces(
         reading=reading,
         side=side,
+        proposition=choice.slug if choice else None,
+        propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions] if choice else [],
         state_area=next((a for a in areas if a.area_level == "state"), None),
         by_county=[a for a in areas if a.area_level == "county"],
         topic_id=topic_id,
@@ -1573,6 +1617,11 @@ async def topic_places(
         description="Whose position colours the map (#2016): 'public' (public_presence), 'council' (officials) or "
         "'all' (either). Read only for topics with v4 proposition readings; others keep the v1 reading.",
     ),
+    proposition: Optional[str] = Query(
+        None,
+        description="The one proposition to read (full slug; #2016). Default: the topic's p1. 422 if it is not one of "
+        "the topic's propositions.",
+    ),
 ) -> TopicPlaces:
     """Meetings per government in one state for a topic story's county map (#1349, #1449): each government's geoid and
     coordinates (a county is drawn by its geoid; a city, town or school district is placed in the county its point falls
@@ -1589,21 +1638,27 @@ async def topic_places(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                v4 = await readings.topic_has_v4(conn, topic_id)
-                total, rows = await _fetch_topic_places(conn, topic_id, state_code, side if v4 else None)
-                if v4:
+                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                total, rows = await _fetch_topic_places(
+                    conn, topic_id, state_code, side if choice else None, choice.slug if choice else None
+                )
+                if choice:
                     axes = list(readings.SIDE_AXES[side])
-                    place_gate = await readings.fetch_gate(conn, readings.PLACE_GATE_SQL, topic_id, state_code, axes)
-                    area_gate = await readings.fetch_gate(
-                        conn, readings.AREA_GATE_SQL, topic_id, state_code, ["county", "state"], axes
+                    place_gate = await readings.fetch_gate(
+                        conn, readings.PLACE_GATE_SQL, topic_id, state_code, axes, choice.slug
                     )
+                    area_gate = await readings.fetch_gate(
+                        conn, readings.AREA_GATE_SQL, topic_id, state_code, ["county", "state"], axes, choice.slug
+                    )
+        except HTTPException:
+            raise
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic places failed")
             span.record_exception(exc)
             raise HTTPException(status_code=503, detail="This topic's county map is unavailable right now.") from exc
         out = shape_topic_places(
             topic_id, state_code, total, rows,
-            reading="v4" if v4 else "v1", side=side, place_gate=place_gate, area_gate=area_gate,
+            reading="v4" if choice else "v1", side=side, choice=choice, place_gate=place_gate, area_gate=area_gate,
         )
         span.set_attribute("topics.reading", out.reading)
         span.set_attribute("topics.places", len(out.by_place))

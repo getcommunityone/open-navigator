@@ -34,7 +34,7 @@ class _Conn:
             raise asyncpg.exceptions.UndefinedTableError('relation "meeting_comment" does not exist')
 
     async def fetch(self, sql: str, *params: Any):
-        if "proposition_meeting_reading" in sql and "LIMIT 1" in sql:
+        if "SELECT DISTINCT proposition_slug" in sql:
             return []  # no v4 readings: the v1 path
         self._said(sql)
         self.calls.append((sql, params))
