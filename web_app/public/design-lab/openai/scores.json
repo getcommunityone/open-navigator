@@ -1,0 +1,36 @@
+{
+  "model": "openai",
+  "model_version": "Auto (Cursor agent). Requested GPT 6.2 Sol; the tool does not report the underlying model, so this is unverified.",
+  "started_at": "2026-12-06T12:50:41-06:00",
+  "finished_at": "2026-12-06T16:58:00-06:00",
+  "minutes": 247,
+  "tokens_or_cost": null,
+  "recommended": "search",
+  "final": {
+    "search":  {"visual": null, "usability": null, "trust": null, "discoverability": null, "mobile": null, "engagement": null},
+    "map":     {"visual": null, "usability": null, "trust": null, "discoverability": null, "mobile": null, "engagement": null},
+    "stories": {"visual": null, "usability": null, "trust": null, "discoverability": null, "mobile": null, "engagement": null}
+  },
+  "rounds": [
+    {
+      "round": 0,
+      "reviewer": "none. Author self-check only; no independent reviewer has scored these screenshots.",
+      "scores": {"search": {}, "map": {}, "stories": {}},
+      "top_findings": [
+        "Map concept at 390px: sections grew to 1816px wide, so the page scrolled sideways. Fixed; re-checked at 390 and 768 with no unintended overflow.",
+        "Shots taken with a 2s wait captured skeletons or 'Loading…' while the proxied API answered. Re-shot all 27 views with a 25s settle.",
+        "Header logo link had an aria-label that did not match its visible text (axe label-content-name-mismatch). Fixed; axe re-run shows 0 violations."
+      ],
+      "changes": [
+        "Fixed 5 tsc errors: Array.prototype.at is not in the project's lib, and StoryKey lacked four topic keys.",
+        "Fixed 5 eslint warnings: moved non-component exports from sections.tsx and parts.tsx into figures.ts; memoized the years list.",
+        "Added min-width: 0 to grid children and forms in lab.css to stop the 390px overflow.",
+        "Removed the aria-label override on the header logo link.",
+        "Re-shot all 27 views at 1440, 768 and 390 against the production build."
+      ]
+    }
+  ],
+  "axe": {"violations_desktop": 0, "violations_phone": 0},
+  "checks": {"tsc": "pass", "lint": "pass", "build": "pass"},
+  "ceilings": "No independent reviewer round has run, so no concept has a score of 9 or higher on record. The session was closed at the owner's request ('finish') before the review loop, so the recommendation and the scores are unvalidated. Token and cost figures are not shown by the tool, so tokens_or_cost is null."
+}
