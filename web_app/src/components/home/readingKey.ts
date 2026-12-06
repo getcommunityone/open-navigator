@@ -17,7 +17,7 @@ import {
   type TopicStanceStateCount,
 } from '../../api/topics'
 import { HOUSE_THEME } from '../../utils/houseTheme'
-import { BOX_COLORS, MEETING_GREYS } from './storyColors'
+import { BOX_COLORS, MEETING_GREYS, tint } from './storyColors'
 
 /** What fills an area: teal (for), muted red (against) or plum (talked about it, no clear public position). */
 export type ReadingFill = 'for' | 'against' | 'neutral'
@@ -86,9 +86,10 @@ export function sumReadings(parts: readonly AreaReading[]): AreaReading {
 
 /**
  * The fill of an area, or null when no meeting there has been read for positions (it then stays grey by meetings).
- * Teal or red ONLY where `publishable` AND at least POSITION_FLOOR meetings had a public position, by the side that holds
- * more than half of those; otherwise plum. Anything read but not publishable (below the floor, not validated, no summary) is plum: talked about it, no clear
- * public position, and never a side.
+ * Teal or red ONLY where `publishable` AND at least POSITION_FLOOR meetings had a position, by the side that holds more
+ * than half of those; or, with LEAN_FLOOR to POSITION_FLOOR - 1 such meetings, where ALL of them took the same side, drawn
+ * light (`readingThin`, #2070); otherwise plum. Anything read but not publishable (below the floor, not validated, no summary) is plum: talked about it, no clear
+ * position, and never a side.
  */
 export function readingFill(a: AreaReading | null | undefined): ReadingFill | null {
   if (!a || a.read <= 0) return null
@@ -96,24 +97,46 @@ export function readingFill(a: AreaReading | null | undefined): ReadingFill | nu
   // A side needs its own evidence (#2016, 2026-12-05): at least POSITION_FLOOR meetings where the public took a position,
   // and more than half of those on that side. Alabama homelessness had 148 meetings read, 145 with no public position,
   // 2 for and 1 against: that is "talked about it", not "mostly for".
+  // Since #2070 (owner, 2026-12-06) 2 to 4 such meetings all on one side show that side light (see readingThin), not plum.
   const positioned = a.for + a.against + a.split
-  if (positioned < POSITION_FLOOR) return 'neutral'
+  if (positioned < LEAN_FLOOR) return 'neutral'
+  if (positioned < POSITION_FLOOR) {
+    // Few meetings (#2070): a side only when every one of them took it, so 2 for and 1 against stays "talked about it".
+    if (a.for === positioned) return 'for'
+    if (a.against === positioned) return 'against'
+    return 'neutral'
+  }
   if (a.for * 2 > positioned) return 'for'
   if (a.against * 2 > positioned) return 'against'
   return 'neutral'
 }
 
-/** Meetings with a public position an area needs before it can show a side: the same 5 as the publish floor (design 3.7). */
+/** Meetings with a position an area needs before it shows a side in full colour: the same 5 as the publish floor (design 3.7). */
 export const POSITION_FLOOR = 5
 
-/** The colour of a fill (the shared `BOX_COLORS`). */
-export const readingColor = (f: ReadingFill): string => BOX_COLORS[f]
+/** Meetings with a position an area needs before it shows a side at all, light below POSITION_FLOOR (#2070). */
+export const LEAN_FLOOR = 2
+
+/** How far a thin side's colour is mixed toward white (#2070). */
+export const LEAN_TINT = 0.55
+
+/** True where the area shows a side from fewer than POSITION_FLOOR meetings with a position: drawn light (#2070). */
+export function readingThin(a: AreaReading | null | undefined): boolean {
+  const f = readingFill(a)
+  return (f === 'for' || f === 'against') && a!.for + a!.against + a!.split < POSITION_FLOOR
+}
+
+/** The colour of a fill (the shared `BOX_COLORS`), light where the side rests on few meetings. */
+export const readingColor = (f: ReadingFill, thin = false): string =>
+  thin && f !== 'neutral' ? tint(BOX_COLORS[f], LEAN_TINT) : BOX_COLORS[f]
 
 /** The one set of words every map's key uses (owner, #2016). */
 export const READING_WORDS = {
   against: 'Spoke against',
   for: 'Spoke for',
   neutral: 'Spoke, no side',
+  leanAgainst: `Leans against: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all against`,
+  leanFor: `Leans for: ${LEAN_FLOOR}–${POSITION_FLOOR - 1} meetings took a side, all for`,
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
@@ -139,6 +162,8 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
   return [
     { key: 'against', label: READING_WORDS.against, color: BOX_COLORS.against },
     { key: 'for', label: READING_WORDS.for, color: BOX_COLORS.for },
+    { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true) },
+    { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true) },
     { key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral },
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
     { key: 'meetings', label: READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
