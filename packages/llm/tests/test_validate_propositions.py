@@ -136,3 +136,11 @@ def test_score_axis_lists_every_miss() -> None:
     ]
     sc = vp.score_axis(items, {"a": "for_only", "b": "no_stance"}, "public_presence")
     assert sc["misses"] == [{"id": "b", "case": "officials_only", "expected": "did_not_speak", "got": "no_stance"}]
+
+
+def test_wrong_topic_on_the_officials_axis_accepts_no_stance_or_unclear() -> None:
+    items = [
+        vp.FixtureItem(f"o{n}", "p", "guns.p1-gun-measure", "officials", "no_stance", "wrong_topic") for n in range(4)
+    ]
+    answers = {"o0": "no_stance", "o1": "unclear", "o2": "no_stance", "o3": "for_only"}
+    assert vp.wrong_topic_rate(items, answers) == 0.75

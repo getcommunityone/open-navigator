@@ -1104,3 +1104,999 @@ items:
   axis: public_presence
   expected_label: did_not_speak
   case: no_public_comment
+- id: data-centers.p1-approve-project:officials:plain_for:00
+  passage: 'Mayor Moreau: the Cedarline data center project. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Oyelaran: The project brings tax revenue and the company will pay for its own grid upgrades, so I''ll vote to approve it. Commissioner Corrigan: I agree with that, and I will say so on the record. Commissioner Oyelaran: I move to approve the Cedarline data center project. Commissioner Corrigan: Second. Mayor Moreau: Clerk, call the roll. Roll call. Commissioner Corrigan: aye. Commissioner Vasquez: aye. Commissioner Thackeray: aye. Commissioner Ekström: aye. Commissioner Oyelaran: aye. Commissioner Castellan: aye. Commissioner Haskell: aye. Mayor Moreau: That''s 7-0, and the motion passes.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:officials:plain_for:01
+  passage: 'Chair Fairweather: We''re on the Cedarline data center project. I''ll open it up to members of the board. Commissioner Galvin: Before a motion, a word. I support Cedarline; the application meets our code and the conditions are strong. Chair Fairweather: Understood. Commissioner Castellan? Commissioner Castellan: This is a good project with good conditions, and I''m a yes. Commissioner Castellan: I move to approve the Cedarline data center project. Commissioner Galvin: Second. Chair Fairweather: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:officials:plain_for:02
+  passage: 'Chair Thackeray: the Cedarline data center project. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Abara: This is a good project with good conditions, and I''m a yes. Chair Thackeray: Is there a motion? Commissioner Abara: So moved, to approve the Cedarline data center project. Commissioner Whitcomb: Second. Chair Thackeray: Discussion? Commissioner Whitcomb: Only that I agree with Abara. Chair Thackeray: Clerk, the vote. Roll call. Commissioner Abara: aye. Commissioner Whitcomb: aye. Commissioner Vasquez: aye. Commissioner Nwosu: aye. Commissioner Oyelaran: aye. Chair Thackeray: That''s 5-0, and the motion passes.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p1-approve-project:officials:plain_against:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Vasquez: Turning to the Cedarline data center project. I''ll recognize members in order. Commissioner Whitcomb: The water demand is too much for our system, and I will vote to deny the project. Chair Vasquez: Thank you, Commissioner Rasmussen. Commissioner Rasmussen: I''m against Cedarline; it offers too few permanent jobs for what it takes. Commissioner Whitcomb: I move to deny the Cedarline data center project. Commissioner Rasmussen: Second. Chair Vasquez: Clerk, call the roll. Roll call. Commissioner Dunleavy: aye. Commissioner Rasmussen: aye. Commissioner Whitcomb: aye. Commissioner Sandoval: aye. Commissioner Haskell: aye. Chair Vasquez: The motion carries, five to zero.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:officials:plain_against:01
+  passage: 'Stillwater County Commission, item 15. Chair Oyelaran: Next on the agenda, the Cedarline data center project. Members, discussion? The motion in the packet is to approve the Cedarline data center project. Commissioner Castellan: I can''t approve the project as it stands. Commissioner Haskell: I share that view. Chair Oyelaran: Motion on the table, then. Roll call. Commissioner Umber: no. Commissioner Grewal: no. Commissioner Brandvold: no. Commissioner Haskell: no. Commissioner Castellan: no. Chair Oyelaran: That''s 0-5, and the motion fails.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:officials:plain_against:02
+  passage: 'Stillwater County Commission, regular meeting. Chair Delacroix: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. Commissioner Fenwick: The water demand is too much for our system, and I will vote to deny the project. I''m against Cedarline; it offers too few permanent jobs for what it takes. Chair Delacroix: Anyone else? Commissioner Vasquez: No, I agree with Fenwick. Chair Delacroix: Hearing no one in favor, the motion to approve the Cedarline data center project is withdrawn for lack of a second.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p1-approve-project:officials:both_sides:00
+  passage: 'Council President Estrada: Next on the agenda, the Cedarline data center project. Members, discussion? Councilmember Galvin: The project brings tax revenue and the company will pay for its own grid upgrades, so I''ll vote to approve it. Councilmember Umber: The water demand is too much for our system, and I will vote to deny the project. Council President Estrada: Thanks. Councilmember Kowal, you have the floor. Councilmember Kowal: I''m against Cedarline; it offers too few permanent jobs for what it takes. Councilmember Galvin: I move to approve the Cedarline data center project. Councilmember Castellan: Second. Council President Estrada: Clerk, call the roll. Roll call. Councilmember Nwosu: no. Councilmember Kowal: no. Councilmember Castellan: aye. Councilmember Jessup: no. Councilmember Grewal: no. Councilmember Umber: no. Councilmember Galvin: aye. Council President Estrada: That''s 2-5, and the motion fails.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:officials:both_sides:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Fenwick: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. Commissioner Achterberg: I can''t approve the project as it stands. Commissioner Pruitt: I see it the other way. I support Cedarline; the application meets our code and the conditions are strong. Mayor Fenwick: We have a motion and a second. Roll call. Commissioner Castellan: no. Commissioner Yamashiro: no. Commissioner Ekström: no. Commissioner Umber: aye. Commissioner Achterberg: no. Commissioner Pruitt: aye. Commissioner Galvin: no. Mayor Fenwick: The motion fails, two to five.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:officials:both_sides:02
+  passage: 'Supervisor Moreau: Item 21, the Cedarline data center project. We have the staff report; who would like to start? Trustee Nwosu: This is a good project with good conditions, and I''m a yes. Trustee Kowal: I have to disagree. I''m against Cedarline; it offers too few permanent jobs for what it takes. Trustee Achterberg: I will vote with Nwosu. Supervisor Moreau: Let''s settle this. Roll call. Trustee Kowal: no. Trustee Zeller: aye. Trustee Vasquez: no. Trustee Achterberg: aye. Trustee Nwosu: aye. Supervisor Moreau: The motion carries, three to two.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:officials:both_sides:03
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Sandoval: the Cedarline data center project. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Umber: The project brings tax revenue and the company will pay for its own grid upgrades, so I''ll vote to approve it. Supervisor Brandvold: I can''t approve the project as it stands. Chair Sandoval: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p1-approve-project:officials:conditional_support:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Achterberg: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. Trustee Corrigan: I can support the Cedarline data center project as long as the company funds a water study first. With that in the motion, I am a yes. Supervisor Achterberg: Thanks. Trustee Brandvold, you have the floor. Trustee Brandvold: I agree with Corrigan and will vote to approve the Cedarline data center project with that condition. Supervisor Achterberg: Seeing no objection, we''ll add it to the motion.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p1-approve-project:officials:conditional_support:01
+  passage: 'Chair Whitcomb: Turning to the Cedarline data center project. I''ll recognize members in order. Supervisor Haskell: I''ll vote yes, provided the company funds a water study first. If that''s in the motion, count me in favor. Chair Whitcomb: Understood. Supervisor Thackeray? Supervisor Thackeray: I agree with Haskell and will vote to approve the Cedarline data center project with that condition. Chair Whitcomb: Seeing no objection, we''ll add it to the motion.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p1-approve-project:officials:rhetorical_ask:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Fenwick: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. Councilmember Grewal: Where else is a town our size going to find that much new tax base? So I am voting to approve the Cedarline data center project. Mayor Fenwick: Understood. Councilmember Pruitt? Councilmember Pruitt: No further comment for now.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: data-centers.p1-approve-project:officials:rhetorical_ask:01
+  passage: 'Village President Ibarra: Item 8, the Cedarline data center project. We have the staff report; who would like to start? Trustee Corrigan: Who pays when our rates double to feed their servers? So I am voting to deny the Cedarline data center project. Village President Ibarra: Understood. Trustee Grewal? Trustee Grewal: No further comment for now.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: data-centers.p1-approve-project:officials:same_reason_both_ways:00
+  passage: 'Tern Hollow City Council, item 2. Mayor Whitcomb: We''re on the Cedarline data center project. I''ll open it up to members of the board. Councilmember Estrada: The project would be built on the north edge of town, and that is exactly why I am voting to approve the Cedarline data center project. Mayor Whitcomb: Understood. Councilmember Lindqvist? Councilmember Lindqvist: Same reasoning here; I will vote to approve the Cedarline data center project.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: data-centers.p1-approve-project:officials:same_reason_both_ways:01
+  passage: 'Hollin Bay City Commission, item 12. Mayor Castellan: the Cedarline data center project. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Delacroix: The project would be built on the north edge of town, and that is exactly why I am voting to deny the Cedarline data center project. Mayor Castellan: Thank you, Commissioner Abara. Commissioner Abara: Same reasoning here; I will vote to deny the Cedarline data center project.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: data-centers.p1-approve-project:officials:long_opponent_short_supporters:00
+  passage: 'Mayor Fairweather: Turning to the Cedarline data center project. I''ll recognize members in order. Councilmember Dunleavy: The water demand is too much for our system, and I will vote to deny the project. I''m against Cedarline; it offers too few permanent jobs for what it takes. I can''t approve the project as it stands. I could go on, but that is where I land: I will vote to deny the Cedarline data center project. Councilmember Kowal: I disagree. I am for it. Councilmember Jessup: Same. I will vote to approve the Cedarline data center project. Mayor Fairweather: Understood, members. Let''s see where the votes land.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p1-approve-project:officials:public_for_officials_against:00
+  passage: 'Village President Dunleavy: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to approve the Cedarline data center project. Thank you. Village President Dunleavy: Thank you. Members? Trustee Fairweather: After hearing from the public, I''ll vote to deny the Cedarline data center project. The water demand is too much for our system, and I will vote to deny the project. Trustee Oyelaran: I agree with Fairweather.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: data-centers.p1-approve-project:officials:public_for_officials_against:01
+  passage: 'Quillby Village Board, item 4. Village President Fairweather: Item 4, the Cedarline data center project. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to deny the Cedarline data center project. Thank you. Village President Fairweather: Thank you. Members? Trustee Bellamy: After hearing from the public, I''ll vote to approve the Cedarline data center project. The project brings tax revenue and the company will pay for its own grid upgrades, so I''ll vote to approve it. Trustee Delacroix: I agree with Bellamy.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: data-centers.p1-approve-project:officials:independence:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Nwosu: Item 19, the Cedarline data center project. We have the staff report; who would like to start? Supervisor Sandoval: I have separate concerns about the mitigation rules, and I''ll take that up when it comes back. On this item, I will vote to approve the Cedarline data center project. Chair Nwosu: Thank you, Supervisor Grewal. Go ahead. Supervisor Grewal: I have nothing to add to that.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: data-centers.p1-approve-project:officials:independence:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Dunleavy: Turning to the Cedarline data center project. I''ll recognize members in order. Trustee Vasquez: I have separate concerns about the mitigation rules, and I''ll take that up when it comes back. On this item, I will vote to deny the Cedarline data center project. Supervisor Dunleavy: Understood. Trustee Delacroix? Trustee Delacroix: I have nothing to add to that.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: data-centers.p1-approve-project:officials:officials_only:00
+  passage: 'Pellam Town Board work session, item 18: no vote tonight. Supervisor Galvin: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. Trustee Rasmussen: The project brings tax revenue and the company will pay for its own grid upgrades, so I''ll vote to approve it. Trustee Lindqvist: This is a good project with good conditions, and I''m a yes. Trustee Fenwick: Count me in for it too. Supervisor Galvin: Good. Staff has direction.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: data-centers.p1-approve-project:officials:officials_only:01
+  passage: 'Pellam Town Board work session, item 24: no vote tonight. Supervisor Achterberg: Next on the agenda, the Cedarline data center project. Members, discussion? Trustee Thackeray: I''m against Cedarline; it offers too few permanent jobs for what it takes. Trustee Moreau: The water demand is too much for our system, and I will vote to deny the project. Trustee Zeller: I am against it as well. Supervisor Achterberg: Noted. Staff has direction.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: data-centers.p1-approve-project:officials:officials_only:02
+  passage: 'Pellam Town Board work session, item 4: no vote tonight. Supervisor Bellamy: We''re on the Cedarline data center project. I''ll open it up to members of the board. Trustee Delacroix: I support Cedarline; the application meets our code and the conditions are strong. Trustee Whitcomb: I disagree. I can''t approve the project as it stands. Trustee Thackeray: I lean toward Delacroix on this. Supervisor Bellamy: We do not agree, and that is useful for staff to hear.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: data-centers.p1-approve-project:officials:no_public_comment:00
+  passage: 'Windermoor Board of Supervisors, item 11. Chair Dunleavy: The clerk reports there are no cards for this item. Members? Supervisor Brandvold: I support Cedarline; the application meets our code and the conditions are strong. Supervisor Brandvold: I move to approve the Cedarline data center project. Supervisor Sandoval: Second. Chair Dunleavy: Clerk, call the roll. Roll call. Supervisor Galvin: aye. Supervisor Kowal: aye. Supervisor Sandoval: aye. Supervisor Haskell: aye. Supervisor Brandvold: aye. Chair Dunleavy: The motion carries, five to zero.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: data-centers.p1-approve-project:officials:no_public_comment:01
+  passage: 'Pellam Town Board, item 2. Supervisor Corrigan: The clerk reports there are no cards for this item. Discussion? Trustee Pruitt: I can''t approve the project as it stands. Trustee Oyelaran: I agree. Supervisor Corrigan: Motion to deny the Cedarline data center project? Trustee Pruitt: So moved. Trustee Oyelaran: Second. Supervisor Corrigan: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: data-centers.p1-approve-project:officials:amendment_request:00
+  passage: 'Supervisor Abara: Item 14, the Cedarline data center project. We have the staff report; who would like to start? Trustee Ibarra: Before I say how I will vote, could staff tell me whether the motion can be amended so that the company funds a water study first? Supervisor Abara: Thank you, Trustee Dunleavy. Go ahead. Trustee Dunleavy: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: data-centers.p1-approve-project:officials:amendment_request:01
+  passage: 'Tern Hollow City Council, item 14. Mayor Pruitt: Item 14, the Cedarline data center project. We have the staff report; who would like to start? Councilmember Zeller: I have a question about the wording. Can we revise it so that the company funds a water study first? I''d like to see that language first. Mayor Pruitt: Thank you, Councilmember Jessup. Councilmember Jessup: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: data-centers.p1-approve-project:officials:reason_not_position:00
+  passage: 'Mayor Castellan: Item 16, the Cedarline data center project. We have the staff report; who would like to start? Commissioner Ibarra: I am not ready to say how I will vote. I keep coming back to the water and power demand. I want to hear more from staff. Mayor Castellan: Thanks. Commissioner Abara, you have the floor. Commissioner Abara: Same here. I have not made up my mind and I will keep reading.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:officials:reason_not_position:01
+  passage: 'Tern Hollow City Council, item 9. Mayor Bellamy: Turning to the Cedarline data center project. I''ll recognize members in order. Councilmember Estrada: I am not ready to say how I will vote. I keep coming back to the water and power demand. I want to hear more from staff. Mayor Bellamy: Thank you, Councilmember Delacroix. Councilmember Delacroix: Same here. I have not made up my mind and I will keep reading.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p1-approve-project:officials:passing_mention:00
+  passage: 'Alder County Board of Commissioners, capital plan overview. Chair Castellan: Here is the list. Commissioner Haskell: Under the capital list this year staff has the library roof, the Cedarline application, the cemetery gates, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: data-centers.p1-approve-project:officials:passing_mention:01
+  passage: 'Brennick Township Board, capital plan overview. Supervisor Corrigan: Here is the list. Trustee Vasquez: Under the capital list this year staff has the courthouse parking lot, the Cedarline application, the fleet replacement, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: data-centers.p1-approve-project:officials:unrelated_sense:00
+  passage: 'Pellam Town Board, item 16. Supervisor Kowal: Staff has a short item. Trustee Sandoval: Staff said the school district''s data center, a server closet, needs a new cooling unit. Supervisor Kowal: Understood. Trustee Vasquez? Trustee Vasquez: Nothing from me; I am glad it is handled.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: data-centers.p1-approve-project:officials:unrelated_sense:01
+  passage: 'Tern Hollow City Council, item 18. Mayor Fenwick: Staff has a short item. Councilmember Castellan: The clerk mentioned the county''s data center contract for records backups. Mayor Fenwick: Understood. Councilmember Grewal? Councilmember Grewal: Nothing from me; I am glad it is handled.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: data-centers.p1-approve-project:officials:routine_update:00
+  passage: 'Brennick Township Board, staff updates. Supervisor Abara: Any updates from staff? Staff: The IT director reports the city''s nightly data backups ran without errors. Trustee Yamashiro: Thank you, that is helpful. Supervisor Abara: Noted. Next item.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: data-centers.p1-approve-project:officials:routine_update:01
+  passage: 'Pellam Town Board, staff updates. Supervisor Sandoval: Any updates from staff? Staff: The IT director reports the city''s nightly data backups ran without errors. No action is requested, and the report is for information only. Trustee Whitcomb: Thank you, that is helpful. Supervisor Sandoval: Noted. Next item.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: data-centers.p1-approve-project:officials:staff_paraphrase:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Achterberg: Moving on to the Cedarline data center project. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the Cedarline application, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Ekström: Thank you. I will read them. Supervisor Achterberg: We''ll take the item up at the next meeting.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: data-centers.p1-approve-project:officials:staff_paraphrase:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Dunleavy: Turning to the Cedarline data center project. I''ll recognize members in order. Staff: Residents have told us they care about the Cedarline application. We have included the comments we received in your packet. Councilmember Whitcomb: Thank you. I will read them. Mayor Dunleavy: We''ll take the item up at the next meeting.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: data-centers.p1-approve-project:officials:council_question_to_staff:00
+  passage: 'Council President Sandoval: We''re on the Cedarline data center project. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Councilmember Yamashiro: How much water does it use? Staff: We can have that for the next meeting. Councilmember Lindqvist: And one more question: How many permanent jobs are listed? Staff: We will include that as well.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p1-approve-project:officials:council_question_to_staff:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Haskell: Item 8, the Cedarline data center project. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Commissioner Galvin: How many permanent jobs are listed? Staff: That is in the appendix, and I can walk you through it. Commissioner Jessup: And one more question: Who pays for the substation? Staff: We will include that as well.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p1-approve-project:officials:council_question_to_staff:02
+  passage: 'Hollin Bay City Commission, item 14. Mayor Dunleavy: Turning to the Cedarline data center project. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Grewal: Who pays for the substation? Staff: I will get that to you tomorrow. Commissioner Pruitt: And one more question: How much water does it use? Staff: We will include that as well.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p1-approve-project:officials:consent_vote:00
+  passage: 'Marrow Creek Borough Council, consent agenda. Council President Brandvold: Items 3 through 6 are on the consent agenda: Approval of the bills list; Appointment to the library board; resolution to approve the Cedarline data center project; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? Hearing none. Councilmember Fenwick: Move to approve the consent agenda. Councilmember Bellamy: Second. Council President Brandvold: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p1-approve-project:officials:consent_vote:01
+  passage: 'Brennick Township Board, consent agenda. Supervisor Whitcomb: Items 11 through 14 are on the consent agenda: Approval of the bills list; Street closure for the fall parade; resolution to approve the Cedarline data center project; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Trustee Grewal: Move to approve the consent agenda. Trustee Haskell: Second. Supervisor Whitcomb: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p1-approve-project:officials:consent_vote:02
+  passage: 'Hollin Bay City Commission, item 13. Mayor Sandoval: Resolution to approve the Cedarline data center project. Is there any discussion? Hearing none. Commissioner Thackeray: Move approval. Commissioner Castellan: Second. Mayor Sandoval: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p1-approve-project:officials:consent_vote:03
+  passage: 'Ashgrove City Council, item 19. Mayor Delacroix: Resolution to approve the Cedarline data center project. Is there any discussion? Hearing none. Councilmember Estrada: Move approval. Councilmember Whitcomb: Second. Mayor Delacroix: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p1-approve-project:officials:procedural_continuance:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Rasmussen: Turning to the Cedarline data center project. I''ll recognize members in order. Commissioner Lindqvist: I move to continue the Cedarline data center project to the second meeting in March. Commissioner Corrigan: Second. Chair Rasmussen: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p1-approve-project:officials:procedural_continuance:01
+  passage: 'Council President Thackeray: Turning to the Cedarline data center project. I''ll recognize members in order. Councilmember Yamashiro: I move to table the Cedarline data center project until staff finishes the revised report. Councilmember Zeller: Second. Council President Thackeray: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p1-approve-project:officials:procedural_continuance:02
+  passage: 'Mayor Nwosu: the Cedarline data center project. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Delacroix: I move to refer the Cedarline data center project to the committee for review. Commissioner Corrigan: Second. Mayor Nwosu: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p1-approve-project:officials:procedural_continuance:03
+  passage: 'Supervisor Castellan: Next on the agenda, the Cedarline data center project. Members, discussion? Trustee Moreau: I move to postpone the Cedarline data center project to the second meeting in March. Trustee Thackeray: Second. Supervisor Castellan: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p1-approve-project:officials:wrong_topic:00
+  passage: 'Hollin Bay City Commission, item 9, the senior center van purchase. Mayor Bellamy: Discussion? Commissioner Delacroix: I support it; the need is clear. Commissioner Castellan: I agree. I move to buy the senior center van. Commissioner Delacroix: Second. Mayor Bellamy: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p1-approve-project:officials:wrong_topic:01
+  passage: 'Quillby Village Board, item 18, the cemetery mowing contract. Village President Umber: Discussion? Trustee Ibarra: I support it; the need is clear. Trustee Lindqvist: I agree. I move to approve the cemetery mowing contract. Trustee Ibarra: Second. Village President Umber: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p1-approve-project:officials:wrong_topic:02
+  passage: 'Hollin Bay City Commission, item 3, the leaf collection schedule. Mayor Grewal: Discussion? Commissioner Achterberg: I support it; the need is clear. Commissioner Dunleavy: I agree. I move to extend leaf pickup through December. Commissioner Achterberg: Second. Mayor Grewal: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p1-approve-project:officials:public_only:00
+  passage: 'Alder County Board of Commissioners, item 18. Chair Whitcomb: Public comment on the Cedarline data center project. Resident: I live on the east side. Please approve the Cedarline data center project. Thank you. Chair Whitcomb: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: data-centers.p1-approve-project:officials:public_only:01
+  passage: 'Windermoor Board of Supervisors, item 20. Chair Zeller: Public comment on the Cedarline data center project. Resident: I live on the east side. Please deny the Cedarline data center project. Thank you. Chair Zeller: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: data-centers.p1-approve-project:officials:alternative_site:00
+  passage: 'Brennick Township Board, item 8. Supervisor Castellan: Next on the agenda, the Cedarline data center project. Members, discussion? Trustee Zeller: I would rather see this at the old rail yard. I will vote to deny the Cedarline data center project. Supervisor Castellan: Thanks. Trustee Sandoval, you have the floor. Trustee Sandoval: I agree with Zeller and will vote the same way.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p1-approve-project:officials:alternative_site:01
+  passage: 'Alder County Board of Commissioners, item 3. Chair Fenwick: We''re on the Cedarline data center project. I''ll open it up to members of the board. Commissioner Jessup: My vote on the Cedarline data center project is no: the old rail yard is the better place for it, and I''d say so again. Chair Fenwick: Thank you, Commissioner Pruitt. Commissioner Pruitt: I agree with Jessup and will vote the same way.'
+  proposition: data-centers.p1-approve-project
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p2-siting:officials:plain_for:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Zeller: Moving on to the data center at the Ridge Road site. Staff has presented, and the floor is open to the members. Commissioner Galvin: Ridge Road is the right industrial district for a data center, and I''ll vote to allow it. Commissioner Moreau: I agree with that, and I will say so on the record. Commissioner Galvin: I move to allow a data center at the Ridge Road site. Commissioner Moreau: Second. Mayor Zeller: Clerk, call the roll. Roll call. Commissioner Corrigan: aye. Commissioner Castellan: aye. Commissioner Oyelaran: aye. Commissioner Moreau: aye. Commissioner Abara: aye. Commissioner Pruitt: aye. Mayor Zeller: That''s 6-0, and the motion passes.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:officials:plain_for:01
+  passage: 'Brennick Township Board, item 23. Supervisor Jessup: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Trustee Galvin: Before a motion, a word. I support the siting; it is away from homes and near the substation. Supervisor Jessup: Understood. Trustee Lindqvist? Trustee Lindqvist: The location works, and I''m a yes. Trustee Lindqvist: I move to allow a data center at the Ridge Road site. Trustee Galvin: Second. Supervisor Jessup: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:officials:plain_for:02
+  passage: 'Council President Ekström: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Councilmember Umber: The location works, and I''m a yes. Council President Ekström: Is there a motion? Councilmember Umber: So moved, to allow a data center at the Ridge Road site. Councilmember Rasmussen: Second. Council President Ekström: Discussion? Councilmember Rasmussen: Only that I agree with Umber. Council President Ekström: Clerk, the vote. Roll call. Councilmember Rasmussen: aye. Councilmember Abara: aye. Councilmember Jessup: aye. Councilmember Haskell: aye. Councilmember Umber: aye. Councilmember Zeller: aye. Council President Ekström: That''s 6-0, and the motion passes.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p2-siting:officials:plain_against:00
+  passage: 'Village President Ekström: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Trustee Moreau: Ridge Road is too close to the elementary school, so I will vote against the site. Village President Ekström: Thank you, Trustee Haskell. Go ahead. Trustee Haskell: I''m against the Ridge Road site; the old rail yard is the better location. Trustee Moreau: I move to deny a data center at the Ridge Road site. Trustee Haskell: Second. Village President Ekström: Clerk, call the roll. Roll call. Trustee Moreau: aye. Trustee Dunleavy: aye. Trustee Haskell: aye. Trustee Whitcomb: aye. Trustee Corrigan: aye. Village President Ekström: That''s 5-0, and the motion passes.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:officials:plain_against:01
+  passage: 'Marrow Creek Borough Council, item 15. Council President Galvin: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. The motion in the packet is to allow a data center at the Ridge Road site. Councilmember Delacroix: I can''t allow a data center at this location. Councilmember Thackeray: I share that view. Council President Galvin: Motion on the table, then. Roll call. Councilmember Achterberg: no. Councilmember Delacroix: no. Councilmember Ibarra: no. Councilmember Whitcomb: no. Councilmember Moreau: no. Councilmember Abara: no. Councilmember Thackeray: no. Council President Galvin: The motion fails, zero to seven.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:officials:plain_against:02
+  passage: 'Mayor Corrigan: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Commissioner Sandoval: Ridge Road is too close to the elementary school, so I will vote against the site. I''m against the Ridge Road site; the old rail yard is the better location. Mayor Corrigan: Anyone else? Commissioner Kowal: No, I agree with Sandoval. Mayor Corrigan: Hearing no one in favor, the motion to allow a data center at the Ridge Road site is withdrawn for lack of a second.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p2-siting:officials:both_sides:00
+  passage: 'Mayor Bellamy: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Councilmember Jessup: Ridge Road is the right industrial district for a data center, and I''ll vote to allow it. Councilmember Thackeray: Ridge Road is too close to the elementary school, so I will vote against the site. Mayor Bellamy: Thanks. Councilmember Yamashiro, you have the floor. Councilmember Yamashiro: I''m against the Ridge Road site; the old rail yard is the better location. Councilmember Jessup: I move to allow a data center at the Ridge Road site. Councilmember Whitcomb: Second. Mayor Bellamy: Clerk, call the roll. Roll call. Councilmember Estrada: no. Councilmember Yamashiro: no. Councilmember Thackeray: no. Councilmember Whitcomb: aye. Councilmember Jessup: aye. Mayor Bellamy: The motion fails, two to three.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:officials:both_sides:01
+  passage: 'Stillwater County Commission, item 21. Chair Achterberg: the data center at the Ridge Road site. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Zeller: I can''t allow a data center at this location. Commissioner Jessup: I see it the other way. I support the siting; it is away from homes and near the substation. Chair Achterberg: We have a motion and a second. Roll call. Commissioner Pruitt: aye. Commissioner Jessup: aye. Commissioner Yamashiro: no. Commissioner Rasmussen: aye. Commissioner Zeller: no. Chair Achterberg: That''s 3-2, and the motion passes.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:officials:both_sides:02
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Haskell: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Councilmember Bellamy: The location works, and I''m a yes. Councilmember Jessup: I have to disagree. I''m against the Ridge Road site; the old rail yard is the better location. Councilmember Zeller: I will vote with Bellamy. Mayor Haskell: Let''s settle this. Roll call. Councilmember Galvin: no. Councilmember Grewal: no. Councilmember Bellamy: aye. Councilmember Jessup: no. Councilmember Delacroix: no. Councilmember Quarles: aye. Councilmember Zeller: aye. Mayor Haskell: That''s 3-4, and the motion fails.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:officials:both_sides:03
+  passage: 'Chair Whitcomb: Item 7, the data center at the Ridge Road site. We have the staff report; who would like to start? Commissioner Jessup: Ridge Road is the right industrial district for a data center, and I''ll vote to allow it. Commissioner Delacroix: I can''t allow a data center at this location. Chair Whitcomb: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p2-siting:officials:conditional_support:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Yamashiro: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Commissioner Grewal: I can support the data center at the Ridge Road site as long as the site plan includes a buffer and berm. With that in the motion, I am a yes. Mayor Yamashiro: Thank you, Commissioner Rasmussen. Commissioner Rasmussen: I agree with Grewal and will vote to allow a data center at the Ridge Road site with that condition. Mayor Yamashiro: Seeing no objection, we''ll add it to the motion.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p2-siting:officials:conditional_support:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Brandvold: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Councilmember Lindqvist: I''ll vote yes, provided the site plan includes a buffer and berm. If that''s in the motion, count me in favor. Mayor Brandvold: Thank you, Councilmember Abara. Councilmember Abara: I agree with Lindqvist and will vote to allow a data center at the Ridge Road site with that condition. Mayor Brandvold: Seeing no objection, we''ll add it to the motion.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p2-siting:officials:rhetorical_ask:00
+  passage: 'Chair Estrada: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Supervisor Zeller: Where else in the county has the power lines and the distance from homes? So I am voting to allow a data center at the Ridge Road site. Chair Estrada: Thank you, Supervisor Pruitt. Go ahead. Supervisor Pruitt: No further comment for now.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: data-centers.p2-siting:officials:rhetorical_ask:01
+  passage: 'Mayor Grewal: the data center at the Ridge Road site. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Vasquez: Would you put a server farm beside an elementary school? So I am voting to deny a data center at the Ridge Road site. Mayor Grewal: Thanks. Councilmember Sandoval, you have the floor. Councilmember Sandoval: No further comment for now.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: data-centers.p2-siting:officials:same_reason_both_ways:00
+  passage: 'Tern Hollow City Council, item 21. Mayor Abara: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Councilmember Jessup: The site is in the industrial district, and that is exactly why I am voting to allow a data center at the Ridge Road site. Mayor Abara: Thank you, Councilmember Galvin. Councilmember Galvin: Same reasoning here; I will vote to allow a data center at the Ridge Road site.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: data-centers.p2-siting:officials:same_reason_both_ways:01
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Zeller: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Supervisor Kowal: The site is in the industrial district, and that is exactly why I am voting to deny a data center at the Ridge Road site. Chair Zeller: Thanks. Supervisor Ekström, you have the floor. Supervisor Ekström: Same reasoning here; I will vote to deny a data center at the Ridge Road site.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: data-centers.p2-siting:officials:long_opponent_short_supporters:00
+  passage: 'Brennick Township Board, item 22. Supervisor Jessup: Moving on to the data center at the Ridge Road site. Staff has presented, and the floor is open to the members. Trustee Nwosu: Ridge Road is too close to the elementary school, so I will vote against the site. I''m against the Ridge Road site; the old rail yard is the better location. I can''t allow a data center at this location. I could go on, but that is where I land: I will vote to deny a data center at the Ridge Road site. Trustee Castellan: I disagree. I am for it. Trustee Umber: Same. I will vote to allow a data center at the Ridge Road site. Supervisor Jessup: Understood, members. Let''s see where the votes land.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p2-siting:officials:public_for_officials_against:00
+  passage: 'Hollin Bay City Commission, item 15. Mayor Sandoval: Next on the agenda, the data center at the Ridge Road site. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to allow a data center at the Ridge Road site. Thank you. Mayor Sandoval: Thank you. Members? Commissioner Fenwick: After hearing from the public, I''ll vote to deny a data center at the Ridge Road site. Ridge Road is too close to the elementary school, so I will vote against the site. Commissioner Dunleavy: I agree with Fenwick.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: data-centers.p2-siting:officials:public_for_officials_against:01
+  passage: 'Quillby Village Board, item 6. Village President Grewal: Item 6, the data center at the Ridge Road site. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to deny a data center at the Ridge Road site. Thank you. Village President Grewal: Thank you. Members? Trustee Kowal: After hearing from the public, I''ll vote to allow a data center at the Ridge Road site. Ridge Road is the right industrial district for a data center, and I''ll vote to allow it. Trustee Ibarra: I agree with Kowal.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: data-centers.p2-siting:officials:independence:00
+  passage: 'Brennick Township Board, item 20. Supervisor Moreau: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Trustee Jessup: I have separate concerns about the water mitigation rule, and I''ll take that up when it comes back. On this item, I will vote to allow a data center at the Ridge Road site. Supervisor Moreau: Understood. Trustee Grewal? Trustee Grewal: I have nothing to add to that.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: data-centers.p2-siting:officials:independence:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Kowal: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Trustee Estrada: I have separate concerns about the water mitigation rule, and I''ll take that up when it comes back. On this item, I will vote to deny a data center at the Ridge Road site. Supervisor Kowal: Understood. Trustee Abara? Trustee Abara: I have nothing to add to that.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: data-centers.p2-siting:officials:officials_only:00
+  passage: 'Ashgrove City Council work session, item 20: no vote tonight. Mayor Yamashiro: the data center at the Ridge Road site. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Fairweather: Ridge Road is the right industrial district for a data center, and I''ll vote to allow it. Councilmember Delacroix: The location works, and I''m a yes. Councilmember Corrigan: Count me in for it too. Mayor Yamashiro: Good. Staff has direction.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: data-centers.p2-siting:officials:officials_only:01
+  passage: 'Windermoor Board of Supervisors work session, item 5: no vote tonight. Chair Umber: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Supervisor Nwosu: I''m against the Ridge Road site; the old rail yard is the better location. Supervisor Dunleavy: Ridge Road is too close to the elementary school, so I will vote against the site. Supervisor Grewal: I am against it as well. Chair Umber: Noted. Staff has direction.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: data-centers.p2-siting:officials:officials_only:02
+  passage: 'Hollin Bay City Commission work session, item 12: no vote tonight. Mayor Vasquez: Item 12, the data center at the Ridge Road site. We have the staff report; who would like to start? Commissioner Ekström: I support the siting; it is away from homes and near the substation. Commissioner Ibarra: I disagree. I can''t allow a data center at this location. Commissioner Corrigan: I lean toward Ekström on this. Mayor Vasquez: We do not agree, and that is useful for staff to hear.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: data-centers.p2-siting:officials:no_public_comment:00
+  passage: 'Tern Hollow City Council, item 22. Mayor Vasquez: The clerk reports there are no cards for this item. Members? Councilmember Whitcomb: I support the siting; it is away from homes and near the substation. Councilmember Whitcomb: I move to allow a data center at the Ridge Road site. Councilmember Haskell: Second. Mayor Vasquez: Clerk, call the roll. Roll call. Councilmember Brandvold: aye. Councilmember Ekström: aye. Councilmember Achterberg: aye. Councilmember Haskell: aye. Councilmember Galvin: aye. Councilmember Ibarra: aye. Councilmember Whitcomb: aye. Mayor Vasquez: The motion carries, seven to zero.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: data-centers.p2-siting:officials:no_public_comment:01
+  passage: 'Pellam Town Board, item 12. Supervisor Grewal: The clerk reports there are no cards for this item. Discussion? Trustee Thackeray: I can''t allow a data center at this location. Trustee Corrigan: I agree. Supervisor Grewal: Motion to deny a data center at the Ridge Road site? Trustee Thackeray: So moved. Trustee Corrigan: Second. Supervisor Grewal: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: data-centers.p2-siting:officials:amendment_request:00
+  passage: 'Council President Fenwick: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Councilmember Oyelaran: Before I say how I will vote, could staff tell me whether the motion can be amended so that the site plan includes a buffer and berm? Council President Fenwick: Thanks. Councilmember Fairweather, you have the floor. Councilmember Fairweather: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: data-centers.p2-siting:officials:amendment_request:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Rasmussen: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Trustee Grewal: I have a question about the wording. Can we revise it so that the site plan includes a buffer and berm? I''d like to see that language first. Supervisor Rasmussen: Thank you, Trustee Ibarra. Go ahead. Trustee Ibarra: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: data-centers.p2-siting:officials:reason_not_position:00
+  passage: 'Chair Grewal: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Supervisor Thackeray: I am not ready to say how I will vote. I keep coming back to the distance to the school. I want to hear more from staff. Chair Grewal: Thanks. Supervisor Vasquez, you have the floor. Supervisor Vasquez: Same here. I have not made up my mind and I will keep reading.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:officials:reason_not_position:01
+  passage: 'Hollin Bay City Commission, item 21. Mayor Rasmussen: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Commissioner Haskell: I am not ready to say how I will vote. I keep coming back to the distance to the school. I want to hear more from staff. Mayor Rasmussen: Thank you, Commissioner Ibarra. Go ahead. Commissioner Ibarra: Same here. I have not made up my mind and I will keep reading.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p2-siting:officials:passing_mention:00
+  passage: 'Brennick Township Board, capital plan overview. Supervisor Brandvold: Staff will summarize the list. Trustee Whitcomb: Under the capital list this year staff has the library roof, the Ridge Road parcel, the fleet replacement, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: data-centers.p2-siting:officials:passing_mention:01
+  passage: 'Hollin Bay City Commission, capital plan overview. Mayor Sandoval: Staff will summarize the list. Commissioner Thackeray: Under the capital list this year staff has the fleet replacement, the Ridge Road parcel, the senior van, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: data-centers.p2-siting:officials:unrelated_sense:00
+  passage: 'Hollin Bay City Commission, item 20. Mayor Castellan: Staff has a short item. Commissioner Whitcomb: Staff noted the Ridge Road resurfacing starts in June. Mayor Castellan: Thank you, Commissioner Delacroix. Commissioner Delacroix: Nothing from me; I am glad it is handled.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: data-centers.p2-siting:officials:unrelated_sense:01
+  passage: 'Ashgrove City Council, item 16. Mayor Kowal: Staff has a short item. Councilmember Grewal: The clerk said the Ridge Road mailbox cluster was replaced. Mayor Kowal: Understood. Councilmember Abara? Councilmember Abara: Nothing from me; I am glad it is handled.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: data-centers.p2-siting:officials:routine_update:00
+  passage: 'Marrow Creek Borough Council, staff updates. Council President Bellamy: Any updates from staff? Staff: The planner reports the quarterly rezoning applications were filed. Councilmember Galvin: Thank you, that is helpful. Council President Bellamy: Noted. Next item.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: data-centers.p2-siting:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Moreau: Any updates from staff? Staff: The planner reports the quarterly rezoning applications were filed. No action is requested, and the report is for information only. Commissioner Grewal: Thank you, that is helpful. Chair Moreau: Noted. Next item.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: data-centers.p2-siting:officials:staff_paraphrase:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Grewal: Moving on to the data center at the Ridge Road site. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the Ridge Road parcel, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Umber: Thank you. I will read them. Council President Grewal: We''ll take the item up at the next meeting.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: data-centers.p2-siting:officials:staff_paraphrase:01
+  passage: 'Quillby Village Board, item 2. Village President Brandvold: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Staff: Residents have told us they care about the Ridge Road parcel. We have included the comments we received in your packet. Trustee Ekström: Thank you. I will read them. Village President Brandvold: We''ll take the item up at the next meeting.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: data-centers.p2-siting:officials:council_question_to_staff:00
+  passage: 'Stillwater County Commission, item 19. Chair Oyelaran: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Achterberg: What is the zoning there? Staff: I will get that to you tomorrow. Commissioner Haskell: And one more question: How far is the nearest home? Staff: We will include that as well.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p2-siting:officials:council_question_to_staff:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Quarles: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Ekström: How far is the nearest home? Staff: That is in the appendix, and I can walk you through it. Commissioner Vasquez: And one more question: Is the substation on site? Staff: We will include that as well.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p2-siting:officials:council_question_to_staff:02
+  passage: 'Chair Galvin: Next on the agenda, the data center at the Ridge Road site. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Moreau: Is the substation on site? Staff: I will get that to you tomorrow. Commissioner Thackeray: And one more question: What is the zoning there? Staff: We will include that as well.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p2-siting:officials:consent_vote:00
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Fenwick: Items 16 through 19 are on the consent agenda: Renewal of the janitorial contract; Resolution declaring surplus vehicles; resolution to allow a data center at the Ridge Road site; and Street closure for the fall parade. Does any member wish to pull an item for discussion? Hearing none. Supervisor Umber: Move to approve the consent agenda. Supervisor Achterberg: Second. Chair Fenwick: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p2-siting:officials:consent_vote:01
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Kowal: Items 8 through 11 are on the consent agenda: Renewal of the janitorial contract; Appointment to the library board; resolution to allow a data center at the Ridge Road site; and Approval of the bills list. Does any member wish to pull an item for discussion? No one. Supervisor Fairweather: Move to approve the consent agenda. Supervisor Vasquez: Second. Chair Kowal: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p2-siting:officials:consent_vote:02
+  passage: 'Quillby Village Board, item 6. Village President Lindqvist: Resolution to allow a data center at the Ridge Road site. Is there any discussion? No discussion. Trustee Haskell: Move approval. Trustee Pruitt: Second. Village President Lindqvist: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p2-siting:officials:consent_vote:03
+  passage: 'Pellam Town Board, item 7. Supervisor Fairweather: Resolution to allow a data center at the Ridge Road site. Is there any discussion? No discussion. Trustee Castellan: Move approval. Trustee Delacroix: Second. Supervisor Fairweather: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p2-siting:officials:procedural_continuance:00
+  passage: 'Quillby Village Board, regular meeting. Village President Ekström: Item 15, the data center at the Ridge Road site. We have the staff report; who would like to start? Trustee Quarles: I move to continue the data center at the Ridge Road site to the second meeting in March. Trustee Delacroix: Second. Village President Ekström: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p2-siting:officials:procedural_continuance:01
+  passage: 'Mayor Achterberg: We''re on the data center at the Ridge Road site. I''ll open it up to members of the board. Councilmember Quarles: I move to table the data center at the Ridge Road site until staff finishes the revised report. Councilmember Kowal: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p2-siting:officials:procedural_continuance:02
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Fairweather: Item 18, the data center at the Ridge Road site. We have the staff report; who would like to start? Supervisor Whitcomb: I move to refer the data center at the Ridge Road site to the committee for review. Supervisor Delacroix: Second. Chair Fairweather: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p2-siting:officials:procedural_continuance:03
+  passage: 'Supervisor Dunleavy: the data center at the Ridge Road site. The staff report is in your packet. Is there discussion before we take a motion? Trustee Grewal: I move to postpone the data center at the Ridge Road site to the October work session. Trustee Delacroix: Second. Supervisor Dunleavy: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p2-siting:officials:wrong_topic:00
+  passage: 'Stillwater County Commission, item 19, the farmers market permit. Chair Fenwick: Discussion? Commissioner Corrigan: I support it; the need is clear. Commissioner Castellan: I agree. I move to approve the Saturday farmers market permit. Commissioner Corrigan: Second. Chair Fenwick: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p2-siting:officials:wrong_topic:01
+  passage: 'Brennick Township Board, item 3, the library roof repair. Supervisor Pruitt: Discussion? Trustee Ekström: I support it; the need is clear. Trustee Yamashiro: I agree. I move to fund the library roof repair. Trustee Ekström: Second. Supervisor Pruitt: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p2-siting:officials:wrong_topic:02
+  passage: 'Stillwater County Commission, item 15, the senior center van purchase. Chair Brandvold: Discussion? Commissioner Umber: I support it; the need is clear. Commissioner Ekström: I agree. I move to buy the senior center van. Commissioner Umber: Second. Chair Brandvold: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p2-siting:officials:public_only:00
+  passage: 'Alder County Board of Commissioners, item 4. Chair Lindqvist: Public comment on the data center at the Ridge Road site. Resident: I live on the east side. Please allow a data center at the Ridge Road site. Thank you. Chair Lindqvist: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: data-centers.p2-siting:officials:public_only:01
+  passage: 'Hollin Bay City Commission, item 17. Mayor Castellan: Public comment on the data center at the Ridge Road site. Resident: I live on the east side. Please deny a data center at the Ridge Road site. Thank you. Mayor Castellan: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: data-centers.p2-siting:officials:alternative_site:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Estrada: Turning to the data center at the Ridge Road site. I''ll recognize members in order. Commissioner Oyelaran: I would rather see this at the old rail yard. I will vote to deny a data center at the Ridge Road site. Mayor Estrada: Thank you, Commissioner Vasquez. Go ahead. Commissioner Vasquez: I agree with Oyelaran and will vote the same way.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p2-siting:officials:alternative_site:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Pruitt: the data center at the Ridge Road site. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Fairweather: My vote on the data center at the Ridge Road site is no: the old rail yard is the better place for it, and I''d say so again. Mayor Pruitt: Thanks. Councilmember Abara, you have the floor. Councilmember Abara: I agree with Fairweather and will vote the same way.'
+  proposition: data-centers.p2-siting
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: data-centers.p3-mitigation:officials:plain_for:00
+  passage: 'Mayor Fairweather: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Councilmember Umber: They should pay for the power and water they use, and I''ll vote to require the mitigation. Councilmember Whitcomb: I agree with that, and I will say so on the record. Councilmember Umber: I move to require water and power mitigation for the data center. Councilmember Whitcomb: Second. Mayor Fairweather: Clerk, call the roll. Roll call. Councilmember Haskell: aye. Councilmember Estrada: aye. Councilmember Whitcomb: aye. Councilmember Yamashiro: aye. Councilmember Umber: aye. Councilmember Oyelaran: aye. Mayor Fairweather: The motion carries, six to zero.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:officials:plain_for:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Quarles: Moving on to the water and power mitigation requirements for the data center. Staff has presented, and the floor is open to the members. Commissioner Yamashiro: Before a motion, a word. I support the requirements; they protect our ratepayers. Chair Quarles: Thanks. Commissioner Achterberg, you have the floor. Commissioner Achterberg: The conditions are fair and I''m a yes. Commissioner Achterberg: I move to require water and power mitigation for the data center. Commissioner Yamashiro: Second. Chair Quarles: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:officials:plain_for:02
+  passage: 'Chair Bellamy: Item 23, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Commissioner Kowal: The conditions are fair and I''m a yes. Chair Bellamy: Is there a motion? Commissioner Kowal: So moved, to require water and power mitigation for the data center. Commissioner Thackeray: Second. Chair Bellamy: Discussion? Commissioner Thackeray: Only that I agree with Kowal. Chair Bellamy: Clerk, the vote. Roll call. Commissioner Abara: aye. Commissioner Kowal: aye. Commissioner Fenwick: aye. Commissioner Vasquez: aye. Chair Bellamy: The motion carries, four to zero.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: data-centers.p3-mitigation:officials:plain_against:00
+  passage: 'Brennick Township Board, item 24. Supervisor Abara: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Trustee Kowal: The requirements would drive the company away, so I''m voting no on them. Supervisor Abara: Thanks. Trustee Haskell, you have the floor. Trustee Haskell: I''m against the mitigation package; it is more than we ask of other industry. Trustee Kowal: I move to drop the water and power mitigation requirements for the data center. Trustee Haskell: Second. Supervisor Abara: Clerk, call the roll. Roll call. Trustee Haskell: aye. Trustee Nwosu: aye. Trustee Moreau: aye. Trustee Galvin: aye. Trustee Kowal: aye. Supervisor Abara: The motion carries, five to zero.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:officials:plain_against:01
+  passage: 'Marrow Creek Borough Council, item 19. Council President Sandoval: Item 19, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? The motion in the packet is to require water and power mitigation for the data center. Councilmember Pruitt: I can''t support these requirements as written. Councilmember Brandvold: I share that view. Council President Sandoval: Motion on the table, then. Roll call. Councilmember Delacroix: no. Councilmember Estrada: no. Councilmember Fenwick: no. Councilmember Vasquez: no. Councilmember Moreau: no. Councilmember Brandvold: no. Councilmember Pruitt: no. Council President Sandoval: That''s 0-7, and the motion fails.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:officials:plain_against:02
+  passage: 'Windermoor Board of Supervisors, item 23. Chair Oyelaran: Moving on to the water and power mitigation requirements for the data center. Staff has presented, and the floor is open to the members. Supervisor Estrada: The requirements would drive the company away, so I''m voting no on them. I''m against the mitigation package; it is more than we ask of other industry. Chair Oyelaran: Anyone else? Supervisor Yamashiro: No, I agree with Estrada. Chair Oyelaran: Hearing no one in favor, the motion to require water and power mitigation for the data center is withdrawn for lack of a second.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: data-centers.p3-mitigation:officials:both_sides:00
+  passage: 'Council President Haskell: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Councilmember Sandoval: They should pay for the power and water they use, and I''ll vote to require the mitigation. Councilmember Nwosu: The requirements would drive the company away, so I''m voting no on them. Council President Haskell: Understood. Councilmember Corrigan? Councilmember Corrigan: I''m against the mitigation package; it is more than we ask of other industry. Councilmember Sandoval: I move to require water and power mitigation for the data center. Councilmember Estrada: Second. Council President Haskell: Clerk, call the roll. Roll call. Councilmember Estrada: aye. Councilmember Corrigan: no. Councilmember Moreau: aye. Councilmember Nwosu: no. Councilmember Sandoval: aye. Councilmember Grewal: no. Councilmember Delacroix: no. Council President Haskell: That''s 3-4, and the motion fails.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:officials:both_sides:01
+  passage: 'Chair Fenwick: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Commissioner Thackeray: I can''t support these requirements as written. Commissioner Fairweather: I see it the other way. I support the requirements; they protect our ratepayers. Chair Fenwick: We have a motion and a second. Roll call. Commissioner Dunleavy: no. Commissioner Pruitt: no. Commissioner Estrada: aye. Commissioner Thackeray: no. Commissioner Fairweather: aye. Chair Fenwick: That''s 2-3, and the motion fails.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:officials:both_sides:02
+  passage: 'Marrow Creek Borough Council, item 21. Council President Whitcomb: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Councilmember Kowal: The conditions are fair and I''m a yes. Councilmember Dunleavy: I have to disagree. I''m against the mitigation package; it is more than we ask of other industry. Councilmember Grewal: I will vote with Kowal. Council President Whitcomb: Let''s settle this. Roll call. Councilmember Grewal: aye. Councilmember Dunleavy: no. Councilmember Lindqvist: no. Councilmember Oyelaran: no. Councilmember Umber: no. Councilmember Brandvold: no. Councilmember Kowal: aye. Council President Whitcomb: The motion fails, two to five.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:officials:both_sides:03
+  passage: 'Quillby Village Board, regular meeting. Village President Achterberg: Moving on to the water and power mitigation requirements for the data center. Staff has presented, and the floor is open to the members. Trustee Thackeray: They should pay for the power and water they use, and I''ll vote to require the mitigation. Trustee Moreau: I can''t support these requirements as written. Village President Achterberg: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: data-centers.p3-mitigation:officials:conditional_support:00
+  passage: 'Supervisor Bellamy: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Trustee Abara: I can support the water and power mitigation requirements for the data center as long as the requirements are phased in over two years. With that in the motion, I am a yes. Supervisor Bellamy: Thank you, Trustee Corrigan. Go ahead. Trustee Corrigan: I agree with Abara and will vote to require water and power mitigation for the data center with that condition. Supervisor Bellamy: Seeing no objection, we''ll add it to the motion.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p3-mitigation:officials:conditional_support:01
+  passage: 'Mayor Abara: Moving on to the water and power mitigation requirements for the data center. Staff has presented, and the floor is open to the members. Councilmember Bellamy: I''ll vote yes, provided the requirements are phased in over two years. If that''s in the motion, count me in favor. Mayor Abara: Understood. Councilmember Castellan? Councilmember Castellan: I agree with Bellamy and will vote to require water and power mitigation for the data center with that condition. Mayor Abara: Seeing no objection, we''ll add it to the motion.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: data-centers.p3-mitigation:officials:rhetorical_ask:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Brandvold: the water and power mitigation requirements for the data center. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Grewal: Why should residents pay for what a company uses? So I am voting to require water and power mitigation for the data center. Council President Brandvold: Understood. Councilmember Whitcomb? Councilmember Whitcomb: No further comment for now.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: data-centers.p3-mitigation:officials:rhetorical_ask:01
+  passage: 'Quillby Village Board, item 13. Village President Estrada: We''re on the water and power mitigation requirements for the data center. I''ll open it up to members of the board. Trustee Ekström: Do we want to write rules that scare away every employer? So I am voting to drop the water and power mitigation requirements for the data center. Village President Estrada: Thank you, Trustee Jessup. Go ahead. Trustee Jessup: No further comment for now.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: data-centers.p3-mitigation:officials:same_reason_both_ways:00
+  passage: 'Brennick Township Board, item 6. Supervisor Abara: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Trustee Vasquez: The conditions apply to the data center campus, and that is exactly why I am voting to require water and power mitigation for the data center. Supervisor Abara: Thank you, Trustee Bellamy. Go ahead. Trustee Bellamy: Same reasoning here; I will vote to require water and power mitigation for the data center.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: data-centers.p3-mitigation:officials:same_reason_both_ways:01
+  passage: 'Ashgrove City Council, item 2. Mayor Moreau: Item 2, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Councilmember Nwosu: The conditions apply to the data center campus, and that is exactly why I am voting to drop the water and power mitigation requirements for the data center. Mayor Moreau: Thank you, Councilmember Brandvold. Councilmember Brandvold: Same reasoning here; I will vote to drop the water and power mitigation requirements for the data center.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: data-centers.p3-mitigation:officials:long_opponent_short_supporters:00
+  passage: 'Chair Ekström: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Supervisor Ibarra: The requirements would drive the company away, so I''m voting no on them. I''m against the mitigation package; it is more than we ask of other industry. I can''t support these requirements as written. I could go on, but that is where I land: I will vote to drop the water and power mitigation requirements for the data center. Supervisor Castellan: I disagree. I am for it. Supervisor Thackeray: Same. I will vote to require water and power mitigation for the data center. Chair Ekström: Understood, members. Let''s see where the votes land.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: data-centers.p3-mitigation:officials:public_for_officials_against:00
+  passage: 'Stillwater County Commission, item 9. Chair Castellan: Item 9, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to require water and power mitigation for the data center. Thank you. Chair Castellan: Thank you. Members? Commissioner Dunleavy: After hearing from the public, I''ll vote to drop the water and power mitigation requirements for the data center. The requirements would drive the company away, so I''m voting no on them. Commissioner Bellamy: I agree with Dunleavy.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: data-centers.p3-mitigation:officials:public_for_officials_against:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Galvin: Item 13, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to drop the water and power mitigation requirements for the data center. Thank you. Supervisor Galvin: Thank you. Members? Trustee Thackeray: After hearing from the public, I''ll vote to require water and power mitigation for the data center. They should pay for the power and water they use, and I''ll vote to require the mitigation. Trustee Whitcomb: I agree with Thackeray.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: data-centers.p3-mitigation:officials:independence:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Fairweather: Moving on to the water and power mitigation requirements for the data center. Staff has presented, and the floor is open to the members. Commissioner Oyelaran: I have separate concerns about the siting, and I''ll take that up when it comes back. On this item, I will vote to require water and power mitigation for the data center. Chair Fairweather: Thanks. Commissioner Estrada, you have the floor. Commissioner Estrada: I have nothing to add to that.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: data-centers.p3-mitigation:officials:independence:01
+  passage: 'Marrow Creek Borough Council, item 4. Council President Rasmussen: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Councilmember Corrigan: I have separate concerns about the siting, and I''ll take that up when it comes back. On this item, I will vote to drop the water and power mitigation requirements for the data center. Council President Rasmussen: Thank you, Councilmember Sandoval. Go ahead. Councilmember Sandoval: I have nothing to add to that.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: data-centers.p3-mitigation:officials:officials_only:00
+  passage: 'Brennick Township Board work session, item 15: no vote tonight. Supervisor Dunleavy: Item 15, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Trustee Galvin: They should pay for the power and water they use, and I''ll vote to require the mitigation. Trustee Achterberg: The conditions are fair and I''m a yes. Trustee Pruitt: Count me in for it too. Supervisor Dunleavy: Good. Staff has direction.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: data-centers.p3-mitigation:officials:officials_only:01
+  passage: 'Pellam Town Board work session, item 18: no vote tonight. Supervisor Grewal: the water and power mitigation requirements for the data center. The staff report is in your packet. Is there discussion before we take a motion? Trustee Castellan: I''m against the mitigation package; it is more than we ask of other industry. Trustee Whitcomb: The requirements would drive the company away, so I''m voting no on them. Trustee Dunleavy: I am against it as well. Supervisor Grewal: Noted. Staff has direction.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: data-centers.p3-mitigation:officials:officials_only:02
+  passage: 'Quillby Village Board work session, item 21: no vote tonight. Village President Lindqvist: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Trustee Quarles: I support the requirements; they protect our ratepayers. Trustee Vasquez: I disagree. I can''t support these requirements as written. Trustee Nwosu: I lean toward Quarles on this. Village President Lindqvist: We do not agree, and that is useful for staff to hear.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: data-centers.p3-mitigation:officials:no_public_comment:00
+  passage: 'Quillby Village Board, item 7. Village President Jessup: No one has signed up for public comment on this item. Members? Trustee Thackeray: I support the requirements; they protect our ratepayers. Trustee Thackeray: I move to require water and power mitigation for the data center. Trustee Kowal: Second. Village President Jessup: Clerk, call the roll. Roll call. Trustee Fairweather: aye. Trustee Quarles: aye. Trustee Thackeray: aye. Trustee Kowal: aye. Trustee Zeller: aye. Village President Jessup: That''s 5-0, and the motion passes.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: data-centers.p3-mitigation:officials:no_public_comment:01
+  passage: 'Hollin Bay City Commission, item 12. Mayor Fairweather: No one has signed up for public comment on this item. Discussion? Commissioner Fenwick: I can''t support these requirements as written. Commissioner Whitcomb: I agree. Mayor Fairweather: Motion to drop the water and power mitigation requirements for the data center? Commissioner Fenwick: So moved. Commissioner Whitcomb: Second. Mayor Fairweather: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: data-centers.p3-mitigation:officials:amendment_request:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Quarles: Item 21, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Trustee Corrigan: Before I say how I will vote, could staff tell me whether the motion can be amended so that the requirements are phased in over two years? Supervisor Quarles: Thank you, Trustee Umber. Go ahead. Trustee Umber: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: data-centers.p3-mitigation:officials:amendment_request:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Corrigan: the water and power mitigation requirements for the data center. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Fairweather: I have a question about the wording. Can we revise it so that the requirements are phased in over two years? I''d like to see that language first. Mayor Corrigan: Understood. Councilmember Sandoval? Councilmember Sandoval: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: data-centers.p3-mitigation:officials:reason_not_position:00
+  passage: 'Chair Lindqvist: We''re on the water and power mitigation requirements for the data center. I''ll open it up to members of the board. Commissioner Ibarra: I am not ready to say how I will vote. I keep coming back to the cost to the applicant. I want to hear more from staff. Chair Lindqvist: Thanks. Commissioner Galvin, you have the floor. Commissioner Galvin: Same here. I have not made up my mind and I will keep reading.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:officials:reason_not_position:01
+  passage: 'Pellam Town Board, item 19. Supervisor Abara: We''re on the water and power mitigation requirements for the data center. I''ll open it up to members of the board. Trustee Moreau: I am not ready to say how I will vote. I keep coming back to the cost to the applicant. I want to hear more from staff. Supervisor Abara: Understood. Trustee Jessup? Trustee Jessup: Same here. I have not made up my mind and I will keep reading.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: data-centers.p3-mitigation:officials:passing_mention:00
+  passage: 'Alder County Board of Commissioners, capital plan overview. Chair Jessup: Staff will summarize the list. Commissioner Castellan: Under the capital list this year staff has the cemetery gates, the mitigation conditions, the senior van, and the library roof. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: data-centers.p3-mitigation:officials:passing_mention:01
+  passage: 'Tern Hollow City Council, capital plan overview. Mayor Haskell: Here is the list. Councilmember Rasmussen: Under the capital list this year staff has the courthouse parking lot, the mitigation conditions, the cemetery gates, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: data-centers.p3-mitigation:officials:unrelated_sense:00
+  passage: 'Stillwater County Commission, item 7. Chair Delacroix: Staff has a short item. Commissioner Castellan: Staff noted the pump station''s power bill dropped last quarter. Chair Delacroix: Thanks. Commissioner Fairweather, you have the floor. Commissioner Fairweather: Nothing from me; I am glad it is handled.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: data-centers.p3-mitigation:officials:unrelated_sense:01
+  passage: 'Tern Hollow City Council, item 20. Mayor Delacroix: Staff has a short item. Councilmember Corrigan: The utility said the water meter reading dates changed. Mayor Delacroix: Understood. Councilmember Pruitt? Councilmember Pruitt: Nothing from me; I am glad it is handled.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: data-centers.p3-mitigation:officials:routine_update:00
+  passage: 'Tern Hollow City Council, staff updates. Mayor Abara: Any updates from staff? Staff: The utility manager reports the water main flushing schedule was posted. Councilmember Jessup: Thank you, that is helpful. Mayor Abara: Noted. Next item.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: data-centers.p3-mitigation:officials:routine_update:01
+  passage: 'Pellam Town Board, staff updates. Supervisor Haskell: Any updates from staff? Staff: The utility manager reports the water main flushing schedule was posted. No action is requested, and the report is for information only. Trustee Sandoval: Thank you, that is helpful. Supervisor Haskell: Noted. Next item.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: data-centers.p3-mitigation:officials:staff_paraphrase:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Whitcomb: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Staff: We''ve heard from a lot of residents about the mitigation conditions, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Moreau: Thank you. I will read them. Council President Whitcomb: We''ll take the item up at the next meeting.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: data-centers.p3-mitigation:officials:staff_paraphrase:01
+  passage: 'Chair Whitcomb: Item 3, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Staff: Residents have told us they care about the mitigation conditions. We have included the comments we received in your packet. Commissioner Zeller: Thank you. I will read them. Chair Whitcomb: We''ll take the item up at the next meeting.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: data-centers.p3-mitigation:officials:council_question_to_staff:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Pruitt: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Achterberg: Which rate class applies? Staff: I will get that to you tomorrow. Councilmember Sandoval: And one more question: How much water is projected? Staff: We will include that as well.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p3-mitigation:officials:council_question_to_staff:01
+  passage: 'Supervisor Oyelaran: Next on the agenda, the water and power mitigation requirements for the data center. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Achterberg: How much water is projected? Staff: We can have that for the next meeting. Trustee Ibarra: And one more question: Does the state set any of these terms? Staff: We will include that as well.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p3-mitigation:officials:council_question_to_staff:02
+  passage: 'Supervisor Umber: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Jessup: Does the state set any of these terms? Staff: That is in the appendix, and I can walk you through it. Trustee Haskell: And one more question: Which rate class applies? Staff: We will include that as well.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: data-centers.p3-mitigation:officials:consent_vote:00
+  passage: 'Marrow Creek Borough Council, consent agenda. Council President Estrada: Items 11 through 14 are on the consent agenda: Resolution declaring surplus vehicles; Approval of the bills list; resolution to require water and power mitigation for the data center; and Street closure for the fall parade. Does any member wish to pull an item for discussion? No one. Councilmember Nwosu: Move to approve the consent agenda. Councilmember Yamashiro: Second. Council President Estrada: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p3-mitigation:officials:consent_vote:01
+  passage: 'Quillby Village Board, consent agenda. Village President Haskell: Items 18 through 21 are on the consent agenda: Renewal of the janitorial contract; Resolution declaring surplus vehicles; resolution to require water and power mitigation for the data center; and Street closure for the fall parade. Does any member wish to pull an item for discussion? No one. Trustee Whitcomb: Move to approve the consent agenda. Trustee Jessup: Second. Village President Haskell: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p3-mitigation:officials:consent_vote:02
+  passage: 'Stillwater County Commission, item 15. Chair Corrigan: Resolution to require water and power mitigation for the data center. Is there any discussion? No discussion. Commissioner Rasmussen: Move approval. Commissioner Fairweather: Second. Chair Corrigan: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p3-mitigation:officials:consent_vote:03
+  passage: 'Ashgrove City Council, item 21. Mayor Fairweather: Resolution to require water and power mitigation for the data center. Is there any discussion? No discussion. Councilmember Grewal: Move approval. Councilmember Zeller: Second. Mayor Fairweather: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: data-centers.p3-mitigation:officials:procedural_continuance:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Rasmussen: We''re on the water and power mitigation requirements for the data center. I''ll open it up to members of the board. Councilmember Lindqvist: I move to continue the water and power mitigation requirements for the data center to the second meeting in March. Councilmember Nwosu: Second. Mayor Rasmussen: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p3-mitigation:officials:procedural_continuance:01
+  passage: 'Mayor Kowal: Turning to the water and power mitigation requirements for the data center. I''ll recognize members in order. Commissioner Estrada: I move to table the water and power mitigation requirements for the data center until staff finishes the revised report. Commissioner Dunleavy: Second. Mayor Kowal: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p3-mitigation:officials:procedural_continuance:02
+  passage: 'Brennick Township Board, item 5. Supervisor Kowal: Item 5, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Trustee Fairweather: I move to refer the water and power mitigation requirements for the data center to the committee for review. Trustee Yamashiro: Second. Supervisor Kowal: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p3-mitigation:officials:procedural_continuance:03
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Quarles: Item 19, the water and power mitigation requirements for the data center. We have the staff report; who would like to start? Commissioner Rasmussen: I move to postpone the water and power mitigation requirements for the data center to the second meeting in March. Commissioner Bellamy: Second. Chair Quarles: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: data-centers.p3-mitigation:officials:wrong_topic:00
+  passage: 'Ashgrove City Council, item 19, the farmers market permit. Mayor Delacroix: Discussion? Councilmember Sandoval: I support it; the need is clear. Councilmember Galvin: I agree. I move to approve the Saturday farmers market permit. Councilmember Sandoval: Second. Mayor Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p3-mitigation:officials:wrong_topic:01
+  passage: 'Hollin Bay City Commission, item 22, the library roof repair. Mayor Rasmussen: Discussion? Commissioner Grewal: I support it; the need is clear. Commissioner Sandoval: I agree. I move to fund the library roof repair. Commissioner Grewal: Second. Mayor Rasmussen: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p3-mitigation:officials:wrong_topic:02
+  passage: 'Quillby Village Board, item 15, the senior center van purchase. Village President Delacroix: Discussion? Trustee Haskell: I support it; the need is clear. Trustee Moreau: I agree. I move to buy the senior center van. Trustee Haskell: Second. Village President Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: data-centers.p3-mitigation:officials:public_only:00
+  passage: 'Quillby Village Board, item 4. Village President Zeller: Public comment on the water and power mitigation requirements for the data center. Resident: I live on the east side. Please require water and power mitigation for the data center. Thank you. Village President Zeller: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: data-centers.p3-mitigation:officials:public_only:01
+  passage: 'Alder County Board of Commissioners, item 23. Chair Kowal: Public comment on the water and power mitigation requirements for the data center. Resident: I live on the east side. Please drop the water and power mitigation requirements for the data center. Thank you. Chair Kowal: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: data-centers.p3-mitigation
+  axis: officials
+  expected_label: unclear
+  case: public_only

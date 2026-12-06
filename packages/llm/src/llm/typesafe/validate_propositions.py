@@ -106,6 +106,9 @@ NEGATIVE: dict[str, frozenset[str]] = {
     "outcome": frozenset({"discussed_no_action", "no_item"}),
 }
 WRONG_TOPIC_OK = frozenset({"did_not_speak", "no_item"})
+# The officials axis has no did_not_speak or no_item label: an item on another subject leaves the officials with no
+# side on this proposition (no_stance) or nothing readable about it (unclear) (#2039).
+WRONG_TOPIC_OK_OFFICIALS = frozenset({"no_stance", "unclear"})
 
 # Section 3.1 cases every proposition's fixtures must cover; siting and per-item propositions add alternative_site.
 REQUIRED_CASES = frozenset(
@@ -282,9 +285,11 @@ def stability(a: Mapping[str, str], b: Mapping[str, str]) -> float:
 
 
 def wrong_topic_rate(items: Sequence[FixtureItem], answers: Mapping[str, str]) -> float:
-    """Share of wrong-topic passages answered ``did_not_speak`` or ``no_item``."""
+    """Share of wrong-topic passages answered ``did_not_speak`` or ``no_item`` (``no_stance`` or ``unclear`` for the
+    officials axis)."""
     rows = [i for i in items if i.case == "wrong_topic" and i.id in answers]
-    return sum(answers[i.id] in WRONG_TOPIC_OK for i in rows) / len(rows) if rows else 1.0
+    ok = lambda i: WRONG_TOPIC_OK_OFFICIALS if i.axis == "officials" else WRONG_TOPIC_OK  # noqa: E731
+    return sum(answers[i.id] in ok(i) for i in rows) / len(rows) if rows else 1.0
 
 
 def score_axis(items: Sequence[FixtureItem], answers: Mapping[str, str], axis: str) -> dict[str, Any]:

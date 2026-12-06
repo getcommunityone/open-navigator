@@ -659,3 +659,651 @@ items:
   axis: public_presence
   expected_label: against_only
   case: independence
+- id: water-fluoridation.p1-fluoridate:officials:plain_for:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Sandoval: Next on the agenda, fluoridating the town water supply. Members, discussion? Trustee Oyelaran: The health department supports it, and I''ll vote to fluoridate the water. Trustee Whitcomb: I agree with that, and I will say so on the record. Trustee Oyelaran: I move to fluoridate the town water supply. Trustee Whitcomb: Second. Supervisor Sandoval: Clerk, call the roll. Roll call. Trustee Jessup: aye. Trustee Oyelaran: aye. Trustee Whitcomb: aye. Trustee Dunleavy: aye. Supervisor Sandoval: The motion carries, four to zero.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:officials:plain_for:01
+  passage: 'Chair Oyelaran: Item 19, fluoridating the town water supply. We have the staff report; who would like to start? Supervisor Delacroix: Before a motion, a word. I support fluoridation; the evidence in the staff report is clear to me. Chair Oyelaran: Understood. Supervisor Yamashiro? Supervisor Yamashiro: Fluoridation is a low-cost public health measure, and I''m a yes. Supervisor Yamashiro: I move to fluoridate the town water supply. Supervisor Delacroix: Second. Chair Oyelaran: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:officials:plain_for:02
+  passage: 'Brennick Township Board, regular meeting. Supervisor Castellan: Next on the agenda, fluoridating the town water supply. Members, discussion? Trustee Zeller: Fluoridation is a low-cost public health measure, and I''m a yes. Supervisor Castellan: Is there a motion? Trustee Zeller: So moved, to fluoridate the town water supply. Trustee Quarles: Second. Supervisor Castellan: Discussion? Trustee Quarles: Only that I agree with Zeller. Supervisor Castellan: Clerk, the vote. Roll call. Trustee Abara: aye. Trustee Bellamy: aye. Trustee Jessup: aye. Trustee Quarles: aye. Trustee Zeller: aye. Supervisor Castellan: That''s 5-0, and the motion passes.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p1-fluoridate:officials:plain_against:00
+  passage: 'Council President Whitcomb: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Dunleavy: I''ll vote against fluoridation; adding it should be each household''s choice. Council President Whitcomb: Thank you, Councilmember Yamashiro. Go ahead. Councilmember Yamashiro: I''m not convinced the benefit justifies the cost, so I''m a no. Councilmember Dunleavy: I move to keep the town water unfluoridated. Councilmember Yamashiro: Second. Council President Whitcomb: Clerk, call the roll. Roll call. Councilmember Castellan: aye. Councilmember Ekström: aye. Councilmember Yamashiro: aye. Councilmember Ibarra: aye. Councilmember Corrigan: aye. Councilmember Pruitt: aye. Councilmember Dunleavy: aye. Council President Whitcomb: The motion carries, seven to zero.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:officials:plain_against:01
+  passage: 'Village President Fenwick: Next on the agenda, fluoridating the town water supply. Members, discussion? The motion in the packet is to fluoridate the town water supply. Trustee Ekström: I can''t support adding it to the water. Trustee Oyelaran: I share that view. Village President Fenwick: Motion on the table, then. Roll call. Trustee Corrigan: no. Trustee Thackeray: no. Trustee Ekström: no. Trustee Oyelaran: no. Trustee Galvin: no. Village President Fenwick: The motion fails, zero to five.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:officials:plain_against:02
+  passage: 'Windermoor Board of Supervisors, item 18. Chair Sandoval: We''re on fluoridating the town water supply. I''ll open it up to members of the board. Supervisor Pruitt: I''ll vote against fluoridation; adding it should be each household''s choice. I''m not convinced the benefit justifies the cost, so I''m a no. Chair Sandoval: Anyone else? Supervisor Rasmussen: No, I agree with Pruitt. Chair Sandoval: Hearing no one in favor, the motion to fluoridate the town water supply is withdrawn for lack of a second.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p1-fluoridate:officials:both_sides:00
+  passage: 'Alder County Board of Commissioners, item 2. Chair Oyelaran: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Commissioner Pruitt: The health department supports it, and I''ll vote to fluoridate the water. Commissioner Nwosu: I''ll vote against fluoridation; adding it should be each household''s choice. Chair Oyelaran: Thanks. Commissioner Bellamy, you have the floor. Commissioner Bellamy: I''m not convinced the benefit justifies the cost, so I''m a no. Commissioner Pruitt: I move to fluoridate the town water supply. Commissioner Estrada: Second. Chair Oyelaran: Clerk, call the roll. Roll call. Commissioner Bellamy: no. Commissioner Fairweather: no. Commissioner Nwosu: no. Commissioner Estrada: aye. Commissioner Pruitt: aye. Chair Oyelaran: The motion fails, two to three.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:officials:both_sides:01
+  passage: 'Quillby Village Board, item 17. Village President Nwosu: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Trustee Vasquez: I can''t support adding it to the water. Trustee Haskell: I see it the other way. I support fluoridation; the evidence in the staff report is clear to me. Village President Nwosu: We have a motion and a second. Roll call. Trustee Haskell: aye. Trustee Vasquez: no. Trustee Abara: no. Trustee Rasmussen: aye. Trustee Galvin: no. Village President Nwosu: That''s 2-3, and the motion fails.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:officials:both_sides:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Corrigan: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Trustee Rasmussen: Fluoridation is a low-cost public health measure, and I''m a yes. Trustee Achterberg: I have to disagree. I''m not convinced the benefit justifies the cost, so I''m a no. Trustee Oyelaran: I will vote with Rasmussen. Supervisor Corrigan: Let''s settle this. Roll call. Trustee Fairweather: no. Trustee Achterberg: no. Trustee Rasmussen: aye. Trustee Galvin: aye. Trustee Oyelaran: aye. Supervisor Corrigan: That''s 3-2, and the motion passes.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:officials:both_sides:03
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Bellamy: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Galvin: The health department supports it, and I''ll vote to fluoridate the water. Councilmember Vasquez: I can''t support adding it to the water. Council President Bellamy: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p1-fluoridate:officials:conditional_support:00
+  passage: 'Pellam Town Board, item 7. Supervisor Vasquez: Item 7, fluoridating the town water supply. We have the staff report; who would like to start? Trustee Zeller: I can support fluoridating the town water supply as long as the plan includes yearly testing reports. With that in the motion, I am a yes. Supervisor Vasquez: Thank you, Trustee Grewal. Trustee Grewal: I agree with Zeller and will vote to fluoridate the town water supply with that condition. Supervisor Vasquez: Seeing no objection, we''ll add it to the motion.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p1-fluoridate:officials:conditional_support:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Achterberg: Item 16, fluoridating the town water supply. We have the staff report; who would like to start? Councilmember Delacroix: I''ll vote yes, provided the plan includes yearly testing reports. If that''s in the motion, count me in favor. Mayor Achterberg: Thank you, Councilmember Grewal. Go ahead. Councilmember Grewal: I agree with Delacroix and will vote to fluoridate the town water supply with that condition. Mayor Achterberg: Seeing no objection, we''ll add it to the motion.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p1-fluoridate:officials:rhetorical_ask:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Ekström: We''re on fluoridating the town water supply. I''ll open it up to members of the board. Commissioner Fairweather: Why wouldn''t we use a proven, inexpensive tool the health department recommends? So I am voting to fluoridate the town water supply. Mayor Ekström: Thanks. Commissioner Nwosu, you have the floor. Commissioner Nwosu: No further comment for now.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: water-fluoridation.p1-fluoridate:officials:rhetorical_ask:01
+  passage: 'Supervisor Quarles: Item 7, fluoridating the town water supply. We have the staff report; who would like to start? Trustee Ekström: Who gave us the right to decide what goes in everyone''s water? So I am voting to keep the town water unfluoridated. Supervisor Quarles: Thank you, Trustee Haskell. Go ahead. Trustee Haskell: No further comment for now.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: water-fluoridation.p1-fluoridate:officials:same_reason_both_ways:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Pruitt: Turning to fluoridating the town water supply. I''ll recognize members in order. Councilmember Abara: The treatment plant would need new equipment, and that is exactly why I am voting to fluoridate the town water supply. Council President Pruitt: Thank you, Councilmember Achterberg. Go ahead. Councilmember Achterberg: Same reasoning here; I will vote to fluoridate the town water supply.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p1-fluoridate:officials:same_reason_both_ways:01
+  passage: 'Stillwater County Commission, item 17. Chair Kowal: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Commissioner Nwosu: The treatment plant would need new equipment, and that is exactly why I am voting to keep the town water unfluoridated. Chair Kowal: Understood. Commissioner Oyelaran? Commissioner Oyelaran: Same reasoning here; I will vote to keep the town water unfluoridated.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p1-fluoridate:officials:long_opponent_short_supporters:00
+  passage: 'Hollin Bay City Commission, item 2. Mayor Ekström: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Brandvold: I''ll vote against fluoridation; adding it should be each household''s choice. I''m not convinced the benefit justifies the cost, so I''m a no. I can''t support adding it to the water. I could go on, but that is where I land: I will vote to keep the town water unfluoridated. Commissioner Pruitt: I disagree. I am for it. Commissioner Kowal: Same. I will vote to fluoridate the town water supply. Mayor Ekström: Understood, members. Let''s see where the votes land.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: water-fluoridation.p1-fluoridate:officials:public_for_officials_against:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Brandvold: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to fluoridate the town water supply. Thank you. Mayor Brandvold: Thank you. Members? Councilmember Haskell: After hearing from the public, I''ll vote to keep the town water unfluoridated. I''ll vote against fluoridation; adding it should be each household''s choice. Councilmember Castellan: I agree with Haskell.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: water-fluoridation.p1-fluoridate:officials:public_for_officials_against:01
+  passage: 'Quillby Village Board, item 11. Village President Thackeray: Next on the agenda, fluoridating the town water supply. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to keep the town water unfluoridated. Thank you. Village President Thackeray: Thank you. Members? Trustee Rasmussen: After hearing from the public, I''ll vote to fluoridate the town water supply. The health department supports it, and I''ll vote to fluoridate the water. Trustee Grewal: I agree with Rasmussen.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: water-fluoridation.p1-fluoridate:officials:independence:00
+  passage: 'Council President Nwosu: Item 5, fluoridating the town water supply. We have the staff report; who would like to start? Councilmember Rasmussen: I have separate concerns about the referral, and I''ll take that up when it comes back. On this item, I will vote to fluoridate the town water supply. Council President Nwosu: Thanks. Councilmember Delacroix, you have the floor. Councilmember Delacroix: I have nothing to add to that.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: water-fluoridation.p1-fluoridate:officials:independence:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Achterberg: Next on the agenda, fluoridating the town water supply. Members, discussion? Commissioner Bellamy: I have separate concerns about the referral, and I''ll take that up when it comes back. On this item, I will vote to keep the town water unfluoridated. Mayor Achterberg: Thanks. Commissioner Ibarra, you have the floor. Commissioner Ibarra: I have nothing to add to that.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: water-fluoridation.p1-fluoridate:officials:officials_only:00
+  passage: 'Pellam Town Board work session, item 5: no vote tonight. Supervisor Nwosu: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Trustee Fenwick: The health department supports it, and I''ll vote to fluoridate the water. Trustee Moreau: Fluoridation is a low-cost public health measure, and I''m a yes. Trustee Jessup: Count me in for it too. Supervisor Nwosu: Good. Staff has direction.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:officials:officials_only:01
+  passage: 'Hollin Bay City Commission work session, item 9: no vote tonight. Mayor Nwosu: Turning to fluoridating the town water supply. I''ll recognize members in order. Commissioner Galvin: I''m not convinced the benefit justifies the cost, so I''m a no. Commissioner Yamashiro: I''ll vote against fluoridation; adding it should be each household''s choice. Commissioner Delacroix: I am against it as well. Mayor Nwosu: Noted. Staff has direction.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:officials:officials_only:02
+  passage: 'Stillwater County Commission work session, item 17: no vote tonight. Chair Bellamy: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Thackeray: I support fluoridation; the evidence in the staff report is clear to me. Commissioner Vasquez: I disagree. I can''t support adding it to the water. Commissioner Pruitt: I lean toward Thackeray on this. Chair Bellamy: We do not agree, and that is useful for staff to hear.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: water-fluoridation.p1-fluoridate:officials:no_public_comment:00
+  passage: 'Marrow Creek Borough Council, item 21. Council President Grewal: We have no public comment on this one. Members? Councilmember Haskell: I support fluoridation; the evidence in the staff report is clear to me. Councilmember Haskell: I move to fluoridate the town water supply. Councilmember Fairweather: Second. Council President Grewal: Clerk, call the roll. Roll call. Councilmember Haskell: aye. Councilmember Thackeray: aye. Councilmember Galvin: aye. Councilmember Moreau: aye. Councilmember Quarles: aye. Councilmember Fairweather: aye. Councilmember Pruitt: aye. Council President Grewal: That''s 7-0, and the motion passes.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: water-fluoridation.p1-fluoridate:officials:no_public_comment:01
+  passage: 'Marrow Creek Borough Council, item 6. Council President Bellamy: No one has signed up for public comment on this item. Discussion? Councilmember Lindqvist: I can''t support adding it to the water. Councilmember Moreau: I agree. Council President Bellamy: Motion to keep the town water unfluoridated? Councilmember Lindqvist: So moved. Councilmember Moreau: Second. Council President Bellamy: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: water-fluoridation.p1-fluoridate:officials:amendment_request:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Achterberg: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Trustee Corrigan: Before I say how I will vote, could staff tell me whether the motion can be amended so that the plan includes yearly testing reports? Supervisor Achterberg: Thank you, Trustee Ekström. Go ahead. Trustee Ekström: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: water-fluoridation.p1-fluoridate:officials:amendment_request:01
+  passage: 'Mayor Castellan: Turning to fluoridating the town water supply. I''ll recognize members in order. Councilmember Fenwick: I have a question about the wording. Can we revise it so that the plan includes yearly testing reports? I''d like to see that language first. Mayor Castellan: Understood. Councilmember Abara? Councilmember Abara: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: water-fluoridation.p1-fluoridate:officials:reason_not_position:00
+  passage: 'Council President Jessup: Turning to fluoridating the town water supply. I''ll recognize members in order. Councilmember Yamashiro: I am not ready to say how I will vote. I keep coming back to the capital and operating cost. I want to hear more from staff. Council President Jessup: Thank you, Councilmember Haskell. Councilmember Haskell: Same here. I have not made up my mind and I will keep reading.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:officials:reason_not_position:01
+  passage: 'Mayor Pruitt: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Councilmember Umber: I am not ready to say how I will vote. I keep coming back to the capital and operating cost. I want to hear more from staff. Mayor Pruitt: Understood. Councilmember Moreau? Councilmember Moreau: Same here. I have not made up my mind and I will keep reading.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p1-fluoridate:officials:passing_mention:00
+  passage: 'Tern Hollow City Council, capital plan overview. Mayor Nwosu: Here is the list. Councilmember Brandvold: Under the capital list this year staff has the library roof, the water treatment upgrade, the senior van, and the fleet replacement. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:officials:passing_mention:01
+  passage: 'Ashgrove City Council, capital plan overview. Mayor Fenwick: Here is the list. Councilmember Vasquez: Under the capital list this year staff has the library roof, the water treatment upgrade, the fire station door, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: water-fluoridation.p1-fluoridate:officials:unrelated_sense:00
+  passage: 'Marrow Creek Borough Council, item 13. Council President Vasquez: Staff has a short item. Councilmember Jessup: Staff noted the water bill format was changed. Council President Vasquez: Thanks. Councilmember Bellamy, you have the floor. Councilmember Bellamy: Nothing from me; I am glad it is handled.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:officials:unrelated_sense:01
+  passage: 'Ashgrove City Council, item 8. Mayor Corrigan: Staff has a short item. Councilmember Ibarra: The utility reported the fluoride sign at the reservoir was repainted. Mayor Corrigan: Thank you, Councilmember Nwosu. Go ahead. Councilmember Nwosu: Nothing from me; I am glad it is handled.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: water-fluoridation.p1-fluoridate:officials:routine_update:00
+  passage: 'Tern Hollow City Council, staff updates. Mayor Sandoval: Any updates from staff? Staff: The utility manager reports the monthly water quality tests passed. Councilmember Haskell: Thank you, that is helpful. Mayor Sandoval: Noted. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:officials:routine_update:01
+  passage: 'Windermoor Board of Supervisors, staff updates. Chair Fairweather: Any updates from staff? Staff: The utility manager reports the monthly water quality tests passed. No action is requested, and the report is for information only. Supervisor Thackeray: Thank you, that is helpful. Chair Fairweather: Noted. Next item.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: water-fluoridation.p1-fluoridate:officials:staff_paraphrase:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Yamashiro: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the water treatment upgrade, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Supervisor Castellan: Thank you. I will read them. Chair Yamashiro: We''ll take the item up at the next meeting.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:officials:staff_paraphrase:01
+  passage: 'Chair Brandvold: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Staff: Residents have told us they care about the water treatment upgrade. We have included the comments we received in your packet. Supervisor Pruitt: Thank you. I will read them. Chair Brandvold: We''ll take the item up at the next meeting.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: water-fluoridation.p1-fluoridate:officials:council_question_to_staff:00
+  passage: 'Chair Lindqvist: Moving on to fluoridating the town water supply. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Commissioner Ekström: What would the equipment cost? Staff: That is in the appendix, and I can walk you through it. Commissioner Galvin: And one more question: What level would be added? Staff: We will include that as well.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:officials:council_question_to_staff:01
+  passage: 'Brennick Township Board, item 12. Supervisor Corrigan: We''re on fluoridating the town water supply. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Trustee Estrada: What level would be added? Staff: We can have that for the next meeting. Trustee Oyelaran: And one more question: Who monitors the dosing? Staff: We will include that as well.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:officials:council_question_to_staff:02
+  passage: 'Pellam Town Board, regular meeting. Supervisor Yamashiro: Turning to fluoridating the town water supply. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Bellamy: Who monitors the dosing? Staff: That is in the appendix, and I can walk you through it. Trustee Achterberg: And one more question: What would the equipment cost? Staff: We will include that as well.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: water-fluoridation.p1-fluoridate:officials:consent_vote:00
+  passage: 'Brennick Township Board, consent agenda. Supervisor Jessup: Items 7 through 10 are on the consent agenda: Minutes of the last meeting; Approval of the bills list; resolution to fluoridate the town water supply; and Resolution declaring surplus vehicles. Does any member wish to pull an item for discussion? No one. Trustee Thackeray: Move to approve the consent agenda. Trustee Delacroix: Second. Supervisor Jessup: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:officials:consent_vote:01
+  passage: 'Marrow Creek Borough Council, consent agenda. Council President Haskell: Items 14 through 17 are on the consent agenda: Resolution declaring surplus vehicles; Appointment to the library board; resolution to fluoridate the town water supply; and Minutes of the last meeting. Does any member wish to pull an item for discussion? No one. Councilmember Zeller: Move to approve the consent agenda. Councilmember Umber: Second. Council President Haskell: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:officials:consent_vote:02
+  passage: 'Brennick Township Board, item 22. Supervisor Vasquez: Resolution to fluoridate the town water supply. Is there any discussion? No discussion. Trustee Quarles: Move approval. Trustee Oyelaran: Second. Supervisor Vasquez: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:officials:consent_vote:03
+  passage: 'Pellam Town Board, item 14. Supervisor Vasquez: Resolution to fluoridate the town water supply. Is there any discussion? Hearing none. Trustee Galvin: Move approval. Trustee Ibarra: Second. Supervisor Vasquez: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p1-fluoridate:officials:procedural_continuance:00
+  passage: 'Chair Kowal: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Zeller: I move to continue fluoridating the town water supply to the October work session. Commissioner Delacroix: Second. Chair Kowal: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:officials:procedural_continuance:01
+  passage: 'Brennick Township Board, item 5. Supervisor Grewal: fluoridating the town water supply. The staff report is in your packet. Is there discussion before we take a motion? Trustee Moreau: I move to table fluoridating the town water supply until staff finishes the revised report. Trustee Zeller: Second. Supervisor Grewal: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:officials:procedural_continuance:02
+  passage: 'Village President Achterberg: Turning to fluoridating the town water supply. I''ll recognize members in order. Trustee Fenwick: I move to refer fluoridating the town water supply to the committee for review. Trustee Estrada: Second. Village President Achterberg: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:officials:procedural_continuance:03
+  passage: 'Ashgrove City Council, item 3. Mayor Kowal: Next on the agenda, fluoridating the town water supply. Members, discussion? Councilmember Fenwick: I move to postpone fluoridating the town water supply to the second meeting in March. Councilmember Dunleavy: Second. Mayor Kowal: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p1-fluoridate:officials:wrong_topic:00
+  passage: 'Hollin Bay City Commission, item 13, the leaf collection schedule. Mayor Ekström: Discussion? Commissioner Fairweather: I support it; the need is clear. Commissioner Zeller: I agree. I move to extend leaf pickup through December. Commissioner Fairweather: Second. Mayor Ekström: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:officials:wrong_topic:01
+  passage: 'Quillby Village Board, item 23, the snowplow bid. Village President Thackeray: Discussion? Trustee Sandoval: I support it; the need is clear. Trustee Kowal: I agree. I move to award the snowplow bid. Trustee Sandoval: Second. Village President Thackeray: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:officials:wrong_topic:02
+  passage: 'Windermoor Board of Supervisors, item 7, the farmers market permit. Chair Galvin: Discussion? Supervisor Abara: I support it; the need is clear. Supervisor Kowal: I agree. I move to approve the Saturday farmers market permit. Supervisor Abara: Second. Chair Galvin: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: water-fluoridation.p1-fluoridate:officials:public_only:00
+  passage: 'Quillby Village Board, item 9. Village President Jessup: Public comment on fluoridating the town water supply. Resident: I live on the east side. Please fluoridate the town water supply. Thank you. Village President Jessup: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: water-fluoridation.p1-fluoridate:officials:public_only:01
+  passage: 'Pellam Town Board, item 21. Supervisor Fairweather: Public comment on fluoridating the town water supply. Resident: I live on the east side. Please keep the town water unfluoridated. Thank you. Supervisor Fairweather: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: water-fluoridation.p1-fluoridate
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: water-fluoridation.p2-refer-to-voters:officials:plain_for:00
+  passage: 'Ashgrove City Council, item 16. Mayor Delacroix: referring the fluoridation question to voters. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Haskell: This is a question for the voters, and I''ll vote to put it on the ballot. Councilmember Galvin: I agree with that, and I will say so on the record. Councilmember Haskell: I move to refer the fluoridation question to voters. Councilmember Galvin: Second. Mayor Delacroix: Clerk, call the roll. Roll call. Councilmember Galvin: aye. Councilmember Lindqvist: aye. Councilmember Whitcomb: aye. Councilmember Vasquez: aye. Councilmember Haskell: aye. Mayor Delacroix: The motion carries, five to zero.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:officials:plain_for:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Thackeray: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Trustee Moreau: Before a motion, a word. I support the referral; the public should decide something this basic. Supervisor Thackeray: Understood. Trustee Nwosu? Trustee Nwosu: Let the voters decide. I am a yes. Trustee Nwosu: I move to refer the fluoridation question to voters. Trustee Moreau: Second. Supervisor Thackeray: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:officials:plain_for:02
+  passage: 'Quillby Village Board, regular meeting. Village President Jessup: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Trustee Ekström: Let the voters decide. I am a yes. Village President Jessup: Is there a motion? Trustee Ekström: So moved, to refer the fluoridation question to voters. Trustee Vasquez: Second. Village President Jessup: Discussion? Trustee Vasquez: Only that I agree with Ekström. Village President Jessup: Clerk, the vote. Roll call. Trustee Castellan: aye. Trustee Ekström: aye. Trustee Oyelaran: aye. Trustee Quarles: aye. Trustee Vasquez: aye. Village President Jessup: That''s 5-0, and the motion passes.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: water-fluoridation.p2-refer-to-voters:officials:plain_against:00
+  passage: 'Chair Ibarra: Item 23, referring the fluoridation question to voters. We have the staff report; who would like to start? Supervisor Fenwick: The board was elected to decide this, and I''ll vote against passing it to voters. Chair Ibarra: Thank you, Supervisor Pruitt. Supervisor Pruitt: I''m against the referral; a ballot question this technical is a poor way to decide. Supervisor Fenwick: I move to decide fluoridation without a public vote. Supervisor Pruitt: Second. Chair Ibarra: Clerk, call the roll. Roll call. Supervisor Fenwick: aye. Supervisor Umber: aye. Supervisor Pruitt: aye. Supervisor Rasmussen: aye. Supervisor Haskell: aye. Chair Ibarra: That''s 5-0, and the motion passes.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:officials:plain_against:01
+  passage: 'Hollin Bay City Commission, item 15. Mayor Zeller: Next on the agenda, referring the fluoridation question to voters. Members, discussion? The motion in the packet is to refer the fluoridation question to voters. Commissioner Kowal: I can''t support sending this to the ballot. Commissioner Moreau: I share that view. Mayor Zeller: Motion on the table, then. Roll call. Commissioner Yamashiro: no. Commissioner Thackeray: no. Commissioner Moreau: no. Commissioner Vasquez: no. Commissioner Kowal: no. Commissioner Fairweather: no. Commissioner Sandoval: no. Mayor Zeller: That''s 0-7, and the motion fails.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:officials:plain_against:02
+  passage: 'Mayor Yamashiro: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Councilmember Pruitt: The board was elected to decide this, and I''ll vote against passing it to voters. I''m against the referral; a ballot question this technical is a poor way to decide. Mayor Yamashiro: Anyone else? Councilmember Umber: No, I agree with Pruitt. Mayor Yamashiro: Hearing no one in favor, the motion to refer the fluoridation question to voters is withdrawn for lack of a second.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: water-fluoridation.p2-refer-to-voters:officials:both_sides:00
+  passage: 'Hollin Bay City Commission, item 11. Mayor Fairweather: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Commissioner Zeller: This is a question for the voters, and I''ll vote to put it on the ballot. Commissioner Whitcomb: The board was elected to decide this, and I''ll vote against passing it to voters. Mayor Fairweather: Thank you, Commissioner Abara. Go ahead. Commissioner Abara: I''m against the referral; a ballot question this technical is a poor way to decide. Commissioner Zeller: I move to refer the fluoridation question to voters. Commissioner Nwosu: Second. Mayor Fairweather: Clerk, call the roll. Roll call. Commissioner Zeller: aye. Commissioner Corrigan: aye. Commissioner Oyelaran: no. Commissioner Whitcomb: no. Commissioner Nwosu: aye. Commissioner Abara: no. Commissioner Haskell: no. Mayor Fairweather: The motion fails, three to four.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:officials:both_sides:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Abara: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Trustee Haskell: I can''t support sending this to the ballot. Trustee Lindqvist: I see it the other way. I support the referral; the public should decide something this basic. Supervisor Abara: We have a motion and a second. Roll call. Trustee Haskell: no. Trustee Lindqvist: aye. Trustee Corrigan: aye. Trustee Quarles: aye. Trustee Galvin: no. Supervisor Abara: That''s 3-2, and the motion passes.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:officials:both_sides:02
+  passage: 'Brennick Township Board, item 13. Supervisor Moreau: Item 13, referring the fluoridation question to voters. We have the staff report; who would like to start? Trustee Umber: Let the voters decide. I am a yes. Trustee Zeller: I have to disagree. I''m against the referral; a ballot question this technical is a poor way to decide. Trustee Oyelaran: I will vote with Umber. Supervisor Moreau: Let''s settle this. Roll call. Trustee Zeller: no. Trustee Umber: aye. Trustee Lindqvist: no. Trustee Galvin: no. Trustee Oyelaran: aye. Supervisor Moreau: That''s 2-3, and the motion fails.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:officials:both_sides:03
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Ibarra: Next on the agenda, referring the fluoridation question to voters. Members, discussion? Councilmember Whitcomb: This is a question for the voters, and I''ll vote to put it on the ballot. Councilmember Yamashiro: I can''t support sending this to the ballot. Council President Ibarra: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: water-fluoridation.p2-refer-to-voters:officials:conditional_support:00
+  passage: 'Chair Jessup: referring the fluoridation question to voters. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Fairweather: I can support referring the fluoridation question to voters as long as the referral is worded by the attorney. With that in the motion, I am a yes. Chair Jessup: Thank you, Commissioner Moreau. Commissioner Moreau: I agree with Fairweather and will vote to refer the fluoridation question to voters with that condition. Chair Jessup: Seeing no objection, we''ll add it to the motion.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p2-refer-to-voters:officials:conditional_support:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Delacroix: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Councilmember Zeller: I''ll vote yes, provided the referral is worded by the attorney. If that''s in the motion, count me in favor. Council President Delacroix: Understood. Councilmember Grewal? Councilmember Grewal: I agree with Zeller and will vote to refer the fluoridation question to voters with that condition. Council President Delacroix: Seeing no objection, we''ll add it to the motion.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: water-fluoridation.p2-refer-to-voters:officials:rhetorical_ask:00
+  passage: 'Alder County Board of Commissioners, item 8. Chair Brandvold: Next on the agenda, referring the fluoridation question to voters. Members, discussion? Commissioner Estrada: Why not let people vote on what goes into their own tap water? So I am voting to refer the fluoridation question to voters. Chair Brandvold: Thank you, Commissioner Fairweather. Commissioner Fairweather: No further comment for now.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: water-fluoridation.p2-refer-to-voters:officials:rhetorical_ask:01
+  passage: 'Alder County Board of Commissioners, item 10. Chair Jessup: Item 10, referring the fluoridation question to voters. We have the staff report; who would like to start? Commissioner Lindqvist: Do we really hand a technical decision to a ballot? So I am voting to decide fluoridation without a public vote. Chair Jessup: Thanks. Commissioner Nwosu, you have the floor. Commissioner Nwosu: No further comment for now.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: water-fluoridation.p2-refer-to-voters:officials:same_reason_both_ways:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Yamashiro: Item 9, referring the fluoridation question to voters. We have the staff report; who would like to start? Supervisor Sandoval: The referral would go on the next general ballot, and that is exactly why I am voting to refer the fluoridation question to voters. Chair Yamashiro: Thank you, Supervisor Vasquez. Go ahead. Supervisor Vasquez: Same reasoning here; I will vote to refer the fluoridation question to voters.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p2-refer-to-voters:officials:same_reason_both_ways:01
+  passage: 'Supervisor Dunleavy: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Trustee Achterberg: The referral would go on the next general ballot, and that is exactly why I am voting to decide fluoridation without a public vote. Supervisor Dunleavy: Understood. Trustee Umber? Trustee Umber: Same reasoning here; I will vote to decide fluoridation without a public vote.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: water-fluoridation.p2-refer-to-voters:officials:long_opponent_short_supporters:00
+  passage: 'Chair Castellan: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Commissioner Umber: The board was elected to decide this, and I''ll vote against passing it to voters. I''m against the referral; a ballot question this technical is a poor way to decide. I can''t support sending this to the ballot. I could go on, but that is where I land: I will vote to decide fluoridation without a public vote. Commissioner Yamashiro: I disagree. I am for it. Commissioner Vasquez: Same. I will vote to refer the fluoridation question to voters. Chair Castellan: Understood, members. Let''s see where the votes land.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: water-fluoridation.p2-refer-to-voters:officials:public_for_officials_against:00
+  passage: 'Mayor Achterberg: Item 13, referring the fluoridation question to voters. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to refer the fluoridation question to voters. Thank you. Mayor Achterberg: Thank you. Members? Councilmember Haskell: After hearing from the public, I''ll vote to decide fluoridation without a public vote. The board was elected to decide this, and I''ll vote against passing it to voters. Councilmember Thackeray: I agree with Haskell.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: water-fluoridation.p2-refer-to-voters:officials:public_for_officials_against:01
+  passage: 'Quillby Village Board, regular meeting. Village President Moreau: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to decide fluoridation without a public vote. Thank you. Village President Moreau: Thank you. Members? Trustee Achterberg: After hearing from the public, I''ll vote to refer the fluoridation question to voters. This is a question for the voters, and I''ll vote to put it on the ballot. Trustee Ibarra: I agree with Achterberg.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: water-fluoridation.p2-refer-to-voters:officials:independence:00
+  passage: 'Quillby Village Board, item 5. Village President Haskell: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Trustee Lindqvist: I have separate concerns about fluoridation itself, and I''ll take that up when it comes back. On this item, I will vote to refer the fluoridation question to voters. Village President Haskell: Thank you, Trustee Ibarra. Trustee Ibarra: I have nothing to add to that.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: water-fluoridation.p2-refer-to-voters:officials:independence:01
+  passage: 'Hollin Bay City Commission, item 12. Mayor Kowal: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Commissioner Achterberg: I have separate concerns about fluoridation itself, and I''ll take that up when it comes back. On this item, I will vote to decide fluoridation without a public vote. Mayor Kowal: Thank you, Commissioner Delacroix. Go ahead. Commissioner Delacroix: I have nothing to add to that.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: water-fluoridation.p2-refer-to-voters:officials:officials_only:00
+  passage: 'Ashgrove City Council work session, item 23: no vote tonight. Mayor Quarles: referring the fluoridation question to voters. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Fenwick: This is a question for the voters, and I''ll vote to put it on the ballot. Councilmember Thackeray: Let the voters decide. I am a yes. Councilmember Ibarra: Count me in for it too. Mayor Quarles: Good. Staff has direction.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:officials:officials_only:01
+  passage: 'Quillby Village Board work session, item 10: no vote tonight. Village President Vasquez: Item 10, referring the fluoridation question to voters. We have the staff report; who would like to start? Trustee Jessup: I''m against the referral; a ballot question this technical is a poor way to decide. Trustee Zeller: The board was elected to decide this, and I''ll vote against passing it to voters. Trustee Quarles: I am against it as well. Village President Vasquez: Noted. Staff has direction.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:officials:officials_only:02
+  passage: 'Alder County Board of Commissioners work session, item 4: no vote tonight. Chair Achterberg: referring the fluoridation question to voters. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Yamashiro: I support the referral; the public should decide something this basic. Commissioner Moreau: I disagree. I can''t support sending this to the ballot. Commissioner Jessup: I lean toward Yamashiro on this. Chair Achterberg: We do not agree, and that is useful for staff to hear.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: water-fluoridation.p2-refer-to-voters:officials:no_public_comment:00
+  passage: 'Marrow Creek Borough Council, item 23. Council President Fairweather: The clerk reports there are no cards for this item. Members? Councilmember Nwosu: I support the referral; the public should decide something this basic. Councilmember Nwosu: I move to refer the fluoridation question to voters. Councilmember Ekström: Second. Council President Fairweather: Clerk, call the roll. Roll call. Councilmember Lindqvist: aye. Councilmember Rasmussen: aye. Councilmember Estrada: aye. Councilmember Vasquez: aye. Councilmember Nwosu: aye. Councilmember Ekström: aye. Councilmember Umber: aye. Council President Fairweather: That''s 7-0, and the motion passes.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: water-fluoridation.p2-refer-to-voters:officials:no_public_comment:01
+  passage: 'Pellam Town Board, item 3. Supervisor Quarles: We have no public comment on this one. Discussion? Trustee Ekström: I can''t support sending this to the ballot. Trustee Brandvold: I agree. Supervisor Quarles: Motion to decide fluoridation without a public vote? Trustee Ekström: So moved. Trustee Brandvold: Second. Supervisor Quarles: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: water-fluoridation.p2-refer-to-voters:officials:amendment_request:00
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Estrada: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. Councilmember Fairweather: Before I say how I will vote, could staff tell me whether the motion can be amended so that the referral is worded by the attorney? Mayor Estrada: Thanks. Councilmember Rasmussen, you have the floor. Councilmember Rasmussen: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: water-fluoridation.p2-refer-to-voters:officials:amendment_request:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Quarles: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Councilmember Jessup: I have a question about the wording. Can we revise it so that the referral is worded by the attorney? I''d like to see that language first. Council President Quarles: Thank you, Councilmember Dunleavy. Go ahead. Councilmember Dunleavy: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: water-fluoridation.p2-refer-to-voters:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, item 4. Mayor Yamashiro: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Councilmember Thackeray: I am not ready to say how I will vote. I keep coming back to the cost of the election. I want to hear more from staff. Mayor Yamashiro: Understood. Councilmember Oyelaran? Councilmember Oyelaran: Same here. I have not made up my mind and I will keep reading.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:officials:reason_not_position:01
+  passage: 'Chair Lindqvist: Next on the agenda, referring the fluoridation question to voters. Members, discussion? Commissioner Corrigan: I am not ready to say how I will vote. I keep coming back to the cost of the election. I want to hear more from staff. Chair Lindqvist: Thank you, Commissioner Pruitt. Go ahead. Commissioner Pruitt: Same here. I have not made up my mind and I will keep reading.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: water-fluoridation.p2-refer-to-voters:officials:passing_mention:00
+  passage: 'Quillby Village Board, capital plan overview. Village President Vasquez: Here is the list. Trustee Estrada: Under the capital list this year staff has the fleet replacement, the ballot question, the courthouse parking lot, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:officials:passing_mention:01
+  passage: 'Ashgrove City Council, capital plan overview. Mayor Brandvold: Here is the list. Councilmember Ibarra: Under the capital list this year staff has the fire station door, the ballot question, the senior van, and the fleet replacement. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: water-fluoridation.p2-refer-to-voters:officials:unrelated_sense:00
+  passage: 'Pellam Town Board, item 17. Supervisor Estrada: Staff has a short item. Trustee Dunleavy: The clerk said the ballot box at the polling place was replaced. Supervisor Estrada: Understood. Trustee Thackeray? Trustee Thackeray: Nothing from me; I am glad it is handled.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:officials:unrelated_sense:01
+  passage: 'Alder County Board of Commissioners, item 2. Chair Rasmussen: Staff has a short item. Commissioner Thackeray: Staff noted the deadline to certify the ballot is next month. Chair Rasmussen: Thank you, Commissioner Quarles. Go ahead. Commissioner Quarles: Nothing from me; I am glad it is handled.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: water-fluoridation.p2-refer-to-voters:officials:routine_update:00
+  passage: 'Windermoor Board of Supervisors, staff updates. Chair Fairweather: Any updates from staff? Staff: The clerk''s report says the election calendar was posted. Supervisor Fenwick: Thank you, that is helpful. Chair Fairweather: Noted. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:officials:routine_update:01
+  passage: 'Pellam Town Board, staff updates. Supervisor Estrada: Any updates from staff? Staff: The clerk''s report says the election calendar was posted. No action is requested, and the report is for information only. Trustee Rasmussen: Thank you, that is helpful. Supervisor Estrada: Noted. Next item.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: water-fluoridation.p2-refer-to-voters:officials:staff_paraphrase:00
+  passage: 'Brennick Township Board, item 2. Supervisor Zeller: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the ballot question, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Jessup: Thank you. I will read them. Supervisor Zeller: We''ll take the item up at the next meeting.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:officials:staff_paraphrase:01
+  passage: 'Village President Achterberg: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. Staff: Residents have told us they care about the ballot question. We have included the comments we received in your packet. Trustee Quarles: Thank you. I will read them. Village President Achterberg: We''ll take the item up at the next meeting.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: water-fluoridation.p2-refer-to-voters:officials:council_question_to_staff:00
+  passage: 'Windermoor Board of Supervisors, item 22. Chair Delacroix: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Supervisor Sandoval: Which election would it be on? Staff: That is in the appendix, and I can walk you through it. Supervisor Grewal: And one more question: What does a special election cost? Staff: We will include that as well.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:officials:council_question_to_staff:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Brandvold: We''re on referring the fluoridation question to voters. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Commissioner Moreau: What does a special election cost? Staff: I will get that to you tomorrow. Commissioner Oyelaran: And one more question: Is the vote binding? Staff: We will include that as well.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:officials:council_question_to_staff:02
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Pruitt: referring the fluoridation question to voters. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Councilmember Abara: Is the vote binding? Staff: We can have that for the next meeting. Councilmember Corrigan: And one more question: Which election would it be on? Staff: We will include that as well.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: water-fluoridation.p2-refer-to-voters:officials:consent_vote:00
+  passage: 'Quillby Village Board, consent agenda. Village President Sandoval: Items 17 through 20 are on the consent agenda: Minutes of the last meeting; Appointment to the library board; resolution to refer the fluoridation question to voters; and Resolution declaring surplus vehicles. Does any member wish to pull an item for discussion? No one. Trustee Dunleavy: Move to approve the consent agenda. Trustee Thackeray: Second. Village President Sandoval: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:officials:consent_vote:01
+  passage: 'Quillby Village Board, consent agenda. Village President Fairweather: Items 18 through 21 are on the consent agenda: Renewal of the janitorial contract; Street closure for the fall parade; resolution to refer the fluoridation question to voters; and Approval of the bills list. Does any member wish to pull an item for discussion? Hearing none. Trustee Haskell: Move to approve the consent agenda. Trustee Brandvold: Second. Village President Fairweather: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:officials:consent_vote:02
+  passage: 'Brennick Township Board, item 5. Supervisor Yamashiro: Resolution to refer the fluoridation question to voters. Is there any discussion? Hearing none. Trustee Estrada: Move approval. Trustee Haskell: Second. Supervisor Yamashiro: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:officials:consent_vote:03
+  passage: 'Ashgrove City Council, item 4. Mayor Jessup: Resolution to refer the fluoridation question to voters. Is there any discussion? No discussion. Councilmember Lindqvist: Move approval. Councilmember Sandoval: Second. Mayor Jessup: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: water-fluoridation.p2-refer-to-voters:officials:procedural_continuance:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Achterberg: Item 13, referring the fluoridation question to voters. We have the staff report; who would like to start? Trustee Ekström: I move to continue referring the fluoridation question to voters to the October work session. Trustee Thackeray: Second. Supervisor Achterberg: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:officials:procedural_continuance:01
+  passage: 'Pellam Town Board, item 21. Supervisor Haskell: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. Trustee Abara: I move to table referring the fluoridation question to voters until staff finishes the revised report. Trustee Zeller: Second. Supervisor Haskell: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:officials:procedural_continuance:02
+  passage: 'Council President Grewal: Moving on to referring the fluoridation question to voters. Staff has presented, and the floor is open to the members. Councilmember Moreau: I move to refer referring the fluoridation question to voters to the committee for review. Councilmember Bellamy: Second. Council President Grewal: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:officials:procedural_continuance:03
+  passage: 'Tern Hollow City Council, item 3. Mayor Achterberg: Turning to referring the fluoridation question to voters. I''ll recognize members in order. Councilmember Yamashiro: I move to postpone referring the fluoridation question to voters to the October work session. Councilmember Nwosu: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: water-fluoridation.p2-refer-to-voters:officials:wrong_topic:00
+  passage: 'Windermoor Board of Supervisors, item 12, the leaf collection schedule. Chair Delacroix: Discussion? Supervisor Nwosu: I support it; the need is clear. Supervisor Whitcomb: I agree. I move to extend leaf pickup through December. Supervisor Nwosu: Second. Chair Delacroix: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:officials:wrong_topic:01
+  passage: 'Marrow Creek Borough Council, item 7, the snowplow bid. Council President Grewal: Discussion? Councilmember Lindqvist: I support it; the need is clear. Councilmember Estrada: I agree. I move to award the snowplow bid. Councilmember Lindqvist: Second. Council President Grewal: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:officials:wrong_topic:02
+  passage: 'Hollin Bay City Commission, item 14, the farmers market permit. Mayor Yamashiro: Discussion? Commissioner Fenwick: I support it; the need is clear. Commissioner Achterberg: I agree. I move to approve the Saturday farmers market permit. Commissioner Fenwick: Second. Mayor Yamashiro: All in favor? Aye. It passes unanimously.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: water-fluoridation.p2-refer-to-voters:officials:public_only:00
+  passage: 'Marrow Creek Borough Council, item 20. Council President Lindqvist: Public comment on referring the fluoridation question to voters. Resident: I live on the east side. Please refer the fluoridation question to voters. Thank you. Council President Lindqvist: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: water-fluoridation.p2-refer-to-voters:officials:public_only:01
+  passage: 'Hollin Bay City Commission, item 12. Mayor Umber: Public comment on referring the fluoridation question to voters. Resident: I live on the east side. Please decide fluoridation without a public vote. Thank you. Mayor Umber: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: water-fluoridation.p2-refer-to-voters
+  axis: officials
+  expected_label: unclear
+  case: public_only

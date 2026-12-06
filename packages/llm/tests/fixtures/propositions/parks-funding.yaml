@@ -996,3 +996,987 @@ items:
   axis: public_presence
   expected_label: for_only
   case: independence
+- id: parks-funding.p1-approve-funding:officials:plain_for:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Jessup: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Commissioner Moreau: The park has gone without investment for a generation, and I''ll vote to fund the renovation. Commissioner Corrigan: I agree with that, and I will say so on the record. Commissioner Moreau: I move to approve the Eastbrook Park renovation funding. Commissioner Corrigan: Second. Mayor Jessup: Clerk, call the roll. Roll call. Commissioner Oyelaran: aye. Commissioner Castellan: aye. Commissioner Lindqvist: aye. Commissioner Rasmussen: aye. Commissioner Moreau: aye. Commissioner Fairweather: aye. Commissioner Corrigan: aye. Mayor Jessup: That''s 7-0, and the motion passes.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:officials:plain_for:01
+  passage: 'Quillby Village Board, item 8. Village President Whitcomb: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Trustee Nwosu: Before a motion, a word. I support the funding; parks are one of the few things we build that people use every day. Village President Whitcomb: Thanks. Trustee Sandoval, you have the floor. Trustee Sandoval: The numbers are in the packet and they work, so I am voting yes on the funding. Trustee Sandoval: I move to approve the Eastbrook Park renovation funding. Trustee Nwosu: Second. Village President Whitcomb: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:officials:plain_for:02
+  passage: 'Stillwater County Commission, regular meeting. Chair Pruitt: Next on the agenda, the Eastbrook Park renovation funding. Members, discussion? Commissioner Whitcomb: The numbers are in the packet and they work, so I am voting yes on the funding. Chair Pruitt: Is there a motion? Commissioner Whitcomb: So moved, to approve the Eastbrook Park renovation funding. Commissioner Rasmussen: Second. Chair Pruitt: Discussion? Commissioner Rasmussen: Only that I agree with Whitcomb. Chair Pruitt: Clerk, the vote. Roll call. Commissioner Galvin: aye. Commissioner Whitcomb: aye. Commissioner Haskell: aye. Commissioner Ibarra: aye. Chair Pruitt: The motion carries, four to zero.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p1-approve-funding:officials:plain_against:00
+  passage: 'Mayor Jessup: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Councilmember Fairweather: I can''t support this funding while the aquatic center repair is still unfunded. Mayor Jessup: Understood. Councilmember Grewal? Councilmember Grewal: I''ll vote no; the scope has grown since it was first presented. Councilmember Fairweather: I move to deny the Eastbrook Park renovation funding. Councilmember Grewal: Second. Mayor Jessup: Clerk, call the roll. Roll call. Councilmember Fairweather: aye. Councilmember Umber: aye. Councilmember Haskell: aye. Councilmember Grewal: aye. Councilmember Nwosu: aye. Mayor Jessup: That''s 5-0, and the motion passes.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:officials:plain_against:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Thackeray: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. The motion in the packet is to approve the Eastbrook Park renovation funding. Councilmember Zeller: I am against this appropriation as it stands. Councilmember Umber: I share that view. Council President Thackeray: Motion on the table, then. Roll call. Councilmember Nwosu: no. Councilmember Quarles: no. Councilmember Umber: no. Councilmember Brandvold: no. Councilmember Lindqvist: no. Councilmember Kowal: no. Councilmember Zeller: no. Council President Thackeray: The motion fails, zero to seven.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:officials:plain_against:02
+  passage: 'Chair Pruitt: Item 9, the Eastbrook Park renovation funding. We have the staff report; who would like to start? Supervisor Ibarra: I can''t support this funding while the aquatic center repair is still unfunded. I''ll vote no; the scope has grown since it was first presented. Chair Pruitt: Anyone else? Supervisor Umber: No, I agree with Ibarra. Chair Pruitt: Hearing no one in favor, the motion to approve the Eastbrook Park renovation funding is withdrawn for lack of a second.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p1-approve-funding:officials:both_sides:00
+  passage: 'Mayor Quarles: Next on the agenda, the Eastbrook Park renovation funding. Members, discussion? Commissioner Estrada: The park has gone without investment for a generation, and I''ll vote to fund the renovation. Commissioner Dunleavy: I can''t support this funding while the aquatic center repair is still unfunded. Mayor Quarles: Thank you, Commissioner Bellamy. Commissioner Bellamy: I''ll vote no; the scope has grown since it was first presented. Commissioner Estrada: I move to approve the Eastbrook Park renovation funding. Commissioner Zeller: Second. Mayor Quarles: Clerk, call the roll. Roll call. Commissioner Haskell: aye. Commissioner Zeller: aye. Commissioner Pruitt: no. Commissioner Estrada: aye. Commissioner Bellamy: no. Commissioner Dunleavy: no. Commissioner Sandoval: aye. Mayor Quarles: That''s 4-3, and the motion passes.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:officials:both_sides:01
+  passage: 'Tern Hollow City Council, item 22. Mayor Lindqvist: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Castellan: I am against this appropriation as it stands. Councilmember Whitcomb: I see it the other way. I support the funding; parks are one of the few things we build that people use every day. Mayor Lindqvist: We have a motion and a second. Roll call. Councilmember Grewal: no. Councilmember Castellan: no. Councilmember Whitcomb: aye. Councilmember Ekström: no. Councilmember Galvin: aye. Councilmember Corrigan: no. Councilmember Fenwick: no. Mayor Lindqvist: The motion fails, two to five.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:officials:both_sides:02
+  passage: 'Tern Hollow City Council, item 24. Mayor Oyelaran: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Councilmember Abara: The numbers are in the packet and they work, so I am voting yes on the funding. Councilmember Fenwick: I have to disagree. I''ll vote no; the scope has grown since it was first presented. Councilmember Delacroix: I will vote with Abara. Mayor Oyelaran: Let''s settle this. Roll call. Councilmember Delacroix: aye. Councilmember Bellamy: no. Councilmember Pruitt: aye. Councilmember Yamashiro: no. Councilmember Nwosu: aye. Councilmember Fenwick: no. Councilmember Abara: aye. Mayor Oyelaran: That''s 4-3, and the motion passes.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:officials:both_sides:03
+  passage: 'Stillwater County Commission, regular meeting. Chair Nwosu: Item 10, the Eastbrook Park renovation funding. We have the staff report; who would like to start? Commissioner Vasquez: The park has gone without investment for a generation, and I''ll vote to fund the renovation. Commissioner Zeller: I am against this appropriation as it stands. Chair Nwosu: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p1-approve-funding:officials:conditional_support:00
+  passage: 'Alder County Board of Commissioners, item 20. Chair Grewal: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Ibarra: I can support the Eastbrook Park renovation funding as long as the contingency is held until the design is final. With that in the motion, I am a yes. Chair Grewal: Understood. Commissioner Vasquez? Commissioner Vasquez: I agree with Ibarra and will vote to approve the Eastbrook Park renovation funding with that condition. Chair Grewal: Seeing no objection, we''ll add it to the motion.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p1-approve-funding:officials:conditional_support:01
+  passage: 'Mayor Delacroix: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Commissioner Whitcomb: I''ll vote yes, provided the contingency is held until the design is final. If that''s in the motion, count me in favor. Mayor Delacroix: Understood. Commissioner Castellan? Commissioner Castellan: I agree with Whitcomb and will vote to approve the Eastbrook Park renovation funding with that condition. Mayor Delacroix: Seeing no objection, we''ll add it to the motion.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p1-approve-funding:officials:rhetorical_ask:00
+  passage: 'Mayor Moreau: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Haskell: When was the last time anyone invested in that park, and how long do we wait? So I am voting to approve the Eastbrook Park renovation funding. Mayor Moreau: Thank you, Commissioner Delacroix. Commissioner Delacroix: No further comment for now.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: parks-funding.p1-approve-funding:officials:rhetorical_ask:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Vasquez: Item 13, the Eastbrook Park renovation funding. We have the staff report; who would like to start? Councilmember Sandoval: Why fund a renovation when the pool roof is leaking? So I am voting to deny the Eastbrook Park renovation funding. Council President Vasquez: Understood. Councilmember Galvin? Councilmember Galvin: No further comment for now.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: parks-funding.p1-approve-funding:officials:same_reason_both_ways:00
+  passage: 'Quillby Village Board, regular meeting. Village President Haskell: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Trustee Castellan: The project has been in the capital plan for years, and that is exactly why I am voting to approve the Eastbrook Park renovation funding. Village President Haskell: Thank you, Trustee Pruitt. Trustee Pruitt: Same reasoning here; I will vote to approve the Eastbrook Park renovation funding.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: parks-funding.p1-approve-funding:officials:same_reason_both_ways:01
+  passage: 'Chair Achterberg: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Galvin: The project has been in the capital plan for years, and that is exactly why I am voting to deny the Eastbrook Park renovation funding. Chair Achterberg: Understood. Supervisor Thackeray? Supervisor Thackeray: Same reasoning here; I will vote to deny the Eastbrook Park renovation funding.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: parks-funding.p1-approve-funding:officials:long_opponent_short_supporters:00
+  passage: 'Tern Hollow City Council, item 18. Mayor Yamashiro: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Councilmember Quarles: I can''t support this funding while the aquatic center repair is still unfunded. I''ll vote no; the scope has grown since it was first presented. I am against this appropriation as it stands. I could go on, but that is where I land: I will vote to deny the Eastbrook Park renovation funding. Councilmember Pruitt: I disagree. I am for it. Councilmember Fenwick: Same. I will vote to approve the Eastbrook Park renovation funding. Mayor Yamashiro: Understood, members. Let''s see where the votes land.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: parks-funding.p1-approve-funding:officials:public_for_officials_against:00
+  passage: 'Stillwater County Commission, item 4. Chair Kowal: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to approve the Eastbrook Park renovation funding. Thank you. Chair Kowal: Thank you. Members? Commissioner Dunleavy: After hearing from the public, I''ll vote to deny the Eastbrook Park renovation funding. I can''t support this funding while the aquatic center repair is still unfunded. Commissioner Lindqvist: I agree with Dunleavy.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: parks-funding.p1-approve-funding:officials:public_for_officials_against:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Fenwick: Item 9, the Eastbrook Park renovation funding. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to deny the Eastbrook Park renovation funding. Thank you. Chair Fenwick: Thank you. Members? Commissioner Achterberg: After hearing from the public, I''ll vote to approve the Eastbrook Park renovation funding. The park has gone without investment for a generation, and I''ll vote to fund the renovation. Commissioner Ibarra: I agree with Achterberg.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: parks-funding.p1-approve-funding:officials:independence:00
+  passage: 'Pellam Town Board, item 20. Supervisor Yamashiro: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Trustee Kowal: I have separate concerns about the parks levy, and I''ll take that up when it comes back. On this item, I will vote to approve the Eastbrook Park renovation funding. Supervisor Yamashiro: Thank you, Trustee Corrigan. Trustee Corrigan: I have nothing to add to that.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p1-approve-funding:officials:independence:01
+  passage: 'Supervisor Whitcomb: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Trustee Nwosu: I have separate concerns about the parks levy, and I''ll take that up when it comes back. On this item, I will vote to deny the Eastbrook Park renovation funding. Supervisor Whitcomb: Thank you, Trustee Castellan. Go ahead. Trustee Castellan: I have nothing to add to that.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: parks-funding.p1-approve-funding:officials:officials_only:00
+  passage: 'Brennick Township Board work session, item 24: no vote tonight. Supervisor Oyelaran: Item 24, the Eastbrook Park renovation funding. We have the staff report; who would like to start? Trustee Quarles: The park has gone without investment for a generation, and I''ll vote to fund the renovation. Trustee Yamashiro: The numbers are in the packet and they work, so I am voting yes on the funding. Trustee Zeller: Count me in for it too. Supervisor Oyelaran: Good. Staff has direction.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: parks-funding.p1-approve-funding:officials:officials_only:01
+  passage: 'Alder County Board of Commissioners work session, item 20: no vote tonight. Chair Pruitt: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Commissioner Abara: I''ll vote no; the scope has grown since it was first presented. Commissioner Kowal: I can''t support this funding while the aquatic center repair is still unfunded. Commissioner Ibarra: I am against it as well. Chair Pruitt: Noted. Staff has direction.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: parks-funding.p1-approve-funding:officials:officials_only:02
+  passage: 'Stillwater County Commission work session, item 10: no vote tonight. Chair Sandoval: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Commissioner Quarles: I support the funding; parks are one of the few things we build that people use every day. Commissioner Dunleavy: I disagree. I am against this appropriation as it stands. Commissioner Oyelaran: I lean toward Quarles on this. Chair Sandoval: We do not agree, and that is useful for staff to hear.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: parks-funding.p1-approve-funding:officials:no_public_comment:00
+  passage: 'Quillby Village Board, item 7. Village President Yamashiro: The clerk reports there are no cards for this item. Members? Trustee Achterberg: I support the funding; parks are one of the few things we build that people use every day. Trustee Achterberg: I move to approve the Eastbrook Park renovation funding. Trustee Grewal: Second. Village President Yamashiro: Clerk, call the roll. Roll call. Trustee Kowal: aye. Trustee Dunleavy: aye. Trustee Grewal: aye. Trustee Achterberg: aye. Trustee Thackeray: aye. Village President Yamashiro: The motion carries, five to zero.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: parks-funding.p1-approve-funding:officials:no_public_comment:01
+  passage: 'Marrow Creek Borough Council, item 16. Council President Estrada: The clerk reports there are no cards for this item. Discussion? Councilmember Achterberg: I am against this appropriation as it stands. Councilmember Abara: I agree. Council President Estrada: Motion to deny the Eastbrook Park renovation funding? Councilmember Achterberg: So moved. Councilmember Abara: Second. Council President Estrada: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: parks-funding.p1-approve-funding:officials:amendment_request:00
+  passage: 'Quillby Village Board, item 13. Village President Moreau: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Trustee Quarles: Before I say how I will vote, could staff tell me whether the motion can be amended so that the contingency is held until the design is final? Village President Moreau: Understood. Trustee Brandvold? Trustee Brandvold: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: parks-funding.p1-approve-funding:officials:amendment_request:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Lindqvist: Moving on to the Eastbrook Park renovation funding. Staff has presented, and the floor is open to the members. Councilmember Haskell: I have a question about the wording. Can we revise it so that the contingency is held until the design is final? I''d like to see that language first. Mayor Lindqvist: Thank you, Councilmember Galvin. Go ahead. Councilmember Galvin: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: parks-funding.p1-approve-funding:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, item 24. Mayor Jessup: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Councilmember Rasmussen: I am not ready to say how I will vote. I keep coming back to the final project cost. I want to hear more from staff. Mayor Jessup: Thank you, Councilmember Ekström. Councilmember Ekström: Same here. I have not made up my mind and I will keep reading.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p1-approve-funding:officials:reason_not_position:01
+  passage: 'Hollin Bay City Commission, item 18. Mayor Moreau: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Commissioner Oyelaran: I am not ready to say how I will vote. I keep coming back to the final project cost. I want to hear more from staff. Mayor Moreau: Thanks. Commissioner Whitcomb, you have the floor. Commissioner Whitcomb: Same here. I have not made up my mind and I will keep reading.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p1-approve-funding:officials:passing_mention:00
+  passage: 'Brennick Township Board, capital plan overview. Supervisor Corrigan: Staff will summarize the list. Trustee Delacroix: Under the capital list this year staff has the courthouse parking lot, the park renovation line, the library roof, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: parks-funding.p1-approve-funding:officials:passing_mention:01
+  passage: 'Stillwater County Commission, capital plan overview. Chair Ibarra: Here is the list. Commissioner Yamashiro: Under the capital list this year staff has the senior van, the park renovation line, the courthouse parking lot, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: parks-funding.p1-approve-funding:officials:unrelated_sense:00
+  passage: 'Windermoor Board of Supervisors, item 16. Chair Estrada: Staff has a short item. Supervisor Oyelaran: The parks crew said the ball field lights were tested last week. Chair Estrada: Thank you, Supervisor Yamashiro. Go ahead. Supervisor Yamashiro: Nothing from me; I am glad it is handled.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: parks-funding.p1-approve-funding:officials:unrelated_sense:01
+  passage: 'Pellam Town Board, item 15. Supervisor Dunleavy: Staff has a short item. Trustee Fairweather: Staff mentioned park benches were donated by a service club. Supervisor Dunleavy: Thanks. Trustee Ibarra, you have the floor. Trustee Ibarra: Nothing from me; I am glad it is handled.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: parks-funding.p1-approve-funding:officials:routine_update:00
+  passage: 'Alder County Board of Commissioners, staff updates. Chair Grewal: Any updates from staff? Staff: The parks director reports the summer program registration opened on time. Commissioner Dunleavy: Thank you, that is helpful. Chair Grewal: Noted. Next item.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: parks-funding.p1-approve-funding:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Moreau: Any updates from staff? Staff: The parks director reports the summer program registration opened on time. No action is requested, and the report is for information only. Commissioner Ekström: Thank you, that is helpful. Chair Moreau: Noted. Next item.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: parks-funding.p1-approve-funding:officials:staff_paraphrase:00
+  passage: 'Brennick Township Board, regular meeting. Supervisor Fairweather: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Staff: We''ve heard from a lot of residents about the park renovation line, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Estrada: Thank you. I will read them. Supervisor Fairweather: We''ll take the item up at the next meeting.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: parks-funding.p1-approve-funding:officials:staff_paraphrase:01
+  passage: 'Brennick Township Board, item 4. Supervisor Yamashiro: Moving on to the Eastbrook Park renovation funding. Staff has presented, and the floor is open to the members. Staff: Residents have told us they care about the park renovation line. We have included the comments we received in your packet. Trustee Vasquez: Thank you. I will read them. Supervisor Yamashiro: We''ll take the item up at the next meeting.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: parks-funding.p1-approve-funding:officials:council_question_to_staff:00
+  passage: 'Ashgrove City Council, item 22. Mayor Jessup: Turning to the Eastbrook Park renovation funding. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Lindqvist: How much of this is grant money? Staff: That is in the appendix, and I can walk you through it. Councilmember Ibarra: And one more question: What is the construction timeline? Staff: We will include that as well.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p1-approve-funding:officials:council_question_to_staff:01
+  passage: 'Stillwater County Commission, item 18. Chair Umber: Next on the agenda, the Eastbrook Park renovation funding. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Quarles: What is the construction timeline? Staff: That is in the appendix, and I can walk you through it. Commissioner Ekström: And one more question: Which fund does this come out of? Staff: We will include that as well.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p1-approve-funding:officials:council_question_to_staff:02
+  passage: 'Quillby Village Board, item 11. Village President Galvin: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Staff, please summarize. Staff: The report is in the packet. Trustee Dunleavy: Which fund does this come out of? Staff: We can have that for the next meeting. Trustee Thackeray: And one more question: How much of this is grant money? Staff: We will include that as well.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p1-approve-funding:officials:consent_vote:00
+  passage: 'Brennick Township Board, consent agenda. Supervisor Sandoval: Items 17 through 20 are on the consent agenda: Appointment to the library board; Street closure for the fall parade; resolution to approve the Eastbrook Park renovation funding; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? No one. Trustee Nwosu: Move to approve the consent agenda. Trustee Galvin: Second. Supervisor Sandoval: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p1-approve-funding:officials:consent_vote:01
+  passage: 'Brennick Township Board, consent agenda. Supervisor Fenwick: Items 14 through 17 are on the consent agenda: Appointment to the library board; Street closure for the fall parade; resolution to approve the Eastbrook Park renovation funding; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? Hearing none. Trustee Thackeray: Move to approve the consent agenda. Trustee Galvin: Second. Supervisor Fenwick: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p1-approve-funding:officials:consent_vote:02
+  passage: 'Quillby Village Board, item 20. Village President Dunleavy: Resolution to approve the Eastbrook Park renovation funding. Is there any discussion? Hearing none. Trustee Delacroix: Move approval. Trustee Fairweather: Second. Village President Dunleavy: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p1-approve-funding:officials:consent_vote:03
+  passage: 'Marrow Creek Borough Council, item 3. Council President Jessup: Resolution to approve the Eastbrook Park renovation funding. Is there any discussion? Hearing none. Councilmember Whitcomb: Move approval. Councilmember Bellamy: Second. Council President Jessup: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p1-approve-funding:officials:procedural_continuance:00
+  passage: 'Chair Whitcomb: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Zeller: I move to continue the Eastbrook Park renovation funding to the second meeting in March. Supervisor Fairweather: Second. Chair Whitcomb: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p1-approve-funding:officials:procedural_continuance:01
+  passage: 'Pellam Town Board, item 3. Supervisor Ibarra: We''re on the Eastbrook Park renovation funding. I''ll open it up to members of the board. Trustee Rasmussen: I move to table the Eastbrook Park renovation funding until staff finishes the revised report. Trustee Umber: Second. Supervisor Ibarra: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p1-approve-funding:officials:procedural_continuance:02
+  passage: 'Quillby Village Board, item 9. Village President Delacroix: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Trustee Quarles: I move to refer the Eastbrook Park renovation funding to the committee for review. Trustee Vasquez: Second. Village President Delacroix: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p1-approve-funding:officials:procedural_continuance:03
+  passage: 'Stillwater County Commission, item 20. Chair Estrada: the Eastbrook Park renovation funding. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Vasquez: I move to postpone the Eastbrook Park renovation funding to the second meeting in March. Commissioner Dunleavy: Second. Chair Estrada: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p1-approve-funding:officials:wrong_topic:00
+  passage: 'Windermoor Board of Supervisors, item 11, the snowplow bid. Chair Fairweather: Discussion? Supervisor Lindqvist: I support it; the need is clear. Supervisor Umber: I agree. I move to award the snowplow bid. Supervisor Lindqvist: Second. Chair Fairweather: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p1-approve-funding:officials:wrong_topic:01
+  passage: 'Hollin Bay City Commission, item 10, the farmers market permit. Mayor Quarles: Discussion? Commissioner Jessup: I support it; the need is clear. Commissioner Haskell: I agree. I move to approve the Saturday farmers market permit. Commissioner Jessup: Second. Mayor Quarles: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p1-approve-funding:officials:wrong_topic:02
+  passage: 'Hollin Bay City Commission, item 7, the library roof repair. Mayor Yamashiro: Discussion? Commissioner Grewal: I support it; the need is clear. Commissioner Umber: I agree. I move to fund the library roof repair. Commissioner Grewal: Second. Mayor Yamashiro: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p1-approve-funding:officials:public_only:00
+  passage: 'Hollin Bay City Commission, item 9. Mayor Nwosu: Public comment on the Eastbrook Park renovation funding. Resident: I live on the east side. Please approve the Eastbrook Park renovation funding. Thank you. Mayor Nwosu: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: parks-funding.p1-approve-funding:officials:public_only:01
+  passage: 'Brennick Township Board, item 2. Supervisor Nwosu: Public comment on the Eastbrook Park renovation funding. Resident: I live on the east side. Please deny the Eastbrook Park renovation funding. Thank you. Supervisor Nwosu: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: parks-funding.p1-approve-funding
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: parks-funding.p2-refer-to-voters:officials:plain_for:00
+  passage: 'Stillwater County Commission, item 8. Chair Oyelaran: Next on the agenda, referring the parks levy to the November ballot. Members, discussion? Commissioner Quarles: A levy this size belongs in front of the voters, and I support putting it on the ballot. Commissioner Corrigan: I agree with that, and I will say so on the record. Commissioner Quarles: I move to refer the parks levy to the November ballot. Commissioner Corrigan: Second. Chair Oyelaran: Clerk, call the roll. Roll call. Commissioner Moreau: aye. Commissioner Brandvold: aye. Commissioner Corrigan: aye. Commissioner Haskell: aye. Commissioner Quarles: aye. Chair Oyelaran: That''s 5-0, and the motion passes.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:officials:plain_for:01
+  passage: 'Mayor Delacroix: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Councilmember Brandvold: Before a motion, a word. Let the voters decide; I''ll vote to refer it. Mayor Delacroix: Thanks. Councilmember Zeller, you have the floor. Councilmember Zeller: I think the public should have the say on a new tax, so I am a yes on the referral. Councilmember Zeller: I move to refer the parks levy to the November ballot. Councilmember Brandvold: Second. Mayor Delacroix: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:officials:plain_for:02
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Dunleavy: Item 12, referring the parks levy to the November ballot. We have the staff report; who would like to start? Commissioner Fenwick: I think the public should have the say on a new tax, so I am a yes on the referral. Chair Dunleavy: Is there a motion? Commissioner Fenwick: So moved, to refer the parks levy to the November ballot. Commissioner Quarles: Second. Chair Dunleavy: Discussion? Commissioner Quarles: Only that I agree with Fenwick. Chair Dunleavy: Clerk, the vote. Roll call. Commissioner Castellan: aye. Commissioner Galvin: aye. Commissioner Kowal: aye. Commissioner Fenwick: aye. Commissioner Quarles: aye. Chair Dunleavy: That''s 5-0, and the motion passes.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p2-refer-to-voters:officials:plain_against:00
+  passage: 'Chair Sandoval: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Oyelaran: I''m not willing to put this levy on the ballot as written, so I''ll vote no on the referral. Chair Sandoval: Thank you, Commissioner Yamashiro. Commissioner Yamashiro: A failed levy would set parks back for years, and I''d rather not refer it this fall. Commissioner Oyelaran: I move to keep the parks levy off the ballot. Commissioner Yamashiro: Second. Chair Sandoval: Clerk, call the roll. Roll call. Commissioner Moreau: aye. Commissioner Vasquez: aye. Commissioner Oyelaran: aye. Commissioner Ibarra: aye. Commissioner Yamashiro: aye. Chair Sandoval: That''s 5-0, and the motion passes.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:officials:plain_against:01
+  passage: 'Hollin Bay City Commission, item 23. Mayor Nwosu: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to refer the parks levy to the November ballot. Commissioner Sandoval: I am against sending this to the ballot in November. Commissioner Umber: I share that view. Mayor Nwosu: Motion on the table, then. Roll call. Commissioner Sandoval: no. Commissioner Corrigan: no. Commissioner Zeller: no. Commissioner Lindqvist: no. Commissioner Umber: no. Commissioner Grewal: no. Commissioner Fenwick: no. Mayor Nwosu: That''s 0-7, and the motion fails.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:officials:plain_against:02
+  passage: 'Supervisor Thackeray: We''re on referring the parks levy to the November ballot. I''ll open it up to members of the board. Trustee Corrigan: I''m not willing to put this levy on the ballot as written, so I''ll vote no on the referral. A failed levy would set parks back for years, and I''d rather not refer it this fall. Supervisor Thackeray: Anyone else? Trustee Yamashiro: No, I agree with Corrigan. Supervisor Thackeray: Hearing no one in favor, the motion to refer the parks levy to the November ballot is withdrawn for lack of a second.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p2-refer-to-voters:officials:both_sides:00
+  passage: 'Supervisor Lindqvist: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Trustee Delacroix: A levy this size belongs in front of the voters, and I support putting it on the ballot. Trustee Brandvold: I''m not willing to put this levy on the ballot as written, so I''ll vote no on the referral. Supervisor Lindqvist: Understood. Trustee Ekström? Trustee Ekström: A failed levy would set parks back for years, and I''d rather not refer it this fall. Trustee Delacroix: I move to refer the parks levy to the November ballot. Trustee Ibarra: Second. Supervisor Lindqvist: Clerk, call the roll. Roll call. Trustee Ibarra: aye. Trustee Delacroix: aye. Trustee Ekström: no. Trustee Yamashiro: no. Trustee Brandvold: no. Supervisor Lindqvist: That''s 2-3, and the motion fails.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:officials:both_sides:01
+  passage: 'Chair Whitcomb: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Supervisor Oyelaran: I am against sending this to the ballot in November. Supervisor Kowal: I see it the other way. Let the voters decide; I''ll vote to refer it. Chair Whitcomb: We have a motion and a second. Roll call. Supervisor Oyelaran: no. Supervisor Thackeray: aye. Supervisor Pruitt: no. Supervisor Kowal: aye. Supervisor Zeller: aye. Chair Whitcomb: The motion carries, three to two.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:officials:both_sides:02
+  passage: 'Mayor Brandvold: We''re on referring the parks levy to the November ballot. I''ll open it up to members of the board. Commissioner Bellamy: I think the public should have the say on a new tax, so I am a yes on the referral. Commissioner Vasquez: I have to disagree. A failed levy would set parks back for years, and I''d rather not refer it this fall. Commissioner Sandoval: I will vote with Bellamy. Mayor Brandvold: Let''s settle this. Roll call. Commissioner Bellamy: aye. Commissioner Quarles: aye. Commissioner Estrada: no. Commissioner Sandoval: aye. Commissioner Ekström: no. Commissioner Rasmussen: no. Commissioner Vasquez: no. Mayor Brandvold: That''s 3-4, and the motion fails.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:officials:both_sides:03
+  passage: 'Mayor Ekström: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Commissioner Thackeray: A levy this size belongs in front of the voters, and I support putting it on the ballot. Commissioner Pruitt: I am against sending this to the ballot in November. Mayor Ekström: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p2-refer-to-voters:officials:conditional_support:00
+  passage: 'Supervisor Sandoval: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Trustee Vasquez: I can support referring the parks levy to the November ballot as long as the ballot language is reviewed by the attorney first. With that in the motion, I am a yes. Supervisor Sandoval: Thank you, Trustee Brandvold. Trustee Brandvold: I agree with Vasquez and will vote to refer the parks levy to the November ballot with that condition. Supervisor Sandoval: Seeing no objection, we''ll add it to the motion.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p2-refer-to-voters:officials:conditional_support:01
+  passage: 'Windermoor Board of Supervisors, item 19. Chair Lindqvist: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Supervisor Vasquez: I''ll vote yes, provided the ballot language is reviewed by the attorney first. If that''s in the motion, count me in favor. Chair Lindqvist: Thanks. Supervisor Umber, you have the floor. Supervisor Umber: I agree with Vasquez and will vote to refer the parks levy to the November ballot with that condition. Chair Lindqvist: Seeing no objection, we''ll add it to the motion.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p2-refer-to-voters:officials:rhetorical_ask:00
+  passage: 'Village President Jessup: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Trustee Corrigan: Why wouldn''t we let the voters decide something they will be paying for? So I am voting to refer the parks levy to the November ballot. Village President Jessup: Thank you, Trustee Bellamy. Go ahead. Trustee Bellamy: No further comment for now.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: parks-funding.p2-refer-to-voters:officials:rhetorical_ask:01
+  passage: 'Stillwater County Commission, item 24. Chair Grewal: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Commissioner Nwosu: Do we really want to risk a defeat on the ballot this fall? So I am voting to keep the parks levy off the ballot. Chair Grewal: Thank you, Commissioner Ibarra. Commissioner Ibarra: No further comment for now.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: parks-funding.p2-refer-to-voters:officials:same_reason_both_ways:00
+  passage: 'Stillwater County Commission, item 19. Chair Vasquez: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Commissioner Whitcomb: The levy would run for ten years, and that is exactly why I am voting to refer the parks levy to the November ballot. Chair Vasquez: Understood. Commissioner Sandoval? Commissioner Sandoval: Same reasoning here; I will vote to refer the parks levy to the November ballot.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: parks-funding.p2-refer-to-voters:officials:same_reason_both_ways:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Zeller: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Councilmember Nwosu: The levy would run for ten years, and that is exactly why I am voting to keep the parks levy off the ballot. Council President Zeller: Understood. Councilmember Achterberg? Councilmember Achterberg: Same reasoning here; I will vote to keep the parks levy off the ballot.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: parks-funding.p2-refer-to-voters:officials:long_opponent_short_supporters:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Abara: Item 7, referring the parks levy to the November ballot. We have the staff report; who would like to start? Commissioner Whitcomb: I''m not willing to put this levy on the ballot as written, so I''ll vote no on the referral. A failed levy would set parks back for years, and I''d rather not refer it this fall. I am against sending this to the ballot in November. I could go on, but that is where I land: I will vote to keep the parks levy off the ballot. Commissioner Grewal: I disagree. I am for it. Commissioner Estrada: Same. I will vote to refer the parks levy to the November ballot. Mayor Abara: Understood, members. Let''s see where the votes land.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: parks-funding.p2-refer-to-voters:officials:public_for_officials_against:00
+  passage: 'Council President Bellamy: Next on the agenda, referring the parks levy to the November ballot. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to refer the parks levy to the November ballot. Thank you. Council President Bellamy: Thank you. Members? Councilmember Moreau: After hearing from the public, I''ll vote to keep the parks levy off the ballot. I''m not willing to put this levy on the ballot as written, so I''ll vote no on the referral. Councilmember Ekström: I agree with Moreau.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: parks-funding.p2-refer-to-voters:officials:public_for_officials_against:01
+  passage: 'Council President Pruitt: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to keep the parks levy off the ballot. Thank you. Council President Pruitt: Thank you. Members? Councilmember Quarles: After hearing from the public, I''ll vote to refer the parks levy to the November ballot. A levy this size belongs in front of the voters, and I support putting it on the ballot. Councilmember Estrada: I agree with Quarles.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: parks-funding.p2-refer-to-voters:officials:independence:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Ekström: We''re on referring the parks levy to the November ballot. I''ll open it up to members of the board. Commissioner Quarles: I have separate concerns about the renovation funding, and I''ll take that up when it comes back. On this item, I will vote to refer the parks levy to the November ballot. Mayor Ekström: Thank you, Commissioner Dunleavy. Go ahead. Commissioner Dunleavy: I have nothing to add to that.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p2-refer-to-voters:officials:independence:01
+  passage: 'Village President Delacroix: Item 22, referring the parks levy to the November ballot. We have the staff report; who would like to start? Trustee Vasquez: I have separate concerns about the renovation funding, and I''ll take that up when it comes back. On this item, I will vote to keep the parks levy off the ballot. Village President Delacroix: Thank you, Trustee Corrigan. Go ahead. Trustee Corrigan: I have nothing to add to that.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: parks-funding.p2-refer-to-voters:officials:officials_only:00
+  passage: 'Stillwater County Commission work session, item 2: no vote tonight. Chair Fenwick: Next on the agenda, referring the parks levy to the November ballot. Members, discussion? Commissioner Abara: A levy this size belongs in front of the voters, and I support putting it on the ballot. Commissioner Achterberg: I think the public should have the say on a new tax, so I am a yes on the referral. Commissioner Umber: Count me in for it too. Chair Fenwick: Good. Staff has direction.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: parks-funding.p2-refer-to-voters:officials:officials_only:01
+  passage: 'Alder County Board of Commissioners work session, item 20: no vote tonight. Chair Corrigan: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Kowal: A failed levy would set parks back for years, and I''d rather not refer it this fall. Commissioner Galvin: I''m not willing to put this levy on the ballot as written, so I''ll vote no on the referral. Commissioner Lindqvist: I am against it as well. Chair Corrigan: Noted. Staff has direction.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: parks-funding.p2-refer-to-voters:officials:officials_only:02
+  passage: 'Alder County Board of Commissioners work session, item 12: no vote tonight. Chair Bellamy: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Fenwick: Let the voters decide; I''ll vote to refer it. Commissioner Yamashiro: I disagree. I am against sending this to the ballot in November. Commissioner Rasmussen: I lean toward Fenwick on this. Chair Bellamy: We do not agree, and that is useful for staff to hear.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: parks-funding.p2-refer-to-voters:officials:no_public_comment:00
+  passage: 'Ashgrove City Council, item 20. Mayor Zeller: We have no public comment on this one. Members? Councilmember Fenwick: Let the voters decide; I''ll vote to refer it. Councilmember Fenwick: I move to refer the parks levy to the November ballot. Councilmember Kowal: Second. Mayor Zeller: Clerk, call the roll. Roll call. Councilmember Umber: aye. Councilmember Kowal: aye. Councilmember Achterberg: aye. Councilmember Abara: aye. Councilmember Fenwick: aye. Mayor Zeller: That''s 5-0, and the motion passes.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: parks-funding.p2-refer-to-voters:officials:no_public_comment:01
+  passage: 'Stillwater County Commission, item 17. Chair Grewal: We have no public comment on this one. Discussion? Commissioner Zeller: I am against sending this to the ballot in November. Commissioner Bellamy: I agree. Chair Grewal: Motion to keep the parks levy off the ballot? Commissioner Zeller: So moved. Commissioner Bellamy: Second. Chair Grewal: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: parks-funding.p2-refer-to-voters:officials:amendment_request:00
+  passage: 'Chair Ekström: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Commissioner Delacroix: Before I say how I will vote, could staff tell me whether the motion can be amended so that the ballot language is reviewed by the attorney first? Chair Ekström: Thank you, Commissioner Yamashiro. Go ahead. Commissioner Yamashiro: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: parks-funding.p2-refer-to-voters:officials:amendment_request:01
+  passage: 'Marrow Creek Borough Council, item 13. Council President Sandoval: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Lindqvist: I have a question about the wording. Can we revise it so that the ballot language is reviewed by the attorney first? I''d like to see that language first. Council President Sandoval: Understood. Councilmember Fairweather? Councilmember Fairweather: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: parks-funding.p2-refer-to-voters:officials:reason_not_position:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Achterberg: Next on the agenda, referring the parks levy to the November ballot. Members, discussion? Commissioner Nwosu: I am not ready to say how I will vote. I keep coming back to the ballot language. I want to hear more from staff. Chair Achterberg: Understood. Commissioner Kowal? Commissioner Kowal: Same here. I have not made up my mind and I will keep reading.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p2-refer-to-voters:officials:reason_not_position:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Corrigan: We''re on referring the parks levy to the November ballot. I''ll open it up to members of the board. Councilmember Castellan: I am not ready to say how I will vote. I keep coming back to the ballot language. I want to hear more from staff. Mayor Corrigan: Thank you, Councilmember Jessup. Go ahead. Councilmember Jessup: Same here. I have not made up my mind and I will keep reading.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p2-refer-to-voters:officials:passing_mention:00
+  passage: 'Quillby Village Board, capital plan overview. Village President Pruitt: Here is the list. Trustee Achterberg: Under the capital list this year staff has the fleet replacement, the parks levy question, the fire station door, and the courthouse parking lot. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: parks-funding.p2-refer-to-voters:officials:passing_mention:01
+  passage: 'Quillby Village Board, capital plan overview. Village President Quarles: Staff will summarize the list. Trustee Zeller: Under the capital list this year staff has the fleet replacement, the parks levy question, the fire station door, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: parks-funding.p2-refer-to-voters:officials:unrelated_sense:00
+  passage: 'Quillby Village Board, item 7. Village President Castellan: Staff has a short item. Trustee Delacroix: The clerk reminded everyone the ballot drop box was moved to the library. Village President Castellan: Thank you, Trustee Umber. Go ahead. Trustee Umber: Nothing from me; I am glad it is handled.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: parks-funding.p2-refer-to-voters:officials:unrelated_sense:01
+  passage: 'Ashgrove City Council, item 23. Mayor Fairweather: Staff has a short item. Councilmember Rasmussen: Staff said the ballot printing contract is with the county. Mayor Fairweather: Understood. Councilmember Dunleavy? Councilmember Dunleavy: Nothing from me; I am glad it is handled.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: parks-funding.p2-refer-to-voters:officials:routine_update:00
+  passage: 'Alder County Board of Commissioners, staff updates. Chair Kowal: Any updates from staff? Staff: The clerk''s update says candidate filing closes on the usual date. Commissioner Yamashiro: Thank you, that is helpful. Chair Kowal: Noted. Next item.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: parks-funding.p2-refer-to-voters:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Ibarra: Any updates from staff? Staff: The clerk''s update says candidate filing closes on the usual date. No action is requested, and the report is for information only. Commissioner Jessup: Thank you, that is helpful. Chair Ibarra: Noted. Next item.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: parks-funding.p2-refer-to-voters:officials:staff_paraphrase:00
+  passage: 'Supervisor Rasmussen: Item 2, referring the parks levy to the November ballot. We have the staff report; who would like to start? Staff: We''ve heard from a lot of residents about the parks levy question, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Estrada: Thank you. I will read them. Supervisor Rasmussen: We''ll take the item up at the next meeting.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: parks-funding.p2-refer-to-voters:officials:staff_paraphrase:01
+  passage: 'Quillby Village Board, regular meeting. Village President Castellan: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Staff: Residents have told us they care about the parks levy question. We have included the comments we received in your packet. Trustee Oyelaran: Thank you. I will read them. Village President Castellan: We''ll take the item up at the next meeting.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: parks-funding.p2-refer-to-voters:officials:council_question_to_staff:00
+  passage: 'Stillwater County Commission, item 15. Chair Sandoval: Next on the agenda, referring the parks levy to the November ballot. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Commissioner Thackeray: What would the rate be per household? Staff: I will get that to you tomorrow. Commissioner Whitcomb: And one more question: How long does the levy run? Staff: We will include that as well.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p2-refer-to-voters:officials:council_question_to_staff:01
+  passage: 'Tern Hollow City Council, item 3. Mayor Haskell: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Rasmussen: How long does the levy run? Staff: I will get that to you tomorrow. Councilmember Bellamy: And one more question: What is the deadline to certify ballot language? Staff: We will include that as well.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p2-refer-to-voters:officials:council_question_to_staff:02
+  passage: 'Council President Estrada: Turning to referring the parks levy to the November ballot. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Sandoval: What is the deadline to certify ballot language? Staff: We can have that for the next meeting. Councilmember Kowal: And one more question: What would the rate be per household? Staff: We will include that as well.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p2-refer-to-voters:officials:consent_vote:00
+  passage: 'Marrow Creek Borough Council, consent agenda. Council President Moreau: Items 14 through 17 are on the consent agenda: Appointment to the library board; Approval of the bills list; resolution to refer the parks levy to the November ballot; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Councilmember Oyelaran: Move to approve the consent agenda. Councilmember Fairweather: Second. Council President Moreau: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p2-refer-to-voters:officials:consent_vote:01
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Ibarra: Items 22 through 25 are on the consent agenda: Street closure for the fall parade; Appointment to the library board; resolution to refer the parks levy to the November ballot; and Resolution declaring surplus vehicles. Does any member wish to pull an item for discussion? No one. Supervisor Delacroix: Move to approve the consent agenda. Supervisor Oyelaran: Second. Chair Ibarra: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p2-refer-to-voters:officials:consent_vote:02
+  passage: 'Quillby Village Board, item 11. Village President Haskell: Resolution to refer the parks levy to the November ballot. Is there any discussion? Hearing none. Trustee Grewal: Move approval. Trustee Zeller: Second. Village President Haskell: All in favor? Aye. Opposed? None. It passes unanimously.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p2-refer-to-voters:officials:consent_vote:03
+  passage: 'Ashgrove City Council, item 20. Mayor Rasmussen: Resolution to refer the parks levy to the November ballot. Is there any discussion? Hearing none. Councilmember Abara: Move approval. Councilmember Galvin: Second. Mayor Rasmussen: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p2-refer-to-voters:officials:procedural_continuance:00
+  passage: 'Quillby Village Board, regular meeting. Village President Grewal: referring the parks levy to the November ballot. The staff report is in your packet. Is there discussion before we take a motion? Trustee Fenwick: I move to continue referring the parks levy to the November ballot to the October work session. Trustee Yamashiro: Second. Village President Grewal: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p2-refer-to-voters:officials:procedural_continuance:01
+  passage: 'Mayor Oyelaran: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Councilmember Lindqvist: I move to table referring the parks levy to the November ballot until staff finishes the revised report. Councilmember Abara: Second. Mayor Oyelaran: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p2-refer-to-voters:officials:procedural_continuance:02
+  passage: 'Brennick Township Board, item 14. Supervisor Pruitt: Next on the agenda, referring the parks levy to the November ballot. Members, discussion? Trustee Sandoval: I move to refer referring the parks levy to the November ballot to the committee for review. Trustee Castellan: Second. Supervisor Pruitt: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p2-refer-to-voters:officials:procedural_continuance:03
+  passage: 'Pellam Town Board, item 13. Supervisor Ekström: Moving on to referring the parks levy to the November ballot. Staff has presented, and the floor is open to the members. Trustee Bellamy: I move to postpone referring the parks levy to the November ballot to the second meeting in March. Trustee Vasquez: Second. Supervisor Ekström: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p2-refer-to-voters:officials:wrong_topic:00
+  passage: 'Stillwater County Commission, item 10, the library roof repair. Chair Fairweather: Discussion? Commissioner Brandvold: I support it; the need is clear. Commissioner Thackeray: I agree. I move to fund the library roof repair. Commissioner Brandvold: Second. Chair Fairweather: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p2-refer-to-voters:officials:wrong_topic:01
+  passage: 'Windermoor Board of Supervisors, item 14, the senior center van purchase. Chair Galvin: Discussion? Supervisor Jessup: I support it; the need is clear. Supervisor Umber: I agree. I move to buy the senior center van. Supervisor Jessup: Second. Chair Galvin: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p2-refer-to-voters:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 4, the cemetery mowing contract. Supervisor Oyelaran: Discussion? Trustee Delacroix: I support it; the need is clear. Trustee Fenwick: I agree. I move to approve the cemetery mowing contract. Trustee Delacroix: Second. Supervisor Oyelaran: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p2-refer-to-voters:officials:public_only:00
+  passage: 'Hollin Bay City Commission, item 23. Mayor Pruitt: Public comment on referring the parks levy to the November ballot. Resident: I live on the east side. Please refer the parks levy to the November ballot. Thank you. Mayor Pruitt: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: parks-funding.p2-refer-to-voters:officials:public_only:01
+  passage: 'Brennick Township Board, item 8. Supervisor Umber: Public comment on referring the parks levy to the November ballot. Resident: I live on the east side. Please keep the parks levy off the ballot. Thank you. Supervisor Umber: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: parks-funding.p2-refer-to-voters
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: parks-funding.p3-location-design:officials:plain_for:00
+  passage: 'Village President Zeller: Next on the agenda, the Cobble Creek playground design and site. Members, discussion? Trustee Grewal: The site is flat, near the neighborhood, and the design is accessible. I support it. Trustee Brandvold: I agree with that, and I will say so on the record. Trustee Grewal: I move to approve the Cobble Creek playground site and design. Trustee Brandvold: Second. Village President Zeller: Clerk, call the roll. Roll call. Trustee Galvin: aye. Trustee Brandvold: aye. Trustee Grewal: aye. Trustee Quarles: aye. Trustee Achterberg: aye. Village President Zeller: That''s 5-0, and the motion passes.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:officials:plain_for:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Oyelaran: the Cobble Creek playground design and site. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Ekström: Before a motion, a word. I''ll vote to approve the design; it uses the space well. Chair Oyelaran: Understood. Commissioner Estrada? Commissioner Estrada: The layout is thoughtful, and I''m a yes on the site and the design. Commissioner Estrada: I move to approve the Cobble Creek playground site and design. Commissioner Ekström: Second. Chair Oyelaran: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:officials:plain_for:02
+  passage: 'Tern Hollow City Council, item 3. Mayor Moreau: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Councilmember Estrada: The layout is thoughtful, and I''m a yes on the site and the design. Mayor Moreau: Is there a motion? Councilmember Estrada: So moved, to approve the Cobble Creek playground site and design. Councilmember Achterberg: Second. Mayor Moreau: Discussion? Councilmember Achterberg: Only that I agree with Estrada. Mayor Moreau: Clerk, the vote. Roll call. Councilmember Fairweather: aye. Councilmember Galvin: aye. Councilmember Pruitt: aye. Councilmember Estrada: aye. Councilmember Jessup: aye. Councilmember Achterberg: aye. Councilmember Zeller: aye. Mayor Moreau: That''s 7-0, and the motion passes.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: parks-funding.p3-location-design:officials:plain_against:00
+  passage: 'Pellam Town Board, item 21. Supervisor Brandvold: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Trustee Abara: The site floods in the spring, so I cannot approve the design as drawn. Supervisor Brandvold: Understood. Trustee Ibarra? Trustee Ibarra: I''m against this site; the lot behind the library is a better fit. Trustee Abara: I move to turn down the Cobble Creek playground site and design. Trustee Ibarra: Second. Supervisor Brandvold: Clerk, call the roll. Roll call. Trustee Vasquez: aye. Trustee Rasmussen: aye. Trustee Abara: aye. Trustee Ibarra: aye. Trustee Bellamy: aye. Supervisor Brandvold: The motion carries, five to zero.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:officials:plain_against:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Delacroix: the Cobble Creek playground design and site. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to approve the Cobble Creek playground site and design. Councilmember Brandvold: I''ll vote no on the design; it doesn''t solve the drainage. Councilmember Sandoval: I share that view. Council President Delacroix: Motion on the table, then. Roll call. Councilmember Ekström: no. Councilmember Pruitt: no. Councilmember Moreau: no. Councilmember Sandoval: no. Councilmember Brandvold: no. Councilmember Castellan: no. Councilmember Kowal: no. Council President Delacroix: The motion fails, zero to seven.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:officials:plain_against:02
+  passage: 'Chair Pruitt: the Cobble Creek playground design and site. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Lindqvist: The site floods in the spring, so I cannot approve the design as drawn. I''m against this site; the lot behind the library is a better fit. Chair Pruitt: Anyone else? Commissioner Grewal: No, I agree with Lindqvist. Chair Pruitt: Hearing no one in favor, the motion to approve the Cobble Creek playground site and design is withdrawn for lack of a second.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: parks-funding.p3-location-design:officials:both_sides:00
+  passage: 'Quillby Village Board, regular meeting. Village President Umber: Next on the agenda, the Cobble Creek playground design and site. Members, discussion? Trustee Oyelaran: The site is flat, near the neighborhood, and the design is accessible. I support it. Trustee Fairweather: The site floods in the spring, so I cannot approve the design as drawn. Village President Umber: Thanks. Trustee Corrigan, you have the floor. Trustee Corrigan: I''m against this site; the lot behind the library is a better fit. Trustee Oyelaran: I move to approve the Cobble Creek playground site and design. Trustee Rasmussen: Second. Village President Umber: Clerk, call the roll. Roll call. Trustee Rasmussen: aye. Trustee Oyelaran: aye. Trustee Fairweather: no. Trustee Haskell: no. Trustee Corrigan: no. Village President Umber: The motion fails, two to three.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:officials:both_sides:01
+  passage: 'Supervisor Ekström: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Trustee Lindqvist: I''ll vote no on the design; it doesn''t solve the drainage. Trustee Grewal: I see it the other way. I''ll vote to approve the design; it uses the space well. Supervisor Ekström: We have a motion and a second. Roll call. Trustee Whitcomb: aye. Trustee Lindqvist: no. Trustee Grewal: aye. Trustee Thackeray: aye. Trustee Sandoval: no. Supervisor Ekström: That''s 3-2, and the motion passes.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:officials:both_sides:02
+  passage: 'Village President Zeller: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Trustee Yamashiro: The layout is thoughtful, and I''m a yes on the site and the design. Trustee Brandvold: I have to disagree. I''m against this site; the lot behind the library is a better fit. Trustee Corrigan: I will vote with Yamashiro. Village President Zeller: Let''s settle this. Roll call. Trustee Brandvold: no. Trustee Corrigan: aye. Trustee Delacroix: no. Trustee Yamashiro: aye. Trustee Sandoval: no. Village President Zeller: That''s 2-3, and the motion fails.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:officials:both_sides:03
+  passage: 'Chair Bellamy: the Cobble Creek playground design and site. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Brandvold: The site is flat, near the neighborhood, and the design is accessible. I support it. Commissioner Galvin: I''ll vote no on the design; it doesn''t solve the drainage. Chair Bellamy: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: parks-funding.p3-location-design:officials:conditional_support:00
+  passage: 'Marrow Creek Borough Council, item 18. Council President Pruitt: Moving on to the Cobble Creek playground design and site. Staff has presented, and the floor is open to the members. Councilmember Jessup: I can support the Cobble Creek playground design and site as long as the drainage plan is revised before construction. With that in the motion, I am a yes. Council President Pruitt: Understood. Councilmember Whitcomb? Councilmember Whitcomb: I agree with Jessup and will vote to approve the Cobble Creek playground site and design with that condition. Council President Pruitt: Seeing no objection, we''ll add it to the motion.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p3-location-design:officials:conditional_support:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Ekström: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Commissioner Corrigan: I''ll vote yes, provided the drainage plan is revised before construction. If that''s in the motion, count me in favor. Mayor Ekström: Thanks. Commissioner Fenwick, you have the floor. Commissioner Fenwick: I agree with Corrigan and will vote to approve the Cobble Creek playground site and design with that condition. Mayor Ekström: Seeing no objection, we''ll add it to the motion.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: parks-funding.p3-location-design:officials:rhetorical_ask:00
+  passage: 'Alder County Board of Commissioners, item 6. Chair Jessup: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Commissioner Thackeray: Where else would a playground make more sense than next to the homes it serves? So I am voting to approve the Cobble Creek playground site and design. Chair Jessup: Thank you, Commissioner Umber. Go ahead. Commissioner Umber: No further comment for now.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: parks-funding.p3-location-design:officials:rhetorical_ask:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Ibarra: Moving on to the Cobble Creek playground design and site. Staff has presented, and the floor is open to the members. Trustee Ekström: Would you put children''s equipment in a floodplain? So I am voting to turn down the Cobble Creek playground site and design. Supervisor Ibarra: Understood. Trustee Corrigan? Trustee Corrigan: No further comment for now.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: parks-funding.p3-location-design:officials:same_reason_both_ways:00
+  passage: 'Tern Hollow City Council, item 5. Mayor Zeller: Item 5, the Cobble Creek playground design and site. We have the staff report; who would like to start? Councilmember Fenwick: The design came out of a community workshop, and that is exactly why I am voting to approve the Cobble Creek playground site and design. Mayor Zeller: Understood. Councilmember Delacroix? Councilmember Delacroix: Same reasoning here; I will vote to approve the Cobble Creek playground site and design.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: parks-funding.p3-location-design:officials:same_reason_both_ways:01
+  passage: 'Quillby Village Board, item 5. Village President Grewal: the Cobble Creek playground design and site. The staff report is in your packet. Is there discussion before we take a motion? Trustee Quarles: The design came out of a community workshop, and that is exactly why I am voting to turn down the Cobble Creek playground site and design. Village President Grewal: Understood. Trustee Sandoval? Trustee Sandoval: Same reasoning here; I will vote to turn down the Cobble Creek playground site and design.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: parks-funding.p3-location-design:officials:long_opponent_short_supporters:00
+  passage: 'Alder County Board of Commissioners, item 15. Chair Estrada: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Commissioner Corrigan: The site floods in the spring, so I cannot approve the design as drawn. I''m against this site; the lot behind the library is a better fit. I''ll vote no on the design; it doesn''t solve the drainage. I could go on, but that is where I land: I will vote to turn down the Cobble Creek playground site and design. Commissioner Yamashiro: I disagree. I am for it. Commissioner Ekström: Same. I will vote to approve the Cobble Creek playground site and design. Chair Estrada: Understood, members. Let''s see where the votes land.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: parks-funding.p3-location-design:officials:public_for_officials_against:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Delacroix: the Cobble Creek playground design and site. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to approve the Cobble Creek playground site and design. Thank you. Council President Delacroix: Thank you. Members? Councilmember Nwosu: After hearing from the public, I''ll vote to turn down the Cobble Creek playground site and design. The site floods in the spring, so I cannot approve the design as drawn. Councilmember Bellamy: I agree with Nwosu.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: parks-funding.p3-location-design:officials:public_for_officials_against:01
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Fenwick: Item 15, the Cobble Creek playground design and site. We have the staff report; who would like to start? We will take public comment first. Resident: I live on the east side. I''m asking you to turn down the Cobble Creek playground site and design. Thank you. Chair Fenwick: Thank you. Members? Supervisor Kowal: After hearing from the public, I''ll vote to approve the Cobble Creek playground site and design. The site is flat, near the neighborhood, and the design is accessible. I support it. Supervisor Lindqvist: I agree with Kowal.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: parks-funding.p3-location-design:officials:independence:00
+  passage: 'Council President Ekström: Moving on to the Cobble Creek playground design and site. Staff has presented, and the floor is open to the members. Councilmember Nwosu: I have separate concerns about the renovation funding, and I''ll take that up when it comes back. On this item, I will vote to approve the Cobble Creek playground site and design. Council President Ekström: Thank you, Councilmember Yamashiro. Go ahead. Councilmember Yamashiro: I have nothing to add to that.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: parks-funding.p3-location-design:officials:independence:01
+  passage: 'Stillwater County Commission, item 13. Chair Sandoval: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Commissioner Galvin: I have separate concerns about the renovation funding, and I''ll take that up when it comes back. On this item, I will vote to turn down the Cobble Creek playground site and design. Chair Sandoval: Thanks. Commissioner Achterberg, you have the floor. Commissioner Achterberg: I have nothing to add to that.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: parks-funding.p3-location-design:officials:officials_only:00
+  passage: 'Tern Hollow City Council work session, item 16: no vote tonight. Mayor Ibarra: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Councilmember Yamashiro: The site is flat, near the neighborhood, and the design is accessible. I support it. Councilmember Vasquez: The layout is thoughtful, and I''m a yes on the site and the design. Councilmember Jessup: Count me in for it too. Mayor Ibarra: Good. Staff has direction.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: parks-funding.p3-location-design:officials:officials_only:01
+  passage: 'Brennick Township Board work session, item 10: no vote tonight. Supervisor Umber: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Trustee Rasmussen: I''m against this site; the lot behind the library is a better fit. Trustee Corrigan: The site floods in the spring, so I cannot approve the design as drawn. Trustee Oyelaran: I am against it as well. Supervisor Umber: Noted. Staff has direction.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: parks-funding.p3-location-design:officials:officials_only:02
+  passage: 'Tern Hollow City Council work session, item 4: no vote tonight. Mayor Vasquez: Next on the agenda, the Cobble Creek playground design and site. Members, discussion? Councilmember Haskell: I''ll vote to approve the design; it uses the space well. Councilmember Quarles: I disagree. I''ll vote no on the design; it doesn''t solve the drainage. Councilmember Corrigan: I lean toward Haskell on this. Mayor Vasquez: We do not agree, and that is useful for staff to hear.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: parks-funding.p3-location-design:officials:no_public_comment:00
+  passage: 'Tern Hollow City Council, item 19. Mayor Whitcomb: We have no public comment on this one. Members? Councilmember Rasmussen: I''ll vote to approve the design; it uses the space well. Councilmember Rasmussen: I move to approve the Cobble Creek playground site and design. Councilmember Kowal: Second. Mayor Whitcomb: Clerk, call the roll. Roll call. Councilmember Grewal: aye. Councilmember Ibarra: aye. Councilmember Vasquez: aye. Councilmember Fenwick: aye. Councilmember Kowal: aye. Councilmember Rasmussen: aye. Councilmember Dunleavy: aye. Mayor Whitcomb: That''s 7-0, and the motion passes.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: parks-funding.p3-location-design:officials:no_public_comment:01
+  passage: 'Tern Hollow City Council, item 15. Mayor Dunleavy: The clerk reports there are no cards for this item. Discussion? Councilmember Moreau: I''ll vote no on the design; it doesn''t solve the drainage. Councilmember Fairweather: I agree. Mayor Dunleavy: Motion to turn down the Cobble Creek playground site and design? Councilmember Moreau: So moved. Councilmember Fairweather: Second. Mayor Dunleavy: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: parks-funding.p3-location-design:officials:amendment_request:00
+  passage: 'Chair Estrada: Next on the agenda, the Cobble Creek playground design and site. Members, discussion? Supervisor Haskell: Before I say how I will vote, could staff tell me whether the motion can be amended so that the drainage plan is revised before construction? Chair Estrada: Thank you, Supervisor Brandvold. Go ahead. Supervisor Brandvold: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: parks-funding.p3-location-design:officials:amendment_request:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Lindqvist: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Councilmember Corrigan: I have a question about the wording. Can we revise it so that the drainage plan is revised before construction? I''d like to see that language first. Mayor Lindqvist: Thanks. Councilmember Achterberg, you have the floor. Councilmember Achterberg: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: parks-funding.p3-location-design:officials:reason_not_position:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Kowal: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Commissioner Lindqvist: I am not ready to say how I will vote. I keep coming back to the floodplain and drainage. I want to hear more from staff. Chair Kowal: Understood. Commissioner Dunleavy? Commissioner Dunleavy: Same here. I have not made up my mind and I will keep reading.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p3-location-design:officials:reason_not_position:01
+  passage: 'Quillby Village Board, item 8. Village President Thackeray: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Trustee Oyelaran: I am not ready to say how I will vote. I keep coming back to the floodplain and drainage. I want to hear more from staff. Village President Thackeray: Thanks. Trustee Whitcomb, you have the floor. Trustee Whitcomb: Same here. I have not made up my mind and I will keep reading.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: parks-funding.p3-location-design:officials:passing_mention:00
+  passage: 'Ashgrove City Council, capital plan overview. Mayor Corrigan: Here is the list. Councilmember Haskell: Under the capital list this year staff has the library roof, the Cobble Creek design, the fleet replacement, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: parks-funding.p3-location-design:officials:passing_mention:01
+  passage: 'Hollin Bay City Commission, capital plan overview. Mayor Castellan: Here is the list. Commissioner Delacroix: Under the capital list this year staff has the cemetery gates, the Cobble Creek design, the fleet replacement, and the fire station door. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: parks-funding.p3-location-design:officials:unrelated_sense:00
+  passage: 'Pellam Town Board, item 17. Supervisor Vasquez: Staff has a short item. Trustee Achterberg: Staff noted Cobble Creek was cleared of fallen branches after the storm. Supervisor Vasquez: Understood. Trustee Sandoval? Trustee Sandoval: Nothing from me; I am glad it is handled.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: parks-funding.p3-location-design:officials:unrelated_sense:01
+  passage: 'Quillby Village Board, item 12. Village President Lindqvist: Staff has a short item. Trustee Abara: The parks crew will mow along Cobble Creek next week. Village President Lindqvist: Thank you, Trustee Zeller. Trustee Zeller: Nothing from me; I am glad it is handled.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: parks-funding.p3-location-design:officials:routine_update:00
+  passage: 'Brennick Township Board, staff updates. Supervisor Zeller: Any updates from staff? Staff: The parks supervisor reports the Cobble Creek trail was resurfaced. Trustee Whitcomb: Thank you, that is helpful. Supervisor Zeller: Noted. Next item.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: parks-funding.p3-location-design:officials:routine_update:01
+  passage: 'Pellam Town Board, staff updates. Supervisor Ekström: Any updates from staff? Staff: The parks supervisor reports the Cobble Creek trail was resurfaced. No action is requested, and the report is for information only. Trustee Galvin: Thank you, that is helpful. Supervisor Ekström: Noted. Next item.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: parks-funding.p3-location-design:officials:staff_paraphrase:00
+  passage: 'Hollin Bay City Commission, item 5. Mayor Umber: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the Cobble Creek design, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Thackeray: Thank you. I will read them. Mayor Umber: We''ll take the item up at the next meeting.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: parks-funding.p3-location-design:officials:staff_paraphrase:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Haskell: Next on the agenda, the Cobble Creek playground design and site. Members, discussion? Staff: Residents have told us they care about the Cobble Creek design. We have included the comments we received in your packet. Commissioner Abara: Thank you. I will read them. Chair Haskell: We''ll take the item up at the next meeting.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: parks-funding.p3-location-design:officials:council_question_to_staff:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Abara: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Haskell: Who owns the lot? Staff: That is in the appendix, and I can walk you through it. Councilmember Brandvold: And one more question: How many play structures does the design include? Staff: We will include that as well.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p3-location-design:officials:council_question_to_staff:01
+  passage: 'Pellam Town Board, item 20. Supervisor Delacroix: Turning to the Cobble Creek playground design and site. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Trustee Haskell: How many play structures does the design include? Staff: I will get that to you tomorrow. Trustee Brandvold: And one more question: Is the surfacing rubber or wood chips? Staff: We will include that as well.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p3-location-design:officials:council_question_to_staff:02
+  passage: 'Supervisor Delacroix: Next on the agenda, the Cobble Creek playground design and site. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Trustee Dunleavy: Is the surfacing rubber or wood chips? Staff: I will get that to you tomorrow. Trustee Rasmussen: And one more question: Who owns the lot? Staff: We will include that as well.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: parks-funding.p3-location-design:officials:consent_vote:00
+  passage: 'Brennick Township Board, consent agenda. Supervisor Brandvold: Items 17 through 20 are on the consent agenda: Resolution declaring surplus vehicles; Minutes of the last meeting; resolution to approve the Cobble Creek playground site and design; and Renewal of the janitorial contract. Does any member wish to pull an item for discussion? No one. Trustee Oyelaran: Move to approve the consent agenda. Trustee Moreau: Second. Supervisor Brandvold: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p3-location-design:officials:consent_vote:01
+  passage: 'Stillwater County Commission, consent agenda. Chair Thackeray: Items 4 through 7 are on the consent agenda: Minutes of the last meeting; Resolution declaring surplus vehicles; resolution to approve the Cobble Creek playground site and design; and Street closure for the fall parade. Does any member wish to pull an item for discussion? No one. Commissioner Lindqvist: Move to approve the consent agenda. Commissioner Castellan: Second. Chair Thackeray: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p3-location-design:officials:consent_vote:02
+  passage: 'Ashgrove City Council, item 13. Mayor Nwosu: Resolution to approve the Cobble Creek playground site and design. Is there any discussion? Hearing none. Councilmember Lindqvist: Move approval. Councilmember Achterberg: Second. Mayor Nwosu: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p3-location-design:officials:consent_vote:03
+  passage: 'Marrow Creek Borough Council, item 2. Council President Nwosu: Resolution to approve the Cobble Creek playground site and design. Is there any discussion? No discussion. Councilmember Sandoval: Move approval. Councilmember Kowal: Second. Council President Nwosu: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: parks-funding.p3-location-design:officials:procedural_continuance:00
+  passage: 'Mayor Rasmussen: Item 6, the Cobble Creek playground design and site. We have the staff report; who would like to start? Commissioner Vasquez: I move to continue the Cobble Creek playground design and site to the first meeting in June. Commissioner Brandvold: Second. Mayor Rasmussen: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p3-location-design:officials:procedural_continuance:01
+  passage: 'Mayor Ekström: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Councilmember Ibarra: I move to table the Cobble Creek playground design and site until staff finishes the revised report. Councilmember Haskell: Second. Mayor Ekström: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p3-location-design:officials:procedural_continuance:02
+  passage: 'Council President Fairweather: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Councilmember Rasmussen: I move to refer the Cobble Creek playground design and site to the committee for review. Councilmember Oyelaran: Second. Council President Fairweather: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p3-location-design:officials:procedural_continuance:03
+  passage: 'Pellam Town Board, regular meeting. Supervisor Ibarra: We''re on the Cobble Creek playground design and site. I''ll open it up to members of the board. Trustee Whitcomb: I move to postpone the Cobble Creek playground design and site to the October work session. Trustee Yamashiro: Second. Supervisor Ibarra: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: parks-funding.p3-location-design:officials:wrong_topic:00
+  passage: 'Ashgrove City Council, item 14, the library roof repair. Mayor Fairweather: Discussion? Councilmember Fenwick: I support it; the need is clear. Councilmember Estrada: I agree. I move to fund the library roof repair. Councilmember Fenwick: Second. Mayor Fairweather: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p3-location-design:officials:wrong_topic:01
+  passage: 'Ashgrove City Council, item 22, the senior center van purchase. Mayor Castellan: Discussion? Councilmember Zeller: I support it; the need is clear. Councilmember Oyelaran: I agree. I move to buy the senior center van. Councilmember Zeller: Second. Mayor Castellan: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p3-location-design:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 14, the cemetery mowing contract. Supervisor Whitcomb: Discussion? Trustee Pruitt: I support it; the need is clear. Trustee Ekström: I agree. I move to approve the cemetery mowing contract. Trustee Pruitt: Second. Supervisor Whitcomb: All in favor? Aye. It passes unanimously.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: parks-funding.p3-location-design:officials:public_only:00
+  passage: 'Tern Hollow City Council, item 2. Mayor Ibarra: Public comment on the Cobble Creek playground design and site. Resident: I live on the east side. Please approve the Cobble Creek playground site and design. Thank you. Mayor Ibarra: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: parks-funding.p3-location-design:officials:public_only:01
+  passage: 'Brennick Township Board, item 5. Supervisor Vasquez: Public comment on the Cobble Creek playground design and site. Resident: I live on the east side. Please turn down the Cobble Creek playground site and design. Thank you. Supervisor Vasquez: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: parks-funding.p3-location-design:officials:alternative_site:00
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Moreau: Moving on to the Cobble Creek playground design and site. Staff has presented, and the floor is open to the members. Supervisor Oyelaran: I would rather see this at the lot behind the library. I will vote to turn down the Cobble Creek playground site and design. Chair Moreau: Thank you, Supervisor Nwosu. Go ahead. Supervisor Nwosu: I agree with Oyelaran and will vote the same way.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: parks-funding.p3-location-design:officials:alternative_site:01
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Estrada: Moving on to the Cobble Creek playground design and site. Staff has presented, and the floor is open to the members. Commissioner Moreau: My vote on the Cobble Creek playground design and site is no: the lot behind the library is the better place for it, and I''d say so again. Chair Estrada: Thank you, Commissioner Pruitt. Commissioner Pruitt: I agree with Moreau and will vote the same way.'
+  proposition: parks-funding.p3-location-design
+  axis: officials
+  expected_label: against_only
+  case: alternative_site

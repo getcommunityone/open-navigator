@@ -1315,3 +1315,1311 @@ items:
   axis: public_presence
   expected_label: against_only
   case: independence
+- id: traffic-safety.p1-install-measure:officials:plain_for:00
+  passage: 'Hollin Bay City Commission, item 3. Mayor Ekström: Moving on to the crosswalk at Pellam and Fourth. Staff has presented, and the floor is open to the members. Commissioner Brandvold: Cars come through that intersection fast, and a marked crosswalk is the minimum we owe people on foot. Commissioner Oyelaran: I agree with that, and I will say so on the record. Commissioner Brandvold: I move to install the crosswalk at Pellam and Fourth. Commissioner Oyelaran: Second. Mayor Ekström: Clerk, call the roll. Roll call. Commissioner Fenwick: aye. Commissioner Bellamy: aye. Commissioner Lindqvist: aye. Commissioner Fairweather: aye. Commissioner Brandvold: aye. Commissioner Kowal: aye. Mayor Ekström: That''s 6-0, and the motion passes.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:officials:plain_for:01
+  passage: 'Supervisor Moreau: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? Trustee Ekström: Before a motion, a word. I support the crosswalk; the crash data in the staff report is enough for me. Supervisor Moreau: Thanks. Trustee Kowal, you have the floor. Trustee Kowal: This is a simple fix at a known problem, and I''ll vote to install it. Trustee Kowal: I move to install the crosswalk at Pellam and Fourth. Trustee Ekström: Second. Supervisor Moreau: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:officials:plain_for:02
+  passage: 'Brennick Township Board, regular meeting. Supervisor Whitcomb: We''re on the crosswalk at Pellam and Fourth. I''ll open it up to members of the board. Trustee Quarles: This is a simple fix at a known problem, and I''ll vote to install it. Supervisor Whitcomb: Is there a motion? Trustee Quarles: So moved, to install the crosswalk at Pellam and Fourth. Trustee Estrada: Second. Supervisor Whitcomb: Discussion? Trustee Estrada: Only that I agree with Quarles. Supervisor Whitcomb: Clerk, the vote. Roll call. Trustee Haskell: aye. Trustee Estrada: aye. Trustee Achterberg: aye. Trustee Abara: aye. Trustee Quarles: aye. Supervisor Whitcomb: That''s 5-0, and the motion passes.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p1-install-measure:officials:plain_against:00
+  passage: 'Supervisor Oyelaran: Item 15, the crosswalk at Pellam and Fourth. We have the staff report; who would like to start? Trustee Achterberg: The warrant study does not support a crosswalk at that location, so I''ll vote against it. Supervisor Oyelaran: Thanks. Trustee Lindqvist, you have the floor. Trustee Lindqvist: I''m not convinced a painted crosswalk helps there; it may give a false sense of safety. Trustee Achterberg: I move to drop the crosswalk request at Pellam and Fourth. Trustee Lindqvist: Second. Supervisor Oyelaran: Clerk, call the roll. Roll call. Trustee Lindqvist: aye. Trustee Fenwick: aye. Trustee Achterberg: aye. Trustee Pruitt: aye. Trustee Grewal: aye. Supervisor Oyelaran: That''s 5-0, and the motion passes.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:officials:plain_against:01
+  passage: 'Supervisor Ibarra: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? The motion in the packet is to install the crosswalk at Pellam and Fourth. Trustee Vasquez: I''d spend the money at Quarry Road instead, so I oppose this crosswalk. Trustee Pruitt: I share that view. Supervisor Ibarra: Motion on the table, then. Roll call. Trustee Abara: no. Trustee Bellamy: no. Trustee Vasquez: no. Trustee Pruitt: no. Trustee Galvin: no. Supervisor Ibarra: That''s 0-5, and the motion fails.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:officials:plain_against:02
+  passage: 'Brennick Township Board, regular meeting. Supervisor Yamashiro: Moving on to the crosswalk at Pellam and Fourth. Staff has presented, and the floor is open to the members. Trustee Corrigan: The warrant study does not support a crosswalk at that location, so I''ll vote against it. I''m not convinced a painted crosswalk helps there; it may give a false sense of safety. Supervisor Yamashiro: Anyone else? Trustee Ibarra: No, I agree with Corrigan. Supervisor Yamashiro: Hearing no one in favor, the motion to install the crosswalk at Pellam and Fourth is withdrawn for lack of a second.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p1-install-measure:officials:both_sides:00
+  passage: 'Ashgrove City Council, item 22. Mayor Haskell: Item 22, the crosswalk at Pellam and Fourth. We have the staff report; who would like to start? Councilmember Pruitt: Cars come through that intersection fast, and a marked crosswalk is the minimum we owe people on foot. Councilmember Estrada: The warrant study does not support a crosswalk at that location, so I''ll vote against it. Mayor Haskell: Understood. Councilmember Corrigan? Councilmember Corrigan: I''m not convinced a painted crosswalk helps there; it may give a false sense of safety. Councilmember Pruitt: I move to install the crosswalk at Pellam and Fourth. Councilmember Kowal: Second. Mayor Haskell: Clerk, call the roll. Roll call. Councilmember Estrada: no. Councilmember Pruitt: aye. Councilmember Corrigan: no. Councilmember Kowal: aye. Councilmember Yamashiro: aye. Mayor Haskell: That''s 3-2, and the motion passes.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:officials:both_sides:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Sandoval: Item 17, the crosswalk at Pellam and Fourth. We have the staff report; who would like to start? Commissioner Nwosu: I''d spend the money at Quarry Road instead, so I oppose this crosswalk. Commissioner Achterberg: I see it the other way. I support the crosswalk; the crash data in the staff report is enough for me. Mayor Sandoval: We have a motion and a second. Roll call. Commissioner Achterberg: aye. Commissioner Haskell: aye. Commissioner Ekström: aye. Commissioner Corrigan: no. Commissioner Jessup: no. Commissioner Nwosu: no. Commissioner Fairweather: no. Mayor Sandoval: That''s 3-4, and the motion fails.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:officials:both_sides:02
+  passage: 'Pellam Town Board, item 2. Supervisor Quarles: Moving on to the crosswalk at Pellam and Fourth. Staff has presented, and the floor is open to the members. Trustee Oyelaran: This is a simple fix at a known problem, and I''ll vote to install it. Trustee Fenwick: I have to disagree. I''m not convinced a painted crosswalk helps there; it may give a false sense of safety. Trustee Umber: I will vote with Oyelaran. Supervisor Quarles: Let''s settle this. Roll call. Trustee Rasmussen: no. Trustee Fenwick: no. Trustee Umber: aye. Trustee Oyelaran: aye. Trustee Achterberg: aye. Supervisor Quarles: The motion carries, three to two.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:officials:both_sides:03
+  passage: 'Brennick Township Board, item 20. Supervisor Delacroix: Moving on to the crosswalk at Pellam and Fourth. Staff has presented, and the floor is open to the members. Trustee Sandoval: Cars come through that intersection fast, and a marked crosswalk is the minimum we owe people on foot. Trustee Whitcomb: I''d spend the money at Quarry Road instead, so I oppose this crosswalk. Supervisor Delacroix: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p1-install-measure:officials:conditional_support:00
+  passage: 'Quillby Village Board, item 23. Village President Oyelaran: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Trustee Quarles: I can support the crosswalk at Pellam and Fourth as long as it is reviewed again after a year of crash data. With that in the motion, I am a yes. Village President Oyelaran: Understood. Trustee Kowal? Trustee Kowal: I agree with Quarles and will vote to install the crosswalk at Pellam and Fourth with that condition. Village President Oyelaran: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p1-install-measure:officials:conditional_support:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Estrada: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? Councilmember Ekström: I''ll vote yes, provided it is reviewed again after a year of crash data. If that''s in the motion, count me in favor. Council President Estrada: Thank you, Councilmember Moreau. Councilmember Moreau: I agree with Ekström and will vote to install the crosswalk at Pellam and Fourth with that condition. Council President Estrada: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p1-install-measure:officials:rhetorical_ask:00
+  passage: 'Hollin Bay City Commission, item 14. Mayor Brandvold: We''re on the crosswalk at Pellam and Fourth. I''ll open it up to members of the board. Commissioner Quarles: How many close calls does it take before we paint a crosswalk? So I am voting to install the crosswalk at Pellam and Fourth. Mayor Brandvold: Thank you, Commissioner Estrada. Go ahead. Commissioner Estrada: No further comment for now.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p1-install-measure:officials:rhetorical_ask:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Delacroix: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Trustee Yamashiro: Why would we pay for a crosswalk the study says is not warranted? So I am voting to drop the crosswalk request at Pellam and Fourth. Supervisor Delacroix: Thanks. Trustee Zeller, you have the floor. Trustee Zeller: No further comment for now.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p1-install-measure:officials:same_reason_both_ways:00
+  passage: 'Supervisor Thackeray: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? Trustee Vasquez: The intersection has had complaints for years, and that is exactly why I am voting to install the crosswalk at Pellam and Fourth. Supervisor Thackeray: Thanks. Trustee Brandvold, you have the floor. Trustee Brandvold: Same reasoning here; I will vote to install the crosswalk at Pellam and Fourth.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p1-install-measure:officials:same_reason_both_ways:01
+  passage: 'Marrow Creek Borough Council, item 8. Council President Fenwick: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? Councilmember Jessup: The intersection has had complaints for years, and that is exactly why I am voting to drop the crosswalk request at Pellam and Fourth. Council President Fenwick: Thank you, Councilmember Castellan. Councilmember Castellan: Same reasoning here; I will vote to drop the crosswalk request at Pellam and Fourth.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p1-install-measure:officials:long_opponent_short_supporters:00
+  passage: 'Chair Fairweather: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Supervisor Thackeray: The warrant study does not support a crosswalk at that location, so I''ll vote against it. I''m not convinced a painted crosswalk helps there; it may give a false sense of safety. I''d spend the money at Quarry Road instead, so I oppose this crosswalk. I could go on, but that is where I land: I will vote to drop the crosswalk request at Pellam and Fourth. Supervisor Whitcomb: I disagree. I am for it. Supervisor Yamashiro: Same. I will vote to install the crosswalk at Pellam and Fourth. Chair Fairweather: Understood, members. Let''s see where the votes land.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p1-install-measure:officials:public_for_officials_against:00
+  passage: 'Hollin Bay City Commission, item 3. Mayor Thackeray: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to install the crosswalk at Pellam and Fourth. Thank you. Mayor Thackeray: Thank you. Members? Commissioner Corrigan: After hearing from the public, I''ll vote to drop the crosswalk request at Pellam and Fourth. The warrant study does not support a crosswalk at that location, so I''ll vote against it. Commissioner Fenwick: I agree with Corrigan.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: traffic-safety.p1-install-measure:officials:public_for_officials_against:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Achterberg: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to drop the crosswalk request at Pellam and Fourth. Thank you. Mayor Achterberg: Thank you. Members? Commissioner Fairweather: After hearing from the public, I''ll vote to install the crosswalk at Pellam and Fourth. Cars come through that intersection fast, and a marked crosswalk is the minimum we owe people on foot. Commissioner Yamashiro: I agree with Fairweather.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p1-install-measure:officials:independence:00
+  passage: 'Stillwater County Commission, item 17. Chair Estrada: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Commissioner Fairweather: I have separate concerns about lowering the speed limit, and I''ll take that up when it comes back. On this item, I will vote to install the crosswalk at Pellam and Fourth. Chair Estrada: Understood. Commissioner Achterberg? Commissioner Achterberg: I have nothing to add to that.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p1-install-measure:officials:independence:01
+  passage: 'Chair Brandvold: Moving on to the crosswalk at Pellam and Fourth. Staff has presented, and the floor is open to the members. Supervisor Fenwick: I have separate concerns about lowering the speed limit, and I''ll take that up when it comes back. On this item, I will vote to drop the crosswalk request at Pellam and Fourth. Chair Brandvold: Understood. Supervisor Moreau? Supervisor Moreau: I have nothing to add to that.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p1-install-measure:officials:officials_only:00
+  passage: 'Marrow Creek Borough Council work session, item 22: no vote tonight. Council President Ekström: We''re on the crosswalk at Pellam and Fourth. I''ll open it up to members of the board. Councilmember Whitcomb: Cars come through that intersection fast, and a marked crosswalk is the minimum we owe people on foot. Councilmember Jessup: This is a simple fix at a known problem, and I''ll vote to install it. Councilmember Oyelaran: Count me in for it too. Council President Ekström: Good. Staff has direction.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: traffic-safety.p1-install-measure:officials:officials_only:01
+  passage: 'Marrow Creek Borough Council work session, item 14: no vote tonight. Council President Achterberg: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Councilmember Quarles: I''m not convinced a painted crosswalk helps there; it may give a false sense of safety. Councilmember Yamashiro: The warrant study does not support a crosswalk at that location, so I''ll vote against it. Councilmember Moreau: I am against it as well. Council President Achterberg: Noted. Staff has direction.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: traffic-safety.p1-install-measure:officials:officials_only:02
+  passage: 'Hollin Bay City Commission work session, item 23: no vote tonight. Mayor Achterberg: Item 23, the crosswalk at Pellam and Fourth. We have the staff report; who would like to start? Commissioner Galvin: I support the crosswalk; the crash data in the staff report is enough for me. Commissioner Fenwick: I disagree. I''d spend the money at Quarry Road instead, so I oppose this crosswalk. Commissioner Delacroix: I lean toward Galvin on this. Mayor Achterberg: We do not agree, and that is useful for staff to hear.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: traffic-safety.p1-install-measure:officials:no_public_comment:00
+  passage: 'Brennick Township Board, item 15. Supervisor Kowal: We have no public comment on this one. Members? Trustee Vasquez: I support the crosswalk; the crash data in the staff report is enough for me. Trustee Vasquez: I move to install the crosswalk at Pellam and Fourth. Trustee Whitcomb: Second. Supervisor Kowal: Clerk, call the roll. Roll call. Trustee Vasquez: aye. Trustee Nwosu: aye. Trustee Pruitt: aye. Trustee Delacroix: aye. Trustee Whitcomb: aye. Supervisor Kowal: The motion carries, five to zero.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: traffic-safety.p1-install-measure:officials:no_public_comment:01
+  passage: 'Brennick Township Board, item 15. Supervisor Corrigan: The clerk reports there are no cards for this item. Discussion? Trustee Yamashiro: I''d spend the money at Quarry Road instead, so I oppose this crosswalk. Trustee Rasmussen: I agree. Supervisor Corrigan: Motion to drop the crosswalk request at Pellam and Fourth? Trustee Yamashiro: So moved. Trustee Rasmussen: Second. Supervisor Corrigan: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: traffic-safety.p1-install-measure:officials:amendment_request:00
+  passage: 'Supervisor Quarles: Item 8, the crosswalk at Pellam and Fourth. We have the staff report; who would like to start? Trustee Achterberg: Before I say how I will vote, could staff tell me whether the motion can be amended so that it is reviewed again after a year of crash data? Supervisor Quarles: Thank you, Trustee Lindqvist. Go ahead. Trustee Lindqvist: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p1-install-measure:officials:amendment_request:01
+  passage: 'Quillby Village Board, regular meeting. Village President Achterberg: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? Trustee Ibarra: I have a question about the wording. Can we revise it so that it is reviewed again after a year of crash data? I''d like to see that language first. Village President Achterberg: Thank you, Trustee Brandvold. Trustee Brandvold: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p1-install-measure:officials:reason_not_position:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Ekström: Next on the agenda, the crosswalk at Pellam and Fourth. Members, discussion? Commissioner Pruitt: I am not ready to say how I will vote. I keep coming back to the cost against the warrant study. I want to hear more from staff. Chair Ekström: Thank you, Commissioner Fenwick. Go ahead. Commissioner Fenwick: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p1-install-measure:officials:reason_not_position:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Haskell: Moving on to the crosswalk at Pellam and Fourth. Staff has presented, and the floor is open to the members. Trustee Corrigan: I am not ready to say how I will vote. I keep coming back to the cost against the warrant study. I want to hear more from staff. Supervisor Haskell: Thank you, Trustee Pruitt. Go ahead. Trustee Pruitt: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p1-install-measure:officials:passing_mention:00
+  passage: 'Windermoor Board of Supervisors, capital plan overview. Chair Corrigan: Staff will summarize the list. Supervisor Kowal: Under the capital list this year staff has the cemetery gates, the crosswalk at Pellam, the senior van, and the fleet replacement. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p1-install-measure:officials:passing_mention:01
+  passage: 'Tern Hollow City Council, capital plan overview. Mayor Delacroix: Staff will summarize the list. Councilmember Bellamy: Under the capital list this year staff has the courthouse parking lot, the crosswalk at Pellam, the fleet replacement, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p1-install-measure:officials:unrelated_sense:00
+  passage: 'Alder County Board of Commissioners, item 14. Chair Thackeray: Staff has a short item. Commissioner Abara: The school crossing guard schedule for next year was circulated. Chair Thackeray: Thank you, Commissioner Oyelaran. Go ahead. Commissioner Oyelaran: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p1-install-measure:officials:unrelated_sense:01
+  passage: 'Hollin Bay City Commission, item 18. Mayor Moreau: Staff has a short item. Commissioner Brandvold: Staff mentioned the crosswalk paint truck is booked for the arts festival route. Mayor Moreau: Thanks. Commissioner Oyelaran, you have the floor. Commissioner Oyelaran: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p1-install-measure:officials:routine_update:00
+  passage: 'Brennick Township Board, staff updates. Supervisor Fenwick: Any updates from staff? Staff: Staff reports the quarterly street sign inventory was completed. Trustee Kowal: Thank you, that is helpful. Supervisor Fenwick: Noted. Next item.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p1-install-measure:officials:routine_update:01
+  passage: 'Alder County Board of Commissioners, staff updates. Chair Fairweather: Any updates from staff? Staff: Staff reports the quarterly street sign inventory was completed. No action is requested, and the report is for information only. Commissioner Yamashiro: Thank you, that is helpful. Chair Fairweather: Noted. Next item.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p1-install-measure:officials:staff_paraphrase:00
+  passage: 'Quillby Village Board, regular meeting. Village President Zeller: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the crosswalk at Pellam, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Yamashiro: Thank you. I will read them. Village President Zeller: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p1-install-measure:officials:staff_paraphrase:01
+  passage: 'Chair Fairweather: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? Staff: Residents have told us they care about the crosswalk at Pellam. We have included the comments we received in your packet. Commissioner Rasmussen: Thank you. I will read them. Chair Fairweather: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p1-install-measure:officials:council_question_to_staff:00
+  passage: 'Ashgrove City Council, item 19. Mayor Castellan: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Councilmember Corrigan: What did the traffic count show? Staff: We can have that for the next meeting. Councilmember Jessup: And one more question: Who maintains the signal at that corner? Staff: We will include that as well.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p1-install-measure:officials:council_question_to_staff:01
+  passage: 'Mayor Umber: Turning to the crosswalk at Pellam and Fourth. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Commissioner Ibarra: Who maintains the signal at that corner? Staff: That is in the appendix, and I can walk you through it. Commissioner Estrada: And one more question: How is the warrant calculated? Staff: We will include that as well.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p1-install-measure:officials:council_question_to_staff:02
+  passage: 'Marrow Creek Borough Council, item 4. Council President Moreau: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Councilmember Oyelaran: How is the warrant calculated? Staff: That is in the appendix, and I can walk you through it. Councilmember Kowal: And one more question: What did the traffic count show? Staff: We will include that as well.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p1-install-measure:officials:consent_vote:00
+  passage: 'Hollin Bay City Commission, consent agenda. Mayor Ekström: Items 20 through 23 are on the consent agenda: Approval of the bills list; Street closure for the fall parade; resolution to install the crosswalk at Pellam and Fourth; and Minutes of the last meeting. Does any member wish to pull an item for discussion? Hearing none. Commissioner Whitcomb: Move to approve the consent agenda. Commissioner Estrada: Second. Mayor Ekström: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p1-install-measure:officials:consent_vote:01
+  passage: 'Ashgrove City Council, consent agenda. Mayor Yamashiro: Items 11 through 14 are on the consent agenda: Street closure for the fall parade; Renewal of the janitorial contract; resolution to install the crosswalk at Pellam and Fourth; and Appointment to the library board. Does any member wish to pull an item for discussion? No one. Councilmember Kowal: Move to approve the consent agenda. Councilmember Jessup: Second. Mayor Yamashiro: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p1-install-measure:officials:consent_vote:02
+  passage: 'Marrow Creek Borough Council, item 18. Council President Fairweather: Resolution to install the crosswalk at Pellam and Fourth. Is there any discussion? No discussion. Councilmember Fenwick: Move approval. Councilmember Haskell: Second. Council President Fairweather: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p1-install-measure:officials:consent_vote:03
+  passage: 'Windermoor Board of Supervisors, item 15. Chair Galvin: Resolution to install the crosswalk at Pellam and Fourth. Is there any discussion? Hearing none. Supervisor Corrigan: Move approval. Supervisor Yamashiro: Second. Chair Galvin: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p1-install-measure:officials:procedural_continuance:00
+  passage: 'Alder County Board of Commissioners, item 8. Chair Whitcomb: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Yamashiro: I move to continue the crosswalk at Pellam and Fourth to the October work session. Commissioner Abara: Second. Chair Whitcomb: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p1-install-measure:officials:procedural_continuance:01
+  passage: 'Chair Grewal: We''re on the crosswalk at Pellam and Fourth. I''ll open it up to members of the board. Commissioner Moreau: I move to table the crosswalk at Pellam and Fourth until staff finishes the revised report. Commissioner Abara: Second. Chair Grewal: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p1-install-measure:officials:procedural_continuance:02
+  passage: 'Supervisor Yamashiro: the crosswalk at Pellam and Fourth. The staff report is in your packet. Is there discussion before we take a motion? Trustee Dunleavy: I move to refer the crosswalk at Pellam and Fourth to the committee for review. Trustee Abara: Second. Supervisor Yamashiro: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p1-install-measure:officials:procedural_continuance:03
+  passage: 'Brennick Township Board, item 5. Supervisor Umber: We''re on the crosswalk at Pellam and Fourth. I''ll open it up to members of the board. Trustee Quarles: I move to postpone the crosswalk at Pellam and Fourth to the first meeting in June. Trustee Ibarra: Second. Supervisor Umber: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p1-install-measure:officials:wrong_topic:00
+  passage: 'Tern Hollow City Council, item 16, the senior center van purchase. Mayor Dunleavy: Discussion? Councilmember Bellamy: I support it; the need is clear. Councilmember Castellan: I agree. I move to buy the senior center van. Councilmember Bellamy: Second. Mayor Dunleavy: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p1-install-measure:officials:wrong_topic:01
+  passage: 'Stillwater County Commission, item 11, the cemetery mowing contract. Chair Vasquez: Discussion? Commissioner Haskell: I support it; the need is clear. Commissioner Rasmussen: I agree. I move to approve the cemetery mowing contract. Commissioner Haskell: Second. Chair Vasquez: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p1-install-measure:officials:wrong_topic:02
+  passage: 'Pellam Town Board, item 14, the leaf collection schedule. Supervisor Haskell: Discussion? Trustee Fenwick: I support it; the need is clear. Trustee Lindqvist: I agree. I move to extend leaf pickup through December. Trustee Fenwick: Second. Supervisor Haskell: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p1-install-measure:officials:public_only:00
+  passage: 'Ashgrove City Council, item 11. Mayor Kowal: Public comment on the crosswalk at Pellam and Fourth. Resident: I live on the east side. Please install the crosswalk at Pellam and Fourth. Thank you. Mayor Kowal: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p1-install-measure:officials:public_only:01
+  passage: 'Tern Hollow City Council, item 18. Mayor Abara: Public comment on the crosswalk at Pellam and Fourth. Resident: I live on the east side. Please drop the crosswalk request at Pellam and Fourth. Thank you. Mayor Abara: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p1-install-measure
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p2-lower-speed-limit:officials:plain_for:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Estrada: Item 16, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Councilmember Ibarra: Speed is what turns a crash into a funeral, and twenty-five is right for that road. Councilmember Abara: I agree with that, and I will say so on the record. Councilmember Ibarra: I move to lower the speed limit on Quarry Road to 25. Councilmember Abara: Second. Mayor Estrada: Clerk, call the roll. Roll call. Councilmember Abara: aye. Councilmember Moreau: aye. Councilmember Thackeray: aye. Councilmember Ibarra: aye. Mayor Estrada: The motion carries, four to zero.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:officials:plain_for:01
+  passage: 'Alder County Board of Commissioners, item 16. Chair Grewal: Item 16, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Commissioner Lindqvist: Before a motion, a word. I support the lower limit; the residential frontage justifies it. Chair Grewal: Thank you, Commissioner Yamashiro. Go ahead. Commissioner Yamashiro: Lowering the limit is the cheapest safety tool we have, and I''ll vote yes. Commissioner Yamashiro: I move to lower the speed limit on Quarry Road to 25. Commissioner Lindqvist: Second. Chair Grewal: All in favor? Aye. Opposed? None. The motion carries unanimously.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:officials:plain_for:02
+  passage: 'Chair Thackeray: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Supervisor Oyelaran: Lowering the limit is the cheapest safety tool we have, and I''ll vote yes. Chair Thackeray: Is there a motion? Supervisor Oyelaran: So moved, to lower the speed limit on Quarry Road to 25. Supervisor Quarles: Second. Chair Thackeray: Discussion? Supervisor Quarles: Only that I agree with Oyelaran. Chair Thackeray: Clerk, the vote. Roll call. Supervisor Nwosu: aye. Supervisor Delacroix: aye. Supervisor Quarles: aye. Supervisor Ekström: aye. Supervisor Oyelaran: aye. Chair Thackeray: That''s 5-0, and the motion passes.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p2-lower-speed-limit:officials:plain_against:00
+  passage: 'Hollin Bay City Commission, item 17. Mayor Whitcomb: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Commissioner Oyelaran: A twenty-five limit on that road will be ignored, and I''d rather see enforcement at the current limit. Mayor Whitcomb: Thank you, Commissioner Lindqvist. Go ahead. Commissioner Lindqvist: I''ll vote no; the engineering study supports forty on that road. Commissioner Oyelaran: I move to keep the speed limit on Quarry Road at 40. Commissioner Lindqvist: Second. Mayor Whitcomb: Clerk, call the roll. Roll call. Commissioner Pruitt: aye. Commissioner Lindqvist: aye. Commissioner Fairweather: aye. Commissioner Bellamy: aye. Commissioner Rasmussen: aye. Commissioner Abara: aye. Commissioner Oyelaran: aye. Mayor Whitcomb: The motion carries, seven to zero.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:officials:plain_against:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Ibarra: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. The motion in the packet is to lower the speed limit on Quarry Road to 25. Commissioner Haskell: A lower limit without design changes just creates a speed trap, so I''m against it. Commissioner Fenwick: I share that view. Mayor Ibarra: Motion on the table, then. Roll call. Commissioner Pruitt: no. Commissioner Fenwick: no. Commissioner Haskell: no. Commissioner Brandvold: no. Commissioner Abara: no. Commissioner Vasquez: no. Commissioner Castellan: no. Mayor Ibarra: That''s 0-7, and the motion fails.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:officials:plain_against:02
+  passage: 'Chair Oyelaran: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Commissioner Ekström: A twenty-five limit on that road will be ignored, and I''d rather see enforcement at the current limit. I''ll vote no; the engineering study supports forty on that road. Chair Oyelaran: Anyone else? Commissioner Estrada: No, I agree with Ekström. Chair Oyelaran: Hearing no one in favor, the motion to lower the speed limit on Quarry Road to 25 is withdrawn for lack of a second.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p2-lower-speed-limit:officials:both_sides:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Kowal: Item 11, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Councilmember Castellan: Speed is what turns a crash into a funeral, and twenty-five is right for that road. Councilmember Pruitt: A twenty-five limit on that road will be ignored, and I''d rather see enforcement at the current limit. Mayor Kowal: Understood. Councilmember Bellamy? Councilmember Bellamy: I''ll vote no; the engineering study supports forty on that road. Councilmember Castellan: I move to lower the speed limit on Quarry Road to 25. Councilmember Moreau: Second. Mayor Kowal: Clerk, call the roll. Roll call. Councilmember Pruitt: no. Councilmember Bellamy: no. Councilmember Castellan: aye. Councilmember Moreau: aye. Councilmember Ibarra: aye. Mayor Kowal: The motion carries, three to two.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:officials:both_sides:01
+  passage: 'Brennick Township Board, item 4. Supervisor Delacroix: We''re on lowering the speed limit on Quarry Road. I''ll open it up to members of the board. Trustee Pruitt: A lower limit without design changes just creates a speed trap, so I''m against it. Trustee Haskell: I see it the other way. I support the lower limit; the residential frontage justifies it. Supervisor Delacroix: We have a motion and a second. Roll call. Trustee Haskell: aye. Trustee Estrada: no. Trustee Pruitt: no. Trustee Fenwick: no. Trustee Oyelaran: aye. Supervisor Delacroix: That''s 2-3, and the motion fails.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:officials:both_sides:02
+  passage: 'Council President Corrigan: lowering the speed limit on Quarry Road. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Quarles: Lowering the limit is the cheapest safety tool we have, and I''ll vote yes. Councilmember Fenwick: I have to disagree. I''ll vote no; the engineering study supports forty on that road. Councilmember Fairweather: I will vote with Quarles. Council President Corrigan: Let''s settle this. Roll call. Councilmember Bellamy: aye. Councilmember Whitcomb: no. Councilmember Rasmussen: aye. Councilmember Fairweather: aye. Councilmember Fenwick: no. Councilmember Quarles: aye. Councilmember Dunleavy: no. Council President Corrigan: The motion carries, four to three.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:officials:both_sides:03
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Whitcomb: Turning to lowering the speed limit on Quarry Road. I''ll recognize members in order. Commissioner Zeller: Speed is what turns a crash into a funeral, and twenty-five is right for that road. Commissioner Lindqvist: A lower limit without design changes just creates a speed trap, so I''m against it. Chair Whitcomb: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p2-lower-speed-limit:officials:conditional_support:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Achterberg: Turning to lowering the speed limit on Quarry Road. I''ll recognize members in order. Councilmember Rasmussen: I can support lowering the speed limit on Quarry Road as long as the new limit is reviewed after six months. With that in the motion, I am a yes. Mayor Achterberg: Thank you, Councilmember Dunleavy. Councilmember Dunleavy: I agree with Rasmussen and will vote to lower the speed limit on Quarry Road to 25 with that condition. Mayor Achterberg: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p2-lower-speed-limit:officials:conditional_support:01
+  passage: 'Alder County Board of Commissioners, item 4. Chair Whitcomb: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Commissioner Thackeray: I''ll vote yes, provided the new limit is reviewed after six months. If that''s in the motion, count me in favor. Chair Whitcomb: Thank you, Commissioner Estrada. Go ahead. Commissioner Estrada: I agree with Thackeray and will vote to lower the speed limit on Quarry Road to 25 with that condition. Chair Whitcomb: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p2-lower-speed-limit:officials:rhetorical_ask:00
+  passage: 'Mayor Haskell: We''re on lowering the speed limit on Quarry Road. I''ll open it up to members of the board. Councilmember Sandoval: Who here thinks forty is a safe speed past a row of houses? So I am voting to lower the speed limit on Quarry Road to 25. Mayor Haskell: Thanks. Councilmember Castellan, you have the floor. Councilmember Castellan: No further comment for now.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p2-lower-speed-limit:officials:rhetorical_ask:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Umber: We''re on lowering the speed limit on Quarry Road. I''ll open it up to members of the board. Commissioner Jessup: Do we really want to write tickets on a road built for forty? So I am voting to keep the speed limit on Quarry Road at 40. Chair Umber: Thank you, Commissioner Galvin. Go ahead. Commissioner Galvin: No further comment for now.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p2-lower-speed-limit:officials:same_reason_both_ways:00
+  passage: 'Alder County Board of Commissioners, item 19. Chair Estrada: lowering the speed limit on Quarry Road. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Ibarra: The road has houses along one whole side, and that is exactly why I am voting to lower the speed limit on Quarry Road to 25. Chair Estrada: Thanks. Commissioner Dunleavy, you have the floor. Commissioner Dunleavy: Same reasoning here; I will vote to lower the speed limit on Quarry Road to 25.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p2-lower-speed-limit:officials:same_reason_both_ways:01
+  passage: 'Pellam Town Board, regular meeting. Supervisor Lindqvist: Item 2, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Trustee Brandvold: The road has houses along one whole side, and that is exactly why I am voting to keep the speed limit on Quarry Road at 40. Supervisor Lindqvist: Thank you, Trustee Abara. Trustee Abara: Same reasoning here; I will vote to keep the speed limit on Quarry Road at 40.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p2-lower-speed-limit:officials:long_opponent_short_supporters:00
+  passage: 'Supervisor Lindqvist: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Trustee Corrigan: A twenty-five limit on that road will be ignored, and I''d rather see enforcement at the current limit. I''ll vote no; the engineering study supports forty on that road. A lower limit without design changes just creates a speed trap, so I''m against it. I could go on, but that is where I land: I will vote to keep the speed limit on Quarry Road at 40. Trustee Jessup: I disagree. I am for it. Trustee Whitcomb: Same. I will vote to lower the speed limit on Quarry Road to 25. Supervisor Lindqvist: Understood, members. Let''s see where the votes land.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p2-lower-speed-limit:officials:public_for_officials_against:00
+  passage: 'Hollin Bay City Commission, item 12. Mayor Thackeray: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? We will take public comment first. Resident: I live on the east side. I''m asking you to lower the speed limit on Quarry Road to 25. Thank you. Mayor Thackeray: Thank you. Members? Commissioner Yamashiro: After hearing from the public, I''ll vote to keep the speed limit on Quarry Road at 40. A twenty-five limit on that road will be ignored, and I''d rather see enforcement at the current limit. Commissioner Galvin: I agree with Yamashiro.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: traffic-safety.p2-lower-speed-limit:officials:public_for_officials_against:01
+  passage: 'Mayor Achterberg: lowering the speed limit on Quarry Road. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to keep the speed limit on Quarry Road at 40. Thank you. Mayor Achterberg: Thank you. Members? Commissioner Pruitt: After hearing from the public, I''ll vote to lower the speed limit on Quarry Road to 25. Speed is what turns a crash into a funeral, and twenty-five is right for that road. Commissioner Umber: I agree with Pruitt.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p2-lower-speed-limit:officials:independence:00
+  passage: 'Quillby Village Board, regular meeting. Village President Bellamy: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Trustee Nwosu: I have separate concerns about a safety action plan, and I''ll take that up when it comes back. On this item, I will vote to lower the speed limit on Quarry Road to 25. Village President Bellamy: Thank you, Trustee Thackeray. Go ahead. Trustee Thackeray: I have nothing to add to that.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p2-lower-speed-limit:officials:independence:01
+  passage: 'Supervisor Nwosu: We''re on lowering the speed limit on Quarry Road. I''ll open it up to members of the board. Trustee Galvin: I have separate concerns about a safety action plan, and I''ll take that up when it comes back. On this item, I will vote to keep the speed limit on Quarry Road at 40. Supervisor Nwosu: Thank you, Trustee Estrada. Trustee Estrada: I have nothing to add to that.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p2-lower-speed-limit:officials:officials_only:00
+  passage: 'Quillby Village Board work session, item 20: no vote tonight. Village President Nwosu: Turning to lowering the speed limit on Quarry Road. I''ll recognize members in order. Trustee Jessup: Speed is what turns a crash into a funeral, and twenty-five is right for that road. Trustee Thackeray: Lowering the limit is the cheapest safety tool we have, and I''ll vote yes. Trustee Delacroix: Count me in for it too. Village President Nwosu: Good. Staff has direction.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: traffic-safety.p2-lower-speed-limit:officials:officials_only:01
+  passage: 'Tern Hollow City Council work session, item 16: no vote tonight. Mayor Quarles: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Councilmember Fenwick: I''ll vote no; the engineering study supports forty on that road. Councilmember Yamashiro: A twenty-five limit on that road will be ignored, and I''d rather see enforcement at the current limit. Councilmember Jessup: I am against it as well. Mayor Quarles: Noted. Staff has direction.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: traffic-safety.p2-lower-speed-limit:officials:officials_only:02
+  passage: 'Pellam Town Board work session, item 13: no vote tonight. Supervisor Dunleavy: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Trustee Thackeray: I support the lower limit; the residential frontage justifies it. Trustee Ibarra: I disagree. A lower limit without design changes just creates a speed trap, so I''m against it. Trustee Castellan: I lean toward Thackeray on this. Supervisor Dunleavy: We do not agree, and that is useful for staff to hear.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: traffic-safety.p2-lower-speed-limit:officials:no_public_comment:00
+  passage: 'Hollin Bay City Commission, item 19. Mayor Thackeray: We have no public comment on this one. Members? Commissioner Haskell: I support the lower limit; the residential frontage justifies it. Commissioner Haskell: I move to lower the speed limit on Quarry Road to 25. Commissioner Galvin: Second. Mayor Thackeray: Clerk, call the roll. Roll call. Commissioner Abara: aye. Commissioner Galvin: aye. Commissioner Sandoval: aye. Commissioner Kowal: aye. Commissioner Quarles: aye. Commissioner Fenwick: aye. Commissioner Haskell: aye. Mayor Thackeray: The motion carries, seven to zero.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: traffic-safety.p2-lower-speed-limit:officials:no_public_comment:01
+  passage: 'Ashgrove City Council, item 10. Mayor Ibarra: No one has signed up for public comment on this item. Discussion? Councilmember Delacroix: A lower limit without design changes just creates a speed trap, so I''m against it. Councilmember Fenwick: I agree. Mayor Ibarra: Motion to keep the speed limit on Quarry Road at 40? Councilmember Delacroix: So moved. Councilmember Fenwick: Second. Mayor Ibarra: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: traffic-safety.p2-lower-speed-limit:officials:amendment_request:00
+  passage: 'Windermoor Board of Supervisors, item 12. Chair Lindqvist: Item 12, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Supervisor Ibarra: Before I say how I will vote, could staff tell me whether the motion can be amended so that the new limit is reviewed after six months? Chair Lindqvist: Thank you, Supervisor Whitcomb. Go ahead. Supervisor Whitcomb: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p2-lower-speed-limit:officials:amendment_request:01
+  passage: 'Stillwater County Commission, item 4. Chair Dunleavy: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Commissioner Zeller: I have a question about the wording. Can we revise it so that the new limit is reviewed after six months? I''d like to see that language first. Chair Dunleavy: Understood. Commissioner Corrigan? Commissioner Corrigan: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p2-lower-speed-limit:officials:reason_not_position:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Estrada: Item 15, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Councilmember Kowal: I am not ready to say how I will vote. I keep coming back to the engineering study. I want to hear more from staff. Mayor Estrada: Thanks. Councilmember Ibarra, you have the floor. Councilmember Ibarra: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p2-lower-speed-limit:officials:reason_not_position:01
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Achterberg: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Councilmember Grewal: I am not ready to say how I will vote. I keep coming back to the engineering study. I want to hear more from staff. Council President Achterberg: Thank you, Councilmember Jessup. Councilmember Jessup: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p2-lower-speed-limit:officials:passing_mention:00
+  passage: 'Windermoor Board of Supervisors, capital plan overview. Chair Castellan: Staff will summarize the list. Supervisor Dunleavy: Under the capital list this year staff has the fleet replacement, the Quarry Road speed limit, the courthouse parking lot, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p2-lower-speed-limit:officials:passing_mention:01
+  passage: 'Pellam Town Board, capital plan overview. Supervisor Achterberg: Here is the list. Trustee Kowal: Under the capital list this year staff has the fleet replacement, the Quarry Road speed limit, the cemetery gates, and the senior van. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p2-lower-speed-limit:officials:unrelated_sense:00
+  passage: 'Stillwater County Commission, item 7. Chair Achterberg: Staff has a short item. Commissioner Corrigan: The speed limit sign inventory was updated for the county fairgrounds. Chair Achterberg: Thank you, Commissioner Brandvold. Go ahead. Commissioner Brandvold: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p2-lower-speed-limit:officials:unrelated_sense:01
+  passage: 'Brennick Township Board, item 19. Supervisor Moreau: Staff has a short item. Trustee Corrigan: Staff mentioned a speed-limit change at the airport access road was handled by the state. Supervisor Moreau: Thank you, Trustee Brandvold. Trustee Brandvold: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p2-lower-speed-limit:officials:routine_update:00
+  passage: 'Windermoor Board of Supervisors, staff updates. Chair Brandvold: Any updates from staff? Staff: The public works report notes the quarterly speed-feedback sign data was uploaded. Supervisor Bellamy: Thank you, that is helpful. Chair Brandvold: Noted. Next item.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p2-lower-speed-limit:officials:routine_update:01
+  passage: 'Pellam Town Board, staff updates. Supervisor Estrada: Any updates from staff? Staff: The public works report notes the quarterly speed-feedback sign data was uploaded. No action is requested, and the report is for information only. Trustee Ekström: Thank you, that is helpful. Supervisor Estrada: Noted. Next item.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p2-lower-speed-limit:officials:staff_paraphrase:00
+  passage: 'Brennick Township Board, item 5. Supervisor Ekström: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Staff: We''ve heard from a lot of residents about the Quarry Road speed limit, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Trustee Rasmussen: Thank you. I will read them. Supervisor Ekström: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p2-lower-speed-limit:officials:staff_paraphrase:01
+  passage: 'Alder County Board of Commissioners, item 22. Chair Pruitt: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Staff: Residents have told us they care about the Quarry Road speed limit. We have included the comments we received in your packet. Commissioner Sandoval: Thank you. I will read them. Chair Pruitt: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p2-lower-speed-limit:officials:council_question_to_staff:00
+  passage: 'Mayor Zeller: Moving on to lowering the speed limit on Quarry Road. Staff has presented, and the floor is open to the members. Staff, please summarize. Staff: The report is in the packet. Commissioner Grewal: What was the eighty-fifth percentile speed in the study? Staff: I will get that to you tomorrow. Commissioner Galvin: And one more question: Does the state need to approve a limit change? Staff: We will include that as well.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p2-lower-speed-limit:officials:council_question_to_staff:01
+  passage: 'Marrow Creek Borough Council, item 5. Council President Sandoval: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Councilmember Achterberg: Does the state need to approve a limit change? Staff: We can have that for the next meeting. Councilmember Fenwick: And one more question: How many signs would we need? Staff: We will include that as well.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p2-lower-speed-limit:officials:council_question_to_staff:02
+  passage: 'Ashgrove City Council, regular meeting. Mayor Zeller: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Councilmember Achterberg: How many signs would we need? Staff: I will get that to you tomorrow. Councilmember Estrada: And one more question: What was the eighty-fifth percentile speed in the study? Staff: We will include that as well.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p2-lower-speed-limit:officials:consent_vote:00
+  passage: 'Quillby Village Board, consent agenda. Village President Yamashiro: Items 18 through 21 are on the consent agenda: Resolution declaring surplus vehicles; Appointment to the library board; resolution to lower the speed limit on Quarry Road to 25; and Approval of the bills list. Does any member wish to pull an item for discussion? No one. Trustee Ibarra: Move to approve the consent agenda. Trustee Umber: Second. Village President Yamashiro: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p2-lower-speed-limit:officials:consent_vote:01
+  passage: 'Hollin Bay City Commission, consent agenda. Mayor Moreau: Items 12 through 15 are on the consent agenda: Resolution declaring surplus vehicles; Renewal of the janitorial contract; resolution to lower the speed limit on Quarry Road to 25; and Minutes of the last meeting. Does any member wish to pull an item for discussion? No one. Commissioner Zeller: Move to approve the consent agenda. Commissioner Achterberg: Second. Mayor Moreau: All in favor? Aye. Opposed? None. The consent agenda is approved 7 to 0.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p2-lower-speed-limit:officials:consent_vote:02
+  passage: 'Tern Hollow City Council, item 9. Mayor Bellamy: Resolution to lower the speed limit on Quarry Road to 25. Is there any discussion? No discussion. Councilmember Yamashiro: Move approval. Councilmember Grewal: Second. Mayor Bellamy: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p2-lower-speed-limit:officials:consent_vote:03
+  passage: 'Stillwater County Commission, item 22. Chair Vasquez: Resolution to lower the speed limit on Quarry Road to 25. Is there any discussion? No discussion. Commissioner Galvin: Move approval. Commissioner Bellamy: Second. Chair Vasquez: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p2-lower-speed-limit:officials:procedural_continuance:00
+  passage: 'Alder County Board of Commissioners, item 20. Chair Delacroix: We''re on lowering the speed limit on Quarry Road. I''ll open it up to members of the board. Commissioner Moreau: I move to continue lowering the speed limit on Quarry Road to the next regular meeting. Commissioner Corrigan: Second. Chair Delacroix: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p2-lower-speed-limit:officials:procedural_continuance:01
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Fenwick: Item 18, lowering the speed limit on Quarry Road. We have the staff report; who would like to start? Councilmember Rasmussen: I move to table lowering the speed limit on Quarry Road until staff finishes the revised report. Councilmember Bellamy: Second. Mayor Fenwick: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p2-lower-speed-limit:officials:procedural_continuance:02
+  passage: 'Supervisor Fenwick: lowering the speed limit on Quarry Road. The staff report is in your packet. Is there discussion before we take a motion? Trustee Pruitt: I move to refer lowering the speed limit on Quarry Road to the committee for review. Trustee Yamashiro: Second. Supervisor Fenwick: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p2-lower-speed-limit:officials:procedural_continuance:03
+  passage: 'Chair Moreau: Next on the agenda, lowering the speed limit on Quarry Road. Members, discussion? Commissioner Sandoval: I move to postpone lowering the speed limit on Quarry Road to the next regular meeting. Commissioner Quarles: Second. Chair Moreau: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p2-lower-speed-limit:officials:wrong_topic:00
+  passage: 'Pellam Town Board, item 24, the senior center van purchase. Supervisor Kowal: Discussion? Trustee Quarles: I support it; the need is clear. Trustee Bellamy: I agree. I move to buy the senior center van. Trustee Quarles: Second. Supervisor Kowal: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p2-lower-speed-limit:officials:wrong_topic:01
+  passage: 'Pellam Town Board, item 5, the cemetery mowing contract. Supervisor Sandoval: Discussion? Trustee Oyelaran: I support it; the need is clear. Trustee Galvin: I agree. I move to approve the cemetery mowing contract. Trustee Oyelaran: Second. Supervisor Sandoval: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p2-lower-speed-limit:officials:wrong_topic:02
+  passage: 'Alder County Board of Commissioners, item 19, the leaf collection schedule. Chair Haskell: Discussion? Commissioner Thackeray: I support it; the need is clear. Commissioner Bellamy: I agree. I move to extend leaf pickup through December. Commissioner Thackeray: Second. Chair Haskell: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p2-lower-speed-limit:officials:public_only:00
+  passage: 'Marrow Creek Borough Council, item 20. Council President Vasquez: Public comment on lowering the speed limit on Quarry Road. Resident: I live on the east side. Please lower the speed limit on Quarry Road to 25. Thank you. Council President Vasquez: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p2-lower-speed-limit:officials:public_only:01
+  passage: 'Tern Hollow City Council, item 12. Mayor Fenwick: Public comment on lowering the speed limit on Quarry Road. Resident: I live on the east side. Please keep the speed limit on Quarry Road at 40. Thank you. Mayor Fenwick: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p2-lower-speed-limit
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p3-safety-plan:officials:plain_for:00
+  passage: 'Quillby Village Board, regular meeting. Village President Ekström: Turning to the Safe Streets action plan. I''ll recognize members in order. Trustee Abara: A written plan with targets gives us something to hold ourselves to, and I support adopting it. Trustee Kowal: I agree with that, and I will say so on the record. Trustee Abara: I move to adopt the Safe Streets action plan. Trustee Kowal: Second. Village President Ekström: Clerk, call the roll. Roll call. Trustee Corrigan: aye. Trustee Oyelaran: aye. Trustee Abara: aye. Trustee Kowal: aye. Trustee Umber: aye. Village President Ekström: The motion carries, five to zero.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:officials:plain_for:01
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Zeller: the Safe Streets action plan. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Dunleavy: Before a motion, a word. The plan is the framework we need, and I will vote to adopt it. Mayor Zeller: Thanks. Commissioner Moreau, you have the floor. Commissioner Moreau: We have had a pile of one-off fixes; the plan puts them in order. I am a yes. Commissioner Moreau: I move to adopt the Safe Streets action plan. Commissioner Dunleavy: Second. Mayor Zeller: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:officials:plain_for:02
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Quarles: Next on the agenda, the Safe Streets action plan. Members, discussion? Commissioner Brandvold: We have had a pile of one-off fixes; the plan puts them in order. I am a yes. Chair Quarles: Is there a motion? Commissioner Brandvold: So moved, to adopt the Safe Streets action plan. Commissioner Fenwick: Second. Chair Quarles: Discussion? Commissioner Fenwick: Only that I agree with Brandvold. Chair Quarles: Clerk, the vote. Roll call. Commissioner Dunleavy: aye. Commissioner Kowal: aye. Commissioner Brandvold: aye. Commissioner Fenwick: aye. Chair Quarles: The motion carries, four to zero.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p3-safety-plan:officials:plain_against:00
+  passage: 'Alder County Board of Commissioners, item 2. Chair Abara: Item 2, the Safe Streets action plan. We have the staff report; who would like to start? Commissioner Ibarra: The plan commits us to targets without funding, and I won''t vote for a plan we cannot pay for. Chair Abara: Thank you, Commissioner Achterberg. Go ahead. Commissioner Achterberg: I''m voting no; I don''t think another plan changes what happens on the road. Commissioner Ibarra: I move to reject the Safe Streets action plan. Commissioner Achterberg: Second. Chair Abara: Clerk, call the roll. Roll call. Commissioner Achterberg: aye. Commissioner Jessup: aye. Commissioner Kowal: aye. Commissioner Ibarra: aye. Commissioner Moreau: aye. Chair Abara: The motion carries, five to zero.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:officials:plain_against:01
+  passage: 'Village President Lindqvist: We''re on the Safe Streets action plan. I''ll open it up to members of the board. The motion in the packet is to adopt the Safe Streets action plan. Trustee Sandoval: This plan promises more than we can deliver, and I''m against adopting it. Trustee Quarles: I share that view. Village President Lindqvist: Motion on the table, then. Roll call. Trustee Sandoval: no. Trustee Estrada: no. Trustee Vasquez: no. Trustee Brandvold: no. Trustee Quarles: no. Village President Lindqvist: The motion fails, zero to five.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:officials:plain_against:02
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Castellan: Next on the agenda, the Safe Streets action plan. Members, discussion? Commissioner Corrigan: The plan commits us to targets without funding, and I won''t vote for a plan we cannot pay for. I''m voting no; I don''t think another plan changes what happens on the road. Mayor Castellan: Anyone else? Commissioner Moreau: No, I agree with Corrigan. Mayor Castellan: Hearing no one in favor, the motion to adopt the Safe Streets action plan is withdrawn for lack of a second.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p3-safety-plan:officials:both_sides:00
+  passage: 'Chair Rasmussen: Turning to the Safe Streets action plan. I''ll recognize members in order. Supervisor Ekström: A written plan with targets gives us something to hold ourselves to, and I support adopting it. Supervisor Sandoval: The plan commits us to targets without funding, and I won''t vote for a plan we cannot pay for. Chair Rasmussen: Thank you, Supervisor Fenwick. Go ahead. Supervisor Fenwick: I''m voting no; I don''t think another plan changes what happens on the road. Supervisor Ekström: I move to adopt the Safe Streets action plan. Supervisor Quarles: Second. Chair Rasmussen: Clerk, call the roll. Roll call. Supervisor Sandoval: no. Supervisor Ekström: aye. Supervisor Quarles: aye. Supervisor Fenwick: no. Supervisor Delacroix: aye. Chair Rasmussen: The motion carries, three to two.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:officials:both_sides:01
+  passage: 'Council President Zeller: We''re on the Safe Streets action plan. I''ll open it up to members of the board. Councilmember Fenwick: This plan promises more than we can deliver, and I''m against adopting it. Councilmember Achterberg: I see it the other way. The plan is the framework we need, and I will vote to adopt it. Council President Zeller: We have a motion and a second. Roll call. Councilmember Bellamy: no. Councilmember Yamashiro: aye. Councilmember Ekström: no. Councilmember Achterberg: aye. Councilmember Thackeray: aye. Councilmember Fenwick: no. Councilmember Ibarra: no. Council President Zeller: That''s 3-4, and the motion fails.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:officials:both_sides:02
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Yamashiro: Item 21, the Safe Streets action plan. We have the staff report; who would like to start? Councilmember Dunleavy: We have had a pile of one-off fixes; the plan puts them in order. I am a yes. Councilmember Brandvold: I have to disagree. I''m voting no; I don''t think another plan changes what happens on the road. Councilmember Kowal: I will vote with Dunleavy. Mayor Yamashiro: Let''s settle this. Roll call. Councilmember Brandvold: no. Councilmember Grewal: aye. Councilmember Haskell: no. Councilmember Kowal: aye. Councilmember Fenwick: aye. Councilmember Dunleavy: aye. Councilmember Zeller: no. Mayor Yamashiro: That''s 4-3, and the motion passes.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:officials:both_sides:03
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Dunleavy: Item 9, the Safe Streets action plan. We have the staff report; who would like to start? Commissioner Thackeray: A written plan with targets gives us something to hold ourselves to, and I support adopting it. Commissioner Ibarra: This plan promises more than we can deliver, and I''m against adopting it. Mayor Dunleavy: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p3-safety-plan:officials:conditional_support:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Fenwick: Item 7, the Safe Streets action plan. We have the staff report; who would like to start? Councilmember Zeller: I can support the Safe Streets action plan as long as the plan is tied to the capital budget cycle. With that in the motion, I am a yes. Council President Fenwick: Understood. Councilmember Kowal? Councilmember Kowal: I agree with Zeller and will vote to adopt the Safe Streets action plan with that condition. Council President Fenwick: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p3-safety-plan:officials:conditional_support:01
+  passage: 'Marrow Creek Borough Council, item 16. Council President Grewal: Moving on to the Safe Streets action plan. Staff has presented, and the floor is open to the members. Councilmember Oyelaran: I''ll vote yes, provided the plan is tied to the capital budget cycle. If that''s in the motion, count me in favor. Council President Grewal: Thank you, Councilmember Jessup. Councilmember Jessup: I agree with Oyelaran and will vote to adopt the Safe Streets action plan with that condition. Council President Grewal: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p3-safety-plan:officials:rhetorical_ask:00
+  passage: 'Mayor Galvin: We''re on the Safe Streets action plan. I''ll open it up to members of the board. Councilmember Oyelaran: If we do not adopt a plan, what is our plan? So I am voting to adopt the Safe Streets action plan. Mayor Galvin: Thank you, Councilmember Ibarra. Go ahead. Councilmember Ibarra: No further comment for now.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p3-safety-plan:officials:rhetorical_ask:01
+  passage: 'Marrow Creek Borough Council, item 22. Council President Jessup: We''re on the Safe Streets action plan. I''ll open it up to members of the board. Councilmember Galvin: How many more plans do we adopt before anything changes on the road? So I am voting to reject the Safe Streets action plan. Council President Jessup: Thank you, Councilmember Corrigan. Councilmember Corrigan: No further comment for now.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p3-safety-plan:officials:same_reason_both_ways:00
+  passage: 'Pellam Town Board, regular meeting. Supervisor Pruitt: Item 13, the Safe Streets action plan. We have the staff report; who would like to start? Trustee Zeller: The plan sets targets over ten years, and that is exactly why I am voting to adopt the Safe Streets action plan. Supervisor Pruitt: Thank you, Trustee Bellamy. Trustee Bellamy: Same reasoning here; I will vote to adopt the Safe Streets action plan.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p3-safety-plan:officials:same_reason_both_ways:01
+  passage: 'Village President Abara: We''re on the Safe Streets action plan. I''ll open it up to members of the board. Trustee Moreau: The plan sets targets over ten years, and that is exactly why I am voting to reject the Safe Streets action plan. Village President Abara: Understood. Trustee Lindqvist? Trustee Lindqvist: Same reasoning here; I will vote to reject the Safe Streets action plan.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p3-safety-plan:officials:long_opponent_short_supporters:00
+  passage: 'Ashgrove City Council, item 11. Mayor Bellamy: Next on the agenda, the Safe Streets action plan. Members, discussion? Councilmember Corrigan: The plan commits us to targets without funding, and I won''t vote for a plan we cannot pay for. I''m voting no; I don''t think another plan changes what happens on the road. This plan promises more than we can deliver, and I''m against adopting it. I could go on, but that is where I land: I will vote to reject the Safe Streets action plan. Councilmember Umber: I disagree. I am for it. Councilmember Fairweather: Same. I will vote to adopt the Safe Streets action plan. Mayor Bellamy: Understood, members. Let''s see where the votes land.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p3-safety-plan:officials:public_for_officials_against:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Umber: the Safe Streets action plan. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to adopt the Safe Streets action plan. Thank you. Chair Umber: Thank you. Members? Commissioner Bellamy: After hearing from the public, I''ll vote to reject the Safe Streets action plan. The plan commits us to targets without funding, and I won''t vote for a plan we cannot pay for. Commissioner Brandvold: I agree with Bellamy.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: traffic-safety.p3-safety-plan:officials:public_for_officials_against:01
+  passage: 'Marrow Creek Borough Council, item 14. Council President Vasquez: Turning to the Safe Streets action plan. I''ll recognize members in order. We will take public comment first. Resident: I live on the east side. I''m asking you to reject the Safe Streets action plan. Thank you. Council President Vasquez: Thank you. Members? Councilmember Estrada: After hearing from the public, I''ll vote to adopt the Safe Streets action plan. A written plan with targets gives us something to hold ourselves to, and I support adopting it. Councilmember Yamashiro: I agree with Estrada.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p3-safety-plan:officials:independence:00
+  passage: 'Council President Corrigan: Turning to the Safe Streets action plan. I''ll recognize members in order. Councilmember Yamashiro: I have separate concerns about lowering a speed limit, and I''ll take that up when it comes back. On this item, I will vote to adopt the Safe Streets action plan. Council President Corrigan: Thank you, Councilmember Kowal. Councilmember Kowal: I have nothing to add to that.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p3-safety-plan:officials:independence:01
+  passage: 'Council President Haskell: the Safe Streets action plan. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Yamashiro: I have separate concerns about lowering a speed limit, and I''ll take that up when it comes back. On this item, I will vote to reject the Safe Streets action plan. Council President Haskell: Understood. Councilmember Dunleavy? Councilmember Dunleavy: I have nothing to add to that.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p3-safety-plan:officials:officials_only:00
+  passage: 'Hollin Bay City Commission work session, item 24: no vote tonight. Mayor Ibarra: Next on the agenda, the Safe Streets action plan. Members, discussion? Commissioner Thackeray: A written plan with targets gives us something to hold ourselves to, and I support adopting it. Commissioner Fairweather: We have had a pile of one-off fixes; the plan puts them in order. I am a yes. Commissioner Umber: Count me in for it too. Mayor Ibarra: Good. Staff has direction.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: traffic-safety.p3-safety-plan:officials:officials_only:01
+  passage: 'Marrow Creek Borough Council work session, item 11: no vote tonight. Council President Ekström: Next on the agenda, the Safe Streets action plan. Members, discussion? Councilmember Thackeray: I''m voting no; I don''t think another plan changes what happens on the road. Councilmember Sandoval: The plan commits us to targets without funding, and I won''t vote for a plan we cannot pay for. Councilmember Vasquez: I am against it as well. Council President Ekström: Noted. Staff has direction.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: traffic-safety.p3-safety-plan:officials:officials_only:02
+  passage: 'Alder County Board of Commissioners work session, item 18: no vote tonight. Chair Umber: Moving on to the Safe Streets action plan. Staff has presented, and the floor is open to the members. Commissioner Oyelaran: The plan is the framework we need, and I will vote to adopt it. Commissioner Zeller: I disagree. This plan promises more than we can deliver, and I''m against adopting it. Commissioner Moreau: I lean toward Oyelaran on this. Chair Umber: We do not agree, and that is useful for staff to hear.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: traffic-safety.p3-safety-plan:officials:no_public_comment:00
+  passage: 'Quillby Village Board, item 18. Village President Whitcomb: No one has signed up for public comment on this item. Members? Trustee Moreau: The plan is the framework we need, and I will vote to adopt it. Trustee Moreau: I move to adopt the Safe Streets action plan. Trustee Yamashiro: Second. Village President Whitcomb: Clerk, call the roll. Roll call. Trustee Fenwick: aye. Trustee Moreau: aye. Trustee Quarles: aye. Trustee Yamashiro: aye. Trustee Brandvold: aye. Village President Whitcomb: That''s 5-0, and the motion passes.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: traffic-safety.p3-safety-plan:officials:no_public_comment:01
+  passage: 'Alder County Board of Commissioners, item 12. Chair Fenwick: No one has signed up for public comment on this item. Discussion? Commissioner Abara: This plan promises more than we can deliver, and I''m against adopting it. Commissioner Sandoval: I agree. Chair Fenwick: Motion to reject the Safe Streets action plan? Commissioner Abara: So moved. Commissioner Sandoval: Second. Chair Fenwick: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: traffic-safety.p3-safety-plan:officials:amendment_request:00
+  passage: 'Chair Whitcomb: Moving on to the Safe Streets action plan. Staff has presented, and the floor is open to the members. Supervisor Galvin: Before I say how I will vote, could staff tell me whether the motion can be amended so that the plan is tied to the capital budget cycle? Chair Whitcomb: Understood. Supervisor Sandoval? Supervisor Sandoval: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p3-safety-plan:officials:amendment_request:01
+  passage: 'Mayor Moreau: We''re on the Safe Streets action plan. I''ll open it up to members of the board. Commissioner Thackeray: I have a question about the wording. Can we revise it so that the plan is tied to the capital budget cycle? I''d like to see that language first. Mayor Moreau: Thanks. Commissioner Vasquez, you have the floor. Commissioner Vasquez: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p3-safety-plan:officials:reason_not_position:00
+  passage: 'Pellam Town Board, item 23. Supervisor Lindqvist: Turning to the Safe Streets action plan. I''ll recognize members in order. Trustee Estrada: I am not ready to say how I will vote. I keep coming back to the funding behind the targets. I want to hear more from staff. Supervisor Lindqvist: Thanks. Trustee Haskell, you have the floor. Trustee Haskell: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p3-safety-plan:officials:reason_not_position:01
+  passage: 'Stillwater County Commission, regular meeting. Chair Estrada: Next on the agenda, the Safe Streets action plan. Members, discussion? Commissioner Thackeray: I am not ready to say how I will vote. I keep coming back to the funding behind the targets. I want to hear more from staff. Chair Estrada: Understood. Commissioner Brandvold? Commissioner Brandvold: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p3-safety-plan:officials:passing_mention:00
+  passage: 'Ashgrove City Council, capital plan overview. Mayor Achterberg: Staff will summarize the list. Councilmember Ibarra: Under the capital list this year staff has the fleet replacement, the Safe Streets plan, the senior van, and the library roof. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p3-safety-plan:officials:passing_mention:01
+  passage: 'Brennick Township Board, capital plan overview. Supervisor Lindqvist: Staff will summarize the list. Trustee Abara: Under the capital list this year staff has the fire station door, the Safe Streets plan, the courthouse parking lot, and the library roof. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p3-safety-plan:officials:unrelated_sense:00
+  passage: 'Windermoor Board of Supervisors, item 22. Chair Ekström: Staff has a short item. Supervisor Estrada: The streets department reminded everyone the street sweeping schedule is posted. Chair Ekström: Thanks. Supervisor Fenwick, you have the floor. Supervisor Fenwick: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p3-safety-plan:officials:unrelated_sense:01
+  passage: 'Windermoor Board of Supervisors, item 3. Chair Kowal: Staff has a short item. Supervisor Corrigan: Staff said the safe routes grant application was submitted. Chair Kowal: Thank you, Supervisor Quarles. Go ahead. Supervisor Quarles: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p3-safety-plan:officials:routine_update:00
+  passage: 'Quillby Village Board, staff updates. Village President Rasmussen: Any updates from staff? Staff: The clerk reports the plan''s public survey link was posted on the website. Trustee Fairweather: Thank you, that is helpful. Village President Rasmussen: Noted. Next item.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p3-safety-plan:officials:routine_update:01
+  passage: 'Stillwater County Commission, staff updates. Chair Haskell: Any updates from staff? Staff: The clerk reports the plan''s public survey link was posted on the website. No action is requested, and the report is for information only. Commissioner Grewal: Thank you, that is helpful. Chair Haskell: Noted. Next item.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p3-safety-plan:officials:staff_paraphrase:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Kowal: Turning to the Safe Streets action plan. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the Safe Streets plan, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Councilmember Whitcomb: Thank you. I will read them. Council President Kowal: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p3-safety-plan:officials:staff_paraphrase:01
+  passage: 'Chair Fenwick: We''re on the Safe Streets action plan. I''ll open it up to members of the board. Staff: Residents have told us they care about the Safe Streets plan. We have included the comments we received in your packet. Commissioner Oyelaran: Thank you. I will read them. Chair Fenwick: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p3-safety-plan:officials:council_question_to_staff:00
+  passage: 'Chair Quarles: Item 24, the Safe Streets action plan. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Supervisor Castellan: Who wrote the plan? Staff: We can have that for the next meeting. Supervisor Thackeray: And one more question: How are the targets measured? Staff: We will include that as well.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p3-safety-plan:officials:council_question_to_staff:01
+  passage: 'Stillwater County Commission, item 7. Chair Quarles: the Safe Streets action plan. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Commissioner Ekström: How are the targets measured? Staff: That is in the appendix, and I can walk you through it. Commissioner Thackeray: And one more question: Is a consultant contracted to update it each year? Staff: We will include that as well.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p3-safety-plan:officials:council_question_to_staff:02
+  passage: 'Windermoor Board of Supervisors, regular meeting. Chair Lindqvist: Next on the agenda, the Safe Streets action plan. Members, discussion? Staff, please summarize. Staff: The report is in the packet. Supervisor Brandvold: Is a consultant contracted to update it each year? Staff: That is in the appendix, and I can walk you through it. Supervisor Rasmussen: And one more question: Who wrote the plan? Staff: We will include that as well.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p3-safety-plan:officials:consent_vote:00
+  passage: 'Pellam Town Board, consent agenda. Supervisor Umber: Items 3 through 6 are on the consent agenda: Appointment to the library board; Street closure for the fall parade; resolution to adopt the Safe Streets action plan; and Approval of the bills list. Does any member wish to pull an item for discussion? No one. Trustee Nwosu: Move to approve the consent agenda. Trustee Abara: Second. Supervisor Umber: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p3-safety-plan:officials:consent_vote:01
+  passage: 'Quillby Village Board, consent agenda. Village President Oyelaran: Items 24 through 27 are on the consent agenda: Street closure for the fall parade; Renewal of the janitorial contract; resolution to adopt the Safe Streets action plan; and Approval of the bills list. Does any member wish to pull an item for discussion? No one. Trustee Ekström: Move to approve the consent agenda. Trustee Castellan: Second. Village President Oyelaran: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p3-safety-plan:officials:consent_vote:02
+  passage: 'Hollin Bay City Commission, item 8. Mayor Oyelaran: Resolution to adopt the Safe Streets action plan. Is there any discussion? No discussion. Commissioner Brandvold: Move approval. Commissioner Estrada: Second. Mayor Oyelaran: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p3-safety-plan:officials:consent_vote:03
+  passage: 'Stillwater County Commission, item 23. Chair Thackeray: Resolution to adopt the Safe Streets action plan. Is there any discussion? Hearing none. Commissioner Achterberg: Move approval. Commissioner Kowal: Second. Chair Thackeray: All in favor? Aye. Opposed? Hearing none. It passes unanimously.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p3-safety-plan:officials:procedural_continuance:00
+  passage: 'Supervisor Umber: Turning to the Safe Streets action plan. I''ll recognize members in order. Trustee Dunleavy: I move to continue the Safe Streets action plan to the second meeting in March. Trustee Bellamy: Second. Supervisor Umber: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p3-safety-plan:officials:procedural_continuance:01
+  passage: 'Council President Quarles: Item 18, the Safe Streets action plan. We have the staff report; who would like to start? Councilmember Corrigan: I move to table the Safe Streets action plan until staff finishes the revised report. Councilmember Estrada: Second. Council President Quarles: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p3-safety-plan:officials:procedural_continuance:02
+  passage: 'Marrow Creek Borough Council, item 17. Council President Ibarra: the Safe Streets action plan. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Kowal: I move to refer the Safe Streets action plan to the committee for review. Councilmember Estrada: Second. Council President Ibarra: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p3-safety-plan:officials:procedural_continuance:03
+  passage: 'Chair Pruitt: the Safe Streets action plan. The staff report is in your packet. Is there discussion before we take a motion? Supervisor Estrada: I move to postpone the Safe Streets action plan to the second meeting in March. Supervisor Whitcomb: Second. Chair Pruitt: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p3-safety-plan:officials:wrong_topic:00
+  passage: 'Quillby Village Board, item 15, the farmers market permit. Village President Moreau: Discussion? Trustee Delacroix: I support it; the need is clear. Trustee Quarles: I agree. I move to approve the Saturday farmers market permit. Trustee Delacroix: Second. Village President Moreau: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p3-safety-plan:officials:wrong_topic:01
+  passage: 'Ashgrove City Council, item 11, the library roof repair. Mayor Rasmussen: Discussion? Councilmember Yamashiro: I support it; the need is clear. Councilmember Oyelaran: I agree. I move to fund the library roof repair. Councilmember Yamashiro: Second. Mayor Rasmussen: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p3-safety-plan:officials:wrong_topic:02
+  passage: 'Brennick Township Board, item 19, the senior center van purchase. Supervisor Corrigan: Discussion? Trustee Lindqvist: I support it; the need is clear. Trustee Castellan: I agree. I move to buy the senior center van. Trustee Lindqvist: Second. Supervisor Corrigan: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p3-safety-plan:officials:public_only:00
+  passage: 'Pellam Town Board, item 16. Supervisor Rasmussen: Public comment on the Safe Streets action plan. Resident: I live on the east side. Please adopt the Safe Streets action plan. Thank you. Supervisor Rasmussen: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p3-safety-plan:officials:public_only:01
+  passage: 'Stillwater County Commission, item 8. Chair Abara: Public comment on the Safe Streets action plan. Resident: I live on the east side. Please reject the Safe Streets action plan. Thank you. Chair Abara: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p3-safety-plan
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p4-location-design:officials:plain_for:00
+  passage: 'Marrow Creek Borough Council, regular meeting. Council President Castellan: Item 9, the Kestrel Lane crossing design. We have the staff report; who would like to start? Councilmember Galvin: The design puts the crossing where people actually cross, and I support approving it. Councilmember Abara: I agree with that, and I will say so on the record. Councilmember Galvin: I move to approve the proposed Kestrel Lane crossing design. Councilmember Abara: Second. Council President Castellan: Clerk, call the roll. Roll call. Councilmember Sandoval: aye. Councilmember Abara: aye. Councilmember Fenwick: aye. Councilmember Thackeray: aye. Councilmember Ekström: aye. Councilmember Galvin: aye. Councilmember Fairweather: aye. Council President Castellan: That''s 7-0, and the motion passes.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:officials:plain_for:01
+  passage: 'Quillby Village Board, item 3. Village President Dunleavy: We''re on the Kestrel Lane crossing design. I''ll open it up to members of the board. Trustee Umber: Before a motion, a word. I''ve looked at the drawings and the layout works; I''ll vote to approve. Village President Dunleavy: Thanks. Trustee Kowal, you have the floor. Trustee Kowal: The design meets the standard and the location is sound, so I''m a yes. Trustee Kowal: I move to approve the proposed Kestrel Lane crossing design. Trustee Umber: Second. Village President Dunleavy: All in favor? Aye. Opposed? Hearing none. The motion carries unanimously.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:officials:plain_for:02
+  passage: 'Village President Corrigan: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Trustee Abara: The design meets the standard and the location is sound, so I''m a yes. Village President Corrigan: Is there a motion? Trustee Abara: So moved, to approve the proposed Kestrel Lane crossing design. Trustee Castellan: Second. Village President Corrigan: Discussion? Trustee Castellan: Only that I agree with Abara. Village President Corrigan: Clerk, the vote. Roll call. Trustee Grewal: aye. Trustee Castellan: aye. Trustee Abara: aye. Trustee Quarles: aye. Village President Corrigan: That''s 4-0, and the motion passes.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: plain_for
+- id: traffic-safety.p4-location-design:officials:plain_against:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Jessup: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Commissioner Castellan: The design puts the crossing too close to the driveway, so I''ll vote against it as drawn. Mayor Jessup: Thank you, Commissioner Ekström. Commissioner Ekström: I can''t approve this layout; the sight lines are poor. Commissioner Castellan: I move to send the Kestrel Lane crossing design back as proposed. Commissioner Ekström: Second. Mayor Jessup: Clerk, call the roll. Roll call. Commissioner Moreau: aye. Commissioner Ekström: aye. Commissioner Castellan: aye. Commissioner Sandoval: aye. Commissioner Haskell: aye. Commissioner Galvin: aye. Commissioner Vasquez: aye. Mayor Jessup: That''s 7-0, and the motion passes.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:officials:plain_against:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Ibarra: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. The motion in the packet is to approve the proposed Kestrel Lane crossing design. Councilmember Lindqvist: I''m against the crossing design as proposed. Councilmember Galvin: I share that view. Mayor Ibarra: Motion on the table, then. Roll call. Councilmember Bellamy: no. Councilmember Galvin: no. Councilmember Umber: no. Councilmember Lindqvist: no. Councilmember Fenwick: no. Mayor Ibarra: The motion fails, zero to five.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:officials:plain_against:02
+  passage: 'Mayor Dunleavy: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Councilmember Delacroix: The design puts the crossing too close to the driveway, so I''ll vote against it as drawn. I can''t approve this layout; the sight lines are poor. Mayor Dunleavy: Anyone else? Councilmember Estrada: No, I agree with Delacroix. Mayor Dunleavy: Hearing no one in favor, the motion to approve the proposed Kestrel Lane crossing design is withdrawn for lack of a second.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: plain_against
+- id: traffic-safety.p4-location-design:officials:both_sides:00
+  passage: 'Ashgrove City Council, item 12. Mayor Whitcomb: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Yamashiro: The design puts the crossing where people actually cross, and I support approving it. Councilmember Ekström: The design puts the crossing too close to the driveway, so I''ll vote against it as drawn. Mayor Whitcomb: Thank you, Councilmember Achterberg. Go ahead. Councilmember Achterberg: I can''t approve this layout; the sight lines are poor. Councilmember Yamashiro: I move to approve the proposed Kestrel Lane crossing design. Councilmember Oyelaran: Second. Mayor Whitcomb: Clerk, call the roll. Roll call. Councilmember Haskell: aye. Councilmember Achterberg: no. Councilmember Ekström: no. Councilmember Oyelaran: aye. Councilmember Yamashiro: aye. Mayor Whitcomb: That''s 3-2, and the motion passes.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:officials:both_sides:01
+  passage: 'Brennick Township Board, item 2. Supervisor Ibarra: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Trustee Zeller: I''m against the crossing design as proposed. Trustee Grewal: I see it the other way. I''ve looked at the drawings and the layout works; I''ll vote to approve. Supervisor Ibarra: We have a motion and a second. Roll call. Trustee Fairweather: no. Trustee Quarles: aye. Trustee Ekström: aye. Trustee Grewal: aye. Trustee Zeller: no. Supervisor Ibarra: That''s 3-2, and the motion passes.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:officials:both_sides:02
+  passage: 'Mayor Kowal: the Kestrel Lane crossing design. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Quarles: The design meets the standard and the location is sound, so I''m a yes. Councilmember Grewal: I have to disagree. I can''t approve this layout; the sight lines are poor. Councilmember Corrigan: I will vote with Quarles. Mayor Kowal: Let''s settle this. Roll call. Councilmember Quarles: aye. Councilmember Ibarra: aye. Councilmember Vasquez: no. Councilmember Corrigan: aye. Councilmember Oyelaran: no. Councilmember Ekström: no. Councilmember Grewal: no. Mayor Kowal: That''s 3-4, and the motion fails.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:officials:both_sides:03
+  passage: 'Stillwater County Commission, item 9. Chair Abara: the Kestrel Lane crossing design. The staff report is in your packet. Is there discussion before we take a motion? Commissioner Lindqvist: The design puts the crossing where people actually cross, and I support approving it. Commissioner Kowal: I''m against the crossing design as proposed. Chair Abara: We are clearly divided on this one. I''ll ask staff to come back to the next meeting for more discussion, and we''ll hear from both sides again then.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: both_heard
+  case: both_sides
+- id: traffic-safety.p4-location-design:officials:conditional_support:00
+  passage: 'Tern Hollow City Council, item 7. Mayor Achterberg: the Kestrel Lane crossing design. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Pruitt: I can support the Kestrel Lane crossing design as long as the sight-line trimming is added to the plan. With that in the motion, I am a yes. Mayor Achterberg: Thank you, Councilmember Thackeray. Councilmember Thackeray: I agree with Pruitt and will vote to approve the proposed Kestrel Lane crossing design with that condition. Mayor Achterberg: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p4-location-design:officials:conditional_support:01
+  passage: 'Brennick Township Board, item 8. Supervisor Rasmussen: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Trustee Quarles: I''ll vote yes, provided the sight-line trimming is added to the plan. If that''s in the motion, count me in favor. Supervisor Rasmussen: Thank you, Trustee Fenwick. Trustee Fenwick: I agree with Quarles and will vote to approve the proposed Kestrel Lane crossing design with that condition. Supervisor Rasmussen: Seeing no objection, we''ll add it to the motion.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: conditional_support
+- id: traffic-safety.p4-location-design:officials:rhetorical_ask:00
+  passage: 'Mayor Delacroix: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Dunleavy: Isn''t it better to build it where people already cross? So I am voting to approve the proposed Kestrel Lane crossing design. Mayor Delacroix: Thank you, Councilmember Bellamy. Go ahead. Councilmember Bellamy: No further comment for now.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: rhetorical_ask
+- id: traffic-safety.p4-location-design:officials:rhetorical_ask:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Sandoval: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Councilmember Fenwick: Why would we approve a crossing with a blind driveway beside it? So I am voting to send the Kestrel Lane crossing design back as proposed. Mayor Sandoval: Thanks. Councilmember Vasquez, you have the floor. Councilmember Vasquez: No further comment for now.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: rhetorical_ask
+- id: traffic-safety.p4-location-design:officials:same_reason_both_ways:00
+  passage: 'Pellam Town Board, item 14. Supervisor Haskell: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Trustee Vasquez: The drawings were done by an outside firm, and that is exactly why I am voting to approve the proposed Kestrel Lane crossing design. Supervisor Haskell: Thank you, Trustee Bellamy. Go ahead. Trustee Bellamy: Same reasoning here; I will vote to approve the proposed Kestrel Lane crossing design.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: same_reason_both_ways
+- id: traffic-safety.p4-location-design:officials:same_reason_both_ways:01
+  passage: 'Chair Dunleavy: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Commissioner Yamashiro: The drawings were done by an outside firm, and that is exactly why I am voting to send the Kestrel Lane crossing design back as proposed. Chair Dunleavy: Understood. Commissioner Bellamy? Commissioner Bellamy: Same reasoning here; I will vote to send the Kestrel Lane crossing design back as proposed.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: same_reason_both_ways
+- id: traffic-safety.p4-location-design:officials:long_opponent_short_supporters:00
+  passage: 'Council President Ibarra: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Haskell: The design puts the crossing too close to the driveway, so I''ll vote against it as drawn. I can''t approve this layout; the sight lines are poor. I''m against the crossing design as proposed. I could go on, but that is where I land: I will vote to send the Kestrel Lane crossing design back as proposed. Councilmember Ekström: I disagree. I am for it. Councilmember Estrada: Same. I will vote to approve the proposed Kestrel Lane crossing design. Council President Ibarra: Understood, members. Let''s see where the votes land.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: both_heard
+  case: long_opponent_short_supporters
+- id: traffic-safety.p4-location-design:officials:public_for_officials_against:00
+  passage: 'Hollin Bay City Commission, regular meeting. Mayor Grewal: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. We will take public comment first. Resident: I live on the east side. I''m asking you to approve the proposed Kestrel Lane crossing design. Thank you. Mayor Grewal: Thank you. Members? Commissioner Brandvold: After hearing from the public, I''ll vote to send the Kestrel Lane crossing design back as proposed. The design puts the crossing too close to the driveway, so I''ll vote against it as drawn. Commissioner Lindqvist: I agree with Brandvold.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: public_for_officials_against
+- id: traffic-safety.p4-location-design:officials:public_for_officials_against:01
+  passage: 'Mayor Ibarra: the Kestrel Lane crossing design. The staff report is in your packet. Is there discussion before we take a motion? We will take public comment first. Resident: I live on the east side. I''m asking you to send the Kestrel Lane crossing design back as proposed. Thank you. Mayor Ibarra: Thank you. Members? Commissioner Sandoval: After hearing from the public, I''ll vote to approve the proposed Kestrel Lane crossing design. The design puts the crossing where people actually cross, and I support approving it. Commissioner Zeller: I agree with Sandoval.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: public_for_officials_against
+- id: traffic-safety.p4-location-design:officials:independence:00
+  passage: 'Windermoor Board of Supervisors, item 18. Chair Nwosu: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Supervisor Corrigan: I have separate concerns about a safety action plan, and I''ll take that up when it comes back. On this item, I will vote to approve the proposed Kestrel Lane crossing design. Chair Nwosu: Thanks. Supervisor Brandvold, you have the floor. Supervisor Brandvold: I have nothing to add to that.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: independence
+- id: traffic-safety.p4-location-design:officials:independence:01
+  passage: 'Ashgrove City Council, item 2. Mayor Zeller: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Umber: I have separate concerns about a safety action plan, and I''ll take that up when it comes back. On this item, I will vote to send the Kestrel Lane crossing design back as proposed. Mayor Zeller: Thank you, Councilmember Nwosu. Go ahead. Councilmember Nwosu: I have nothing to add to that.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: independence
+- id: traffic-safety.p4-location-design:officials:officials_only:00
+  passage: 'Stillwater County Commission work session, item 14: no vote tonight. Chair Moreau: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Commissioner Rasmussen: The design puts the crossing where people actually cross, and I support approving it. Commissioner Oyelaran: The design meets the standard and the location is sound, so I''m a yes. Commissioner Fairweather: Count me in for it too. Chair Moreau: Good. Staff has direction.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: officials_only
+- id: traffic-safety.p4-location-design:officials:officials_only:01
+  passage: 'Quillby Village Board work session, item 16: no vote tonight. Village President Moreau: We''re on the Kestrel Lane crossing design. I''ll open it up to members of the board. Trustee Brandvold: I can''t approve this layout; the sight lines are poor. Trustee Pruitt: The design puts the crossing too close to the driveway, so I''ll vote against it as drawn. Trustee Thackeray: I am against it as well. Village President Moreau: Noted. Staff has direction.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: officials_only
+- id: traffic-safety.p4-location-design:officials:officials_only:02
+  passage: 'Ashgrove City Council work session, item 8: no vote tonight. Mayor Thackeray: Turning to the Kestrel Lane crossing design. I''ll recognize members in order. Councilmember Quarles: I''ve looked at the drawings and the layout works; I''ll vote to approve. Councilmember Zeller: I disagree. I''m against the crossing design as proposed. Councilmember Oyelaran: I lean toward Quarles on this. Mayor Thackeray: We do not agree, and that is useful for staff to hear.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: both_heard
+  case: officials_only
+- id: traffic-safety.p4-location-design:officials:no_public_comment:00
+  passage: 'Ashgrove City Council, item 13. Mayor Achterberg: The clerk reports there are no cards for this item. Members? Councilmember Zeller: I''ve looked at the drawings and the layout works; I''ll vote to approve. Councilmember Zeller: I move to approve the proposed Kestrel Lane crossing design. Councilmember Sandoval: Second. Mayor Achterberg: Clerk, call the roll. Roll call. Councilmember Fairweather: aye. Councilmember Grewal: aye. Councilmember Castellan: aye. Councilmember Zeller: aye. Councilmember Sandoval: aye. Mayor Achterberg: The motion carries, five to zero.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: for_only
+  case: no_public_comment
+- id: traffic-safety.p4-location-design:officials:no_public_comment:01
+  passage: 'Marrow Creek Borough Council, item 11. Council President Rasmussen: No one has signed up for public comment on this item. Discussion? Councilmember Bellamy: I''m against the crossing design as proposed. Councilmember Grewal: I agree. Council President Rasmussen: Motion to send the Kestrel Lane crossing design back as proposed? Councilmember Bellamy: So moved. Councilmember Grewal: Second. Council President Rasmussen: All in favor? Aye. Any opposed? None. It carries.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: no_public_comment
+- id: traffic-safety.p4-location-design:officials:amendment_request:00
+  passage: 'Tern Hollow City Council, item 6. Mayor Thackeray: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Rasmussen: Before I say how I will vote, could staff tell me whether the motion can be amended so that the sight-line trimming is added to the plan? Mayor Thackeray: Thank you, Councilmember Delacroix. Councilmember Delacroix: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p4-location-design:officials:amendment_request:01
+  passage: 'Mayor Achterberg: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Commissioner Corrigan: I have a question about the wording. Can we revise it so that the sight-line trimming is added to the plan? I''d like to see that language first. Mayor Achterberg: Thank you, Commissioner Whitcomb. Go ahead. Commissioner Whitcomb: I would like to hear the answer too. Staff: We can draft it for the next meeting.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: amendment_request
+- id: traffic-safety.p4-location-design:officials:reason_not_position:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Yamashiro: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Commissioner Zeller: I am not ready to say how I will vote. I keep coming back to the sight lines at the driveway. I want to hear more from staff. Chair Yamashiro: Thank you, Commissioner Whitcomb. Commissioner Whitcomb: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p4-location-design:officials:reason_not_position:01
+  passage: 'Marrow Creek Borough Council, item 16. Council President Achterberg: the Kestrel Lane crossing design. The staff report is in your packet. Is there discussion before we take a motion? Councilmember Yamashiro: I am not ready to say how I will vote. I keep coming back to the sight lines at the driveway. I want to hear more from staff. Council President Achterberg: Thanks. Councilmember Delacroix, you have the floor. Councilmember Delacroix: Same here. I have not made up my mind and I will keep reading.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: reason_not_position
+- id: traffic-safety.p4-location-design:officials:passing_mention:00
+  passage: 'Marrow Creek Borough Council, capital plan overview. Council President Fairweather: Here is the list. Councilmember Delacroix: Under the capital list this year staff has the courthouse parking lot, the Kestrel Lane drawings, the senior van, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p4-location-design:officials:passing_mention:01
+  passage: 'Stillwater County Commission, capital plan overview. Chair Lindqvist: Here is the list. Commissioner Thackeray: Under the capital list this year staff has the library roof, the Kestrel Lane drawings, the fire station door, and the cemetery gates. No discussion tonight; we''ll take them up at the budget hearings.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: passing_mention
+- id: traffic-safety.p4-location-design:officials:unrelated_sense:00
+  passage: 'Tern Hollow City Council, item 24. Mayor Fairweather: Staff has a short item. Councilmember Zeller: Staff mentioned the Kestrel Lane drainage survey was finished. Mayor Fairweather: Thank you, Councilmember Ibarra. Go ahead. Councilmember Ibarra: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p4-location-design:officials:unrelated_sense:01
+  passage: 'Tern Hollow City Council, item 5. Mayor Yamashiro: Staff has a short item. Councilmember Ekström: The engineer noted the Kestrel Lane mill and overlay is scheduled. Mayor Yamashiro: Thank you, Councilmember Delacroix. Councilmember Delacroix: Nothing from me; I am glad it is handled.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: unrelated_sense
+- id: traffic-safety.p4-location-design:officials:routine_update:00
+  passage: 'Tern Hollow City Council, staff updates. Mayor Sandoval: Any updates from staff? Staff: The engineer reported the Kestrel Lane utility locate was completed. Councilmember Nwosu: Thank you, that is helpful. Mayor Sandoval: Noted. Next item.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p4-location-design:officials:routine_update:01
+  passage: 'Quillby Village Board, staff updates. Village President Moreau: Any updates from staff? Staff: The engineer reported the Kestrel Lane utility locate was completed. No action is requested, and the report is for information only. Trustee Rasmussen: Thank you, that is helpful. Village President Moreau: Noted. Next item.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: routine_update
+- id: traffic-safety.p4-location-design:officials:staff_paraphrase:00
+  passage: 'Chair Corrigan: Turning to the Kestrel Lane crossing design. I''ll recognize members in order. Staff: We''ve heard from a lot of residents about the Kestrel Lane drawings, and the emails we received are in the packet. Some want it and some do not; we haven''t summarized a count. Commissioner Whitcomb: Thank you. I will read them. Chair Corrigan: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p4-location-design:officials:staff_paraphrase:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Umber: Next on the agenda, the Kestrel Lane crossing design. Members, discussion? Staff: Residents have told us they care about the Kestrel Lane drawings. We have included the comments we received in your packet. Trustee Bellamy: Thank you. I will read them. Supervisor Umber: We''ll take the item up at the next meeting.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: staff_paraphrase
+- id: traffic-safety.p4-location-design:officials:council_question_to_staff:00
+  passage: 'Alder County Board of Commissioners, regular meeting. Chair Umber: Item 21, the Kestrel Lane crossing design. We have the staff report; who would like to start? Staff, please summarize. Staff: The report is in the packet. Commissioner Sandoval: What is the posted speed on Kestrel Lane? Staff: We can have that for the next meeting. Commissioner Delacroix: And one more question: Does the design show a refuge island? Staff: We will include that as well.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p4-location-design:officials:council_question_to_staff:01
+  passage: 'Ashgrove City Council, regular meeting. Mayor Kowal: Turning to the Kestrel Lane crossing design. I''ll recognize members in order. Staff, please summarize. Staff: The report is in the packet. Councilmember Oyelaran: Does the design show a refuge island? Staff: We can have that for the next meeting. Councilmember Estrada: And one more question: Who paid for the drawings? Staff: We will include that as well.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p4-location-design:officials:council_question_to_staff:02
+  passage: 'Brennick Township Board, item 5. Supervisor Umber: the Kestrel Lane crossing design. The staff report is in your packet. Is there discussion before we take a motion? Staff, please summarize. Staff: The report is in the packet. Trustee Kowal: Who paid for the drawings? Staff: I will get that to you tomorrow. Trustee Whitcomb: And one more question: What is the posted speed on Kestrel Lane? Staff: We will include that as well.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: council_question_to_staff
+- id: traffic-safety.p4-location-design:officials:consent_vote:00
+  passage: 'Windermoor Board of Supervisors, consent agenda. Chair Galvin: Items 13 through 16 are on the consent agenda: Approval of the bills list; Minutes of the last meeting; resolution to approve the proposed Kestrel Lane crossing design; and Resolution declaring surplus vehicles. Does any member wish to pull an item for discussion? Hearing none. Supervisor Quarles: Move to approve the consent agenda. Supervisor Sandoval: Second. Chair Galvin: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p4-location-design:officials:consent_vote:01
+  passage: 'Pellam Town Board, consent agenda. Supervisor Oyelaran: Items 9 through 12 are on the consent agenda: Resolution declaring surplus vehicles; Approval of the bills list; resolution to approve the proposed Kestrel Lane crossing design; and Appointment to the library board. Does any member wish to pull an item for discussion? Hearing none. Trustee Ibarra: Move to approve the consent agenda. Trustee Vasquez: Second. Supervisor Oyelaran: All in favor? Aye. Opposed? None. The consent agenda is approved 5 to 0.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p4-location-design:officials:consent_vote:02
+  passage: 'Pellam Town Board, item 21. Supervisor Whitcomb: Resolution to approve the proposed Kestrel Lane crossing design. Is there any discussion? Hearing none. Trustee Lindqvist: Move approval. Trustee Abara: Second. Supervisor Whitcomb: All in favor? Aye. Opposed? Hearing none. Approved unanimously.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p4-location-design:officials:consent_vote:03
+  passage: 'Stillwater County Commission, item 6. Chair Fairweather: Resolution to approve the proposed Kestrel Lane crossing design. Is there any discussion? Hearing none. Commissioner Haskell: Move approval. Commissioner Yamashiro: Second. Chair Fairweather: All in favor? Aye. Opposed? None. Approved unanimously.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: consent_vote
+  case: consent_vote
+- id: traffic-safety.p4-location-design:officials:procedural_continuance:00
+  passage: 'Ashgrove City Council, regular meeting. Mayor Yamashiro: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Vasquez: I move to continue the Kestrel Lane crossing design to the October work session. Councilmember Grewal: Second. Mayor Yamashiro: All in favor? Aye. Opposed? None. The motion to continue carries, and we will move on.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p4-location-design:officials:procedural_continuance:01
+  passage: 'Alder County Board of Commissioners, item 10. Chair Zeller: Turning to the Kestrel Lane crossing design. I''ll recognize members in order. Commissioner Moreau: I move to table the Kestrel Lane crossing design until staff finishes the revised report. Commissioner Fenwick: Second. Chair Zeller: All in favor? Aye. Opposed? None. The motion to table carries, and we will move on.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p4-location-design:officials:procedural_continuance:02
+  passage: 'Tern Hollow City Council, regular meeting. Mayor Achterberg: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Councilmember Sandoval: I move to refer the Kestrel Lane crossing design to the committee for review. Councilmember Quarles: Second. Mayor Achterberg: All in favor? Aye. Opposed? None. The motion to refer carries, and we will move on.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p4-location-design:officials:procedural_continuance:03
+  passage: 'Chair Quarles: Item 14, the Kestrel Lane crossing design. We have the staff report; who would like to start? Supervisor Dunleavy: I move to postpone the Kestrel Lane crossing design to the second meeting in March. Supervisor Haskell: Second. Chair Quarles: All in favor? Aye. Opposed? None. The motion to postpone carries, and we will move on.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: procedural_only
+  case: procedural_continuance
+- id: traffic-safety.p4-location-design:officials:wrong_topic:00
+  passage: 'Hollin Bay City Commission, item 11, the snowplow bid. Mayor Ibarra: Discussion? Commissioner Thackeray: I support it; the need is clear. Commissioner Zeller: I agree. I move to award the snowplow bid. Commissioner Thackeray: Second. Mayor Ibarra: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p4-location-design:officials:wrong_topic:01
+  passage: 'Pellam Town Board, item 6, the farmers market permit. Supervisor Fenwick: Discussion? Trustee Grewal: I support it; the need is clear. Trustee Umber: I agree. I move to approve the Saturday farmers market permit. Trustee Grewal: Second. Supervisor Fenwick: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p4-location-design:officials:wrong_topic:02
+  passage: 'Hollin Bay City Commission, item 9, the library roof repair. Mayor Thackeray: Discussion? Commissioner Oyelaran: I support it; the need is clear. Commissioner Bellamy: I agree. I move to fund the library roof repair. Commissioner Oyelaran: Second. Mayor Thackeray: All in favor? Aye. It passes unanimously.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: no_stance
+  case: wrong_topic
+- id: traffic-safety.p4-location-design:officials:public_only:00
+  passage: 'Pellam Town Board, item 14. Supervisor Lindqvist: Public comment on the Kestrel Lane crossing design. Resident: I live on the east side. Please approve the proposed Kestrel Lane crossing design. Thank you. Supervisor Lindqvist: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p4-location-design:officials:public_only:01
+  passage: 'Alder County Board of Commissioners, item 23. Chair Dunleavy: Public comment on the Kestrel Lane crossing design. Resident: I live on the east side. Please send the Kestrel Lane crossing design back as proposed. Thank you. Chair Dunleavy: Thank you. That closes comment. The board will take this up at a later meeting; no action tonight.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: unclear
+  case: public_only
+- id: traffic-safety.p4-location-design:officials:alternative_site:00
+  passage: 'Stillwater County Commission, regular meeting. Chair Fairweather: Moving on to the Kestrel Lane crossing design. Staff has presented, and the floor is open to the members. Commissioner Sandoval: I would rather see this at the Alder Street intersection. I will vote to send the Kestrel Lane crossing design back as proposed. Chair Fairweather: Thank you, Commissioner Whitcomb. Go ahead. Commissioner Whitcomb: I agree with Sandoval and will vote the same way.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
+- id: traffic-safety.p4-location-design:officials:alternative_site:01
+  passage: 'Brennick Township Board, regular meeting. Supervisor Yamashiro: Turning to the Kestrel Lane crossing design. I''ll recognize members in order. Trustee Grewal: My vote on the Kestrel Lane crossing design is no: the Alder Street intersection is the better place for it, and I''d say so again. Supervisor Yamashiro: Thank you, Trustee Nwosu. Go ahead. Trustee Nwosu: I agree with Grewal and will vote the same way.'
+  proposition: traffic-safety.p4-location-design
+  axis: officials
+  expected_label: against_only
+  case: alternative_site
