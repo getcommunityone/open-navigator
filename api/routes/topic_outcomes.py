@@ -36,6 +36,7 @@ from opentelemetry import trace
 from pydantic import BaseModel, Field
 
 from api.privacy_redaction import TEXT_FIELDS, redact_response
+from api.student_events import not_student_event
 from api.routes.search_postgres import get_db_pool
 from api.routes.topic_caption_facts import PUBLIC_STANCE_SQL
 from api.routes.topic_policy import _iso, _state_code, _state_name, _topic_key
@@ -150,12 +151,12 @@ def _place_filter(alias: str) -> str:
 _MEETINGS_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM topic_transcript_link k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
-    WHERE {_TOPIC_FILTER} AND {_place_filter('k')}
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND {not_student_event('k')}
 """
 _MEETINGS_EX_SQL = f"""
     SELECT k.video_id, k.event_title, k.event_date, k.state_code, k.jurisdiction_name, k.video_url, k.evidence_passage
     FROM topic_transcript_link k JOIN civicsearch_topic t ON t.topic_id = k.topic_id
-    WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND k.evidence_passage LIKE '%<mark>%'
+    WHERE {_TOPIC_FILTER} AND {_place_filter('k')} AND {not_student_event('k')} AND k.evidence_passage LIKE '%<mark>%'
     ORDER BY k.event_date DESC NULLS LAST, k.video_id
     LIMIT {EXAMPLES}
 """

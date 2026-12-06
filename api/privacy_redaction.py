@@ -17,6 +17,7 @@ Context: each object in the response that carries a text field is redacted with 
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import Any, Iterable, Optional
 
@@ -24,6 +25,7 @@ from loguru import logger
 from pydantic import BaseModel
 
 from core_lib.privacy import default_redactor, is_school_board, official_name_key, place_key, shorten_full_name
+from core_lib.privacy.student_passages import redact_school_given_names
 
 # Response fields that carry verbatim meeting text.
 TEXT_FIELDS: frozenset[str] = frozenset(
@@ -165,12 +167,22 @@ def redact_text(
     school: Optional[bool] = None,
 ) -> Optional[str]:
     """One served string. ``school`` (default: the jurisdiction's name says school board) masks every private name
-    as ``[name]``, because a resident at a school board may be a student."""
+    as ``[name]``, because a resident at a school board may be a student. A school passage also loses each standalone
+    given first name ("a student"), and comes back as "" when a religion word shares a sentence with a removed name
+    (#2021)."""
     if not text or not isinstance(text, str):
         return text
     if school is None:
         school = is_school_board(jurisdiction)
-    return default_redactor().redact(text, official_names=officials_for(state_code, jurisdiction), school=school)
+    officials = officials_for(state_code, jurisdiction)
+    out = default_redactor().redact(text, official_names=officials, school=school)
+    if school and out:
+        # Only this government's own officials keep a bare first name; a state-level official's does not.
+        pk = place_key(state_code, jurisdiction) if state_code else None
+        keep = {k.split(" ", 1)[0] for k in _cache["by_place"].get(pk, ())} if pk else set()
+        place_words = re.findall(r"[A-Za-z]+", jurisdiction or "")
+        out = redact_school_given_names(out, keep=keep, place_words=place_words) or ""
+    return out
 
 
 def shorten_name(
@@ -198,7 +210,8 @@ def _redact_value(
     if key in name_fields:
         return shorten_name(v, *ctx) or v
     if deep or key in fields:
-        return redact_text(v, *ctx) or v
+        new = redact_text(v, *ctx)
+        return v if new is None else new
     return v
 
 
@@ -244,7 +257,8 @@ def redact_payload(
     if isinstance(payload, list):
         for i, item in enumerate(payload):
             if isinstance(item, str) and _deep:
-                payload[i] = redact_text(item, *_ctx) or item
+                new = redact_text(item, *_ctx)
+                payload[i] = item if new is None else new
             else:
                 redact_payload(item, fields, _ctx, deep_fields=deep_fields, name_fields=name_fields, _deep=_deep)
         return payload

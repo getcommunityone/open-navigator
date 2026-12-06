@@ -39,6 +39,7 @@ from pydantic import BaseModel
 
 from api import topic_readings as readings
 from api.routes.search_postgres import STATE_NAME_TO_CODE, get_db_pool
+from api.student_events import not_student_event
 from api.topic_readings import TopicSide
 
 router = APIRouter(prefix="/api/topics", tags=["topics"])
@@ -539,6 +540,7 @@ _ACTIONS_SQL = """
       AND l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')
       AND NOT coalesce(l.excluded_no_item, false)
       AND ($2::text IS NULL OR l.state_code = $2::text)
+      AND """ + not_student_event("k") + """
     ORDER BY l.meeting_date DESC NULLS LAST, l.video_id
 """
 
