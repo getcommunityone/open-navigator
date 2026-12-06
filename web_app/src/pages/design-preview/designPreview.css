@@ -303,3 +303,6 @@
   .c1 .c1-px-detail .c1-caption[aria-hidden='true'] { flex-direction: column; gap: 4px !important; }
 }
 @media (min-width: 1001px) { .c1 .c1-px-detail { position: sticky; top: 16px; } }
+
+.c1 .c1-px-num { display: inline-block; min-width: 1.8em; color: var(--c1-muted); font-variant-numeric: tabular-nums; font-weight: 400; }
+.c1 .c1-pills ul { flex-wrap: wrap !important; overflow: visible !important; -webkit-mask-image: none !important; mask-image: none !important; padding-right: 2px !important; }

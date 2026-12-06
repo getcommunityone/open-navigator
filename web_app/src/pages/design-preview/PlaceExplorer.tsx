@@ -100,11 +100,11 @@ function Sparkline({ points, parent, label, parentName, fmt }: { points: [string
       <text x={14} y={Math.max(12, y(points[0]![1]) - 8)} fontSize={11} fontWeight={600} fill="var(--c1-ink)">{fmt(points[0]![1])}</text>
       <text x={286} y={Math.max(12, y(points[points.length - 1]![1]) - 8)} fontSize={11} fontWeight={600} fill="var(--c1-ink)" textAnchor="end">{fmt(points[points.length - 1]![1])}</text>
     </svg>
-    <p className="c1-caption" style={{ margin: '2px 0 0', display: 'flex', gap: 14, flexWrap: 'wrap' }} aria-hidden="true">
+    {(gapPath || (parent.length > 1 && parentName)) && <p className="c1-caption" style={{ margin: '2px 0 0', display: 'flex', gap: 14, flexWrap: 'wrap' }} aria-hidden="true">
       <span><span style={{ display: 'inline-block', width: 16, height: 3, background: 'var(--c1-primary)', verticalAlign: 'middle', marginRight: 6 }} />This place</span>
-      {gapPath && <span>Dotted: survey gap</span>}
+      {gapPath && <span><span style={{ display: 'inline-block', width: 16, borderTop: '2px dotted var(--c1-primary)', verticalAlign: 'middle', marginRight: 6 }} />Survey gap</span>}
       {parent.length > 1 && parentName && <span><span style={{ display: 'inline-block', width: 16, borderTop: '2px dashed var(--c1-hairline-strong)', verticalAlign: 'middle', marginRight: 6 }} />{parentName}</span>}
-    </p>
+    </p>}
     </div>
   )
 }
@@ -326,10 +326,11 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       </div>
 
       <nav className="c1-px-crumbs" aria-label="Drill-down level">
-        {crumb('United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
+        {/* On a phone, four crumbs don't fit: the country step drops once a town is chosen ("National" is in the scope bar). */}
+        {!(phone && placeRow) && crumb('United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
         {fips && (
           <>
-            <ChevronRight size={14} aria-hidden="true" />
+            {!(phone && placeRow) && <ChevronRight size={14} aria-hidden="true" />}
             {crumb(scope.stateLabel ?? '', level !== 'state' || scope.city ? () => setParam({ county: null, city: null }) : undefined)}
           </>
         )}
@@ -539,11 +540,13 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
               <p className="c1-caption">No {levelWord} values for this measure and year.</p>
             ) : (
               <ol>
-                {shown.map((a) => (
+                {shown.map((a, i) => (
                   <li key={a.id}>
                     <button type="button" onClick={() => pick(a)} aria-current={a.id === countyGeoid || a.id === cityGeoid || a.id === scope.state ? 'true' : undefined}>
                       <span className="c1-px-bar" style={{ width: `${scale.max ? Math.max(4, ((a.value ?? 0) / scale.max) * 100) : 0}%` }} aria-hidden="true" />
-                      <span className="c1-px-name">{a.name}</span>
+                      <span className="c1-px-name">
+                        <span className="c1-px-num">{i + 1}.</span> {a.name}
+                      </span>
                       <span className="c1-px-val">{fmtC(a.value)}</span>
                     </button>
                   </li>

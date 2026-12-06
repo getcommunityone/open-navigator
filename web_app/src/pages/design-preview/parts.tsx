@@ -190,7 +190,7 @@ export function ScopeSummary({ scope, stories }: { scope: PreviewScope; stories:
       <Info size={15} aria-hidden="true" />
       {wide === stories.length
         ? `${scope.city} has few records on these topics yet, so these counts cover all of ${scope.stateLabel}.`
-        : `${scope.city} has few records on some topics yet, so ${wide} of ${stories.length} counts cover all of ${scope.stateLabel}. Each card says which.`}
+        : `${scope.city} has few records on some topics yet, so some counts cover all of ${scope.stateLabel}. Each card says which.`}
     </p>
   )
 }

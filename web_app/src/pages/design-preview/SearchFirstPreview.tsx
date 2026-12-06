@@ -127,7 +127,7 @@ export default function SearchFirstPreview() {
               </Link>
             </section>
 
-            <section className="c1-panel" aria-labelledby="a-act" style={{ order: upcoming.sample ? -1 : 0 }}>
+            <section className="c1-panel" aria-labelledby="a-act">
               <h2 id="a-act" className="c1-h3">
                 Take part
               </h2>
@@ -191,6 +191,6 @@ const CSS = `
 .c1-a .c1-a-act a { display: grid; gap: 2px; padding: 12px 0; min-height: 44px; text-decoration: none; color: var(--c1-ink); }
 .c1-a .c1-a-act a:hover strong { text-decoration: underline; }
 .c1-a .c1-a-act span { font-size: 14px; color: var(--c1-muted); }
-@media (max-width: 1080px) { .c1-a .c1-answer:nth-child(n+3) { display: none; } .c1-a .c1-a-more { display: inline-flex; } .c1-a section[aria-labelledby='a-act'] { display: none; } .c1-a .c1-answer.is-compact .c1-answer-media { display: none; } .c1-a .c1-answer.is-compact { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-body { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-side { position: static; } }
+@media (max-width: 1080px) { .c1-a .c1-answer:nth-child(n+3) { display: none; } .c1-a .c1-a-more { display: inline-flex; } .c1-a .c1-answer.is-compact .c1-answer-media { display: none; } .c1-a .c1-answer.is-compact { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-body { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-side { position: static; } }
 @media (max-width: 760px) { .c1-a .c1-answer.is-compact .c1-answer-media, .c1-a .c1-answer.is-compact figure, .c1-a .c1-answer.is-compact .c1-btn-quiet { display: none; } .c1-a .c1-answer.is-compact { padding: 18px 0; }  .c1-a .c1-answer.is-compact h3 { font-size: 20px !important; } .c1-a .c1-answer { grid-template-columns: minmax(0, 1fr); gap: 14px; } .c1-a .c1-answer-media { order: -1; } .c1-a .c1-a-hero-inner { padding-top: 44px; } }
 `

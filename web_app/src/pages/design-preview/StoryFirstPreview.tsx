@@ -74,7 +74,7 @@ export default function StoryFirstPreview() {
                 </div>
                 <h2 id="c-lead" className="c1-c-lead-title">
                   <Link to={lead.href} style={{ textDecoration: 'none' }}>
-                    {scope.city ? `Near ${scope.city}: data centers are on the agenda across ${scope.stateLabel}.` : scope.stateLabel ? `Data centers are on the agenda across ${scope.stateLabel}.` : 'Data centers are on local agendas across the country.'}
+                    {scope.stateLabel ? `Data centers are on the agenda across ${scope.stateLabel}.` : 'Data centers are on local agendas across the country.'}
                   </Link>
                 </h2>
                 <p style={{ margin: 0, fontSize: 17, lineHeight: 1.5, color: "var(--c1-body)" }}>
@@ -113,6 +113,30 @@ export default function StoryFirstPreview() {
           </Link>
         </section>
 
+        <section className="c1-wrap c1-section" aria-labelledby="c-near">
+          <div className="c1-section-head">
+            <div>
+              <p className="c1-kicker">Coming up</p>
+              <h2 id="c-near" className="c1-h2">
+                Upcoming meetings {scope.where}
+              </h2>
+              <p className="c1-small" style={{ margin: '4px 0 0' }}>
+                Topics: data centers and license plate cameras. Each meeting links to its official agenda.
+              </p>
+            </div>
+            <Link to={`/search${scope.query({ type: 'meetings' })}`} className="c1-btn c1-btn-secondary c1-btn-sm">
+              All upcoming meetings <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="c1-panel c1-c-meetings">
+            <MeetingList
+              meetings={upcoming.meetings}
+              loading={upcoming.loading}
+              widened={upcoming.widened}
+              empty={`No upcoming meetings on these topics ${scope.where} yet.`}
+            />
+          </div>
+        </section>
         <section className="c1-c-band" aria-labelledby="c-numbers">
           <div className="c1-wrap">
             <div className="c1-section-head">
@@ -130,31 +154,6 @@ export default function StoryFirstPreview() {
           </div>
         </section>
 
-        <section className="c1-wrap c1-section" aria-labelledby="c-near">
-          <div className="c1-section-head">
-            <div>
-              <p className="c1-kicker">Coming up</p>
-              <h2 id="c-near" className="c1-h2">
-                Upcoming meetings<span className="c1-c-sep"> · </span>
-                <span className="c1-c-place">{scope.label}</span>
-              </h2>
-              <p className="c1-small" style={{ margin: '4px 0 0' }}>
-                Topics: data centers and license plate cameras. Each meeting links to its official agenda.
-              </p>
-            </div>
-            <Link to={`/search${scope.query({ type: 'meetings' })}`} className="c1-btn c1-btn-secondary c1-btn-sm">
-              All meetings {scope.where} <ArrowRight size={14} aria-hidden="true" />
-            </Link>
-          </div>
-          <div className="c1-panel c1-c-meetings">
-            <MeetingList
-              meetings={upcoming.meetings}
-              loading={upcoming.loading}
-              widened={upcoming.widened}
-              empty={`No upcoming meetings on these topics ${scope.where} yet.`}
-            />
-          </div>
-        </section>
       </main>
       <PreviewFooter asOf={upcoming.asOf} />
     </div>
@@ -180,7 +179,7 @@ const CSS = `
 .c1-c .c1-card .c1-cite-meta { flex-basis: 100%; }
 .c1-c .c1-c-lead-grid { align-items: stretch; }
 .c1-c .c1-c-lead-media { display: flex; }
-.c1-c .c1-c-lead-media .c1-card-media { aspect-ratio: auto; min-height: 320px; width: 100%; height: 100%; }
+.c1-c .c1-c-lead-media .c1-card-media { aspect-ratio: auto; min-height: 320px; max-height: 440px; width: 100%; height: 100%; }
 .c1-c .c1-c-lead-media .c1-card-media { border-radius: var(--c1-r-lg); aspect-ratio: 16 / 10; }
 .c1-c .c1-c-lead-media .c1-card-media .c1-media-icon svg { width: 96px; height: 96px; }
 .c1-c .c1-c-lead-text { display: flex; flex-direction: column; gap: 16px; }
@@ -189,14 +188,12 @@ const CSS = `
 .c1-c .c1-c-meetings .c1-meetings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
 .c1-c .c1-c-meetings .c1-meeting:first-child { padding-top: 14px; }
 @media (max-width: 760px) { .c1-c .c1-c-meetings .c1-meetings { grid-template-columns: minmax(0, 1fr); } }
-@media (max-width: 1000px) { .c1-c .c1-c-masthead-inner, .c1-c .c1-c-lead-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } .c1-c .c1-c-three { gap: 16px; } .c1-c .c1-c-three .c1-card-media { display: none; } }
+@media (max-width: 1000px) { .c1-c .c1-c-masthead-inner, .c1-c .c1-c-lead-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } .c1-c .c1-c-three { gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); } .c1-c .c1-c-three > :last-child:nth-child(odd) { grid-column: 1 / -1; } .c1-c .c1-c-three .c1-card-media { display: none; } .c1-c .c1-c-lead-media .c1-card-media { min-height: 0; aspect-ratio: 21 / 9; height: auto; } }
 @media (max-width: 640px) {
   .c1-c .c1-c-three { grid-template-columns: minmax(0, 1fr); }
-  .c1-c .c1-c-sep { display: none; }
   .c1-c .c1-c-three > :nth-child(n+3) { display: none; }
   .c1-c .c1-c-more { display: inline-flex; }
   .c1-c .c1-c-lead-media .c1-card-media { min-height: 0; aspect-ratio: 16 / 9; height: auto; }
-  .c1-c .c1-c-place { display: block; font-size: .8em; color: var(--c1-body); }
   .c1-c .c1-c-meetings .c1-meeting:nth-child(n+4) { display: none; }
   .c1-c .c1-c-masthead-inner { text-align: left; align-items: stretch; }
   .c1-c .c1-c-masthead .c1-scope, .c1-c .c1-c-masthead .c1-pills, .c1-c .c1-c-masthead .c1-pills ul { justify-content: flex-start; }
