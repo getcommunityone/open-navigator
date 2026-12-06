@@ -47,7 +47,8 @@ export const placeReading = (p: PlaceReadingFields): AreaReading => ({
 })
 
 export const areaReading = (a: TopicAreaReading): AreaReading => ({
-  read: Math.max(0, a.meetings_read),
+  // meetings with a usable reading (enough evidence), the same count the caption and /positions use (#2016)
+  read: Math.max(0, a.meetings_enough_evidence),
   for: Math.max(0, a.for_meetings),
   against: Math.max(0, a.against_meetings),
   split: Math.max(0, a.split_meetings),
