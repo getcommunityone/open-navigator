@@ -39,6 +39,8 @@ interface Props {
   error?: boolean
   /** Try again; by default every query on the page that is showing refetches. */
   onRetry?: () => void
+  /** A state's map (#2125): the box takes the size the finished map takes, `.stance-map-fit` (height capped by the screen, width from the shape). */
+  fit?: boolean
 }
 
 /**
@@ -46,7 +48,7 @@ interface Props {
  * else: no numbers, caption, legend or card until the data they describe has arrived. A slow (8 s) or failed load says so
  * calmly with Try again, never a broken map.
  */
-export default function MapSkeleton({ aspect, label = 'Loading the map', slowAfterMs = 8000, error = false, onRetry }: Props) {
+export default function MapSkeleton({ aspect, label = 'Loading the map', slowAfterMs = 8000, error = false, onRetry, fit = false }: Props) {
   const qc = useQueryClient()
   const [slow, setSlow] = useState(false)
   useEffect(() => {
@@ -60,7 +62,7 @@ export default function MapSkeleton({ aspect, label = 'Loading the map', slowAft
     else void qc.refetchQueries({ type: 'active' })
   }
   const stuck = error || slow
-  return (
+  const box = (
     <div className={`map-skeleton${stuck ? ' is-stuck' : ''}`} style={{ aspectRatio: String(aspect) }} role="status" aria-live="polite">
       {stuck ? (
         <div className="map-skeleton-msg">
@@ -73,5 +75,12 @@ export default function MapSkeleton({ aspect, label = 'Loading the map', slowAft
         <span className="sr-only">{label}…</span>
       )}
     </div>
+  )
+  return fit ? (
+    <div className="stance-map-fit stance-map-fit--skeleton" style={{ ['--map-ar' as string]: aspect.toFixed(4) }}>
+      {box}
+    </div>
+  ) : (
+    box
   )
 }

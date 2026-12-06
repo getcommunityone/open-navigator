@@ -393,7 +393,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   })
 
   // Loading (#1328): the map's box and a quiet shimmer; a failure says so with Try again.
-  if (isError) return <MapSkeleton aspect={aspect} error onRetry={() => void refetch()} />
+  if (isError) return <MapSkeleton fit aspect={aspect} error onRetry={() => void refetch()} />
   if (topo && !grid) {
     return (
       <p className="stance-note" role="status">
@@ -401,7 +401,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </p>
     )
   }
-  if (!grid || !placed || !sides) return <MapSkeleton aspect={aspect} />
+  if (!grid || !placed || !sides) return <MapSkeleton fit aspect={aspect} />
 
   const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
   const max = Math.max(0, ...counts.values())
