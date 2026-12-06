@@ -16,6 +16,7 @@ import {
   readingColor,
   NOT_CHECKED,
   shownFill,
+  readingThin,
   readingLine,
   compareReading,
   divergenceNote,
@@ -409,6 +410,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
     // of the side they show; a county where only officials' position is known is grey (the table gives it).
     if (side && positionReading && readings.get(id)?.publishReason === 'not_validated') return NOT_CHECKED.fill
+    // #2070: a county's side from 2-4 meetings with a position is drawn light.
+    if (side && positionReading && (side === 'for' || side === 'against') && readingThin(readings.get(id))) return readingColor(side, true)
     if (side) return BOX_COLORS[side]
     if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
@@ -762,7 +765,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
-              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!)) : 'transparent') : 'transparent',
+              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)))) : 'transparent') : 'transparent',
               stroke,
               strokeWidth: grid.step * (mine ? 0.34 : 0.18),
               'data-scope-city': mine ? '' : undefined,
@@ -987,7 +990,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         <>
           <p className="stance-note">
             {positionReading
-              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; ${positionReading.neutral === 'include' ? 'plum means it came up but no clear public position is known; grey means the meetings have not been read yet.' : 'grey means it came up but no clear side is shown (not read yet, or no clear public position); untick “Exclude neutral” to color the no-side areas plum.'}`
+              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; a light shade means only 2–4 meetings took a side, all the same way; ${positionReading.neutral === 'include' ? 'plum means it came up but no clear public position is known; grey means the meetings have not been read yet.' : 'grey means it came up but no clear side is shown (not read yet, or no clear public position); untick “Exclude neutral” to color the no-side areas plum.'}`
               : positions
               ? stances.size > 0
                 ? `The colors come from software reading the transcripts of ${plural(speakersTotal)} where the public spoke, in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were. They are not a count of speakers.${positions.forMeans ? ` ${positions.forMeans}.` : ''}`

@@ -51,7 +51,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
-import { DIVERGENCE_COLORS, NOT_CHECKED, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 
 export interface StateMarker {
@@ -74,6 +74,8 @@ export interface StateStance extends StanceCounts, LeanCounts {
   /** v4 readings (#2016): the state's whole fill (teal or red only where publishable, else plum), its hover sentence, and
    *  whether its side is "not checked yet". Absent on a v1 topic and on speaker maps. */
   readingFill?: Stance | null
+  /** #2070: the side rests on 2–4 meetings with a position, so it is drawn light. */
+  readingThin?: boolean
   readingNote?: string | null
   readingNotChecked?: boolean
   /** Divergence (#2038): the state's public and voting officials took opposite sides (its note is in `readingNote`). */
@@ -315,6 +317,8 @@ interface Box {
   official: OfficialSide | null
   /** #2038: the state's reading is "not checked yet": drawn hatched, never plum. */
   notChecked?: boolean
+  /** #2070: a v4 side from few meetings, drawn light. */
+  thin?: boolean
 }
 
 /**
@@ -484,7 +488,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
         const side = sides[rank] ?? null
         const bandRank = side ? (seen[side] = (seen[side] ?? -1) + 1) : rank
         const bandCount = side ? (bandTotals[side] ?? sorted.length) : sorted.length
-        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null, notChecked: st?.readingNotChecked === true })
+        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null, notChecked: st?.readingNotChecked === true, thin: st?.readingThin === true })
       })
     }
     return out
@@ -558,10 +562,15 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const speakersTotal = split.reduce((n, s) => n + speakersOf(s), 0)
   const silentTotal = (stance ?? []).reduce((n, s) => n + Math.max(0, s.silent_meetings ?? 0), 0)
   const stateName = (code: string) => byState.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
+  /** The zoomed state's whole fill: its v4 side, light where it rests on few meetings (#2070). */
+  const zoomFill = (st: StateStance): string => {
+    const f = st.readingFill!
+    return st.readingThin && (f === 'for' || f === 'against') ? readingColor(f, true) : BOX_COLORS[f]
+  }
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (b.notChecked) return NOT_CHECKED.fill
-    if (b.side) return BOX_COLORS[b.side]
+    if (b.side) return b.thin && (b.side === 'for' || b.side === 'against') ? readingColor(b.side, true) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
     if (n > 0) return hasStance ? leanFill(stanceBy.get(b.code), meetingColor(n, maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)) : noSidesFill(n, maxMeetings)
@@ -785,7 +794,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
             d={featPath(grid.feats[0])}
             data-state={zoom.stateCode}
             data-active={shownCode ? '' : undefined}
-            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? BOX_COLORS[stanceBy.get(zoom.stateCode)!.readingFill!] : shownCode ? '#e7e5e4' : '#f5f5f4'}
+            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? zoomFill(stanceBy.get(zoom.stateCode)!) : shownCode ? '#e7e5e4' : '#f5f5f4'}
             stroke="#57534e"
             strokeWidth={grid.step * 0.12}
             strokeLinejoin="round"
