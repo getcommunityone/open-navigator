@@ -2,7 +2,7 @@
 name = "communityone-datamodels"
 version = "0.1.0"
 description = "Shared data models for CommunityOne."
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     # models.proximity_alert (#205): Pydantic request/response schemas.
     "pydantic>=2.0",

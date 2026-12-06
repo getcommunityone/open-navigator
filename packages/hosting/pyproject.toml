@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "communityone-hosting"
 version = "0.1.0"
 description = "Hosting/publishing tooling for Open Navigator — publish gold datasets to HuggingFace Datasets and deploy the app to HuggingFace Spaces (hosting.huggingface), and migrate/sync the deployed warehouse into Neon cloud Postgres (hosting.neon). Ported from scripts/huggingface/ and scripts/deployment/neon/ as a proper library."
-requires-python = ">=3.11"
+requires-python = ">=3.11.5"
 dependencies = [
     "huggingface-hub>=0.23",
     "datasets>=2.18",
