@@ -12,7 +12,7 @@ import { groupMetricsForBrowser } from '../../utils/censusMetricGroups'
 import { CENSUS_EXPLORER_HIDDEN_METRIC_SLUGS } from '../../utils/censusDataDictionary'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { isDollarMetric } from '../../utils/inflation'
-import { TILE_GRID } from './previewUtils'
+import UsStateMap from './UsStateMap'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
 import type { PreviewScope } from './previewData'
 import {
@@ -375,54 +375,46 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
             · {levelYear}
             <span className="c1-px-hint">
               {level === 'nation'
-                ? phone
-                  ? 'Choose a state below to see its counties.'
-                  : 'Choose a state to see its counties.'
+                ? 'Choose a state to see its counties.'
                 : level === 'state'
                   ? 'Choose a county to see its cities and towns.'
                   : 'Choose a town for its details.'}
             </span>
           </figcaption>
-          {level === 'nation' && phone ? (
-            <label className="c1-px-field c1-px-statepick">
-              <span>State</span>
-              <select
-                value=""
-                onChange={(e) => {
-                  const a = byId.get(e.target.value)
+          {level === 'nation' ? (
+            <>
+              <UsStateMap
+                title={`${label} by state, ${year}. Choose a state to see its counties.`}
+                fillOf={(code) => scale.fill(byId.get(code)?.value ?? null)}
+                labelOf={(code, name) => `${name}, ${fmt(byId.get(code)?.value ?? null)}`}
+                selected={scope.state}
+                onSelect={(code) => {
+                  const a = byId.get(code)
                   if (a) pick(a)
                 }}
-              >
-                <option value="">Choose a state…</option>
-                {[...stateAreas]
-                  .sort((a, b) => a.name.localeCompare(b.name))
-                  .map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name} ({fmtC(a.value)})
-                    </option>
-                  ))}
-              </select>
-            </label>
-          ) : level === 'nation' ? (
-            <div className="c1-tilemap" role="group" aria-label={`${label} by state, ${year}. Choose a state to see its counties.`}>
-              {TILE_GRID.map(([code, r, c]) => {
-                const a = byId.get(code)
-                const s = scale.step(a?.value ?? null)
-                return (
-                  <button
-                    key={code}
-                    type="button"
-                    className={`c1-tile${s >= 3 ? ' is-dark' : ''}`}
-                    style={{ gridRow: r + 1, gridColumn: c + 1, background: scale.fill(a?.value ?? null) }}
-                    onClick={() => a && pick(a)}
+              />
+              {phone && (
+                <label className="c1-px-field c1-px-statepick">
+                  <span>Or pick a state</span>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const a = byId.get(e.target.value)
+                      if (a) pick(a)
+                    }}
                   >
-                    {code}
-                    <small>{fmtC(a?.value ?? null)}</small>
-                    <span className="c1-sr">{`, ${a?.name ?? code}, ${fmt(a?.value ?? null)}`}</span>
-                  </button>
-                )
-              })}
-            </div>
+                    <option value="">Choose a state…</option>
+                    {[...stateAreas]
+                      .sort((x, y) => x.name.localeCompare(y.name))
+                      .map((x) => (
+                        <option key={x.id} value={x.id}>
+                          {x.name} ({fmtC(x.value)})
+                        </option>
+                      ))}
+                  </select>
+                </label>
+              )}
+            </>
           ) : loadingMap ? (
             <div className="c1-skel" style={{ aspectRatio: `${W} / ${H}` }} />
           ) : geo ? (
@@ -452,7 +444,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
           ) : (
             <p className="c1-empty">The map for this level couldn't load. The ranked list beside it has the same numbers.</p>
           )}
-          <div className="c1-legend" aria-hidden="true" hidden={level === 'nation' && phone}>
+          <div className="c1-legend" aria-hidden="true">
             <span>{label}</span>
             <span className="c1-legend-swatches">
               <span style={{ background: 'var(--c1-map-0)' }} />
@@ -536,7 +528,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                 label={`${label} for ${focus.name}, ${series[0]?.[0] ?? ''} to ${series[series.length - 1]?.[0] ?? ''}${parentSeries.length ? `, dashed line ${focus.parentName}` : ''}`}
               />
             )}
-            {!focus && <p className="c1-caption" style={{ margin: 0 }}>{phone ? 'Choose a state above' : 'Choose a state on the map'}, or enter your address, to drill down.</p>}
+            {!focus && <p className="c1-caption" style={{ margin: 0 }}>Choose a state on the map, or enter your address, to drill down.</p>}
             <div className="c1-px-links">
               {focus && scope.state && (
                 <Link className="c1-btn c1-btn-primary c1-btn-sm" to={`/search${scope.query({ type: 'meetings' })}`}>

@@ -73,7 +73,7 @@ Rules:
 
 - **One brand hue.** Teal is the only brand color. Amber (`--c1-civic`) marks money and dates. It is never a second
   brand color, and never a background behind long text.
-- **Color never carries meaning alone.** Map tiles print their count, and badges print their word.
+- **Color never carries meaning alone.** Every map state names its value, a ranked list or picker repeats the numbers, and badges print their word.
 - Topic tints on card image wells (teal, slate, amber, rose) are decoration. Their text and icon still pass 3:1.
 
 ## Typography
@@ -178,16 +178,19 @@ the date block already shows. The heading reads "Upcoming meetings · {scope}" a
 filtered to. When the city has none it widens to the state and prints "Nothing scheduled in Tuscaloosa on these topics
 yet, so this shows Alabama." Two columns at desktop width in concept C, one elsewhere.
 
-### Data visualization: state tile map
+### Data visualization: state map
 
-- A 12×8 tile cartogram, one square per state plus DC. It needs no map tiles or CDN, has no tiny states, and every tile
-  is a real button.
-- Six-step sequential teal scale with equal-count bins over states with meetings. Zero gets its own grey.
-- Each tile prints its state code and count. **Below 640px the tiles are replaced** by a full-width state `<select>`
-  (44px) and a list of the states with the most meetings, because tiles are too small to tap. Its accessible
-  name starts with the visible text and then spells it out ("AL 93, Alabama, 93 meetings").
-- Choosing a tile sets `?state=`, which re-scopes the whole page. The chosen tile gets a 3px amber outline. Choosing it
-  again goes back to National.
+- A geographic choropleth of the states: real outlines from us-atlas (`states-10m.json`, the same file the data
+  explorer uses), drawn with the Albers USA projection so Alaska and Hawaii sit as insets. Component:
+  `design-preview/UsStateMap.tsx`. The owner chose it over the earlier one-square-per-state tile grid because shape and
+  shading together read with more nuance.
+- Six-step sequential teal scale with equal-count bins. Zero or missing gets its own grey.
+- Every state is a focusable button (`role="button"`, Enter or Space), with a name that spells out the value
+  ("Alabama, 93 meetings") and a hover title. The chosen state gets a 2.4px amber outline; hover and focus draw an ink
+  outline on top.
+- Choosing a state sets `?state=`, which re-scopes the page. Choosing it again goes back to National.
+- On phones the map stays (it is the overview), and a full-width "Or pick a state" `<select>` (44px) sits under it,
+  because small states are hard to tap.
 - A legend under the map gives the scale and the range (`none · 1 → 152`).
 - The full redesign should follow the existing dataviz rules: `chart-title-and-legend-rule.md` and the dataviz skill.
 
@@ -198,11 +201,11 @@ static files (`/data/census-map/*`). Code: `web_app/src/pages/design-preview/Pla
 
 - **One control per job.** A measure `<select>` grouped by theme (`groupMetricsForBrowser`) and a year `<select>`. No
   duplicate quick-pick pills.
-- **Three levels:** United States (tile map) → state (county choropleth) → county (its cities and towns, found by shape
+- **Three levels:** United States (state map) → state (county choropleth) → county (its cities and towns, found by shape
   centroid). Breadcrumbs step back up. The URL carries everything: `?state=&city=&county=&metric=&year=`.
 - **Instruction in the map header:** "Choose a state to see its counties", then counties, then towns. At county level
   the map zooms to the towns' bounds, not the county outline, so small places stay tappable.
-- **Phones:** at the national level a state `<select>` replaces the tiles; at town level the map card is hidden and the
+- **Phones:** at the national level the state map stays, with a state `<select>` under it; at town level the map card is hidden and the
   ranked list leads. Breadcrumbs shorten (`US › AL › Tuscaloosa Co. › Tuscaloosa`), each chevron stays with its crumb,
   and crumbs are 44px targets.
 - **County map:** framed on the towns with a margin of county around them; the chosen town gets a 1.8px amber outline.
@@ -227,7 +230,7 @@ static files (`/data/census-map/*`). Code: `web_app/src/pages/design-preview/Pla
 
 ### Geographic drill-down
 
-National → state (tile map, scope chip) → city (address search). Each level keeps the URL as the source of truth
+National → state (state map, scope chip) → city (address search). Each level keeps the URL as the source of truth
 (`?state=AL&city=Tuscaloosa`), so back, refresh and share all work. Counts that exist only at state grain say so
 ("meetings in Alabama") even when a city is chosen, rather than implying city-level data.
 

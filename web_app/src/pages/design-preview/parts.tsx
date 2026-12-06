@@ -2,6 +2,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { TILE_GRID, TOPIC_ICON } from './previewUtils'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
+import UsStateMap from './UsStateMap'
 import { Link, useLocation } from 'react-router-dom'
 import { CalendarDays, FileText, Info, MapPin, Menu, Search, ShieldCheck, Video } from 'lucide-react'
 import { highlightSnippet } from '../../lib/highlight'
@@ -487,15 +488,14 @@ function binsFor(rows: StateCount[]): number[] {
   return [0.2, 0.4, 0.6, 0.8].map((q) => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))]!)
 }
 
-export function StateTileMap({
+/** Meetings per state as a geographic choropleth; a phone also gets a state picker under the map. */
+export function StateMap({
   rows,
   selected,
   onSelect,
   title,
   sample,
-  compact = false,
 }: {
-  compact?: boolean
   rows: StateCount[]
   selected: string | null
   onSelect: (st: string) => void
@@ -508,71 +508,20 @@ export function StateTileMap({
   const min = bins.length ? Math.min(...rows.filter((r) => r.meetings > 0).map((r) => r.meetings)) : 0
   const max = rows.reduce((m, r) => Math.max(m, r.meetings), 0)
   const phone = useMediaQuery('(max-width: 639px)')
-  if (phone) {
-    // Tiles are too small to tap on a phone: a state picker plus the states with the most meetings.
-    const top = [...rows].filter((r) => r.meetings > 0).sort((a, b) => b.meetings - a.meetings).slice(0, 6)
-    return (
-      <div className="c1-statepick">
-        <label className="c1-px-field" style={{ width: '100%' }}>
-          <span>State</span>
-          <select value={selected ?? ''} onChange={(e) => e.target.value && onSelect(e.target.value)}>
-            <option value="">All states</option>
-            {TILE_GRID.map(([code]) => code)
-              .sort((a, b) => (stateName(a) ?? a).localeCompare(stateName(b) ?? b))
-              .map((code) => (
-                <option key={code} value={code}>
-                  {stateName(code) ?? code} ({(byCode.get(code)?.meetings ?? 0).toLocaleString('en-US')})
-                </option>
-              ))}
-          </select>
-        </label>
-        {top.length > 0 && (
-          <>
-            <p className="c1-pills-label" style={{ margin: '12px 0 4px' }}>States with the most meetings, nationwide</p>
-            <ol className="c1-statepick-list">
-              {top.map((r) => (
-                <li key={r.state_code}>
-                  <button type="button" aria-pressed={selected === r.state_code} onClick={() => onSelect(r.state_code)}>
-                    <span>{r.state ?? stateName(r.state_code) ?? r.state_code}</span>
-                    <span className="c1-caption">{r.meetings.toLocaleString('en-US')} meetings</span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </>
-        )}
-        {sample && <SampleBadge />}
-      </div>
-    )
-  }
+  const count = (code: string) => byCode.get(code)?.meetings ?? 0
   return (
     <figure style={{ margin: 0 }}>
       <figcaption className="c1-sr">{title}. Choose a state to narrow every section on this page to it.</figcaption>
-      <div className={`c1-tilemap${compact ? ' is-compact' : ''}`} role="group" aria-label={title}>
-        {TILE_GRID.map(([code, r, c]) => {
-          const row = byCode.get(code)
-          const v = row?.meetings ?? 0
-          const s = step(v)
-          const bg = s < 0 ? 'var(--c1-map-0)' : `var(${MAP_STEPS[s]})`
-          return (
-            <button
-              key={code}
-              type="button"
-              className={`c1-tile${s >= 3 ? ' is-dark' : ''}`}
-              style={{ gridRow: r + 1, gridColumn: c + 1, background: bg }}
-              aria-pressed={selected === code}
-              onClick={() => onSelect(code)}
-            >
-              {/* The accessible name starts with the visible text (WCAG 2.5.3), then spells it out. */}
-              {code}
-              <small>{v.toLocaleString('en-US')}</small>
-              <span className="c1-sr">
-                {`, ${row?.state ?? stateName(code) ?? code}, ${v.toLocaleString('en-US')} meeting${v === 1 ? '' : 's'}${sample ? ', sample' : ''}`}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+      <UsStateMap
+        title={title}
+        selected={selected}
+        onSelect={onSelect}
+        fillOf={(code) => {
+          const s = step(count(code))
+          return s < 0 ? 'var(--c1-map-0)' : `var(${MAP_STEPS[s]})`
+        }}
+        labelOf={(code, name) => `${name}, ${count(code).toLocaleString('en-US')} meeting${count(code) === 1 ? '' : 's'}${sample ? ', sample' : ''}`}
+      />
       <div className="c1-legend" aria-hidden="true">
         <span>Meetings</span>
         <span className="c1-legend-swatches">
@@ -586,6 +535,21 @@ export function StateTileMap({
         </span>
         {sample && <SampleBadge />}
       </div>
+      {phone && (
+        <label className="c1-px-field c1-statepick" style={{ width: '100%', marginTop: 12 }}>
+          <span>Or pick a state</span>
+          <select value={selected ?? ''} onChange={(e) => onSelect(e.target.value)}>
+            <option value="">All states</option>
+            {TILE_GRID.map(([code]) => code)
+              .sort((x, y) => (stateName(x) ?? x).localeCompare(stateName(y) ?? y))
+              .map((code) => (
+                <option key={code} value={code}>
+                  {stateName(code) ?? code} ({count(code).toLocaleString('en-US')})
+                </option>
+              ))}
+          </select>
+        </label>
+      )}
     </figure>
   )
 }

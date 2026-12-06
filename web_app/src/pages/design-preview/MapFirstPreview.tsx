@@ -12,7 +12,7 @@ import {
   PreviewFooter,
   PreviewStrip,
   ScopeBar,
-  StateTileMap,
+  StateMap,
   StoryCard,
   StoryCardSkeleton,
   TopicPills,
@@ -107,7 +107,7 @@ export default function MapFirstPreview() {
             ) : map.loading ? (
               <div className="c1-skel" style={{ aspectRatio: '12 / 8' }} />
             ) : (
-              <StateTileMap
+              <StateMap
                 rows={map.rows}
                 selected={scope.state}
                 onSelect={(st) => scope.setPlace(st === scope.state ? null : st)}
