@@ -1,5 +1,4 @@
-// @ts-nocheck — Census utility functions and react-router types are loose; this file
-// follows the same convention as CensusMapPage.tsx.
+// @ts-nocheck — Census utility functions and react-router types are loose.
 import ChartFrame, { type LegendItem } from '../components/chart/ChartFrame'
 import { colorFromT } from '../utils/censusMapTransforms'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
