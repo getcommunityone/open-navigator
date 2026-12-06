@@ -1,7 +1,8 @@
 """#1592: the jurisdictions behind the Discover failed badge.
 
-Pure checks always run. The warehouse checks run only when TEST_PG_DSN points at a database that has the
-scraped-jurisdiction tables; they are read-only.
+Pure checks always run. The optional warehouse checks run only when TEST_PG_DSN names a disposable
+database ending in ``test`` (``is_disposable_dsn``) that has the scraped-jurisdiction tables; CI runs
+the equivalent fixture checks in ``tests/db/test_discover_misses_db_1659.py``.
 """
 
 from __future__ import annotations
@@ -11,6 +12,7 @@ import os
 import pytest
 
 from api.batch_jobs import discover_misses as dm
+from tests.test_failure_grid_800 import is_disposable_dsn
 
 
 class _NoDb:
@@ -67,8 +69,8 @@ DSN = os.environ.get("TEST_PG_DSN")
 
 @pytest.fixture
 def conn():
-    if not DSN:
-        pytest.skip("TEST_PG_DSN not set")
+    if not is_disposable_dsn(DSN):
+        pytest.skip("needs TEST_PG_DSN naming a disposable database whose name ends in 'test' (#1659)")
     psycopg2 = pytest.importorskip("psycopg2")
     c = psycopg2.connect(DSN)
     with c.cursor() as cur:
