@@ -71,15 +71,39 @@ select set_config('swap_guard.lock_timeout', '', true)
 
 {% macro postgres__rename_relation(from_relation, to_relation) -%}
 {#-
-    dbt's rename, plus swap_guard's timeout (#938): when the current transaction was started by
-    swap_guard() (it recorded swap_guard.lock_timeout), the rename waits at most that long for its
-    lock and otherwise fails, rolling the swap back. In any other transaction the setting is empty
-    and this is exactly dbt's default__rename_relation.
+    dbt's rename, plus two safeguards:
+      1. swap_guard's lock_timeout (#938): when the current transaction was started by
+         swap_guard() (it recorded swap_guard.lock_timeout), the rename (and any view
+         pre-lock) waits at most that long for its lock and otherwise fails, rolling the
+         swap back. Outside a guarded transaction the setting is empty.
+      2. In-transaction dependent-view preservation (#940): on a dbt swap
+         (target -> target__dbt_backup, then target__dbt_tmp -> target), capture direct
+         dependent regular views before Rename #1 and rebind them onto the new relation
+         immediately after Rename #2, before COMMIT. Because CREATE OR REPLACE VIEW
+         updates pg_depend in place without changing the view's OID, neither public
+         serving views nor unselected dbt view models are dropped when dbt later runs
+         DROP ... __dbt_backup CASCADE, and readers never see a "does not exist" window.
 -#}
   {% set target_name = adapter.quote_as_configured(to_relation.identifier, 'identifier') %}
+  {% set is_backup_rename = (
+      from_relation.schema is not none
+      and from_relation.identifier is not none
+      and to_relation.identifier == (from_relation.identifier ~ '__dbt_backup')
+  ) %}
+  {% set is_swap_in_rename = (
+      to_relation.schema is not none
+      and to_relation.identifier is not none
+      and from_relation.identifier == (to_relation.identifier ~ '__dbt_tmp')
+  ) %}
   {% call statement('rename_relation') -%}
     select set_config('lock_timeout', current_setting('swap_guard.lock_timeout', true), true)
     where coalesce(current_setting('swap_guard.lock_timeout', true), '') <> '';
+    {%- if is_backup_rename %}
+    {{ capture_dependent_views_sql(from_relation.schema, from_relation.identifier) }};
+    {%- endif %}
     alter table {{ from_relation.render() }} rename to {{ target_name }}
+    {%- if is_swap_in_rename %};
+    {{ rebind_dependent_views_sql(to_relation.schema, to_relation.identifier) }}
+    {%- endif %}
   {%- endcall %}
 {% endmacro %}
