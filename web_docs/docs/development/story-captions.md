@@ -315,7 +315,7 @@ The owner (26 Nov 2026) wants the conclusion style as the one title: "[Place] ha
 |---|------|-------|-------|--------|
 | a | `sentiment` | "[America] hates [data centers]." | Confident public-against meetings at volume (AI reading), or the counted-speaker gate | `data_center_meeting_lean` / `topic_meeting_lean`; `data_center_meeting_position` |
 | b | `disagreement` | "[America] is divided on [data centers]." | Officials sided against the public at volume (AI reading), or counted speakers split | the lean marts; `data_center_meeting_position` |
-| c | `state_gap` | "[California] took up [short-term rentals] in 570 meetings, more than any other state." | A clear lead; a near tie names both | browse transcript-count marts, `data_center_meeting_mention` |
+| c | `state_gap` | "[America] took up [short-term rentals] in 1,000 meetings. Oregon had the most for its size: 6.7 per 100,000 residents." | A clear lead in meetings per 100,000 residents (Census ACS population, #2094); a near tie names both. States under `STATE_GAP_MIN_MEETINGS` meetings, and states without a population on record, are left out of the ranking (a population is never estimated). The state scope states its rank the same way ("..., 6.7 per 100,000 residents, the most of any state."); the city scope still ranks places by meetings | browse transcript-count marts, `data_center_meeting_mention` |
 | d | `volume` | "[Florida] took up [short-term rentals] in 47 meetings." | Any meetings | same |
 | e | `question` | The topic's question | none | none |
 
@@ -396,7 +396,13 @@ and 585 meetings.", "California took up short-term rentals in 570 meetings, more
 
 **No zero clauses.** No title or basis states a zero ("0 spoke for"): a zero clause is left out (owner rule).
 
-**No per-resident claim.** An earlier draft named the state with the most meetings per resident (guns: South Dakota, 268
+**Superseded by #2094 (owner, 6 Dec 2026): states are ranked per 100,000 residents.** Raw counts made the biggest states
+always lead ("California led with 731"), so the national and state `state_gap` headlines now rank by meetings per 100,000
+residents, using the Census ACS population the caption facts already carry (`CaptionStateCount.population`). The basis line
+names the next state with its rate, says "Rates use Census ACS population.", and keeps the coverage caveat (meetings on
+record vary by state). The paragraph below records the earlier reasoning.
+
+**No per-resident claim (earlier decision, superseded).** An earlier draft named the state with the most meetings per resident (guns: South Dakota, 268
 per million). Meeting coverage varies hugely by state, so a per-resident rate measures our coverage, not the state's
 interest. It was dropped. When the top two states are within `STATE_GAP_MIN_RATIO` of each other, both are named: "California
 and North Carolina took up gun control most: 659 and 585 meetings."
@@ -498,8 +504,8 @@ available — for positions on each of our topics, and state the conclusion summ
 | `DISAGREEMENT_MIN_MEETINGS` | 10 | Ten separate meetings where officials sided against the public. Nationally 23 data-center meetings pass (10 states), but (a) leads there. |
 | `SPLIT_MIN_SPEAKERS_PER_SIDE` | 10 | The same floor as the headline's `minSpeakers`, applied to each side. |
 | `SPLIT_MIN_MINORITY_SHARE` | 0.35 | Below about a third the smaller side is a minority, and the stance is lopsided, not split. |
-| `STATE_GAP_MIN_RATIO` | 1.25 | A state is named alone only when it leads the next by a quarter or more; below that the two are named together, since a lead of a few percent is within coverage noise. "More than twice" is said only at a ratio of 2 or more. |
-| `STATE_GAP_MIN_MEETINGS` | 50 | A lead built on a handful of meetings is noise. Both states of a near tie need it. |
+| `STATE_GAP_MIN_RATIO` | 1.25 | A state is named alone only when its rate per 100,000 residents leads the next state's by a quarter or more; below that the two are named together, since a lead of a few percent is within coverage noise. |
+| `STATE_GAP_MIN_MEETINGS` | 50 | A rate built on a handful of meetings is noise. A state under it is left out of the ranking, as is a state with no population on record. |
 | `STATE_RANK_MAX` | 3 | "The 2nd / 3rd most of any state" is worth saying; 7th is not. A tie gives no rank. |
 | `PLACE_GAP_MIN_MEETINGS` | 10 | A city is ranked among its state's places only with ten meetings or more, and only when strictly ahead of the next place. |
 

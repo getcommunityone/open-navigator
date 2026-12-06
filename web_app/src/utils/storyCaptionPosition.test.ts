@@ -15,9 +15,10 @@ function facts(lean: { against: number; for: number; split: number; silent: numb
     scope: { level: scope.city ? 'city' : scope.stateCode ? 'state' : 'national', state_code: scope.stateCode ?? null, state: scope.stateName, city: scope.city },
     meetings: 700,
     states: [
-      { state_code: 'CA', state: 'California', meetings: 659, population: null },
-      { state_code: 'NC', state: 'North Carolina', meetings: 585, population: null },
-      { state_code: 'OH', state: 'Ohio', meetings: 63, population: null },
+      // Stand-in populations chosen so California and North Carolina are a near tie by rate (6.6 and 5.9) and Ohio is far behind.
+      { state_code: 'CA', state: 'California', meetings: 659, population: 10_000_000 },
+      { state_code: 'NC', state: 'North Carolina', meetings: 585, population: 10_000_000 },
+      { state_code: 'OH', state: 'Ohio', meetings: 63, population: 11_000_000 },
     ],
     top_state: 'CA',
     ratio_to_next: 1.1,
@@ -81,7 +82,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
   it('too few: keeps the count title and says how many meetings have a reading so far', () => {
     const c = pickCaption('guns', facts({ against: 0, for: 1, split: 0, silent: 19 }), nat)
     expect(c.kind).toBe('state_gap')
-    expect(captionText(c, 'gun control')).toBe('America took up gun control in 700 meetings. California and North Carolina led: 659 and 585 meetings.')
+    expect(captionText(c, 'gun control')).toBe('America took up gun control in 700 meetings. California and North Carolina led for their size: 6.6 and 5.9 per 100,000 residents.')
     expect(c.basis).toMatch(/20 of 700 meetings have a reading so far; the public spoke on gun control in 1, too few for a conclusion\.$/)
   })
 
