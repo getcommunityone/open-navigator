@@ -538,6 +538,12 @@ export interface TopicCaptionFacts {
   reading?: 'v1' | 'v4'
   side?: TopicSide
   proposition?: string | null
+  /**
+   * #2077 (data centers only): the speaker, vote, comment and classifier-speaker fields above count this wider set (meetings
+   * whose records mention data centers), not the topic's readings the headline and the map count. `meetings` is that set's
+   * size in scope. Null for other topics and for a data-centers answer on the v1 reading.
+   */
+  v1_basis?: { source: string; meetings: number | null; covers: string[] } | null
 }
 
 /** Recorded votes in scope (#1289). */

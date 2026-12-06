@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchTopicCaptionFacts, fetchTopicStanceMap, fetchTopicStates } from '../../api/topics'
-import { topicStanceForMap } from '../../utils/topicStance'
+import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
+import { useTopicReading } from '../../hooks/useTopicReading'
+import { DEFAULT_SIDE } from './readingKey'
 import { quoteStanceNote, topicPositions } from '../../utils/topicPositions'
 import { storyScopeLabel, type StoryScope } from '../../utils/dataStory'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
@@ -53,22 +54,18 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
     staleTime: 5 * 60_000,
     retry: 1,
   })
+  // The same readings and Compare menu as the story page (#2038, #2042, #2077): the map, its key and the headline's counts
+  // read one side and proposition, carried in the address.
+  const [sp, setSp] = useSearchParams()
+  const reading = useTopicReading({ topicId: def.topicId, sp, setSp })
   const facts = useQuery({
-    queryKey: ['caption-facts', def.slug, scope.stateCode ?? '', scope.city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(def.slug, scope.stateCode, scope.city),
+    queryKey: ['caption-facts', def.slug, scope.stateCode ?? '', scope.city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(def.slug, scope.stateCode, scope.city, { side: reading.side, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  // The AI reading of each state's meetings (#1127, #1182), the same four-colour split as the topic story's map, so the
-  // title's lean claim and the map beside it say the same thing. No reading yet, or a failed request, leaves the plain
-  // meetings map.
-  const stanceQ = useQuery({
-    queryKey: ['topic-story', def.topicId, 'state-map'],
-    queryFn: () => fetchTopicStanceMap(def.topicId),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  })
-  const stance = useMemo(() => topicStanceForMap(stanceQ.data), [stanceQ.data])
+  const stance = reading.stance
+  const stanceQ = reading.stanceQ
   const quotes = useMemo(() => {
     const out = new Map<string, StateQuote[]>()
     for (const m of states.data?.newest ?? []) {
@@ -139,6 +136,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       officialsTotal={facts.data?.disagreement_meetings ?? null}
       stanceUnit="meetings"
       positions={positions}
+      positionReading={reading.positionReading}
+      compareControl={reading.compareControl}
+      readingNotes={reading.readingNotes}
       cardSlot={cardSlot}
     />
   )
@@ -195,6 +195,12 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             onDrill={drill}
             onDrillStart={() => scope.stateCode && prefetchStoryScope(qc, def.slug, scope.stateCode, null)}
             chrome={false}
+            side={reading.side}
+            compare={reading.compare}
+            neutral={reading.choice.neutral}
+            compareControl={reading.compareControl}
+            readingNotes={reading.readingNotes}
+            proposition={reading.propositionParam}
             fallback={statesMap}
           />
         ) : (

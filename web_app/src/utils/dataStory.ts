@@ -240,16 +240,21 @@ export interface StoryStat {
  * scope a count the source cannot narrow to a city (sites) keeps its own, wider scope in its label ("data center sites in
  * Alabama") instead of passing for a city figure; `statsScopeNote` says so under the row.
  */
-export function storyStats(data: StoryData, scope: StoryScope = { stateName: null, city: null }, status?: StoryStatus): StoryStat[] {
+export function storyStats(
+  data: StoryData,
+  scope: StoryScope = { stateName: null, city: null },
+  status?: StoryStatus,
+  readMeetings?: number | null,
+): StoryStat[] {
   // The lead count's own data has not loaded: no row yet. Without this the next count (agendas) briefly leads (#1705);
   // a count that loaded as zero still drops out. When the lead's request has failed there is nothing to wait for, so the
   // counts that did load are shown.
   if (data['meeting-mentions'] == null && status?.['meeting-mentions'] !== 'error') return []
-  return countedStats(data, scope)
+  return countedStats(data, scope, readMeetings)
 }
 
 /** The counts that are above zero, with no wait for the lead: the opener's text reads from what is there. */
-function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
+function countedStats(data: StoryData, scope: StoryScope, readMeetings?: number | null): StoryStat[] {
   const mentions = data['meeting-mentions'] as DataCenterMeetingMentionsResponse | null | undefined
   const agendas = data['agenda-items'] as DataCenterAgendaItemsResponse | null | undefined
   const sites = data.sites as DataCenterSitesResponse | null | undefined
@@ -259,8 +264,10 @@ function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
   const sitesOnRecord = siteTotal(k)
   // Counts from meeting recordings and transcripts lead; counts from other sources follow with their source named.
   const all: StoryStat[] = [
-    { key: 'meetings', value: mentions?.counts?.meetings ?? 0, label: 'meetings where a data center came up' },
-    { key: 'passages', value: mentions?.counts?.passages ?? 0, label: 'meeting passages quoted' },
+    // #2077: the lead count is the meetings the map and the headline count (the topic's readings), when they are known; the
+    // wider mention set stays in the passages count's own words below.
+    { key: 'meetings', value: readMeetings ?? mentions?.counts?.meetings ?? 0, label: 'meetings where a data center came up' },
+    { key: 'passages', value: mentions?.counts?.passages ?? 0, label: readMeetings != null && mentions?.counts?.meetings != null ? `meeting passages quoted, from ${fmt(mentions.counts.meetings)} meetings whose records mention data centers` : 'meeting passages quoted' },
     { key: 'agendas', value: agendas?.counts ? agendas.counts.upcoming + agendas.counts.past : 0, label: 'meeting agendas that name a data center' },
     { key: 'claims', value: (claims?.totals?.construction ?? 0) + (claims?.totals?.operations ?? 0), label: 'jobs claims made in meetings' },
     { key: 'sites', value: sitesOnRecord, label: `data center sites on record${scope.city && scope.stateName ? ` in ${scope.stateName}` : ''}, from ${siteSourcesText(sites?.items, sitesOnRecord) ?? 'Epoch AI'}` },
@@ -270,12 +277,14 @@ function countedStats(data: StoryData, scope: StoryScope): StoryStat[] {
 }
 
 /** The note under a row of counts: which place they are for, and which of them are wider than that. */
-export function statsScopeNote(stats: StoryStat[], scope: StoryScope): string {
+export function statsScopeNote(stats: StoryStat[], scope: StoryScope, readMeetings?: number | null): string {
   const label = scope.stateName ? storyScopeLabel(scope) : 'the whole country'
+  // #2077: the lead count is the map's meetings; the others each name their own source in their label.
+  const lead = readMeetings != null && stats.some((s) => s.key === 'meetings') ? ' The first count is the meetings the map shows.' : ''
   if (scope.city && scope.stateName && stats.some((s) => s.key === 'sites')) {
-    return `Counts for ${label}, except sites: those are listed by state, so that count is for ${scope.stateName}.`
+    return `Counts for ${label}, except sites: those are listed by state, so that count is for ${scope.stateName}.${lead}`
   }
-  return `Counts for ${label}.`
+  return `Counts for ${label}.${lead}`
 }
 
 // --- headline and context per screen ------------------------------------------------------------------------------
@@ -771,11 +780,13 @@ export function distinctHeadline(title: string | null | undefined, ...candidates
 }
 
 function overviewText(data: StoryData, scope: StoryScope, caption?: ScreenCaption | null): ScreenText {
-  const stats = countedStats(data, { stateName: null, city: null })
+  const stats = countedStats(data, { stateName: null, city: null }, caption?.meetings)
   const place = scope.stateName ? storyScopeLabel(scope) : null
   const byKey = new Map(stats.map((s) => [s.key, s.value]))
   const context = 'First, where are they?'
-  const meetings = byKey.get('meetings')
+  // #2077: the meetings the headline counts are the ones the map counts (the caption facts' count), never the wider mention set.
+  // A caption that carries the count but has none (the facts failed): the wider set's count is not offered in its place.
+  const meetings = caption && 'meetings' in caption && caption.meetings == null ? undefined : byKey.get('meetings')
   const passages = byKey.get('passages')
   const agendas = byKey.get('agendas')
   // The opener's headline is always a claim from meeting records; sites and projects never lead it.
@@ -821,6 +832,13 @@ export const PAUSE_NOTE = 'A pause is a moratorium: no new approvals until the r
 export interface ScreenCaption {
   kind: string
   text: string
+  /**
+   * #2077: the meetings the page's map and caption count (the caption facts' `meetings`). The Overview's headline and its
+   * lead count read this, so they equal the map title; the wider mention set is only named in the counts that use it.
+   */
+  meetings?: number | null
+  /** The caption facts are still on their way: the Overview holds its place text rather than show the wider set's count. */
+  loading?: boolean
 }
 
 /**
@@ -889,7 +907,7 @@ function screenTextRaw(
   if (screen.kind === 'overview') {
     // The meeting counts are what the headline is built from (#1708). Until they are in the place is loading, and a state's
     // view says which place; if they could not be loaded that is a failure. Only a loaded place can have "no records".
-    const phase = placePhase({ settling: false, meetings: status['meeting-mentions'] })
+    const phase = placePhase({ settling: false, meetings: caption?.loading ? 'loading' : status['meeting-mentions'] })
     if (phase === 'pending') {
       return scope.stateName
         ? placeLoadingText(storyScopeLabel(scope))

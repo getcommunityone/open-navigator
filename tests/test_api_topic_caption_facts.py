@@ -530,3 +530,57 @@ def test_v4_topic_caption_defaults_to_p1_and_rejects_a_foreign_slug(get):
 def test_v1_topic_caption_is_unchanged(get):
     d = get(topic_conn(fail=("topic_meeting_lean",)), "short-term-rentals").json()
     assert d["reading"] == "v1" and d["proposition"] is None
+
+
+# --- #2077: data centers read the v4 readings, as the maps do ---------------------------------------------------------
+
+DC_P1 = "data-centers.p1-approve-project"
+DC_P2 = "data-centers.p2-siting"
+
+
+def dc_v4_conn(**extra) -> _Conn:
+    """Stand-in rows: the map's counts (topic_meeting_year) are the narrower set, the v1 mention marts the wider one."""
+    routes = {
+        "FROM topic_meeting_year": [
+            {"state_code": "VA", "state": "Virginia", "meetings": 46},
+            {"state_code": "GA", "state": "Georgia", "meetings": 30},
+        ],
+        "SELECT DISTINCT proposition_slug": [{"proposition_slug": DC_P2}, {"proposition_slug": DC_P1}],
+        "AS lean_meetings": [LEAN_ROW],
+    }
+    routes.update(extra.pop("routes", {}))
+    base = dc_conn(routes=routes, **extra)
+    # The v4 routes must win over dc_conn's looser markers ("GROUP BY m.state_code" is in both state queries).
+    base.routes = {**routes, **{k: v for k, v in base.routes.items() if k not in routes}}
+    return base
+
+
+def test_data_centers_meetings_are_the_maps_count_not_the_mention_count(get):
+    d = get(dc_v4_conn(), "data-centers").json()
+    assert d["reading"] == "v4" and d["proposition"] == DC_P1 and d["side"] == "public"
+    # The headline count is the states' sum (the map title); the wider mention set is named, never mixed in.
+    assert d["meetings"] == 76
+    assert d["v1_basis"]["meetings"] == 1859
+    assert d["v1_basis"]["covers"] == ["speakers", "votes", "caption_comments", "classifier_speakers"]
+    assert [s["state_code"] for s in d["states"]] == ["VA", "GA"]
+    assert d["lean_meetings"] == 148
+
+
+def test_data_centers_state_scope_reads_the_map_state_count(get):
+    d = get(dc_v4_conn(), "data-centers", {"state": "va"}).json()
+    assert d["meetings"] == 46 and d["scope"]["level"] == "state"
+
+
+def test_data_centers_honour_side_and_proposition(get):
+    conn = dc_v4_conn()
+    d = get(conn, "data-centers", {"state": "VA", "side": "council", "proposition": DC_P2}).json()
+    assert d["side"] == "council" and d["proposition"] == DC_P2
+    sql, params = next(c for c in conn.calls if "AS lean_meetings" in c[0] and "v4_stance" in c[0])
+    assert params[:2] == (100001, DC_P2) and "data_center_meeting_lean" not in sql
+    assert d["wider"][0]["level"] == "national"
+    assert get(dc_v4_conn(), "data-centers", {"proposition": "bike-lanes.p1-add-lane"}).status_code == 422
+
+
+def test_data_centers_without_v4_readings_keep_the_v1_count_and_lean(get):
+    d = get(dc_conn(), "data-centers").json()
+    assert d["reading"] == "v1" and d["v1_basis"] is None and d["meetings"] == 1859

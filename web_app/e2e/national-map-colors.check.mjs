@@ -28,12 +28,11 @@ const engine = arg('browser', 'chromium')
 const HOLD_MS = 6000
 /** The two pages that draw the national map: the path, the map's <svg>, the request its colors come from (a glob, and the
  *  same as a pattern for the page's own fetch) and the meeting counts it is drawn from. Since #2042 the story's colors are
- *  the v4 readings (`/api/topics/{id}/state-map`); the home page still reads the speakers' counts. */
-const SPEAKERS = { glob: '**/api/data-centers/positions**', re: '\\/api\\/data-centers\\/positions', counts: '\\/api\\/data-centers\\/meeting-mentions' }
+ *  the v4 readings (`/api/topics/{id}/state-map`), and since #2077 the home page's too. */
 const READINGS = { glob: '**/api/topics/*/state-map**', re: '\\/api\\/topics\\/\\d+\\/state-map', counts: '\\/api\\/topics\\/\\d+\\/states' }
 const PAGES = [
   ['the story\'s Overview', '/stories/data-centers?screen=overview', 'svg[data-map="national"]', READINGS],
-  ['the home page', '/', '.home-story-map svg[data-grid-complete], .home-story-map svg', SPEAKERS],
+  ['the home page', '/', '.home-story-map svg[data-grid-complete], .home-story-map svg', READINGS],
 ]
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
