@@ -30,6 +30,7 @@ from typing import Optional
 import httpx
 from loguru import logger
 
+from scrapers.net.direct import get_with_direct_fallback
 from scrapers.suiteone.scrape import _TABLE, _resolve_dsn
 
 _PDF_DATE_RE = re.compile(r"D:(\d{8})")
@@ -53,7 +54,7 @@ def fetch_pdf_dates(url: str, client: httpx.Client) -> tuple[Optional[date], Opt
     """Return (mod_date, creation_date) from a PDF's metadata, or (None, None)."""
     import fitz  # PyMuPDF — lazy import so the base package stays light
 
-    resp = client.get(url)
+    resp = get_with_direct_fallback(client, url)
     resp.raise_for_status()
     ctype = resp.headers.get("content-type", "")
     if "pdf" not in ctype.lower() and not resp.content[:5].startswith(b"%PDF"):
