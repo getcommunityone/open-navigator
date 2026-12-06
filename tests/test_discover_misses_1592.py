@@ -1,7 +1,8 @@
 """#1592: the jurisdictions behind the Discover failed badge.
 
-Pure checks always run. The warehouse checks run only when TEST_PG_DSN points at a database that has the
-scraped-jurisdiction tables; they are read-only.
+Pure checks always run. The optional warehouse checks run only when TEST_PG_DSN names a disposable
+database ending in ``test`` (``is_disposable_dsn``) that has the scraped-jurisdiction tables; CI runs
+the equivalent fixture checks in ``tests/db/test_discover_misses_db_1659.py``.
 """
 
 from __future__ import annotations

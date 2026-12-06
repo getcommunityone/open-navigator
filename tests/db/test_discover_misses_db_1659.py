@@ -124,7 +124,7 @@ def _seed_fixture(conn, *, include_checked_col: bool = True) -> None:
             # AL 0177256 -> searched_no_match (checked, checks>0, no candidates, no error)
             ("AL", "0177256", "https://tuscaloosa.com", ts1, ts2, None, None,
              json.dumps({
-                 "jurisdiction": {"name": "Tuscaloosa 50%_test"},
+                 "jurisdiction": {"name": "Tuscaloosa"},
                  "youtube_channel_checks": [{"step": "search"}],
              })),
             # GA 1304000 -> found via youtube_channel_url only (must NOT be counted as miss)
@@ -206,7 +206,13 @@ def disposable_conn(seeded_db: str, monkeypatch: pytest.MonkeyPatch) -> Iterator
             _seed_fixture(conn, include_checked_col=True)
             monkeypatch.setattr(
                 "api.batch_jobs.cohorts.data_center_jurisdiction_ids",
-                lambda _conn: {"county_01073", "county_13121", "county_51107", "muni_0177256"},
+                lambda _conn: {
+                    "county_01073",
+                    "county_01125",  # found channel: verifies cohort JOIN excludes done rows
+                    "county_13121",
+                    "county_51107",
+                    "muni_0177256",
+                },
             )
             monkeypatch.setattr("api.batch_jobs.cohorts.PRIORITY_STATE_CODES", ("AL", "GA"))
             yield conn
@@ -275,9 +281,12 @@ def test_filters_and_search_narrow_rows(disposable_conn) -> None:
     assert errors["total"] == 2
     assert all(r["status"] == "site_error" for r in errors["rows"])
 
-    # Search escapes % and _ literally; matches only "Tuscaloosa" (by jurisdiction_id) and not wildcard-all.
-    escaped = dm.discover_misses(disposable_conn, cohort=None, q="50%_", limit=20)
-    assert escaped["total"] == 0  # int_jurisdictions.name is 'Tuscaloosa', not the payload fallback
+    # Search escapes % and _ literally (unescaped % would match all 5 rows; unescaped _ would match 'Fulton County').
+    assert dm.discover_misses(disposable_conn, cohort=None, q="%", limit=20)["total"] == 0
+    assert dm.discover_misses(disposable_conn, cohort=None, q="Fulton_County", limit=20)["total"] == 0
+    matched = dm.discover_misses(disposable_conn, cohort=None, q="fulton", limit=20)
+    assert matched["total"] == 1
+    assert matched["rows"][0]["geoid"] == "13121"
 
 
 @pytest.mark.db

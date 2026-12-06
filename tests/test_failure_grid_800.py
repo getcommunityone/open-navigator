@@ -73,7 +73,7 @@ def test_guard_refuses_a_real_warehouse():
     assert not is_disposable_dsn(None)
     assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator")
     assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator?sslmode=disable")
-    assert not is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator?host=/tmp/fake_test")
+    assert not is_disposable_dsn("postgresql://postgres@localhost:5433/open_navigator?host=/tmp/fake_test")
     assert not is_disposable_dsn("postgresql://u:p@localhost:5433/test_open_navigator")
     assert is_disposable_dsn("postgresql://u:p@localhost:5433/open_navigator_test")
     assert is_disposable_dsn("postgresql://u:p@localhost:5433/failure_grid_test?sslmode=disable")
