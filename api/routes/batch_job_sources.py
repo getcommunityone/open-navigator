@@ -159,6 +159,8 @@ def refresh_source(key: str, dry_run: bool = Query(True)) -> RefreshResponse:
     src = reg.get(key)
     if src is None:
         raise HTTPException(status_code=404, detail=f"unknown source {key!r}")
+    # From here on use the registry's own key, never the path string (#2144, CodeQL #29).
+    key = src.key
     cmds = sr.commands(src, sys.executable)
     if dry_run:
         return RefreshResponse(dry_run=True, commands=cmds)

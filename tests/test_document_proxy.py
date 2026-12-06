@@ -27,8 +27,9 @@ class _FakeConn:
     def __init__(self, known: bool) -> None:
         self._known = known
 
-    async def fetchval(self, _sql: str, _url: str):
-        return 1 if self._known else None
+    async def fetchval(self, _sql: str, url: str):
+        # The route fetches the URL as stored (#2144), so the fake returns the stored URL.
+        return url if self._known else None
 
 
 class _FakePool:
@@ -297,3 +298,30 @@ async def test_empty_200_retries_then_succeeds(monkeypatch):
     assert resp.status_code == 200
     assert resp.content == b"%PDF-1.4\nwarmed"
     assert calls["n"] == 2
+
+
+# --- the shared helper the meeting-comparison gap analysis uses (#2144, CodeQL #23) ----------------------------------
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("redirect_target", ["http://127.0.0.1/admin", "http://169.254.169.254/latest/meta-data/"])
+async def test_fetch_public_document_refuses_inward_redirect(monkeypatch, redirect_target: str):
+    _patch_dns(monkeypatch, {"portal.example.gov": ["93.184.216.34"]})
+    requested = _patch_httpx(monkeypatch, lambda _req: httpx.Response(302, headers={"Location": redirect_target}))
+    with pytest.raises(documents._BlockedTargetError):
+        await documents.fetch_public_document("https://portal.example.gov/a.pdf", headers={})
+    assert requested == ["https://portal.example.gov/a.pdf"]
+
+
+@pytest.mark.asyncio
+async def test_fetch_public_document_follows_public_redirect(monkeypatch):
+    _patch_dns(monkeypatch, {"portal.example.gov": ["93.184.216.34"], "cdn.example.gov": ["93.184.216.35"]})
+
+    def handler(req):
+        if req.url.host == "portal.example.gov":
+            return httpx.Response(302, headers={"Location": "https://cdn.example.gov/a.pdf"})
+        return httpx.Response(200, content=b"%PDF-1.4", headers={"content-type": "application/pdf"})
+
+    _patch_httpx(monkeypatch, handler)
+    status, body, ctype = await documents.fetch_public_document("https://portal.example.gov/a.pdf", headers={})
+    assert (status, body, ctype) == (200, b"%PDF-1.4", "application/pdf")
