@@ -188,11 +188,11 @@ def topic_years_sql(slug: str, topic_id: int | None, scope: TimelineScope) -> tu
     """Per-year distinct topic meetings (and passages for data centers); year NULL = undated."""
     params: list[Any] = []
     if slug == DATA_CENTERS:
-        w = _where(scope, "m.state_code", ("m.jurisdiction_name",), params)
+        w = [*_where(scope, "m.state_code", ("m.jurisdiction_name",), params), not_student_event("m", "meeting_title")]
         sql = (
             "SELECT extract(year FROM m.meeting_date)::int AS y, count(DISTINCT m.video_id)::int AS meetings, "
             "count(*)::int AS passages FROM data_center_meeting_mention m "
-            f"WHERE {' AND '.join(w) or 'TRUE'} GROUP BY 1 ORDER BY 1"
+            f"WHERE {' AND '.join(w)} GROUP BY 1 ORDER BY 1"
         )
         return sql, params
     params.append(topic_id)
@@ -231,6 +231,7 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
             "l.meeting_date IS NOT NULL",
             "l.dc_outcome IN ('approved', 'denied', 'tabled_or_deferred', 'moratorium')",
             *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
+            not_student_event("t", "meeting_title"),
         ]
         sql = (
             "SELECT l.meeting_date, l.dc_outcome AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
@@ -246,6 +247,7 @@ def milestones_sql(slug: str, scope: TimelineScope, topic_id: int | None = None)
         "l.meeting_date IS NOT NULL",
         "l.outcome_group IN ('advanced', 'blocked', 'tabled_or_deferred')",
         *_where(scope, "l.state_code", ("l.jurisdiction_name",), params),
+        not_student_event("t"),
     ]
     sql = (
         "SELECT l.meeting_date, l.outcome_group AS outcome, l.jurisdiction_name, l.state_code, l.video_id, "
@@ -276,7 +278,11 @@ def period_sql(slug: str, topic_id: int | None, scope: TimelineScope, y0: int, y
     params: list[Any] = [y0, y1]
     if slug == DATA_CENTERS:
         tkey = "m.jurisdiction_name" if grain == "place" else "m.state_code"
-        tw = ["extract(year FROM m.meeting_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL"]
+        tw = [
+            "extract(year FROM m.meeting_date)::int IN ($1, $2)",
+            f"{tkey} IS NOT NULL",
+            not_student_event("m", "meeting_title"),
+        ]
         if scope.state_code:
             params.append(scope.state_code)
             tw.append(f"m.state_code = ${len(params)}")
