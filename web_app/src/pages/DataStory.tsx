@@ -167,7 +167,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   // The live stories (#1133), so the end of the story leads on to the next one, topic stories included.
   const { live: liveList } = useTopicStories()
   // What the maps compare (#2042): the same Compare menu, ?compare= / ?neutral= and v4 readings as the topic stories.
-  const reading = useTopicReading({ topicId: story?.topicId ?? 0, sp, setSp })
+  const reading = useTopicReading({ topicId: story?.topicId ?? 0, sp, setSp, scope: { stateCode, city } })
   // #2080: the shown question's words, for every title and caption on the page.
   const chosenWords = useMemo(() => (reading.chosenQuestion ? questionPositions(topicPositions(storyId), reading.chosenQuestion) : null), [reading.chosenQuestion, storyId])
   // The caption's facts (#1125), keyed on the scope and the side the map reads, so the label and the numbers move together.

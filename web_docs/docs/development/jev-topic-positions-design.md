@@ -826,6 +826,34 @@ jurisdiction count, the same rule as the place and area summaries, so the captio
 agree. `lean_meetings` is meetings with a stance (enough evidence); the area summary's `meetings_read` also counts
 unclear and thin readings. Data centers keep their own marts.
 
+## The default question is the most contested one (#2101, 2026-12-06)
+
+With no `?proposition=`, the v4 topic endpoints (meetings, state map, county map, divergence, caption facts) open on the
+most contested proposition **for the scope of the request**, not on p1. Homelessness p1 ("keep existing shelters") is
+supported nearly everywhere, so a p1 map is green everywhere and hides the fight.
+
+- **Scope:** the nation (`area_level = 'nation'`) with no `state`; a state (`area_level = 'state'`, `area_id` = the state
+  code) with `state`; a town (`proposition_place_summary`) with `state` and `city`; a county (`area_level = 'county'`).
+  Both come from the `public` views `proposition_area_summary` and `proposition_place_summary`.
+- **Only publishable rows** (`publishable` = floor met and validation passed) are candidates, so a map never opens on a
+  question it would then gate blank.
+- **Score**, on the `public_presence` axis: for = `for_only + both_heard`, against = `against_only + both_heard`; only
+  propositions with for + against >= 5 positioned meetings; contested = `least(for, against) / (for + against)`. The max
+  wins; ties go to more positioned meetings, then registry order (lowest pN).
+- **Fallback:** no candidate, or the best has no for or no against side, gives p1 with `contested: false`. The map then
+  says "Nothing contested here yet" beside the Question menu.
+- **Unreadable summary:** p1 with `default_reason: unavailable`. This is not reported as "nothing contested".
+- **One question per page:** a page asks `GET /api/topics/{id}/default-proposition?state=&city=` once for its own scope,
+  then sends that slug as `proposition=` to its state map, divergence, county map, caption and meetings requests. Those
+  requests are scoped differently (the state map is national, the county map is per state, the caption is per town), so
+  letting each pick for itself would mix three questions on one page. Links carry only a question the reader chose; a
+  default is re-picked for the next page's scope.
+- **Response:** `proposition`, `default_reason` (`most_contested` | `fallback_p1` | `explicit` | `unavailable`), `contested` and
+  `contested_counts` (`{for, against}` or null). An explicit `?proposition=` always wins (`explicit`; no pick is made).
+- **One pick per request** (`api/topic_readings.py`, `resolve_proposition`), cached for five minutes per scope (at most 512 scopes; town scopes come from `?city=`), so every
+  endpoint agrees for the same scope. The legend and caption already name the chosen question (`propositionLabel` in
+  `useTopicReading.tsx`), so no bare "Spoke for" appears.
+
 ## Third review (of v3)
 
 | Point | Rating | v4 |

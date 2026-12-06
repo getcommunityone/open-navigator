@@ -10,6 +10,8 @@ interface Props {
   subject: string
   /** Show only for topics read with their own five positions (beside a story's four-way breakdown); otherwise nothing. */
   fiveOnly?: boolean
+  /** The page's question (#2101): the same slug its map and caption read, so the bars never answer a different question. */
+  proposition?: string
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -20,10 +22,10 @@ const fmt = (n: number) => n.toLocaleString('en-US')
  * violet side, opposition on the red side, no opinion in grey. Counts of meetings, never of speakers. Meetings
  * where the public didn't speak are said in the note, not drawn.
  */
-export default function PositionBreakdown({ topic, stateCode, scopeLabel, subject, fiveOnly = false }: Props) {
+export default function PositionBreakdown({ topic, stateCode, scopeLabel, subject, fiveOnly = false, proposition }: Props) {
   const q = useQuery<TopicPositionsResponse>({
-    queryKey: ['topic-positions', topic, stateCode ?? 'national'],
-    queryFn: () => fetchTopicPositions(topic, stateCode),
+    queryKey: ['topic-positions', topic, stateCode ?? 'national', proposition ?? ''],
+    queryFn: () => fetchTopicPositions(topic, stateCode, proposition ? { proposition } : {}),
     staleTime: 5 * 60_000,
     retry: 1,
   })

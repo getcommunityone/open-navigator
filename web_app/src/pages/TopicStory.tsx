@@ -267,7 +267,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // still work), carried in the URL so the label, the data and a refresh agree. The data is read for the side that matches
   // (all -> all, public -> public, officials -> council; divergence colours by the public and highlights where the officials
   // took the opposite side). ?proposition= is honoured when present; the API default (the topic's first) otherwise.
-  const reading = useTopicReading({ topicId: def.topicId, sp, setSp })
+  const reading = useTopicReading({ topicId: def.topicId, sp, setSp, scope: { stateCode, city } })
   const { choice, compare, propositionParam, side, carryReading, v4, stance, positionReading, statusLine, compareControl, readingNotes } = reading
   // A chosen question (#2080) brings its own words: on it, for and against mean for or against that action.
   const words = reading.chosenQuestion ? questionPositions(topicPositions(def.slug), reading.chosenQuestion) : topicPositions(def.slug)
@@ -698,7 +698,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             <>
               <TopicPositionsBreakdown counts={counts} words={words} scopeLabel={label} labelledBy="story-h-positions" allSides={allSides} />
               {/* Topics read with their own five positions (water fluoridation) also show them in full (#1274). */}
-              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly />
+              <PositionBreakdown topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} fiveOnly proposition={propositionParam} />
             </>
           ) : null,
         }

@@ -21,7 +21,7 @@ from __future__ import annotations
 import functools
 import json
 import re
-from typing import Any, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 import asyncpg
 from core_lib.text import normalize_place_name, place_name_sql
@@ -339,6 +339,13 @@ class TopicMeetingList(BaseModel):
     items: List[TopicMeeting]
     # /meetings: the scope's meetings by people and position (#1293). None when the serving copy lacks the tables.
     position_counts: Optional[TopicSaidCounts] = None
+    # v4 topics: the proposition the chips are read on and why (#2101); null for v1.
+    proposition: Optional[str] = None
+    # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
+    # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    contested: bool = False
+    contested_counts: Optional[Dict[str, int]] = None
 
 
 _TOPIC_MEETINGS_WHERE = """
@@ -662,7 +669,7 @@ async def list_topic_meetings(
     proposition: Optional[str] = Query(
         None,
         description="The one proposition the stance chip is read on (full slug, e.g. "
-        "'homelessness-and-shelters.p2-add-new-capacity'; #2016). Default: the topic's p1. 422 if it is not one of the "
+        "'homelessness-and-shelters.p2-add-new-capacity'; #2016). Default: the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of the "
         "topic's propositions. Propositions point in opposite directions and are never merged.",
     ),
 ) -> TopicMeetingList:
@@ -721,7 +728,7 @@ async def list_topic_meetings(
                 try:
                     with tracer.start_as_current_span("topic-meetings.said"):
                         choice = None if topic_id == VIRAL_TOPIC_ID else await readings.resolve_proposition(
-                            conn, topic_id, proposition
+                            conn, topic_id, proposition, state_code=state_code, city_like=city_like
                         )
                         items_sql, counts_sql = said_sql(side, choice.slug) if choice else said_sql(None)
                         # The counts (and the total) are the scope's: read with the first page; later pages count only.
@@ -744,6 +751,8 @@ async def list_topic_meetings(
                         total=int((counts_row or {}).get("total") or 0),
                         items=items,
                         position_counts=counts,
+                        proposition=choice.slug if choice else None,
+                        **(choice.response_fields() if choice else {}),
                     ), TEXT_FIELDS, deep_fields=DECISION_JSON_FIELDS)
                 except asyncpg.exceptions.PostgresError as e:
                     # A serving copy without the lean / speaker / comment tables (or a column): the plain list.
@@ -1087,6 +1096,11 @@ class TopicStanceMap(BaseModel):
     # first, so the page can offer a picker. Propositions point in opposite directions and are never merged.
     proposition: Optional[str] = None
     propositions: List[PropositionRef] = []
+    # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
+    # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    contested: bool = False
+    contested_counts: Optional[Dict[str, int]] = None
     # False when topic_meeting_lean isn't in this database yet or has no row for the topic: the map shows
     # meetings only and says so. Never a 0 that would read as "the public took no side anywhere".
     available: bool
@@ -1168,6 +1182,45 @@ def merge_v4_stance_by_state(
     return out
 
 
+class TopicDefaultProposition(BaseModel):
+    """The question a topic page opens on for its scope (#2101), read once per page so every map, caption and list on it
+    shows the same question."""
+
+    topic_id: int
+    proposition: Optional[str] = None  # None: a v1 topic with no proposition readings
+    propositions: List[PropositionRef] = Field(default_factory=list)
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    contested: bool = False
+    contested_counts: Optional[Dict[str, int]] = None
+
+
+@router.get("/{topic_id}/default-proposition", response_model=TopicDefaultProposition)
+async def topic_default_proposition(
+    topic_id: int = Path(..., description="Topic id."),
+    state: Optional[str] = Query(None, description="Optional 2-letter state code: the state's pick."),
+    city: Optional[str] = Query(None, description="Optional city or town (with state): the town's pick."),
+) -> TopicDefaultProposition:
+    """The most contested proposition for the page's scope (#2101): a town with ``state`` + ``city``, a state with
+    ``state``, else the nation. The page passes the answer as ``proposition=`` to its map, caption and list requests, so
+    the one-question-per-page rule (#2016) holds even when those requests are scoped differently."""
+    state_code = state.strip().upper() if state else None
+    city_like = _city_param(city) if state_code else None
+    with tracer.start_as_current_span("topic-default-proposition") as span:
+        span.set_attribute("topics.topic_id", topic_id)
+        span.set_attribute("topics.state", state_code or "")
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            choice = await readings.resolve_proposition(conn, topic_id, None, state_code=state_code, city_like=city_like)
+        if choice is None:
+            return TopicDefaultProposition(topic_id=topic_id)
+        return TopicDefaultProposition(
+            topic_id=topic_id,
+            proposition=choice.slug,
+            propositions=[PropositionRef(slug=sl, label=lb) for sl, lb in choice.propositions],
+            **choice.response_fields(),
+        )
+
+
 @router.get("/{topic_id}/state-map", response_model=TopicStanceMap)
 async def topic_state_map(
     topic_id: int = Path(..., description="Topic id (curated topics have meeting links)."),
@@ -1179,7 +1232,7 @@ async def topic_state_map(
     ),
     proposition: Optional[str] = Query(
         None,
-        description="The one proposition to read (full slug; #2016). Default: the topic's p1. 422 if it is not one of "
+        description="The one proposition to read (full slug; #2016). Default: the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of "
         "the topic's propositions.",
     ),
 ) -> TopicStanceMap:
@@ -1195,7 +1248,7 @@ async def topic_state_map(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 counts = await _fetch_topic_state_counts(conn, topic_id, state_code)
-                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                choice = await readings.resolve_proposition(conn, topic_id, proposition, state_code=state_code)
                 if choice:
                     span.set_attribute("topics.proposition", choice.slug)
                     with tracer.start_as_current_span("topic-state-map.v4"):
@@ -1215,6 +1268,7 @@ async def topic_state_map(
                     return TopicStanceMap(
                         topic_id=topic_id, reading="v4", side=side, available=bool(v4), by_state=by_state_v4,
                         proposition=choice.slug, propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions],
+                        **choice.response_fields(),
                     )
                 try:
                     lean: Optional[List[Any]] = list(await conn.fetch(_TOPIC_LEAN_BY_STATE_SQL, topic_id, state_code))
@@ -1290,6 +1344,11 @@ class TopicPlaces(BaseModel):
     # v4 only: the ONE proposition read (full slug) and the topic's propositions, p1 first (see TopicStanceMap).
     proposition: Optional[str] = None
     propositions: List[PropositionRef] = []
+    # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
+    # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    contested: bool = False
+    contested_counts: Optional[Dict[str, int]] = None
     # v4 only: the state, and each county in it, from proposition_area_summary with the publish gate.
     state_area: Optional[TopicAreaReading] = None
     by_county: List[TopicAreaReading] = []
@@ -1570,6 +1629,7 @@ def shape_topic_places(
             topic_id=topic_id, state_code=state_code, total_meetings=total, unplaced_meetings=total, available=False,
             by_place=[], reading=reading, side=side, proposition=choice.slug if choice else None,
             propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions] if choice else [],
+            **(choice.response_fields() if choice else {}),
         )
     v4 = reading == "v4"
     gate_by = {str(g["jurisdiction_id"]): g for g in (place_gate or [])}
@@ -1604,6 +1664,7 @@ def shape_topic_places(
         side=side,
         proposition=choice.slug if choice else None,
         propositions=[PropositionRef(slug=a, label=b) for a, b in choice.propositions] if choice else [],
+        **(choice.response_fields() if choice else {}),
         state_area=next((a for a in areas if a.area_level == "state"), None),
         by_county=[a for a in areas if a.area_level == "county"],
         topic_id=topic_id,
@@ -1626,7 +1687,7 @@ async def topic_places(
     ),
     proposition: Optional[str] = Query(
         None,
-        description="The one proposition to read (full slug; #2016). Default: the topic's p1. 422 if it is not one of "
+        description="The one proposition to read (full slug; #2016). Default: the most contested proposition for the scope (#2101), else the topic's p1. 422 if it is not one of "
         "the topic's propositions.",
     ),
 ) -> TopicPlaces:
@@ -1645,7 +1706,7 @@ async def topic_places(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                choice = await readings.resolve_proposition(conn, topic_id, proposition, state_code=state_code)
                 total, rows = await _fetch_topic_places(
                     conn, topic_id, state_code, side if choice else None, choice.slug if choice else None
                 )
@@ -1703,6 +1764,11 @@ class DivergenceArea(BaseModel):
 class TopicDivergence(BaseModel):
     topic_id: int
     proposition: Optional[str] = None
+    # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
+    # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    contested: bool = False
+    contested_counts: Optional[Dict[str, int]] = None
     neutral: NeutralMode = NeutralMode.exclude
     position_floor: int = readings.DIVERGENCE_FLOOR
     # False until the officials axis passes its known-answer validation: nothing is then highlighted (areas say "not checked yet").
@@ -1728,7 +1794,10 @@ def shape_divergence(
 ) -> TopicDivergence:
     """Assemble the divergence rows (``readings.divergence_sql``, where the rule is computed). ``rows`` None = summary not served."""
     if rows is None or choice is None:
-        return TopicDivergence(topic_id=topic_id, neutral=neutral, proposition=choice.slug if choice else None)
+        return TopicDivergence(
+            topic_id=topic_id, neutral=neutral, proposition=choice.slug if choice else None,
+            **(choice.response_fields() if choice else {}),
+        )
     areas = [
         DivergenceArea(
             area_level=r["area_level"], area_id=str(r["area_id"]), area_name=r["area_name"],
@@ -1740,6 +1809,7 @@ def shape_divergence(
     ]
     return TopicDivergence(
         topic_id=topic_id, proposition=choice.slug, neutral=neutral, available=True, areas=areas,
+        **choice.response_fields(),
         officials_validated=any(a.officials_validated for a in areas),
     )
 
@@ -1753,7 +1823,7 @@ async def topic_divergence(
         description="'exclude' (default): a side's base is meetings that took a side; 'include': meetings heard with no side "
         "taken count in the base too (#2038).",
     ),
-    proposition: Optional[str] = Query(None, description="The one proposition to compare on (full slug). Default: the topic's p1."),
+    proposition: Optional[str] = Query(None, description="The one proposition to compare on (full slug). Default: the most contested proposition for the scope (#2101), else the topic's p1."),
 ) -> TopicDivergence:
     """Public vs. voting officials on ONE proposition per area (#2038): each side's meetings with a position and majority,
     and ``divergence`` where both have a majority of opposite sides (rule in ``readings.divergence_sql``)."""
@@ -1764,7 +1834,7 @@ async def topic_divergence(
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
-                choice = await readings.resolve_proposition(conn, topic_id, proposition)
+                choice = await readings.resolve_proposition(conn, topic_id, proposition, state_code=state_code)
                 rows = None
                 if choice:
                     levels = ["county", "state"] if state_code else ["state"]
