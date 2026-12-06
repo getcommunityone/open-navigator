@@ -33,6 +33,7 @@ from xml.sax.saxutils import escape as xml_escape
 from loguru import logger
 
 from api.student_events import not_student_event
+from api.topic_registry import topic_status
 
 _REPO = Path(__file__).resolve().parent.parent
 # The Databricks bundle stages this directory too (apps/open-navigator-web/build.sh).
@@ -202,6 +203,8 @@ async def _fetch_stories() -> dict[str, Story]:
     pool = await get_db_pool()
     async with pool.acquire() as conn:
         topics = [dict(r) for r in await conn.fetch(_LIVE_TOPICS_SQL)]
+        # Sitemap and page meta list only published topics (#2100), the same rule as the API listing.
+        topics = [t for t in topics if topic_status(int(t["topic_id"])).status == "active"]
         states = [
             dict(r)
             for r in await conn.fetch(

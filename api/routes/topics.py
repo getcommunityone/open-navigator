@@ -62,9 +62,9 @@ class TopicSummary(BaseModel):
     # Meetings (transcripts) whose text matched the topic, in the requested scope:
     # national / state / city (state+city → place grain). None = no count row.
     meeting_count: Optional[int] = None
-    # One topic system (#1851): 'active' | 'merged' | 'retired'. The default listing carries only active topics;
-    # include_inactive=true adds merged and retired themes, with merged_into = the curated slug a merged theme maps to.
-    status: Literal["active", "merged", "retired"] = "active"
+    # One topic system (#1851): 'active' | 'merged' | 'retired' | 'inactive' (curated, not yet published, #2100). The default listing carries only active topics;
+    # include_inactive=true adds merged and retired themes and inactive curated topics, with merged_into = the curated slug a merged theme maps to.
+    status: Literal["active", "merged", "retired", "inactive"] = "active"
     merged_into: Optional[str] = None
 
 
@@ -153,7 +153,7 @@ async def list_topics(
     ),
     include_inactive: bool = Query(
         False,
-        description="Also list merged and retired CivicSearch themes (default: only active topics, for pills and browse).",
+        description="Also list merged and retired CivicSearch themes and inactive curated topics (default: only active topics, for pills and browse).",
     ),
 ) -> List[TopicSummary]:
     """Civic topics (most-discussed first), optionally narrowed by name, state,
@@ -212,7 +212,7 @@ class TopicDetail(BaseModel):
     name: Optional[str] = None
     query_id: Optional[str] = None
     source: Optional[str] = None
-    status: Literal["active", "merged", "retired"]
+    status: Literal["active", "merged", "retired", "inactive"]
     # merged: the curated slug to redirect to (keep ?state=&city=); null otherwise.
     merged_into: Optional[str] = None
 
@@ -249,7 +249,7 @@ async def topic_status_detail(topic_ref: str = Path(..., description="Topic id o
         raise HTTPException(status_code=404, detail="Unknown topic.")
     return TopicDetail(
         topic_id=row["topic_id"], name=row["name"], query_id=row["query_id"], source=row["source"] or "civicsearch",
-        status="active",
+        status=topic_status(row["topic_id"]).status,  # 'inactive' for a curated topic not yet published (#2100)
     )
 
 

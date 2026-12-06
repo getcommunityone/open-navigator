@@ -153,6 +153,16 @@ export default function TopicStory({ slug: slugProp }: { slug?: string }) {
     // Every current param (state, city, screen...) travels with the redirect.
     return <Navigate to={`/stories/${encodeURIComponent(status.merged_into)}${search}`} replace />
   }
+  if (status?.status === 'inactive') {
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16" data-testid="topic-inactive">
+        <p className="text-stone-700">This topic isn't published yet.</p>
+        <Link to="/browse-topics" className="text-teal-700 underline">
+          Browse the published topics
+        </Link>
+      </div>
+    )
+  }
   if (status?.status === 'retired') {
     const q = new URLSearchParams()
     const term = status.name ?? status.query_id ?? ref

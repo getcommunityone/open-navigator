@@ -11,8 +11,15 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
+from api import topic_registry
 from api.routes import topic_yoy as ty
 from api.routes.topic_timeline import build_scope
+
+
+@pytest.fixture(autouse=True)
+def _every_curated_topic_active(monkeypatch):
+    # These tests use curated stand-ins that are not in the first-release activation list (#2100).
+    monkeypatch.setattr(topic_registry, "ACTIVE_CURATED", None)
 
 
 class _Conn:

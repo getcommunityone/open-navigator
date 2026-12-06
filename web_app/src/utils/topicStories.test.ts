@@ -137,3 +137,12 @@ describe('home tiles', () => {
     expect(tiles.filter((t) => t.status === 'live').map((t) => t.key)).toEqual(['dc'])
   })
 })
+
+describe('isLiveTopic and status (#2100)', () => {
+  it('an inactive topic is not live, an active or status-less one is', () => {
+    const base = topic(100003, 'short-term-rentals', 'Short-term rentals', 10)
+    expect(isLiveTopic({ ...base, status: 'inactive' })).toBe(false)
+    expect(isLiveTopic({ ...base, status: 'active' })).toBe(true)
+    expect(isLiveTopic(base)).toBe(true)
+  })
+})
