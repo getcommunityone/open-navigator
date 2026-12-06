@@ -14,7 +14,7 @@ import { headerPlaceLabel, headerPlaceState } from '../utils/headerPlace'
 import { askedStory, DEFAULT_STORY, withStory } from '../utils/homeTopic'
 import { allTopicPills, headerRowPills, storyRow } from '../utils/hotTopics'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { activeNavKey, type NavKey } from '../utils/navActive'
+import { activeNavKey, searchFiltersTarget, type NavKey } from '../utils/navActive'
 import { LIVE_STORIES, type LiveStory } from '../utils/storyNav'
 import { SOUND_EVENT, readSoundSetting, writeSoundSetting } from '../utils/stanceSound'
 import LocationPickerDialog from './LocationPickerDialog'
@@ -365,7 +365,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     const query = params.toString()
     return query ? `/search?${query}` : '/search'
   }
-  const onSearchPage = location.pathname === '/search'
+  const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
@@ -492,9 +492,23 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             <Search size={18} strokeWidth={1.75} aria-hidden="true" />
           </Link>
           <Link
-            to={{ pathname: '/search', search: onSearchPage ? location.search : carried }}
-            replace={onSearchPage}
-            state={onSearchPage ? { ...location.state, openSearchFilters: true } : { fromHome: location.pathname === '/', openSearchFilters: true }}
+            to={filtersLink.to}
+            replace={filtersLink.replace}
+            state={filtersLink.state}
+            onClick={onNavClick(() => {
+              setShowLoginMenu(false)
+              const liveState = (window.history.state as { usr?: unknown } | null)?.usr
+              const target = searchFiltersTarget(
+                location.pathname,
+                location.search,
+                location.state,
+                carried,
+                window.location.pathname,
+                window.location.search,
+                liveState,
+              )
+              navigate(target.to, { replace: target.replace, state: target.state })
+            })}
             className="sh-search-control sh-search-filters"
             aria-label="Open search filters"
             aria-haspopup="dialog"
