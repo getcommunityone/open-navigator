@@ -249,6 +249,11 @@
         "_s.project_id in (select project_id from gold.data_center_project "
         "where state_code in {{states}} or state_code is null)",
     'data_center_community_event':         "(_s.state_code in {{states}} or _s.state_code is null)",
+    'ballot_measure_data_center':          "_s.state_code in {{states}}",
+    'data_center_community_action':        "(_s.state_code in {{states}} or _s.state_code = 'US')",
+    'data_center_community_action_source':
+        "_s.action_key in (select action_key from gold.data_center_community_action "
+        "where state_code in {{states}} or state_code = 'US')",
     'data_center_community_event_source':
         "_s.community_event_id in (select community_event_id from gold.data_center_community_event "
         "where state_code in {{states}} or state_code is null)",
@@ -304,6 +309,7 @@
     'data_center_project_jurisdiction', 'data_center_project_figure', 'data_center_project_mention',
     'data_center_community_event', 'data_center_community_event_source',
     'data_center_community_event_recording',
+    'ballot_measure_data_center', 'data_center_community_action', 'data_center_community_action_source',
     'mdm_organization_short_term_rental', 'short_term_rental_company_mention',
     'data_center_employment', 'data_center_job_source',
     'meeting_policy_question_jev',

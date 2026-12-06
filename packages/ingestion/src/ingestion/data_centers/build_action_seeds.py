@@ -7,11 +7,11 @@
 Inputs are files the owner supplied, kept under ``data/cache`` (never fetched here):
 
 * ``ballot_measures/ballotpedia_data_center_measures_2026.tsv``: Ballotpedia's list of 2026 local data center
-  ballot measures (56 rows). Written to the seed ``ballot_measure_data_center`` together with the 16 proposals
+  ballot measures (56 rows). Written to the seed ``ballot_measure_data_center_seed`` together with the 16 proposals
   that did not make the ballot (status ``did_not_qualify``).
 * ``data_center_tracker/datacentertracker_org_2026-07-30.csv``: datacentertracker.org's community-action list
-  (CC BY 4.0). Written to the seeds ``data_center_community_action`` (one row per action) and
-  ``data_center_community_action_source`` (one row per cited URL).
+  (CC BY 4.0). Written to the seeds ``data_center_community_action_seed`` (one row per action) and
+  ``data_center_community_action_source_seed`` (one row per cited URL).
 
 Both datasets must be cited wherever they appear: every row carries ``source_dataset``, ``citation_url`` and
 ``license`` (the tracker) or ``source_dataset`` and ``source_url`` (Ballotpedia).
@@ -266,17 +266,17 @@ def main(argv: list[str] | None = None) -> int:
         logger.info("ballot measures: {} rows ({} did_not_qualify)", len(rows),
                     sum(r["status"] == "did_not_qualify" for r in rows))
         if not args.dry_run:
-            write_csv(args.seeds_dir / "ballot_measure_data_center.csv", BALLOT_COLUMNS, rows)
-            logger.success("wrote ballot_measure_data_center.csv")
+            write_csv(args.seeds_dir / "ballot_measure_data_center_seed.csv", BALLOT_COLUMNS, rows)
+            logger.success("wrote ballot_measure_data_center_seed.csv")
     if args.only in (None, "tracker"):
         actions, sources, changed = build_tracker(args.tracker_in)
         gov_actions = sum(int(a["government_source_count"]) > 0 for a in actions)
         logger.info("actions: {} rows, {} sources, {} with a government source", len(actions), len(sources), gov_actions)
         logger.info("names shortened: {} distinct, {} occurrences", len(changed), sum(changed.values()))
         if not args.dry_run:
-            write_csv(args.seeds_dir / "data_center_community_action.csv", ACTION_COLUMNS, actions)
-            write_csv(args.seeds_dir / "data_center_community_action_source.csv", SOURCE_COLUMNS, sources)
-            logger.success("wrote data_center_community_action and _source seeds")
+            write_csv(args.seeds_dir / "data_center_community_action_seed.csv", ACTION_COLUMNS, actions)
+            write_csv(args.seeds_dir / "data_center_community_action_source_seed.csv", SOURCE_COLUMNS, sources)
+            logger.success("wrote data_center_community_action_seed and _source_seed")
     return 0
 
 

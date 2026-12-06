@@ -1,0 +1,197 @@
+version: 2
+
+models:
+  - name: data_center_community_action
+    description: >
+      Community action on data centers (#2136), one row per action, from datacentertracker.org (CC BY 4.0).
+      The citation (citation_url, license) must be shown wherever the data appears.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: action_key
+        description: "Primary key: md5 of date | jurisdiction | state | objective."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+      - name: action_date
+        description: "Date of the action."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "2-letter state code (US for federal)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_name
+        description: "Place or body named by the source."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "jurisdictions.jurisdiction_id for local actions with exactly one matching place; else null."
+        data_type: text
+      - name: county
+        description: "County."
+        data_type: text
+      - name: county_lean
+        description: "County partisan lean as given."
+        data_type: text
+      - name: scope
+        description: "local, statewide or federal."
+        data_type: text
+      - name: action_type
+        description: "Action type(s) as given."
+        data_type: text
+      - name: issue_category
+        description: "Issue categories."
+        data_type: text
+      - name: objective
+        description: "What the action aimed to do."
+        data_type: text
+      - name: authority_level
+        description: "Deciding body level."
+        data_type: text
+      - name: status
+        description: "Status as given."
+        data_type: text
+      - name: community_outcome
+        description: "Outcome for the community."
+        data_type: text
+      - name: hyperscaler
+        description: "Hyperscaler named."
+        data_type: text
+      - name: company
+        description: "Company named."
+        data_type: text
+      - name: project_name
+        description: "Project name."
+        data_type: text
+      - name: investment_million_usd
+        description: "Investment in USD millions."
+        data_type: numeric
+      - name: megawatts
+        description: "Capacity in megawatts."
+        data_type: numeric
+      - name: acreage
+        description: "Acres."
+        data_type: numeric
+      - name: sponsors
+        description: "Sponsors."
+        data_type: text
+      - name: opposition_groups
+        description: "Opposition groups; private people shortened to First L."
+        data_type: text
+      - name: summary
+        description: "Summary; private people shortened to First L."
+        data_type: text
+      - name: opposition_website
+        description: "Opposition website."
+        data_type: text
+      - name: opposition_facebook
+        description: "Opposition Facebook."
+        data_type: text
+      - name: opposition_instagram
+        description: "Opposition Instagram."
+        data_type: text
+      - name: petition_url
+        description: "Petition URL."
+        data_type: text
+      - name: petition_signatures
+        description: "Petition signatures."
+        data_type: integer
+      - name: source_count
+        description: "Cited URLs."
+        data_type: integer
+      - name: government_source_count
+        description: "Cited government URLs."
+        data_type: integer
+      - name: source_dataset
+        description: "Always datacentertracker.org."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: citation_url
+        description: "Citation URL; show wherever the data appears."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: license
+        description: "CC BY 4.0."
+        data_type: text
+        constraints:
+          - type: not_null
+
+  - name: data_center_community_action_source
+    description: >
+      URLs cited for each community action (#2136), one row per (action, URL). A citation as given, not a verified fact.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [action_key]
+        to: ref('data_center_community_action')
+        to_columns: [action_key]
+    columns:
+      - name: action_source_key
+        description: "Primary key: md5 of action_key | url."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+      - name: action_key
+        description: "The action cited."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: url
+        description: "Cited URL."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: domain
+        description: "Host without www."
+        data_type: text
+      - name: is_government
+        description: "True for .gov, .us, .mil and state legislature hosts."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: source_dataset
+        description: "Always datacentertracker.org."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: citation_url
+        description: "Citation URL."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: license
+        description: "CC BY 4.0."
+        data_type: text
+        constraints:
+          - type: not_null

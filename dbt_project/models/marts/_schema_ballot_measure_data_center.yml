@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: ballot_measure_data_center
+    description: >
+      Local data center ballot measures (#2146), one row per measure. Cite Ballotpedia
+      (https://ballotpedia.org/Data_center-related_ballot_measures,_2026) wherever shown. Votes null while pending.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: measure_key
+        description: "Primary key: state | jurisdiction | election date | measure title."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests:
+          - unique
+          - not_null
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_name
+        description: "Place named by the source."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "jurisdictions.jurisdiction_id when exactly one place matches; else null."
+        data_type: text
+      - name: election_date
+        description: "Election date; null for proposals that did not make the ballot."
+        data_type: date
+      - name: election_year
+        description: "Calendar year of the election (serialize as text at the API)."
+        data_type: integer
+      - name: measure_title
+        description: "Measure title."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: measure_type
+        description: "initiative, referral or referendum."
+        data_type: text
+      - name: policy
+        description: "What the measure does."
+        data_type: text
+      - name: yes_votes
+        description: "Yes votes; null while pending."
+        data_type: integer
+      - name: no_votes
+        description: "No votes; null while pending."
+        data_type: integer
+      - name: status
+        description: "approved, defeated, pending or did_not_qualify."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['approved', 'defeated', 'pending', 'did_not_qualify']
+      - name: winning_side
+        description: "limits, development or pending; null if it did not qualify."
+        data_type: text
+      - name: status_reason
+        description: "Why a proposal did not qualify."
+        data_type: text
+      - name: source_dataset
+        description: "Always Ballotpedia."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "Ballotpedia list page (citation)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: primary_source_url
+        description: "Election office or news source; null until found."
+        data_type: text
