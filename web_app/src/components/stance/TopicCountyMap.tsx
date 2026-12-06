@@ -98,8 +98,11 @@ export default function TopicCountyMap({
     retry: 1,
   })
   if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
+  // that note would be false when the places exist and the request only timed out.
+  if (places.isError) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
-  if (places.isError || !data || !data.available || data.by_place.length === 0) return <>{fallback}</>
+  if (!data || !data.available || data.by_place.length === 0) return <>{fallback}</>
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.
   const read = data.by_place.some((p) => p.lean_meetings > 0)
   // The v4 reading (#2016): its own colours and key, whatever the topic's old position words are. by_county may be empty.
