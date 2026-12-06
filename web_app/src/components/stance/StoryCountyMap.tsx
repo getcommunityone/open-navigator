@@ -24,6 +24,7 @@ import {
   DIVERGENCE_COLORS,
   sumReadings,
   topicReadingKey,
+  questionCaption,
   anyNotChecked,
   sideNoun,
   type AreaReading,
@@ -635,7 +636,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     lean: speakersOf(leanSum) > 0 ? { unit: positions ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
-  const caption = `${subjectCap} meetings by county · ${stateName}`
+  const caption = [questionCaption(positionReading?.question), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
@@ -693,7 +694,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       <ChartFrame
         title={title}
         titleSupport={insight.support}
-        caption={insight.kind === 'none' ? undefined : caption}
+        caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption}
         legend={legend}
         className="stance-map-layout"
         headClassName="stance-map-head"

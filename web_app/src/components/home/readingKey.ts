@@ -178,6 +178,12 @@ export function questionWords(question?: string | null): { against: string; for:
   return q ? { against: `Against: ${q}`, for: `For: ${q}` } : { against: READING_WORDS.against, for: READING_WORDS.for }
 }
 
+/** The map's subtitle line for one question (#2080): what teal and red mean, on every map. */
+export function questionCaption(question?: string | null): string | null {
+  const q = question?.trim()
+  return q ? `Teal = for, red = against: ${q.charAt(0).toUpperCase()}${q.slice(1)}` : null
+}
+
 export function topicReadingKey(opts: { notChecked?: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null } = {}): LegendItem[] {
   const words = questionWords(opts.question)
   return [

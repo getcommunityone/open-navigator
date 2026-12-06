@@ -51,7 +51,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
-import { DIVERGENCE_COLORS, NOT_CHECKED, readingColor, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, questionCaption, readingColor, topicReadingKey } from './readingKey'
 import NotCheckedPattern from './NotCheckedPattern'
 
 export interface StateMarker {
@@ -749,7 +749,9 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     lean: split.length > 0 && !grid.zoomed && !positionReading ? { unit: byMeetings ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
-  const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
+  const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
+  // #2080: the question every colour is for or against, first.
+  const caption = [questionCaption(positionReading?.question), placeCaption].filter(Boolean).join(' · ')
   const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
@@ -771,7 +773,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' ? undefined : caption} legend={legend} controls={compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg

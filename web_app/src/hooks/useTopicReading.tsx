@@ -86,11 +86,9 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     [stanceQ.data, side, compare, divergence, choice.neutral],
   )
   const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
-  /** The chosen question's label when it isn't the topic's first (#2080): the page's words follow it. Null on the default. */
-  const chosenQuestion =
-    v4 && propositionParam && propositionParam !== stanceQ.data?.propositions?.[0]?.slug && stanceQ.data?.proposition === propositionParam
-      ? propositionLabel
-      : null
+  /** The label of the question the map shows, the default one included (#2080, owner 2026-12-06: the title and subtitle say
+   *  which question every conclusion is for or against). Null on a v1 topic. */
+  const chosenQuestion = v4 ? propositionLabel : null
   const positionReading = v4
     ? {
         notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),

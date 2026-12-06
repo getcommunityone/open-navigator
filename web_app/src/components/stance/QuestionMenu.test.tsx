@@ -37,3 +37,11 @@ describe('the key names the question (#2080)', () => {
     expect(questionWords('  ')).toEqual({ against: READING_WORDS.against, for: READING_WORDS.for })
   })
 })
+
+describe('the map subtitle names the question (#2080)', () => {
+  it('says what teal and red mean for that question', async () => {
+    const { questionCaption } = await import('../home/readingKey')
+    expect(questionCaption('clear or close a specific encampment')).toBe('Teal = for, red = against: Clear or close a specific encampment')
+    expect(questionCaption(null)).toBeNull()
+  })
+})
