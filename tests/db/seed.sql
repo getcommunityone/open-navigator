@@ -14,7 +14,8 @@ create table topic_transcript_link (
     video_id text not null,
     state_code text,
     city text,
-    jurisdiction_name text
+    jurisdiction_name text,
+    event_title text
 );
 
 create table topic_company (

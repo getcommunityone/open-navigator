@@ -34,6 +34,7 @@ from loguru import logger
 from opentelemetry import trace
 from pydantic import BaseModel, Field
 
+from api.student_events import not_student_event
 from api.routes.search_postgres import (
     STATE_NAME_TO_CODE,
     get_db_pool,
@@ -195,7 +196,7 @@ def topic_years_sql(slug: str, topic_id: int | None, scope: TimelineScope) -> tu
         )
         return sql, params
     params.append(topic_id)
-    w = ["l.topic_id = $1", *_where(scope, "l.state_code", ("l.jurisdiction_name",), params)]
+    w = ["l.topic_id = $1", *_where(scope, "l.state_code", ("l.jurisdiction_name",), params), not_student_event("l")]
     sql = (
         "SELECT extract(year FROM CASE WHEN l.event_date > current_date THEN NULL ELSE l.event_date END)::int AS y, "
         "count(DISTINCT l.video_id)::int AS meetings, NULL::int AS passages FROM topic_transcript_link l "
@@ -289,7 +290,7 @@ def period_sql(slug: str, topic_id: int | None, scope: TimelineScope, y0: int, y
         tkey = "l.jurisdiction_name" if grain == "place" else "l.state_code"
         tw = [
             f"l.topic_id = ${tid}", "l.event_date <= current_date",
-            "extract(year FROM l.event_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL",
+            "extract(year FROM l.event_date)::int IN ($1, $2)", f"{tkey} IS NOT NULL", not_student_event("l"),
         ]
         if scope.state_code:
             params.append(scope.state_code)

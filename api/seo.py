@@ -32,6 +32,8 @@ from xml.sax.saxutils import escape as xml_escape
 
 from loguru import logger
 
+from api.student_events import not_student_event
+
 _REPO = Path(__file__).resolve().parent.parent
 # The Databricks bundle stages this directory too (apps/open-navigator-web/build.sh).
 _SEO_DATA_DIRS = (_REPO / "web_app" / "src" / "data" / "seo",)
@@ -186,6 +188,7 @@ _STORY_STATES_SQL = """
            max(l.event_date) AS last_meeting
     FROM topic_transcript_link l
     WHERE l.topic_id = ANY($1::int[]) AND l.state_code IS NOT NULL
+      AND """ + not_student_event("l") + """
     GROUP BY l.topic_id, l.state_code
 """
 

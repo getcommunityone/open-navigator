@@ -215,6 +215,8 @@
     'meeting_video_kind':
         "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}} "
         "union select video_id from gold.data_center_meeting_mention where state_code in {{states}})",
+    'student_event_video':
+        "_s.video_id in (select video_id from gold.topic_transcript_link where state_code in {{states}})",
     'recorded_meeting_year':               "_s.state_code in {{states}}",
     'trending_term':                       "(_s.state_code in {{states}} or _s.state_code is null)",
     'trending_term_evidence':              "_s.state_code in {{states}}",
@@ -316,6 +318,7 @@
     'meeting_video_jurisdiction',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_video_kind',
+    'student_event_video',
     'recorded_meeting_year',
     'topic_meeting_year',
     'segmented_meeting', 'meeting_speaker_position', 'meeting_comment', 'data_center_comment', 'data_center_comment_place',

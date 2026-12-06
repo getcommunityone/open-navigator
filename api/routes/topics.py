@@ -41,6 +41,7 @@ from api.privacy_redaction import (
 )
 from api.routes.decision_people import DecisionPeople
 from api.routes.search_postgres import get_db_pool
+from api.student_events import not_student_event
 from api.topic_readings import TopicSide
 from api.topic_registry import resolve_slug, topic_status
 
@@ -344,6 +345,7 @@ _TOPIC_MEETINGS_WHERE = """
     WHERE l.topic_id = $1
       AND ($2::text IS NULL OR l.state_code = $2::text)
       AND ($3::text IS NULL OR """ + place_name_sql("l.city", "$3::text") + """ OR """ + place_name_sql("l.jurisdiction_name", "$3::text") + """)
+      AND """ + not_student_event("l") + """
 """
 
 _TOPIC_MEETINGS_SQL = f"""
@@ -825,6 +827,7 @@ _TOPIC_STATES_SQL = """
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL
       AND ($2::text IS NULL OR l.state_code = $2::text)
+      AND """ + not_student_event("l") + """
     GROUP BY l.state_code
     ORDER BY meetings DESC, l.state_code
 """
@@ -879,6 +882,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
     LEFT JOIN topic_meeting_lean tml ON tml.video_id = l.video_id AND tml.topic_id = l.topic_id
     LEFT JOIN meeting_video_kind k ON k.video_id = l.video_id
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+      AND """ + not_student_event("l") + """
       AND ($2::text IS NULL OR l.state_code = $2::text)
       AND k.is_public_meeting IS NOT FALSE
     ORDER BY l.state_code,
@@ -899,6 +903,7 @@ _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
            NULL::text AS public_stance
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+      AND """ + not_student_event("l") + """
       AND ($2::text IS NULL OR l.state_code = $2::text)
     ORDER BY l.state_code, l.event_date DESC NULLS LAST, l.n_keyword_hits DESC
 """
@@ -963,6 +968,7 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
         LEFT JOIN topic_meeting_lean tml ON tml.video_id = l.video_id AND tml.topic_id = l.topic_id
         LEFT JOIN meeting_video_kind k ON k.video_id = l.video_id
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+          AND """ + not_student_event("l") + """
           AND ($2::text IS NULL OR l.state_code = $2::text)
           AND k.is_public_meeting IS NOT FALSE
         ORDER BY l.state_code, l.video_id, l.n_keyword_hits DESC, l.topic_transcript_link_id
@@ -998,6 +1004,7 @@ _TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = """
                NULL::text AS public_stance
         FROM topic_transcript_link l
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
+          AND """ + not_student_event("l") + """
           AND ($2::text IS NULL OR l.state_code = $2::text)
         ORDER BY l.state_code, l.video_id, l.n_keyword_hits DESC, l.topic_transcript_link_id
     ),
@@ -1481,7 +1488,7 @@ _TOPIC_PLACES_SQL = """
 
 _TOPIC_STATE_TOTAL_SQL = """
     SELECT count(DISTINCT l.video_id)::int FROM topic_transcript_link l
-    WHERE l.topic_id = $1 AND l.state_code = $2
+    WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
 """
 
 
@@ -1966,6 +1973,7 @@ _TOPIC_PLACE_MEETINGS_SQL = """
             WHERE p.topic_id = l.topic_id AND p.jurisdiction_id = v.jurisdiction_id LIMIT 1
         ) j ON TRUE
         WHERE l.topic_id = $1 AND l.state_code = $2 AND v.jurisdiction_id = ANY($3::text[])
+          AND """ + not_student_event("l") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
@@ -1989,7 +1997,7 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
                i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
         FROM topic_transcript_link l
         JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
-        WHERE l.topic_id = $1 AND l.state_code = $2
+        WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
