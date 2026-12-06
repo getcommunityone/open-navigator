@@ -37,6 +37,21 @@ def test_stamp_channel_checked_updates_the_county_row_only():
     conn.commit.assert_called()
 
 
+def test_stamp_channel_checked_supports_municipalities_entity():
+    """#1593: entity='municipalities' stamps bronze_jurisdictions_municipalities_scraped."""
+    conn, cur = _conn(rowcount=1)
+    assert dp.stamp_channel_checked(conn, state_code="al", geoid="0177256", entity="municipalities") is True
+    update = [s for s in _sqls(cur) if "UPDATE" in s]
+    assert len(update) == 1
+    assert MUNIS in update[0] and COUNTIES not in update[0]
+    assert "channel_checked_at = NOW()" in update[0]
+    assert cur.execute.call_args_list[-1].args[1] == ("AL", "0177256")
+    conn.commit.assert_called()
+
+    with pytest.raises(ValueError, match="Unknown discover entity"):
+        dp.stamp_channel_checked(conn, state_code="AL", geoid="0177256", entity="planets")
+
+
 def test_stamp_for_a_jurisdiction_updates_both_tables_through_int_jurisdictions():
     conn, cur = _conn(rowcount=1)
     assert dp.stamp_channel_checked_for_jurisdiction(conn, "county_13223") == 2

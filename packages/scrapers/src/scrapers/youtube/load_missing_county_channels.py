@@ -17,7 +17,7 @@ import csv
 import subprocess
 import sys
 import threading
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Iterable
 from pathlib import Path
 from typing import Any, TypeVar
 
@@ -61,22 +61,52 @@ def resolve_database_url(explicit: str | None, *, target: str = "dev") -> str:
 
 
 DEFAULT_RECHECK_AFTER_DAYS = 7
+DEFAULT_ENTITIES: tuple[str, ...] = ("counties", "municipalities")
+_ENTITY_SPEC: dict[str, tuple[str, str]] = {
+    "counties": ("county", "bronze.bronze_jurisdictions_counties_scraped"),
+    "municipalities": ("municipality", "bronze.bronze_jurisdictions_municipalities_scraped"),
+}
 
 
-def missing_counties_sql(
-    *, with_cohort: bool, recheck_after_days: int
+def parse_entities(raw: str | Iterable[str] | None) -> tuple[str, ...]:
+    """Parse ``--entities`` (e.g. ``'counties,municipalities'``) into deduplicated entity names (#1593)."""
+    if raw is None:
+        return DEFAULT_ENTITIES
+    parts = raw.split(",") if isinstance(raw, str) else list(raw)
+    out: list[str] = []
+    for part in parts:
+        key = str(part).strip().lower()
+        if not key:
+            continue
+        if key not in _ENTITY_SPEC:
+            raise ValueError(
+                f"Unknown entity {part!r}; expected a comma-separated subset of {', '.join(DEFAULT_ENTITIES)}"
+            )
+        if key not in out:
+            out.append(key)
+    if not out:
+        raise ValueError(f"--entities must include at least one of {', '.join(DEFAULT_ENTITIES)}")
+    return tuple(out)
+
+
+def missing_jurisdictions_sql(
+    *, entity: str = "counties", with_cohort: bool, recheck_after_days: int
 ) -> str:
-    """SQL for counties Discover should search this run (#1591).
+    """SQL for counties or municipalities Discover should search this run (#1591, #1593).
 
-    A county is done when it has a channel in ``int_events_channels`` (matched on
+    A jurisdiction is done when it has a channel in ``int_events_channels`` (matched on
     ``jurisdiction_id``) or a channel id/url on its scraped bronze row, which is
     the same "done" the dashboard counts. Ids are ``<slug>_<geoid>``; the old
     ``LIKE 'county_%'`` filter matched nothing, so every county was re-searched
-    every run. Counties tried within ``recheck_after_days`` are skipped, and the
+    every run. Jurisdictions tried within ``recheck_after_days`` are skipped, and the
     rest come never-checked first, then oldest check, so a run that stops resumes
     where it left off instead of restarting at the top of the alphabet.
     """
-    sql = """
+    key = (entity or "").strip().lower()
+    if key not in _ENTITY_SPEC:
+        raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
+    jtype, scraped_table = _ENTITY_SPEC[key]
+    sql = f"""
         SELECT
             j.jurisdiction_id,
             j.geoid,
@@ -95,11 +125,11 @@ def missing_counties_sql(
             ORDER BY iw.website_source NULLS LAST, iw.website_url
             LIMIT 1
         ) w ON true
-        LEFT JOIN bronze.bronze_jurisdictions_counties_scraped s
+        LEFT JOIN {scraped_table} s
           ON s.usps = j.state_code
          AND s.geoid = j.geoid
         WHERE j.state_code = %(state)s
-          AND j.jurisdiction_type = 'county'
+          AND j.jurisdiction_type = '{jtype}'
           AND COALESCE(NULLIF(s.youtube_channel_id, ''), NULLIF(s.youtube_channel_url, '')) IS NULL
           AND NOT EXISTS (
               SELECT 1
@@ -118,16 +148,32 @@ def missing_counties_sql(
     return sql
 
 
-def fetch_missing_counties(
+def missing_counties_sql(
+    *, with_cohort: bool, recheck_after_days: int
+) -> str:
+    """Backward-compatible wrapper for county selection SQL (#1591)."""
+    return missing_jurisdictions_sql(
+        entity="counties", with_cohort=with_cohort, recheck_after_days=recheck_after_days
+    )
+
+
+def fetch_missing_jurisdictions(
     database_url: str,
     state_code: str,
     *,
+    entity: str = "counties",
     data_center_jids: frozenset[str] | None = None,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
 ) -> list[dict[str, Any]]:
     recheck = max(0, int(recheck_after_days))
-    sql = missing_counties_sql(
-        with_cohort=data_center_jids is not None, recheck_after_days=recheck
+    key = (entity or "").strip().lower()
+    if key not in _ENTITY_SPEC:
+        raise ValueError(f"Unknown entity {entity!r}; expected one of {', '.join(DEFAULT_ENTITIES)}")
+    jtype, _ = _ENTITY_SPEC[key]
+    sql = missing_jurisdictions_sql(
+        entity=key,
+        with_cohort=data_center_jids is not None,
+        recheck_after_days=recheck,
     )
     params: dict[str, Any] = {"state": state_code, "recheck_days": recheck}
     if data_center_jids is not None:
@@ -145,6 +191,8 @@ def fetch_missing_counties(
             "jurisdiction_id": r[0],
             "geoid": r[1],
             "county_name": r[2],
+            "jurisdiction_type": jtype,
+            "entity": key,
             "website_url": r[3] or "",
             "scraped_youtube_channels": r[4] or [],
             "scraped_homepage_url": r[5] or "",
@@ -152,6 +200,22 @@ def fetch_missing_counties(
         }
         for r in rows
     ]
+
+
+def fetch_missing_counties(
+    database_url: str,
+    state_code: str,
+    *,
+    data_center_jids: frozenset[str] | None = None,
+    recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+) -> list[dict[str, Any]]:
+    return fetch_missing_jurisdictions(
+        database_url,
+        state_code,
+        entity="counties",
+        data_center_jids=data_center_jids,
+        recheck_after_days=recheck_after_days,
+    )
 
 
 def choose_scraped_channel(channels: Any) -> dict[str, Any]:
@@ -272,6 +336,9 @@ async def discover_channels(
         total = len(rows)
         for idx, row in enumerate(rows, 1):
             county_name = str(row["county_name"]).strip()
+            raw_type = str(row.get("jurisdiction_type") or row.get("entity") or "county").strip().lower()
+            is_municipality = raw_type in ("municipality", "municipalities")
+            jtype = "municipality" if is_municipality else "county"
             website = str(row.get("website_url") or "").strip() or None
             if skip_homepage_scrape:
                 website = None
@@ -290,6 +357,7 @@ async def discover_channels(
                     {
                         "jurisdiction_id": row["jurisdiction_id"],
                         "county_name": county_name,
+                        "jurisdiction_type": jtype,
                         "website_url": website or "",
                         "channel_id": scraped_top.get("channel_id", "") or "",
                         "channel_url": scraped_top.get("channel_url", "") or "",
@@ -314,9 +382,9 @@ async def discover_channels(
             try:
                 channels = await _run_with_vpn_wait(
                     f"discover {county_name}, {state_code}",
-                    lambda cn=county_name, ws=website: discovery.discover_channels(
-                        city_name=None,
-                        county_name=cn,
+                    lambda cn=county_name, ws=website, muni=is_municipality: discovery.discover_channels(
+                        city_name=cn if muni else None,
+                        county_name=None if muni else cn,
                         state_code=state_code,
                         homepage_url=ws,
                     ),
@@ -339,6 +407,7 @@ async def discover_channels(
                 {
                     "jurisdiction_id": row["jurisdiction_id"],
                     "county_name": county_name,
+                    "jurisdiction_type": jtype,
                     "website_url": website or "",
                     "channel_id": top.get("channel_id", "") or "",
                     "channel_url": top.get("channel_url", "") or "",
@@ -366,6 +435,7 @@ def write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
     fieldnames = [
         "jurisdiction_id",
         "county_name",
+        "jurisdiction_type",
         "website_url",
         "channel_id",
         "channel_url",
@@ -404,6 +474,7 @@ def load_candidates_for_state(
     python: str,
     max_videos: int = 100,
     min_duration_seconds: int = 120,
+    jurisdiction_type: str = "county",
 ) -> int:
     """Load a state's candidate CSV into bronze; return subprocess exit code."""
     if not _LOAD_SCRIPT.is_file():
@@ -420,7 +491,7 @@ def load_candidates_for_state(
         "--state",
         state_code,
         "--jurisdiction-type",
-        "county",
+        jurisdiction_type,
         "--max-videos",
         str(max_videos),
         "--min-duration-seconds",
@@ -445,24 +516,30 @@ def discover_one_state(
     max_videos: int = 100,
     min_duration_seconds: int = 120,
     recheck_after_days: int = DEFAULT_RECHECK_AFTER_DAYS,
+    entities: Iterable[str] = DEFAULT_ENTITIES,
 ) -> int:
-    """Discover candidate channels for one state; returns # rows with a channel.
+    """Discover candidate channels for one state across ``entities``; returns # rows with a channel.
 
     When ``load`` is true, immediately catalogs each candidate with a channel_id
-    so scraped bronze ``discovered_at`` advances during the run (#740).
+    so scraped bronze ``discovered_at`` advances during the run (#740, #1593).
     """
-    missing = fetch_missing_counties(
-        db_url,
-        state_code,
-        data_center_jids=data_center_jids,
-        recheck_after_days=recheck_after_days,
-    )
-    logger.info("Missing county mappings in {}: {}", state_code, len(missing))
+    entity_list = parse_entities(entities)
+    missing: list[dict[str, Any]] = []
+    for entity in entity_list:
+        entity_rows = fetch_missing_jurisdictions(
+            db_url,
+            state_code,
+            entity=entity,
+            data_center_jids=data_center_jids,
+            recheck_after_days=recheck_after_days,
+        )
+        logger.info("Missing {} mappings in {}: {}", entity, state_code, len(entity_rows))
+        missing.extend(entity_rows)
     if not missing:
-        logger.success("No missing county mappings for {}", state_code)
+        logger.success("No missing jurisdiction mappings for {}", state_code)
         return 0
 
-    # Stamp each county as it is tried, so Discover's Last activity moves during the run (#770).
+    # Stamp each jurisdiction as it is tried, so Discover's Last activity moves during the run (#770, #1593).
     progress_conn = None
     try:
         progress_conn = psycopg2.connect(db_url)
@@ -471,7 +548,12 @@ def discover_one_state(
 
     def on_checked(row: dict[str, Any]) -> None:
         if progress_conn is not None:
-            stamp_channel_checked(progress_conn, state_code=state_code, geoid=str(row.get("geoid") or ""))
+            stamp_channel_checked(
+                progress_conn,
+                state_code=state_code,
+                geoid=str(row.get("geoid") or ""),
+                entity=str(row.get("entity") or "counties"),
+            )
 
     try:
         results = asyncio.run(
@@ -497,12 +579,14 @@ def discover_one_state(
     )
 
     if load and with_channel > 0:
+        default_jtype = _ENTITY_SPEC[entity_list[0]][0] if len(entity_list) == 1 else "county"
         ec = load_candidates_for_state(
             out_path,
             state_code,
             python=python or sys.executable,
             max_videos=max_videos,
             min_duration_seconds=min_duration_seconds,
+            jurisdiction_type=default_jtype,
         )
         if ec != 0:
             logger.warning(
@@ -568,15 +652,29 @@ def main() -> int:
         help="When --load, skip videos shorter than this (default: 120)",
     )
     p.add_argument(
+        "--entities",
+        default=",".join(DEFAULT_ENTITIES),
+        help=(
+            "Comma-separated entity types to search: counties, municipalities "
+            f"(default: {','.join(DEFAULT_ENTITIES)}; #1593)"
+        ),
+    )
+    p.add_argument(
         "--recheck-after-days",
         type=int,
         default=DEFAULT_RECHECK_AFTER_DAYS,
         help=(
-            "Skip counties a Discover run already searched within this many days "
-            f"(default: {DEFAULT_RECHECK_AFTER_DAYS}; 0 = search every county still missing a channel)"
+            "Skip jurisdictions a Discover run already searched within this many days "
+            f"(default: {DEFAULT_RECHECK_AFTER_DAYS}; 0 = search every jurisdiction still missing a channel)"
         ),
     )
     args = p.parse_args()
+
+    try:
+        entities = parse_entities(args.entities)
+    except ValueError as exc:
+        logger.error("{}", exc)
+        return 2
 
     wait_until_vpn_up("discover startup")
 
@@ -620,6 +718,7 @@ def main() -> int:
             max_videos=int(args.max_videos),
             min_duration_seconds=int(args.min_duration_seconds),
             recheck_after_days=int(args.recheck_after_days),
+            entities=entities,
         )
     return 0
 
