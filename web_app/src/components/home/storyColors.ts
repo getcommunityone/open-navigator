@@ -11,6 +11,9 @@ export const BOX_COLORS: Record<Stance | 'meetings' | 'none', string> = {
   none: HOUSE_THEME.neutral,
 }
 
+/** States with meetings but no stance on record, light to dark by their real meeting count (#1103). */
+export const MEETING_GREYS = ['#D2D8DA', '#B3BCC0', '#8F9A9F', '#6B777D'] as const
+
 export const STANCE_LABEL: Record<Stance, string> = {
   against: 'Spoke against',
   for: 'Spoke for',

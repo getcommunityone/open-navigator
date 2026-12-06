@@ -10,6 +10,20 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { dotSides, speakersOf, sumStances, type StanceCounts } from '../../utils/boxSplit'
+import {
+  areaReading,
+  placeReading,
+  readingColor,
+  readingFill,
+  readingLine,
+  sumReadings,
+  topicReadingKey,
+  anyNotChecked,
+  sideNoun,
+  type AreaReading,
+  type ReadingFill,
+} from '../home/readingKey'
+import type { PublishReason, TopicAreaReading, TopicSide } from '../../api/topics'
 import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stanceLine, stanceMapKey } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
@@ -59,6 +73,10 @@ export interface PlaceCount extends LeanCounts {
   official_divided_meetings?: number
   /** Topic stories (#1349): meetings the AI read where the public didn't speak on the topic (missing, never split). */
   silent_meetings?: number
+  /** v4 readings (#2016): meetings read for the side's position, and whether this government may be coloured with a side. */
+  lean_meetings?: number
+  publishable?: boolean | null
+  publish_reason?: PublishReason | null
 }
 
 
@@ -119,6 +137,13 @@ interface Props {
    * and the panel crowded the map. Story Overview keeps the default (true).
    */
   chrome?: boolean
+  /**
+   * The topic's v4 position readings (#2016). With it, a county is filled teal or red ONLY where publishable (the API's
+   * `by_county` row, else its governments' `by_place` rows), plum where meetings were read but it is not, and grey where
+   * none was read; towns are filled by their own `by_place` reading; the key is the shared `topicReadingKey`. Without it,
+   * the v1 and speaker colouring is unchanged. `byCounty` may be empty (`proposition_area_summary` not built yet).
+   */
+  positionReading?: { side: TopicSide; byCounty: TopicAreaReading[]; stateArea?: TopicAreaReading | null } | null
   /** Extra real findings for the title (#1409): the topic's timeline years, heat by year, the top concern in opposing turns. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
 }
@@ -136,7 +161,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -231,7 +256,21 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const counts = new Map([...byCounty].map(([id, ps]) => [id, ps.reduce((a, p) => a + p.meetings, 0)]))
     const stances = new Map<string, StanceCounts>()
     const captions = new Map<string, StanceCounts>()
+    // v4 (#2016): each county's reading, from the API's area row when it has one, else summed over its governments.
+    const apiCounty = new Map((positionReading?.byCounty ?? []).map((a) => [a.area_id, a]))
+    const readings = new Map<string, AreaReading>()
+    const fills = new Map<string, ReadingFill>()
+    if (positionReading) {
+      for (const [id, ps] of byCounty) {
+        const a = apiCounty.get(id)
+        const r = a ? areaReading(a) : sumReadings(ps.map(placeReading))
+        readings.set(id, r)
+        const f = readingFill(r)
+        if (f) fills.set(id, f)
+      }
+    }
     for (const [id, ps] of byCounty) {
+      if (positionReading) break
       const st = sumStances(ps)
       if (speakersOf(st) > 0) stances.set(id, st)
       const comments = commentBands(ps)
@@ -240,6 +279,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // #1117: Jev's public-against / disagreement meetings summed over the county's governments.
     const leans = new Map<string, { public_against_meetings: number; disagreement_meetings: number }>()
     for (const [id, ps] of byCounty) {
+      if (positionReading) break
       const l = ps.reduce(
         (a, p) => ({
           public_against_meetings: a.public_against_meetings + Math.max(0, p.public_against_meetings || 0),
@@ -249,8 +289,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )
       if (l.public_against_meetings > 0 || l.disagreement_meetings > 0) leans.set(id, l)
     }
-    return { byCounty, counts, stances, captions, leans, rings, unplaced }
-  }, [grid, byPlace])
+    return { byCounty, counts, stances, captions, leans, rings, unplaced, readings, fills }
+  }, [grid, byPlace, positionReading])
 
   // Each dot's side (grid order): a county with speakers on record is banded left to right by its real counts, as on the home map.
   const sides = useMemo(() => {
@@ -258,6 +298,13 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const idx = new Map<string, number[]>()
     grid.dots.forEach((d, i) => idx.set(d.id, [...(idx.get(d.id) ?? []), i]))
     const out = new Array<ReturnType<typeof dotSides>[number]>(grid.dots.length).fill(null)
+    // v4 (#2016): a county is one colour, never banded by counts.
+    if (positionReading) {
+      grid.dots.forEach((d, i) => {
+        out[i] = placed.fills.get(d.id) ?? null
+      })
+      return out
+    }
     for (const [id, st] of new Map([...placed.stances, ...placed.captions])) {
       const is = idx.get(id) ?? []
       dotSides(is.map((i) => grid.dots[i]!), st).forEach((side, k) => {
@@ -265,7 +312,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       })
     }
     return out
-  }, [grid, placed])
+  }, [grid, placed, positionReading])
   // Keyboard (#1146): one tab stop, the arrows move west to east between the counties with meetings (all, when none).
   const order = useMemo(() => {
     if (!grid || !placed) return []
@@ -322,7 +369,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   }
   if (!grid || !placed || !sides) return <MapSkeleton aspect={aspect} />
 
-  const { byCounty, counts, stances, captions, leans, rings, unplaced } = placed
+  const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
   const max = Math.max(0, ...counts.values())
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   const colorFor = (i: number, n: number | undefined): string => {
@@ -335,6 +382,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
   }
+  const fillOfPlace = (p: PlaceCount): ReadingFill | null => (positionReading ? readingFill(placeReading(p)) : null)
   const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id) && !captions.has(id)).length
   const disagreeCounties = new Set([...leans].filter(([, l]) => hasDisagreement(l)).map(([id]) => id))
   const speakersTotal = [...stances.values()].reduce((a, st) => a + speakersOf(st), 0)
@@ -351,7 +399,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     if (!n) return `${countyLabel(id)}: no meetings found`
     const parts = (byCounty.get(id) ?? []).map((p) => `${p.jurisdiction_name ?? p.jurisdiction_id} ${fmt(p.meetings)}`)
     const ps = byCounty.get(id) ?? []
-    const st = positions
+    const st = positionReading
+      ? readingLine(readings.get(id), positionReading.side)
+      : positions
       ? positionLine({ state_code: id, ...sumStances(ps), silent_meetings: ps.reduce((a, p) => a + Math.max(0, p.silent_meetings ?? 0), 0) }, positions)
       : stanceLine(stances.get(id))
     const lean = leanLine(leans.get(id))
@@ -517,6 +567,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const states = Object.entries(STATE_CODE_TO_NAME)
     .filter(([c]) => FIPS_OF_CODE[c] && FIPS_OF_CODE[c] !== '72')
     .sort((a, b) => a[1].localeCompare(b[1]))
+  const stateReadMeetings = positionReading ? [...readings.values()].reduce((n, r) => n + r.read, 0) : 0
+  const stateAreaLine = positionReading?.stateArea ? readingLine(areaReading(positionReading.stateArea), positionReading.side) : null
   const unplacedHere = unplaced.reduce((a, p) => a + p.meetings, 0)
   const unplacedAll = unplacedHere + Math.max(0, unplacedMeetings)
 
@@ -545,7 +597,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const sideWords = positions
     ? { ...LEGEND_LABEL, against: positions.against, for: positions.for, neutral: positions.split }
     : { ...LEGEND_LABEL, against: 'Against', for: 'For', neutral: 'Neutral' }
-  const fullKey: LegendItem[] = [
+  // v4 (#2016): the shared key, the same entries and words as the national and state maps; only the geometry's own entries
+  // (a ring for a town, the focus county) are this map's.
+  const notChecked = positionReading ? anyNotChecked([...readings.values(), ...byPlace.map(placeReading)]) : false
+  const fullKey: LegendItem[] = positionReading
+    ? [
+        ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
+        ...topicReadingKey({ notChecked }),
+        ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
+        ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
+      ]
+    : [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     ...(anySide ? stanceMapKey.stances(sideWords) : []),
     stanceMapKey.meetingsRamp(anySide ? undefined : `Meetings on ${subjectWords} (darker = more meetings)`),
@@ -553,8 +615,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
     stanceMapKey.empty(),
   ]
-  // The grey ramp waits in "How to read this map" when sides are drawn (#1840, owner 2026-12-04).
-  const { key: legend, reading: readingKey } = splitCountyKey(fullKey, anySide)
+  // The grey ramp waits in "How to read this map" when sides are drawn (#1840, owner 2026-12-04). The v4 key keeps every entry.
+  const { key: legend, reading: readingKey } = positionReading ? { key: fullKey, reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -652,7 +714,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
-              fill: 'transparent',
+              fill: positionReading ? (fillOfPlace(g.place) ? readingColor(fillOfPlace(g.place)!) : 'transparent') : 'transparent',
               stroke,
               strokeWidth: grid.step * (mine ? 0.34 : 0.18),
               'data-scope-city': mine ? '' : undefined,
@@ -686,7 +748,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                   }
                 : {}),
             }
-            const tip = <title>{ringLabel(g.place)}</title>
+            const tip = <title>{[ringLabel(g.place), positionReading ? readingLine(placeReading(g.place), positionReading.side) : null].filter(Boolean).join('. ')}</title>
             return school ? (
               <rect key={g.place.jurisdiction_id} {...common} x={g.x - rad * 0.85} y={g.y - rad * 0.85} width={rad * 1.7} height={rad * 1.7}>
                 {tip}
@@ -833,6 +895,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           </div>
         )
       })()}
+      {stateAreaLine && (
+        <p className="stance-note" data-testid="state-reading">
+          Across {stateName}: {stateAreaLine}
+        </p>
+      )}
       {unplacedAll > 0 && (
         <p className="stance-note" data-unplaced={unplacedAll}>
           {unplacedHere > 0 && unplacedAll === unplacedHere
@@ -858,7 +925,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       {max > 0 && (
         <>
           <p className="stance-note">
-            {positions
+            {positionReading
+              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; plum means it came up but no clear public position is known; grey means the meetings have not been read yet.`
+              : positions
               ? stances.size > 0
                 ? `The colors come from software reading the transcripts of ${plural(speakersTotal)} where the public spoke, in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were. They are not a count of speakers.${positions.forMeans ? ` ${positions.forMeans}.` : ''}`
                 : `No meeting in ${stateName} shows the public taking a side yet; counties show only how many meetings there were.`
