@@ -267,7 +267,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // still work), carried in the URL so the label, the data and a refresh agree. The data is read for the side that matches
   // (all -> all, public -> public, officials -> council; divergence colours by the public and highlights where the officials
   // took the opposite side). ?proposition= is honoured when present; the API default (the topic's first) otherwise.
-  const reading = useTopicReading({ topicId: def.topicId, sp, setSp })
+  const reading = useTopicReading({ topicId: def.topicId, sp, setSp, scope: { stateCode, city } })
   const { choice, compare, propositionParam, side, carryReading, v4, stance, positionReading, statusLine, compareControl, readingNotes } = reading
   // A chosen question (#2080) brings its own words: on it, for and against mean for or against that action.
   const words = reading.chosenQuestion ? questionPositions(topicPositions(def.slug), reading.chosenQuestion) : topicPositions(def.slug)

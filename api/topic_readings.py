@@ -266,13 +266,17 @@ def _registry_labels() -> dict[int, dict[str, str]]:
 #: A proposition needs this many positioned meetings (for + against) in the scope before it can be the contested pick (#2101).
 CONTESTED_FLOOR = 5
 
-DEFAULT_REASONS = ("most_contested", "fallback_p1", "explicit")
+DEFAULT_REASONS = ("most_contested", "fallback_p1", "explicit", "unavailable")
+
+
+class _PickUnavailable(Exception):
+    """The summary mart could not be read, so the scope's pick is unknown (not the same as nothing contested)."""
 
 
 @dataclass(frozen=True)
 class PropositionChoice:
     """The proposition a map request reads, and the topic's propositions (slug, label), lowest pN first.
-    ``default_reason`` says how it was chosen (#2101); ``contested`` / ``contested_counts`` describe the pick."""
+    ``default_reason`` says how it was chosen (#2101; "unavailable" = p1 because the summary could not be read); ``contested`` / ``contested_counts`` describe the pick."""
 
     slug: str
     propositions: tuple[tuple[str, str], ...]
@@ -318,14 +322,15 @@ _SCOPE_COLS = (
 )
 _AREA_SCOPE_SQL = (
     f"SELECT {_SCOPE_COLS} FROM proposition_area_summary WHERE topic_id = $1 AND axis = 'public_presence' "
-    "AND area_level = $2 AND area_id = $3 GROUP BY proposition_slug"
+    "AND area_level = $2 AND area_id = $3 AND publishable GROUP BY proposition_slug"
 )
 _PLACE_SCOPE_SQL = (
     f"SELECT {_SCOPE_COLS} FROM proposition_place_summary WHERE topic_id = $1 AND axis = 'public_presence' "
-    "AND state_code = $2 AND " + place_name_sql("jurisdiction_name", "$3") + " GROUP BY proposition_slug"
+    "AND state_code = $2 AND publishable AND " + place_name_sql("jurisdiction_name", "$3") + " GROUP BY proposition_slug"
 )
 
 _CONTEST_TTL_SECONDS = 300.0
+_CONTEST_CACHE_MAX = 512  # town scopes come from ?city=, so the cache is capped: past the cap it starts over
 _contest_cache: dict[tuple[Any, ...], tuple[float, Optional[tuple[str, int, int]]]] = {}
 
 
@@ -354,11 +359,13 @@ async def _scope_pick(
             rows = [dict(r) for r in await conn.fetch(sql, *args)]
         except asyncpg.exceptions.PostgresError as e:
             logger.warning("topic readings: summary unavailable for the contested pick ({}); p1", e)
-            return None  # not cached: a missing mart may be back next request
+            raise _PickUnavailable from e  # not cached: a missing mart may be back next request
         pick = pick_most_contested(rows, order)
         span.set_attribute("topics.contested", pick is not None)
         if pick:
             span.set_attribute("topics.contested_pick", pick[0])
+    if len(_contest_cache) >= _CONTEST_CACHE_MAX:
+        _contest_cache.clear()
     _contest_cache[key] = (time.monotonic(), pick)
     return pick
 
@@ -399,7 +406,14 @@ async def resolve_proposition(
         if requested:
             span.set_attribute("topics.proposition", requested)
             return PropositionChoice(slug=requested, propositions=props)
-        pick = await _scope_pick(conn, topic_id, slugs, state_code, city_like, county_geoid)
+        try:
+            pick = await _scope_pick(conn, topic_id, slugs, state_code, city_like, county_geoid)
+        except _PickUnavailable:
+            # p1, but not "nothing contested": the UI must not report a finding about the scope it could not read.
+            choice = PropositionChoice(slug=slugs[0], propositions=props, default_reason="unavailable")
+            span.set_attribute("topics.proposition", choice.slug)
+            span.set_attribute("topics.default_reason", choice.default_reason)
+            return choice
         if pick:
             choice = PropositionChoice(
                 slug=pick[0], propositions=props, default_reason="most_contested", contested=True,

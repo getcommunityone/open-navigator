@@ -341,7 +341,7 @@ export interface TopicStanceMap {
   proposition?: string | null
   propositions?: TopicProposition[]
   /** #2101: how the proposition was chosen; `fallback_p1` means no question is contested in this scope yet. */
-  default_reason?: 'most_contested' | 'fallback_p1' | 'explicit' | null
+  default_reason?: TopicDefaultReason | null
   contested?: boolean
   contested_counts?: { for: number; against: number } | null
   /** False until the AI reading (`topic_meeting_lean`, #1126) has this topic: the map shows meetings only. */
@@ -350,6 +350,27 @@ export interface TopicStanceMap {
 }
 
 /** Meetings per state with the AI reading behind a topic story's four-colour box map (#1127). */
+/** #2101: how a page's question was chosen. `unavailable` = p1 because the summary could not be read (not "nothing contested"). */
+export type TopicDefaultReason = 'most_contested' | 'fallback_p1' | 'explicit' | 'unavailable'
+
+/** The question a topic page opens on for its scope (#2101), asked once per page so every map, caption and list agree. */
+export interface TopicDefaultProposition {
+  topic_id: number
+  proposition: string | null
+  propositions: { slug: string; label: string }[]
+  default_reason: TopicDefaultReason | null
+  contested: boolean
+  contested_counts: { for: number; against: number } | null
+}
+
+export async function fetchTopicDefaultProposition(
+  topicId: number,
+  params: { state?: string; city?: string } = {},
+): Promise<TopicDefaultProposition> {
+  const res = await api.get<TopicDefaultProposition>(`/topics/${topicId}/default-proposition`, { params })
+  return res.data
+}
+
 export async function fetchTopicStanceMap(
   topicId: number,
   params: { state?: string; side?: TopicSide; proposition?: string } = {},

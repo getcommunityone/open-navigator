@@ -1,7 +1,7 @@
 import { useCallback, useMemo, type ReactNode } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
 import { useQuery, keepPreviousData } from '@tanstack/react-query'
-import { fetchTopicDivergence, fetchTopicStanceMap, type TopicSide } from '../api/topics'
+import { fetchTopicDefaultProposition, fetchTopicDivergence, fetchTopicStanceMap, type TopicSide } from '../api/topics'
 import {
   anyNotChecked,
   compareReading,
@@ -22,10 +22,35 @@ import { topicStanceForMap } from '../utils/topicStance'
  * the v4 state readings for the side that choice names, and divergence for the officials' validation. One hook so the topic
  * stories and the Data Center Story read the same readings the same way, and the label, the menu and the data move together.
  */
-export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: URLSearchParams; setSp: SetURLSearchParams }) {
+export function useTopicReading({
+  topicId,
+  sp,
+  setSp,
+  scope,
+}: {
+  topicId: number
+  sp: URLSearchParams
+  setSp: SetURLSearchParams
+  /** The page's place scope (#2101): the question it opens on is the most contested one there. */
+  scope?: { stateCode?: string | null; city?: string | null }
+}) {
   const choice = parseCompare(sp)
   const compare = choice.compare
-  const propositionParam = sp.get('proposition') || undefined
+  const askedParam = sp.get('proposition') || undefined
+  const scopeState = scope?.stateCode || undefined
+  const scopeCity = scopeState ? scope?.city || undefined : undefined
+  // #2101: with no `?proposition=`, the page asks ONCE which question is most contested in its scope, then sends that
+  // slug to every request (state map, divergence, county map, caption, meetings), so one page never mixes the nation's,
+  // the state's and the town's picks.
+  const defaultQ = useQuery({
+    queryKey: ['topic-story', topicId, 'default-proposition', scopeState ?? '', scopeCity ?? ''],
+    queryFn: () => fetchTopicDefaultProposition(topicId, { state: scopeState, city: scopeCity }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    enabled: topicId > 0 && !askedParam,
+  })
+  const pickSettled = !!askedParam || !defaultQ.isPending
+  const propositionParam = askedParam ?? defaultQ.data?.proposition ?? undefined
   // Divergence: public vs. voting officials per state, for the same proposition as the map. It also says whether the officials'
   // readings are validated: All comments reads the public alone until they are. The previous answer is kept while a changed
   // "Exclude neutral" refetches, so the side the page reads never flips back and forth.
@@ -35,7 +60,7 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
     staleTime: 5 * 60_000,
     retry: 1,
     placeholderData: keepPreviousData,
-    enabled: topicId > 0,
+    enabled: topicId > 0 && pickSettled,
   })
   const divergence = divergenceQ.data ?? null
   const officialsValidated = divergence?.officials_validated === true
@@ -67,12 +92,13 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
   /** The compare choice and proposition travel with the story's own links (a state's story, a town's story). */
   const carryReading = (n: URLSearchParams) => {
     writeCompare(n, choice)
-    if (propositionParam) n.set('proposition', propositionParam)
+    // Only a question the reader chose travels: a default is re-picked for the next page's own scope (#2101).
+    if (askedParam) n.set('proposition', askedParam)
     return n
   }
   // "All comments" reads the public's alone until the officials validate, which divergence says. The state map waits for that
   // answer, so the map is first drawn on the side it keeps: it is never drawn on the public's and then redrawn on all.
-  const sideSettled = compare !== 'all' || !divergenceQ.isPending
+  const sideSettled = pickSettled && (compare !== 'all' || !divergenceQ.isPending)
   const stanceQ = useQuery({
     queryKey: ['topic-story', topicId, 'state-map', side, propositionParam ?? ''],
     queryFn: () => fetchTopicStanceMap(topicId, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
@@ -91,7 +117,7 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
   /** The label of the question the map shows, the default one included (#2080, owner 2026-12-06: the title and subtitle say
    *  which question every conclusion is for or against). Null on a v1 topic. */
   // Only while the map's data is the question the URL names: during a switch the page keeps neither question's words.
-  const showingAsked = !propositionParam || stanceQ.data?.proposition === propositionParam
+  const showingAsked = !askedParam || stanceQ.data?.proposition === askedParam
   const chosenQuestion = v4 && showingAsked ? propositionLabel : null
   const positionReading = v4
     ? {
@@ -117,7 +143,7 @@ export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: U
       <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
       <CompareMenu choice={choice} onChange={applyCompare} />
       {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}
-      {stanceQ.data?.default_reason === 'fallback_p1' && stanceQ.data.contested === false ? (
+      {!askedParam && defaultQ.data?.default_reason === 'fallback_p1' && defaultQ.data.contested === false ? (
         <span className="text-xs text-stone-600" data-testid="nothing-contested">
           Nothing contested here yet
         </span>

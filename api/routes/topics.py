@@ -343,7 +343,7 @@ class TopicMeetingList(BaseModel):
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit"]] = None
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
 
@@ -1098,7 +1098,7 @@ class TopicStanceMap(BaseModel):
     propositions: List[PropositionRef] = []
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit"]] = None
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     # False when topic_meeting_lean isn't in this database yet or has no row for the topic: the map shows
@@ -1180,6 +1180,45 @@ def merge_v4_stance_by_state(
             )
         )
     return out
+
+
+class TopicDefaultProposition(BaseModel):
+    """The question a topic page opens on for its scope (#2101), read once per page so every map, caption and list on it
+    shows the same question."""
+
+    topic_id: int
+    proposition: Optional[str] = None  # None: a v1 topic with no proposition readings
+    propositions: List[PropositionRef] = Field(default_factory=list)
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
+    contested: bool = False
+    contested_counts: Optional[Dict[str, int]] = None
+
+
+@router.get("/{topic_id}/default-proposition", response_model=TopicDefaultProposition)
+async def topic_default_proposition(
+    topic_id: int = Path(..., description="Topic id."),
+    state: Optional[str] = Query(None, description="Optional 2-letter state code: the state's pick."),
+    city: Optional[str] = Query(None, description="Optional city or town (with state): the town's pick."),
+) -> TopicDefaultProposition:
+    """The most contested proposition for the page's scope (#2101): a town with ``state`` + ``city``, a state with
+    ``state``, else the nation. The page passes the answer as ``proposition=`` to its map, caption and list requests, so
+    the one-question-per-page rule (#2016) holds even when those requests are scoped differently."""
+    state_code = state.strip().upper() if state else None
+    city_like = _city_param(city) if state_code else None
+    with tracer.start_as_current_span("topic-default-proposition") as span:
+        span.set_attribute("topics.topic_id", topic_id)
+        span.set_attribute("topics.state", state_code or "")
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            choice = await readings.resolve_proposition(conn, topic_id, None, state_code=state_code, city_like=city_like)
+        if choice is None:
+            return TopicDefaultProposition(topic_id=topic_id)
+        return TopicDefaultProposition(
+            topic_id=topic_id,
+            proposition=choice.slug,
+            propositions=[PropositionRef(slug=sl, label=lb) for sl, lb in choice.propositions],
+            **choice.response_fields(),
+        )
 
 
 @router.get("/{topic_id}/state-map", response_model=TopicStanceMap)
@@ -1307,7 +1346,7 @@ class TopicPlaces(BaseModel):
     propositions: List[PropositionRef] = []
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit"]] = None
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     # v4 only: the state, and each county in it, from proposition_area_summary with the publish gate.
@@ -1727,7 +1766,7 @@ class TopicDivergence(BaseModel):
     proposition: Optional[str] = None
     # #2101: how the proposition was chosen. "explicit" (?proposition=), "most_contested" (the scope's pick) or
     # "fallback_p1" (nothing contested in this scope yet). contested_counts = the pick's {for, against} public meetings.
-    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit"]] = None
+    default_reason: Optional[Literal["most_contested", "fallback_p1", "explicit", "unavailable"]] = None
     contested: bool = False
     contested_counts: Optional[Dict[str, int]] = None
     neutral: NeutralMode = NeutralMode.exclude

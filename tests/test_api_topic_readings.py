@@ -428,3 +428,75 @@ def test_pick_is_cached_per_scope():
     for _ in range(2):
         asyncio.run(tr.resolve_proposition(conn, 100018, None, state_code="CA"))
     assert len(conn.calls) == 1
+
+
+def test_pick_reads_only_publishable_summary_rows():
+    # An unpublishable best candidate would open a map that is gated blank while claiming a contest (#2106 review).
+    _, conn = _scoped([s(P2, 9, 9)], state_code="CA")
+    assert "AND publishable" in conn.calls[0][0]
+    _, conn = _scoped([s(P2, 9, 9)], state_code="CA", city_like="fresno")
+    assert "publishable" in conn.calls[0][0]
+
+
+class _BrokenSummaryConn(_ScopeConn):
+    async def fetch(self, sql, *params):
+        if "proposition_meeting_reading" in sql:
+            return [{"proposition_slug": x} for x in self.slugs]
+        raise tr.asyncpg.exceptions.UndefinedTableError("relation does not exist")
+
+
+def test_unreadable_summary_is_unavailable_not_uncontested_and_not_cached():
+    tr._contest_cache.clear()
+    c = asyncio.run(tr.resolve_proposition(_BrokenSummaryConn(SLUGS, []), 100018, None, state_code="CA"))
+    assert (c.slug, c.default_reason, c.contested) == (P1, "unavailable", False)
+    assert tr._contest_cache == {}
+
+
+def test_contest_cache_is_capped(monkeypatch):
+    tr._contest_cache.clear()
+    monkeypatch.setattr(tr, "_CONTEST_CACHE_MAX", 3)
+    conn = _ScopeConn(SLUGS, [s(P3, 15, 15)])
+    for i in range(10):
+        asyncio.run(tr.resolve_proposition(conn, 100018, None, state_code="CA", city_like=f"town{i}"))
+    assert len(tr._contest_cache) <= 3
+
+
+def test_default_proposition_endpoint_returns_the_scope_pick(monkeypatch):
+    topics_mod = topics
+    seen: dict[str, Any] = {}
+
+    async def fake_resolve(conn, topic_id, requested, *, state_code=None, city_like=None, county_geoid=None):
+        seen.update(topic_id=topic_id, requested=requested, state_code=state_code, city_like=city_like)
+        return tr.PropositionChoice(
+            slug=P3, propositions=((P1, "one"), (P3, "three")), default_reason="most_contested", contested=True,
+            contested_counts=(15, 15),
+        )
+
+    class _Acq:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *a):
+            return False
+
+    class _Pool:
+        def acquire(self):
+            return _Acq()
+
+    async def fake_pool():
+        return _Pool()
+
+    monkeypatch.setattr(topics_mod.readings, "resolve_proposition", fake_resolve)
+    monkeypatch.setattr(topics_mod, "get_db_pool", fake_pool)
+    app = FastAPI()
+    app.include_router(topics.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/topics/100018/default-proposition", params={"state": "ca", "city": "Fresno"})
+
+    resp = asyncio.run(go())
+    assert resp.status_code == 200
+    body = resp.json()
+    assert (body["proposition"], body["default_reason"], body["contested_counts"]) == (P3, "most_contested", {"for": 15, "against": 15})
+    assert seen["state_code"] == "CA" and seen["city_like"] and seen["requested"] is None
