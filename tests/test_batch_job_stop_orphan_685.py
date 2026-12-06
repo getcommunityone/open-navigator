@@ -82,7 +82,7 @@ def test_stop_with_no_pids_cancels_orphan_running_batch_rows(
     stop_body = stop.json()
     assert stop_body["pids"] == []
     assert stop_body["steps"] == []
-    assert "cancelled 2 running batch row(s)" in stop_body["detail"].lower()
+    assert "Cancelled 2 running batch row(s)" in stop_body["detail"]
     assert "no running launch found" not in stop_body["detail"].lower()
     assert len(cancel_calls) == 1
     assert cancel_calls[0]["step"] is None
@@ -115,10 +115,13 @@ def test_stop_reports_both_killed_pids_and_cancelled_rows(
     monkeypatch.setattr(bj, "_write_launches", lambda rows: written.append(rows))
     monkeypatch.setattr(bj, "_pid_alive", lambda pid: pid == 42424)
     monkeypatch.setattr(bj, "_kill_launch", lambda m, sig=None: killed.append(int(m["pid"])))
-    monkeypatch.setattr(
-        "api.batch_jobs.batch_job_db.cancel_running_batches",
-        lambda *, reason="", step=None, limit=50: 1,
-    )
+    seen_steps: list[str | None] = []
+
+    def _fake_cancel_step(*, reason: str = "", step: str | None = None, limit: int = 50) -> int:
+        seen_steps.append(step)
+        return 1
+
+    monkeypatch.setattr("api.batch_jobs.batch_job_db.cancel_running_batches", _fake_cancel_step)
 
     async def _exercise(client: httpx.AsyncClient):
         return await client.post("/api/batch-jobs/launch/stop", json={"step": "captions"})
@@ -127,6 +130,7 @@ def test_stop_reports_both_killed_pids_and_cancelled_rows(
     assert res.status_code == 200
     body = res.json()
     assert killed == [42424]
+    assert seen_steps == ["captions"]
     assert body["stopped"] == 1
     assert body["steps"] == ["captions"]
     assert body["pids"] == [42424]
