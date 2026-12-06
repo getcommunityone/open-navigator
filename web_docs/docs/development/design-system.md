@@ -117,7 +117,7 @@ Meetings, Topics, Data explorer. One secondary action sits right. Below 860px th
 - Hero size: 52px button and 19px input text. Bar size: 44px. Below 520px the hero button drops to a full-width row.
 - Address, city and ZIP go through the existing geocoder (`/api/geocode/search`) to `?state=&city=`. A miss offers
   "Search the records for it instead", which goes to `/search?q=`.
-- Privacy line under the hero box: "We use your address once to find your city and state. We don't store it."
+- Privacy line under the hero box (A and C): "We use your address once to find your area, and don't store it."
   (AGENTS.md, "Our users' data").
 
 ### Scope chip
@@ -202,12 +202,18 @@ static files (`/data/census-map/*`). Code: `web_app/src/pages/design-preview/Pla
   centroid). Breadcrumbs step back up. The URL carries everything: `?state=&city=&county=&metric=&year=`.
 - **Instruction in the map header:** "Choose a state to see its counties", then counties, then towns. At county level
   the map zooms to the towns' bounds, not the county outline, so small places stay tappable.
-- **Phones:** at the national level a state `<select>` replaces the tiles; the ranked list stays.
-- **Numbers:** the map, legend and ranked list round to one precision (`$99K`, `$1.2M`, `5.1M`). The details panel
-  prints whole dollars (`$47,263`). Five equal-count bins.
-- **Years:** city estimates exist only for some years (2009–2012 and 2022). The explorer shows the closest year, a
-  "City figures: 2022" badge beside the year picker, and one line in the panel: "City figures exist for 2009–2012 and
-  2022, so this shows 2022."
+- **Phones:** at the national level a state `<select>` replaces the tiles; at town level the map card is hidden and the
+  ranked list leads. Breadcrumbs shorten (`US › AL › Tuscaloosa Co. › Tuscaloosa`), each chevron stays with its crumb,
+  and crumbs are 44px targets.
+- **County map:** framed on the towns with a margin of county around them; the chosen town gets a 1.8px amber outline.
+- **Numbers:** the map, legend and ranked list share one precision (`$47.3K`, `$1.2M`, `5.1M`); one decimal keeps
+  near-ties apart. The details panel prints whole dollars (`$47,257`). Five equal-count bins.
+- **Ranks:** list rows are numbered with their true rank. On phones the list shows the top five, then a gap marker and
+  the chosen place at its real rank, so the row always agrees with "8th of 9" in the panel.
+- **Comparison year:** the parent row names its year ("Tuscaloosa County (2022)").
+- **Years:** city estimates exist only for some years (2009–2012 and 2022). The explorer shows the closest year, says
+  so inside the year picker ("2024 (cities: 2022)"), and adds one line in the panel: "City figures exist for 2009–2012
+  and 2022, so this shows 2022."
 - **Details panel:** value, rank among peers, the parent area's value, change "Since {first year}" (with "not adjusted
   for inflation" on dollars), and a trend chart over exactly the same span, with a legend. At national level, when the
   national figure isn't published for the year, it shows the middle of the states, labelled as such.

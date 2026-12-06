@@ -199,7 +199,11 @@ const CSS = `
   .c1-c .c1-c-more { display: inline-flex; }
   .c1-c .c1-c-lead-media .c1-card-media { min-height: 0; aspect-ratio: 16 / 9; height: auto; }
   .c1-c .c1-c-meetings .c1-meeting:nth-child(n+3) { display: none; }
-  .c1-c .c1-c-masthead-inner { text-align: left; align-items: stretch; }
+  .c1-c .c1-c-masthead-inner { text-align: left; align-items: stretch; gap: 10px; padding-top: 24px; }
+  .c1-c .c1-c-sub { display: none; }
+  .c1-c .c1-c-masthead .c1-pills { flex-wrap: nowrap; }
+  .c1-c .c1-c-masthead .c1-pills-label { display: none; }
+  .c1-c .c1-c-masthead .c1-pills ul { flex-wrap: nowrap !important; overflow-x: auto !important; justify-content: flex-start; -webkit-mask-image: linear-gradient(to right, #000 80%, transparent) !important; mask-image: linear-gradient(to right, #000 80%, transparent) !important; padding-right: 32px !important; }
   .c1-c .c1-c-masthead .c1-scope, .c1-c .c1-c-masthead .c1-pills, .c1-c .c1-c-masthead .c1-pills ul { justify-content: flex-start; }
   .c1-c .c1-c-lead-media .c1-card-media { aspect-ratio: 16 / 9; }
   .c1-c .c1-c-lead-media .c1-card-media.is-placeholder { display: none; } .c1-c .c1-c-masthead-inner { padding-bottom: 20px; } .c1-c .c1-c-three .c1-card-media { display: none; } .c1-c .c1-c-masthead-inner { padding-top: 20px; } .c1-c .c1-c-band { padding: 32px 0; } }

@@ -47,8 +47,8 @@ function yearRanges(ys: string[]): string {
 const CODE_TO_FIPS = Object.fromEntries(Object.entries(STATE_FIPS_TO_CODE).map(([f, c]) => [c, f]))
 const STEPS = ['--c1-map-1', '--c1-map-2', '--c1-map-3', '--c1-map-4', '--c1-map-5']
 /** A viewBox hugging the drawn shapes (plus a margin), so a wide or short area leaves no empty band in the card. */
-const boxOf = (b: [[number, number], [number, number]]) => {
-  const m = 12
+const boxOf = (b: [[number, number], [number, number]], pad = 0) => {
+  const m = 12 + pad * Math.max(b[1][0] - b[0][0], b[1][1] - b[0][1])
   return `${(b[0][0] - m).toFixed(1)} ${(b[0][1] - m).toFixed(1)} ${(b[1][0] - b[0][0] + 2 * m).toFixed(1)} ${(b[1][1] - b[0][1] + 2 * m).toFixed(1)}`
 }
 const W = 640
@@ -142,7 +142,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
     if (v == null) return '—'
     const f = metrics.find((m) => m.slug === metric)?.format
     if (f === 'currency' && Math.abs(v) >= 1000)
-      return Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1).replace(/\.0$/, '')}M` : `$${Math.round(v / 1000)}K`
+      return Math.abs(v) >= 1e6 ? `$${(v / 1e6).toFixed(1).replace(/\.0$/, '')}M` : `$${(v / 1000).toFixed(1)}K`
     if (f === 'count' || f === 'integer') return new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 }).format(v)
     return formatMetricValueCompact(metric, v, metrics, 'raw')
   }
@@ -275,10 +275,11 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       const ids = new Set(placeAreas.map((p) => p.id))
       const shapes = (placeGeo.data?.features ?? []).filter((f) => ids.has(f.properties.GEOID)).map((f) => ({ id: f.properties.GEOID, f }))
       // Zoom to the towns rather than the whole county, so small places stay big enough to tap.
-      const target = countyFeature
+      // Zoom to the towns, with a margin of county around them, so towns read large without losing the county's context.
+      const target = shapes.length ? { type: 'FeatureCollection', features: shapes.map((x) => x.f) } : countyFeature
       const proj = geoAlbersUsa().fitExtent([[24, 24], [W - 24, H - 24]], target)
       const path = geoPath(proj)
-      return { path, shapes, outline: countyFeature, box: boxOf(path.bounds(target)) }
+      return { path, shapes, outline: countyFeature, box: boxOf(path.bounds(target), 0.12) }
     }
     return null
   }, [level, countyFeatures, countyFeature, placeAreas, placeGeo.data])
@@ -436,7 +437,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                     d={geo.path(f) ?? ''}
                     fill={scale.fill(a?.value ?? null)}
                     stroke={on ? 'var(--c1-civic)' : '#ffffff'}
-                    strokeWidth={on ? 2.5 : level === 'county' ? 0.3 : 0.6}
+                    strokeWidth={on ? 1.8 : level === 'county' ? 0.3 : 0.6}
                     strokeLinejoin="round"
                     style={{ cursor: a ? 'pointer' : 'default' }}
                     onMouseEnter={() => setHover(id)}
