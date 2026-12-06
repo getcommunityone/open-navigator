@@ -287,7 +287,7 @@ share.create_share(
 
 All enterprise technology partnerships are properly cited in:
 
-**[Citations & Data Sources - Enterprise Tech for Social Good](/docs/data-sources/citations#-enterprise-tech-for-social-good)**
+**[Citations & Data Sources - Enterprise Tech for Social Good](/docs/data-sources/citations#cloud--data-platforms)**
 
 Includes:
 - Full program URLs
