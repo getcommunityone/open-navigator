@@ -1,0 +1,126 @@
+import { useCallback, useMemo, type ReactNode } from 'react'
+import type { SetURLSearchParams } from 'react-router-dom'
+import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { fetchTopicDivergence, fetchTopicStanceMap, type TopicSide } from '../api/topics'
+import {
+  anyNotChecked,
+  compareReading,
+  compareScopeLabel,
+  effectiveSide,
+  neutralScopeNote,
+  parseCompare,
+  stateReading,
+  writeCompare,
+  type CompareChoice,
+} from '../components/home/readingKey'
+import CompareMenu from '../components/stance/CompareMenu'
+import { topicStanceForMap } from '../utils/topicStance'
+
+/**
+ * What a topic story's map reads (#2038, #2042): the Compare menu's choice from the URL (`?compare=`, `&neutral=`, old `?side=`),
+ * the v4 state readings for the side that choice names, and divergence for the officials' validation. One hook so the topic
+ * stories and the Data Center Story read the same readings the same way, and the label, the menu and the data move together.
+ */
+export function useTopicReading({ topicId, sp, setSp }: { topicId: number; sp: URLSearchParams; setSp: SetURLSearchParams }) {
+  const choice = parseCompare(sp)
+  const compare = choice.compare
+  const propositionParam = sp.get('proposition') || undefined
+  // Divergence: public vs. voting officials per state, for the same proposition as the map. It also says whether the officials'
+  // readings are validated: All comments reads the public alone until they are. The previous answer is kept while a changed
+  // "Exclude neutral" refetches, so the side the page reads never flips back and forth.
+  const divergenceQ = useQuery({
+    queryKey: ['topic-story', topicId, 'divergence', '', choice.neutral, propositionParam ?? ''],
+    queryFn: () => fetchTopicDivergence(topicId, { neutral: choice.neutral, ...(propositionParam ? { proposition: propositionParam } : {}) }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    placeholderData: keepPreviousData,
+    enabled: topicId > 0,
+  })
+  const divergence = divergenceQ.data ?? null
+  const officialsValidated = divergence?.officials_validated === true
+  const side: TopicSide = effectiveSide(compare, officialsValidated)
+  const applyCompare = useCallback(
+    (next: CompareChoice) =>
+      setSp(
+        (prev) => {
+          const n = new URLSearchParams(prev)
+          return writeCompare(n, next)
+        },
+        { replace: true },
+      ),
+    [setSp],
+  )
+  /** The compare choice and proposition travel with the story's own links (a state's story, a town's story). */
+  const carryReading = (n: URLSearchParams) => {
+    writeCompare(n, choice)
+    if (propositionParam) n.set('proposition', propositionParam)
+    return n
+  }
+  // "All comments" reads the public's alone until the officials validate, which divergence says. The state map waits for that
+  // answer, so the map is first drawn on the side it keeps: it is never drawn on the public's and then redrawn on all.
+  const sideSettled = compare !== 'all' || !divergenceQ.isPending
+  const stanceQ = useQuery({
+    queryKey: ['topic-story', topicId, 'state-map', side, propositionParam ?? ''],
+    queryFn: () => fetchTopicStanceMap(topicId, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    enabled: topicId > 0 && sideSettled,
+  })
+  const v4 = stanceQ.data?.reading === 'v4'
+  const stance = useMemo(
+    () => topicStanceForMap(stanceQ.data, side, { compare, divergence, neutral: choice.neutral }),
+    [stanceQ.data, side, compare, divergence, choice.neutral],
+  )
+  const positionReading = v4
+    ? {
+        notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),
+        divergence: compare === 'divergence' && officialsValidated ? choice.neutral : null,
+        neutral: choice.neutral,
+      }
+    : null
+  // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).
+  const officialsNotChecked =
+    v4 && ((compare === 'divergence' && divergenceQ.isFetched && !officialsValidated) || (compare === 'officials' && positionReading?.notChecked === true))
+  // The one short line above the map; the longer explanation waits in "How to read this map".
+  const statusLine = !v4
+    ? null
+    : compare === 'all' && divergenceQ.isFetched && !officialsValidated
+      ? 'Officials’ readings aren’t checked yet, so All shows the public’s readings'
+      : officialsNotChecked
+        ? 'Officials’ readings not checked yet'
+        : null
+  const compareControl: ReactNode = v4 ? <CompareMenu choice={choice} onChange={applyCompare} /> : null
+  const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
+  // What the map is filtered to, and why: kept inside "How to read this map", not above it.
+  const readingNotes: ReactNode = v4 ? (
+    <p className="mt-1 text-xs text-stone-600" data-testid="reading-side-label">
+      {compareScopeLabel(choice)}
+      {choice.compare === 'divergence' ? '' : ` · ${neutralScopeNote(choice)}`}
+      {propositionLabel ? ` · Showing: ${propositionLabel}` : ''}
+      {statusLine ? `. ${statusLine}.` : ''}
+    </p>
+  ) : null
+  return {
+    choice,
+    compare,
+    propositionParam,
+    divergenceQ,
+    divergence,
+    officialsValidated,
+    side,
+    applyCompare,
+    carryReading,
+    stanceQ,
+    v4,
+    stance,
+    positionReading,
+    statusLine,
+    compareControl,
+    propositionLabel,
+    readingNotes,
+    /** True while the map's reading is still on its way (the national map keeps its loading box until it answers). */
+    loading: !sideSettled || stanceQ.isLoading || (compare === 'divergence' && v4 && divergenceQ.isLoading),
+  }
+}
+
+export type TopicReading = ReturnType<typeof useTopicReading>

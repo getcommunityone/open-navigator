@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingColor, readingFill, readingLine, readingThin, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
+import { COMPARE_WORDS, shownFill, DEFAULT_NEUTRAL, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading, readingColor, readingThin } from './readingKey'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
@@ -91,9 +91,9 @@ describe('readingLine', () => {
 describe('one key for the national, state and county maps (#2016)', () => {
   const entries = (k: ReturnType<typeof topicReadingKey>) => k.map((i) => ({ key: i.key, label: i.label, color: i.color }))
   it('has the same entries, in the same order, with the shared colours', () => {
-    const national = topicReadingKey({ notChecked: false })
-    const state = topicReadingKey({ notChecked: false })
-    const county = topicReadingKey({ notChecked: false })
+    const national = topicReadingKey({ notChecked: false, neutral: 'include' })
+    const state = topicReadingKey({ notChecked: false, neutral: 'include' })
+    const county = topicReadingKey({ notChecked: false, neutral: 'include' })
     expect(entries(state)).toEqual(entries(national))
     expect(entries(county)).toEqual(entries(national))
     expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
@@ -105,6 +105,32 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(byKey.neutral!.color).toBe(BOX_COLORS.neutral)
     expect(byKey.meetings!.ramp).toBe(MEETING_GREYS)
     expect(byKey.neutral!.label).toBe(READING_WORDS.neutral)
+  })
+  it('drops "Spoke, no side" and words the grey for it while neutral is excluded, the default (#2042)', () => {
+    expect(DEFAULT_NEUTRAL).toBe('exclude')
+    const ex = topicReadingKey({ notChecked: false })
+    // the light lean tint (#2070) is one-sided, so it stays in the key while neutral is excluded
+    expect(ex.map((i) => i.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'meetings', 'empty'])
+    expect(ex.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unreadOrNoSide)
+    const inc = topicReadingKey({ notChecked: false, neutral: 'include' })
+    expect(inc.map((i) => i.key)).toEqual(['against', 'for', 'lean-against', 'lean-for', 'neutral', 'meetings', 'empty'])
+    expect(inc.find((i) => i.key === 'meetings')!.label).toBe(READING_WORDS.unread)
+    // both greys stay: the ramp and the "didn't come up" colour
+    expect(ex.map((i) => i.key)).toEqual(expect.arrayContaining(['meetings', 'empty']))
+  })
+  it('shownFill: read-but-no-side is grey (null) when excluded, plum when counted; sides and not-checked are unchanged', () => {
+    const base = { read: 6, for: 1, against: 1, split: 4, silent: 0, publishable: true }
+    expect(shownFill(base)).toBeNull()
+    expect(shownFill(base, 'exclude')).toBeNull()
+    expect(shownFill(base, 'include')).toBe('neutral')
+    expect(shownFill({ ...base, for: 5, against: 0, split: 0 })).toBe('for')
+    expect(shownFill({ ...base, for: 0, against: 5, split: 1 })).toBe('against')
+    expect(shownFill({ ...base, publishable: false, publishReason: 'not_validated' })).toBe('neutral')
+    expect(shownFill({ ...base, read: 0 })).toBeNull()
+    // a thin one-sided area (2-4 meetings, all one side) keeps its light side while neutral is excluded (#2070 x #2042)
+    const thin = { ...base, for: 0, against: 3, split: 0 }
+    expect(shownFill(thin, 'exclude')).toBe('against')
+    expect(readingThin(thin)).toBe(true)
   })
   it('adds the same "not checked yet" entry everywhere', () => {
     const k = topicReadingKey({ notChecked: true })
@@ -118,8 +144,8 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence \}\)/)
-    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence, neutral: positionReading\.neutral \}\)/)
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:.*neutral: positionReading\?\.neutral/)
   })
 })
 
@@ -138,8 +164,19 @@ describe('topicStanceForMap on a v4 reading', () => {
         { state_code: 'TX', lean_meetings: 0, publishable: false, publish_reason: 'no_reading' },
       ]),
     )!
-    expect(out.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', 'neutral']])
+    // neutral is excluded by default (#2042): GA was read but has no clear side, so it has no fill (grey by meetings)
+    expect(out.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', null]])
     expect(out[1]!.speakers_for).toBe(0)
+    expect(out[1]!.readingNote).toMatch(/2 meetings read/)
+    const inc = topicStanceForMap(
+      map([
+        { state_code: 'AL', lean_meetings: 6, public_for_meetings: 5, public_against_meetings: 1, publishable: true },
+        { state_code: 'GA', lean_meetings: 2, public_for_meetings: 2, publishable: false, publish_reason: 'below_floor' },
+      ]),
+      'public',
+      { compare: 'all', neutral: 'include' },
+    )!
+    expect(inc.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', 'neutral']])
   })
 })
 
@@ -159,7 +196,9 @@ describe('the Compare menu in the URL (#2038)', () => {
   })
   it('writes the choice, drops side, and leaves defaults out', () => {
     expect(writeCompare(sp('side=council&state=VA'), { compare: 'officials', neutral: 'exclude' }).toString()).toBe('state=VA&compare=officials')
-    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'all', neutral: 'include' }).toString()).toBe('')
+    // neutral=include is written in every mode now (#2042); neutral=exclude (the default) is left out
+    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'all', neutral: 'include' }).toString()).toBe('neutral=include')
+    expect(writeCompare(sp('neutral=include'), { compare: 'public', neutral: 'exclude' }).toString()).toBe('compare=public')
     expect(writeCompare(sp(''), { compare: 'divergence', neutral: 'include' }).toString()).toBe('compare=divergence&neutral=include')
   })
   it('reads the data for the matching side, so the label and the data move together', () => {

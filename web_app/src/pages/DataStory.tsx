@@ -62,6 +62,8 @@ import { fetchDataCenterPositions, type DataCenterPositionsResponse } from '../a
 import { splitHeroPoints, storyHeroPoints } from '../utils/heroPoints'
 import { placeLoadingText } from '../utils/placePhase'
 import { fetchTopicCaptionFacts } from '../api/topics'
+import { useTopicReading } from '../hooks/useTopicReading'
+import { DEFAULT_SIDE } from '../components/home/readingKey'
 import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
@@ -154,10 +156,12 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
   const { data, status, refetch } = useStoryData(stateCode, city)
   // The live stories (#1133), so the end of the story leads on to the next one, topic stories included.
   const { live: liveList } = useTopicStories()
-  // The caption's facts (#1125), keyed on the scope so the label and the numbers move together.
+  // What the maps compare (#2042): the same Compare menu, ?compare= / ?neutral= and v4 readings as the topic stories.
+  const reading = useTopicReading({ topicId: story?.topicId ?? 0, sp, setSp })
+  // The caption's facts (#1125), keyed on the scope and the side the map reads, so the label and the numbers move together.
   const captionQ = useQuery({
-    queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(storyId, stateCode, city),
+    queryKey: ['caption-facts', storyId, stateCode ?? '', city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(storyId, stateCode, city, { side: reading.side, ...(reading.propositionParam ? { proposition: reading.propositionParam } : {}) }),
     enabled: Boolean(story),
     staleTime: 5 * 60_000,
     retry: 1,
@@ -788,10 +792,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             const saidLine = overview ? optionLabel(question, before) : null
             // The overview's lead is built each render; it is drawn again only when what it says changes.
             const leadKey = overview ? JSON.stringify([title, subhead, subheadPlace, points, label, storyId, placeOpen, stateCode, city, placePending]) : ''
+            const readingKey = overview ? sp.toString() : ''
             // Only the Overview draws the pending place, so only its panel is keyed on it: the other screens keep their
             // memo and are not drawn again when the address changes.
             const pendingHere = overview ? placePending : null
-            return panel([data, status, statements.get(s.id), saidLine, leadKey, pendingHere?.label], () => (
+            return panel([data, status, statements.get(s.id), saidLine, leadKey, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
                 strongVerbNote={strongVerbNote(storyId)}
@@ -808,6 +813,10 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 // #1834: local-government news for this story's topic and place, after the figure.
                 after={overview && !placePending ? <NewsBlock topic={storyId} stateCode={stateCode} city={city} scopeLabel={label} /> : null}
                 pending={pendingHere}
+                reading={overview ? reading : undefined}
+                topicId={story.topicId}
+                topicSlug={storyId}
+                carryReading={reading.carryReading}
               />
             ))
           })}

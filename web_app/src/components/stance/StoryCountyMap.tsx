@@ -15,7 +15,7 @@ import {
   placeReading,
   readingColor,
   NOT_CHECKED,
-  readingFill,
+  shownFill,
   readingThin,
   readingLine,
   compareReading,
@@ -291,7 +291,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         const a = apiCounty.get(id)
         const r = compareReading(a ? areaReading(a) : sumReadings(ps.map(placeReading)), mode, officialsValidated)
         readings.set(id, r)
-        const f = readingFill(r)
+        const f = shownFill(r, positionReading.neutral)
         if (f) fills.set(id, f)
       }
     }
@@ -419,7 +419,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const compareMode = positionReading?.compare ?? 'all'
   const officialsOk = positionReading?.divergence?.officials_validated === true
   const divergentCounties = compareMode === 'divergence' ? divergentAreas(positionReading?.divergence, 'county') : new Map<string, never>()
-  const fillOfPlace = (p: PlaceCount): ReadingFill | null => (positionReading ? readingFill(compareReading(placeReading(p), compareMode, officialsOk)) : null)
+  const fillOfPlace = (p: PlaceCount): ReadingFill | null => (positionReading ? shownFill(compareReading(placeReading(p), compareMode, officialsOk), positionReading.neutral) : null)
   const placeNotChecked = (p: PlaceCount): boolean => compareReading(placeReading(p), compareMode, officialsOk).publishReason === 'not_validated'
   const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id) && !captions.has(id)).length
   const disagreeCounties = new Set([...leans].filter(([, l]) => hasDisagreement(l)).map(([id]) => id))
@@ -646,7 +646,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null }),
+        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral }),
         ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
@@ -990,7 +990,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         <>
           <p className="stance-note">
             {positionReading
-              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; a light shade means only 2–4 meetings took a side, all the same way; plum means it came up but no clear public position is known; grey means the meetings have not been read yet.`
+              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; a light shade means only 2–4 meetings took a side, all the same way; ${positionReading.neutral === 'include' ? 'plum means it came up but no clear public position is known; grey means the meetings have not been read yet.' : 'grey means it came up but no clear side is shown (not read yet, or no clear public position); untick “Exclude neutral” to color the no-side areas plum.'}`
               : positions
               ? stances.size > 0
                 ? `The colors come from software reading the transcripts of ${plural(speakersTotal)} where the public spoke, in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were. They are not a count of speakers.${positions.forMeans ? ` ${positions.forMeans}.` : ''}`

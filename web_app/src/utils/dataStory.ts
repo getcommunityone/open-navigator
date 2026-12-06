@@ -107,6 +107,8 @@ export interface StorySpeakerBasis {
 }
 
 export interface StoryEntry {
+  /** The curated topic the story's maps read the v4 position readings for (#2042): `/api/topics/{topicId}/state-map`, `/places`, `/divergence`. */
+  topicId: number
   title: string
   topic: string
   pack: string
@@ -117,6 +119,7 @@ export interface StoryEntry {
 
 export const STORIES: Record<string, StoryEntry> = {
   'data-centers': {
+    topicId: 100001,
     // Title, topic and question live in data/seo/story-copy.json, which the server's page meta reads too (#1430).
     title: STORY_COPY.stories['data-centers'].title,
     topic: STORY_COPY.stories['data-centers'].topic,
