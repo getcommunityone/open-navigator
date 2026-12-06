@@ -69,7 +69,7 @@ function makeScale(values: (number | null)[]) {
   return { step, fill: (v: number | null) => (step(v) < 0 ? 'var(--c1-map-0)' : `var(${STEPS[step(v)]})`), min: vals[0] ?? null, max: vals[vals.length - 1] ?? null }
 }
 
-function Sparkline({ points, parent, label, parentName }: { points: [string, number][]; parent: [string, number][]; label: string; parentName?: string }) {
+function Sparkline({ points, parent, label, parentName, fmt }: { points: [string, number][]; parent: [string, number][]; label: string; parentName?: string; fmt: (v: number) => string }) {
   if (points.length < 2) return null
   const all = [...points, ...parent].map((p) => p[1])
   const lo = Math.min(...all)
@@ -88,7 +88,7 @@ function Sparkline({ points, parent, label, parentName }: { points: [string, num
     .join('')
   return (
     <div>
-    <svg viewBox="0 0 300 96" width="100%" height="96" role="img" aria-label={label} style={{ display: 'block' }}>
+     <svg viewBox="0 0 300 96" width="100%" height="96" overflow="visible" role="img" aria-label={label} style={{ display: 'block' }}>
       {parent.length > 1 && <path d={d(parent, true)} fill="none" stroke="var(--c1-hairline-strong)" strokeWidth={2} strokeDasharray="4 4" />}
       <path d={d(points, false)} fill="none" stroke="var(--c1-primary)" strokeWidth={2.5} />
       {gapPath && <path d={gapPath} fill="none" stroke="var(--c1-primary)" strokeWidth={1.5} strokeDasharray="2 5" />}
@@ -97,10 +97,12 @@ function Sparkline({ points, parent, label, parentName }: { points: [string, num
       ))}
       <text x={10} y={92} fontSize={11} fill="var(--c1-muted)">{points[0]![0]}</text>
       <text x={290} y={92} fontSize={11} fill="var(--c1-muted)" textAnchor="end">{points[points.length - 1]![0]}</text>
+      <text x={14} y={Math.max(12, y(points[0]![1]) - 8)} fontSize={11} fontWeight={600} fill="var(--c1-ink)">{fmt(points[0]![1])}</text>
+      <text x={286} y={Math.max(12, y(points[points.length - 1]![1]) - 8)} fontSize={11} fontWeight={600} fill="var(--c1-ink)" textAnchor="end">{fmt(points[points.length - 1]![1])}</text>
     </svg>
     <p className="c1-caption" style={{ margin: '2px 0 0', display: 'flex', gap: 14, flexWrap: 'wrap' }} aria-hidden="true">
       <span><span style={{ display: 'inline-block', width: 16, height: 3, background: 'var(--c1-primary)', verticalAlign: 'middle', marginRight: 6 }} />This place</span>
-      {gapPath && <span>Dotted: no survey figures in those years</span>}
+      {gapPath && <span>Dotted: survey gap</span>}
       {parent.length > 1 && parentName && <span><span style={{ display: 'inline-block', width: 16, borderTop: '2px dashed var(--c1-hairline-strong)', verticalAlign: 'middle', marginRight: 6 }} />{parentName}</span>}
     </p>
     </div>
@@ -226,7 +228,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
     : countyRow
       ? { kind: 'county', name: countyName!, row: countyRow, year, peers: countyAreas, peerWord: `${scope.stateLabel} counties`, parentName: scope.stateLabel, parentRow: stateRow }
       : stateRow
-        ? { kind: 'state', name: scope.stateLabel ?? stateRow.NAME, row: stateRow, year, peers: stateAreas, peerWord: 'states and DC', parentName: 'United States', parentRow: undefined }
+        ? { kind: 'state', name: scope.stateLabel ?? stateRow.NAME, row: stateRow, year, peers: stateAreas, peerWord: 'states, counting DC', parentName: 'United States', parentRow: undefined }
         : null
   const focusYear = focus?.year ?? year
   const focusValue = focus ? valueOf(focus.row, metric, focusYear) : nationValue
@@ -402,11 +404,13 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                 )
               })}
             </div>
+          ) : level === 'county' && phone ? (
+            <p className="c1-caption" style={{ margin: 0 }}>Town shapes are too small to tap on a phone. Use the ranked list below.</p>
           ) : loadingMap ? (
             <div className="c1-skel" style={{ aspectRatio: `${W} / ${H}` }} />
           ) : geo ? (
             <svg viewBox={geo.box} className="c1-px-svg" aria-hidden="true">
-              {'outline' in geo && geo.outline && <path d={geo.path(geo.outline) ?? ''} fill="var(--c1-sunken)" stroke="var(--c1-hairline-strong)" strokeWidth={1.5} />}
+              {'outline' in geo && geo.outline && <path d={geo.path(geo.outline) ?? ''} fill="var(--c1-sunken)" stroke="var(--c1-hairline)" strokeWidth={1} />}
               {[...geo.shapes].sort((a, b) => Number(a.id === countyGeoid || a.id === cityGeoid) - Number(b.id === countyGeoid || b.id === cityGeoid)).map(({ id, f }) => {
                 const a = byId.get(id)
                 const on = id === hover || id === countyGeoid || id === cityGeoid
@@ -416,7 +420,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                     d={geo.path(f) ?? ''}
                     fill={scale.fill(a?.value ?? null)}
                     stroke={on ? 'var(--c1-ink)' : '#ffffff'}
-                    strokeWidth={on ? 2.2 : 0.6}
+                    strokeWidth={on ? (level === 'county' ? 1.4 : 2) : level === 'county' ? 0.3 : 0.6}
                     style={{ cursor: a ? 'pointer' : 'default' }}
                     onMouseEnter={() => setHover(id)}
                     onMouseLeave={() => setHover(null)}
@@ -508,6 +512,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                 points={series}
                 parent={parentSeries}
                 parentName={focus.parentName ?? undefined}
+                fmt={(v) => fmtC(v)}
                 label={`${label} for ${focus.name}, ${series[0]?.[0] ?? ''} to ${series[series.length - 1]?.[0] ?? ''}${parentSeries.length ? `, dashed line ${focus.parentName}` : ''}`}
               />
             )}

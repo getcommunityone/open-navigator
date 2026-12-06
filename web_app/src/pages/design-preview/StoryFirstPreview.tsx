@@ -36,11 +36,7 @@ export default function StoryFirstPreview() {
     <div className="c1 c1-c">
       <style>{CSS}</style>
       <PreviewStrip scope={scope} />
-      <BrandBar scope={scope}>
-        <Link to={`/stories${scope.query()}`} className="c1-btn c1-btn-secondary c1-btn-sm">
-          All stories
-        </Link>
-      </BrandBar>
+      <BrandBar scope={scope} />
 
       <main id="main-content">
         <section className="c1-c-masthead" aria-labelledby="c-title">
@@ -136,7 +132,8 @@ export default function StoryFirstPreview() {
             <div>
               <p className="c1-kicker">Coming up</p>
               <h2 id="c-near" className="c1-h2">
-                Upcoming meetings <span className="c1-nowrap">· {scope.label}</span>
+                Upcoming meetings<span className="c1-c-sep"> · </span>
+                <span className="c1-c-place">{scope.label}</span>
               </h2>
               <p className="c1-small" style={{ margin: '4px 0 0' }}>
                 Topics: data centers and license plate cameras. Each meeting links to its official agenda.
@@ -174,7 +171,8 @@ const CSS = `
 .c1-c .c1-c-search { display: grid; gap: 8px; margin: 8px 0 4px; }
 .c1-c .c1-c-lead-title { font-family: var(--c1-display); font-weight: 700; font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; margin: 0; color: var(--c1-ink); }
 .c1-c .c1-c-lead { padding-top: 32px; padding-bottom: 24px; }
-.c1-c .c1-c-lead-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: center; }
+.c1-c .c1-c-lead-grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 40px; align-items: start; }
+.c1-c .c1-c-place { white-space: nowrap; }
 .c1-c .c1-c-lead-media .c1-card-media { border-radius: var(--c1-r-lg); aspect-ratio: 16 / 10; }
 .c1-c .c1-c-lead-media .c1-card-media .c1-media-icon svg { width: 96px; height: 96px; }
 .c1-c .c1-c-lead-text { display: flex; flex-direction: column; gap: 16px; }
@@ -186,6 +184,9 @@ const CSS = `
 @media (max-width: 1000px) { .c1-c .c1-c-masthead-inner, .c1-c .c1-c-lead-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; } .c1-c .c1-c-three { gap: 16px; } .c1-c .c1-c-three .c1-card-media { display: none; } }
 @media (max-width: 640px) {
   .c1-c .c1-c-three { grid-template-columns: minmax(0, 1fr); }
+  .c1-c .c1-c-sep { display: none; }
+  .c1-c .c1-c-place { display: block; font-size: .8em; color: var(--c1-body); }
+  .c1-c .c1-c-meetings .c1-meeting:nth-child(n+4) { display: none; }
   .c1-c .c1-c-masthead-inner { text-align: left; align-items: stretch; }
   .c1-c .c1-c-masthead .c1-scope, .c1-c .c1-c-masthead .c1-pills, .c1-c .c1-c-masthead .c1-pills ul { justify-content: flex-start; }
   .c1-c .c1-c-lead-media .c1-card-media { aspect-ratio: 16 / 9; }

@@ -93,7 +93,7 @@ export default function MapFirstPreview() {
                 <p className="c1-kicker">{topic === 'all' ? 'All topics · map shows data centers' : def.pill}</p>
                 <h2 className="c1-h2">Where communities are debating {topic === 'all' ? 'data centers' : def.pill.toLowerCase()}</h2>
                 <p className="c1-px-hint" style={{ margin: '4px 0 0' }}>
-                  {selectedRow ? `Map counts are state totals; ${selectedRow.state ?? selectedRow.state_code} is outlined. Use "National" to see the whole country.` : 'Choose a state to see its stories and meetings.'}
+                  {selectedRow ? `Counts here are ${selectedRow.state ?? selectedRow.state_code} totals. Use "National" to see the whole country.` : 'Choose a state to see its stories and meetings.'}
                 </p>
               </div>
               <ScopeBar scope={scope} />
@@ -188,7 +188,8 @@ const CSS = `
 .c1-b .c1-b-map { grid-area: map; }
 .c1-b .c1-b-cards { grid-area: cards; }
 .c1-b .c1-b-upcoming { grid-area: meet; }
-.c1-b .c1-b-upcoming .c1-meetings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; }
+.c1-b .c1-b-upcoming .c1-meetings { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 32px; align-items: start; }
+.c1-b .c1-b-upcoming .c1-meeting:nth-child(-n+2) { padding-top: 14px; border-top: 0; }
 .c1-b .c1-b-other-end { display: inline-flex; align-items: center; gap: 6px; color: var(--c1-muted); }
 .c1-b .c1-b-other { align-items: center; min-height: 44px; }
 .c1-b .c1-b-top { background: var(--c1-surface); border-bottom: 1px solid var(--c1-hairline); }

@@ -365,11 +365,11 @@ export function StoryCard({ story, media = true, headingLevel = 3 }: { story: Pr
         </H>
         <Stat story={story} />
         {story.quote && (
-          <figure style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <figure style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, flex: 1 }}>
             <blockquote className="c1-quote">
               <p>{highlightSnippet(story.quote.text)}</p>
             </blockquote>
-            <figcaption>
+            <figcaption style={{ marginTop: 'auto' }}>
               <Citation quote={story.quote} />
             </figcaption>
           </figure>
