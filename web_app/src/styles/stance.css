@@ -2616,6 +2616,24 @@ html.stance-snap {
 svg[data-hero-zoom] {
   overflow: hidden;
 }
+/* #2068: a map mounts its boxes a slice per frame (#1458). A half-mounted grid is a thin band of the top rows (national) or a
+   patchwork of grey boxes among coloured ones (a state), so the map stays hidden, at its final size, until every box is
+   there, then shows whole in one short fade (none under reduced motion). */
+.stance-map-svg[data-map]:not([data-grid-complete]) {
+  visibility: hidden;
+}
+.stance-map-svg[data-map][data-grid-complete] {
+  animation: stance-map-reveal 160ms ease-out;
+}
+@keyframes stance-map-reveal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stance-map-svg[data-map][data-grid-complete] {
+    animation: none;
+  }
+}
 /* The hovered area's passage is a QuoteCard, drawn beside the map in the text column's card slot (.stance-card-slot, #1768). */
 .stance-map-readout {
   min-height: 1.4em;
