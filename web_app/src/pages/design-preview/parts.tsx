@@ -1,0 +1,522 @@
+// Shared building blocks for the three homepage concepts (#2034). Spec: web_docs/docs/development/design-system.md.
+import { useId, useState, type ReactNode } from 'react'
+import { TOPIC_ICON } from './previewUtils'
+import { Link, useLocation } from 'react-router-dom'
+import { CalendarDays, FileText, MapPin, Search, ShieldCheck, Video } from 'lucide-react'
+import { highlightSnippet } from '../../lib/highlight'
+import { stateName } from '../../utils/routeMeta'
+import MeetingThumbnail from '../../components/MeetingThumbnail'
+import { geocodePlace, TOPICS, type PreviewMeeting, type PreviewQuote, type PreviewScope, type PreviewStory, type StateCount, type TopicKey } from './previewData'
+import './designPreview.css'
+
+const CONCEPTS = [
+  { path: '/design-preview/search', label: 'A · Search first' },
+  { path: '/design-preview/map', label: 'B · Map first' },
+  { path: '/design-preview/stories', label: 'C · Story first' },
+]
+
+/** The reviewer's strip: says this is a preview and switches concepts, keeping the place in the URL. */
+export function PreviewStrip({ scope }: { scope: PreviewScope }) {
+  const { pathname } = useLocation()
+  // Inside the comparison page's frame the strip would repeat the page's own switcher.
+  if (typeof window !== 'undefined' && window.self !== window.top) return null
+  return (
+    <div className="c1-preview-strip" role="region" aria-label="Design preview controls">
+      <div className="c1-wrap">
+        <span>
+          <strong>Design preview</strong> · not the live homepage
+        </span>
+        <nav aria-label="Concepts" style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+          <Link to={`/design-preview${scope.query()}`} aria-current={pathname === '/design-preview' ? 'page' : undefined}>
+            Compare
+          </Link>
+          {CONCEPTS.map((c) => (
+            <Link key={c.path} to={`${c.path}${scope.query()}`} aria-current={pathname === c.path ? 'page' : undefined}>
+              {c.label}
+            </Link>
+          ))}
+        </nav>
+      </div>
+    </div>
+  )
+}
+
+export function BrandBar({ scope, children }: { scope: PreviewScope; children?: ReactNode }) {
+  return (
+    <header className="c1-brandbar">
+      <div className="c1-wrap">
+        <Link to={`/${scope.query()}`} className="c1-logo" aria-label="CommunityOne home">
+          <img src="/communityone_logo.svg" alt="" width={28} height={28} />
+          <span>CommunityOne</span>
+        </Link>
+        <nav className="c1-nav" aria-label="Main">
+          <Link to={`/stories${scope.query()}`}>Stories</Link>
+          <Link to={`/search${scope.query({ type: 'meetings' })}`}>Meetings</Link>
+          <Link to={`/browse-topics${scope.query()}`}>Topics</Link>
+          <Link to="/data-explorer">Data explorer</Link>
+        </nav>
+        <div className="c1-brandbar-end">{children}</div>
+      </div>
+    </header>
+  )
+}
+
+export function SampleBadge() {
+  return (
+    <span className="c1-badge c1-badge-sample" title="Shown only on the design preview when live data is unavailable">
+      Sample, not real data
+    </span>
+  )
+}
+
+/** Address, city or ZIP → `?state=&city=` on this page (the scope every section reads). */
+export function AddressSearch({
+  scope,
+  hero = false,
+  label = 'Enter your address, city or ZIP',
+  placeholder = 'Address, city or ZIP code',
+  cta = 'Find decisions',
+}: {
+  scope: PreviewScope
+  hero?: boolean
+  label?: string
+  placeholder?: string
+  cta?: string
+}) {
+  const id = useId()
+  const [text, setText] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [miss, setMiss] = useState<string | null>(null)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const q = text.trim()
+    if (!q) return
+    setBusy(true)
+    setMiss(null)
+    const place = await geocodePlace(q).catch(() => null)
+    setBusy(false)
+    if (place) {
+      scope.setPlace(place.state, place.city)
+      setText('')
+    } else setMiss(q)
+  }
+  return (
+    <form onSubmit={submit} role="search" aria-label="Find your place">
+      <label htmlFor={id} className="c1-sr">
+        {label}
+      </label>
+      <div className={`c1-search${hero ? ' is-hero' : ''}`}>
+        <span className="c1-search-icon" aria-hidden="true">
+          <MapPin size={hero ? 22 : 20} />
+        </span>
+        <input
+          id={id}
+          type="text"
+          inputMode="search"
+          autoComplete="street-address"
+          placeholder={placeholder}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+        />
+        <button type="submit" className="c1-btn c1-btn-primary" disabled={busy}>
+          <Search size={18} aria-hidden="true" />
+          {busy ? 'Finding…' : cta}
+        </button>
+      </div>
+      <p className="c1-search-msg" role="status" aria-live="polite">
+        {miss && (
+          <>
+            We couldn't place “{miss}”.{' '}
+            <Link to={`/search${scope.query({ q: miss })}`} style={{ color: 'inherit', fontWeight: 700 }}>
+              Search the records for it instead
+            </Link>
+          </>
+        )}
+      </p>
+    </form>
+  )
+}
+
+/** The filter in effect, and one click to broaden it (web_app/CLAUDE.md scope rule). */
+export function ScopeBar({ scope, prefix = 'Showing' }: { scope: PreviewScope; prefix?: string }) {
+  return (
+    <div className="c1-scope">
+      <span>{prefix}</span>
+      <span className="c1-scope-label">
+        <MapPin size={14} aria-hidden="true" />
+        {scope.label}
+      </span>
+      {scope.city && scope.state && (
+        <button type="button" onClick={() => scope.setPlace(scope.state)}>
+          All of {scope.stateLabel}
+        </button>
+      )}
+      {scope.state && (
+        <button type="button" onClick={() => scope.setPlace(null)}>
+          National
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** Topics in one sideways-scrolling row. Buttons when `onSelect` is given (filters the page), links otherwise. */
+export function TopicPills({
+  scope,
+  active,
+  onSelect,
+  label = 'Explore topics',
+  allLabel,
+}: {
+  scope: PreviewScope
+  active?: TopicKey | 'all' | null
+  onSelect?: (k: TopicKey | 'all') => void
+  label?: string
+  allLabel?: string
+}) {
+  return (
+    <div className="c1-pills">
+      <span className="c1-pills-label" id="c1-pills-label">
+        {label}
+      </span>
+      <ul aria-labelledby="c1-pills-label">
+        {onSelect && allLabel && (
+          <li>
+            <button type="button" className="c1-pill" aria-pressed={active === 'all'} onClick={() => onSelect('all')}>
+              {allLabel}
+            </button>
+          </li>
+        )}
+        {TOPICS.map((t) => {
+          const Icon = TOPIC_ICON[t.key]
+          const body = (
+            <>
+              <Icon aria-hidden="true" />
+              {t.pill}
+            </>
+          )
+          return (
+            <li key={t.key}>
+              {onSelect ? (
+                <button type="button" className="c1-pill" aria-pressed={active === t.key} onClick={() => onSelect(t.key)}>
+                  {body}
+                </button>
+              ) : (
+                <Link
+                  className="c1-pill"
+                  to={t.slug ? `/stories/${t.slug}${scope.query()}` : `/search${scope.query({ q: t.search ?? '' })}`}
+                >
+                  {body}
+                </Link>
+              )}
+            </li>
+          )
+        })}
+        {/* More live stories from the catalog, as links. */}
+        {[
+          ['short-term-rentals', 'Short-term rentals'],
+          ['water-fluoridation', 'Water fluoridation'],
+          ['guns', 'Guns'],
+          ['pickleball', 'Pickleball'],
+        ].map(([slug, name]) => (
+          <li key={slug}>
+            <Link className="c1-pill" to={`/stories/${slug}${scope.query()}`}>
+              {name}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+const fmtDate = (d: string | null) => {
+  if (!d) return null
+  const dt = new Date(`${d}T12:00:00`)
+  return Number.isNaN(dt.getTime()) ? d : dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+export function Citation({ quote }: { quote: PreviewQuote }) {
+  const Icon = quote.source.startsWith('Meeting') ? Video : FileText
+  const inner = (
+    <>
+      <span className="c1-cite-dot" aria-hidden="true">
+        <Icon />
+      </span>
+      {quote.source}
+    </>
+  )
+  return (
+    <span className="c1-cite">
+      {quote.url ? (
+        quote.url.startsWith('/') ? (
+          <Link to={quote.url}>{inner}</Link>
+        ) : (
+          <a href={quote.url} target="_blank" rel="noreferrer">
+            {inner}
+            <span className="c1-sr"> (opens in a new tab)</span>
+          </a>
+        )
+      ) : (
+        <span className="c1-cite-src">{inner}</span>
+      )}
+      {quote.place && <span>{quote.place}</span>}
+      {quote.date && <span>· {fmtDate(quote.date)}</span>}
+    </span>
+  )
+}
+
+export function Stat({ story }: { story: PreviewStory }) {
+  return (
+    <div className="c1-stat">
+      <span className="c1-stat-figure">{story.stat == null ? '—' : story.stat.toLocaleString('en-US')}</span>
+      <span className="c1-stat-label">{story.statLabel}</span>
+    </div>
+  )
+}
+
+const MEDIA_TINT: Record<TopicKey, [string, string]> = {
+  'data-centers': ['#e3f1ee', '#0f766e'],
+  surveillance: ['#e8ecf3', '#334155'],
+  taxes: ['#fbefdc', '#9a4a07'],
+  healthcare: ['#f6e7ea', '#9f1239'],
+}
+
+export function StoryMedia({ story }: { story: PreviewStory }) {
+  const Icon = TOPIC_ICON[story.key]
+  const [bg, fg] = MEDIA_TINT[story.key]
+  return (
+    <div className="c1-card-media" style={{ background: bg }}>
+      <div className="c1-media-icon" aria-hidden="true" style={{ color: fg }}>
+        <Icon />
+      </div>
+      {story.quote?.videoId && (
+        <div style={{ position: 'absolute', inset: 0 }}>
+          <MeetingThumbnail videoId={story.quote.videoId} alt="" place={story.quote.place ?? undefined} date={fmtDate(story.quote.date) ?? undefined} className="h-full" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** A data story card: kicker, headline, a labelled figure, the verbatim passage behind it and its source. */
+export function StoryCard({ story, media = true, headingLevel = 3 }: { story: PreviewStory; media?: boolean; headingLevel?: 2 | 3 }) {
+  const H = headingLevel === 2 ? 'h2' : 'h3'
+  return (
+    <article className="c1-card">
+      {media && <StoryMedia story={story} />}
+      <div className="c1-card-body">
+        <div className="c1-card-head">
+          <p className="c1-kicker">{story.eyebrow}</p>
+          {story.sample && <SampleBadge />}
+        </div>
+        <H className="c1-h3 c1-card-title">
+          <Link to={story.href}>{story.headline}</Link>
+        </H>
+        <Stat story={story} />
+        {story.quote && (
+          <figure style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+            <blockquote className="c1-quote">
+              <p>{highlightSnippet(story.quote.text)}</p>
+            </blockquote>
+            <figcaption>
+              <Citation quote={story.quote} />
+            </figcaption>
+          </figure>
+        )}
+        <div className="c1-card-foot">
+          <span className="c1-go" aria-hidden="true">
+            Explore the story&nbsp;→
+          </span>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export function StoryCardSkeleton({ media = true }: { media?: boolean }) {
+  return (
+    <div className="c1-card" aria-hidden="true">
+      {media && <div className="c1-card-media c1-skel" />}
+      <div className="c1-card-body">
+        <div className="c1-skel" style={{ height: 12, width: '40%' }} />
+        <div className="c1-skel" style={{ height: 22, width: '85%' }} />
+        <div className="c1-skel" style={{ height: 30, width: '30%' }} />
+        <div className="c1-skel" style={{ height: 60 }} />
+      </div>
+    </div>
+  )
+}
+
+export function MeetingList({ meetings, loading, empty }: { meetings: PreviewMeeting[]; loading?: boolean; empty: string }) {
+  if (loading)
+    return (
+      <div aria-busy="true" aria-label="Loading upcoming meetings">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="c1-skel" style={{ height: 64, marginBottom: 12 }} />
+        ))}
+      </div>
+    )
+  if (meetings.length === 0) return <p className="c1-empty">{empty}</p>
+  return (
+    <>
+    {meetings.some((m) => m.sample) && (
+      <p className="c1-caption" style={{ margin: '0 0 8px' }}>
+        No real upcoming meetings came back for this place, so the design preview shows samples.
+      </p>
+    )}
+    <ul className="c1-meetings">
+      {meetings.map((m) => {
+        const d = m.date ? new Date(`${m.date}T12:00:00`) : null
+        const Icon = TOPIC_ICON[m.topic]
+        const topicName = TOPICS.find((t) => t.key === m.topic)?.pill
+        return (
+          <li key={m.id} className="c1-meeting">
+            <div className="c1-date" aria-hidden={d ? 'true' : undefined}>
+              {d ? (
+                <>
+                  <span className="c1-date-m">{d.toLocaleDateString('en-US', { month: 'short' })}</span>
+                  <span className="c1-date-d">{d.getDate()}</span>
+                </>
+              ) : (
+                <CalendarDays size={22} style={{ margin: '8px auto' }} aria-hidden="true" />
+              )}
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                <span className="c1-badge">
+                  <Icon size={12} aria-hidden="true" /> {topicName}
+                </span>
+                {m.sample && <SampleBadge />}
+              </div>
+              <p className="c1-meeting-title">{m.title ?? 'Meeting'}</p>
+              <p className="c1-meeting-meta">
+                {d && <span className="c1-sr">{fmtDate(m.date)} · </span>}
+                {[m.body, m.place, m.time].filter(Boolean).join(' · ')}
+              </p>
+              {m.matched && <p className="c1-meeting-match">{highlightSnippet(m.matched)}</p>}
+              <span className="c1-cite">
+                {m.sourceUrl ? (
+                  <a href={m.sourceUrl} target="_blank" rel="noreferrer">
+                    <span className="c1-cite-dot" aria-hidden="true">
+                      <ShieldCheck />
+                    </span>
+                    {m.sourceLabel}
+                    <span className="c1-sr"> (official source, opens in a new tab)</span>
+                  </a>
+                ) : (
+                  <span className="c1-cite-src">{m.sourceLabel}</span>
+                )}
+              </span>
+            </div>
+          </li>
+        )
+      })}
+    </ul>
+    </>
+  )
+}
+
+// --- tile map ---------------------------------------------------------------------------------------------------------
+
+// A 12×8 grid, one square per state (+DC), placed roughly where the state sits.
+const TILE_GRID: [string, number, number][] = [
+  ['AK', 0, 0], ['ME', 0, 11],
+  ['WI', 1, 6], ['VT', 1, 10], ['NH', 1, 11],
+  ['WA', 2, 1], ['ID', 2, 2], ['MT', 2, 3], ['ND', 2, 4], ['MN', 2, 5], ['IL', 2, 6], ['MI', 2, 7], ['NY', 2, 9], ['MA', 2, 10],
+  ['OR', 3, 1], ['NV', 3, 2], ['WY', 3, 3], ['SD', 3, 4], ['IA', 3, 5], ['IN', 3, 6], ['OH', 3, 7], ['PA', 3, 8], ['NJ', 3, 9], ['CT', 3, 10], ['RI', 3, 11],
+  ['CA', 4, 1], ['UT', 4, 2], ['CO', 4, 3], ['NE', 4, 4], ['MO', 4, 5], ['KY', 4, 6], ['WV', 4, 7], ['VA', 4, 8], ['MD', 4, 9], ['DE', 4, 10],
+  ['AZ', 5, 2], ['NM', 5, 3], ['KS', 5, 4], ['AR', 5, 5], ['TN', 5, 6], ['NC', 5, 7], ['SC', 5, 8], ['DC', 5, 9],
+  ['OK', 6, 4], ['LA', 6, 5], ['MS', 6, 6], ['AL', 6, 7], ['GA', 6, 8],
+  ['HI', 7, 0], ['TX', 7, 4], ['FL', 7, 9],
+]
+
+const MAP_STEPS = ['--c1-map-1', '--c1-map-2', '--c1-map-3', '--c1-map-4', '--c1-map-5']
+
+/** Five equal-count bins over the states that have meetings; 0 stays its own grey. */
+function binsFor(rows: StateCount[]): number[] {
+  const vals = rows.map((r) => r.meetings).filter((v) => v > 0).sort((a, b) => a - b)
+  if (vals.length === 0) return []
+  return [0.2, 0.4, 0.6, 0.8].map((q) => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))]!)
+}
+
+export function StateTileMap({
+  rows,
+  selected,
+  onSelect,
+  title,
+  sample,
+  compact = false,
+}: {
+  compact?: boolean
+  rows: StateCount[]
+  selected: string | null
+  onSelect: (st: string) => void
+  title: string
+  sample?: boolean
+}) {
+  const byCode = new Map(rows.map((r) => [r.state_code, r]))
+  const bins = binsFor(rows)
+  const step = (v: number) => (v <= 0 ? -1 : bins.filter((b) => v > b).length)
+  const min = bins.length ? Math.min(...rows.filter((r) => r.meetings > 0).map((r) => r.meetings)) : 0
+  const max = rows.reduce((m, r) => Math.max(m, r.meetings), 0)
+  return (
+    <figure style={{ margin: 0 }}>
+      <figcaption className="c1-sr">{title}. Choose a state to narrow every section on this page to it.</figcaption>
+      <div className={`c1-tilemap${compact ? ' is-compact' : ''}`} role="group" aria-label={title}>
+        {TILE_GRID.map(([code, r, c]) => {
+          const row = byCode.get(code)
+          const v = row?.meetings ?? 0
+          const s = step(v)
+          const bg = s < 0 ? 'var(--c1-map-0)' : `var(${MAP_STEPS[s]})`
+          return (
+            <button
+              key={code}
+              type="button"
+              className={`c1-tile${s >= 3 ? ' is-dark' : ''}`}
+              style={{ gridRow: r + 1, gridColumn: c + 1, background: bg }}
+              aria-pressed={selected === code}
+              onClick={() => onSelect(code)}
+            >
+              {/* The accessible name starts with the visible text (WCAG 2.5.3), then spells it out. */}
+              {code}
+              {v > 0 && <small>{v.toLocaleString('en-US')}</small>}
+              <span className="c1-sr">
+                {`, ${row?.state ?? stateName(code) ?? code}, ${v.toLocaleString('en-US')} meeting${v === 1 ? '' : 's'}${sample ? ', sample' : ''}`}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <div className="c1-legend" aria-hidden="true">
+        <span>Meetings</span>
+        <span className="c1-legend-swatches">
+          <span style={{ background: 'var(--c1-map-0)' }} />
+          {MAP_STEPS.map((v) => (
+            <span key={v} style={{ background: `var(${v})` }} />
+          ))}
+        </span>
+        <span>
+          none · {min.toLocaleString('en-US')} → {max.toLocaleString('en-US')}
+        </span>
+        {sample && <SampleBadge />}
+      </div>
+    </figure>
+  )
+}
+
+export function PreviewFooter({ asOf }: { asOf?: string | null }) {
+  return (
+    <footer className="c1-footer">
+      <div className="c1-wrap">
+        <span>
+          <strong style={{ color: 'var(--c1-ink)' }}>CommunityOne</strong> · Your community. Your money. Your voice.
+        </span>
+        <span>
+          Every figure links to the meeting or record it came from.{asOf ? ` Upcoming meetings checked ${fmtDate(asOf)}.` : ''}{' '}
+          <Link to="/about">How we work</Link>
+        </span>
+      </div>
+    </footer>
+  )
+}

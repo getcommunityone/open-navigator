@@ -173,6 +173,11 @@ const BrowseAllTopics = lazy(() => import('./pages/BrowseAllTopics'))
 const WhereTownsStand = lazy(() => import('./pages/WhereTownsStand'))
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'))
 const DataStories = lazy(() => import('./pages/DataStories'))
+// Homepage design preview (#2034): three concepts and a comparison page, own chunks, not linked from the site.
+const DesignPreviewCompare = lazy(() => import('./pages/design-preview/ComparePreview'))
+const DesignPreviewSearch = lazy(() => import('./pages/design-preview/SearchFirstPreview'))
+const DesignPreviewMap = lazy(() => import('./pages/design-preview/MapFirstPreview'))
+const DesignPreviewStories = lazy(() => import('./pages/design-preview/StoryFirstPreview'))
 
 /**
  * The Data Center Challenge is retired (#981): its statements are asked in the story itself. `/challenge`,
@@ -214,6 +219,11 @@ function App() {
       <Route path="/" element={<HomeV9 />} />
       {/* Previous homepage, kept reachable for comparison/rollback */}
       <Route path="/home-original" element={<Home />} />
+      {/* Homepage design preview (#2034): isolated, noindex, own header; the live homepage above is unchanged. */}
+      <Route path="/design-preview" element={<LazyRouteBoundary name="Design preview"><DesignPreviewCompare /></LazyRouteBoundary>} />
+      <Route path="/design-preview/search" element={<LazyRouteBoundary name="Design preview A"><DesignPreviewSearch /></LazyRouteBoundary>} />
+      <Route path="/design-preview/map" element={<LazyRouteBoundary name="Design preview B"><DesignPreviewMap /></LazyRouteBoundary>} />
+      <Route path="/design-preview/stories" element={<LazyRouteBoundary name="Design preview C"><DesignPreviewStories /></LazyRouteBoundary>} />
 
       {/* All other pages with sidebar layout */}
       <Route path="/" element={<Layout />}>
