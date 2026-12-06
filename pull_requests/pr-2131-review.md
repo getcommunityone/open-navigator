@@ -4,60 +4,62 @@ branch: feat/2105-statewide-ballot-results
 title: "feat(dbt): statewide ballot results and topic links from the NCSL file"
 author: jcbowyer
 reviewed_at: 2026-12-06
-reviewer: github-actions
-head_sha: 7c655f16d1749f30390ad02d715685cd4060b8bf
-verdict: approve
+reviewer: coordinator (diff read; the dbt build and tests were run by the data-dbt-specialist subagent)
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(dbt): statewide ballot results and topic links from the NCSL file
+# PR Review: statewide ballot results and topic links from the NCSL file
 
 ## Summary
-
-Automated review (#648) for PR #2131 on `feat/2105-statewide-ballot-results`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Fixes the null `state_code` in NCSL staging and adds two served marts: `ballot_measure_result` (one row per statewide
+measure per election) and `ballot_measure_topic_link` (curated keyword links with the matched term). Keys and FKs are
+declared with enforced contracts, years are integers, the ODCS contracts are regenerated, and a doc page is added. The
+dbt tests passed (28/28, then 23/23). Approve with one nit on `is_upcoming`.
 
 ## Scope of Change
-
-- `dbt_project/contracts/ballot_measure_result.odcs.yaml`
-- `dbt_project/contracts/ballot_measure_topic_link.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_ballot_measure_result.yml`
-- `dbt_project/models/marts/ballot_measure_result.sql`
-- `dbt_project/models/marts/ballot_measure_topic_link.sql`
-- `dbt_project/models/staging/_schema_stg_powerbi.yml`
-- `dbt_project/models/staging/stg_powerbi__ballot_measure.sql`
-- `dbt_project/seeds/ballot_measure_topic_term.csv`
-- `dbt_project/seeds/schema.yml`
-- `web_docs/docs/development/ballot-measures-data.md`
+- Files changed: 12 (+609 / -8)
+- Areas: dbt_project, web_docs
+- Commit: 7c655f16 feat(dbt): statewide ballot_measure_result and ballot_measure_topic_link marts (#2105)
 
 ## CI Status
-
-See the PR checks on `7c655f16d174`.
+| Check | Status |
+|---|---|
+| Required checks | pending at writing |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
+- Secrets: clean. Fabricated data: clean; every value traces to the NCSL export, and `source_url` is left null, not
+  invented. Personal data: none; ballot measures are public records. Destructive: none; new tables only, and the older
+  ballot marts are untouched.
 
 ## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- The general-election date formula was checked by hand for all seven weekday cases of November 1.
+- American Samoa is dropped explicitly for the FK, not silently.
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
+### 🟡 Should fix (Important, non-blocking)
+None.
+### 🔵 Nits / suggestions (Minor)
+- `ballot_measure_result.sql`: `is_upcoming = not (any_pass or any_fail)` is true for the 2026 measures, although those
+  elections were held on 2026-11-03. The snapshot predates the results. The API/UI layer of #2105 must treat
+  "no result and election_date < today" as "result not loaded yet", never as "On the ballot". Better still, re-download
+  the NCSL file first. Not changed here, to avoid a table swap under the new FK.
 
-### 🟡 Should fix (Important)
+## Repo-Rule Compliance
+| Rule | Pass? | Notes |
+|---|---|---|
+| Issue first | yes | `feat/2105-…`, Refs #2105 (the issue stays open for the API and UI) |
+| Conventional Commits | yes | |
+| dbt for transformations | yes | |
+| Naming | yes | state_code + state; no dim_/fact_ |
+| Keys | yes | PKs and FKs as enforced contracts |
+| Calendar years | yes | integer election_year |
+| Docs | yes | ballot-measures-data.md |
+| Tests | yes | dbt not_null/unique/relationships |
 
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+## Test Coverage
+- dbt build by name: 28/28 and 23/23 passed (subagent run against localhost:5433).
 
 ## Verdict
-
-**approve**
+approve-with-nits. Merge when the required checks are green.
