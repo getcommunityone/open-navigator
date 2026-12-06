@@ -228,6 +228,7 @@ def test_mart_counts_match_a_direct_recount() -> None:
         row = await c.fetchrow(
             "SELECT term_key, term_tsquery, meetings_a, meetings_b, recorded_a, recorded_b, year_a, year_b "
             "FROM gold.trending_term WHERE scope_code = 'US' AND is_served AND rank_rising IS NOT NULL "
+            "AND name_allowed_as IS DISTINCT FROM 'public_official' "
             "ORDER BY meetings_b LIMIT 1")
         if row is None:
             return None

@@ -47,6 +47,7 @@ with jy as (
     select j.*
     from {{ ref('int_trending_term__jurisdiction_year') }} as j
     inner join {{ ref('int_trending_term__candidate') }} as c on c.term_key = j.term_key and c.drop_reason is null
+    where {{ trending_official_state_match('c.term', 'c.n_words', 'c.name_allowed_as', 'j.state_code') }}
 ),
 
 scoped as (

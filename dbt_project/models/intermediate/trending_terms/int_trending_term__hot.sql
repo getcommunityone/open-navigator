@@ -45,6 +45,7 @@ speaker as materialized (
     select
         t.meeting_speaker_id,
         t.video_id,
+        m.state_code,
         bool_or(coalesce(p.heat, 0) >= {{ min_heat }} or c.video_id is not null) as is_hot,
         to_tsvector('english', string_agg(f.comment_text, ' ' order by f.comment_index)) as tsv
     from {{ ref('int_meeting_comment__turns') }} as t
@@ -53,19 +54,20 @@ speaker as materialized (
     inner join {{ ref('meeting_speaker_position') }} as p on p.meeting_speaker_id = t.meeting_speaker_id
     left join contentious as c on c.video_id = t.video_id
     where f.is_public_comment and not f.possible_minor
-    group by t.meeting_speaker_id, t.video_id
+    group by t.meeting_speaker_id, t.video_id, m.state_code
 ),
 
 -- Terms with enough national volume this year to be shown at all.
 term as (
-    select c.term_key, c.term_tsquery::tsquery as q
+    select c.term_key, c.term, c.n_words, c.name_allowed_as, c.term_tsquery::tsquery as q
     from {{ ref('int_trending_term__candidate') }} as c
+    inner join {{ ref('int_trending_term__jurisdiction_year') }} as jy
+        on jy.term_key = c.term_key
+       and jy.meeting_year = {{ var('trending_year_b', 2026) }}
     where c.drop_reason is null
-      and c.term_key in (
-          select term_key from {{ ref('int_trending_term__jurisdiction_year') }}
-          where meeting_year = {{ var('trending_year_b', 2026) }}
-          group by term_key having sum(meetings) >= {{ min_b }}
-      )
+      and {{ trending_official_state_match('c.term', 'c.n_words', 'c.name_allowed_as', 'jy.state_code') }}
+    group by c.term_key, c.term, c.n_words, c.name_allowed_as, c.term_tsquery
+    having sum(jy.meetings) >= {{ min_b }}
 ),
 
 hits as (
@@ -76,6 +78,7 @@ hits as (
         count(distinct s.video_id) filter (where s.is_hot)    as hot_meetings
     from speaker as s
     inner join term as t on s.tsv @@ t.q
+    where {{ trending_official_state_match('t.term', 't.n_words', 't.name_allowed_as', 's.state_code') }}
     group by t.term_key
 ),
 

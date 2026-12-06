@@ -27,7 +27,7 @@ with doc as (
 ),
 
 cand as (
-    select term_key, term_tsquery::tsquery as q
+    select term_key, term, n_words, name_allowed_as, term_tsquery::tsquery as q
     from {{ ref('int_trending_term__candidate') }}
     where drop_reason is null
 )
@@ -42,4 +42,5 @@ select
 from doc as d
 inner join {{ ref('int_trending_term__meeting') }} as m on m.video_id = d.video_id
 inner join cand as c on d.content_tsv @@ c.q
+where {{ trending_official_state_match('c.term', 'c.n_words', 'c.name_allowed_as', 'm.state_code') }}
 group by c.term_key, m.state_code, m.jurisdiction_key, m.meeting_year

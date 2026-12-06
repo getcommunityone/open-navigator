@@ -158,8 +158,11 @@ These rules follow AGENTS.md, Privacy and data ethics.
 - A phrase with a given-name word followed by a surname word is a name too.
 - A name-shaped term is kept only in two cases: it is on the reviewed allow-list `trending_term_public_figure` (U.S.
   presidents and vice presidents, a few governors and national business leaders, "Martin Luther King"), or, for a
-  first-and-last name, it matches a public official in `int_trending_term__official_name`. A single surname is never
-  allowed through the official rule, because it is too ambiguous.
+  first-and-last name, it matches a public official in `int_trending_term__official_name` whose `state_code` is among
+  the states where the term is said (#1469; `int_trending_term__jurisdiction_year`, `int_trending_term__hot`,
+  `trending_term`, and `trending_term_evidence` all restrict `public_official` terms to meetings and speakers in the
+  official's state(s) so a private resident sharing a common name in another state cannot surface, heat-score, or be
+  quoted as evidence). A single surname is never allowed through the official rule, because it is too ambiguous.
 - Common civic words that are also names ("bill", "grant", "park", "hope") are listed in `trending_term_common_word`
   and are never treated as names.
 - This over-blocks some place names ("virginia", "montgomery"). We accept that in exchange for privacy.
