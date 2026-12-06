@@ -29,7 +29,7 @@
 // `insufficient`) with the facts in its basis.
 // No caption or basis line ever states a zero ("0 spoke for"): a zero clause is left out (owner rule).
 import type { TopicCaptionFacts } from '../api/topics'
-import { countClauses } from './clauses'
+import { countClauses, handCountSentence } from './clauses'
 import { STORIES, storyScopeLabel, type StoryScope, type StoryTitlePart } from './dataStory'
 import { belowStanceMinimum, evidenceFacts, recordedEvidence, stanceSide, voteMajoritySide, voteSide, voteSideClause } from './stanceEvidence'
 import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, type PositionCounts, type TopicPositions } from './topicPositions'
@@ -302,22 +302,12 @@ function factsMatchScope(facts: TopicCaptionFacts, scope: StoryScope): boolean {
 type Speakers = NonNullable<TopicCaptionFacts['speakers']>
 
 /**
- * "29 speakers counted by hand in 4 states: 18 against and 3 for." (#1134): hand counts always name their scope (they
- * exist in few states, so "nationwide" would overstate them), larger side first, zero sides left out. Questions and no-side
- * speakers are not in the basis.
+ * The scope phrase of a hand count (#1134): hand counts exist in few states, so nationally they name how many ("in 4
+ * states") rather than "nationwide". The sentence itself is `handCountSentence` (utils/clauses), shared with the hero points.
  */
-function speakerBasis(sp: Speakers, where: string, national: boolean): string {
-  const total = sp.for + sp.against + sp.question + sp.neutral
+function handCountWhere(sp: Speakers, where: string, national: boolean): string {
   const states = sp.states ?? 0
-  const scope = national ? (states > 0 ? ` in ${fmt(states)} ${states === 1 ? 'state' : 'states'}` : '') : ` ${where}`
-  const sides = countClauses(
-    [
-      { n: sp.against, text: (n) => `${fmt(n)} against` },
-      { n: sp.for, text: (n) => `${fmt(n)} for` },
-    ],
-    { leadLarger: true },
-  )
-  return `${fmt(total)} ${total === 1 ? 'speaker' : 'speakers'} counted by hand${scope}${sides ? `: ${sides}` : ''}.`
+  return national ? (states > 0 ? ` in ${fmt(states)} ${states === 1 ? 'state' : 'states'}` : '') : ` ${where}`
 }
 
 /**
@@ -528,7 +518,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
       const leanWhere = national && leanStates > 1 ? `across ${fmt(leanStates)} states` : where
       const allSides = isAllSides(facts)
       const lean = leanPasses ? opposedBasis(against, leanWhere, fillTopic(object, copy.topic), allSides) : ''
-      const counted = speakersPass && sp ? speakerBasis(sp, where, national) : ''
+      const counted = speakersPass && sp ? (handCountSentence(sp, handCountWhere(sp, where, national)) ?? '') : ''
       return {
         kind: 'sentiment',
         // The count is in the basis (#1222): the title is the conclusion only.
@@ -558,7 +548,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
     const lo = Math.min(sp.for, sp.against)
     const hi = Math.max(sp.for, sp.against)
     if (lo >= SPLIT_MIN_SPEAKERS_PER_SIDE && lo / (lo + hi) >= SPLIT_MIN_MINORITY_SHARE) {
-      return { kind: 'disagreement', template: [P, ' is divided on ', T, '.'], place, basis: speakerBasis(sp, where, national), ai: false }
+      return { kind: 'disagreement', template: [P, ' is divided on ', T, '.'], place, basis: handCountSentence(sp, handCountWhere(sp, where, national)), ai: false }
     }
   }
 

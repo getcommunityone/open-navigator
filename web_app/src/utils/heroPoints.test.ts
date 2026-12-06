@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handCountLine, heroPoints, plural, splitHeroPoints, storyHeroPoints } from './heroPoints'
+import { heroPoints, plural, splitHeroPoints, storyHeroPoints } from './heroPoints'
 
 // Test-only counts: nothing here is served by the app.
 const lean = {
@@ -70,20 +70,6 @@ describe('heroPoints', () => {
     expect(p[0]!.line).toBe('6 speakers counted by hand in Texas: 2 for and 1 against.')
     const q = heroPoints(lean, speakers, { place: { label: 'Tuscaloosa, Alabama', lean: { public_against_meetings: 0 }, speakers: null } })
     expect(q.every((x) => x.line.startsWith('Nationally: '))).toBe(true)
-  })
-})
-
-describe('handCountLine never states a zero side (#1134)', () => {
-  it('drops zero for, zero against, and leads with the larger side', () => {
-    expect(handCountLine({ speakers_for: 0, speakers_against: 11, speakers_question: 1 }, ' in Arizona')).toBe(
-      '12 speakers counted by hand in Arizona: 11 against.',
-    )
-    expect(handCountLine({ speakers_for: 4, speakers_against: 0 }, '')).toBe('4 speakers counted by hand: 4 for.')
-    expect(handCountLine({ speakers_for: 2, speakers_against: 1, speakers_question: 0 }, '')).toBe('3 speakers counted by hand: 2 for and 1 against.')
-  })
-  it('says only the count when no one took a side, and nothing when all are zero', () => {
-    expect(handCountLine({ speakers_question: 2, speakers_neutral: 1 }, '')).toBe('3 speakers counted by hand.')
-    expect(handCountLine({ speakers_for: 0, speakers_against: 0, speakers_question: 0, speakers_neutral: 0 }, '')).toBeNull()
   })
 })
 

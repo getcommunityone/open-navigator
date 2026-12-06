@@ -227,7 +227,7 @@ export interface StoryPlan {
   ready: boolean
 }
 
-const FRAME = new Set(['overview', 'question', 'scope', 'verdict', 'next-steps'])
+const FRAME = new Set(['overview', 'question', 'verdict', 'next-steps'])
 
 function panelOmit<T>(screen: StoryScreen, loaded: Loaded<T>, judge: (data: T | undefined) => OmitKind | null, why: (kind: OmitKind, data: T | undefined) => string): LeftOut | 'keep' | 'wait' {
   if (loaded.load === 'loading') return 'wait'

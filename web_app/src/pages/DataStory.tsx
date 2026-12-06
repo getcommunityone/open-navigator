@@ -332,7 +332,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     if (cur?.kind === 'outcomes') [heading, context] = [outcomesQ.data ? outcomesHeadline(outcomesQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     if (cur?.kind === 'nonprofits') [heading, context] = [nonprofitsQ.data ? nonprofitsHeadline(nonprofitsQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
     if (cur?.kind === 'upcoming') [heading, context] = [upcomingQ.data ? upcomingHeadline(upcomingQ.data, topic, storyScopeLabel(scope)) : undefined, undefined]
-    const own = cur && ['question', 'scope', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
+    const own = cur && ['question', 'verdict'].includes(cur.kind) ? {} : screenShareParts({ overview: !cur || cur.kind === 'overview', heading, context })
     return composeShareCopy({ ...own, headline: captionText(c, topic), topic, placeLabel: sharePlaceLabel(scope.stateName, scope.city), facts: [c.basis] })
   })()
   useExactDocumentTitle(shareCopy.title)
