@@ -95,38 +95,16 @@ export const DATA_CENTER_STORY: StoryScreen[] = [
  * measures, is shown under Explore, not here. `question` is the story's sentence, for lists (the home page, the hub).
  */
 /**
- * A story's conclusion headline (#989): shown only while the national record backs it. `side` is the speakers it claims
- * dominate; the headline shows when that side outnumbers the other by at least `minRatio` among at least `minSpeakers`
- * speakers on record. Otherwise the story's neutral title shows. Decision: development/story-statements-where-you-sit.md.
+ * Hand-counted speaker basis thresholds and the national strong-against subhead (#989, #1714, #1781).
+ * Headlines containing "hates" / "loves" are never produced here: only `positionTemplate` in `storyCaption.ts`
+ * can emit them, and only after `isStrongLean` passes.
  */
-export interface StoryConclusion {
-  headline: string
-  /** The verb of the headline with its blanks ("[America] hates [data centers]."), for a title scoped to a place. */
-  verb: string
-  subhead: string
+export interface StorySpeakerBasis {
+  strongAgainstSubhead: string
   side: 'for' | 'against'
   minRatio: number
   minSpeakers: number
-  /**
-   * The meeting-reading gate (#1134): the headline may also pass on at least this many meetings where Jev read the
-   * public as mostly opposed (P >= 0.7). Only the "against" reading is used: hand checks found "supported" and "mixed"
-   * unreliable, so no ratio against them is claimed (development/data-center-meeting-lean.md). National, state and
-   * single-place (city) gates, since a place has far fewer meetings.
-   */
-  minLeanMeetings?: { national: number; state: number; city: number }
 }
-
-/** Jev's confident readings for the scope (#1134): AI readings of meetings, not counted speakers. */
-export interface StoryLean {
-  /** Meetings where the public mostly opposed (P >= 0.7). */
-  against: number
-  /** States with such a meeting, nationally; omitted for a place. */
-  states?: number | null
-  /** Meetings where officials sided against the public (the #1113 rule). */
-  disagreement?: number | null
-}
-
-export type StoryLevel = 'national' | 'state' | 'city'
 
 export interface StoryEntry {
   title: string
@@ -134,7 +112,7 @@ export interface StoryEntry {
   pack: string
   question: string
   screens: typeof DATA_CENTER_STORY
-  conclusion?: StoryConclusion
+  speakerBasis?: StorySpeakerBasis
 }
 
 export const STORIES: Record<string, StoryEntry> = {
@@ -145,93 +123,19 @@ export const STORIES: Record<string, StoryEntry> = {
     pack: 'data-centers',
     question: STORY_COPY.stories['data-centers'].question,
     screens: DATA_CENTER_STORY,
-    conclusion: {
-      headline: 'America hates data centers.',
-      verb: 'hates',
-      subhead:
+    speakerBasis: {
+      strongAgainstSubhead:
         "Public comments don't always match America's true sentiment, but our nation is clearly at a fever pitch of data center opposition.",
       side: 'against',
       minRatio: 2,
       minSpeakers: 10,
-      minLeanMeetings: { national: 50, state: 10, city: 3 },
     },
   },
 }
 
-export type SpeakerCounts = {
-  for: number
-  against: number
-  question: number
-  neutral: number
-  total?: number
-  /** States with any hand-counted speaker, nationally (#1134); omitted for a place. */
-  states?: number | null
-}
-
 const fmtN = (n: number) => n.toLocaleString('en-US')
-const pluralN = (n: number, one: string) => `${fmtN(n)} ${n === 1 ? one : `${one}s`}`
-const speakerTotal = (c: SpeakerCounts) => c.total ?? c.for + c.against + c.question + c.neutral
-
-/** "29 speakers counted by hand in 4 states: 18 against, 3 for." (#1134): hand counts always carry their scope. */
-function handCountSentence(c: SpeakerCounts, side: 'for' | 'against', placePhrase?: string): string | null {
-  const total = speakerTotal(c)
-  if (total <= 0) return null
-  const states = c.states ?? 0
-  const where = placePhrase ? ` ${placePhrase}` : states > 0 ? ` in ${pluralN(states, 'state')}` : ''
-  const other = side === 'against' ? 'for' : 'against'
-  const sides = countClauses(
-    [
-      { n: c[side], text: (n) => `${fmtN(n)} ${side}` },
-      { n: c[other], text: (n) => `${fmtN(n)} ${other}` },
-    ],
-    { leadLarger: true },
-  )
-  return `${pluralN(total, 'speaker')} counted by hand${where}${sides ? `: ${sides}` : ''}.`
-}
-
-/**
- * The conclusion to show, with its basis in real counts, or null when the record doesn't back it (#989, #1134). It passes
- * on the meeting reading (`lean`, confident "against" meetings at or above the scope's gate) or on the counted speakers'
- * gate. The basis leads with the meeting reading, labelled as an AI reading, and gives the hand-counted speakers only with
- * their scope ("29 speakers counted by hand in 4 states: 18 against, 3 for.").
- */
-export function storyConclusion(
-  story: StoryEntry,
-  counts: SpeakerCounts | null | undefined,
-  /** "in Washington"; omitted for the country. */
-  placePhrase?: string,
-  lean?: StoryLean | null,
-  level: StoryLevel = placePhrase ? 'state' : 'national',
-): { headline: string; subhead: string; basis: string } | null {
-  const c = story.conclusion
-  if (!c) return null
-  const total = counts ? speakerTotal(counts) : 0
-  const mine = counts ? counts[c.side] : 0
-  const other = counts ? (c.side === 'against' ? counts.for : counts.against) : 0
-  const speakerPass = Boolean(counts) && total >= c.minSpeakers && mine > 0 && mine >= c.minRatio * other
-  const minLean = c.minLeanMeetings?.[level]
-  const against = lean && Number.isFinite(lean.against) ? lean.against : 0
-  const leanPass = c.side === 'against' && minLean != null && against > 0 && against >= minLean
-  if (!speakerPass && !leanPass) return null
-  const parts: string[] = []
-  if (leanPass) {
-    const states = lean?.states ?? 0
-    const where = placePhrase ? ` ${placePhrase}` : states > 0 ? ` across ${pluralN(states, 'state')}` : ''
-    parts.push(`The public mostly opposed ${story.topic} in ${pluralN(against, 'meeting')}${where}.`)
-  }
-  const hand = counts ? handCountSentence(counts, c.side, placePhrase) : null
-  if (hand) parts.push(hand)
-  return { headline: c.headline, subhead: c.subhead, basis: parts.join(' ') }
-}
 
 export type StoryTitlePart = string | { blank: 'place' | 'topic' }
-
-/** The national meeting reading from positions `lean_totals` (#1134), or null when it isn't served. */
-export function nationalLean(res: DataCenterPositionsResponse | null | undefined): StoryLean | null {
-  const t = res?.available ? res.lean_totals : null
-  if (!t) return null
-  return { against: t.public_against_meetings ?? 0, states: t.public_against_states ?? 0, disagreement: t.disagreement_meetings ?? 0 }
-}
 
 /** States with at least one hand-counted speaker in positions `by_state` (#1134), counted from the data. */
 export function speakerStateCount(res: DataCenterPositionsResponse | null | undefined): number {
@@ -826,7 +730,7 @@ export const OVERVIEW_LEAN_SHARE = 2 / 3
  */
 export function overviewLean(res: DataCenterPositionsResponse | null | undefined, place: string): string | null {
   const c = speakerCounts(res)
-  const min = STORIES['data-centers']!.conclusion!.minSpeakers
+  const min = STORIES['data-centers']!.speakerBasis!.minSpeakers
   if (!c || c.total < min) return null
   // #1289: a lean opposite the recorded votes is not stated as a lean.
   const t = res?.available ? res.totals : null

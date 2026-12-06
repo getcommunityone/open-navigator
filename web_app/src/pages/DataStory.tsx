@@ -180,11 +180,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
 
   // --- the question and the reader's two answers ------------------------------------------------------------------------
   const packId = story?.pack ?? ''
-  // National AI-reading totals for the header's points (#1134); shares its cache with the home hero's conclusion query.
+  // National AI-reading totals for the header's points (#1134).
   const nationalPositionsQ = useQuery({
-    queryKey: ['story-conclusion', 'positions', 'national'],
+    queryKey: ['story-national-positions', 'positions', 'national'],
     queryFn: () => fetchDataCenterPositions({}),
-    enabled: Boolean(story?.conclusion),
+    enabled: Boolean(story?.speakerBasis),
     staleTime: 5 * 60_000,
     retry: 1,
   })
