@@ -24,7 +24,7 @@ import numpy as np
 from loguru import logger
 
 from llm.policy_questions import cluster as cl
-from llm.policy_questions import db, sources
+from llm.policy_questions import curated, db, sources
 
 
 class IncompatibleEmbeddingError(RuntimeError):
@@ -80,11 +80,26 @@ def write_result_json(
     tmp.replace(path)
 
 
+def _load_public_mapped_decisions(conn) -> set[str]:
+    """Decisions already present in ``public.question_instance`` (including curated seed rows)."""
+    with conn.cursor() as cur:
+        cur.execute("select to_regclass('public.question_instance')")
+        row = cur.fetchone() if hasattr(cur, "fetchone") else None
+        if not row or not row[0]:
+            return set()
+        cur.execute(
+            "select source_id from public.question_instance where source_type=%s",
+            (sources.LOCAL_DECISION,),
+        )
+        return {r[0] for r in cur.fetchall() if r and r[0]}
+
+
 def run(
     threshold: float = 0.55,
     database_url: str | None = None,
     *,
     items: List[Dict[str, Any]] | None = None,
+    seeds_dir: Path | None = None,
 ) -> Dict[str, int]:
     conn = db.connect(database_url)
     try:
@@ -96,7 +111,7 @@ def run(
                 "select question_id, coarse_theme, centroid from bronze.bronze_question_centroid "
                 "where centroid is not null"
             )
-            centroids = cur.fetchall()
+            centroids = list(cur.fetchall())
             cur.execute(
                 "select source_id from bronze.bronze_question_instance where source_type=%s",
                 (sources.LOCAL_DECISION,),
@@ -108,6 +123,52 @@ def run(
                 (sources.LOCAL_DECISION,),
             )
             embs = cur.fetchall()
+
+        # Skip decisions already mapped via curated_question_instance or public.question_instance (#2007).
+        mapped |= curated.curated_mapped_source_ids(seeds_dir)
+        mapped |= _load_public_mapped_decisions(conn)
+
+        # Ensure curated featured questions with embedded exemplars have stored centroids (#2007).
+        # Validate embedding dimensions BEFORE upserting so a mixed-model run raises
+        # IncompatibleEmbeddingError without writing mismatched vectors into bronze_question_centroid.
+        existing_dims = {
+            np.asarray(vec, dtype=np.float32).shape[0]
+            for _, _, vec in centroids
+            if np.asarray(vec, dtype=np.float32).ndim == 1
+        }
+        if len(existing_dims) > 1:
+            raise IncompatibleEmbeddingError(
+                f"Stored question centroids have mixed dimensions {sorted(existing_dims)}. "
+                "Re-embed with --full-refresh using one encoder and re-cluster."
+            )
+        expected_dim = next(iter(existing_dims), None)
+        emb_by_source_id = {
+            source_id: (theme or "__unthemed__", np.asarray(vec, dtype=np.float32))
+            for source_id, theme, vec in embs
+        }
+        existing_centroid_qids = {qid for qid, _, _ in centroids}
+        missing_curated = [
+            row
+            for row in curated.compute_curated_centroid_rows(emb_by_source_id, seeds_dir=seeds_dir)
+            if row[0] not in existing_centroid_qids
+        ]
+        if missing_curated:
+            curated_dims = {len(row[2]) for row in missing_curated}
+            if len(curated_dims) > 1 or (expected_dim is not None and curated_dims != {expected_dim}):
+                raise IncompatibleEmbeddingError(
+                    f"Curated centroid dimension mismatch: curated exemplar embeddings have "
+                    f"dimension {sorted(curated_dims)}, but stored question centroids have "
+                    f"dimension {expected_dim}. Re-embed with --full-refresh using the same encoder "
+                    "and re-cluster if switching models."
+                )
+            db.upsert(
+                conn,
+                "bronze.bronze_question_centroid",
+                ["question_id", "coarse_theme", "centroid", "member_count", "model_name"],
+                missing_curated,
+                conflict_key="question_id",
+            )
+            centroids.extend((qid, theme, vec) for qid, theme, vec, _, _ in missing_curated)
 
         by_theme: Dict[str, List] = defaultdict(list)
         qid_by_theme: Dict[str, List[str]] = defaultdict(list)
