@@ -5,7 +5,7 @@ title: "fix(youtube): move 10 channels to the government their titles and transc
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 1da5baa220323ff4fe205849a61595fba45c0677
+head_sha: 8b486fd1d8c907f0e427fc03bb1270781894b6f8
 verdict: approve
 ---
 
@@ -19,10 +19,11 @@ Automated review (#648) for PR #2082 on `fix/526-transcript-evidence-moves`. Heu
 ## Scope of Change
 
 - `dbt_project/seeds/youtube_channel_attribution_override.csv`
+- `pull_requests/pr-2082-review.md`
 
 ## CI Status
 
-See the PR checks on `1da5baa22032`.
+See the PR checks on `8b486fd1d8c9`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
