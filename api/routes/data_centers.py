@@ -918,6 +918,16 @@ class DataCenterMeetingMentionStateCount(BaseModel):
     state_code: str
     state: str | None = None
     meetings: int
+    official_action_for_meetings: int = Field(
+        0,
+        description="#1603: meetings in this filtered state set where the public didn't comment and Jev read "
+        "officials as approving a specific data center project (official_action = 'for'). 0 when none or unavailable.",
+    )
+    official_action_against_meetings: int = Field(
+        0,
+        description="#1603: meetings in this filtered state set where the public didn't comment and Jev read "
+        "a moratorium, denial or tabling (official_action = 'against'). 0 when none or unavailable.",
+    )
 
 
 class DataCenterMeetingMentionPlaceCount(BaseModel):
@@ -1125,6 +1135,23 @@ def build_mention_by_state_query(
         "SELECT m.state_code, max(m.state) AS state, count(DISTINCT m.video_id)::int AS meetings "
         f"FROM data_center_meeting_mention m WHERE ({where_sql}) AND m.state_code IS NOT NULL "
         "GROUP BY m.state_code ORDER BY meetings DESC, m.state_code"
+    )
+    return sql, params
+
+
+def build_lean_by_state_query(
+    site_id: str | None, strength: str | None, exclude_no_item: bool = False
+) -> tuple[str, list[Any]]:
+    """Officials' action counts per state over the same filtered (state_code, video_id) set as
+    ``build_mention_by_state_query`` (#1603), honouring site_id, strength and exclude_no_item."""
+    where_sql, params = _mention_where(None, None, site_id, strength, exclude_no_item)
+    sql = (
+        "WITH mv AS (SELECT DISTINCT m.state_code, m.video_id FROM data_center_meeting_mention m "
+        f"WHERE ({where_sql}) AND m.state_code IS NOT NULL) "
+        "SELECT mv.state_code, "
+        f"{OFFICIAL_ACTION_COUNTS_SQL} "
+        "FROM mv JOIN data_center_meeting_lean l ON l.video_id = mv.video_id "
+        "GROUP BY mv.state_code"
     )
     return sql, params
 
@@ -1480,6 +1507,10 @@ async def list_data_center_meeting_mentions(
                         rows = await conn.fetch(items_sql, *params)
                     count_rows = await conn.fetch(counts_sql, *counts_params)
                     state_rows = await conn.fetch(by_state_sql, *by_state_params)
+                    state_lean: dict[str, dict[str, int]] = {}
+                    if state_rows:
+                        state_lean_sql, state_lean_params = build_lean_by_state_query(site_clean, strength, exclude)
+                        state_lean = await _fetch_lean(conn, state_lean_sql, *state_lean_params)
                     place_rows = []
                     place_lean: dict[str, dict[str, int]] = {}
                     place_comments: dict[str, dict[str, Any]] = {}
@@ -1530,7 +1561,20 @@ async def list_data_center_meeting_mentions(
         counts = (
             DataCenterMeetingMentionCounts(**dict(count_rows[0])) if count_rows else DataCenterMeetingMentionCounts()
         )
-        counts.by_state = [DataCenterMeetingMentionStateCount(**dict(r)) for r in state_rows]
+        counts.by_state = [
+            DataCenterMeetingMentionStateCount(
+                **{
+                    **dict(r),
+                    "official_action_for_meetings": state_lean.get(str(r["state_code"]), {}).get(
+                        "official_action_for_meetings", 0
+                    ),
+                    "official_action_against_meetings": state_lean.get(str(r["state_code"]), {}).get(
+                        "official_action_against_meetings", 0
+                    ),
+                }
+            )
+            for r in state_rows
+        ]
         counts.by_place = [
             DataCenterMeetingMentionPlaceCount(
                 **{**dict(r), **place_lean.get(str(r["jurisdiction_id"]), {}), **place_comments.get(str(r["jurisdiction_id"]), {})}

@@ -129,6 +129,47 @@ export const OFFICIAL_ACTION_NOTE_LABEL = 'Where the public didn’t comment'
 export const hasOfficialAction = (l: OfficialActionCounts | null | undefined) =>
   count(l?.official_action_for_meetings) > 0 || count(l?.official_action_against_meetings) > 0
 
+/** True when `byState` governs filtered official-action counts (empty `[]` or rows carrying `official_action_*`, #1603). */
+export const byStateHasOfficialActionFields = (rows: ReadonlyArray<OfficialActionCounts> | null | undefined): boolean =>
+  Boolean(
+    rows != null &&
+      (rows.length === 0 ||
+        rows.some(
+          (r) => r.official_action_for_meetings !== undefined || r.official_action_against_meetings !== undefined,
+        )),
+  )
+
+/**
+ * #1603: Align a state's official-action counts with the active `byState` filter (site / strength).
+ * When `byState` serves `official_action_*` fields (or is empty `[]` because no meetings matched), those filtered
+ * counts always win — even when 0 or when the state is absent from `byState` — so bands, hover lines, and table cells
+ * never leak unfiltered national counts. When a non-empty `byState` omits those fields (non-data-center stories or
+ * older API copies), `stanceRow` passes through unchanged.
+ */
+export function resolveStateOfficialAction<T extends OfficialActionCounts>(
+  byStateRow: OfficialActionCounts | null | undefined,
+  stanceRow: T | undefined,
+  byStateProvidesOfficial: boolean,
+  makeEmpty?: () => T,
+): T | undefined {
+  if (!byStateProvidesOfficial) return stanceRow
+  const officialFor = byStateRow?.official_action_for_meetings ?? 0
+  const officialAgainst = byStateRow?.official_action_against_meetings ?? 0
+  if (!stanceRow) {
+    if ((officialFor === 0 && officialAgainst === 0) || !makeEmpty) return undefined
+    return {
+      ...makeEmpty(),
+      official_action_for_meetings: officialFor,
+      official_action_against_meetings: officialAgainst,
+    }
+  }
+  return {
+    ...stanceRow,
+    official_action_for_meetings: officialFor,
+    official_action_against_meetings: officialAgainst,
+  }
+}
+
 /**
  * #1136: an area's boxes (in band order) by what officials did, in proportion to its real meetings: against or paused,
  * then approved, then the rest null (grey). Always `boxes` long; all null without an officials' action. Nothing is

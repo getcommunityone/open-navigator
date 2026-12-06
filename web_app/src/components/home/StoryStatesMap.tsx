@@ -27,8 +27,10 @@ import {
   MEETING_GREYS,
   OFFICIAL_ACTION_NOTE_LABEL,
   OFFICIAL_COLORS,
+  byStateHasOfficialActionFields,
   hasOfficialAction,
   officialBands,
+  resolveStateOfficialAction,
   type OfficialSide,
 } from './storyColors'
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
@@ -56,6 +58,9 @@ export interface StateMarker {
   state_code: string
   state?: string | null
   meetings: number
+  /** #1603: filtered per-state official-action counts from meeting-mentions `by_state` (same site/strength filter as `meetings`). */
+  official_action_for_meetings?: number | null
+  official_action_against_meetings?: number | null
 }
 
 /** One state's real speaker counts (positions `by_state`, #1087), plus Jev's public-against / disagreement meeting
@@ -420,7 +425,25 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const totalDots = grid && !grid.zoomed ? grid.dots.length : 0
   const drawn = useFlightProgressiveCount(totalDots)
   const gridPending = revealFullGrid && drawn < totalDots
-  const stanceBy = useMemo(() => new Map((stance ?? []).map((s) => [s.state_code, s])), [stance])
+  const byStateBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s])), [byState])
+  const byStateProvidesOfficial = useMemo(() => byStateHasOfficialActionFields(byState), [byState])
+  const stanceBy = useMemo(() => {
+    const out = new Map<string, StateStance>()
+    const raw = new Map((stance ?? []).map((s) => [s.state_code, s]))
+    const codes = new Set<string>([...raw.keys(), ...(byStateProvidesOfficial ? byStateBy.keys() : [])])
+    for (const code of codes) {
+      const merged = resolveStateOfficialAction(byStateBy.get(code), raw.get(code), byStateProvidesOfficial, () => ({
+        state_code: code,
+        meetings: 0,
+        speakers_for: 0,
+        speakers_against: 0,
+        speakers_question: 0,
+        speakers_neutral: 0,
+      }))
+      if (merged) out.set(code, merged)
+    }
+    return out
+  }, [stance, byStateBy, byStateProvidesOfficial])
   const meetingsBy = useMemo(() => new Map((byState ?? []).map((s) => [s.state_code, s.meetings])), [byState])
   // #1693: recorded meetings for the states with no meeting on the topic, to tell "we record it and it didn't come up" from
   // "we have no recordings". Only the national map; a zoomed state is one outline.
@@ -555,13 +578,15 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   // #1117: Jev's reading, only where it is served (public against at P >= 0.7; the refined disagreement rule).
   const leanStates = byMeetings ? [] : (stance ?? []).filter((s) => (s.public_against_meetings ?? 0) > 0 && speakersOf(s) === 0)
   const disagreeStates = (stance ?? []).filter((s) => hasDisagreement(s))
-  // #1136: states banded by what officials did (no speakers, no public-against reading, at least one action).
+  // #1136, #1603: states banded by what officials did (no speakers, no public-against reading, at least one action),
+  // using the filtered official-action counts from `stanceBy` (which prefers `byState` when served).
+  const resolvedStance = [...stanceBy.values()]
   const officialStates = byMeetings
     ? []
-    : (stance ?? []).filter(
+    : resolvedStance.filter(
         (s) => speakersOf(s) === 0 && (s.public_against_meetings ?? 0) <= 0 && hasOfficialAction(s) && (meetings.get(s.state_code) ?? 0) > 0,
       )
-  const hasOfficial = hasStance && !byMeetings && (stance ?? []).some((s) => hasOfficialAction(s))
+  const hasOfficial = hasStance && !byMeetings && resolvedStance.some((s) => hasOfficialAction(s))
   const hasLean = hasStance && (leanStates.length > 0 || disagreeStates.length > 0 || hasOfficial)
   const tableStances = byMeetings ? STANCE_ORDER.filter((k) => k !== 'question') : STANCE_ORDER
 
