@@ -106,3 +106,25 @@ def test_filters_narrow_and_rows_carry_detail(conn):
 
 def test_search_text_matches_wildcards_literally():
     assert dm._like_escape("50%_off\\x") == "50\\%\\_off\\\\x"
+
+
+def test_discover_misses_uses_pipeline_report_states_not_full_stage_report(monkeypatch):
+    """#1658: ALL-state drill-down reads states from pipeline_report_states, never pipeline_stage_report."""
+    import api.batch_jobs.batch_job_db as db
+
+    def _boom(*_args, **_kwargs):
+        raise AssertionError("discover_misses must not call pipeline_stage_report")
+
+    seen: list[dict[str, object]] = []
+
+    def _fake_states(conn, cohort=None, *, _filters=None):
+        seen.append({"cohort": cohort, "_filters": _filters})
+        return []
+
+    monkeypatch.setattr(db, "pipeline_stage_report", _boom)
+    monkeypatch.setattr(db, "pipeline_report_states", _fake_states)
+    monkeypatch.setattr(db, "_stage_report_filters", lambda cohort, conn: (None, ["AL", "GA"]))
+
+    out = dm.discover_misses(_NoDb(), cohort="priority", state=None)
+    assert out["total"] == 0 and out["rows"] == []
+    assert seen == [{"cohort": "priority", "_filters": (None, ["AL", "GA"])}]
