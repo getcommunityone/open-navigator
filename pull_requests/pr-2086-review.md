@@ -5,7 +5,7 @@ title: "feat(stories): a Question picker on the topic maps, with the key and cap
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 7531afcbae30be19c64a238d5ee5a938569fc8eb
+head_sha: 95b0fc1651d2dea3d193e2bef8cadec9845a8444
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2086 on `feat/2080-question-picker`. Heuristic r
 
 ## Scope of Change
 
+- `pull_requests/pr-2086-review.md`
 - `web_app/src/components/home/StoryStatesMap.tsx`
 - `web_app/src/components/home/readingKey.test.ts`
 - `web_app/src/components/home/readingKey.ts`
@@ -36,7 +37,7 @@ Automated review (#648) for PR #2086 on `feat/2080-question-picker`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `7531afcbae30`.
+See the PR checks on `95b0fc1651d2`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
