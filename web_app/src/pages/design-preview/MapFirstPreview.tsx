@@ -2,7 +2,8 @@
 // that place's cards. Patterns: Airbnb's split search bar, category row and photo-first location cards; NerdWallet's
 // label-above-figure stats; Linear's hairline rows. Spec: web_docs/docs/development/design-system.md.
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
+import StanceDotMap from './StanceDotMap'
 import PlaceExplorer from './PlaceExplorer'
 import { ArrowRight, ChevronRight, MapPin } from 'lucide-react'
 import {
@@ -12,27 +13,32 @@ import {
   PreviewFooter,
   PreviewStrip,
   ScopeBar,
-  StateMap,
   StoryCard,
   StoryCardSkeleton,
   TopicPills,
 } from './parts'
 import { useNoIndex } from './previewUtils'
-import { topicDef, usePreviewScope, usePreviewStateCounts, usePreviewStories, usePreviewUpcoming, type TopicKey } from './previewData'
+import { topicDef, usePreviewScope, usePreviewStories, usePreviewUpcoming, type TopicKey } from './previewData'
 
 export default function MapFirstPreview() {
   useNoIndex('B · Map first')
   const scope = usePreviewScope()
   const [topic, setTopic] = useState<TopicKey | 'all'>('data-centers')
   const mapTopic: TopicKey = topic === 'all' ? 'data-centers' : topic
-  const map = usePreviewStateCounts(mapTopic, scope)
   const { stories, loading } = usePreviewStories(scope)
   const upcoming = usePreviewUpcoming(scope, 6)
   const shown = topic === 'all' ? stories : stories.filter((s) => s.key === topic)
   const others = topic === 'all' ? [] : stories.filter((s) => s.key !== topic)
   const def = topicDef(mapTopic)
-  const selectedRow = scope.state ? map.rows.find((r) => r.state_code === scope.state) : null
   const [params, setParams] = useSearchParams()
+  const location = useLocation()
+  // The production map links to a state; in the preview that link re-scopes this page and keeps its other settings.
+  const stateHref = (code: string) => {
+    const p = new URLSearchParams(location.search)
+    p.set('state', code)
+    p.delete('city')
+    return `${location.pathname}?${p.toString()}`
+  }
   const view = params.get('view') === 'numbers' ? 'numbers' : 'topics'
   const setView = (v: 'topics' | 'numbers') =>
     setParams((prev) => {
@@ -93,32 +99,29 @@ export default function MapFirstPreview() {
                 <p className="c1-kicker">{topic === 'all' ? 'All topics · map shows data centers' : def.pill}</p>
                 <h2 className="c1-h2">Where communities are debating {topic === 'all' ? 'data centers' : def.pill.toLowerCase()}</h2>
                 <p className="c1-px-hint" style={{ margin: '4px 0 0' }}>
-                  {selectedRow ? `Counts here are ${selectedRow.state ?? selectedRow.state_code} totals. Use "National" to see the whole country.` : 'Choose a state to see its stories and meetings.'}
+                  {scope.state ? `Each county is coloured by public comment in ${scope.stateLabel}. Use "National" to see the whole country.` : 'Each state is coloured by public comment. Choose a state to see its counties.'}
                 </p>
               </div>
               <ScopeBar scope={scope} />
             </div>
-            {!map.available ? (
+            {!def.topicId || !def.slug ? (
               <div className="c1-empty" style={{ padding: 40 }}>
                 <MapPin aria-hidden="true" style={{ margin: '0 auto 8px' }} />
                 <p style={{ margin: 0, fontWeight: 700, color: 'var(--c1-ink)' }}>No state-by-state counts for {def.pill.toLowerCase()} yet.</p>
                 <p style={{ margin: '4px 0 0' }}>The cards beside the map still show the latest decisions {scope.where}.</p>
               </div>
-            ) : map.loading ? (
-              <div className="c1-skel" style={{ aspectRatio: '12 / 8' }} />
             ) : (
-              <StateMap
-                rows={map.rows}
-                selected={scope.state}
-                onSelect={(st) => scope.setPlace(st === scope.state ? null : st)}
-                title={`Meetings that discussed ${def.pill.toLowerCase()}, by state`}
-                sample={map.sample}
+              // The live site's stance map (#2045): each state's boxes are coloured by public comment, greys where no
+              // stance is on record; a chosen state opens its county map.
+              <StanceDotMap
+                topicId={def.topicId}
+                slug={def.slug}
+                subject={def.pill}
+                stateCode={scope.state}
+                city={scope.city}
+                hrefFor={stateHref}
+                onPickState={(st) => scope.setPlace(st)}
               />
-            )}
-            {map.available && !map.loading && (
-              <p className="c1-caption" style={{ margin: '10px 0 0' }}>
-                Counts are meetings whose record mentions the topic.
-              </p>
             )}
           </div>
 

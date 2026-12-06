@@ -4,12 +4,12 @@
 //   /api/topics/{slug}/upcoming  upcoming meetings whose agenda or history matches the topic
 // When a request fails or returns nothing, the concept falls back to sampleData.ts, and every card that does says so.
 import { useCallback, useMemo } from 'react'
-import { useQueries, useQuery } from '@tanstack/react-query'
+import { useQueries } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import api from '../../lib/api'
 import { STATE_CODES } from '../../lib/usStates'
 import { stateName } from '../../utils/routeMeta'
-import { SAMPLE_MEETINGS, SAMPLE_STATE_COUNTS, SAMPLE_STORIES } from './sampleData'
+import { SAMPLE_MEETINGS, SAMPLE_STORIES } from './sampleData'
 
 export type TopicKey = 'data-centers' | 'surveillance' | 'taxes' | 'healthcare'
 
@@ -366,23 +366,6 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
     })
     return { stories, loading }
   }, [statesQ, searchQ, stateSearchQ, scope])
-}
-
-/** Meetings per state for a curated topic (map concept). */
-export function usePreviewStateCounts(key: TopicKey, scope: PreviewScope): { rows: StateCount[]; total: number | null; sample: boolean; loading: boolean; available: boolean } {
-  const t = topicDef(key)
-  const q = useQuery({
-    queryKey: ['design-preview', 'states', t.topicId, null],
-    queryFn: () => api.get<StatesResp>(`/topics/${t.topicId}/states`, { params: { quotes_per_state: 1 } }).then((r) => r.data),
-    enabled: Boolean(t.topicId),
-    staleTime: STALE,
-    retry: 1,
-  })
-  if (!t.topicId) return { rows: [], total: null, sample: false, loading: false, available: false }
-  const rows = q.data?.states ?? []
-  const useSample = scope.sampleMode === 'force' || (scope.sampleMode === 'auto' && !q.isPending && rows.length === 0)
-  if (useSample) return { rows: SAMPLE_STATE_COUNTS, total: null, sample: true, loading: false, available: true }
-  return { rows, total: q.data?.total_meetings ?? null, sample: false, loading: q.isPending, available: true }
 }
 
 interface UpcomingResp {

@@ -178,21 +178,33 @@ the date block already shows. The heading reads "Upcoming meetings · {scope}" a
 filtered to. When the city has none it widens to the state and prints "Nothing scheduled in Tuscaloosa on these topics
 yet, so this shows Alabama." Two columns at desktop width in concept C, one elsewhere.
 
-### Data visualization: state map
+### Data visualization: stance map (#2045)
 
-- A geographic choropleth of the states: real outlines from us-atlas (`states-10m.json`, the same file the data
-  explorer uses), drawn with the Albers USA projection so Alaska and Hawaii sit as insets. Component:
-  `design-preview/UsStateMap.tsx`. The owner chose it over the earlier one-square-per-state tile grid because shape and
-  shading together read with more nuance.
-- Six-step sequential teal scale with equal-count bins. Zero or missing gets its own grey.
-- Every state is a focusable button (`role="button"`, Enter or Space), with a name that spells out the value
-  ("Alabama, 93 meetings") and a hover title. The chosen state gets a 2.4px amber outline; hover and focus draw an ink
-  outline on top.
-- Choosing a state sets `?state=`, which re-scopes the page. Choosing it again goes back to National.
-- On phones the map stays (it is the overview), and a full-width "Or pick a state" `<select>` (44px) sits under it,
-  because small states are hard to tap.
-- A legend under the map gives the scale and the range (`none · 1 → 152`).
-- The full redesign should follow the existing dataviz rules: `chart-title-and-legend-rule.md` and the dataviz skill.
+The topic map in concept B is the live site's own stance map, reused unchanged: `StoryStatesMap` for the nation and the
+county map for a chosen state. The owner pointed at the home page's dot-matrix map ("I meant like this"), so the preview
+no longer draws its own. The wrapper is `design-preview/StanceDotMap.tsx`.
+
+- **Same data as the home page.** Data centers reads its own feeds, as `HomeDataStories` does: meeting mentions for the
+  counts and speakers' recorded sides for the colours, then `StoryCountyMap` for a state. Every other topic reads
+  `/api/topics/{id}/states` and `/state-map`, as `HomeTopicStoryCard` does, then `TopicCountyMap` for a state.
+- **Colours are the app's stance colours** (`components/home/storyColors.ts`):
+
+  | Meaning | Colour |
+  | --- | --- |
+  | Spoke against | `#B4443F` |
+  | Spoke for | `#0F766E` |
+  | Spoke, no side | `#8E6C9E` |
+  | The public was mostly against at a meeting (AI reading) | lighter red tint |
+  | Came up at meetings, no side known | greys, darker = more meetings |
+  | Not in the meetings we have recorded | pale grey |
+
+  The map's own legend, title sentence and "How to read this map · data table" come with it.
+- **Red, green and purple mean stance only** across the preview. The Census place explorer's scale moved from teal to
+  blue (`--c1-map-1…5`, and the rank bars) so green never reads as "more".
+- **Scope stays in the preview.** The production map links a state to its story. Here the links go to the same preview
+  URL with `?state=` set (other parameters kept, `city` dropped), so the scope chip, the cards and the map move together.
+- Upcoming meetings stay in the list under the map. Placing them on the map needs a jurisdiction id on `/upcoming`
+  (#2046).
 
 ### Place explorer (Census numbers)
 
@@ -201,7 +213,7 @@ static files (`/data/census-map/*`). Code: `web_app/src/pages/design-preview/Pla
 
 - **One control per job.** A measure `<select>` grouped by theme (`groupMetricsForBrowser`) and a year `<select>`. No
   duplicate quick-pick pills.
-- **Three levels:** United States (state map) → state (county choropleth) → county (its cities and towns, found by shape
+- **Three levels:** United States (stance map in B, Census state map in the explorer) → state (county choropleth) → county (its cities and towns, found by shape
   centroid). Breadcrumbs step back up. The URL carries everything: `?state=&city=&county=&metric=&year=`.
 - **Instruction in the map header:** "Choose a state to see its counties", then counties, then towns. At county level
   the map zooms to the towns' bounds, not the county outline, so small places stay tappable.
@@ -230,7 +242,7 @@ static files (`/data/census-map/*`). Code: `web_app/src/pages/design-preview/Pla
 
 ### Geographic drill-down
 
-National → state (state map, scope chip) → city (address search). Each level keeps the URL as the source of truth
+National → state (stance map, scope chip) → city (address search). Each level keeps the URL as the source of truth
 (`?state=AL&city=Tuscaloosa`), so back, refresh and share all work. Counts that exist only at state grain say so
 ("meetings in Alabama") even when a city is chosen, rather than implying city-level data.
 
@@ -276,7 +288,7 @@ National → state (state map, scope chip) → city (address search). Each level
 |---|---|---|
 | `/design-preview` | Comparison page: switch concept and device width (1440 / 768 / 390) in place | — |
 | `/design-preview/search` | **A · Search first**: hero question and address box, then feed rows with sources beside a side column of upcoming meetings and "Take part" links; place explorer below | Perplexity, Linear |
-| `/design-preview/map` | **B · Map first**: a "What's being decided / Facts about my place" switch; topic pills drive a state map with upcoming meetings under it, and the side column shows the place's cards | Airbnb split search, NerdWallet figures |
+| `/design-preview/map` | **B · Map first**: a "What's being decided / Facts about my place" switch; topic pills drive the live site's stance map (dot matrix, coloured by public comment) with upcoming meetings under it, and the side column shows the place's cards | Airbnb split search, NerdWallet figures |
 | `/design-preview/stories` | **C · Story first** (recommended): one H1 over the address search and topic pills, a lead story, three more cards, the place explorer, then upcoming meetings | Ghost, Perplexity sources row |
 
 All three read `?state=&city=` (and `?sample=`). They are `noindex`, unlinked from site navigation, and lazy-loaded in

@@ -1,14 +1,12 @@
 // Shared building blocks for the three homepage concepts (#2034). Spec: web_docs/docs/development/design-system.md.
 import { useId, useState, type ReactNode } from 'react'
 import { TILE_GRID, TOPIC_ICON } from './previewUtils'
-import { useMediaQuery } from '../../hooks/useMediaQuery'
-import UsStateMap from './UsStateMap'
 import { Link, useLocation } from 'react-router-dom'
 import { CalendarDays, FileText, Info, MapPin, Menu, Search, ShieldCheck, Video } from 'lucide-react'
 import { highlightSnippet } from '../../lib/highlight'
 import { stateName } from '../../utils/routeMeta'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
-import { geocodePlace, TOPICS, type PreviewMeeting, type PreviewQuote, type PreviewScope, type PreviewStory, type StateCount, type TopicKey } from './previewData'
+import { geocodePlace, TOPICS, type PreviewMeeting, type PreviewQuote, type PreviewScope, type PreviewStory, type TopicKey } from './previewData'
 import './designPreview.css'
 
 const CONCEPTS = [
@@ -474,83 +472,6 @@ export function MeetingList({ meetings, loading, empty, widened }: { meetings: P
       })}
     </ul>
     </>
-  )
-}
-
-// --- tile map ---------------------------------------------------------------------------------------------------------
-
-const MAP_STEPS = ['--c1-map-1', '--c1-map-2', '--c1-map-3', '--c1-map-4', '--c1-map-5']
-
-/** Five equal-count bins over the states that have meetings; 0 stays its own grey. */
-function binsFor(rows: StateCount[]): number[] {
-  const vals = rows.map((r) => r.meetings).filter((v) => v > 0).sort((a, b) => a - b)
-  if (vals.length === 0) return []
-  return [0.2, 0.4, 0.6, 0.8].map((q) => vals[Math.min(vals.length - 1, Math.floor(q * vals.length))]!)
-}
-
-/** Meetings per state as a geographic choropleth; a phone also gets a state picker under the map. */
-export function StateMap({
-  rows,
-  selected,
-  onSelect,
-  title,
-  sample,
-}: {
-  rows: StateCount[]
-  selected: string | null
-  onSelect: (st: string) => void
-  title: string
-  sample?: boolean
-}) {
-  const byCode = new Map(rows.map((r) => [r.state_code, r]))
-  const bins = binsFor(rows)
-  const step = (v: number) => (v <= 0 ? -1 : bins.filter((b) => v > b).length)
-  const min = bins.length ? Math.min(...rows.filter((r) => r.meetings > 0).map((r) => r.meetings)) : 0
-  const max = rows.reduce((m, r) => Math.max(m, r.meetings), 0)
-  const phone = useMediaQuery('(max-width: 639px)')
-  const count = (code: string) => byCode.get(code)?.meetings ?? 0
-  return (
-    <figure style={{ margin: 0 }}>
-      <figcaption className="c1-sr">{title}. Choose a state to narrow every section on this page to it.</figcaption>
-      <UsStateMap
-        title={title}
-        selected={selected}
-        onSelect={onSelect}
-        fillOf={(code) => {
-          const s = step(count(code))
-          return s < 0 ? 'var(--c1-map-0)' : `var(${MAP_STEPS[s]})`
-        }}
-        labelOf={(code, name) => `${name}, ${count(code).toLocaleString('en-US')} meeting${count(code) === 1 ? '' : 's'}${sample ? ', sample' : ''}`}
-      />
-      <div className="c1-legend" aria-hidden="true">
-        <span>Meetings</span>
-        <span className="c1-legend-swatches">
-          <span style={{ background: 'var(--c1-map-0)' }} />
-          {MAP_STEPS.map((v) => (
-            <span key={v} style={{ background: `var(${v})` }} />
-          ))}
-        </span>
-        <span>
-          none · {min.toLocaleString('en-US')} → {max.toLocaleString('en-US')}
-        </span>
-        {sample && <SampleBadge />}
-      </div>
-      {phone && (
-        <label className="c1-px-field c1-statepick" style={{ width: '100%', marginTop: 12 }}>
-          <span>Or pick a state</span>
-          <select value={selected ?? ''} onChange={(e) => onSelect(e.target.value)}>
-            <option value="">All states</option>
-            {TILE_GRID.map(([code]) => code)
-              .sort((x, y) => (stateName(x) ?? x).localeCompare(stateName(y) ?? y))
-              .map((code) => (
-                <option key={code} value={code}>
-                  {stateName(code) ?? code} ({count(code).toLocaleString('en-US')})
-                </option>
-              ))}
-          </select>
-        </label>
-      )}
-    </figure>
   )
 }
 

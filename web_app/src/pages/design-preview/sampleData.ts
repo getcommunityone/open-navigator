@@ -8,7 +8,7 @@
 //   - Every place is fictional ("Sample County", "Riverbend (sample)"), so no real government is credited with
 //     something it did not do. Every card that shows sample content wears a "Sample, not real data" badge.
 //   - There are no dollar amounts and no vote tallies. Counts are small round numbers marked as samples.
-import type { PreviewMeeting, PreviewStory, StateCount, TopicKey } from './previewData'
+import type { PreviewMeeting, PreviewStory, TopicKey } from './previewData'
 
 const SAMPLE_PLACE = 'Riverbend (sample)'
 const SAMPLE_COUNTY = 'Sample County'
@@ -89,17 +89,4 @@ export const SAMPLE_MEETINGS: PreviewMeeting[] = [
     topic: 'surveillance',
     sample: true,
   },
-]
-
-/** A handful of states with sample counts so the map has something to draw. Real state codes are needed to place tiles;
- *  the counts are invented and the map says so. */
-export const SAMPLE_STATE_COUNTS: StateCount[] = [
-  { state_code: 'GA', state: 'Georgia', meetings: 10 },
-  { state_code: 'TX', state: 'Texas', meetings: 8 },
-  { state_code: 'OH', state: 'Ohio', meetings: 6 },
-  { state_code: 'VA', state: 'Virginia', meetings: 6 },
-  { state_code: 'AZ', state: 'Arizona', meetings: 4 },
-  { state_code: 'IN', state: 'Indiana', meetings: 4 },
-  { state_code: 'WA', state: 'Washington', meetings: 2 },
-  { state_code: 'MN', state: 'Minnesota', meetings: 2 },
 ]
