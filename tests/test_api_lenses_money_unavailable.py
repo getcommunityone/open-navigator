@@ -29,6 +29,16 @@ def test_stats_money_formats_real_amount() -> None:
     assert stats[0].tone == "green"
 
 
+def test_stats_money_omits_exact_zero() -> None:
+    row = {
+        "net_dollar_impact": 0,
+        "outcome": "Approved",
+        "primary_theme": "Finance",
+    }
+    labels = [s.label for s in _stats_money(row)]
+    assert "Amount" not in labels
+
+
 def test_stats_contested_still_omits_none_amount() -> None:
     row = {
         "total_votes": 5,

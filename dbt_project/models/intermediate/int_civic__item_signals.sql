@@ -126,15 +126,6 @@ public_comment as (
 --      (fiscal budget/capital/bond subject, not a statewide/national/class-action
 --      opt-in, and corroborated by a >= $500M figure in title or summary);
 --      otherwise net_dollar_impact is NULL (rendered as unavailable).
-decision_text_bounds as (
-    select
-        d.event_decision_id,
-        {{ civic_max_stated_dollar('d.headline') }}           as title_max_dollar,
-        {{ civic_max_stated_dollar('d.decision_statement') }} as summary_max_dollar,
-        {{ civic_is_plausible_billion_decision('d.headline', 'd.decision_statement') }} as allows_billion
-    from decisions d
-),
-
 decision_fiscal_items as (
     select
         d.event_decision_id,
@@ -156,6 +147,39 @@ decision_fiscal_items as (
           )
       and lower(coalesce(f.amount_type, '')) !~ '(economic impact|economic activity|economic burden|claimed_damages|annual waste)'
       and lower(coalesce(f.event_description, '')) !~ '(hyperbole|exaggerat|projected total economic impact|projected annual .*economic activity)'
+),
+
+decision_money_raw as (
+    select
+        fi.event_decision_id,
+        max(fi.abs_amount) as raw_max,
+        count(*)           as financial_item_count
+    from decision_fiscal_items fi
+    group by 1
+),
+
+-- Parse title/summary dollar bounds once, scoped only to decisions that have fiscal items.
+decision_text_bounds as (
+    select
+        parsed.event_decision_id,
+        parsed.title_max_dollar,
+        parsed.summary_max_dollar,
+        {{ civic_is_plausible_billion_decision(
+            'parsed.headline',
+            'parsed.decision_statement',
+            'parsed.title_max_dollar',
+            'parsed.summary_max_dollar'
+        ) }} as allows_billion
+    from (
+        select
+            d.event_decision_id,
+            d.headline,
+            d.decision_statement,
+            {{ civic_max_stated_dollar('d.headline') }}           as title_max_dollar,
+            {{ civic_max_stated_dollar('d.decision_statement') }} as summary_max_dollar
+        from decision_money_raw r
+        join decisions d on d.event_decision_id = r.event_decision_id
+    ) parsed
 ),
 
 decision_title_match as (
@@ -180,24 +204,15 @@ decision_summary_match as (
     order by fi.event_decision_id, abs(fi.abs_amount - b.summary_max_dollar), fi.abs_amount desc
 ),
 
-decision_money_raw as (
-    select
-        fi.event_decision_id,
-        max(fi.abs_amount) as raw_max,
-        count(*)           as financial_item_count
-    from decision_fiscal_items fi
-    group by 1
-),
-
 decision_money as (
     select
-        r.event_decision_id,
+        c.event_decision_id,
         case
-            when candidate_impact is null then null
-            when candidate_impact >= 1000000000 and not b.allows_billion then null
-            else candidate_impact
+            when c.candidate_impact is null then null
+            when c.candidate_impact >= 1000000000 and not c.allows_billion then null
+            else c.candidate_impact
         end as net_dollar_impact,
-        r.financial_item_count
+        c.financial_item_count
     from (
         select
             r.event_decision_id,
@@ -210,13 +225,13 @@ decision_money as (
                     then sm.summary_matched_amount
                 else r.raw_max
             end as candidate_impact,
+            b.allows_billion,
             r.financial_item_count
         from decision_money_raw r
         join decision_text_bounds b on b.event_decision_id = r.event_decision_id
         left join decision_title_match tm on tm.event_decision_id = r.event_decision_id
         left join decision_summary_match sm on sm.event_decision_id = r.event_decision_id
-    ) r
-    join decision_text_bounds b on b.event_decision_id = r.event_decision_id
+    ) c
 ),
 
 -- primary geocoded point for the decision (proximity is exposed, NOT scored here)

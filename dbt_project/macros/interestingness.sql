@@ -54,53 +54,43 @@ end
 
 {% macro civic_max_stated_dollar(expr) -%}
 (
-    select max(
-        replace(m[1], ',', '')::numeric
-        * case lower(coalesce(m[2], ''))
-            when 't' then 1000000000000::numeric
-            when 'trillion' then 1000000000000::numeric
-            when 'b' then 1000000000::numeric
-            when 'billion' then 1000000000::numeric
-            when 'm' then 1000000::numeric
-            when 'million' then 1000000::numeric
-            when 'k' then 1000::numeric
-            when 'thousand' then 1000::numeric
-            else 1::numeric
-        end
-    )
+    select max(v.amt)
     from regexp_matches(
         coalesce({{ expr }}, ''),
-        '\$\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)\s*(trillion|billion|million|thousand|[tbmk](?![a-z]))?(\s*(?:/|per\s+)(?:hr|hour|mo|month|wk|week|day|yr|year|unit|person|resident|capita|household|ton|acre|sq|square|foot|ft|kwh|gal|gallon|mile|student|child|employee|member|parcel|lot|trip|visit|ticket|citation|bed|room|seat|sf)(?![a-z]))?',
+        '\$\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)(?:(?:\s*[-–—]\s*|\s+to\s+)\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?))?(?:([tbmk])(?![a-z])|\s*(trillion|billion|million|thousand)(?![a-z]))?(\s*(?:/|per\s+)(?:hr|hour|mo|month|wk|week|day|yr|year|unit|person|resident|capita|household|ton|acre|sq|square|foot|ft|kwh|gal|gallon|mile|student|child|employee|member|parcel|lot|trip|visit|ticket|citation|bed|room|seat|sf)(?![a-z]))?',
         'gi'
     ) as m
-    where m[3] is null
-      and (
-          replace(m[1], ',', '')::numeric
-          * case lower(coalesce(m[2], ''))
-              when 't' then 1000000000000::numeric
-              when 'trillion' then 1000000000000::numeric
-              when 'b' then 1000000000::numeric
-              when 'billion' then 1000000000::numeric
-              when 'm' then 1000000::numeric
-              when 'million' then 1000000::numeric
-              when 'k' then 1000::numeric
-              when 'thousand' then 1000::numeric
-              else 1::numeric
-          end
-      ) >= 100
+    cross join lateral (
+        values (
+            replace(coalesce(m[2], m[1]), ',', '')::numeric
+            * case lower(coalesce(m[3], m[4], ''))
+                when 't' then 1000000000000::numeric
+                when 'trillion' then 1000000000000::numeric
+                when 'b' then 1000000000::numeric
+                when 'billion' then 1000000000::numeric
+                when 'm' then 1000000::numeric
+                when 'million' then 1000000::numeric
+                when 'k' then 1000::numeric
+                when 'thousand' then 1000::numeric
+                else 1::numeric
+            end
+        )
+    ) as v(amt)
+    where m[5] is null
+      and v.amt >= 100
 )
 {%- endmacro %}
 
 
-{% macro civic_is_plausible_billion_decision(title_expr, summary_expr) -%}
+{% macro civic_is_plausible_billion_decision(title_expr, summary_expr, title_max_expr=none, summary_max_expr=none) -%}
 (
     (coalesce({{ title_expr }}, '') || ' ' || coalesce({{ summary_expr }}, ''))
         ~* '\y(budget|appropriat[a-z]*|capital\s+(?:plan|program|budget|improvement)|bond\s+(?:issue|issuance|measure|package)|spending\s+plan|tax\s+levy)\y'
     and (coalesce({{ title_expr }}, '') || ' ' || coalesce({{ summary_expr }}, ''))
         !~* '\y(state-?wide|nation-?wide|national|class\s+action|opt-?in)\y'
     and greatest(
-        coalesce({{ civic_max_stated_dollar(title_expr) }}, 0),
-        coalesce({{ civic_max_stated_dollar(summary_expr) }}, 0)
+        coalesce({{ title_max_expr if title_max_expr is not none else civic_max_stated_dollar(title_expr) }}, 0),
+        coalesce({{ summary_max_expr if summary_max_expr is not none else civic_max_stated_dollar(summary_expr) }}, 0)
     ) >= 500000000
 )
 {%- endmacro %}

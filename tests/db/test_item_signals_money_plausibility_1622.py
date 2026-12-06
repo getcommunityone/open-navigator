@@ -184,6 +184,16 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                  "Add 2 FTE staff for IEP process",
                  "Added two positions.",
                  '["FIN001", "FIN002"]'),
+                # 13. Space before single-letter hyphenated code ("$500 K-12", "$500 B-1") must NOT scale as K/B
+                ("d13_k12_code", 13, "Tuscaloosa", "AL",
+                 "Approves $500 K-12 supply stipend",
+                 "Approved $500 stipend for K-12 classrooms.",
+                 '["FIN001", "FIN002"]'),
+                # 14. Single-$ range ("$100-200 million") parses upper bound ($200M), NOT bare $100
+                ("d14_range_million", 14, "Douglas County", "CO",
+                 "Approves $100-200 million regional water bond",
+                 "Approved $100-200 million bond package.",
+                 '["FIN001"]'),
             ]
             for eid, aid, jur, st, hl, stmt, refs in decisions:
                 cur.execute(
@@ -225,6 +235,9 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                 (11, "FIN001", 92_000_000, "dollars", "Projected affordable housing fund program"),
                 (12, "FIN001", 2, "FTE", "Two full-time positions"),
                 (12, "FIN002", 5, "percentage", "5% adjustment"),
+                (13, "FIN001", 500, "stipend", "K-12 classroom supply stipend"),
+                (13, "FIN002", 500_000, "grant", "Unrelated district grant"),
+                (14, "FIN001", 200_000_000, "bond_issuance", "Regional water bond package"),
             ]
             for aid, fid, amt, atype, desc in fin_items:
                 cur.execute(
@@ -251,17 +264,24 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
             assert got["d10_no_match"] == (None, 0.0)
             assert got["d11_rate_title"][0] == Decimal(92000000)
             assert got["d12_fte_only"] == (None, 0.0)
+            # $500 K-12 parses as $500 (not $500K), so the unrelated $500K grant (>10x) drops to $500.
+            assert got["d13_k12_code"][0] == Decimal(500)
+            # $100-200 million parses as $200M (not $100), so the real $200M bond survives.
+            assert got["d14_range_million"][0] == Decimal(200000000)
 
             # Real dbt singular test passes cleanly (0 failing rows) on the gated output.
             cur.execute(plausibility_test_sql)
             assert cur.fetchall() == []
 
-            # Injecting two implausible rows directly proves the dbt test flags both rules.
+            # Injecting three implausible rows proves the dbt test flags all three rules.
             cur.execute(
                 """
                 UPDATE tmp_item_interestingness
                 SET net_dollar_impact = 4800000000
                 WHERE event_decision_id = 'd3_stillwater';
+                UPDATE tmp_item_interestingness
+                SET net_dollar_impact = 10300000000
+                WHERE event_decision_id = 'd2_budget_13b';
                 UPDATE tmp_item_interestingness
                 SET net_dollar_impact = 20000000000
                 WHERE event_decision_id = 'd1_opioid';
@@ -271,6 +291,7 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
             failures = {row[0]: row[-1] for row in cur.fetchall()}
             assert failures == {
                 "d3_stillwater": "exceeds_10x_title_amount",
+                "d2_budget_13b": "exceeds_2x_summary_billion_amount",
                 "d1_opioid": "implausible_billion_plus",
             }
     finally:
