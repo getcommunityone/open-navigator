@@ -447,7 +447,7 @@ async def topic_positions(
     ),
     proposition: str | None = Query(
         None,
-        description="#2016: the one proposition to read (full slug); default the topic's p1; 422 if it is not one of the "
+        description="#2016: the one proposition to read (full slug); default the most contested proposition for the scope (#2101); 422 if it is not one of the "
         "topic's propositions. Ignored for v1 topics.",
     ),
 ) -> TopicPositions:
@@ -462,7 +462,11 @@ async def topic_positions(
             pool = await get_db_pool()
             async with pool.acquire() as conn:
                 tid = await conn.fetchval(_TOPIC_ID_SQL, key)
-                choice = await readings.resolve_proposition(conn, int(tid), proposition) if tid is not None else None
+                choice = (
+                    await readings.resolve_proposition(conn, int(tid), proposition, state_code=state_code)
+                    if tid is not None
+                    else None
+                )
                 if choice:
                     span.set_attribute("topics.proposition", choice.slug)
                     v4_rows = list(await conn.fetch(v4_positions_sql(side), int(tid), choice.slug, state_code))
