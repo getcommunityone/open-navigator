@@ -24,6 +24,7 @@ import re
 from typing import Any, List, Literal, Optional
 
 import asyncpg
+from core_lib.privacy import student_event_sql_predicate
 from core_lib.text import normalize_place_name, place_name_sql
 from fastapi import APIRouter, HTTPException, Path, Query
 from loguru import logger
@@ -340,10 +341,13 @@ class TopicMeetingList(BaseModel):
     position_counts: Optional[TopicSaidCounts] = None
 
 
-_TOPIC_MEETINGS_WHERE = """
+_NOT_STUDENT_EVENT_SQL = f"NOT {student_event_sql_predicate('l.event_title', jurisdiction_name_expr='l.jurisdiction_name')}"
+
+_TOPIC_MEETINGS_WHERE = f"""
     WHERE l.topic_id = $1
       AND ($2::text IS NULL OR l.state_code = $2::text)
-      AND ($3::text IS NULL OR """ + place_name_sql("l.city", "$3::text") + """ OR """ + place_name_sql("l.jurisdiction_name", "$3::text") + """)
+      AND ($3::text IS NULL OR {place_name_sql("l.city", "$3::text")} OR {place_name_sql("l.jurisdiction_name", "$3::text")})
+      AND {_NOT_STUDENT_EVENT_SQL}
 """
 
 _TOPIC_MEETINGS_SQL = f"""
@@ -820,11 +824,12 @@ _TOPIC_STATES_YOY_SQL = """
     ORDER BY meetings DESC, m.state_code
 """
 
-_TOPIC_STATES_SQL = """
+_TOPIC_STATES_SQL = f"""
     SELECT l.state_code, max(l.state) AS state, count(DISTINCT l.video_id) AS meetings
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL
       AND ($2::text IS NULL OR l.state_code = $2::text)
+      AND {_NOT_STUDENT_EVENT_SQL}
     GROUP BY l.state_code
     ORDER BY meetings DESC, l.state_code
 """
@@ -864,7 +869,7 @@ async def _fetch_topic_state_counts(
 # is kept. Then meetings where the public took a side in the AI reading (topic_meeting_lean: mostly_opposed,
 # mostly_supportive or mixed), newest first; only when a state has none, its other meetings, screened meetings first,
 # newest first. The passage is the stored verbatim excerpt with the matched words in <mark>.
-_TOPIC_NEWEST_PER_STATE_SQL = """
+_TOPIC_NEWEST_PER_STATE_SQL = f"""
     SELECT DISTINCT ON (l.state_code)
            l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
            l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
@@ -881,6 +886,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
       AND ($2::text IS NULL OR l.state_code = $2::text)
       AND k.is_public_meeting IS NOT FALSE
+      AND {_NOT_STUDENT_EVENT_SQL}
     ORDER BY l.state_code,
              CASE
                  WHEN tml.public_lean IN ('mostly_opposed', 'mostly_supportive', 'mixed') THEN 0
@@ -892,7 +898,7 @@ _TOPIC_NEWEST_PER_STATE_SQL = """
 
 # The pre-#1230 pick, for a serving copy that hasn't published meeting_video_kind / topic_meeting_lean yet: the newest
 # passage per state. Never a 500 over a missing relation.
-_TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
+_TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = f"""
     SELECT DISTINCT ON (l.state_code)
            l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
            l.jurisdiction_name, l.video_url, l.evidence_passage, l.n_keyword_hits,
@@ -900,6 +906,7 @@ _TOPIC_NEWEST_PER_STATE_FALLBACK_SQL = """
     FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
       AND ($2::text IS NULL OR l.state_code = $2::text)
+      AND {_NOT_STUDENT_EVENT_SQL}
     ORDER BY l.state_code, l.event_date DESC NULLS LAST, l.n_keyword_hits DESC
 """
 
@@ -942,7 +949,7 @@ async def _passage_speakers(conn: Any, link_ids: List[str]) -> dict[str, dict[st
 
 # Up to `quotes_per_state` distinct real public meetings per state (#1357): one passage per video, stance meetings first,
 # round-robin across public_stance so a state with multiple stance bands supplies a matching passage for each band.
-_TOPIC_QUOTES_PER_STATE_SQL = """
+_TOPIC_QUOTES_PER_STATE_SQL = f"""
     WITH per_video AS (
         SELECT DISTINCT ON (l.state_code, l.video_id)
                l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
@@ -965,6 +972,7 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
           AND ($2::text IS NULL OR l.state_code = $2::text)
           AND k.is_public_meeting IS NOT FALSE
+          AND {_NOT_STUDENT_EVENT_SQL}
         ORDER BY l.state_code, l.video_id, l.n_keyword_hits DESC, l.topic_transcript_link_id
     ),
     by_stance AS (
@@ -990,7 +998,7 @@ _TOPIC_QUOTES_PER_STATE_SQL = """
     ORDER BY state_code, state_rn
 """
 
-_TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = """
+_TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = f"""
     WITH per_video AS (
         SELECT DISTINCT ON (l.state_code, l.video_id)
                l.topic_transcript_link_id, l.video_id, l.event_title, l.event_date, l.state_code, l.state, l.city,
@@ -999,6 +1007,7 @@ _TOPIC_QUOTES_PER_STATE_FALLBACK_SQL = """
         FROM topic_transcript_link l
         WHERE l.topic_id = $1 AND l.state_code IS NOT NULL AND l.evidence_passage IS NOT NULL
           AND ($2::text IS NULL OR l.state_code = $2::text)
+          AND {_NOT_STUDENT_EVENT_SQL}
         ORDER BY l.state_code, l.video_id, l.n_keyword_hits DESC, l.topic_transcript_link_id
     ),
     ranked AS (
@@ -1479,9 +1488,10 @@ _TOPIC_PLACES_SQL = """
     ORDER BY p.meetings DESC, p.jurisdiction_id
 """
 
-_TOPIC_STATE_TOTAL_SQL = """
+_TOPIC_STATE_TOTAL_SQL = f"""
     SELECT count(DISTINCT l.video_id)::int FROM topic_transcript_link l
     WHERE l.topic_id = $1 AND l.state_code = $2
+      AND {_NOT_STUDENT_EVENT_SQL}
 """
 
 
@@ -1955,7 +1965,7 @@ _DC_PLACE_MEETINGS_SQL = """
 # topic_place_meeting counts, so a place's total equals the map's. _TOPIC_PLACE_MEETINGS_NAME_SQL is the fallback for a
 # serving copy that has not published that table yet: topic_place_meeting's governments by the link's own state and
 # government name (a name two of the topic's governments share in the state is left out rather than guessed).
-_TOPIC_PLACE_MEETINGS_SQL = """
+_TOPIC_PLACE_MEETINGS_SQL = f"""
     WITH hits AS (
         SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
                v.jurisdiction_id, j.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
@@ -1966,6 +1976,7 @@ _TOPIC_PLACE_MEETINGS_SQL = """
             WHERE p.topic_id = l.topic_id AND p.jurisdiction_id = v.jurisdiction_id LIMIT 1
         ) j ON TRUE
         WHERE l.topic_id = $1 AND l.state_code = $2 AND v.jurisdiction_id = ANY($3::text[])
+          AND {_NOT_STUDENT_EVENT_SQL}
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
@@ -1973,7 +1984,7 @@ _TOPIC_PLACE_MEETINGS_SQL = """
     LIMIT $4
 """
 
-_TOPIC_PLACE_MEETINGS_NAME_SQL = """
+_TOPIC_PLACE_MEETINGS_NAME_SQL = f"""
     WITH ids AS (
         SELECT p.jurisdiction_id, p.jurisdiction_name, lower(btrim(p.jurisdiction_name)) AS name_key
         FROM topic_place_meeting p
@@ -1990,6 +2001,7 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
         FROM topic_transcript_link l
         JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
         WHERE l.topic_id = $1 AND l.state_code = $2
+          AND {_NOT_STUDENT_EVENT_SQL}
     )
     SELECT h.*, count(*) OVER ()::int AS total_meetings
     FROM hits h
@@ -2041,7 +2053,11 @@ async def topic_meetings_by_place(
         span.set_attribute("topics.state", state_code)
         span.set_attribute("topics.place_ids", len(ids))
         if not ids:
-            return TopicPlaceMeetings(topic=key, state_code=state_code, available=True)
+            return await redact_response(
+                TopicPlaceMeetings(topic=key, state_code=state_code, available=True),
+                SNIPPET_FIELDS | {"snippet", "meeting_title"},
+                state_code=state_code,
+            )
         try:
             pool = await get_db_pool()
             async with pool.acquire() as conn:
@@ -2056,7 +2072,11 @@ async def topic_meetings_by_place(
                             rows = await conn.fetch(_TOPIC_PLACE_MEETINGS_NAME_SQL, int(key), state_code, ids, limit)
                 except asyncpg.exceptions.UndefinedTableError as e:
                     logger.warning("topic meetings by place: source mart unavailable ({})", e)
-                    return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)
+                    return await redact_response(
+                        TopicPlaceMeetings(topic=key, state_code=state_code, available=False),
+                        SNIPPET_FIELDS | {"snippet", "meeting_title"},
+                        state_code=state_code,
+                    )
                 urls = await said_meeting_urls(conn, [str(r["video_id"]) for r in rows])
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic meetings by place failed")

@@ -134,6 +134,10 @@ doc as (
     where d.document_type = 'transcript'
       and d.video_id is not null
       and d.content_tsv is not null
+      -- #2021: non-governing school/student events (awards, banquets, graduations,
+      -- recognitions, student sports, school podcasts) are not public meetings and
+      -- risk quoting minors (AGENTS.md "Minors and students").
+      and not {{ is_student_event_sql('d.event_title', 'd.jurisdiction_type', 'd.jurisdiction_name') }}
     order by d.video_id, d.content_length desc nulls last
 ),
 

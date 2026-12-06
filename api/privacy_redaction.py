@@ -17,13 +17,20 @@ Context: each object in the response that carries a text field is redacted with 
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 from typing import Any, Iterable, Optional
 
+from core_lib.privacy import (
+    default_redactor,
+    is_school_board,
+    is_student_event,
+    official_name_key,
+    place_key,
+    shorten_full_name,
+)
 from loguru import logger
 from pydantic import BaseModel
-
-from core_lib.privacy import default_redactor, is_school_board, official_name_key, place_key, shorten_full_name
 
 # Response fields that carry verbatim meeting text.
 TEXT_FIELDS: frozenset[str] = frozenset(
@@ -47,6 +54,20 @@ TEXT_FIELDS: frozenset[str] = frozenset(
         "company_evidence",
         "headline_title",
         "headline_summary",
+    }
+)
+# Fields that carry verbatim quoted evidence from a recording; suppressed when the recording is a non-governing
+# school/student event (awards, banquets, graduations, recognitions; #2021).
+EVIDENCE_FIELDS: frozenset[str] = frozenset(
+    {
+        "excerpt",
+        "quote",
+        "quote_highlighted",
+        "evidence",
+        "evidence_passage",
+        "matched_text",
+        "match_text",
+        "snippet",
     }
 )
 # Fields that hold one person's name taken from a transcript (not a roster): shortened to "First L." unless an
@@ -158,6 +179,12 @@ def officials_for(state_code: Optional[str], jurisdiction: Optional[str]) -> fro
     return frozenset(out)
 
 
+def _place_words(jurisdiction: Optional[str]) -> frozenset[str]:
+    if not jurisdiction:
+        return frozenset()
+    return frozenset(re.findall(r"[a-z]+", str(jurisdiction).lower()))
+
+
 def redact_text(
     text: Optional[str],
     state_code: Optional[str] = None,
@@ -170,7 +197,12 @@ def redact_text(
         return text
     if school is None:
         school = is_school_board(jurisdiction)
-    return default_redactor().redact(text, official_names=officials_for(state_code, jurisdiction), school=school)
+    return default_redactor().redact(
+        text,
+        official_names=officials_for(state_code, jurisdiction),
+        school=school,
+        place_words=_place_words(jurisdiction),
+    )
 
 
 def shorten_name(
@@ -187,18 +219,22 @@ def shorten_name(
     return shorten_full_name(name, official_names=official_names)
 
 
-Ctx = tuple[Optional[str], Optional[str], bool]
+Ctx = tuple[Optional[str], Optional[str], bool, bool]
 _SCHOOL_KEYS = ("jurisdiction_type", "meeting_title", "event_title", "body_name")
+_TITLE_KEYS = ("meeting_title", "event_title", "title")
 
 
 def _redact_value(
     key: str, v: str, fields: frozenset[str], ctx: Ctx, deep: bool,
     name_fields: frozenset[str],
-) -> str:
+) -> Optional[str]:
+    state, juris, school, student_event = ctx
+    if student_event and key in EVIDENCE_FIELDS:
+        return None
     if key in name_fields:
-        return shorten_name(v, *ctx) or v
+        return shorten_name(v, state, juris, school) or v
     if deep or key in fields:
-        return redact_text(v, *ctx) or v
+        return redact_text(v, state, juris, school) or v
     return v
 
 
@@ -209,7 +245,7 @@ def _get(obj: Any, key: str) -> Any:
 
 
 def _context(obj: Any, inherited: Ctx) -> Ctx:
-    state, juris, school = inherited
+    state, juris, school, student_event = inherited
     meta = _get(obj, "metadata")
     sources = [obj] + ([meta] if isinstance(meta, dict) else [])
     for src in sources:
@@ -224,13 +260,31 @@ def _context(obj: Any, inherited: Ctx) -> Ctx:
                 juris = v
                 break
         school = school or is_school_board(juris, *(_get(src, k) for k in _SCHOOL_KEYS))
-    return state, juris, school
+        if not student_event:
+            ctx_labels = (juris, _get(src, "jurisdiction_type"), _get(src, "body_name"))
+            for tk in _TITLE_KEYS:
+                tv = _get(src, tk)
+                if isinstance(tv, str) and is_student_event(tv, *ctx_labels):
+                    student_event = True
+                    school = True
+                    break
+    return state, juris, school, student_event
+
+
+def _model_allows_none(model_cls: type[BaseModel], field_name: str) -> bool:
+    info = model_cls.model_fields.get(field_name)
+    if info is None:
+        return True
+    if info.default is None:
+        return True
+    ann = info.annotation
+    return type(None) in getattr(ann, "__args__", ())
 
 
 def redact_payload(
     payload: Any,
     fields: frozenset[str] = TEXT_FIELDS,
-    _ctx: Ctx = (None, None, False),
+    _ctx: Ctx = (None, None, False, False),
     *,
     deep_fields: frozenset[str] = frozenset(),
     name_fields: frozenset[str] = NAME_FIELDS,
@@ -239,22 +293,27 @@ def redact_payload(
     """Redact, in place, every string in ``fields`` anywhere in ``payload`` (dicts, lists, pydantic models).
 
     ``NAME_FIELDS`` are shortened as names. Under a key in ``deep_fields`` (a JSON blob such as a decision's
-    ``competing_views``) every string is redacted, whatever its key.
+    ``competing_views``) every string is redacted, whatever its key. Evidence passages from non-governing
+    school/student events are suppressed (#2021).
     """
     if isinstance(payload, list):
+        state, juris, school, _ = _ctx
         for i, item in enumerate(payload):
             if isinstance(item, str) and _deep:
-                payload[i] = redact_text(item, *_ctx) or item
+                payload[i] = redact_text(item, state, juris, school) or item
             else:
                 redact_payload(item, fields, _ctx, deep_fields=deep_fields, name_fields=name_fields, _deep=_deep)
         return payload
     if isinstance(payload, BaseModel):
         ctx = _context(payload, _ctx)
-        for name in type(payload).model_fields:
+        model_cls = type(payload)
+        for name in model_cls.model_fields:
             v = getattr(payload, name, None)
             deep = _deep or name in deep_fields
             if isinstance(v, str):
                 new = _redact_value(name, v, fields, ctx, deep, name_fields)
+                if new is None and not _model_allows_none(model_cls, name):
+                    new = ""
                 if new is not v:
                     setattr(payload, name, new)
             elif isinstance(v, (list, dict, BaseModel)):
@@ -286,5 +345,5 @@ async def redact_response(
     ``state_code``/``jurisdiction`` give the place when the payload itself doesn't carry one. Pass
     ``name_fields=frozenset()`` when name fields were already shortened with their place (job claims)."""
     await ensure_officials()
-    ctx: Ctx = (state_code, jurisdiction, is_school_board(jurisdiction))
+    ctx: Ctx = (state_code, jurisdiction, is_school_board(jurisdiction), False)
     return redact_payload(payload, fields, ctx, deep_fields=deep_fields, name_fields=name_fields)

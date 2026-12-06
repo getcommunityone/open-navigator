@@ -6,6 +6,7 @@ from core_lib.privacy.names import (
     NameRedactor,
     default_redactor,
     is_school_board,
+    is_student_event,
     load_public_figures_csv,
     official_keys,
     official_name_key,
@@ -13,6 +14,7 @@ from core_lib.privacy.names import (
     place_key,
     redact_person_names,
     shorten_full_name,
+    student_event_sql_predicate,
 )
 
 __all__ = [
@@ -21,6 +23,7 @@ __all__ = [
     "NameRedactor",
     "default_redactor",
     "is_school_board",
+    "is_student_event",
     "load_public_figures_csv",
     "official_keys",
     "official_name_key",
@@ -28,4 +31,5 @@ __all__ = [
     "place_key",
     "redact_person_names",
     "shorten_full_name",
+    "student_event_sql_predicate",
 ]

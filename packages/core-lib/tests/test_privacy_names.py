@@ -181,3 +181,99 @@ def test_is_school_board():
     assert is_school_board(None, "school_district")
     assert is_school_board("Tuscaloosa", None, "Board of Education regular meeting")
     assert not is_school_board("Tuscaloosa", "municipality", "City Council")
+
+
+def test_school_text_masks_uncued_student_first_names_and_keeps_places_and_ordinary_words():
+    """#2021: uncued student first names in school recordings become [name], even without a surname or cue."""
+    passage = (
+        "scholastic bowl and JV soccer teams. Maria also volunteers with her church helping with the "
+        "<mark>homeless</mark> and serving as choir director. Maria's coach praised Emma and Jacob."
+    )
+    out = R.redact(passage, school=True)
+    assert "Maria" not in out and "Emma" not in out and "Jacob" not in out
+    assert "[name] also volunteers" in out
+    assert "[name]'s coach praised [name] and [name]." in out
+    assert "<mark>homeless</mark>" in out
+
+    # Jurisdiction place names, entity phrases, ordinary sentence-start nouns, and officials stay intact.
+    board = (
+        "Madison schools discussed Ward 3 buses. Case in point: Max capacity grew in Austin district, "
+        "while Maria spoke and Superintendent Dana Whitley replied."
+    )
+    out_board = R.redact(board, school=True, place_words={"madison"})
+    assert "Madison schools" in out_board
+    assert "Ward 3" in out_board
+    assert "Case in point: Max capacity" in out_board
+    assert "Austin district" in out_board
+    assert "Superintendent Dana Whitley" in out_board
+    assert "while [name] spoke" in out_board
+
+
+@pytest.mark.parametrize(
+    "title,context",
+    [
+        ("Hampton City Schools - 2025/2026 Academic Excellence Banquet - May 19, 2026", ("Hampton", "municipality")),
+        ("Milford High School: Awards Concert - April 28th, 2026", ("Milford", "municipality")),
+        ("West Laurens High School Honors Night 2026", ("Laurens", "municipality")),
+        ("Boston Public Schools Valedictorians Luncheon 2025", ("Boston", "municipality")),
+        ("2026 Valedictorian Luncheon", ("Boston", "municipality")),
+        ("2017-09-13 WHS Homecoming 2017 18", ("Sioux Falls", "municipality")),
+        ("McMinnville Grizzlies vs. Newberg Tigers High School Football Oct. 9 2025", ("McMinnville", "municipality")),
+        ("Lake Mills High School Class of 2018 Graduatio", ("Lake Mills", "municipality")),
+        ("2018-10-28 Washington HS Hall of Fame Induction 2018", ("Sioux Falls", "municipality")),
+        ("Hot News Weekly Podcast - March 16, 2026: Revenue Forecast", ("Hillsboro", "school_district")),
+        ("Hillsboro School District Weekly Hot News May 18, 2026 - Gold Council Awards", ("Hillsboro", "school_district")),
+        ("Muleshoe ISD End of the Year Faculty Awards 2016", ("Muleshoe", "municipality")),
+    ],
+)
+def test_is_student_event_flags_non_governing_school_events(title, context):
+    from core_lib.privacy import is_student_event
+
+    assert is_student_event(title, *context), title
+
+
+@pytest.mark.parametrize(
+    "title,context",
+    [
+        ("Board of Education Regular Meeting - May 19, 2026", ("Hampton", "school_district")),
+        ("June 12, 2025 - Special Public Board of Education Meeting - Quarterly Award Meeting", ("Hampton", "school_district")),
+        ("Brockton School Committee Meeting & Awards 6-6-17", ("Brockton", "municipality")),
+        ("Brockton School Committee Athletic, Arts, Music & Extra Curricular Subcommittee Meeting", ("Brockton", "municipality")),
+        ("06-18-2020 Overton County School Board Work Session_LA Football Stadium", ("Overton", "county")),
+        ("12/5/2025: Joint Assembly School Board Meeting", ("Anchorage", "municipality")),
+        ("Oversight: Language Access in NYC Public Schools", ("New York", "municipality")),
+        ("2026 Bond Proposal, Hillsboro School District", ("Hillsboro", "school_district")),
+        ("City Council Regular Meeting", ("Tuscaloosa", "municipality")),
+    ],
+)
+def test_is_student_event_keeps_real_governing_meetings(title, context):
+    from core_lib.privacy import is_student_event
+
+    assert not is_student_event(title, *context), title
+
+
+def test_dbt_student_event_macro_matches_python_sql_predicate():
+    """Keep dbt_project/macros/is_student_event.sql in lockstep with core_lib.privacy.names."""
+    import re
+    from pathlib import Path
+
+    from core_lib.privacy.names import (
+        _GOVERNING_MEETING_PAT,
+        _STUDENT_EVENT_SCHOOL_PAT,
+        _STUDENT_EVENT_TITLE_PAT,
+        _to_pg_regex,
+    )
+
+    macro = Path(__file__).resolve().parents[3] / "dbt_project" / "macros" / "is_student_event.sql"
+    if not macro.is_file():
+        pytest.skip("dbt macro not in this checkout")
+    text = macro.read_text(encoding="utf-8")
+    defs = {
+        m.group(1): m.group(2).replace(r"\\", "\\")
+        for m in re.finditer(r'\{%- set (school_re|event_re|meeting_re) = "([^"]+)" -%\}', text)
+    }
+    assert defs == {
+        "school_re": _to_pg_regex(_STUDENT_EVENT_SCHOOL_PAT),
+        "event_re": _to_pg_regex(_STUDENT_EVENT_TITLE_PAT),
+        "meeting_re": _to_pg_regex(_GOVERNING_MEETING_PAT),
+    }

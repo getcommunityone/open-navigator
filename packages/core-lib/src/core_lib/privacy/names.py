@@ -49,6 +49,53 @@ SCHOOL_RE = re.compile(
     r"(school|\bisd\b|\busd\b|board\s+of\s+ed|schools?\s+board|school\s+committee|\bboe\b)", re.I
 )
 
+# Non-governing school/student events (#2021): awards, banquets, graduations, recognitions, student sports, and
+# district news/podcasts. Kept in one place and compiled to both Python (`re`) and PostgreSQL (`~*`, `\b` -> `\y`)
+# so serve-time filters and dbt models stay identical.
+_STUDENT_EVENT_SCHOOL_PAT = (
+    r"(school|\bisd\b|\busd\b|\bhs\b|\bwhs\b|\bmhs\b|\bnhs\b|\bchs\b|"
+    r"board\s+of\s+ed|school\s+committee|\bboe\b|"
+    r"valedictorian|salutatorian|homecoming|varsity|\bjv\b|\bprom\b|pep\s+rally|"
+    r"academic\s+excellence|honors?\s+night|senior\s+night|spelling\s+bee|"
+    r"student\s+(?:awards?|recognition|showcase|spotlight|council|athlete|senate)|"
+    r"class\s+of\s+20[0-9][0-9])"
+)
+_STUDENT_EVENT_TITLE_PAT = (
+    r"(banquet|graduati[a-z]*|commencement|baccalaureate|valedictorian|salutatorian|homecoming|"
+    r"honors?\s+(?:night|banquet|convocation|ceremony|assembly)|"
+    r"awards?\s+(?:concert|ceremony|night|banquet|showcase|luncheon|assembly|program)|"
+    r"recognition\s+(?:banquet|ceremony|night|luncheon)|"
+    r"academic\s+excellence|hall\s+of\s+fame|senior\s+night|signing\s+day|spelling\s+bee|\bprom\b|"
+    r"talent\s+show|pep\s+rally|student\s+(?:awards?|recognition|showcase|spotlight)|"
+    r"varsity\s+(?:soccer|football|basketball|baseball|softball|volleyball|lacrosse|hockey|wrestling|track)|"
+    r"(?:high|middle)\s+school\s+(?:football|basketball|soccer|baseball|softball|volleyball|wrestling|"
+    r"championship|band|choir|chorus|orchestra|concert|musical|play\b)|"
+    r"art\s+contest\s+awards|faculty\s+awards|class\s+of\s+20[0-9][0-9]|"
+    r"weekly\s+hot\s+news|hot\s+news\s+weekly|weekly\s+podcast)"
+)
+_GOVERNING_MEETING_PAT = (
+    r"(board\s+(?:of\s+education\s+meeting|meeting|work\s*session|workshop|retreat|special|regular)|"
+    r"school\s+(?:board|committee)\s+(?:meeting|regular|special|session|workshop|work\s*session)|"
+    r"subcommittee|city\s+council|county\s+(?:board|commission)|"
+    r"board\s+of\s+(?:supervisors|commissioners|aldermen|selectmen|trustees)|"
+    r"regular\s+meeting|special\s+meeting|work\s*session|business\s+meeting|public\s+hearing|"
+    r"planning\s+commission|town\s+council|village\s+board|joint\s+meeting|oversight:)"
+)
+
+STUDENT_EVENT_SCHOOL_RE = re.compile(_STUDENT_EVENT_SCHOOL_PAT, re.I)
+STUDENT_EVENT_TITLE_RE = re.compile(_STUDENT_EVENT_TITLE_PAT, re.I)
+GOVERNING_MEETING_RE = re.compile(_GOVERNING_MEETING_PAT, re.I)
+
+# Ordinary English nouns/verbs/directions that also appear in given_names: never masked as an uncued lone first name
+# at the start of a sentence in school transcripts ("Ward 3", "Case in point", "Max capacity", "Dean of students").
+_LONE_GIVEN_EXCLUDE = frozenset(
+    """
+    ward case dean drew earl ford gene glen grace charity mercy max rush skip sue wade
+    forest brook cliff stone clay sage robin jay dale patriot liberty freedom christian
+    summer spring winter fall west north south east
+    """.split()
+)
+
 _MARK_RE = re.compile(r"</?mark>", re.I)
 _WORD_RE = re.compile(r"[A-Za-z][A-Za-z'’\-]*")
 
@@ -243,23 +290,35 @@ class NameRedactor:
 
     # ----------------------------------------------------------------------------------------------------------------
     def redact(
-        self, text: Optional[str], *, official_names: Iterable[str] = (), school: bool = False
+        self,
+        text: Optional[str],
+        *,
+        official_names: Iterable[str] = (),
+        school: bool = False,
+        place_words: Iterable[str] = (),
     ) -> Optional[str]:
         """``text`` with private names shortened and addresses masked. ``official_names`` are "first last" keys
         (see ``official_name_key``) of the roster officials of the text's government; they are kept as said.
 
-        ``school``: the text is from a school-board meeting, where a named resident may be a student (AGENTS.md:
-        never name a minor). Every private name, a lone first name after a cue included, becomes ``[name]``."""
+        ``school``: the text is from a school-board or school-district recording, where a named resident may be a
+        student (AGENTS.md: never name a minor). Every private name, an uncued capitalised first name included,
+        becomes ``[name]``. ``place_words`` keeps the meeting's own jurisdiction name intact (e.g. "Madison")."""
         if not text:
             return text
         plain, marked = _lift_marks(text)
-        edits = self._edits(plain, frozenset(official_names), school)
+        pw = frozenset(_norm(w) for w in place_words if w)
+        edits = self._edits(plain, frozenset(official_names), school, pw)
         if not edits:
             return text
         return _rebuild(plain, marked, edits)
 
     def redact_segments(
-        self, texts: list[str], *, official_names: Iterable[str] = (), school: bool = False
+        self,
+        texts: list[str],
+        *,
+        official_names: Iterable[str] = (),
+        school: bool = False,
+        place_words: Iterable[str] = (),
     ) -> list[str]:
         """Redact a timed transcript's cues as one text, so a name split over two cues ("next speaker is John" |
         "Smith of Elm Street") is still found. A replacement lands in the cue where the name starts; the rest of the
@@ -272,7 +331,8 @@ class NameRedactor:
             starts.append(pos)
             pos += len(t) + 1
         plain = " ".join(texts)
-        edits = self._edits(plain, frozenset(official_names), school)
+        pw = frozenset(_norm(w) for w in place_words if w)
+        edits = self._edits(plain, frozenset(official_names), school, pw)
         if not edits:
             return list(texts)
         out: list[str] = []
@@ -291,7 +351,13 @@ class NameRedactor:
             out.append("".join(pieces).strip() if len(pieces) > 1 else t)
         return out
 
-    def _edits(self, plain: str, officials: frozenset[str], school: bool = False) -> list[tuple[int, int, str]]:
+    def _edits(
+        self,
+        plain: str,
+        officials: frozenset[str],
+        school: bool = False,
+        place_words: frozenset[str] = frozenset(),
+    ) -> list[tuple[int, int, str]]:
         edits: list[tuple[int, int, str]] = []
         for rx in (_ADDR_PERSONAL, _ADDR_PREP, _ADDR_AFTER_NAME):
             for m in rx.finditer(plain):
@@ -299,7 +365,11 @@ class NameRedactor:
                     edits.append((m.start(2), m.end(2), ADDRESS_MASK))
         toks = [_Tok(m.group(0), m.start(), m.end()) for m in _WORD_RE.finditer(plain)]
         cased = _is_cased(plain, toks)
-        edits.extend(e for e in self._name_edits(plain, toks, officials, cased, school) if not _overlaps(edits, e[0], e[1]))
+        edits.extend(
+            e
+            for e in self._name_edits(plain, toks, officials, cased, school, place_words)
+            if not _overlaps(edits, e[0], e[1])
+        )
         # "Mr. Smith." -> "Mr. S." rather than "Mr. S..".
         edits = [
             (s, e + 1, new) if new.endswith(".") and plain[e:e + 1] == "." else (s, e, new) for s, e, new in edits
@@ -308,7 +378,13 @@ class NameRedactor:
 
     # ----------------------------------------------------------------------------------------------------------------
     def _name_edits(
-        self, plain: str, toks: list[_Tok], officials: frozenset[str], cased: bool, school: bool = False
+        self,
+        plain: str,
+        toks: list[_Tok],
+        officials: frozenset[str],
+        cased: bool,
+        school: bool = False,
+        place_words: frozenset[str] = frozenset(),
     ) -> list[tuple[int, int, str]]:
         by_start = {t.start: i for i, t in enumerate(toks)}
         edits: list[tuple[int, int, str]] = []
@@ -361,14 +437,31 @@ class NameRedactor:
                     self._shorten(plain, toks, span, officials, edits, taken, school=school, cued=True)
 
         # 3. Bare names: a known given name + capitalised surname(s), anywhere.
+        # In school-board/district text (#2021), an uncued capitalised lone given name ("Maria also volunteers…",
+        # "Maria's coach") may also identify a student and is masked as [name] unless it names an entity/place/role.
         for i, t in enumerate(toks):
-            if i in taken or not _is_cap(t.text) or t.low not in self.given or t.low in AMBIGUOUS_GIVEN:
+            if i in taken or not _is_cap(t.text):
                 continue
-            if t.low in STOPWORDS or t.low in ROLE_WORDS:
+            base_word, poss = _possessive(t.text)
+            base_low = _norm(base_word)
+            if base_low not in self.given or base_low in AMBIGUOUS_GIVEN:
                 continue
-            span = self._span(plain, toks, i, strong=False, need_cap=True)
+            if base_low in STOPWORDS or base_low in ROLE_WORDS:
+                continue
+            span = self._span(plain, toks, i, strong=False, need_cap=True) if not poss else (i, i)
             if span and span[1] > span[0]:
                 self._shorten(plain, toks, span, officials, edits, taken, school=school)
+            elif school and span and base_low not in _LONE_GIVEN_EXCLUDE and base_low not in place_words:
+                if self._keep(plain, toks, i, i, officials):
+                    taken.add(i)
+                    continue
+                if i + 1 < len(toks) and plain[t.end:toks[i + 1].start].strip() == "":
+                    nxt_low = toks[i + 1].low
+                    if _is_entity(nxt_low) or nxt_low in ROLE_WORDS:
+                        taken.add(i)
+                        continue
+                edits.append((t.start, t.end, NAME_MASK + poss))
+                taken.add(i)
         return edits
 
     # ----------------------------------------------------------------------------------------------------------------
@@ -439,10 +532,11 @@ class NameRedactor:
             return True
         if courtesy and len(words) == 1 and any(o.split(" ")[-1] == words[0] for o in officials):
             return True
-        # An office title right before the name: a public role.
+        # An office title right before the name: a public role. Only abbreviated titles ("Rep.") take a period;
+        # a period after any full title word ("choir director. Maria") ends the previous sentence (#2021).
         if a >= 1 and (toks[a - 1].low in OFFICE_TITLES or (a >= 2 and _two_word_office(toks, a - 2))):
             gap = plain[toks[a - 1].end:toks[a].start]
-            if gap.strip() in ("", "."):
+            if gap.strip() == "" or (toks[a - 1].low == "rep" and gap.strip() == "."):
                 return True
         # An entity's name ("John Smith Park", "Cheyenne Senior Center"), or a Title Case phrase that carries on past
         # the name ("Crawford Prevention Programs"): the next word is capitalised too.
@@ -617,6 +711,56 @@ def is_school_board(*labels: Optional[str]) -> bool:
     """Whether a jurisdiction name, type or meeting title names a school board ("Tuscaloosa City Schools",
     "school_district", "Board of Education regular meeting")."""
     return any(bool(x) and bool(SCHOOL_RE.search(str(x))) for x in labels)
+
+
+def is_student_event(title: Optional[str], *context_labels: Optional[str]) -> bool:
+    """Whether a recording title (with optional jurisdiction name/type/body context) is a non-governing school or
+    student event (awards, banquets, graduations, recognitions, homecomings, student sports, school podcasts; #2021).
+
+    Real governing-body meetings (Board of Education / School Board / School Committee meetings, work sessions,
+    subcommittees, city council, county board, oversight hearings) return False."""
+    if not title or not isinstance(title, str):
+        return False
+    if not STUDENT_EVENT_TITLE_RE.search(title):
+        return False
+    if GOVERNING_MEETING_RE.search(title):
+        return False
+    if STUDENT_EVENT_SCHOOL_RE.search(title):
+        return True
+    return any(
+        bool(lbl) and (str(lbl).strip().lower() == "school_district" or bool(STUDENT_EVENT_SCHOOL_RE.search(str(lbl))))
+        for lbl in context_labels
+    )
+
+
+def _to_pg_regex(pat: str) -> str:
+    """Convert Python `re` pattern (using `\\b` and non-capturing `(?:...)`) to PostgreSQL POSIX regex (`\\y`)."""
+    return pat.replace(r"\b", r"\y")
+
+
+def student_event_sql_predicate(
+    title_expr: str,
+    jurisdiction_type_expr: str = "NULL",
+    jurisdiction_name_expr: str = "NULL",
+) -> str:
+    """PostgreSQL boolean expression matching :func:`is_student_event` (#2021).
+
+    Uses ``\\y`` word boundaries (PostgreSQL POSIX regex; ``\\b`` is backspace in Postgres).
+    Keep identical to ``dbt_project/macros/is_student_event.sql``.
+    """
+    school_pg = _to_pg_regex(_STUDENT_EVENT_SCHOOL_PAT).replace("'", "''")
+    event_pg = _to_pg_regex(_STUDENT_EVENT_TITLE_PAT).replace("'", "''")
+    meeting_pg = _to_pg_regex(_GOVERNING_MEETING_PAT).replace("'", "''")
+    school_checks = [f"coalesce({title_expr}, '') ~* '{school_pg}'"]
+    if jurisdiction_type_expr.strip().upper() != "NULL":
+        school_checks.insert(0, f"coalesce({jurisdiction_type_expr}, '') = 'school_district'")
+    if jurisdiction_name_expr.strip().upper() != "NULL":
+        school_checks.append(f"coalesce({jurisdiction_name_expr}, '') ~* '{school_pg}'")
+    return (
+        f"(({' OR '.join(school_checks)}) "
+        f"AND coalesce({title_expr}, '') ~* '{event_pg}' "
+        f"AND coalesce({title_expr}, '') !~* '{meeting_pg}')"
+    )
 
 
 def official_keys(full_names: Iterable[str]) -> frozenset[str]:

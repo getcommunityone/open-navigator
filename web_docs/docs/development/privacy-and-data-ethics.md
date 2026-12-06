@@ -36,7 +36,7 @@ John Smith of 412 Elm Street", a speaker says "my name is Mary Ann Smith", or so
 | A private person's name ("John Smith", "Mary Ann Smith", "my neighbor Bob Jones") | "First L." ("John S.", "Mary S.", "Bob J.") |
 | A surname after a courtesy title ("Mr. Smith") | Its initial ("Mr. S.") |
 | A street address after "I live at", "my address is", or "of / at / from &lt;number&gt; &lt;street&gt;" | `[address]` |
-| Any private name in a school board's meeting (a resident there may be a student) | `[name]`, a lone first name included |
+| Any private name in a school board's meeting or school recording (a resident there may be a student) | `[name]`, uncued capitalised lone first names included (#2021) |
 | A roster official of that government (`person_government`, `body_membership`), or a state-level official of that state | Kept as said |
 | A name right after an office title ("Councilman Joe Roe", "Superintendent Dana Whitley") | Kept: a public role |
 | A widely known public figure on the reviewed allow-list (`trending_term_public_figure` seed) | Kept |
@@ -87,6 +87,14 @@ finances and precise home location are never tied to an identifiable private per
 We never name, quote or tag a child or student identified in a meeting or document. School board meetings often
 discuss individual students; FERPA protects education records, and we don't republish what a meeting let slip. We
 don't create accounts for users under 13 (COPPA).
+
+Non-governing school and student events (awards, banquets, graduations, recognitions, honors nights, homecomings,
+student sports/concerts, and school district weekly podcasts/news; #2021) are excluded from topic transcript links
+and topic maps (`dbt_project/macros/is_student_event.sql`, `int_transcript_keyword_topic.sql`), filtered out of
+topic-meeting API queries (`api/routes/topics.py`), and have verbatim evidence passages suppressed at serve time
+(`api/privacy_redaction.py`, `core_lib.privacy.is_student_event`). In remaining school-board transcripts,
+`NameRedactor` masks uncued capitalised lone given names as `[name]` while keeping roster officials, office titles,
+entities, and the jurisdiction's own place name.
 
 ## Scraping
 

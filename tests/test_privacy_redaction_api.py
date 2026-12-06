@@ -43,7 +43,7 @@ SEEDED = (
 # handler -> module; every one of these serves verbatim meeting text (the #1468 audit).
 HANDLERS: dict[str, list[str]] = {
     "trending_terms": ["trending_term_evidence"],
-    "topics": ["list_topic_meetings", "topic_states", "list_topic_decisions"],
+    "topics": ["list_topic_meetings", "topic_states", "list_topic_decisions", "topic_meetings_by_place"],
     "topic_outcomes": ["topic_outcomes"],
     "topic_upcoming": ["topic_upcoming"],
     "topic_companies": ["topic_companies"],
@@ -359,3 +359,60 @@ def test_school_board_rows_serve_no_name_at_all(no_officials) -> None:
     pr.redact_payload(payload)
     assert payload["items"][0]["excerpt"] == "Thank you, [name]. Next speaker is [name]."
     assert payload["items"][1]["evidence"] == "my name is [name]"
+
+
+def test_student_event_evidence_is_suppressed_and_school_first_names_masked(no_officials) -> None:
+    """#2021: student-event rows drop verbatim evidence; school board meetings mask uncued student first names."""
+    from api.routes.topics import TopicPlaceMeeting, TopicPlaceMeetings
+
+    banquet_passage = (
+        "scholastic bowl and JV soccer teams. Maria also volunteers with her church helping with the "
+        "<mark>homeless</mark> and serving as choir director."
+    )
+    resp = TopicPlaceMeetings(
+        topic="100018",
+        state_code="VA",
+        available=True,
+        total=2,
+        items=[
+            TopicPlaceMeeting(
+                meeting_id="wL_uTzOSvt0",
+                jurisdiction_id="hampton_5135000",
+                jurisdiction_name="Hampton",
+                meeting_date="2026-05-19",
+                meeting_title="Hampton City Schools - 2025/2026 Academic Excellence Banquet - May 19, 2026",
+                snippet=banquet_passage,
+            ),
+            TopicPlaceMeeting(
+                meeting_id="real_board_1",
+                jurisdiction_id="madison_5548000",
+                jurisdiction_name="Madison",
+                meeting_date="2026-05-20",
+                meeting_title="Madison School Board Regular Meeting",
+                snippet="Madison schools reviewed programs. Maria spoke about the <mark>homeless</mark> shelter.",
+            ),
+        ],
+    )
+    pr.redact_payload(resp, pr.SNIPPET_FIELDS | {"snippet", "meeting_title"})
+    assert resp.items[0].snippet is None
+    assert "Maria" not in (resp.items[1].snippet or "")
+    assert "[name] spoke about the <mark>homeless</mark> shelter." in (resp.items[1].snippet or "")
+    assert "Madison schools" in (resp.items[1].snippet or "")
+
+
+def test_topics_queries_exclude_student_events() -> None:
+    """#2021: every topic_transcript_link query in api/routes/topics.py filters out student events."""
+    from api.routes import topics
+
+    for sql_name in (
+        "_TOPIC_MEETINGS_WHERE",
+        "_TOPIC_STATES_SQL",
+        "_TOPIC_NEWEST_PER_STATE_SQL",
+        "_TOPIC_NEWEST_PER_STATE_FALLBACK_SQL",
+        "_TOPIC_QUOTES_PER_STATE_SQL",
+        "_TOPIC_QUOTES_PER_STATE_FALLBACK_SQL",
+        "_TOPIC_STATE_TOTAL_SQL",
+        "_TOPIC_PLACE_MEETINGS_SQL",
+        "_TOPIC_PLACE_MEETINGS_NAME_SQL",
+    ):
+        assert topics._NOT_STUDENT_EVENT_SQL in getattr(topics, sql_name), sql_name
