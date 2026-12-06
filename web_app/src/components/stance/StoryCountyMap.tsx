@@ -974,7 +974,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         <>
           <p className="stance-note">
             {positionReading
-              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; plum means it came up but no clear public position is known; grey means the meetings have not been read yet.`
+              ? `The colors come from readings of the ${sideNoun(positionReading.side)}’s position at ${plural(stateReadMeetings)} read. A county or town is colored for or against only where enough meetings were read and checked; a light shade means only 2–4 meetings took a side, all the same way; plum means it came up but no clear public position is known; grey means the meetings have not been read yet.`
               : positions
               ? stances.size > 0
                 ? `The colors come from software reading the transcripts of ${plural(speakersTotal)} where the public spoke, in ${fmt(stances.size)} ${stances.size === 1 ? 'county' : 'counties'}; other counties show only how many meetings there were. They are not a count of speakers.${positions.forMeans ? ` ${positions.forMeans}.` : ''}`
