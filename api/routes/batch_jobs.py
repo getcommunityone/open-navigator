@@ -1465,7 +1465,7 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
         step=step or None,
     )
 
-    if not stopped_pids and cancelled_rows == 0:
+    if not stopped_pids and not steps and cancelled_rows == 0:
         scope = f"step '{step}'" if step else "any step"
         return StopResponse(detail=f"No running launch found for {scope}.")
     how = "SIGKILL" if req.force else "SIGTERM"
@@ -1479,8 +1479,14 @@ async def stop_pipeline(req: StopRequest) -> StopResponse:
             f"Stopped {len(stopped_pids)} launch(es) ({', '.join(steps) or 'unknown'}). "
             "Auto-resume disabled for those steps"
         )
+    elif steps:
+        parts.append(
+            f"Stopped {len(steps)} queued launch(es) ({', '.join(steps)}). "
+            "Auto-resume disabled for those steps"
+        )
     if cancelled_rows:
-        parts.append(f"cancelled {cancelled_rows} running batch row(s)")
+        prefix = "cancelled" if parts else "Cancelled"
+        parts.append(f"{prefix} {cancelled_rows} running batch row(s)")
     return StopResponse(
         stopped=len(steps),
         steps=steps,
