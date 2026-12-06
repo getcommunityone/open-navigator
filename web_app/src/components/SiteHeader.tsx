@@ -220,8 +220,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       if (selected) {
         const viewport = scroll.getBoundingClientRect()
         const pill = selected.getBoundingClientRect()
-        if (pill.left < viewport.left) scroll.scrollLeft += Math.floor(pill.left - viewport.left)
-        else if (pill.right > viewport.right) scroll.scrollLeft += Math.ceil(pill.right - viewport.right)
+        // Align any clipped pill to its start snap point (scroll-snap-align: start) so CSS
+        // scroll-snap-type: x proximity never snaps scrollLeft back to an earlier pill and
+        // leaves the selected pill clipped, and repeated ResizeObserver runs stay idempotent (#1567).
+        if (pill.left < viewport.left || pill.right > viewport.right) {
+          scroll.scrollLeft += Math.floor(pill.left - viewport.left)
+        }
       }
       updateEdges()
     }
@@ -234,7 +238,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       observer.disconnect()
       scroll.removeEventListener('scroll', updateEdges)
     }
-  }, [rowPills])
+  }, [rowPills, currentTopic])
   const scrollTopics = (direction: -1 | 1) => {
     const scroll = trendScroll.current
     scroll?.scrollBy({ left: direction * scroll.clientWidth * 0.8, behavior: reducedMotion ? 'auto' : 'smooth' })
