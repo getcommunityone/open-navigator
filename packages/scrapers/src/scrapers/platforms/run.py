@@ -39,6 +39,7 @@ from scrapers.platforms.discover import (
     load_candidates,
     load_survey_rows,
     probe_legistar,
+    registered_targets,
     survey_targets,
 )
 from scrapers.platforms.http import PoliteClient
@@ -160,11 +161,29 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             wanted = {p.lower() for p in args.platform}
             survey = [r for r in survey if (r.get("platform") or "").lower() in wanted]
         targets += survey_targets(survey)
+        seen_keys = {(t.platform, t.portal) for t in targets}
+        for reg in registered_targets(state_code=args.state_code, platforms=args.platform):
+            if (reg.platform, reg.portal) not in seen_keys:
+                targets.append(reg)
+                seen_keys.add((reg.platform, reg.portal))
     for client in args.legistar_client or []:
         targets.append(PortalTarget("legistar", client, args.jurisdiction_id, args.state_code, found_via="manual"))
     for host in args.granicus_host or []:
         targets.append(PortalTarget("granicus", granicus.portal_host(host), args.jurisdiction_id, args.state_code,
                                     found_via="manual"))
+    for tenant in getattr(args, "civicclerk_tenant", None) or []:
+        slug = public_portals.civicclerk_tenant(tenant) or tenant.strip().lower()
+        portal_host = f"{slug}.portal.civicclerk.com"
+        targets.append(
+            PortalTarget(
+                "civicclerk",
+                portal_host,
+                args.jurisdiction_id,
+                args.state_code,
+                found_via="manual",
+                url=f"https://{portal_host}/",
+            )
+        )
 
     results: list[PortalResult] = []
     probed = 0
@@ -207,9 +226,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-probes", type=int, default=250, help="most governments to probe by URL pattern")
     p.add_argument("--legistar-client", action="append", help="read this Legistar client (repeatable)")
     p.add_argument("--granicus-host", action="append", help="read this Granicus host (repeatable)")
+    p.add_argument("--civicclerk-tenant", action="append", help="read this CivicClerk tenant or portal host (repeatable)")
     p.add_argument("--granicus-view-id", type=int, action="append")
-    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host")
-    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host; with --data-center, limits the survey portals to this state")
+    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant")
+    p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --data-center, limits the survey portals to this state")
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
     p.add_argument("--min-interval", type=float, default=0.75, help="seconds between requests to one host")

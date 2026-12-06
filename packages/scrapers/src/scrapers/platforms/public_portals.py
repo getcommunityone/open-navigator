@@ -54,6 +54,7 @@ _SWAGIT_VIDEO = re.compile(r"/videos/(\d+)(?:/(agenda|download))?/?$", re.I)
 _SWAGIT_VIEW = re.compile(r"/views/\d+/", re.I)
 _ESCRIBE_MEETING = re.compile(r"Meeting\.aspx", re.I)
 _ESCRIBE_VIDEO = re.compile(r"VideoStream\.aspx", re.I)
+_CIVICCLERK_MAX_PAGES = 60
 
 
 def _host(url: str) -> str:
@@ -72,6 +73,60 @@ def civicclerk_tenant(url_or_host: str) -> Optional[str]:
         return None
     tenant = host.split(".")[0]
     return None if tenant in {"www", "api", "portal"} else tenant
+
+
+def civicclerk_file_url(file_entry: dict[str, Any], tenant: str) -> Optional[str]:
+    """Download URL for one CivicClerk ``publishedFiles`` entry (#2011).
+
+    CivicClerk's portal SPA downloads published files from the tenant's OData endpoint
+    ``/v1/Meetings/GetMeetingFileStream(fileId=<id>,plainText=false)`` (confirmed live to
+    return ``200 application/pdf``; joining ``publishedFiles[].url`` onto the portal host
+    returns the SPA HTML shell). Falls back to an already-absolute ``streamUrl`` / ``url``
+    only when ``fileId`` is absent.
+    """
+    file_id = file_entry.get("fileId")
+    if isinstance(file_id, int) and not isinstance(file_id, bool) and file_id > 0:
+        return (
+            f"https://{tenant}.api.civicclerk.com/v1/Meetings/"
+            f"GetMeetingFileStream(fileId={file_id},plainText=false)"
+        )
+    for key in ("streamUrl", "url"):
+        val = (file_entry.get(key) or "").strip() if isinstance(file_entry.get(key), str) else ""
+        if val.startswith(("https://", "http://")):
+            return val
+    return None
+
+
+def _civicclerk_event_files(event: dict[str, Any], tenant: str) -> tuple[Optional[str], Optional[str]]:
+    """Extract ``(agenda_url, minutes_url)`` from a CivicClerk event's ``publishedFiles`` (#2011)."""
+    agenda_cands: list[tuple[int, str]] = []
+    minutes_cands: list[tuple[int, str]] = []
+    for entry in event.get("publishedFiles") or []:
+        if not isinstance(entry, dict):
+            continue
+        url = civicclerk_file_url(entry, tenant)
+        if not url:
+            continue
+        ftype = " ".join(str(entry.get("type") or "").lower().split())
+        fname = " ".join(str(entry.get("name") or "").lower().split())
+        if "minute" in ftype:
+            minutes_cands.append((0, url))
+        elif ftype == "agenda":
+            agenda_cands.append((0, url))
+        elif ftype == "agenda packet":
+            agenda_cands.append((1, url))
+        elif "agenda" in ftype:
+            agenda_cands.append((2, url))
+        elif ftype in ("", "other"):
+            if "minute" in fname:
+                minutes_cands.append((1, url))
+            elif "synopsis" in fname:
+                minutes_cands.append((2, url))
+            elif "agenda" in fname:
+                agenda_cands.append((3, url))
+    agenda_url = min(agenda_cands, key=lambda x: x[0])[1] if agenda_cands else None
+    minutes_url = min(minutes_cands, key=lambda x: x[0])[1] if minutes_cands else None
+    return agenda_url, minutes_url
 
 
 def meetings_from_civicclerk(
@@ -99,6 +154,7 @@ def meetings_from_civicclerk(
         video_url = f"https://www.youtube.com/watch?v={youtube}" if youtube else (external or None)
         if video_url and not video_url.startswith("http"):
             video_url = None
+        agenda_url, minutes_url = _civicclerk_event_files(event, tenant)
         loc = event.get("eventLocation") or {}
         location = ", ".join(
             part for part in (
@@ -119,11 +175,13 @@ def meetings_from_civicclerk(
                 title=(event.get("eventName") or None),
                 meeting_date=when,
                 location=location,
+                agenda_url=agenda_url,
+                minutes_url=minutes_url,
                 video_url=video_url,
                 video_url_source="civicclerk" if video_url else None,
                 detail_url=f"https://{portal}/event/{event_id}",
                 has_video=bool(event.get("hasMedia") or video_url),
-                raw={"id": event_id, "hasAgenda": bool(event.get("hasAgenda"))},
+                raw={"id": event_id, "hasAgenda": bool(event.get("hasAgenda") or agenda_url)},
             )
         )
     return meetings
@@ -458,35 +516,52 @@ async def _read_civicclerk(
     since: Optional[date],
     jurisdiction_id: Optional[str],
     state_code: Optional[str],
+    *,
+    max_pages: int = _CIVICCLERK_MAX_PAGES,
 ) -> list[PlatformMeeting]:
     tenant = civicclerk_tenant(url)
     if not tenant:
         raise PlatformFetchError(f"{url}: not a CivicClerk host")
+    api_host = f"{tenant}.api.civicclerk.com"
+    # CivicClerk returns 15 events/page with @odata.nextLink. Omit $top because OData
+    # decrements $top across nextLinks and would stop after $top total events (#2011).
+    query = urlencode({"$orderby": "startDateTime desc"})
+    next_url: Optional[str] = f"https://{api_host}/v1/Events?{query}"
     meetings: list[PlatformMeeting] = []
-    skip = 0
-    for _ in range(5):
-        query = urlencode({"$orderby": "startDateTime desc", "$top": 100, "$skip": skip})
-        page_url = f"https://{tenant}.api.civicclerk.com/v1/Events?{query}"
-        page = await http.get(page_url)
+    seen_uids: set[str] = set()
+    seen_urls: set[str] = set()
+    for _ in range(max_pages):
+        if not next_url or next_url in seen_urls:
+            break
+        seen_urls.add(next_url)
+        page = await http.get(next_url)
         try:
             payload = json.loads(page.text)
         except ValueError as exc:
-            raise PlatformFetchError(f"{page_url}: not JSON") from exc
+            raise PlatformFetchError(f"{next_url}: not JSON") from exc
         events = payload.get("value") or []
         if not events:
             break
         batch = meetings_from_civicclerk(
             events, tenant=tenant, since=since, jurisdiction_id=jurisdiction_id, state_code=state_code,
         )
-        meetings.extend(batch)
-        dates = [_civicclerk_date(e.get("startDateTime")) for e in events]
+        for m in batch:
+            if m.meeting_uid not in seen_uids:
+                seen_uids.add(m.meeting_uid)
+                meetings.append(m)
+        dates = [_civicclerk_date(e.get("startDateTime") or e.get("eventDate")) for e in events]
         dated = [d for d in dates if d]
         if since and dated and min(dated) < since:
             break
-        if len(events) < 100:
+        raw_next = payload.get("@odata.nextLink")
+        if not isinstance(raw_next, str) or not raw_next.strip():
             break
-        skip += 100
-    logger.info("civicclerk {}: {} meetings since {}", tenant, len(meetings), since)
+        candidate = _abs(raw_next.strip(), next_url)
+        if _host(candidate) != api_host:
+            logger.warning("civicclerk {}: ignoring off-host nextLink {}", tenant, candidate)
+            break
+        next_url = candidate
+    logger.info("civicclerk {}: {} meetings since {} ({} pages)", tenant, len(meetings), since, len(seen_urls))
     return meetings
 
 

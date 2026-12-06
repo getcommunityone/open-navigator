@@ -17,7 +17,7 @@ same key, and `event_meeting_document` left-joins the text on it.
 | --- | --- | --- |
 | Homepage crawl | Agenda and minutes PDFs found on government websites | `python -m scrapers.meetings.doctext --state AL` |
 | SuiteOne | SuiteOne portal PDFs | `python -m scrapers.suiteone.doctext --jurisdiction-id tuscaloosa_0177256` |
-| Meeting portals | `agenda_url` / `minutes_url` in `bronze.bronze_platform_meeting` (Legistar, Granicus, CivicPlus Agenda Center, Swagit) | `python -m scrapers.platforms.doctext` |
+| Meeting portals | `agenda_url` / `minutes_url` in `bronze.bronze_platform_meeting` (Legistar, Granicus, CivicPlus Agenda Center, Swagit, CivicClerk) | `python -m scrapers.platforms.doctext` |
 
 ## Portal documents
 
@@ -31,6 +31,13 @@ same key, and `event_meeting_document` left-joins the text on it.
 Nothing is invented. Swagit listings carry the date in the meeting's row (sibling `<td>` or after `<br>`), so
 `scrapers.platforms.public_portals.meetings_from_swagit` parses the row date and Swagit agenda links are selected
 for document text extraction (#2013).
+
+CivicClerk portals (`*.api.civicclerk.com/v1/Events`) return 15 events per page with `@odata.nextLink`. The reader
+follows `@odata.nextLink` (without `$top`, which OData decrements across pages) until `--since` or the page limit,
+and maps `publishedFiles` entries to `https://<tenant>.api.civicclerk.com/v1/Meetings/GetMeetingFileStream(fileId=<id>,plainText=false)`:
+`Agenda` / `Agenda Packet` populate `agenda_url`, and `Minutes` or `Other` files named `Minutes` / `Synopsis` populate
+`minutes_url` (#2011). Registered portals (including Tuscaloosa, `tuscaloosa_0177256`) live in
+`scrapers.platforms.discover.REGISTERED_PORTALS` and run automatically alongside the survey portals.
 
 It identifies as `open-navigator`, waits `--min-interval` seconds (default 1) between requests to one host, and
 stops requesting a host for the rest of the run after an HTTP 403 or 429 from it (AGENTS.md, "Scraping"). When a
