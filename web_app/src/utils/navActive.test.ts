@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeNavKey, searchFiltersTarget } from './navActive'
+import { activeNavKey, isDataExplorerPath, searchFiltersTarget } from './navActive'
 
 describe('activeNavKey', () => {
   it('lights the home section in view, and nothing between sections', () => {
@@ -24,6 +24,18 @@ describe('activeNavKey', () => {
     expect(activeNavKey('/search')).toBe('search')
     expect(activeNavKey('/search', 'how-it-works')).toBe('search')
     expect(activeNavKey('/chat', 'search')).toBeNull()
+  })
+})
+
+describe('isDataExplorerPath (#672)', () => {
+  it('matches /data-explorer and subpaths without matching sibling prefixes', () => {
+    expect(isDataExplorerPath('/data-explorer')).toBe(true)
+    expect(isDataExplorerPath('/data-explorer/')).toBe(true)
+    expect(isDataExplorerPath('/data-explorer/map/us/2024/median_household_income')).toBe(true)
+    expect(isDataExplorerPath('/data-explorer/scorecard')).toBe(true)
+    expect(isDataExplorerPath('/data-explorer-legacy')).toBe(false)
+    expect(isDataExplorerPath('/stories/data-centers')).toBe(false)
+    expect(isDataExplorerPath('/')).toBe(false)
   })
 })
 

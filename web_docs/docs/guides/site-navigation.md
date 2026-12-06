@@ -19,6 +19,7 @@ sections: [Site look and navigation](../development/site-look-and-navigation.md)
 | How It Works | home `#how-it-works` | the section in view on home |
 
 - **Impact** is in the footer's Site links (next to Chat & Contact). It scrolls to the home page's Impact section.
+- **Data explorer** lives in its own separated **Explore** section inside the profile/account dropdown (signed in or out, opening `/data-explorer/map/us/2024/median_household_income` and highlighting with `aria-current="page"` under `/data-explorer`), rather than in the main header nav ([#672](https://github.com/getcommunityone/open-navigator/issues/672)).
 - Every link carries the place in the address (`?state=&city=`), so the destination keeps the reader's scope
   (CLAUDE.md, scope label rule).
 - Which link is lit is one pure function, `activeNavKey(pathname, homeSection)` in `web_app/src/utils/navActive.ts`,
