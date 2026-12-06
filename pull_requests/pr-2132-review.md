@@ -5,7 +5,7 @@ title: "fix(home): state drill zooms the map in place, no loading flash (#2125)"
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 31fc2453306b0eaa89c0dfb8fedbdfac1dae4948
+head_sha: cf8ab59760a9e50ede7bea4ae3b4a4f706dfa448
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2132 on `fix/2125-home-drill-zoom`. Heuristic ru
 
 ## Scope of Change
 
+- `pull_requests/pr-2132-review.md`
 - `web_app/src/App.tsx`
 - `web_app/src/components/home/HomeDataStories.tsx`
 - `web_app/src/components/home/HomeTopicStoryCard.tsx`
@@ -28,7 +29,7 @@ Automated review (#648) for PR #2132 on `fix/2125-home-drill-zoom`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `31fc2453306b`.
+See the PR checks on `cf8ab59760a9`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
