@@ -172,6 +172,18 @@ The loader's summary line counts how many `Other` videos were kept by each kind 
 skipped, the drill-down's detail column shows the stored type and the title, so a real meeting that slipped through
 can be spotted and marked on the Meeting kinds tab.
 
+### Choosing which "Other" videos to analyze (#627)
+
+The analysis step has its own, earlier filter. `python -m llm.gemini.meeting_transcript_policy` (and the browser drip)
+select a jurisdiction's videos with `fetch_videos` in `llm/gemini/browser_policy_analysis.py`, which by default leaves
+out every video typed OTHER, UNKNOWN or blank, to save model quota. With `--include-untyped-meetings`, which is **on by
+default with `--newest`**, such a video is selected when its title matches
+`meeting|council|commission|committee|board|hearing|briefing` (case-insensitive; `UNTYPED_MEETING_TITLE_RE`), so a
+"Finance Committee Meeting" typed `Other` is analyzed and "Varsity Football Highlights" is not. Junk channels, excluded
+transcripts and LocalView rows stay out as before, and a single `--video-id` still bypasses the filter. The list is
+narrower than the loader's title rule above; `tests/db/test_fetch_videos_untyped_meetings_627.py` runs the query on
+Postgres.
+
 The first matching reason in that order is the one counted. A video with no `bronze_event_youtube` row cannot be judged
 and is loaded, and counted as `unchecked_no_bronze_row`. `--no-gate` turns the skip rules off, `--tier light|full|both`
 (default both) picks which files to read, and `--dry-run` reports without writing.

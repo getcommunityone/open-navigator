@@ -1620,6 +1620,8 @@ def select_bronze_videos(
         only_has_transcript=getattr(args, "only_has_transcript", False),
         dedupe_duplicate_meetings=not newest_n,
         include_localview=getattr(args, "include_localview", False),
+        # Untyped videos with a meeting title (#627): opt-in, and on for --newest.
+        include_untyped_meetings=bool(getattr(args, "include_untyped_meetings", False) or newest_n),
     )
     if not videos:
         hint = ""
@@ -2029,6 +2031,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--include-localview",
         action="store_true",
         help="Also analyze LocalView videos (datasource='localview'); off by default (#1660)",
+    )
+    parser.add_argument(
+        "--include-untyped-meetings",
+        action="store_true",
+        help="Also analyze videos typed OTHER/UNKNOWN whose title names a meeting (meeting, council, commission, "
+        "committee, board, hearing, briefing); on by default with --newest (#627)",
     )
     parser.add_argument(
         "--include-no-transcript",

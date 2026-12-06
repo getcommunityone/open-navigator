@@ -322,6 +322,11 @@ def _database_url(explicit: Optional[str]) -> str:
     return url
 
 
+#: Titles that name a meeting (#627). With ``include_untyped_meetings``, a video typed OTHER, UNKNOWN or blank is kept
+#: when its title matches this (case-insensitive, Postgres ``~*``), e.g. "Finance Committee Meeting".
+UNTYPED_MEETING_TITLE_RE = "meeting|council|commission|committee|board|hearing|briefing"
+
+
 def fetch_videos(
     database_url: str,
     jurisdiction_id: str,
@@ -332,6 +337,7 @@ def fetch_videos(
     dedupe_duplicate_meetings: bool = True,
     only_has_transcript: bool = False,
     include_localview: bool = False,
+    include_untyped_meetings: bool = False,
 ) -> List[VideoRow]:
     import os
 
@@ -390,9 +396,23 @@ def fetch_videos(
     # on legit government channels (meeting_type 'Other'/'UNKNOWN') or videos on
     # channels positively classified as junk (migration 107). A single --video-id
     # request bypasses this so a targeted re-run can force any video.
+    #
+    # include_untyped_meetings (#627, on for --newest): an untyped video whose title names a meeting ("Finance
+    # Committee Meeting", "Pre-Council Briefing") is kept; untyped sports and event videos still are not.
     if not video_id:
-        sql += """
+        if include_untyped_meetings:
+            sql += """
+          AND (
+            UPPER(COALESCE(y.meeting_type, '')) NOT IN ('OTHER', 'UNKNOWN', '')
+            OR COALESCE(y.title, '') ~* %s
+          )
+            """
+            params.append(UNTYPED_MEETING_TITLE_RE)
+        else:
+            sql += """
           AND UPPER(COALESCE(y.meeting_type, '')) NOT IN ('OTHER', 'UNKNOWN', '')
+            """
+        sql += """
           AND NOT EXISTS (
             SELECT 1 FROM bronze.bronze_youtube_channel_classification c
             WHERE c.channel_id = y.channel_id AND c.is_junk IS TRUE
