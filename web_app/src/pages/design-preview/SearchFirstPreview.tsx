@@ -81,7 +81,7 @@ export default function SearchFirstPreview() {
             <p className="c1-lead">Your community. Your money. Your voice.</p>
             <div style={{ width: '100%', maxWidth: 680 }}>
               <AddressSearch scope={scope} hero />
-              <p className="c1-search-note">We use your address once to find your city and state. We don't store it.</p>
+              <p className="c1-search-note">We use your address once to find your area, and don't store it.</p>
             </div>
             <div style={{ width: '100%', maxWidth: 760 }}>
               <TopicPills scope={scope} />
@@ -144,7 +144,7 @@ export default function SearchFirstPreview() {
                     <span>See every decision on an issue you care about</span>
                   </Link>
                 </li>
-                <li>
+                <li className="c1-a-act-numbers">
                   <a href="#a-numbers">
                     <strong>Check your place's numbers</strong>
                     <span>Income, housing and more, by county and town</span>
@@ -192,5 +192,5 @@ const CSS = `
 .c1-a .c1-a-act a:hover strong { text-decoration: underline; }
 .c1-a .c1-a-act span { font-size: 14px; color: var(--c1-muted); }
 @media (max-width: 1080px) { .c1-a .c1-answer:nth-child(n+3) { display: none; } .c1-a .c1-a-more { display: inline-flex; } .c1-a .c1-answer.is-compact .c1-answer-media { display: none; } .c1-a .c1-answer.is-compact { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-body { grid-template-columns: minmax(0, 1fr); } .c1-a .c1-a-side { position: static; } }
-@media (max-width: 760px) { .c1-a .c1-answer.is-compact .c1-answer-media, .c1-a .c1-answer.is-compact figure, .c1-a .c1-answer.is-compact .c1-btn-quiet { display: none; } .c1-a .c1-answer.is-compact { padding: 18px 0; }  .c1-a .c1-answer.is-compact h3 { font-size: 20px !important; } .c1-a .c1-answer { grid-template-columns: minmax(0, 1fr); gap: 14px; } .c1-a .c1-answer-media { order: -1; } .c1-a .c1-a-hero-inner { padding-top: 44px; } }
+@media (max-width: 760px) { .c1-a .c1-a-act-numbers { display: none; } .c1-a .c1-answer.is-compact .c1-answer-media, .c1-a .c1-answer.is-compact figure, .c1-a .c1-answer.is-compact .c1-btn-quiet { display: none; } .c1-a .c1-answer.is-compact { padding: 18px 0; }  .c1-a .c1-answer.is-compact h3 { font-size: 20px !important; } .c1-a .c1-answer { grid-template-columns: minmax(0, 1fr); gap: 14px; } .c1-a .c1-answer-media { order: -1; } .c1-a .c1-a-hero-inner { padding-top: 44px; } }
 `

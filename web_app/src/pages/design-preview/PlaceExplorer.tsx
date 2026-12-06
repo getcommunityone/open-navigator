@@ -97,8 +97,21 @@ function Sparkline({ points, parent, label, parentName, fmt }: { points: [string
       ))}
       <text x={10} y={92} fontSize={11} fill="var(--c1-muted)">{points[0]![0]}</text>
       <text x={290} y={92} fontSize={11} fill="var(--c1-muted)" textAnchor="end">{points[points.length - 1]![0]}</text>
-      <text x={14} y={Math.max(12, y(points[0]![1]) - 8)} fontSize={11} fontWeight={600} fill="var(--c1-ink)">{fmt(points[0]![1])}</text>
-      <text x={286} y={Math.max(12, y(points[points.length - 1]![1]) - 8)} fontSize={11} fontWeight={600} fill="var(--c1-ink)" textAnchor="end">{fmt(points[points.length - 1]![1])}</text>
+      {(() => {
+        // End labels sit beside their own dot, on the side away from the comparison line.
+        const end = points[points.length - 1]!
+        const pEnd = parent.length > 1 ? parent[parent.length - 1]! : null
+        const below = pEnd ? y(pEnd[1]) < y(end[1]) : y(end[1]) < 20
+        const first = points[0]!
+        const pFirst = parent.length > 1 ? parent[0]! : null
+        const firstBelow = pFirst ? y(pFirst[1]) < y(first[1]) : y(first[1]) < 20
+        return (
+          <>
+            <text x={x(first[0])} y={y(first[1]) + (firstBelow ? 16 : -9)} fontSize={11} fontWeight={600} fill="var(--c1-primary-strong)">{fmt(first[1])}</text>
+            <text x={x(end[0]) - 8} y={y(end[1]) + (below ? 16 : -9)} fontSize={11} fontWeight={600} fill="var(--c1-primary-strong)" textAnchor="end">{fmt(end[1])}</text>
+          </>
+        )
+      })()}
     </svg>
     {(gapPath || (parent.length > 1 && parentName)) && <p className="c1-caption" style={{ margin: '2px 0 0', display: 'flex', gap: 14, flexWrap: 'wrap' }} aria-hidden="true">
       <span><span style={{ display: 'inline-block', width: 16, height: 3, background: 'var(--c1-primary)', verticalAlign: 'middle', marginRight: 6 }} />This place</span>
@@ -326,18 +339,17 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       </div>
 
       <nav className="c1-px-crumbs" aria-label="Drill-down level">
-        {/* On a phone, four crumbs don't fit: the country step drops once a town is chosen ("National" is in the scope bar). */}
-        {!(phone && placeRow) && crumb('United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
+        {crumb('United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
         {fips && (
           <>
-            {!(phone && placeRow) && <ChevronRight size={14} aria-hidden="true" />}
+            <ChevronRight size={14} aria-hidden="true" />
             {crumb(scope.stateLabel ?? '', level !== 'state' || scope.city ? () => setParam({ county: null, city: null }) : undefined)}
           </>
         )}
         {countyRow && (
           <>
             <ChevronRight size={14} aria-hidden="true" />
-            {crumb(countyRow.NAME.replace(/,.*$/, ''), placeRow ? () => setParam({ city: null, county: countyGeoid }) : undefined)}
+            {crumb(phone ? countyRow.NAME.replace(/,.*$/, '').replace(/ County$/, ' Co.') : countyRow.NAME.replace(/,.*$/, ''), placeRow ? () => setParam({ city: null, county: countyGeoid }) : undefined)}
           </>
         )}
         {placeRow && (
@@ -486,7 +498,9 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
               )}
               {focus && parentValue != null && (
                 <div>
-                  <dt>{focus.parentName ?? 'Parent'}</dt>
+                  <dt>
+                    {focus.parentName ?? 'Parent'} ({focusYear})
+                  </dt>
                   <dd>{fmt(parentValue)}</dd>
                 </div>
               )}
@@ -543,7 +557,7 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                 {shown.map((a, i) => (
                   <li key={a.id}>
                     <button type="button" onClick={() => pick(a)} aria-current={a.id === countyGeoid || a.id === cityGeoid || a.id === scope.state ? 'true' : undefined}>
-                      <span className="c1-px-bar" style={{ width: `${scale.max ? Math.max(4, ((a.value ?? 0) / scale.max) * 100) : 0}%` }} aria-hidden="true" />
+                      <span className="c1-px-bar" style={{ width: `calc((100% - 72px) * ${scale.max ? Math.max(0.04, (a.value ?? 0) / scale.max).toFixed(3) : 0})` }} aria-hidden="true" />
                       <span className="c1-px-name">
                         <span className="c1-px-num">{i + 1}.</span> {a.name}
                       </span>

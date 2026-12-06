@@ -159,7 +159,7 @@ export function AddressSearch({
 export function ScopeBar({ scope, prefix = 'Showing' }: { scope: PreviewScope; prefix?: string }) {
   return (
     <div className="c1-scope">
-      <span>{prefix}</span>
+      <span className="c1-scope-prefix">{prefix}</span>
       <span className="c1-scope-label">
         <MapPin size={14} aria-hidden="true" />
         {scope.label}
@@ -322,7 +322,7 @@ export function ScopeNote({ text }: { text: string }) {
 export function Stat({ story }: { story: PreviewStory }) {
   return (
     <div className="c1-stat">
-      <span className={`c1-stat-figure${story.stat != null && story.stat < 5 ? ' is-small' : ''}`}>{story.stat == null ? '—' : story.stat.toLocaleString('en-US')}</span>
+      <span className="c1-stat-figure">{story.stat == null ? '—' : story.stat.toLocaleString('en-US')}</span>
       <span className="c1-stat-label">{story.statLabel}</span>
       {story.scopeNote && <ScopeNote text={story.scopeNote} />}
     </div>
