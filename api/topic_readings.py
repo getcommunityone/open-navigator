@@ -147,7 +147,8 @@ def _in(labels: Iterable[str]) -> str:
 
 def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1") -> str:
     """CTE definitions (no leading WITH, no trailing comma) giving ``v4_stance(video_id, state_code, jurisdiction_id,
-    stance)``: one row per meeting read for the topic's ONE proposition, with ``stance`` as ``axis_stance`` /
+    stance)``: one row per meeting read for the topic's ONE proposition (only readings with a jurisdiction, the same rule
+    as proposition_place_summary / proposition_area_summary, so the counts and the area panel agree), with ``stance`` as ``axis_stance`` /
     ``combine_stances`` say. ``side`` is a validated enum, so it is safe to inline; ``proposition_sql`` is a bind
     placeholder (``$3``) or ``proposition_literal(slug)``."""
     axes = SIDE_AXES[side]
@@ -161,17 +162,18 @@ def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1
     )
     axis_cte = f"""v4_axis AS (
         SELECT r.video_id, r.axis, max(r.state_code) AS state_code, max(r.jurisdiction_id) AS jurisdiction_id,
+               max(r.jurisdiction_name) AS jurisdiction_name,
                bool_or(r.enough_evidence AND r.label IN {_in(FOR_LABELS)}) AS has_for,
                bool_or(r.enough_evidence AND r.label IN {_in(AGAINST_LABELS)}) AS has_against,
                bool_or(r.enough_evidence AND CASE {silent_case} ELSE false END) AS has_silent
         FROM proposition_meeting_reading r
-        WHERE r.topic_id = {topic_param} AND r.proposition_slug = {proposition_sql} AND r.axis IN {axis_list}
+        WHERE r.topic_id = {topic_param} AND r.proposition_slug = {proposition_sql} AND r.jurisdiction_id IS NOT NULL AND r.axis IN {axis_list}
         GROUP BY r.video_id, r.axis
     )"""
     if side is not TopicSide.all:
         return axis_cte + f""",
     v4_stance AS (
-        SELECT a.video_id, a.state_code, a.jurisdiction_id,
+        SELECT a.video_id, a.state_code, a.jurisdiction_id, a.jurisdiction_name,
                {stance_expr.replace('has_', 'a.has_')} AS stance
         FROM v4_axis a
     )"""
@@ -181,12 +183,13 @@ def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1
     return axis_cte + f""",
     v4_pc AS (
         SELECT a.video_id, max(a.state_code) AS state_code, max(a.jurisdiction_id) AS jurisdiction_id,
+               max(a.jurisdiction_name) AS jurisdiction_name,
                max(CASE WHEN a.axis = '{PUBLIC_AXIS}' THEN {both[PUBLIC_AXIS]} END) AS pub,
                max(CASE WHEN a.axis = '{COUNCIL_AXIS}' THEN {both[COUNCIL_AXIS]} END) AS cou
         FROM v4_axis a GROUP BY a.video_id
     ),
     v4_stance AS (
-        SELECT c.video_id, c.state_code, c.jurisdiction_id,
+        SELECT c.video_id, c.state_code, c.jurisdiction_id, c.jurisdiction_name, c.pub, c.cou,
                CASE
                    WHEN c.pub = 'split' OR c.cou = 'split' THEN 'split'
                    WHEN c.pub IN ('for', 'against') AND c.cou IN ('for', 'against')
@@ -197,6 +200,11 @@ def v4_stance_ctes(side: TopicSide, proposition_sql: str, topic_param: str = "$1
                END AS stance
         FROM v4_pc c
     )"""
+
+
+#: The per-meeting stance column for a side, from the ``side=all`` CTEs (which carry both axes as ``pub`` / ``cou`` and the
+#: combined ``stance``). Caption facts and /positions read both axes at once, so they always build the ``all`` CTEs.
+SIDE_STANCE_COLUMN = {TopicSide.public: "s.pub", TopicSide.council: "s.cou", TopicSide.all: "s.stance"}
 
 
 def v4_counts_by(key: str, side: TopicSide) -> str:

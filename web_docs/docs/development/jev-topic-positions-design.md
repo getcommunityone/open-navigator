@@ -775,6 +775,15 @@ returned with `publishable: false` and a reason:
 
 `publishable` is `null` for a topic on the v1 reading (no gate). Nothing is estimated or invented.
 
+**Captions read the same counts (#2016).** `GET /api/topics/{topic}/caption-facts` and `/positions` take the same `side` and
+`proposition` and, for a topic with v4 readings, count meetings per stance with the mapping above for that one
+proposition (`reading: "v4"`; the caption fields keep their names: `public_for_meetings`, `public_against_meetings`,
+`public_split_meetings`, `public_silent_meetings`, and `official_*` from the officials axis). In `/positions`, for maps to
+`mostly_supportive`, split to `mixed`, against to `mostly_opposed`, silent to `did_not_speak`. Only readings with a
+jurisdiction count, the same rule as the place and area summaries, so the caption, the state map and the area panel
+agree. `lean_meetings` is meetings with a stance (enough evidence); the area summary's `meetings_read` also counts
+unclear and thin readings. Data centers keep their own marts.
+
 ## Third review (of v3)
 
 | Point | Rating | v4 |

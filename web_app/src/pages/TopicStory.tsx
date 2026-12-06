@@ -327,8 +327,9 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
   // The headline's facts (#1125), keyed on the scope so the label and the numbers move together (#1186).
   const captionQ = useQuery({
-    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? ''],
-    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city),
+    // The default reading shares the home strip's cache key; a chosen side or proposition gets its own (the label and the data move together).
+    queryKey: ['caption-facts', def.slug, stateCode ?? '', city ?? '', ...(side !== DEFAULT_SIDE || propositionParam ? [side, propositionParam ?? ''] : [])],
+    queryFn: () => fetchTopicCaptionFacts(def.slug, stateCode ?? undefined, city, { side, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
   })

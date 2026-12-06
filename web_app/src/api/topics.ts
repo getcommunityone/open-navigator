@@ -483,6 +483,10 @@ export interface TopicCaptionFacts {
    * An entry is left out when no reading is loaded for it. Absent on older servers.
    */
   wider?: CaptionWiderLean[] | null
+  /** #2016: which reading the lean fields come from, whose position (`side`) and which proposition (v4 only); absent on older servers. */
+  reading?: 'v1' | 'v4'
+  side?: TopicSide
+  proposition?: string | null
 }
 
 /** Recorded votes in scope (#1289). */
@@ -512,11 +516,21 @@ export interface CaptionWiderLean {
   votes?: CaptionVotes | null
 }
 
-/** `GET /api/topics/{topic}/caption-facts?state=&city=` (#1125). */
-export async function fetchTopicCaptionFacts(topic: string, state?: string, city?: string | null): Promise<TopicCaptionFacts> {
+/**
+ * `GET /api/topics/{topic}/caption-facts?state=&city=&side=&proposition=` (#1125, #2016). `side` and `proposition` choose
+ * the v4 reading the counts come from, the same as the map's fetchers; the server ignores them for a v1 topic.
+ */
+export async function fetchTopicCaptionFacts(
+  topic: string,
+  state?: string,
+  city?: string | null,
+  reading: { side?: TopicSide; proposition?: string } = {},
+): Promise<TopicCaptionFacts> {
   const params: Record<string, string> = {}
   if (state) params.state = state
   if (state && city) params.city = city
+  if (reading.side) params.side = reading.side
+  if (reading.proposition) params.proposition = reading.proposition
   const res = await api.get<TopicCaptionFacts>(`/topics/${encodeURIComponent(topic)}/caption-facts`, { params })
   return res.data
 }
