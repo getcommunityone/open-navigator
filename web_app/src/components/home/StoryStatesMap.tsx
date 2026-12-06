@@ -49,7 +49,8 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
-import { DIVERGENCE_COLORS, topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, NOT_CHECKED, topicReadingKey } from './readingKey'
+import NotCheckedPattern from './NotCheckedPattern'
 
 export interface StateMarker {
   state_code: string
@@ -141,6 +142,8 @@ interface Props {
   positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null } | null
   /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
   compareControl?: ReactNode
+  /** What the map is filtered to and why (#2038), shown in "How to read this map". */
+  readingNotes?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
   strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
@@ -305,6 +308,8 @@ interface Box {
   bandCount: number
   /** #1136: what officials did, for a state with no speakers and no public-against reading; null → grey. */
   official: OfficialSide | null
+  /** #2038: the state's reading is "not checked yet": drawn hatched, never plum. */
+  notChecked?: boolean
 }
 
 /**
@@ -361,7 +366,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -455,7 +460,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
         const side = sides[rank] ?? null
         const bandRank = side ? (seen[side] = (seen[side] ?? -1) + 1) : rank
         const bandCount = side ? (bandTotals[side] ?? sorted.length) : sorted.length
-        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null })
+        out.push({ x: d.x, y: d.y, code, rank, stateCount: sorted.length, side, bandRank, bandCount, official: officials[rank] ?? null, notChecked: st?.readingNotChecked === true })
       })
     }
     return out
@@ -531,6 +536,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const stateName = (code: string) => byState.find((s) => s.state_code === code)?.state ?? STATE_CODE_TO_NAME[code] ?? code
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
+    if (b.notChecked) return NOT_CHECKED.fill
     if (b.side) return BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
     if (n > 0 && hasStance && b.official) return OFFICIAL_COLORS[b.official]
@@ -743,6 +749,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
         aria-label={grid.zoomed ? `Map of ${stateName(zoom!.stateCode)} drawn as small boxes${zoom?.pin ? `, with ${zoom.pin.name} marked` : ''}. ${summary}` : summary}
         {...keyNav.svgProps}
       >
+        <NotCheckedPattern />
         {/* Zoomed (#1307): no county or town data for this map, so the state is its outline only, never a uniform box grid
             that looks like data. Hover shows its card; a click opens its story. */}
         {grid.zoomed && zoom && grid.feats[0] && (
@@ -750,7 +757,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
             d={featPath(grid.feats[0])}
             data-state={zoom.stateCode}
             data-active={shownCode ? '' : undefined}
-            fill={stanceBy.get(zoom.stateCode)?.readingFill ? BOX_COLORS[stanceBy.get(zoom.stateCode)!.readingFill!] : shownCode ? '#e7e5e4' : '#f5f5f4'}
+            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? BOX_COLORS[stanceBy.get(zoom.stateCode)!.readingFill!] : shownCode ? '#e7e5e4' : '#f5f5f4'}
             stroke="#57534e"
             strokeWidth={grid.step * 0.12}
             strokeLinejoin="round"
@@ -912,6 +919,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
           data table. No "(AI reading)" in visible labels (owner, #1277): the method note below names the classifier. */}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
+        {readingNotes}
         {hasStance && (
           <p className="mt-1 text-xs text-stone-500">
           {byMeetings

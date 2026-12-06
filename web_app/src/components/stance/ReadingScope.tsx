@@ -1,29 +1,17 @@
-import { compareScopeLabel, type CompareChoice } from '../home/readingKey'
-
 interface Props {
-  choice: CompareChoice
-  /** The proposition the map reads (the API default, or ?proposition=), stated so the scope is never implied. */
-  propositionLabel?: string | null
-  /** Divergence, but the officials' readings are not validated yet: no area is highlighted, and the label says why. */
-  notChecked?: boolean
+  /** The one short status line above the map, or null for none (#2038). */
+  status: string | null
 }
 
 /**
- * Under a topic story's map card (#2016, #2038): the label of what the map is filtered to (the Compare choice) and the
- * proposition read. The label always names the scope the data is read for (CLAUDE.md, scope label rule).
+ * Above a topic story's map (#2038): at most one short status line, such as "Officials’ readings not checked yet". The
+ * scope label and the proposition read live in "How to read this map".
  */
-export default function ReadingScope({ choice, propositionLabel, notChecked = false }: Props) {
+export default function ReadingScope({ status }: Props) {
+  if (!status) return null
   return (
-    <div className="topic-reading-scope" data-testid="reading-scope">
-      <p className="stance-note" data-testid="reading-side-label">
-        {compareScopeLabel(choice)}
-        {propositionLabel ? <span> · Showing: {propositionLabel}</span> : null}
-      </p>
-      {notChecked && (
-        <p className="stance-note" data-testid="reading-not-checked" role="status">
-          The voting officials’ readings have not been checked yet, so no side is shown and nothing is highlighted.
-        </p>
-      )}
-    </div>
+    <p className="stance-note topic-reading-scope" data-testid="reading-scope" role="status">
+      {status}
+    </p>
   )
 }

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { COMPARE_WORDS, DIVERGENCE_COLORS, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
+import { COMPARE_WORDS, DIVERGENCE_COLORS, NOT_CHECKED, effectiveSide, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
 import { topicStanceForMap } from '../../utils/topicStance'
 import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
@@ -80,7 +80,11 @@ describe('one key for the national, state and county maps (#2016)', () => {
     const k = topicReadingKey({ notChecked: true })
     expect(k.map((i) => i.key)).toContain('not-checked')
     expect(String(k.find((i) => i.key === 'not-checked')!.label)).toMatch(/not checked yet/i)
-    expect(k.find((i) => i.key === 'not-checked')!.color).toBe(BOX_COLORS.neutral)
+    // its own hatched treatment, never the plum of "Spoke, no side" (#2038)
+    const nc = k.find((i) => i.key === 'not-checked')!
+    expect(nc.shape).toBe('hatch')
+    expect(nc.color).not.toBe(BOX_COLORS.neutral)
+    expect(NOT_CHECKED.fill).toBe(`url(#${NOT_CHECKED.id})`)
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
@@ -184,5 +188,32 @@ describe('divergence helpers (#2038)', () => {
     expect(on[0]!.readingNote).toContain('(DIVERGENCE)')
     const off = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: div([area('VA', false, { officials_validated: false })], false) })!
     expect(off[0]).toMatchObject({ readingFill: 'neutral', readingDivergent: false, readingNotChecked: true })
+  })
+})
+
+describe('every read state is drawn in every compare mode (#2038)', () => {
+  const map: TopicStanceMap = {
+    topic_id: 1, available: true, reading: 'v4',
+    by_state: ['VA', 'TX', 'LA', 'AL'].map((c) => ({ state_code: c, state: c, meetings: 40, lean_meetings: 12, public_against_meetings: 2, public_for_meetings: 8, no_side_meetings: 1, disagreement_meetings: 0, publishable: true })),
+  }
+  const only = (ids: string[]): TopicDivergence => ({
+    topic_id: 1, neutral: 'exclude', position_floor: 5, officials_validated: false, available: true,
+    areas: ids.map((id) => ({ area_level: 'state' as const, area_id: id, public: { positioned_meetings: 0, for_meetings: 0, against_meetings: 0, neutral_meetings: 0, majority: null, majority_pct: null, publishable: true }, officials: { positioned_meetings: 0, for_meetings: 0, against_meetings: 0, neutral_meetings: 0, majority: null, majority_pct: null, publishable: false }, officials_validated: false, meetings: 0, divergence: false, divergence_reason: 'officials_not_validated' })),
+  })
+  it('keeps a state the divergence response does not list, and a response that is missing or empty', () => {
+    for (const d of [only(['VA']), only([]), null]) {
+      const out = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: d })!
+      expect(out.map((s) => s.state_code).sort()).toEqual(['AL', 'LA', 'TX', 'VA'])
+      expect(out.every((s) => s.readingNotChecked)).toBe(true)
+    }
+    for (const compare of ['all', 'public', 'officials'] as const) {
+      expect(topicStanceForMap(map, 'public', { compare, divergence: only([]) })!).toHaveLength(4)
+    }
+  })
+  it('All comments reads the public alone until the officials are validated', () => {
+    expect(effectiveSide('all', false)).toBe('public')
+    expect(effectiveSide('all', true)).toBe('all')
+    expect(effectiveSide('officials', false)).toBe('council')
+    expect(effectiveSide('divergence', true)).toBe('public')
   })
 })

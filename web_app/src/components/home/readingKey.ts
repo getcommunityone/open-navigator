@@ -123,6 +123,9 @@ export const READING_WORDS = {
 
 /** The divergence highlight (#2038): an orange outline over a soft orange tint. The outline is drawn on a white halo, so it
  *  reads on teal, red, plum and grey alike; #c2410c is 5.2:1 on white. */
+/** "Not checked yet" (#2038): a light neutral with a diagonal hatch, on every map and in the key; never plum. */
+export const NOT_CHECKED = { id: 'not-checked-hatch', fill: 'url(#not-checked-hatch)', base: '#f5f5f4', stripe: '#78716c' } as const
+
 export const DIVERGENCE_COLORS = { stroke: '#c2410c', tint: '#f97316', tintOpacity: 0.22 } as const
 
 /** Where a side's readings are not validated yet: its areas carry `not_validated`. */
@@ -137,7 +140,7 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
     { key: 'against', label: READING_WORDS.against, color: BOX_COLORS.against },
     { key: 'for', label: READING_WORDS.for, color: BOX_COLORS.for },
     { key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral },
-    ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: BOX_COLORS.neutral }] : []),
+    ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
     { key: 'meetings', label: READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
     ...(opts.divergence
@@ -189,6 +192,13 @@ export function writeCompare(params: URLSearchParams, choice: CompareChoice): UR
  *  data move together: all -> all, public -> public, officials -> council. Divergence colours by the public's reading
  *  (the officials' position is what the highlight compares it with). */
 export const compareSide = (c: TopicCompare): TopicSide => (c === 'all' ? 'all' : c === 'officials' ? 'council' : 'public')
+
+/**
+ * The side the page reads (#2038, owner): "All comments" folds in the officials only once their readings are validated;
+ * until then it is the public's alone, and the page says so. It switches back to `all` by itself when they validate.
+ */
+export const effectiveSide = (c: TopicCompare, officialsValidated: boolean): TopicSide =>
+  c === 'all' && !officialsValidated ? 'public' : compareSide(c)
 
 export const COMPARE_WORDS: Record<TopicCompare, string> = {
   all: 'All comments',

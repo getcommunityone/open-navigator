@@ -43,7 +43,7 @@ import { NUDGE_ENTRANCE_MS } from '../utils/idleNudge'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import MapSkeleton from '../components/stance/MapSkeleton'
 import ReadingScope from '../components/stance/ReadingScope'
-import { DEFAULT_SIDE, anyNotChecked, compareReading, compareSide, parseCompare, stateReading, writeCompare, type CompareChoice } from '../components/home/readingKey'
+import { DEFAULT_SIDE, anyNotChecked, compareScopeLabel, compareReading, effectiveSide, parseCompare, stateReading, writeCompare, type CompareChoice } from '../components/home/readingKey'
 import CompareMenu from '../components/stance/CompareMenu'
 import StoryStatesMap, { type StateQuote } from '../components/home/StoryStatesMap'
 import { stanceFromPublicLean } from '../utils/mapQuote'
@@ -271,8 +271,18 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // took the opposite side). ?proposition= is honoured when present; the API default (the topic's first) otherwise.
   const choice = parseCompare(sp)
   const compare = choice.compare
-  const side = compareSide(compare)
   const propositionParam = sp.get('proposition') || undefined
+  // Divergence (#2038): public vs. voting officials per state, read for the same proposition as the map. It also says whether
+  // the officials' readings are validated: All comments reads the public alone until they are.
+  const divergenceQ = useQuery({
+    queryKey: ['topic-story', def.topicId, 'divergence', '', choice.neutral, propositionParam ?? ''],
+    queryFn: () => fetchTopicDivergence(def.topicId, { neutral: choice.neutral, ...(propositionParam ? { proposition: propositionParam } : {}) }),
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
+  const divergence = divergenceQ.data ?? null
+  const officialsValidated = divergence?.officials_validated === true
+  const side = effectiveSide(compare, officialsValidated)
   const applyCompare = useCallback(
     (next: CompareChoice) =>
       setSp(
@@ -324,22 +334,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     staleTime: 5 * 60_000,
   })
   const v4 = stanceQ.data?.reading === 'v4'
-  // Divergence (#2038): public vs. voting officials per state, read for the same proposition as the map.
-  const divergenceQ = useQuery({
-    queryKey: ['topic-story', def.topicId, 'divergence', '', choice.neutral, propositionParam ?? ''],
-    queryFn: () => fetchTopicDivergence(def.topicId, { neutral: choice.neutral, ...(propositionParam ? { proposition: propositionParam } : {}) }),
-    enabled: compare === 'divergence' && v4,
-    staleTime: 5 * 60_000,
-    retry: 1,
-  })
-  const divergence = divergenceQ.data ?? null
   const stance = useMemo(
     () => topicStanceForMap(stanceQ.data, side, { compare, divergence }),
     [stanceQ.data, side, compare, divergence],
   )
   // The v4 reading (#2016): its key, its side choice and its proposition line. A v1 topic has none of them.
-const officialsValidated = divergence?.officials_validated === true
-  const positionReading = v4
+const positionReading = v4
     ? {
         notChecked: anyNotChecked((stanceQ.data?.by_state ?? []).map((st) => compareReading(stateReading(st), compare, officialsValidated))),
         divergence: compare === 'divergence' && officialsValidated ? choice.neutral : null,
@@ -347,9 +347,25 @@ const officialsValidated = divergence?.officials_validated === true
     : null
   // "Voting officials" and "Divergence" say "not checked yet" until the officials axis is validated (#2038, owner 5 Dec).
   const officialsNotChecked =
-    v4 && ((compare === 'divergence' && divergenceQ.isSuccess && !officialsValidated) || (compare === 'officials' && positionReading?.notChecked === true))
+    v4 && ((compare === 'divergence' && divergenceQ.isFetched && !officialsValidated) || (compare === 'officials' && positionReading?.notChecked === true))
+  // The one short line above the map (#2038); the longer explanation waits in "How to read this map".
+  const statusLine = !v4
+    ? null
+    : compare === 'all' && divergenceQ.isFetched && !officialsValidated
+      ? 'Officials’ readings aren’t checked yet, so All shows the public’s readings'
+      : officialsNotChecked
+        ? 'Officials’ readings not checked yet'
+        : null
   const compareControl = v4 ? <CompareMenu choice={choice} onChange={applyCompare} /> : null
   const propositionLabel = v4 ? (stanceQ.data?.propositions ?? []).find((pr) => pr.slug === stanceQ.data?.proposition)?.label ?? null : null
+  // What the map is filtered to, and why (#2038): kept inside "How to read this map", not above it.
+  const readingNotes = v4 ? (
+    <p className="mt-1 text-xs text-stone-600" data-testid="reading-side-label">
+      {compareScopeLabel(choice)}
+      {propositionLabel ? ` · Showing: ${propositionLabel}` : ''}
+      {statusLine ? `. ${statusLine}.` : ''}
+    </p>
+  ) : null
   // The headline's facts (#1125), keyed on the scope so the label and the numbers move together (#1186).
   const captionQ = useQuery({
     // The default reading shares the home strip's cache key; a chosen side or proposition gets its own (the label and the data move together).
@@ -557,6 +573,7 @@ const officialsValidated = divergence?.officials_validated === true
       stance={stance}
       positionReading={positionReading}
       compareControl={compareControl}
+      readingNotes={readingNotes}
       stanceLoading={stanceQ.isLoading || (compare === 'divergence' && v4 && divergenceQ.isLoading)}
       stanceUnit="meetings"
       positions={words}
@@ -623,7 +640,7 @@ const officialsValidated = divergence?.officials_validated === true
           ),
           right: (
             <>
-              {v4 && <ReadingScope choice={choice} propositionLabel={propositionLabel} notChecked={officialsNotChecked} />}
+              {v4 && <ReadingScope status={statusLine} />}
 {national.isError ? (
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
@@ -638,6 +655,7 @@ const officialsValidated = divergence?.officials_validated === true
                   compare={compare}
                   neutral={choice.neutral}
                   compareControl={compareControl}
+                  readingNotes={readingNotes}
                   proposition={propositionParam}
                   stateCode={stateCode}
                   scopeCity={city ?? cityAsked}

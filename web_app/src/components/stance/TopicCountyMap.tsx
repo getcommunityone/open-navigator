@@ -41,6 +41,7 @@ interface Props {
   compare?: TopicCompare
   neutral?: TopicNeutral
   compareControl?: ReactNode
+  readingNotes?: ReactNode
   /** A proposition slug from the URL (#2016); absent: the API's default (the topic's first). */
   proposition?: string
   /** The topic's slug: its meetings per year feed the map's takeaway title (#1409). */
@@ -75,6 +76,7 @@ export default function TopicCountyMap({
   compare = 'all',
   neutral = 'exclude',
   compareControl = null,
+  readingNotes = null,
 }: Props) {
   const years = useInsightYears(topicSlug, stateCode)
   const heatConcern = useInsightHeatConcern(topicSlug, stateCode)
@@ -110,6 +112,7 @@ export default function TopicCountyMap({
       positions={read && !v4 ? positions : undefined}
       positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null } : null}
       compareControl={compareControl}
+      readingNotes={readingNotes}
       passages={passages}
       cardSlot={cardSlot}
       labelledBy={labelledBy}

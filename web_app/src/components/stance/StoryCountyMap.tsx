@@ -14,6 +14,7 @@ import {
   areaReading,
   placeReading,
   readingColor,
+  NOT_CHECKED,
   readingFill,
   readingLine,
   compareReading,
@@ -28,6 +29,7 @@ import {
   type ReadingFill,
 } from '../home/readingKey'
 import type { PublishReason, TopicAreaReading, TopicCompare, TopicDivergence, TopicNeutral, TopicSide } from '../../api/topics'
+import NotCheckedPattern from '../home/NotCheckedPattern'
 import { BOX_COLORS, LEGEND_LABEL, MEETING_GREYS, featPath, positionLine, stanceLine, stanceMapKey } from '../home/StoryStatesMap'
 import type { TopicPositions } from '../../utils/topicPositions'
 import {
@@ -159,6 +161,8 @@ interface Props {
   } | null
   /** The Compare menu (#2038), in the frame's top-right control slot. */
   compareControl?: ReactNode
+  /** What the map is filtered to and why (#2038): shown with the map's notes. */
+  readingNotes?: ReactNode
   /** Extra real findings for the title (#1409): the topic's timeline years, heat by year, the top concern in opposing turns. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
 }
@@ -176,7 +180,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -395,6 +399,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, neutral, and meetings
     // with no side known (grey by count). Counted speakers, sorted comments and a reading of the meeting share the colour
     // of the side they show; a county where only officials' position is known is grey (the table gives it).
+    if (side && positionReading && readings.get(id)?.publishReason === 'not_validated') return NOT_CHECKED.fill
     if (side) return BOX_COLORS[side]
     if (n && n > 0 && (leans.get(id)?.public_against_meetings ?? 0) > 0) return BOX_COLORS.against
     return n && n > 0 ? meetingColor(n, max, MEETING_GREYS, BOX_COLORS.meetings) : HOUSE_THEME.neutral
@@ -403,6 +408,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const officialsOk = positionReading?.divergence?.officials_validated === true
   const divergentCounties = compareMode === 'divergence' ? divergentAreas(positionReading?.divergence, 'county') : new Map<string, never>()
   const fillOfPlace = (p: PlaceCount): ReadingFill | null => (positionReading ? readingFill(compareReading(placeReading(p), compareMode, officialsOk)) : null)
+  const placeNotChecked = (p: PlaceCount): boolean => compareReading(placeReading(p), compareMode, officialsOk).publishReason === 'not_validated'
   const leanCounties = [...leans].filter(([id, l]) => l.public_against_meetings > 0 && !stances.has(id) && !captions.has(id)).length
   const disagreeCounties = new Set([...leans].filter(([, l]) => hasDisagreement(l)).map(([id]) => id))
   const speakersTotal = [...stances.values()].reduce((a, st) => a + speakersOf(st), 0)
@@ -707,6 +713,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           aria-label={`Dot map of ${stateName}'s counties, colored by ${positions ? 'a reading of its meetings' : 'the side speakers took'} where that is known and otherwise shaded by meetings where ${what} came up (the story is scoped to ${scopeLabel}). ${listed.length} ${listed.length === 1 ? 'county has' : 'counties have'} at least one.${leanCounties ? ` ${leanCounties} ${leanCounties === 1 ? 'county is' : 'counties are'} tinted light red where a reading of the meetings found the public mostly opposed.` : ''}${disagreeCounties.size ? ` ${disagreeCounties.size} ${disagreeCounties.size === 1 ? 'county is' : 'counties are'} where a reading of the meetings found officials sided against the public (see the data table).` : ''}`}
           {...keyNav.svgProps}
         >
+          <NotCheckedPattern />
           {grid.dots.slice(0, drawn).map((d, i) => {
             const n = counts.get(d.id)
             const mine = !cityCounties || cityCounties.has(d.id)
@@ -738,7 +745,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
-              fill: positionReading ? (fillOfPlace(g.place) ? readingColor(fillOfPlace(g.place)!) : 'transparent') : 'transparent',
+              fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!)) : 'transparent') : 'transparent',
               stroke,
               strokeWidth: grid.step * (mine ? 0.34 : 0.18),
               'data-scope-city': mine ? '' : undefined,
@@ -957,6 +964,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             ))}
           </ul>
         )}
+      {readingNotes}
       <p className="stance-note" data-testid="coverage-note">{COVERAGE_NOTE}</p>
       {max > 0 && (
         <>
