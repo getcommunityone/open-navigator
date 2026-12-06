@@ -24,9 +24,12 @@ const place = (id: string, meetings: number) => ({
   disagreement_meetings: 0,
 })
 
-function render(data: TopicPlaces | undefined) {
-  const qc = new QueryClient()
-  if (data) qc.setQueryData(['topic-story', 99, 'places', 'ZZ', 'public', ''], data)
+function render(data: TopicPlaces | undefined, failed = false) {
+  // A failed request stays failed on mount (no refetch), as it is after the query's own retry.
+  const qc = new QueryClient({ defaultOptions: { queries: { retryOnMount: !failed } } })
+  const key = ['topic-story', 99, 'places', 'ZZ', 'public', '']
+  if (data) qc.setQueryData(key, data)
+  if (failed) qc.getQueryCache().build(qc, { queryKey: key }).setState({ status: 'error', error: new Error('timeout'), fetchStatus: 'idle' })
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter>
@@ -61,5 +64,11 @@ describe('TopicCountyMap (#1349)', () => {
   it('draws the county map, not the outline, once a meeting is placed', () => {
     const html = render({ topic_id: 99, state_code: 'ZZ', total_meetings: 5, unplaced_meetings: 1, available: true, by_place: [place('a', 4)] })
     expect(html).not.toContain('data-testid="outline"')
+  })
+
+  it('shows an error with a retry, not the outline, when the place request fails (#1971)', () => {
+    const html = render(undefined, true)
+    expect(html).not.toContain('data-testid="outline"')
+    expect(html).toContain('The map could not be loaded right now.')
   })
 })

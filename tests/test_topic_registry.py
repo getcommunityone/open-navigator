@@ -20,7 +20,7 @@ ALL_THEMES = {
 def test_all_75_themes_classified() -> None:
     assert len(ALL_THEMES) == 75
     assert set(reg.TOPIC_STATUS) == ALL_THEMES == set(reg.THEME_SLUGS)
-    assert not [t for t, s in reg.TOPIC_STATUS.items() if s.status == "active"]
+    assert not [t for t, s in reg.TOPIC_STATUS.items() if s.status == "active"]  # themes are never inactive
     assert sum(s.status == "retired" for s in reg.TOPIC_STATUS.values()) == 28
 
 
@@ -37,13 +37,42 @@ def test_known_mappings() -> None:
     assert reg.topic_status(23).merged_into == "fire-and-ems" == reg.topic_status(22).merged_into
     assert reg.topic_status(121).merged_into == "budget"
     assert reg.topic_status(8).status == "retired" and reg.topic_status(85).status == "retired"
-    assert reg.topic_status(100001).status == "active"
+    assert reg.topic_status(100001).status == "active"  # data-centers: listed true in topic_activation.csv
 
 
 def test_resolve_slug() -> None:
     assert reg.resolve_slug("gun-violence") == ("gun-violence", reg.TopicStatus("merged", "guns"))
     assert reg.resolve_slug("8")[1].status == "retired"
     assert reg.resolve_slug("data-centers") == ("data-centers", reg.TopicStatus("active"))
+
+
+def test_activation_listed_true_false_and_unlisted(tmp_path, monkeypatch) -> None:
+    f = tmp_path / "act.csv"
+    f.write_text("query_id,active,decided_on,note\ndata-centers,true,2026-12-06,x\nguns,false,2026-12-06,x\n")
+    monkeypatch.setattr(reg, "ACTIVE_CURATED", reg.load_activation(f))
+    assert reg.topic_status(100001).status == "active"  # listed true
+    guns = next(i for i, s in reg.CURATED_IDS.items() if s == "guns")
+    assert reg.topic_status(guns).status == "inactive"  # listed false
+    pickle = next(i for i, s in reg.CURATED_IDS.items() if s == "pickleball")
+    assert reg.topic_status(pickle).status == "inactive"  # not listed
+
+
+def test_themes_unchanged_by_activation(monkeypatch) -> None:
+    monkeypatch.setattr(reg, "ACTIVE_CURATED", frozenset())
+    assert reg.topic_status(27).status == "merged" and reg.topic_status(8).status == "retired"
+
+
+def test_missing_activation_file_keeps_every_curated_topic_active(tmp_path, monkeypatch) -> None:
+    assert reg.load_activation(tmp_path / "nope.csv") is None
+    monkeypatch.setattr(reg, "ACTIVE_CURATED", None)
+    assert all(reg.topic_status(i).status == "active" for i in reg.CURATED_IDS)
+
+
+def test_first_release_has_exactly_five_active() -> None:
+    assert reg.ACTIVE_CURATED == {
+        "data-centers", "license-plate-readers", "short-term-rentals", "homelessness-and-shelters", "traffic-safety",
+    }
+    assert {s for i, s in reg.CURATED_IDS.items() if reg.topic_status(i).status == "active"} == reg.ACTIVE_CURATED
 
 
 class _Conn:
@@ -134,3 +163,16 @@ def test_active_detail_and_unknown(monkeypatch) -> None:
     r = _get(monkeypatch, _Conn([], one), "/api/topics/data-centers/status")
     assert r.json()["status"] == "active" and r.json()["name"] == "Data centers"
     assert _get(monkeypatch, _Conn([], None), "/api/topics/nope/status").status_code == 404
+
+
+def test_listing_hides_inactive_curated_unless_asked(monkeypatch) -> None:
+    rows = _ROWS + [_row(next(i for i, s in reg.CURATED_IDS.items() if s == "pickleball"), "Pickleball", "pickleball", "curated")]
+    assert [t["query_id"] for t in _get(monkeypatch, _Conn(rows), "/api/topics").json()] == ["data-centers"]
+    by = {t["query_id"]: t for t in _get(monkeypatch, _Conn(rows), "/api/topics", {"include_inactive": "true"}).json()}
+    assert by["pickleball"]["status"] == "inactive"
+
+
+def test_inactive_detail(monkeypatch) -> None:
+    tid = next(i for i, s in reg.CURATED_IDS.items() if s == "pickleball")
+    one = {"topic_id": tid, "name": "Pickleball", "query_id": "pickleball", "source": "curated"}
+    assert _get(monkeypatch, _Conn([], one), "/api/topics/pickleball/status").json()["status"] == "inactive"

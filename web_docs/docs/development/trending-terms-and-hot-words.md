@@ -177,8 +177,11 @@ These rules follow AGENTS.md, Privacy and data ethics.
   ("my name is Jane Doe" becomes "my name is Jane D.", "of 12 Elm Street" becomes "of [address]"), and the API runs the
   full redactor again on every excerpt it serves. See
   [Privacy and data ethics](./privacy-and-data-ethics.md#names-and-addresses-in-quoted-meeting-text).
-- **Minors and school boards.** School-board meetings are left out of the counts, the denominator and the quotes.
-  Possible-minor segments are never read.
+- **Minors and school boards.** School-board meetings are left out of the counts, the denominator and the quotes —
+  matching `jurisdiction_type = 'school_district'` as well as jurisdiction-name and meeting-title patterns
+  ("Board of Education", "school district", "school committee", BOE/ISD/USD, students — the same rule as
+  `meeting_speaker_intro`; #1491). An `error`-severity dbt test (`assert_trending_term_evidence_excludes_school_boards`)
+  blocks publishing if any school-board meeting reaches `trending_term_evidence`. Possible-minor segments are never read.
 - Speaker names are only ever "First L.", taken from the segment's own self-introduction (`meeting_comment`).
 
 ## Evidence (show the match)

@@ -340,6 +340,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_headline
   type: table
   description: 'Public.meeting_headline (#1846): AI headline tier for a meeting recording.'
+- name: meeting_vote
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_vote
+  type: table
+  description: 'One row per vote spoken in a government meeting transcript (#1999), found without AI by llm.votes.extract_votes: a vote call ("all in favor") and/or a result ("the motion carries"), a call and its result spoken together being one vote.'
 - name: viral_meeting_signal
   version: 1.0.0
   contractId: open-navigator-public-viral_meeting_signal

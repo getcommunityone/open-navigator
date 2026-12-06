@@ -185,6 +185,10 @@ def test_state_is_required(get):
 def test_yoy_states_and_places_read_the_same_source_and_agree(monkeypatch):
     """#1449: /api/topics/yoy, /api/topics/{id}/states, and /api/topics/{id}/places all count from topic_meeting_year
     so a place's map and headline agree for both curated topics and CivicSearch themes."""
+    from api import topic_registry
+
+    # The stand-in topic (fire-and-ems) is not in the first-release activation list (#2100).
+    monkeypatch.setattr(topic_registry, "ACTIVE_CURATED", None)
     from datetime import date
 
     from api.routes import topic_yoy
