@@ -2,11 +2,11 @@
 # question_versions is propositions.question_version(prop): rewording a question invalidates these.
 topic: homelessness-and-shelters
 question_versions:
-  homelessness-and-shelters.p1-continue-existing: 2cb3780ed834
-  homelessness-and-shelters.p2-add-new-capacity: 83129582bb9f
+  homelessness-and-shelters.p1-continue-existing: 9bba3021e353
+  homelessness-and-shelters.p2-add-new-capacity: b3511d226215
   homelessness-and-shelters.p3-camping-rules: cbe9a79b9e05
   homelessness-and-shelters.p4-clear-encampment: b98f65ec52d4
-  homelessness-and-shelters.p5-site: 60928d463513
+  homelessness-and-shelters.p5-site: 15b56bfe5c52
 items:
 - id: homelessness-and-shelters.p1-continue-existing:plain_for:00
   passage: 'Chair Okafor: I''ll open the floor for public comment. First speaker, please state your address for the record. Good evening everyone. I''m a longtime resident. Please renew the Harbor Lights contract. It has run this shelter for six years, and the city would be worse off without it.'

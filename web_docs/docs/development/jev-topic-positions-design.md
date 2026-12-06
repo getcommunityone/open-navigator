@@ -477,6 +477,8 @@ Results from the first run ($0.51):
 
 Each results file also keeps the raw answer of every variant (`answers`), so a scoring change can be re-scored offline without a new paid run.
 
+**Topic anchoring (#2089, 2026-12-06).** Every proposition's wording must name its topic. Three homelessness propositions said only "shelter, housing or services": `p1-continue-existing`, `p2-add-new-capacity` and `p5-site`. On that wording Jev read a leaf-pickup vote as "for continuing existing services" and "please fund the senior center roof" as "for new service capacity", which failed the wrong-topic check. All three now say "homeless shelter" or "for people experiencing homelessness", which changes their `question_version`. Their readings are re-read under the new wording, and the old readings stay current until the new ones are screened.
+
 ```bash
 # free: check the fixtures, build the requests, print counts and the estimated cost; sends nothing
 python -m llm.typesafe.validate_propositions --topic <topic-slug>[,<topic-slug>] --dry-run
