@@ -12,6 +12,6 @@ from __future__ import annotations
 from core_lib.privacy.student_passages import student_event_sql_predicate
 
 
-def not_student_event(alias: str) -> str:
-    """SQL: true when ``<alias>.event_title`` is not a student event. ``alias`` is a topic_transcript_link alias."""
-    return student_event_sql_predicate(f"{alias}.event_title")
+def not_student_event(alias: str, col: str = "event_title") -> str:
+    """SQL: true when ``<alias>.<col>`` is not a student event (null title: true)."""
+    return student_event_sql_predicate(f"{alias}.{col}")

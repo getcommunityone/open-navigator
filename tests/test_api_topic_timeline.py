@@ -345,3 +345,17 @@ def test_city_scope_matches_the_government_exactly_not_as_a_substring():
     assert params == ["AL", "tuscaloosa"]  # the normalized name, compared whole: no %...% wildcards
     assert "ILIKE" not in clauses[1]
     assert clauses[1] == "(" + place_name_sql("city", "$2") + " OR " + place_name_sql("jurisdiction_name", "$2") + ")"
+
+
+def test_milestones_and_dc_timeline_exclude_student_events() -> None:
+    """#2030: timeline milestones and data-center year/period counts exclude student-event videos."""
+    from api.student_events import not_student_event
+
+    gen_sql, _ = tt.milestones_sql("water-fluoridation", tt.build_scope(None, None), 100002)
+    assert not_student_event("t") in gen_sql
+    dc_sql, _ = tt.milestones_sql("data-centers", tt.build_scope(None, None))
+    assert not_student_event("t", "meeting_title") in dc_sql
+    dc_years_sql, _ = tt.topic_years_sql("data-centers", None, tt.build_scope(None, None))
+    assert not_student_event("m", "meeting_title") in dc_years_sql
+    dc_period_sql, _, _ = tt.period_sql("data-centers", None, tt.build_scope(None, None), 2025, 2026)
+    assert not_student_event("m", "meeting_title") in dc_period_sql
