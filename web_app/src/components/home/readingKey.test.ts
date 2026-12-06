@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { READING_WORDS, areaReading, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
+import { COMPARE_WORDS, DIVERGENCE_COLORS, READING_WORDS, areaReading, compareReading, compareScopeLabel, compareSide, divergenceNote, divergentAreas, parseCompare, writeCompare, readingFill, readingLine, sumReadings, topicReadingKey, type AreaReading } from './readingKey'
 import { topicStanceForMap } from '../../utils/topicStance'
-import type { TopicStanceMap } from '../../api/topics'
+import type { DivergenceArea, TopicDivergence, TopicStanceMap } from '../../api/topics'
 
 const r = (o: Partial<AreaReading>): AreaReading => ({ read: 5, for: 0, against: 0, split: 0, silent: 0, publishable: true, ...o })
 
@@ -67,6 +67,8 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(entries(state)).toEqual(entries(national))
     expect(entries(county)).toEqual(entries(national))
     expect(entries(national).map((e) => e.key)).toEqual(['against', 'for', 'neutral', 'meetings', 'empty'])
+    // the owner's words (#2038), in the owner's order: against, for, no side, ... didn't come up
+    expect(entries(national).map((e) => e.label).filter((l) => l !== READING_WORDS.unread)).toEqual(['Spoke against', 'Spoke for', 'Spoke, no side', 'We record meetings here; this didn’t come up'])
     const byKey = Object.fromEntries(national.map((i) => [i.key, i]))
     expect(byKey.for!.color).toBe(BOX_COLORS.for)
     expect(byKey.against!.color).toBe(BOX_COLORS.against)
@@ -82,8 +84,8 @@ describe('one key for the national, state and county maps (#2016)', () => {
   })
   it('is what each of the three maps builds its key from', () => {
     const src = (f: string) => readFileSync(join(__dirname, '..', f), 'utf8')
-    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(positionReading\)/)
-    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked \}\)/)
+    expect(src('home/StoryStatesMap.tsx')).toMatch(/positionReading \? topicReadingKey\(\{ notChecked: positionReading\.notChecked, divergence: positionReading\.divergence \}\)/)
+    expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.topicReadingKey\(\{ notChecked, divergence:/)
   })
 })
 
@@ -104,5 +106,83 @@ describe('topicStanceForMap on a v4 reading', () => {
     )!
     expect(out.map((s) => [s.state_code, s.readingFill])).toEqual([['AL', 'for'], ['GA', 'neutral']])
     expect(out[1]!.speakers_for).toBe(0)
+  })
+})
+
+describe('the Compare menu in the URL (#2038)', () => {
+  const sp = (q: string) => new URLSearchParams(q)
+  it('reads compare and neutral, defaulting to all comments with neutral excluded', () => {
+    expect(parseCompare(sp(''))).toEqual({ compare: 'all', neutral: 'exclude' })
+    expect(parseCompare(sp('compare=divergence&neutral=include'))).toEqual({ compare: 'divergence', neutral: 'include' })
+    expect(parseCompare(sp('compare=nonsense&neutral=maybe'))).toEqual({ compare: 'all', neutral: 'exclude' })
+  })
+  it('maps the old ?side= links', () => {
+    expect(parseCompare(sp('side=public')).compare).toBe('public')
+    expect(parseCompare(sp('side=council')).compare).toBe('officials')
+    expect(parseCompare(sp('side=officials')).compare).toBe('officials')
+    expect(parseCompare(sp('side=all')).compare).toBe('all')
+    expect(parseCompare(sp('side=public&compare=divergence')).compare).toBe('divergence')
+  })
+  it('writes the choice, drops side, and leaves defaults out', () => {
+    expect(writeCompare(sp('side=council&state=VA'), { compare: 'officials', neutral: 'exclude' }).toString()).toBe('state=VA&compare=officials')
+    expect(writeCompare(sp('compare=divergence&neutral=include'), { compare: 'all', neutral: 'include' }).toString()).toBe('')
+    expect(writeCompare(sp(''), { compare: 'divergence', neutral: 'include' }).toString()).toBe('compare=divergence&neutral=include')
+  })
+  it('reads the data for the matching side, so the label and the data move together', () => {
+    expect(compareSide('all')).toBe('all')
+    expect(compareSide('public')).toBe('public')
+    expect(compareSide('officials')).toBe('council')
+    expect(compareSide('divergence')).toBe('public')
+    for (const c of ['all', 'public', 'officials', 'divergence'] as const) {
+      expect(compareScopeLabel({ compare: c, neutral: 'exclude' }).length).toBeGreaterThan(0)
+    }
+    expect(COMPARE_WORDS.divergence).toBe('Public vs. Voting Officials (Divergence)')
+    expect(compareScopeLabel({ compare: 'divergence', neutral: 'include' })).toMatch(/neutral counted/)
+  })
+})
+
+describe('divergence helpers (#2038)', () => {
+  const side = (majority: 'for' | 'against' | null, pct: number | null) => ({ positioned_meetings: 10, for_meetings: 0, against_meetings: 0, neutral_meetings: 0, majority, majority_pct: pct, publishable: true })
+  const area = (id: string, divergence: boolean, o: Partial<DivergenceArea> = {}): DivergenceArea => ({
+    area_level: 'state', area_id: id, public: side('against', 82), officials: side('for', 71), officials_validated: true, meetings: 38, divergence, divergence_reason: divergence ? 'divergent' : 'same_side', ...o,
+  })
+  const div = (areas: DivergenceArea[], validated = true): TopicDivergence => ({ topic_id: 1, neutral: 'exclude', position_floor: 5, officials_validated: validated, available: true, areas })
+  it('writes the hover note from the real percentages and meetings, only for a divergent area', () => {
+    expect(divergenceNote(area('VA', true))).toBe('Public: 82% Against · Officials: 71% For (DIVERGENCE) · 38 meetings')
+    expect(divergenceNote(area('VA', false))).toBeNull()
+    expect(divergenceNote(area('VA', true, { meetings: 1 }))).toMatch(/· 1 meeting$/)
+    expect(divergenceNote(area('VA', true, { officials: side(null, null) }))).toBeNull()
+    expect(divergenceNote(null)).toBeNull()
+  })
+  it('lists divergent areas by level', () => {
+    const d = div([area('VA', true), area('AL', false), area('51001', true, { area_level: 'county' })])
+    expect([...divergentAreas(d, 'state').keys()]).toEqual(['VA'])
+    expect([...divergentAreas(d, 'county').keys()]).toEqual(['51001'])
+    expect(divergentAreas(null, 'state').size).toBe(0)
+  })
+  it('shows "not checked yet" in divergence until the officials axis is validated, and never otherwise', () => {
+    const read = r({ for: 5, publishable: true })
+    expect(readingFill(compareReading(read, 'divergence', false))).toBe('neutral')
+    expect(compareReading(read, 'divergence', false).publishReason).toBe('not_validated')
+    expect(readingFill(compareReading(read, 'divergence', true))).toBe('for')
+    expect(readingFill(compareReading(read, 'public', false))).toBe('for')
+    expect(compareReading(r({ read: 0 }), 'divergence', false).publishReason).toBeUndefined()
+  })
+  it('adds the highlight entry to the one key only in divergence, in the owner’s words', () => {
+    expect(topicReadingKey({}).map((i) => i.key)).not.toContain('divergence')
+    const k = topicReadingKey({ divergence: 'exclude' })
+    expect(k[k.length - 1]).toMatchObject({ key: 'divergence', color: DIVERGENCE_COLORS.stroke, label: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)' })
+    expect(String(topicReadingKey({ divergence: 'include' }).slice(-1)[0]!.label)).toMatch(/neutral counted/)
+  })
+  it('the stance map carries the divergent flag and note per state, and nothing before validation', () => {
+    const map: TopicStanceMap = {
+      topic_id: 1, available: true, reading: 'v4',
+      by_state: [{ state_code: 'VA', state: 'Virginia', meetings: 40, lean_meetings: 12, public_against_meetings: 9, public_for_meetings: 2, no_side_meetings: 1, disagreement_meetings: 0, publishable: true }],
+    }
+    const on = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: div([area('VA', true)]) })!
+    expect(on[0]).toMatchObject({ readingFill: 'against', readingDivergent: true })
+    expect(on[0]!.readingNote).toContain('(DIVERGENCE)')
+    const off = topicStanceForMap(map, 'public', { compare: 'divergence', divergence: div([area('VA', false, { officials_validated: false })], false) })!
+    expect(off[0]).toMatchObject({ readingFill: 'neutral', readingDivergent: false, readingNotChecked: true })
   })
 })

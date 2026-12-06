@@ -353,3 +353,81 @@ async def fetch_gate(conn: Any, sql: str, *params: Any) -> Optional[list[Any]]:
             logger.warning("topic readings: summary unavailable ({}); nothing published", e)
             span.set_attribute("topics.summary_available", False)
             return None
+
+
+# --- Public vs. voting officials divergence (#2038) ---------------------------------------------------------------
+
+#: Meetings with a position each side needs before it can hold a majority: the same 5 as the publish floor.
+DIVERGENCE_FLOOR = 5
+
+
+class NeutralMode(str, Enum):
+    """Whether meetings where a side was heard but no side was taken count in a side's base (#2038)."""
+
+    exclude = "exclude"
+    include = "include"
+
+
+#: The two axes' summary rows for ONE proposition, one row per (area, axis). $1 = topic, $2 = state (or null),
+#: $3 = area levels, $4 = proposition slug.
+DIVERGENCE_SRC_SQL = """
+    SELECT a.area_level, a.area_id, a.area_name, a.axis, a.for_only_meetings AS for_m, a.against_only_meetings AS against_m,
+           a.both_heard_meetings AS neutral_m, a.meetings_enough_evidence AS meetings, a.publishable, a.validation_passed
+    FROM proposition_area_summary a
+    WHERE a.topic_id = $1 AND ($2::text IS NULL OR a.state_code = $2::text) AND a.area_level = ANY($3::text[])
+      AND a.axis IN ('public_presence', 'officials') AND a.proposition_slug = $4
+"""
+
+
+def divergence_sql(src: str = DIVERGENCE_SRC_SQL, include_param: str = "$5") -> str:
+    """The divergence rule, in SQL, over ``src`` (rows shaped like ``DIVERGENCE_SRC_SQL``). Per area and axis: the meetings
+    with a position (for + against, plus the no-side meetings when ``include_param`` is true), the side holding more than
+    half of them, and its share. An area diverges when BOTH axes are publishable (floor + validation), each has at least
+    ``DIVERGENCE_FLOOR`` meetings with a position and a majority side, and the two sides are opposite. ``divergence_reason``
+    says why not otherwise. Nothing is estimated: a missing axis is a missing reading."""
+    floor = DIVERGENCE_FLOOR
+    return f"""
+    WITH src AS ({src}),
+    per_axis AS (
+        SELECT s.area_level, s.area_id, s.area_name, s.axis, s.meetings, s.publishable, s.validation_passed,
+               s.for_m, s.against_m, s.neutral_m,
+               (s.for_m + s.against_m + CASE WHEN {include_param}::boolean THEN s.neutral_m ELSE 0 END) AS positioned
+        FROM src s
+    ),
+    sided AS (
+        SELECT p.*,
+               CASE WHEN p.for_m * 2 > p.positioned THEN 'for' WHEN p.against_m * 2 > p.positioned THEN 'against' END AS majority
+        FROM per_axis p
+    ),
+    pub AS (SELECT * FROM sided WHERE axis = 'public_presence'),
+    off AS (SELECT * FROM sided WHERE axis = 'officials'),
+    joined AS (
+        SELECT coalesce(p.area_level, o.area_level) AS area_level, coalesce(p.area_id, o.area_id) AS area_id,
+               coalesce(p.area_name, o.area_name) AS area_name,
+               p.for_m AS pub_for, p.against_m AS pub_against, p.neutral_m AS pub_neutral, p.positioned AS pub_positioned,
+               p.majority AS pub_majority, coalesce(p.publishable, false) AS pub_publishable,
+               o.for_m AS off_for, o.against_m AS off_against, o.neutral_m AS off_neutral, o.positioned AS off_positioned,
+               o.majority AS off_majority, coalesce(o.publishable, false) AS off_publishable,
+               coalesce(o.validation_passed, false) AS off_validated,
+               greatest(coalesce(p.meetings, 0), coalesce(o.meetings, 0)) AS meetings
+        FROM pub p FULL JOIN off o ON o.area_level = p.area_level AND o.area_id = p.area_id
+    )
+    SELECT j.*,
+           CASE WHEN j.pub_majority IS NOT NULL THEN round(100.0 * greatest(j.pub_for, j.pub_against) / j.pub_positioned)::int END AS pub_pct,
+           CASE WHEN j.off_majority IS NOT NULL THEN round(100.0 * greatest(j.off_for, j.off_against) / j.off_positioned)::int END AS off_pct,
+           (j.pub_publishable AND j.off_publishable AND coalesce(j.pub_positioned, 0) >= {floor} AND coalesce(j.off_positioned, 0) >= {floor}
+            AND j.pub_majority IS NOT NULL AND j.off_majority IS NOT NULL AND j.pub_majority <> j.off_majority) AS divergence,
+           CASE
+               WHEN NOT j.off_validated THEN 'officials_not_validated'
+               WHEN NOT j.pub_publishable THEN 'public_not_publishable'
+               WHEN NOT j.off_publishable THEN 'officials_below_floor'
+               WHEN coalesce(j.pub_positioned, 0) < {floor} THEN 'public_few_positions'
+               WHEN coalesce(j.off_positioned, 0) < {floor} THEN 'officials_few_positions'
+               WHEN j.pub_majority IS NULL THEN 'public_no_majority'
+               WHEN j.off_majority IS NULL THEN 'officials_no_majority'
+               WHEN j.pub_majority = j.off_majority THEN 'same_side'
+               ELSE 'divergent'
+           END AS divergence_reason
+    FROM joined j
+    ORDER BY j.area_level, j.area_id
+"""

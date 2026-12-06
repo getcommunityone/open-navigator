@@ -1,5 +1,5 @@
 import { sumStances } from '../../utils/boxSplit'
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
@@ -49,7 +49,7 @@ import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import { cardCountsLine, stateCountsLine } from './stateCountsLine'
 import { coverageCase, coverageCaseLine } from '../../utils/coverageCase'
 import { useStateCoverage } from '../../hooks/useStateCoverage'
-import { topicReadingKey } from './readingKey'
+import { DIVERGENCE_COLORS, topicReadingKey } from './readingKey'
 
 export interface StateMarker {
   state_code: string
@@ -70,6 +70,8 @@ export interface StateStance extends StanceCounts, LeanCounts {
   readingFill?: Stance | null
   readingNote?: string | null
   readingNotChecked?: boolean
+  /** Divergence (#2038): the state's public and voting officials took opposite sides (its note is in `readingNote`). */
+  readingDivergent?: boolean
 }
 
 /** One real meeting passage for a state's card: verbatim, with where and when it was said. */
@@ -136,7 +138,9 @@ interface Props {
   positions?: TopicPositions
   /** The topic's map reads the v4 position readings (#2016): the key is the shared `topicReadingKey` (the same entries and
    *  words as the state and county maps), and `notChecked` adds its "not checked yet" entry. Absent: the v1 or speaker map. */
-  positionReading?: { notChecked: boolean } | null
+  positionReading?: { notChecked: boolean; divergence?: 'exclude' | 'include' | null } | null
+  /** The Compare menu (#2038), drawn in the frame's top-right control slot. */
+  compareControl?: ReactNode
   /** When the title may say "hates" / "loves" (#1711, `strongVerbNote(topicKey)`); shown in the method note. Absent: no such verbs. */
   strongVerbNote?: string | null
   /** Where the desktop hover card goes (#1277): an element outside the map (the home page's text column, under Start).
@@ -357,7 +361,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, revealFullGrid = false, phoneStateRow = false, officialsTotal }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -555,6 +559,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   const hasLean = hasStance && (leanStates.length > 0 || disagreeStates.length > 0 || hasOfficial)
   const tableStances = byMeetings ? STANCE_ORDER.filter((k) => k !== 'question') : STANCE_ORDER
 
+  const divergentFeats = grid.feats.filter((f) => stanceBy.get(STATE_FIPS_TO_CODE[f.id] ?? '')?.readingDivergent)
   const shown = hover != null ? boxes[hover] : undefined
   const shownCode = shown?.code ?? null
   // The card (#1277, #1357): moving across a state's stance bands or zones walks through its real speaker/meeting
@@ -610,6 +615,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
     (officialStates.length
       ? ` In ${plural(officialStates.length, 'state', 'states')} where the public didn't comment, lighter tints show what officials did (approved a project, or denied, paused or tabled it): ${officialStates.map((s) => stateName(s.state_code)).join(', ')}.`
       : '') +
+    (divergentFeats.length ? ` Highlighted in orange, where the public and the voting officials took opposite sides: ${divergentFeats.map((f) => stateName(STATE_FIPS_TO_CODE[f.id] ?? '')).join(', ')}.` : '') +
     ' The data table below lists every state; its links open each state’s story.'
 
   // The desktop hover card (#1277): never over the map. On the home page it fills the slot in the text column under Start
@@ -703,7 +709,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
   }, { map: true })
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const caption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
-  const legend: LegendItem[] = positionReading ? topicReadingKey(positionReading) : [
+  const legend: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
     hasStance
@@ -724,7 +730,7 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' ? undefined : caption} legend={legend}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' ? undefined : caption} legend={legend} controls={compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -794,6 +800,18 @@ export default function StoryStatesMap({ byState, quotes, stance, stanceLoading 
             <path key={f.id} d={featPath(f)} />
           ))}
         </g>
+        {/* Divergence (#2038): an orange outline on a white halo and a soft tint over each state where the public and the voting
+            officials took opposite sides. Never drawn without those real readings. */}
+        {divergentFeats.length > 0 && (
+          <g fill="none" strokeLinejoin="round" pointerEvents="none" data-divergence-overlay="">
+            {divergentFeats.map((f) => (
+              <g key={f.id} data-divergent={STATE_FIPS_TO_CODE[f.id]}>
+                <path d={featPath(f)} fill={DIVERGENCE_COLORS.tint} fillOpacity={DIVERGENCE_COLORS.tintOpacity} stroke="#ffffff" strokeWidth={grid.step * 0.42} />
+                <path d={featPath(f)} stroke={DIVERGENCE_COLORS.stroke} strokeWidth={grid.step * 0.24} />
+              </g>
+            ))}
+          </g>
+        )}
         {/* The hovered (or keyboard-chosen) state's outline, raised: dark and thick over everything else (#1277). */}
         {shownFeat && (
           <path d={featPath(shownFeat)} fill="none" stroke="#1c1917" strokeWidth={grid.step * 0.2} strokeLinejoin="round" pointerEvents="none" data-active-outline="" />
