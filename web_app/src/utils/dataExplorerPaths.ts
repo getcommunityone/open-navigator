@@ -44,3 +44,18 @@ export function mapPathPlace(prefix: string, stateFips: string, vintage: string,
   const q = search && search.length > 0 ? (search.startsWith('?') ? search : `?${search}`) : ''
   return `${prefix}/place/${stateFips}/${vintage}/${metric}${q}`
 }
+
+/**
+ * Rewrite retired `/data-explorer/map-legacy/...` bookmarks to the live `/data-explorer/map/...` routes (#1942).
+ * Old `state` and `place` drilldown URLs redirect directly to `/data-explorer/map/us/{vintage}/{metric}` in one hop.
+ */
+export function resolveMapLegacyRedirect(pathname: string, search = ''): string {
+  const q = search && search.length > 0 ? (search.startsWith('?') ? search : `?${search}`) : ''
+  const drilldown = pathname.match(/^\/data-explorer\/map-legacy\/(?:state|place)\/[^/]+\/([^/]+)\/([^/]+)\/?$/)
+  if (drilldown) {
+    const [, vintage, metric] = drilldown
+    return `${DATA_EXPLORER_MAP_BASE}/us/${vintage}/${metric}${q}`
+  }
+  const rest = pathname.replace(/^\/data-explorer\/map-legacy\/?/, '')
+  return rest ? `${DATA_EXPLORER_MAP_BASE}/${rest}${q}` : `${DATA_EXPLORER_MAP_BASE}${q}`
+}
