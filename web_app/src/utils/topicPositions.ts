@@ -33,6 +33,9 @@ export interface TopicPositions {
    */
   againstTitle?: string
   forTitle?: string
+  /** A split title's predicate, with `{T}` like the others (#2133): "[California] on {T} is divided over plans to ...". Absent:
+   *  "is divided on {T}". */
+  splitTitle?: string
   /** What "for" means, from topic_lean's subject and sides, for the map's "How to read this map" note: "For = allowing short-term
    * rentals". A topic with named sides (guns) defines both sides and what isn't counted. No closing period. */
   forMeans: string
@@ -492,6 +495,7 @@ export function questionPositions(base: TopicPositions, label: string): TopicPos
     forVerb: `wanted to ${q}`,
     againstTitle: `on {T} mostly opposes plans to ${q}`,
     forTitle: `on {T} mostly wants to ${q}`,
+    splitTitle: `on {T} is divided over plans to ${q}`,
     forMeans: `For = wanting to ${q}; against = opposing it`,
   }
 }

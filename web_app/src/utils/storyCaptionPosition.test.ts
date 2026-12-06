@@ -395,3 +395,24 @@ describe('pickCaption with side=all names both the public and officials (#2085)'
     )
   })
 })
+
+describe('a split title names the chosen question (#2133)', () => {
+  const site = questionPositions(topicPositions('homelessness'), 'approve the proposed location for a homeless shelter')
+  it('reads "on [topic] is divided over plans to <question>"', () => {
+    const f = facts({ for: 41, against: 40, split: 12, silent: 1929 }, nat, {
+      topic: 'homelessness',
+      meetings: 2022,
+      reading: 'v4',
+      side: 'public',
+      proposition: 'p5-site',
+    })
+    const c = pickCaption('homelessness', f, nat, site)
+    const text = c.template.map((p) => (typeof p === 'string' ? p : `[${p.blank}]`)).join('')
+    expect(text).toBe('[place] on [topic] is divided over plans to approve the proposed location for a homeless shelter.')
+  })
+  it('the counts say for/against once, not the whole question again (#2123)', () => {
+    const f = facts({ for: 41, against: 40, split: 12, silent: 1929 }, nat, { topic: 'homelessness', meetings: 2022, reading: 'v4', side: 'public' })
+    const c = pickCaption('homelessness', f, nat, site)
+    expect(c.basis).toContain('(41 for, 40 against and both sides spoke at 12)')
+  })
+})

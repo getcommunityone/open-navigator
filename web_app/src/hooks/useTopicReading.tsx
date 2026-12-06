@@ -1,6 +1,6 @@
-import { useCallback, useMemo, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, type ReactNode } from 'react'
 import type { SetURLSearchParams } from 'react-router-dom'
-import { useQuery, keepPreviousData } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { fetchTopicDefaultProposition, fetchTopicDivergence, fetchTopicStanceMap, type TopicSide } from '../api/topics'
 import {
   anyNotChecked,
@@ -36,7 +36,7 @@ export function useTopicReading({
 }) {
   const choice = parseCompare(sp)
   const compare = choice.compare
-  const askedParam = sp.get('proposition') || undefined
+  const urlProposition = sp.get('proposition') || undefined
   const scopeState = scope?.stateCode || undefined
   const scopeCity = scopeState ? scope?.city || undefined : undefined
   // #2101: with no `?proposition=`, the page asks ONCE which question is most contested in its scope, then sends that
@@ -47,9 +47,27 @@ export function useTopicReading({
     queryFn: () => fetchTopicDefaultProposition(topicId, { state: scopeState, city: scopeCity }),
     staleTime: 5 * 60_000,
     retry: 1,
-    enabled: topicId > 0 && !askedParam,
+    // Always asked: its `propositions` say which slugs belong to THIS topic (#2133).
+    enabled: topicId > 0,
   })
-  const pickSettled = !!askedParam || !defaultQ.isPending
+  // A `?proposition=` from another topic (the home page's topic tabs keep the URL) is not this page's question: it would
+  // 422 or, with the previous answer kept, show the last topic's map under this topic's name (#2133, owner 2026-12-06:
+  // "when I first change to traffic safety it still shows license plate readers"). It is ignored, and dropped from the URL.
+  const topicSlugs = defaultQ.data?.propositions?.map((p) => p.slug)
+  const askedParam = urlProposition && topicSlugs?.includes(urlProposition) ? urlProposition : undefined
+  const foreignAsked = !!urlProposition && !!topicSlugs && !topicSlugs.includes(urlProposition)
+  useEffect(() => {
+    if (!foreignAsked) return
+    setSp(
+      (prev) => {
+        const n = new URLSearchParams(prev)
+        n.delete('proposition')
+        return n
+      },
+      { replace: true },
+    )
+  }, [foreignAsked, setSp])
+  const pickSettled = !defaultQ.isPending
   const propositionParam = askedParam ?? defaultQ.data?.proposition ?? undefined
   // Divergence: public vs. voting officials per state, for the same proposition as the map. It also says whether the officials'
   // readings are validated: All comments reads the public alone until they are. The previous answer is kept while a changed
@@ -59,7 +77,8 @@ export function useTopicReading({
     queryFn: () => fetchTopicDivergence(topicId, { neutral: choice.neutral, ...(propositionParam ? { proposition: propositionParam } : {}) }),
     staleTime: 5 * 60_000,
     retry: 1,
-    placeholderData: keepPreviousData,
+    // The previous answer is kept only for the same topic: never the last topic's map (#2133).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === topicId ? prev : undefined),
     enabled: topicId > 0 && pickSettled,
   })
   const divergence = divergenceQ.data ?? null
@@ -105,7 +124,8 @@ export function useTopicReading({
     staleTime: 5 * 60_000,
     retry: 1,
     // #2080: keep the previous question's map while the next loads, so the Question menu stays mounted and focused.
-    placeholderData: keepPreviousData,
+    // The previous answer is kept only for the same topic: never the last topic's map (#2133).
+    placeholderData: (prev, prevQuery) => (prevQuery?.queryKey[1] === topicId ? prev : undefined),
     enabled: topicId > 0 && sideSettled,
   })
   const v4 = stanceQ.data?.reading === 'v4'
