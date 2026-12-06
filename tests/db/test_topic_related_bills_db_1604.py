@@ -61,7 +61,7 @@ def test_fetch_related_bills_real_postgres_window_ordering_and_cap(seeded_db: st
     admin.autocommit = True
     try:
         with admin.cursor() as cur:
-            cur.execute(f"DROP DATABASE IF EXISTS {_TEST_DB}")
+            cur.execute(f"DROP DATABASE IF EXISTS {_TEST_DB} WITH (FORCE)")
             cur.execute(f"CREATE DATABASE {_TEST_DB}")
     finally:
         admin.close()
@@ -147,6 +147,6 @@ def test_fetch_related_bills_real_postgres_window_ordering_and_cap(seeded_db: st
         admin.autocommit = True
         try:
             with admin.cursor() as cur:
-                cur.execute(f"DROP DATABASE IF EXISTS {_TEST_DB}")
+                cur.execute(f"DROP DATABASE IF EXISTS {_TEST_DB} WITH (FORCE)")
         finally:
             admin.close()

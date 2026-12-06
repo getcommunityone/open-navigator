@@ -130,10 +130,11 @@ def test_live_fetch_related_bills_alabama_passages() -> None:
 
     async def q(conn):
         rows = await conn.fetch(
-            "SELECT DISTINCT ON (video_id) video_id, state_code, meeting_date "
+            "SELECT video_id, state_code, max(meeting_date) AS meeting_date "
             "FROM data_center_meeting_mention "
             "WHERE state_code = 'AL' AND meeting_date IS NOT NULL "
-            "ORDER BY video_id, meeting_date DESC "
+            "GROUP BY video_id, state_code "
+            "ORDER BY max(meeting_date) DESC, video_id "
             "LIMIT 40"
         )
         if not rows:
