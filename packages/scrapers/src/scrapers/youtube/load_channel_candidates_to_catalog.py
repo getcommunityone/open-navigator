@@ -4,6 +4,7 @@
 Expected CSV columns:
 - jurisdiction_id
 - county_name (or jurisdiction_name)
+- jurisdiction_type (optional; falls back to --jurisdiction-type)
 - channel_id
 - channel_url (optional)
 """
@@ -66,6 +67,7 @@ def main() -> int:
     for r in rows:
         jid = (r.get("jurisdiction_id") or "").strip()
         name = (r.get("county_name") or r.get("jurisdiction_name") or "").strip()
+        jtype = (r.get("jurisdiction_type") or "").strip() or (args.jurisdiction_type or "").strip() or "county"
         cid = (r.get("channel_id") or "").strip()
         curl = (r.get("channel_url") or "").strip() or f"https://www.youtube.com/channel/{cid}"
         ctitle = (r.get("channel_title") or "").strip() or name
@@ -98,7 +100,7 @@ def main() -> int:
             "--state",
             args.state,
             "--jurisdiction-type",
-            args.jurisdiction_type,
+            jtype,
             "--channel-id",
             cid,
             "--channel-title",

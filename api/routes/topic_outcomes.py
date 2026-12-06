@@ -165,13 +165,13 @@ _MEETINGS_EX_SQL = f"""
 _MEETINGS_DC_SQL = f"""
     SELECT count(DISTINCT k.video_id)::int AS n
     FROM data_center_meeting_mention k
-    WHERE $1::text IS NOT NULL AND {_place_filter('k')}
+    WHERE $1::text IS NOT NULL AND {_place_filter('k')} AND {not_student_event('k', 'meeting_title')}
 """
 _MEETINGS_DC_EX_SQL = f"""
     SELECT DISTINCT ON (k.meeting_date, k.video_id) k.video_id, k.meeting_title AS event_title,
            k.meeting_date AS event_date, k.state_code, k.jurisdiction_name, k.video_url, k.evidence AS evidence_passage
     FROM data_center_meeting_mention k
-    WHERE $1::text IS NOT NULL AND {_place_filter('k')} AND k.evidence LIKE '%<mark>%'
+    WHERE $1::text IS NOT NULL AND {_place_filter('k')} AND {not_student_event('k', 'meeting_title')} AND k.evidence LIKE '%<mark>%'
     ORDER BY k.meeting_date DESC NULLS LAST, k.video_id, k.passage_index
     LIMIT {EXAMPLES}
 """
@@ -229,13 +229,42 @@ def _examples_sql(dc: bool, column: str, values: tuple[str, ...], public: bool =
     vals = ", ".join(f"'{v}'" for v in values)
     reading = (_PUBLIC_READING_DC if dc else _PUBLIC_READING_GENERIC) if public else _reading_sql(dc)
     place = "TRUE" if public else _place_filter("r")
-    # The newest few first, then their titles and links: the lookup runs for three rows, not the whole reading.
+    if dc:
+        # Exclude student-event videos before LIMIT so outcome/public lists never surface them (#2030).
+        student_ok = not_student_event("x", "meeting_title")
+        return f"""
+            WITH r AS ({reading}),
+            top AS (
+                SELECT r.* FROM r
+                WHERE {place} AND r.{column} IN ({vals})
+                  AND NOT EXISTS (
+                      SELECT 1 FROM data_center_meeting_mention x
+                      WHERE x.video_id = r.video_id AND NOT ({student_ok})
+                  )
+                ORDER BY r.meeting_date DESC NULLS LAST, r.video_id
+                LIMIT {EXAMPLES}
+            )
+            SELECT top.video_id, top.state_code, top.jurisdiction_name, top.meeting_date, top.{column} AS label,
+                   k.meeting_title AS event_title, k.video_url
+            FROM top
+            LEFT JOIN LATERAL (
+                SELECT x.meeting_title, x.video_url FROM data_center_meeting_mention x
+                WHERE x.video_id = top.video_id AND {student_ok} LIMIT 1
+            ) k ON TRUE
+            ORDER BY top.meeting_date DESC NULLS LAST, top.video_id
+        """
+    # The newest few first, excluding student-event videos before LIMIT, then their titles and links (#2030).
+    student_ok = not_student_event("x")
     return f"""
         WITH r AS ({reading}),
         tp AS (SELECT topic_id FROM civicsearch_topic WHERE query_id = $1::text OR topic_id::text = $1::text LIMIT 1),
         top AS (
             SELECT r.* FROM r
             WHERE {place} AND r.{column} IN ({vals})
+              AND NOT EXISTS (
+                  SELECT 1 FROM topic_transcript_link x, tp
+                  WHERE x.video_id = r.video_id AND x.topic_id = tp.topic_id AND NOT ({student_ok})
+              )
             ORDER BY r.meeting_date DESC NULLS LAST, r.video_id
             LIMIT {EXAMPLES}
         )
@@ -244,7 +273,7 @@ def _examples_sql(dc: bool, column: str, values: tuple[str, ...], public: bool =
         FROM top
         LEFT JOIN LATERAL (
             SELECT x.event_title, x.video_url FROM topic_transcript_link x, tp
-            WHERE x.video_id = top.video_id AND x.topic_id = tp.topic_id LIMIT 1
+            WHERE x.video_id = top.video_id AND x.topic_id = tp.topic_id AND {student_ok} LIMIT 1
         ) k ON TRUE
         ORDER BY top.meeting_date DESC NULLS LAST, top.video_id
     """

@@ -24,6 +24,7 @@ import {
   DIVERGENCE_COLORS,
   sumReadings,
   topicReadingKey,
+  questionCaption,
   anyNotChecked,
   sideNoun,
   type AreaReading,
@@ -159,6 +160,8 @@ interface Props {
     compare?: TopicCompare
     neutral?: TopicNeutral
     divergence?: TopicDivergence | null
+    /** The question the map is coloured by (#2080): the key names it. */
+    question?: string | null
   } | null
   /** The Compare menu (#2038), in the frame's top-right control slot. */
   compareControl?: ReactNode
@@ -633,7 +636,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     lean: speakersOf(leanSum) > 0 ? { unit: positions ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
-  const caption = `${subjectCap} meetings by county · ${stateName}`
+  const caption = [questionCaption(positionReading?.question), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
@@ -646,7 +649,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const fullKey: LegendItem[] = positionReading
     ? [
         ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
-        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral }),
+        ...topicReadingKey({ notChecked, divergence: showDivergenceKey ? positionReading?.neutral ?? 'exclude' : null, neutral: positionReading?.neutral, question: positionReading?.question }),
         ...(rings.some((g) => !isSchoolDistrict(g.place)) ? [{ key: 'ring', label: RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'ring' as const }] : []),
         ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
       ]
@@ -691,7 +694,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       <ChartFrame
         title={title}
         titleSupport={insight.support}
-        caption={insight.kind === 'none' ? undefined : caption}
+        caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption}
         legend={legend}
         className="stance-map-layout"
         headClassName="stance-map-head"

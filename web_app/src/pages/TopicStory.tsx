@@ -6,7 +6,7 @@ import { fetchTopicStatus, fetchTopicCaptionFacts, fetchTopicDecisions, fetchTop
 import { decisionsSummary, saidSummary } from '../utils/saidCards'
 import { DecisionPanel, SaidQuoteCard } from '../components/stance/TopicRecordCards'
 import { companySearchTerm } from '../utils/companySearchTerm'
-import { positionVerdict, spokeOf, topicPositions } from '../utils/topicPositions'
+import { positionVerdict, spokeOf, questionPositions, topicPositions } from '../utils/topicPositions'
 import {
   CAPTION_COPY,
   HATES_MIN_MEETINGS,
@@ -262,7 +262,6 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const screenParam = sp.get('screen') ?? ''
   const subject = def.subject.toLowerCase()
   const topicWord = CAPTION_COPY[def.slug]?.topic ?? subject
-  const words = topicPositions(def.slug)
 
   // What the map compares (#2038): ?compare=all|public|officials|divergence and &neutral=exclude|include (old ?side= links
   // still work), carried in the URL so the label, the data and a refresh agree. The data is read for the side that matches
@@ -270,6 +269,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // took the opposite side). ?proposition= is honoured when present; the API default (the topic's first) otherwise.
   const reading = useTopicReading({ topicId: def.topicId, sp, setSp })
   const { choice, compare, propositionParam, side, carryReading, v4, stance, positionReading, statusLine, compareControl, readingNotes } = reading
+  // A chosen question (#2080) brings its own words: on it, for and against mean for or against that action.
+  const words = reading.chosenQuestion ? questionPositions(topicPositions(def.slug), reading.chosenQuestion) : topicPositions(def.slug)
 
   const [placeOpen, setPlaceOpen] = useState(false)
   const applyPlace = useCallback(
@@ -439,7 +440,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   useIdleNudge({ rootRef, screen: `[data-panel="${active}"]`, resetKey: active, entranceMs: NUDGE_ENTRANCE_MS })
 
   // --- the title --------------------------------------------------------------------------------------------------------
-  const caption: Caption = pickCaption(def.slug, facts, scope)
+  const caption: Caption = pickCaption(def.slug, facts, scope, reading.chosenQuestion ? words : null)
   const noMeetings = captionQ.isSuccess && facts?.meetings === 0
   // Place first at a place scope: "California has no meetings on record about pickleball."
   const template: Caption['template'] = noMeetings
@@ -566,6 +567,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   compareControl={compareControl}
                   readingNotes={readingNotes}
                   proposition={propositionParam}
+                  question={reading.propositionLabel}
                   stateCode={stateCode}
                   scopeCity={city ?? cityAsked}
                   scopeLabel={stateLabel}

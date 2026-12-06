@@ -18,7 +18,7 @@ import ReadingScope from './ReadingScope'
 import type { TopicReading } from '../../hooks/useTopicReading'
 import { fetchTopicStates } from '../../api/topics'
 import { topicStateQuotes } from '../../utils/topicStateQuotes'
-import { topicPositions } from '../../utils/topicPositions'
+import { questionPositions, topicPositions } from '../../utils/topicPositions'
 import MapSkeleton, { NATIONAL_MAP_ASPECT, useStateAspect } from './MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO, fetchTopo } from '../../lib/dotMatrix'
 import MapDrill from './MapDrill'
@@ -202,7 +202,7 @@ export default function StoryScreenView(p: Props) {
       readingNotes={reading?.readingNotes ?? null}
       stanceLoading={reading?.loading ?? false}
       stanceUnit="meetings"
-      positions={topicPositions(p.topicSlug)}
+      positions={reading?.chosenQuestion ? questionPositions(topicPositions(p.topicSlug), reading.chosenQuestion) : topicPositions(p.topicSlug)}
       strongVerbNote={null}
     />
   )
@@ -273,11 +273,12 @@ export default function StoryScreenView(p: Props) {
                           compareControl={reading.compareControl}
                           readingNotes={reading.readingNotes}
                           proposition={reading.propositionParam}
+                          question={reading.propositionLabel}
                           stateCode={scope.stateCode}
                           scopeCity={scope.city ?? null}
                           scopeLabel={storyScopeLabel(scope)}
                           subject={topicSubject}
-                          positions={topicPositions(p.topicSlug)}
+                          positions={reading?.chosenQuestion ? questionPositions(topicPositions(p.topicSlug), reading.chosenQuestion) : topicPositions(p.topicSlug)}
                           passages={mentions?.items}
                           labelledBy={`story-h-${screen.id}`}
                           onPickState={(code) => drill(code, () => p.onBroaden(code, null))}

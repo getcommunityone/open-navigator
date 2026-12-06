@@ -101,5 +101,9 @@ select
     extract(year from event_date)::integer          as meeting_year,
     count(distinct video_id)::integer               as meetings,
     max(event_date)::date                           as latest_meeting_date
-from all_meetings
-group by topic_id, state_code, jurisdiction_name, extract(year from event_date)
+from all_meetings as m
+-- #2030: keep student-event ceremonies out of precomputed topic counts (AGENTS.md, Minors and students).
+where not exists (
+    select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+)
+group by m.topic_id, m.state_code, m.jurisdiction_name, extract(year from m.event_date)

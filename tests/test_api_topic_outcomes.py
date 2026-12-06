@@ -276,3 +276,18 @@ def test_public_examples_read_the_shared_reading_with_three_placeholders() -> No
         assert "top.stance AS label" in sql
         assert ("data_center_meeting_lean" in sql) is dc
         assert set(re.findall(r"\$(\d+)", sql)) == {"1", "2", "3"}
+
+
+def test_outcome_examples_exclude_student_events() -> None:
+    """#2030: outcome and public example lists filter out student-event videos before LIMIT."""
+    from api.student_events import not_student_event
+
+    for public in (False, True):
+        gen_sql = to._examples_sql(False, "stance" if public else "outcome", ("against",) if public else ("advanced",), public=public)
+        assert not_student_event("x") in gen_sql
+        assert "NOT EXISTS" in gen_sql
+        dc_sql = to._examples_sql(True, "stance" if public else "outcome", ("against",) if public else ("approved",), public=public)
+        assert not_student_event("x", "meeting_title") in dc_sql
+        assert "NOT EXISTS" in dc_sql
+    assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_SQL
+    assert not_student_event("k", "meeting_title") in to._MEETINGS_DC_EX_SQL
