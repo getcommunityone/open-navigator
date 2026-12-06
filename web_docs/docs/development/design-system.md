@@ -107,8 +107,8 @@ Pull quotes on the lead story may use the serif at 18px. Other quotes use the bo
 ### Navigation
 
 A 56px sticky white bar with a bottom hairline. The logo and wordmark sit left, with up to four task links: Stories,
-Meetings, Topics, Data explorer. One secondary action sits right. Below 860px the links collapse (into a menu in the
-full build) and the logo and action stay.
+Meetings, Topics, Data explorer. One secondary action sits right. Below 860px the links and the action collapse into a
+**Menu** button (a native `<details>` disclosure, so it works without script) and the logo stays.
 
 ### Address search
 
@@ -123,20 +123,22 @@ full build) and the logo and action stay.
 ### Scope chip
 
 A wash-filled pill with a pin icon that names the scope in effect ("National", "Alabama", "Tuscaloosa, AL"), followed
-by text buttons that broaden it ("All of Alabama", "National"). Every count label repeats the scope in words
+by text buttons that broaden it ("All of AL", "National"), kept together on one line so "National" never wraps alone.
+When some cards under a city scope had to widen to the state, one summary line above the stories says so ("Tuscaloosa
+has few records on some topics yet, so 3 of 4 counts cover all of Alabama. Each card says which."). Every count label repeats the scope in words
 ("meetings in Alabama discussed this").
 
 ### Topic pills
 
-- A single row that scrolls sideways, never wraps, and fades out at the right edge. A mono uppercase label sits in
-  front.
+- Below 900px, a single row that scrolls sideways and fades out at the right edge. From 900px up the row wraps, so no
+  topic is hidden on desktop. A mono uppercase label sits in front.
 - 36px pills, a 1px strong hairline, an icon plus a name. Selected is an ink fill with white text (`aria-pressed`).
   Hover darkens the border.
 - They are **links** where a pill opens a story (`/stories/<slug>`), and **toggle buttons** where they filter the
   page (the map concept).
 - Only call the row **"Trending"** when a real ranking backs the order (views, recent meeting counts). Until then it is
-  labelled "Explore topics" (concept A) or "Topics" (B). Concept C says "Trending topics" for the owner's review; the
-  shipped version needs that ranking or a different label (No Fabricated Data).
+  labelled "Browse topics" (A and C) or "Topics" (B) (No Fabricated Data).
+- One pill row per page. Concept C keeps it in the masthead, under the address search, not between stories.
 
 ### Story card
 
@@ -148,8 +150,15 @@ then "Explore the story →".
 - Image well: the meeting's YouTube thumbnail when there is one, else a topic icon on its tint. We use no stock photos.
 - The passage is a `<blockquote>` with a 3px teal left rule, clamped to 4 lines. Matched words come from the server's
   `<mark>` and render through `highlightSnippet()` (match-evidence rule).
-- Variants: **lead** (image left, Display L headline, primary and secondary buttons), **row** (text left, image
-  right, split by hairlines, Perplexity feed), **compact** (no image, map side column).
+- Variants: **lead** (image left, a 24–32px headline that names the scope it counts, primary and secondary buttons),
+  **row** (text left, image right, split by hairlines, Perplexity feed), **compact** (no image, map side column, and
+  every card after the first on phones).
+- **One scope per figure.** When a card can't be counted at the page's scope it widens and says so in a scope note
+  under the figure ("Counted for all of Alabama", "Nothing in Tuscaloosa yet, so this shows Alabama"). A headline
+  never names a narrower place than its figure.
+- **Small counts** (under 5) print at a smaller size, so a "1" reads as a real count rather than an error.
+- **Clean excerpts.** Transcript passages drop filler ("um", "uh", `>>` speaker marks, repeated words), start at a
+  sentence edge or open with "…", and a match must be a whole word ("hospital" never matches "Hospitality").
 
 ### Citation chip and trust indicators
 
@@ -157,26 +166,58 @@ then "Explore the story →".
   then plain text for the place and date. It links to the recording, decision page or official agenda.
 - **Upcoming meeting source:** a shield-check icon plus the publisher's own label ("Agenda", "Official notice",
   "Livestream").
+- **Layout:** the source type, place and date are separate spans with gaps, never "·"-joined, so they wrap whole.
 - **Freshness:** the footer says when upcoming meetings were last checked (`as_of` from the API).
 - We do not use "verified" seals, star ratings or authority badges. Trust comes from showing the record.
 
 ### Meeting list
 
 Rows split by hairlines. A 56px date block (amber mono month, 22px day), then a topic badge, the title (2 lines), body,
-place and time, the matched agenda or transcript passage (2 lines, `<mark>`), and the source chip. Two columns at
-desktop width in the map concept, one elsewhere.
+place and time, the matched agenda or transcript passage (2 lines, `<mark>`), and the source chip. Titles drop a date
+the date block already shows. The heading reads "Upcoming meetings · {scope}" and a caption names the topics it is
+filtered to. When the city has none it widens to the state and prints "Nothing scheduled in Tuscaloosa on these topics
+yet, so this shows Alabama." Two columns at desktop width in concept C, one elsewhere.
 
 ### Data visualization: state tile map
 
 - A 12×8 tile cartogram, one square per state plus DC. It needs no map tiles or CDN, has no tiny states, and every tile
   is a real button.
 - Six-step sequential teal scale with equal-count bins over states with meetings. Zero gets its own grey.
-- Each tile prints its state code and count (the count hides below 520px and in compact side columns). Its accessible
+- Each tile prints its state code and count. **Below 640px the tiles are replaced** by a full-width state `<select>`
+  (44px) and a list of the states with the most meetings, because tiles are too small to tap. Its accessible
   name starts with the visible text and then spells it out ("AL 93, Alabama, 93 meetings").
 - Choosing a tile sets `?state=`, which re-scopes the whole page. The chosen tile gets a 3px amber outline. Choosing it
   again goes back to National.
 - A legend under the map gives the scale and the range (`none · 1 → 152`).
 - The full redesign should follow the existing dataviz rules: `chart-title-and-legend-rule.md` and the dataviz skill.
+
+### Place explorer (Census numbers)
+
+The best parts of the data explorer (`/data-explorer/map/us/{year}/{metric}`), rebuilt for the homepage from the same
+static files (`/data/census-map/*`). Code: `web_app/src/pages/design-preview/PlaceExplorer.tsx`.
+
+- **One control per job.** A measure `<select>` grouped by theme (`groupMetricsForBrowser`) and a year `<select>`. No
+  duplicate quick-pick pills.
+- **Three levels:** United States (tile map) → state (county choropleth) → county (its cities and towns, found by shape
+  centroid). Breadcrumbs step back up. The URL carries everything: `?state=&city=&county=&metric=&year=`.
+- **Instruction in the map header:** "Choose a state to see its counties", then counties, then towns. At county level
+  the map zooms to the towns' bounds, not the county outline, so small places stay tappable.
+- **Phones:** at the national level a state `<select>` replaces the tiles; the ranked list stays.
+- **Numbers:** the map, legend and ranked list round to one precision (`$99K`, `$1.2M`, `5.1M`). The details panel
+  prints whole dollars (`$47,263`). Five equal-count bins.
+- **Years:** city estimates exist only for some years (2009–2012 and 2022). The explorer shows the closest year, a
+  "City figures: 2022" badge beside the year picker, and one line in the panel: "City figures exist for 2009–2012 and
+  2022, so this shows 2022."
+- **Details panel:** value, rank among peers, the parent area's value, change "Since {first year}" (with "not adjusted
+  for inflation" on dollars), and a trend chart over exactly the same span, with a legend. At national level, when the
+  national figure isn't published for the year, it shows the middle of the states, labelled as such.
+- A link to meetings in the chosen place, a link to the full data explorer, and the source line (American Community
+  Survey 5-year estimates, with the year).
+- **Layout:** desktop puts the details panel on the right and the ranked list (two columns) under the map; tablet and
+  phone stack map, details, list. Lists of ten or fewer show in full; the selected row prints the exact figure.
+- **Trend gaps:** consecutive survey years are joined by a solid line; a gap (2012 → 2022 for cities) is dotted, every
+  real year gets a dot, and the legend says "Dotted: no survey figures in those years".
+- A ranked list beside the map does the same job as the map, for keyboard, screen-reader and phone users.
 
 ### Geographic drill-down
 
@@ -200,7 +241,7 @@ National → state (tile map, scope chip) → city (address search). Each level 
 |---|---|---|
 | Desktop | ≥1100px | 1200px container. Story grids at 3–4 across; feed plus 360px side column (A); map 1.5fr / cards 1fr (B). |
 | Tablet | 640–1099px | Drop columns, not rows: grids at 2 across; side columns move below the feed as a 2-up grid. |
-| Phone | <640px | One column, 16px gutters. The hero search button goes full width. Pills scroll sideways. Map counts hide. Image wells move above the text in feed rows. |
+| Phone | <640px | One column, 16px gutters. The hero search button goes full width. Pills scroll sideways under their label, with a fade. Tile maps become a state picker. Secondary stories become a swipeable row (C) or compact rows (A). |
 
 ## Accessibility (WCAG 2.2 AA)
 
@@ -216,17 +257,18 @@ National → state (tile map, scope chip) → city (address search). Each level 
   with `<figcaption>`, and the skip link targets `#main-content`.
 - **Motion:** shimmer and smooth scrolling stop under `prefers-reduced-motion`.
 - **Status:** search results and geocoder misses announce through `role="status"` / `aria-live="polite"`.
-- **Checked:** axe-core (wcag2a/aa, 2.1, 2.2) on all three concepts at 1440 and 390 widths, Tuscaloosa scope: no
-  violations. A phone-width compare frame was flagged for target size, so the frame now keeps a 390px minimum width.
+- **Checked:** axe-core (wcag2a/aa, 2.1, 2.2) on all three concepts and the comparison page at 1440 and 390 widths,
+  Tuscaloosa scope: no violations. Fixed along the way: tile names now start with their visible text, the footer link
+  is underlined, the compare frame keeps a 390px minimum width and is a focusable, labelled scroll region.
 
 ## The three concepts
 
 | Route | Concept | Main patterns |
 |---|---|---|
 | `/design-preview` | Comparison page: switch concept and device width (1440 / 768 / 390) in place | — |
-| `/design-preview/search` | **A · Search first**: hero question and address box, then feed rows with sources beside a side column of upcoming meetings and the state map | Perplexity, Linear |
-| `/design-preview/map` | **B · Map first**: topic toggles drive a state map; choosing a state turns the side column into that place's cards; meetings below | Airbnb split search, NerdWallet figures |
-| `/design-preview/stories` | **C · Story first**: masthead with address search above the fold, an editorial lead story, three more cards, then "Coming up near you" with a map | Ghost, Perplexity sources row |
+| `/design-preview/search` | **A · Search first**: hero question and address box, then feed rows with sources beside a side column of upcoming meetings and "Take part" links; place explorer below | Perplexity, Linear |
+| `/design-preview/map` | **B · Map first**: a "What's being decided / Facts about my place" switch; topic pills drive a state map with upcoming meetings under it, and the side column shows the place's cards | Airbnb split search, NerdWallet figures |
+| `/design-preview/stories` | **C · Story first** (recommended): one H1 over the address search and topic pills, a lead story, three more cards, the place explorer, then upcoming meetings | Ghost, Perplexity sources row |
 
 All three read `?state=&city=` (and `?sample=`). They are `noindex`, unlinked from site navigation, and lazy-loaded in
 their own chunks. `/` (`HomeV9`) and every existing route are unchanged.

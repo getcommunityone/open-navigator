@@ -1,8 +1,9 @@
 // Shared building blocks for the three homepage concepts (#2034). Spec: web_docs/docs/development/design-system.md.
 import { useId, useState, type ReactNode } from 'react'
-import { TOPIC_ICON } from './previewUtils'
+import { TILE_GRID, TOPIC_ICON } from './previewUtils'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
 import { Link, useLocation } from 'react-router-dom'
-import { CalendarDays, FileText, MapPin, Search, ShieldCheck, Video } from 'lucide-react'
+import { CalendarDays, FileText, Info, MapPin, Menu, Search, ShieldCheck, Video } from 'lucide-react'
 import { highlightSnippet } from '../../lib/highlight'
 import { stateName } from '../../utils/routeMeta'
 import MeetingThumbnail from '../../components/MeetingThumbnail'
@@ -42,6 +43,14 @@ export function PreviewStrip({ scope }: { scope: PreviewScope }) {
 }
 
 export function BrandBar({ scope, children }: { scope: PreviewScope; children?: ReactNode }) {
+  const links = (
+    <>
+      <Link to={`/stories${scope.query()}`}>Stories</Link>
+      <Link to={`/search${scope.query({ type: 'meetings' })}`}>Meetings</Link>
+      <Link to={`/browse-topics${scope.query()}`}>Topics</Link>
+      <Link to="/data-explorer">Data explorer</Link>
+    </>
+  )
   return (
     <header className="c1-brandbar">
       <div className="c1-wrap">
@@ -50,12 +59,20 @@ export function BrandBar({ scope, children }: { scope: PreviewScope; children?: 
           <span>CommunityOne</span>
         </Link>
         <nav className="c1-nav" aria-label="Main">
-          <Link to={`/stories${scope.query()}`}>Stories</Link>
-          <Link to={`/search${scope.query({ type: 'meetings' })}`}>Meetings</Link>
-          <Link to={`/browse-topics${scope.query()}`}>Topics</Link>
-          <Link to="/data-explorer">Data explorer</Link>
+          {links}
         </nav>
-        <div className="c1-brandbar-end">{children}</div>
+        <div className="c1-brandbar-end">
+          {children}
+          <details className="c1-menu">
+            <summary aria-label="Menu">
+              <Menu size={20} aria-hidden="true" />
+              <span>Menu</span>
+            </summary>
+            <nav className="c1-menu-panel" aria-label="Main">
+              {links}
+            </nav>
+          </details>
+        </div>
       </div>
     </header>
   )
@@ -146,17 +163,34 @@ export function ScopeBar({ scope, prefix = 'Showing' }: { scope: PreviewScope; p
         <MapPin size={14} aria-hidden="true" />
         {scope.label}
       </span>
-      {scope.city && scope.state && (
-        <button type="button" onClick={() => scope.setPlace(scope.state)}>
-          All of {scope.stateLabel}
-        </button>
-      )}
       {scope.state && (
-        <button type="button" onClick={() => scope.setPlace(null)}>
-          National
-        </button>
+        <span className="c1-scope-broaden">
+          {scope.city && (
+            <button type="button" onClick={() => scope.setPlace(scope.state)}>
+              All of {scope.state}
+              <span className="c1-sr"> ({scope.stateLabel})</span>
+            </button>
+          )}
+          <button type="button" onClick={() => scope.setPlace(null)}>
+            National
+          </button>
+        </span>
       )}
     </div>
+  )
+}
+
+/** One line above a story group when its cards had to widen past the chosen city, so mixed scopes are said once. */
+export function ScopeSummary({ scope, stories }: { scope: PreviewScope; stories: PreviewStory[] }) {
+  const wide = stories.filter((s) => s.scopeNote).length
+  if (!scope.city || !wide) return null
+  return (
+    <p className="c1-scope-summary">
+      <Info size={15} aria-hidden="true" />
+      {wide === stories.length
+        ? `${scope.city} has few records on these topics yet, so these counts cover all of ${scope.stateLabel}.`
+        : `${scope.city} has few records on some topics yet, so ${wide} of ${stories.length} counts cover all of ${scope.stateLabel}. Each card says which.`}
+    </p>
   )
 }
 
@@ -165,7 +199,7 @@ export function TopicPills({
   scope,
   active,
   onSelect,
-  label = 'Explore topics',
+  label = 'Browse topics',
   allLabel,
 }: {
   scope: PreviewScope
@@ -260,8 +294,22 @@ export function Citation({ quote }: { quote: PreviewQuote }) {
       ) : (
         <span className="c1-cite-src">{inner}</span>
       )}
-      {quote.place && <span>{quote.place}</span>}
-      {quote.date && <span>· {fmtDate(quote.date)}</span>}
+      {(quote.place || quote.date) && (
+        <span className="c1-cite-meta">
+          {quote.place && <span>{quote.place}</span>}
+          {quote.date && <span className="c1-nowrap">{fmtDate(quote.date)}</span>}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/** Says out loud when a card shows a wider place than the page's scope. */
+export function ScopeNote({ text }: { text: string }) {
+  return (
+    <span className="c1-scope-note">
+      <Info size={13} aria-hidden="true" />
+      {text}
     </span>
   )
 }
@@ -269,8 +317,9 @@ export function Citation({ quote }: { quote: PreviewQuote }) {
 export function Stat({ story }: { story: PreviewStory }) {
   return (
     <div className="c1-stat">
-      <span className="c1-stat-figure">{story.stat == null ? '—' : story.stat.toLocaleString('en-US')}</span>
+      <span className={`c1-stat-figure${story.stat != null && story.stat < 5 ? ' is-small' : ''}`}>{story.stat == null ? '—' : story.stat.toLocaleString('en-US')}</span>
       <span className="c1-stat-label">{story.statLabel}</span>
+      {story.scopeNote && <ScopeNote text={story.scopeNote} />}
     </div>
   )
 }
@@ -286,7 +335,7 @@ export function StoryMedia({ story }: { story: PreviewStory }) {
   const Icon = TOPIC_ICON[story.key]
   const [bg, fg] = MEDIA_TINT[story.key]
   return (
-    <div className="c1-card-media" style={{ background: bg }}>
+    <div className={`c1-card-media${story.quote?.videoId ? '' : ' is-placeholder'}`} style={{ background: bg }}>
       <div className="c1-media-icon" aria-hidden="true" style={{ color: fg }}>
         <Icon />
       </div>
@@ -348,7 +397,7 @@ export function StoryCardSkeleton({ media = true }: { media?: boolean }) {
   )
 }
 
-export function MeetingList({ meetings, loading, empty }: { meetings: PreviewMeeting[]; loading?: boolean; empty: string }) {
+export function MeetingList({ meetings, loading, empty, widened }: { meetings: PreviewMeeting[]; loading?: boolean; empty: string; widened?: string | null }) {
   if (loading)
     return (
       <div aria-busy="true" aria-label="Loading upcoming meetings">
@@ -360,6 +409,11 @@ export function MeetingList({ meetings, loading, empty }: { meetings: PreviewMee
   if (meetings.length === 0) return <p className="c1-empty">{empty}</p>
   return (
     <>
+    {widened && (
+      <p style={{ margin: '0 0 8px' }}>
+        <ScopeNote text={widened} />
+      </p>
+    )}
     {meetings.some((m) => m.sample) && (
       <p className="c1-caption" style={{ margin: '0 0 8px' }}>
         No real upcoming meetings came back for this place, so the design preview shows samples.
@@ -419,18 +473,6 @@ export function MeetingList({ meetings, loading, empty }: { meetings: PreviewMee
 
 // --- tile map ---------------------------------------------------------------------------------------------------------
 
-// A 12×8 grid, one square per state (+DC), placed roughly where the state sits.
-const TILE_GRID: [string, number, number][] = [
-  ['AK', 0, 0], ['ME', 0, 11],
-  ['WI', 1, 6], ['VT', 1, 10], ['NH', 1, 11],
-  ['WA', 2, 1], ['ID', 2, 2], ['MT', 2, 3], ['ND', 2, 4], ['MN', 2, 5], ['IL', 2, 6], ['MI', 2, 7], ['NY', 2, 9], ['MA', 2, 10],
-  ['OR', 3, 1], ['NV', 3, 2], ['WY', 3, 3], ['SD', 3, 4], ['IA', 3, 5], ['IN', 3, 6], ['OH', 3, 7], ['PA', 3, 8], ['NJ', 3, 9], ['CT', 3, 10], ['RI', 3, 11],
-  ['CA', 4, 1], ['UT', 4, 2], ['CO', 4, 3], ['NE', 4, 4], ['MO', 4, 5], ['KY', 4, 6], ['WV', 4, 7], ['VA', 4, 8], ['MD', 4, 9], ['DE', 4, 10],
-  ['AZ', 5, 2], ['NM', 5, 3], ['KS', 5, 4], ['AR', 5, 5], ['TN', 5, 6], ['NC', 5, 7], ['SC', 5, 8], ['DC', 5, 9],
-  ['OK', 6, 4], ['LA', 6, 5], ['MS', 6, 6], ['AL', 6, 7], ['GA', 6, 8],
-  ['HI', 7, 0], ['TX', 7, 4], ['FL', 7, 9],
-]
-
 const MAP_STEPS = ['--c1-map-1', '--c1-map-2', '--c1-map-3', '--c1-map-4', '--c1-map-5']
 
 /** Five equal-count bins over the states that have meetings; 0 stays its own grey. */
@@ -460,6 +502,44 @@ export function StateTileMap({
   const step = (v: number) => (v <= 0 ? -1 : bins.filter((b) => v > b).length)
   const min = bins.length ? Math.min(...rows.filter((r) => r.meetings > 0).map((r) => r.meetings)) : 0
   const max = rows.reduce((m, r) => Math.max(m, r.meetings), 0)
+  const phone = useMediaQuery('(max-width: 639px)')
+  if (phone) {
+    // Tiles are too small to tap on a phone: a state picker plus the states with the most meetings.
+    const top = [...rows].filter((r) => r.meetings > 0).sort((a, b) => b.meetings - a.meetings).slice(0, 6)
+    return (
+      <div className="c1-statepick">
+        <label className="c1-px-field" style={{ width: '100%' }}>
+          <span>State</span>
+          <select value={selected ?? ''} onChange={(e) => e.target.value && onSelect(e.target.value)}>
+            <option value="">All states</option>
+            {TILE_GRID.map(([code]) => code)
+              .sort((a, b) => (stateName(a) ?? a).localeCompare(stateName(b) ?? b))
+              .map((code) => (
+                <option key={code} value={code}>
+                  {stateName(code) ?? code} ({(byCode.get(code)?.meetings ?? 0).toLocaleString('en-US')})
+                </option>
+              ))}
+          </select>
+        </label>
+        {top.length > 0 && (
+          <>
+            <p className="c1-pills-label" style={{ margin: '12px 0 4px' }}>Most meetings</p>
+            <ol className="c1-statepick-list">
+              {top.map((r) => (
+                <li key={r.state_code}>
+                  <button type="button" aria-pressed={selected === r.state_code} onClick={() => onSelect(r.state_code)}>
+                    <span>{r.state ?? stateName(r.state_code) ?? r.state_code}</span>
+                    <span className="c1-caption">{r.meetings.toLocaleString('en-US')} meetings</span>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
+        {sample && <SampleBadge />}
+      </div>
+    )
+  }
   return (
     <figure style={{ margin: 0 }}>
       <figcaption className="c1-sr">{title}. Choose a state to narrow every section on this page to it.</figcaption>

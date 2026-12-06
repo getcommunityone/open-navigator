@@ -37,6 +37,8 @@ export interface PreviewStory {
   quote: PreviewQuote | null
   href: string
   sample: boolean
+  /** Set when the card can't be counted at the page's scope and shows a wider one instead; the card prints it. */
+  scopeNote?: string | null
 }
 
 export interface PreviewMeeting {
@@ -202,16 +204,17 @@ function useTopicStatesQueries(state: string | null) {
   })
 }
 
-function useSearchQueries(state: string | null, city: string | null) {
+function useSearchQueries(state: string | null, city: string | null, enabled = true) {
   return useQueries({
     queries: TOPICS.filter((t) => t.search).map((t) => ({
       queryKey: ['design-preview', 'search', t.search, state, city],
       queryFn: () =>
         api
           .get<SearchResp>('/search/', {
-            params: { q: t.search, types: 'decisions', limit: 1, state: state ?? undefined, city: city ?? undefined },
+            params: { q: t.search, types: 'decisions', limit: 10, state: state ?? undefined, city: city ?? undefined },
           })
           .then((r) => r.data),
+      enabled,
       staleTime: STALE,
       retry: 1,
     })),
@@ -224,18 +227,60 @@ function placeOf(n: { city?: string | null; jurisdiction_name?: string | null; s
   return n.state_code ? `${p}, ${n.state_code}` : p
 }
 
+/** Light "clean verbatim" for display: drops fillers (um, uh), speaker markers (>>) and stammered repeats, and starts
+ *  at a sentence edge when the passage begins mid-sentence. Words are never added or reworded; cuts show as "…". */
+export function cleanExcerpt(text: string): string {
+  let t = text
+    .replace(/>>\s*/g, '')
+    .replace(/\b(?:um+|uh+|erm)\b[,.]?\s*/gi, '')
+    .replace(/\b(\w+)(\s+\1\b)+/gi, '$1')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/(?:…|\.\.\.)(?:\s*(?:…|\.\.\.))+/g, '…')
+    .trim()
+  const plain = t.replace(/<\/?mark>/g, '')
+  if (/^[a-z]/.test(plain)) {
+    const m = t.slice(0, 120).match(/[.?!]\s+(?=[A-Z<])/)
+    const firstMark = t.indexOf('<mark>')
+    if (m && m.index !== undefined && (firstMark < 0 || m.index + m[0].length <= firstMark)) t = t.slice(m.index + m[0].length)
+    else t = `…${t}`
+  }
+  return t
+}
+
+/** Meeting titles often repeat the date the date block already shows ("December 7, 2026 Board of Supervisors Meeting"). */
+export function stripTitleDate(title: string | null): string | null {
+  if (!title) return title
+  const months = '(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)'
+  const out = title
+    .replace(new RegExp(`\\b${months}\\.?\\s+\\d{1,2},?\\s+\\d{4}\\b`, 'gi'), '')
+    .replace(/\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g, '')
+    .replace(/\b\d{4}-\d{1,2}-\d{1,2}\b/g, '')
+    .replace(/\s*[|:–-]\s*$/g, '')
+    .replace(/^\s*[|:–-]\s*/g, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+  return out.length >= 6 ? out : title
+}
+
+/** True when every highlighted word is the query word itself (or its plural): "Hospitality" is not "hospital". */
+export function marksAreWholeWords(desc: string, query: string): boolean {
+  const words = query.toLowerCase().split(/\s+/)
+  const marked = [...desc.matchAll(/<mark>([^<]+)<\/mark>/g)].map((m) => m[1]!.toLowerCase())
+  return marked.length > 0 && marked.every((w) => words.some((q) => w === q || w === `${q}s` || w === `${q}es`))
+}
+
 /** The four featured stories for the scope, live where the API answers, sample (and labelled) where it doesn't. */
 export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[]; loading: boolean } {
   const statesQ = useTopicStatesQueries(scope.state)
   const searchQ = useSearchQueries(scope.state, scope.city)
+  // A city with no matching decisions widens to its state, and the card says so.
+  const stateSearchQ = useSearchQueries(scope.state, null, Boolean(scope.city))
 
   return useMemo(() => {
     const curated = TOPICS.filter((t) => t.topicId)
     const searched = TOPICS.filter((t) => t.search)
     const loading = [...statesQ, ...searchQ].some((q) => q.isPending)
-    // States counts are state-grain: a city scope is reported as its state, and the label says so.
     const stateScope = scope.stateLabel ? `in ${scope.stateLabel}` : 'nationwide'
-    const fullScope = scope.city && scope.state ? `in ${scope.city}, ${scope.state}` : stateScope
 
     const stories: PreviewStory[] = TOPICS.map((t) => {
       const base = { key: t.key, eyebrow: t.eyebrow, headline: t.headline, dek: t.dek }
@@ -252,33 +297,50 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
             stat: count,
             statLabel: `meetings ${stateScope} discussed this`,
             quote: n?.excerpt
-              ? { text: n.excerpt, place: placeOf(n), date: n.date ?? null, url: n.meeting_url || n.video_url || null, source: 'Meeting recording', videoId: n.video_id ?? null }
+              ? { text: cleanExcerpt(n.excerpt), place: placeOf(n), date: n.date ?? null, url: n.meeting_url || n.video_url || null, source: 'Meeting recording', videoId: n.video_id ?? null }
               : null,
             href: `/stories/${t.slug}${scope.query()}`,
             sample: false,
+            // These topics are counted state by state, so a city scope shows its state and says so.
+            scopeNote: scope.city ? `Counted for all of ${scope.stateLabel}` : null,
           }
         }
       } else if (t.search) {
-        const q = searchQ[searched.indexOf(t)]
-        const d = q?.data
-        const top = d?.results.decisions?.[0]
+        const i = searched.indexOf(t)
+        const pickFrom = (d: SearchResp | undefined) => {
+          const rows = d?.results.decisions ?? []
+          return rows.find((r) => r.description && marksAreWholeWords(r.description, t.search!)) ?? null
+        }
+        let d = searchQ[i]?.data
+        let top = pickFrom(d)
+        let where = scope.city && scope.state ? `in ${scope.city}, ${scope.state}` : stateScope
+        let scopeNote: string | null = null
+        if ((!d || d.total_results === 0 || !top) && scope.city) {
+          const wide = stateSearchQ[i]?.data
+          const wideTop = pickFrom(wide)
+          if (wide && wide.total_results > 0 && wideTop) {
+            d = wide
+            top = wideTop
+            where = stateScope
+            scopeNote = `Nothing in ${scope.city} yet, so this shows ${scope.stateLabel}`
+          }
+        }
         if (d && d.total_results > 0 && top) {
           const parts = (top.subtitle ?? '').split(' • ')
           live = {
             ...base,
             stat: d.total_results,
-            statLabel: `decisions ${fullScope} mention “${t.search}”`,
-            quote: top.description
-              ? {
-                  text: top.description,
-                  place: parts.length >= 3 ? parts[2]! : null,
-                  date: (top.subtitle ?? '').match(/\((\d{4}-\d{2}-\d{2})\)\s*$/)?.[1] ?? null,
-                  url: top.url,
-                  source: 'Decision record',
-                }
-              : null,
+            statLabel: `decisions ${where} match “${t.search}”`,
+            quote: {
+              text: cleanExcerpt(top.description!),
+              place: parts.length >= 3 ? parts[2]! : null,
+              date: (top.subtitle ?? '').match(/\((\d{4}-\d{2}-\d{2})\)\s*$/)?.[1] ?? null,
+              url: top.url,
+              source: 'Decision record',
+            },
             href: `/search${scope.query({ q: t.search, type: 'decisions' })}`,
             sample: false,
+            scopeNote,
           }
         }
       }
@@ -295,7 +357,7 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
         live ?? {
           ...base,
           stat: null,
-          statLabel: loading ? 'Loading…' : `No records ${fullScope} yet`,
+          statLabel: loading ? 'Loading…' : `No records ${scope.where} yet`,
           quote: null,
           href: t.slug ? `/stories/${t.slug}${scope.query()}` : `/search${scope.query({ q: t.search ?? '' })}`,
           sample: false,
@@ -303,7 +365,7 @@ export function usePreviewStories(scope: PreviewScope): { stories: PreviewStory[
       )
     })
     return { stories, loading }
-  }, [statesQ, searchQ, scope])
+  }, [statesQ, searchQ, stateSearchQ, scope])
 }
 
 /** Meetings per state for a curated topic (map concept). */
@@ -343,51 +405,72 @@ interface UpcomingResp {
 const withUpcoming = TOPICS.filter((t) => t.slug)
 
 /** Upcoming meetings on the two topics that publish them, merged by date, for the scope. */
-export function usePreviewUpcoming(scope: PreviewScope, limit = 6): { meetings: PreviewMeeting[]; loading: boolean; sample: boolean; asOf: string | null } {
-  const qs = useQueries({
+function useUpcomingQueries(state: string | null, city: string | null, enabled = true) {
+  return useQueries({
     queries: withUpcoming.map((t) => ({
-      queryKey: ['design-preview', 'upcoming', t.slug, scope.state, scope.city],
+      queryKey: ['design-preview', 'upcoming', t.slug, state, city],
       queryFn: () =>
         api
-          .get<UpcomingResp>(`/topics/${t.slug}/upcoming`, {
-            params: { state: scope.state ?? undefined, city: scope.city ?? undefined, limit: 12 },
-          })
+          .get<UpcomingResp>(`/topics/${t.slug}/upcoming`, { params: { state: state ?? undefined, city: city ?? undefined, limit: 12 } })
           .then((r) => r.data),
+      enabled,
       staleTime: STALE,
       retry: 1,
     })),
   })
+}
+
+function toMeetings(qs: { data?: UpcomingResp }[], limit: number): PreviewMeeting[] {
+  return qs
+    .flatMap((q, i) =>
+      (q.data?.items ?? []).map(
+        (it): PreviewMeeting => ({
+          id: it.upcoming_id,
+          date: it.date,
+          time: it.time ?? null,
+          place: it.jurisdiction_name ? `${it.jurisdiction_name}, ${it.state_code}` : it.state_code,
+          stateCode: it.state_code,
+          body: it.body_name ?? null,
+          title: stripTitleDate(it.title ?? null),
+          sourceUrl: it.source_url,
+          sourceLabel: it.source_label,
+          matched: it.matched_text ? cleanExcerpt(it.matched_text) : null,
+          topic: withUpcoming[i]!.key,
+          sample: false,
+        }),
+      ),
+    )
+    // One meeting can match both topics: list it once.
+    .filter((m, i, all) => all.findIndex((o) => o.date === m.date && o.title === m.title && o.place === m.place) === i)
+    .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
+    .slice(0, limit)
+}
+
+/** Upcoming meetings on the two topics that publish them, merged by date. A city with none widens to its state (and
+ *  says so in `widened`) before the preview falls back to labelled samples. */
+export function usePreviewUpcoming(
+  scope: PreviewScope,
+  limit = 6,
+): { meetings: PreviewMeeting[]; loading: boolean; sample: boolean; asOf: string | null; widened: string | null } {
+  const qs = useUpcomingQueries(scope.state, scope.city)
+  const wideQs = useUpcomingQueries(scope.state, null, Boolean(scope.city))
   return useMemo(() => {
     const loading = qs.some((q) => q.isPending)
-    const meetings: PreviewMeeting[] = qs
-      .flatMap((q, i) =>
-        (q.data?.items ?? []).map(
-          (it): PreviewMeeting => ({
-            id: it.upcoming_id,
-            date: it.date,
-            time: it.time ?? null,
-            place: it.jurisdiction_name ? `${it.jurisdiction_name}, ${it.state_code}` : it.state_code,
-            stateCode: it.state_code,
-            body: it.body_name ?? null,
-            title: it.title ?? null,
-            sourceUrl: it.source_url,
-            sourceLabel: it.source_label,
-            matched: it.matched_text,
-            topic: withUpcoming[i]!.key,
-            sample: false,
-          }),
-        ),
-      )
-      // One meeting can match both topics: list it once.
-      .filter((m, i, all) => all.findIndex((o) => o.date === m.date && o.title === m.title && o.place === m.place) === i)
-      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))
-      .slice(0, limit)
-    const asOf = qs.map((q) => q.data?.as_of).find(Boolean) ?? null
-    if (scope.sampleMode === 'force' || (scope.sampleMode === 'auto' && !loading && meetings.length === 0)) {
-      return { meetings: SAMPLE_MEETINGS, loading: false, sample: true, asOf: null }
+    let meetings = toMeetings(qs, limit)
+    let widened: string | null = null
+    if (!loading && meetings.length === 0 && scope.city) {
+      const wide = toMeetings(wideQs, limit)
+      if (wide.length) {
+        meetings = wide
+        widened = `Nothing scheduled in ${scope.city} on these topics yet, so this shows ${scope.stateLabel}.`
+      }
     }
-    return { meetings, loading, sample: false, asOf }
-  }, [qs, scope.sampleMode, limit])
+    const asOf = qs.map((q) => q.data?.as_of).find(Boolean) ?? null
+    if (scope.sampleMode === 'force' || (scope.sampleMode === 'auto' && !loading && meetings.length === 0 && !wideQs.some((q) => q.isPending))) {
+      return { meetings: SAMPLE_MEETINGS, loading: false, sample: true, asOf: null, widened: null }
+    }
+    return { meetings, loading, sample: false, asOf, widened }
+  }, [qs, wideQs, scope.sampleMode, scope.city, scope.stateLabel, limit])
 }
 
 /** Resolve free text (address, city, ZIP) to a state and city through the existing geocoder proxy. The text is sent

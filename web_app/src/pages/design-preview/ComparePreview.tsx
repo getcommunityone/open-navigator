@@ -82,7 +82,7 @@ export default function ComparePreview() {
           </Link>
         </div>
 
-        <div style={{ overflowX: 'auto', background: 'var(--c1-sunken)', border: '1px solid var(--c1-hairline)', borderRadius: 16, padding: 16 }}>
+        <div tabIndex={0} role="region" aria-label="Concept preview frame" style={{ overflowX: 'auto', background: 'var(--c1-sunken)', border: '1px solid var(--c1-hairline)', borderRadius: 16, padding: 16 }}>
           <iframe
             key={`${concept}-${device}`}
             title={`${c.name} at ${d.label} width`}
