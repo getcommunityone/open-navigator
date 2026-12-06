@@ -45,6 +45,17 @@ renamed as (
     cross join lateral jsonb_each_text(s.raw_row) as kv(key, value)
 ),
 
+{%- set state_codes = ['AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA','KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ','NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT','VA','WA','WV','WI','WY','DC','PR'] -%}
+
+-- state name -> code, built from the repo's state_code_to_name macro (no new map).
+-- American Samoa is not in the macro, so it is added here.
+state_lookup as (
+{%- for c in state_codes %}
+    select '{{ c }}' as state_code, lower({{ state_code_to_name("'" ~ c ~ "'") }}) as state_key{{ " union all" if not loop.last }}
+{%- endfor %}
+    union all select 'AS', 'american samoa'
+),
+
 aliased as (
     -- First-alias-wins per bronze column. coalesce(...) over per-alias max()
     -- reproduces COLUMN_ALIASES order: the earliest alias present in the row
@@ -163,7 +174,12 @@ aliased as (
             max(value) filter (where norm_key = 'url'),
             max(value) filter (where norm_key = 'link'),
             max(value) filter (where norm_key = 'ballotpediaurl')
-        )                                                             as source_url
+        )                                                             as source_url,
+
+        -- NCSL/Power BI extras: raw keys Election, BallotTypeCombined, TOPICDESCRIPTION.
+        max(value) filter (where norm_key = 'ballottypecombined')     as ballot_label,
+        max(value) filter (where norm_key = 'topicdescription')       as ncsl_topic,
+        max(value) filter (where norm_key = 'election')               as election_kind
 
     from renamed
     group by bronze_id, scrape_batch_id, source_csv_path, scraped_at
@@ -184,10 +200,14 @@ derived as (
         -- state_code: _coerce_str(..., maxlen=2) on the raw 2-letter alias.
         -- Only kept when it is a clean 2-letter code; otherwise NULL and the
         -- downstream int model resolves it from the state name via int_jurisdictions.
-        case
-            when upper(left(trim(state_code_raw), 2)) ~ '^[A-Z]{2}$'
-                then upper(left(trim(state_code_raw), 2))
-        end                                                          as state_code,
+        coalesce(
+            case
+                when upper(left(trim(state_code_raw), 2)) ~ '^[A-Z]{2}$'
+                    then upper(left(trim(state_code_raw), 2))
+            end,
+            (select sl.state_code from state_lookup sl
+              where sl.state_key = lower(trim(aliased.state)))
+        )                                                            as state_code,
 
         nullif(trim(state), '')                                      as state,
         nullif(trim(jurisdiction_name), '')                          as jurisdiction_name,
@@ -232,7 +252,10 @@ derived as (
                 then (regexp_replace(yes_percent_raw, '[^0-9.\-]', '', 'g'))::double precision
         end                                                          as yes_percent,
 
-        nullif(trim(source_url), '')                                 as source_url
+        nullif(trim(source_url), '')                                 as source_url,
+        nullif(trim(ballot_label), '')                               as ballot_label,
+        nullif(trim(ncsl_topic), '')                                 as ncsl_topic,
+        nullif(trim(election_kind), '')                              as election_kind
     from aliased
 ),
 
@@ -254,6 +277,9 @@ final as (
         no_count,
         yes_percent,
         source_url,
+        ballot_label,
+        ncsl_topic,
+        election_kind,
         source_csv_path,
         scraped_at,
         current_timestamp as dbt_loaded_at

@@ -307,7 +307,7 @@
     'meeting_policy_question_jev',
     'topic_company', 'topic_company_mention',
     'topic_legislation_bill', 'topic_legislation_category',
-    'topic_upcoming', 'meeting_bill_link',
+    'topic_upcoming', 'meeting_bill_link', 'ballot_measure_result', 'ballot_measure_topic_link',
     'topic_organization_serving', 'topic_organization_count', 'organization_event',
     'company_grant',
     'business', 'business_mention',

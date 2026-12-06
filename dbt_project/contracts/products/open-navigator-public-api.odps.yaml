@@ -515,6 +515,16 @@ outputPorts:
   contractId: open-navigator-public-meeting_bill_link
   type: table
   description: 'The state bills a meeting names (#1314, porting #1072''s draft).'
+- name: ballot_measure_result
+  version: 1.0.0
+  contractId: open-navigator-public-ballot_measure_result
+  type: table
+  description: One row per STATEWIDE ballot measure per election, from the NCSL Ballot Measures Database export (stg_powerbi__ballot_measure).
+- name: ballot_measure_topic_link
+  version: 1.0.0
+  contractId: open-navigator-public-ballot_measure_topic_link
+  type: table
+  description: Curated topic <-> statewide ballot measure, by the curated_topics keyword phrases (same rule as topic_transcript_link), matched against title + summary + NCSL topics.
 - name: topic_organization_serving
   version: 1.0.0
   contractId: open-navigator-public-topic_organization_serving
