@@ -28,13 +28,21 @@ export interface SearchFiltersNavigation {
   state: Record<string, unknown>
 }
 
+function plainStateObject(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {}
+}
+
 /**
  * Target for the header's "Open search filters" control (#1543).
  *
  * React Router v7 wraps navigations in `startTransition`, so after submitting search from Home
  * `window.location` is already `/search?q=...` while the header's `useLocation()` can still hold
- * the previous route for a frame. Reading the live browser path/search keeps `q` and every active
- * Search filter instead of overwriting them with the carried place-only query.
+ * the previous route for a frame. Reading the live browser path/search/history state keeps `q`,
+ * every active Search filter, and `fromHome` instead of overwriting them with the carried
+ * place-only query. Falling back to `routerPathname === '/search'` keeps non-browser routers
+ * (e.g. `MemoryRouter`) working where `window.location` stays `'/'`.
  */
 export function searchFiltersTarget(
   routerPathname: string,
@@ -43,16 +51,17 @@ export function searchFiltersTarget(
   carried: string,
   livePathname = routerPathname,
   liveSearch = routerSearch,
+  liveState?: unknown,
 ): SearchFiltersNavigation {
   const routerPath = routerPathname.replace(/\/+$/, '') || '/'
   const livePath = livePathname.replace(/\/+$/, '') || '/'
   const onLiveSearch = livePath === '/search'
   const onSearch = onLiveSearch || routerPath === '/search'
-  const baseState =
-    routerState && typeof routerState === 'object' && !Array.isArray(routerState)
-      ? (routerState as Record<string, unknown>)
-      : {}
   if (onSearch) {
+    const transitioningIntoSearch = onLiveSearch && routerPath !== '/search'
+    const baseState = transitioningIntoSearch
+      ? { ...(routerPath === '/' ? { fromHome: true } : {}), ...plainStateObject(liveState) }
+      : plainStateObject(routerState)
     return {
       to: { pathname: '/search', search: onLiveSearch ? liveSearch : routerSearch },
       replace: true,

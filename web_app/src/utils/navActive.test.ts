@@ -28,31 +28,49 @@ describe('activeNavKey', () => {
 })
 
 describe('searchFiltersTarget (#1543)', () => {
-  it('preserves live /search query and scope even when router location is still transitioning from Home', () => {
+  it('preserves live /search query, scope, and fromHome when router location is still transitioning from Home', () => {
     expect(
       searchFiltersTarget(
         '/',
         '?state=AL&city=Tuscaloosa',
-        null,
+        { staleHomeState: true },
         '?state=AL&city=Tuscaloosa',
         '/search',
         '?q=data+centers&state=AL&city=Tuscaloosa',
+        { fromHome: true },
       ),
     ).toEqual({
       to: { pathname: '/search', search: '?q=data+centers&state=AL&city=Tuscaloosa' },
+      replace: true,
+      state: { fromHome: true, openSearchFilters: true },
+    })
+  })
+
+  it('does not leak departing non-home router state during transition into /search/', () => {
+    expect(
+      searchFiltersTarget(
+        '/stories/data-centers',
+        '?state=AL&city=Tuscaloosa',
+        { storyOnly: 1 },
+        '?state=AL&city=Tuscaloosa',
+        '/search/',
+        '?q=zoning&state=AL',
+      ),
+    ).toEqual({
+      to: { pathname: '/search', search: '?q=zoning&state=AL' },
       replace: true,
       state: { openSearchFilters: true },
     })
   })
 
-  it('preserves existing router state and active Search params when already on /search', () => {
+  it('preserves existing router state and active Search params when already on /search or /search/', () => {
     expect(
       searchFiltersTarget(
-        '/search',
+        '/search/',
         '?q=data+centers&state=AL&city=Tuscaloosa&tab=meetings',
         { fromHome: true },
         '?state=AL&city=Tuscaloosa',
-        '/search',
+        '/search/',
         '?q=data+centers&state=AL&city=Tuscaloosa&tab=meetings',
       ),
     ).toEqual({
