@@ -21,6 +21,14 @@ decisions per meeting to `bronze.bronze_meeting_headline_ai`, keyed by `(video_i
 `event_youtube_with_jurisdiction.video_id`. That model is a view, so the link is a dbt `relationships` test, not a database
 foreign key. The result is AI text: the UI labels it an AI summary and shows nothing where a meeting has no row.
 
+**Where it shows.** A full analysis always wins. Where a meeting has none, its light summary fills in, labelled "AI summary", on:
+- meeting card lists (`MeetingCardList`);
+- topic meeting lists (`TopicMeetingList`);
+- the meeting page;
+- since [#2095](https://github.com/getcommunityone/open-navigator/issues/2095), the home page's What's New rail and Recent meetings grid (`utils/whatsNewCard.ts`).
+
+A meeting with neither still says "Not yet analyzed". New summaries reach the site only after `meeting_headline` is rebuilt. On 2026-12-06 the served table was 347 rows behind bronze (3,287 against 3,634).
+
 ## The address rule
 
 AGENTS.md (Privacy): we never tie a private person's home address to a record, and a title once read "Variances for
