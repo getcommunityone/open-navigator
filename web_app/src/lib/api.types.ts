@@ -2635,6 +2635,18 @@ export interface components {
         DataCenterMeetingMentionStateCount: {
             /** Meetings */
             meetings: number;
+            /**
+             * Official Action Against Meetings
+             * @description #1603: meetings in this filtered state set where the public didn't comment and Jev read a moratorium, denial or tabling (official_action = 'against'). 0 when none or unavailable.
+             * @default 0
+             */
+            official_action_against_meetings: number;
+            /**
+             * Official Action For Meetings
+             * @description #1603: meetings in this filtered state set where the public didn't comment and Jev read officials as approving a specific data center project (official_action = 'for'). 0 when none or unavailable.
+             * @default 0
+             */
+            official_action_for_meetings: number;
             /** State */
             state?: string | null;
             /** State Code */

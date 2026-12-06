@@ -3,11 +3,13 @@ import {
   BOX_COLORS,
   OFFICIAL_COLORS,
   PUBLIC_AGAINST_COLOR,
+  byStateHasOfficialActionFields,
   hasDisagreement,
   hasOfficialAction,
   leanFill,
   leanLine,
   officialBands,
+  resolveStateOfficialAction,
   tint,
 } from './storyColors'
 
@@ -75,5 +77,43 @@ describe("officials' action (#1136)", () => {
     expect(leanLine({ official_action_for_meetings: 1, official_action_against_meetings: 2 })).toBe(
       "Where the public didn't comment, officials approved a project in 1 meeting; officials denied, paused or tabled it in 2 meetings.",
     )
+  })
+})
+
+describe('resolveStateOfficialAction (#1603)', () => {
+  it('prefers filtered byState counts over unfiltered stance counts, including 0 and absent states', () => {
+    const byState = [
+      { state_code: 'AL', meetings: 4, official_action_for_meetings: 1, official_action_against_meetings: 0 },
+      { state_code: 'GA', meetings: 2, official_action_for_meetings: 0, official_action_against_meetings: 0 },
+    ]
+    expect(byStateHasOfficialActionFields(byState)).toBe(true)
+
+    const alStance = { state_code: 'AL', official_action_for_meetings: 9, official_action_against_meetings: 7 }
+    expect(resolveStateOfficialAction(byState[0], alStance, true)).toEqual({
+      state_code: 'AL',
+      official_action_for_meetings: 1,
+      official_action_against_meetings: 0,
+    })
+
+    // Filtered out of byState completely -> official-action counts zero out instead of leaking national totals.
+    const txStance = { state_code: 'TX', official_action_for_meetings: 3, official_action_against_meetings: 2 }
+    expect(resolveStateOfficialAction(undefined, txStance, true)).toEqual({
+      state_code: 'TX',
+      official_action_for_meetings: 0,
+      official_action_against_meetings: 0,
+    })
+
+    // State only in byState (no stance row) still carries its filtered counts.
+    expect(resolveStateOfficialAction(byState[0], undefined, true)).toEqual({
+      official_action_for_meetings: 1,
+      official_action_against_meetings: 0,
+    })
+    expect(resolveStateOfficialAction(byState[1], undefined, true)).toBeUndefined()
+  })
+
+  it('falls back to stance counts when byState does not provide official-action fields', () => {
+    expect(byStateHasOfficialActionFields([{ state_code: 'AL', meetings: 4 } as never])).toBe(false)
+    const stance = { state_code: 'AL', official_action_for_meetings: 2, official_action_against_meetings: 1 }
+    expect(resolveStateOfficialAction(undefined, stance, false)).toBe(stance)
   })
 })

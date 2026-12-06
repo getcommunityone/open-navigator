@@ -184,8 +184,14 @@ def test_counts_by_state_are_real_distinct_meetings_in_scope(get) -> None:
     )
     body = get(conn).json()
     assert body["counts"]["by_state"] == [
-        {"state_code": "TX", "state": "Texas", "meetings": 3},
-        {"state_code": "NC", "state": "North Carolina", "meetings": 2},
+        {
+            "state_code": "TX", "state": "Texas", "meetings": 3,
+            "official_action_for_meetings": 0, "official_action_against_meetings": 0,
+        },
+        {
+            "state_code": "NC", "state": "North Carolina", "meetings": 2,
+            "official_action_for_meetings": 0, "official_action_against_meetings": 0,
+        },
     ]
     sql, params = next(c for c in conn.calls if "GROUP BY m.state_code" in c[0])
     assert "count(DISTINCT m.video_id)" in sql and "m.state_code IS NOT NULL" in sql and params == ()
@@ -388,6 +394,25 @@ def test_by_place_counts_officials_action_apart_from_their_lean(get) -> None:
     assert by_id["b_2"]["official_action_for_meetings"] == 0
     sql, _ = next(c for c in conn.calls if "GROUP BY mv.jurisdiction_id" in c[0] and "data_center_meeting_lean" in c[0])
     # Read through to_jsonb so a serving copy without the column counts 0 instead of failing (#1207).
+    assert "to_jsonb(l) ->> 'official_action'" in sql
+
+
+def test_by_state_officials_action_honours_site_and_strength_filters(get) -> None:
+    """#1603: per-state official_action counts in by_state honour site_id and strength filters."""
+    by_state = [
+        {"state_code": "AL", "state": "Alabama", "meetings": 4},
+        {"state_code": "GA", "state": "Georgia", "meetings": 2},
+    ]
+    lean = [{"state_code": "AL", "official_action_for_meetings": 1, "official_action_against_meetings": 2}]
+    conn = _Conn(by_state=by_state, lean=lean)
+    body = get(conn, {"site_id": "site_42", "strength": "site_specific"}).json()
+    by_code = {s["state_code"]: s for s in body["counts"]["by_state"]}
+    assert (by_code["AL"]["official_action_for_meetings"], by_code["AL"]["official_action_against_meetings"]) == (1, 2)
+    assert (by_code["GA"]["official_action_for_meetings"], by_code["GA"]["official_action_against_meetings"]) == (0, 0)
+    sql, params = next(c for c in conn.calls if "GROUP BY mv.state_code" in c[0] and "data_center_meeting_lean" in c[0])
+    assert "m.data_center_site_id = $1" in sql
+    assert "m.match_strength = $2" in sql
+    assert params == ("site_42", "site_specific")
     assert "to_jsonb(l) ->> 'official_action'" in sql
 
 
