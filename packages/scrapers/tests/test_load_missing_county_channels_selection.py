@@ -282,3 +282,107 @@ def test_discover_one_state_stamps_entity_and_catalog_load_uses_per_row_type(
     assert catalog.main() == 0
     jtypes = [cmd[cmd.index("--jurisdiction-type") + 1] for cmd in catalog_cmds]
     assert jtypes == ["county", "municipality"]
+
+
+def test_discover_one_state_municipalities_only_forwards_default_jurisdiction_type(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Single-entity municipalities mode passes jurisdiction_type='municipality' to load_candidates_for_state."""
+
+    def fake_fetch(_db_url: str, _state_code: str, *, entity: str = "counties", **_kw: Any) -> list[dict[str, Any]]:
+        assert entity == "municipalities"
+        return [
+            {
+                "jurisdiction_id": "tuscaloosa_0177256",
+                "geoid": "0177256",
+                "county_name": "Tuscaloosa",
+                "website_url": "https://tuscaloosa.com",
+                "entity": "municipalities",
+                "jurisdiction_type": "municipality",
+            }
+        ]
+
+    class FakeDiscovery:
+        async def __aenter__(self) -> "FakeDiscovery":
+            return self
+
+        async def __aexit__(self, *_exc: object) -> None:
+            return None
+
+        async def discover_channels(self, **_kw: Any) -> list[dict[str, Any]]:
+            return [{"channel_id": "UCmuni000000000000000002", "channel_url": "https://www.youtube.com/channel/UCmuni000000000000000002", "channel_title": "City of Tuscaloosa", "discovery_method": "homepage_link"}]
+
+    class FakeProgressConn:
+        def close(self) -> None:
+            return None
+
+    load_calls: list[dict[str, Any]] = []
+    monkeypatch.setattr(mod, "fetch_missing_jurisdictions", fake_fetch)
+    monkeypatch.setattr(mod, "YouTubeChannelDiscovery", FakeDiscovery)
+    monkeypatch.setattr(mod.psycopg2, "connect", lambda _url: FakeProgressConn())
+    monkeypatch.setattr(mod, "stamp_channel_checked", lambda *_a, **_kw: True)
+    monkeypatch.setattr(
+        mod,
+        "load_candidates_for_state",
+        lambda csv_path, state_code, **kw: load_calls.append({"csv": csv_path, "state": state_code, **kw}) or 0,
+    )
+
+    out_csv = tmp_path / "al_muni.csv"
+    found = mod.discover_one_state(
+        "AL",
+        "postgresql://postgres@localhost:5433/open_navigator",
+        output=str(out_csv),
+        multi=False,
+        skip_homepage_scrape=True,
+        load=True,
+        entities=("municipalities",),
+    )
+    assert found == 1
+    assert len(load_calls) == 1
+    assert load_calls[0]["jurisdiction_type"] == "municipality"
+
+
+def test_load_channel_candidates_to_catalog_falls_back_on_missing_or_blank_jtype(
+    monkeypatch, tmp_path: Path
+) -> None:
+    """Legacy CSVs without jurisdiction_type (or blank whitespace cells) fall back to --jurisdiction-type."""
+    import sys
+
+    from scrapers.youtube import load_channel_candidates_to_catalog as catalog
+
+    for name, body in [
+        (
+            "blank.csv",
+            "jurisdiction_id,county_name,jurisdiction_type,channel_id\n"
+            "tuscaloosa_0177256,Tuscaloosa,   ,UCmuni000000000000000003\n",
+        ),
+        (
+            "missing_col.csv",
+            "jurisdiction_id,county_name,channel_id\n"
+            "tuscaloosa_0177256,Tuscaloosa,UCmuni000000000000000004\n",
+        ),
+    ]:
+        csv_path = tmp_path / name
+        csv_path.write_text(body, encoding="utf-8")
+        cmds: list[list[str]] = []
+
+        class _Proc:
+            returncode = 0
+
+        monkeypatch.setattr(catalog.subprocess, "run", lambda cmd: cmds.append(cmd) or _Proc())
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "load_channel_candidates_to_catalog.py",
+                "--input",
+                str(csv_path),
+                "--state",
+                "AL",
+                "--jurisdiction-type",
+                "municipality",
+            ],
+        )
+        assert catalog.main() == 0
+        assert len(cmds) == 1
+        assert cmds[0][cmds[0].index("--jurisdiction-type") + 1] == "municipality"

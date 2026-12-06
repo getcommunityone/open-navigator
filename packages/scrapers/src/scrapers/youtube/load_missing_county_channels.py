@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Discover candidate YouTube channels for county jurisdictions missing channel mappings.
+"""Discover candidate YouTube channels for county and municipality jurisdictions missing channel mappings.
 
 Outputs a CSV suitable for manual review and downstream catalog loading.
 
@@ -264,7 +264,7 @@ async def discover_channels(
     skip_homepage_scrape: bool = False,
     on_checked: Callable[[dict[str, Any]], Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Search each county for its channel. ``on_checked(row)`` runs after each county, found or not (#770)."""
+    """Search each jurisdiction for its channel. ``on_checked(row)`` runs after each jurisdiction, found or not (#770)."""
     out: list[dict[str, Any]] = []
 
     def report_checked(row: dict[str, Any]) -> None:
