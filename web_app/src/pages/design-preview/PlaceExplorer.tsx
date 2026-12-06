@@ -104,10 +104,10 @@ function Sparkline({ points, parent, label, parentName, fmt }: { points: [string
         const below = pEnd ? y(pEnd[1]) < y(end[1]) : y(end[1]) < 20
         const first = points[0]!
         const pFirst = parent.length > 1 ? parent[0]! : null
-        const firstBelow = pFirst ? y(pFirst[1]) < y(first[1]) : y(first[1]) < 20
+        const firstBelow = y(first[1]) < 20 && !(pFirst && y(pFirst[1]) > y(first[1]))
         return (
           <>
-            <text x={x(first[0])} y={y(first[1]) + (firstBelow ? 16 : -9)} fontSize={11} fontWeight={600} fill="var(--c1-primary-strong)">{fmt(first[1])}</text>
+            <text x={x(first[0]) + 6} y={y(first[1]) + (firstBelow ? 16 : -9)} fontSize={11} fontWeight={600} fill="var(--c1-primary-strong)">{fmt(first[1])}</text>
             <text x={x(end[0]) - 8} y={y(end[1]) + (below ? 16 : -9)} fontSize={11} fontWeight={600} fill="var(--c1-primary-strong)" textAnchor="end">{fmt(end[1])}</text>
           </>
         )
@@ -285,7 +285,12 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
 
   const ranked = [...peers].filter((a) => a.value != null).sort((a, b) => (b.value ?? 0) - (a.value ?? 0))
   const [showAll, setShowAll] = useState(false)
-  const shown = showAll || ranked.length <= 10 ? ranked : ranked.slice(0, 8)
+  // Phones show the top five with the chosen place pinned; wider screens show up to ten.
+  const topN = phone ? 5 : 8
+  const chosenId = cityGeoid ?? countyGeoid ?? scope.state
+  const shown = showAll || ranked.length <= (phone ? 6 : 10)
+    ? ranked
+    : [...ranked.slice(0, topN), ...ranked.slice(topN).filter((a) => a.id === chosenId)]
   const byId = new Map(peers.map((a) => [a.id, a]))
   const levelWord = level === 'nation' ? 'state' : level === 'state' ? 'county' : 'city or town'
   const loadingMap = (level === 'state' && (topo.isPending || counties.isPending)) || (level === 'county' && (placeGeo.isPending || places.isPending))
@@ -341,22 +346,22 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
       <nav className="c1-px-crumbs" aria-label="Drill-down level">
         {crumb('United States', level !== 'nation' || scope.city ? () => setParam({ state: null, city: null, county: null }) : undefined)}
         {fips && (
-          <>
+          <span className="c1-crumb-step">
             <ChevronRight size={14} aria-hidden="true" />
             {crumb(scope.stateLabel ?? '', level !== 'state' || scope.city ? () => setParam({ county: null, city: null }) : undefined)}
-          </>
+          </span>
         )}
         {countyRow && (
-          <>
+          <span className="c1-crumb-step">
             <ChevronRight size={14} aria-hidden="true" />
             {crumb(phone ? countyRow.NAME.replace(/,.*$/, '').replace(/ County$/, ' Co.') : countyRow.NAME.replace(/,.*$/, ''), placeRow ? () => setParam({ city: null, county: countyGeoid }) : undefined)}
-          </>
+          </span>
         )}
         {placeRow && (
-          <>
+          <span className="c1-crumb-step">
             <ChevronRight size={14} aria-hidden="true" />
             {crumb(shortPlaceName(placeRow.NAME))}
-          </>
+          </span>
         )}
       </nav>
 
@@ -567,9 +572,9 @@ export default function PlaceExplorer({ scope }: { scope: PreviewScope }) {
                 ))}
               </ol>
             )}
-            {ranked.length > 10 && (
+            {ranked.length > (phone ? 6 : 10) && (
               <button type="button" className="c1-btn c1-btn-quiet c1-btn-sm" onClick={() => setShowAll((v) => !v)} aria-expanded={showAll}>
-                {showAll ? 'Show top 8' : `Show all ${ranked.length}`}
+                {showAll ? `Show top ${topN}` : `Show all ${ranked.length}`}
               </button>
             )}
           </section>

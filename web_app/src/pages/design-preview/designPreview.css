@@ -316,3 +316,4 @@
   .c1 .c1-scope-label, .c1 .c1-scope button { white-space: nowrap; font-size: 13px; }
   .c1 .c1-scope button { padding: 8px 10px; }
 }
+.c1 .c1-crumb-step { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
