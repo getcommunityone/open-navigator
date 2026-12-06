@@ -5,7 +5,7 @@ title: "feat(scrapers): retry website requests that fail at the network level wi
 author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: github-actions
-head_sha: 2c3f0cb962a1d03c4950c725cbdb50a8ce740ee1
+head_sha: 2368a0a9ec09e465ab575f25f0d6af11a315fcda
 verdict: approve
 ---
 
@@ -29,12 +29,13 @@ Automated review (#648) for PR #2015 on `feat/2014-direct-route-retry`. Heuristi
 - `packages/scrapers/tests/test_net_direct.py`
 - `packages/scrapers/tests/test_platforms_doctext.py`
 - `pull_requests/pr-2012-review.md`
+- `pull_requests/pr-2015-review.md`
 - `web_docs/docs/development/crawl-networking.md`
 - `web_docs/docs/development/meeting-documents.md`
 
 ## CI Status
 
-See the PR checks on `2c3f0cb962a1`.
+See the PR checks on `2368a0a9ec09`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
