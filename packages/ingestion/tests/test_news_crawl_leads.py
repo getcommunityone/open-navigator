@@ -109,7 +109,7 @@ def test_crawl_place_argv() -> None:
     assert steps[2].argv == [
         PY, "packages/scrapers/src/scrapers/youtube/backfill_jurisdiction_transcripts.py",
         "--jurisdiction-id", "tulsa_4075000", "--state", "OK", "--newest", "10", "--order-by", "published_at",
-        "--delay", "10", "--cookies", "youtube_cookies.txt"]
+        "--delay", "10", "--transcript-source", "api-only", "--cookies", "youtube_cookies.txt"]
     assert steps[3].argv == [PY, "-m", "llm.typesafe.screen_transcripts", "--jurisdiction-id", "tulsa_4075000",
                              "--limit", "10"]
     assert [(s.youtube, s.jev) for s in steps] == [(True, False), (False, True), (True, False), (False, True)]
