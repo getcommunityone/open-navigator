@@ -1,29 +1,5 @@
 import type { ReactElement } from 'react'
-import { GINI_CHOROPLETH_LEGEND_CHIPS, giniLetterGradeFromValue } from '../utils/giniLetterGrade'
-
-/** Compact legend row for map choropleth (raw Gini only). */
-export function GiniIncomeInequalityLetterLegend(): ReactElement {
-  return (
-    <div className="rounded-md border border-slate-200/90 bg-white px-2 py-1.5 shadow-sm">
-      <p className="mb-0.5 text-[9px] font-semibold uppercase tracking-wide text-slate-500">Gini inequality grades</p>
-      <p className="mb-1 text-[9px] leading-snug text-slate-600">
-        Lower Gini = more equal income spread (A is best). This is not economic efficiency or purchasing power.
-      </p>
-      <div className="flex flex-wrap items-stretch justify-between gap-1">
-        {GINI_CHOROPLETH_LEGEND_CHIPS.map((r) => (
-          <div
-            key={r.letter}
-            className={`flex min-w-0 flex-1 flex-col items-center rounded border px-0.5 py-1 text-center ${r.chipClass}`}
-            title={`Letter ${r.letter}: ACS Gini ${r.hint} (household income inequality index)`}
-          >
-            <span className="text-sm font-black leading-none">{r.letter}</span>
-            <span className="mt-0.5 hidden text-[8px] font-medium leading-tight text-slate-600 sm:block">{r.hint}</span>
-          </div>
-        ))}
-      </div>
-    </div>
-  )
-}
+import { giniLetterGradeFromValue } from '../utils/giniLetterGrade'
 
 /** Scorecard & detail panels: large letter + blurb + numeric ACS value. */
 export function GiniIncomeCurrentCell(props: { gini: number; numericText: string }): ReactElement {

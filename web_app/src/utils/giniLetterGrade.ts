@@ -73,14 +73,6 @@ const BUCKETS: { letter: GiniLetter; max: number; blurb: string; letterClass: st
     },
   ]
 
-/** Map / compact table: letter + numeric bucket hint + chip colors. */
-export const GINI_CHOROPLETH_LEGEND_CHIPS: readonly { letter: GiniLetter; hint: string; chipClass: string }[] =
-  BUCKETS.map((b) => ({
-    letter: b.letter,
-    hint: b.letter === 'F' ? '> 0.505' : `≤ ${b.max}`,
-    chipClass: b.chipClass,
-  }))
-
 export function giniLetterGradeFromValue(gini: number | null | undefined): GiniLetterGrade | null {
   if (gini == null || !Number.isFinite(gini)) return null
   const g = gini
