@@ -14,7 +14,7 @@ describe('the state map key in a reader’s words (#1769)', () => {
 
   it('names the officials-only color and the circle', () => {
     expect(OFFICIALS_ONLY_LABEL).toBe('Only officials’ position is known (see the table)')
-    expect(RING_LABEL).toBe('Circle: a city or town with meetings')
+    expect(RING_LABEL).toBe('Circle: a city or town with meetings (bigger = more meetings)')
   })
 
   it('names the entries every map shares', () => {
