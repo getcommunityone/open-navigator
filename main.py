@@ -54,7 +54,8 @@ def serve(host: str, port: int, reload: bool):
         host=host,
         port=port,
         reload=reload,
-        workers=1 if reload else settings.api_workers
+        workers=1 if reload else settings.api_workers,
+        timeout_worker_healthcheck=settings.api_worker_healthcheck_s,
     )
 
 
