@@ -64,7 +64,20 @@ export function meetingConversion(kind: MeetingKind, isShelter = false): { add: 
   return { add: `add_${name}` as MeetingConversion, share: `share_${name}` as MeetingConversion }
 }
 
-export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share'
+/**
+ * `donate_start` (#2348): the reader opened an Every.org donate link after an action (engagement). The completed donation is
+ * the key event `donation_completed`, reported by the server from Every.org's webhook, never from the page.
+ */
+export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share' | 'donate_start'
+
+/**
+ * The GA client id from the `_ga` cookie ("GA1.1.123.456" -> "123.456"), so a donation reported later by the server lands
+ * on the session whose action prompted it (#2348). Null without GA or the cookie.
+ */
+export function gaClientId(cookie: string = typeof document === 'undefined' ? '' : document.cookie): string | null {
+  const m = cookie.match(/(?:^|;\s*)_ga=GA\d+\.\d+\.(\d{1,20}\.\d{1,20})(?:;|$)/)
+  return m ? m[1]! : null
+}
 
 /** How an on-behalf action was sent. */
 export type ShareMethod = 'text' | 'voice_script' | 'copy' | 'native'

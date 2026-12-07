@@ -51,6 +51,7 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 | `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
 | `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
 | `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
+| `donation_completed` | n/a | A donation made through Every.org after an action (#2348). Sent by the server from Every.org's webhook, through the Measurement Protocol, on the session whose action prompted it. Needs `GA_MEASUREMENT_API_SECRET`. | `value`, `currency`, `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 
 `send_text` overlaps the `share_*` events: a text about a council meeting fires both `share_local_gov_meeting`
 (`method=text`) and `send_text` (`content_type=local_gov_meeting`). Use `send_text` to count texts across every action, and the `share_*` events
@@ -60,7 +61,7 @@ The meeting actions fire now: Add to calendar and Send to someone on every upcom
 Contact your officials fires `call_representative`, `email_representative` and `share_representative` (#2360). Shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
 Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting`, `representative`).
 
-The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 23 key events, under GA4's limit
+The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 24 key events (the 23 actions and `donation_completed`), under GA4's limit
 of 30 per property; a new kind of meeting adds two.
 
 ### Engagement (not conversions)
@@ -70,6 +71,7 @@ of 30 per property; a new kind of meeting adds two.
 | `select_content` | Starting a story (`content_type=story_start`), opening a state's story from the map (`story_from_map`), or following a way in from "What you can do" (`meeting_source`, `government`, `nonprofit`). | `content_type`, `item_id`, `topic`, `state_code` |
 | `share` | Sharing a story through the share sheet, or copying its link. | `method`, `content_type` |
 | `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
+| `donate_start` | Opening an Every.org donate link after an action (#2348). | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.

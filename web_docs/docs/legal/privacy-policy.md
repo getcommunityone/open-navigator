@@ -176,6 +176,15 @@ We share information with trusted service providers who help us operate the Serv
   such as "shared a story" or "followed a link to a meeting", with the topic and state. It never receives what you type,
   a phone number, an email or an address. Google Signals and ad personalisation are off.
 
+**Donations:**
+- Donations are processed by [Every.org](https://www.every.org/), a nonprofit donation platform. We never see or store
+  card or bank details, and we don't hold the money.
+- When you give after an action on our site, Every.org tells us the donation happened. We keep only the amount, the
+  currency, how often you give, the date, which organization received it, and which action and topic led to it. We
+  don't keep your name, email, address or any message you wrote, even when Every.org sends them to us.
+- We report the completed donation to Google Analytics with the same coded details, so we can see which actions lead
+  to giving. What Every.org itself keeps is governed by its own privacy policy.
+
 **All service providers:**
 - Are contractually obligated to protect your information
 - May only use data to provide services to us
