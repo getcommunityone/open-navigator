@@ -57,8 +57,8 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
   const ticks = [0, niceMax / 2, niceMax]
   return (
     <figure className="m-0">
-      <svg viewBox="0 0 280 124" width="100%" height="124" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)}), on a scale from zero`}>
-        {ticks.map((t) => <g key={t}><line x1={50} x2={274} y1={yv(t)} y2={yv(t)} stroke="#e7e5e4" strokeWidth="1" /><text x={46} y={yv(t) + 4} fontSize="10" textAnchor="end" fill="#57534e">{fmtVal(metric, t)}</text></g>)}
+      <svg viewBox="0 0 280 124" width="100%" height="170" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)}), on a scale from zero`}>
+        {ticks.map((t) => <g key={t}><line x1={50} x2={274} y1={yv(t)} y2={yv(t)} stroke="#e7e5e4" strokeWidth="1" /><text x={46} y={yv(t) + 4} fontSize="12" textAnchor="end" fill="#57534e">{fmtVal(metric, t)}</text></g>)}
         {segs.map((sg, i) => <polyline key={i} points={sg} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
         {gaps.map(([ax, ay, bx, by], i) => <line key={`g${i}`} x1={ax} y1={ay} x2={bx} y2={by} stroke="#2563eb" strokeWidth="1.5" strokeDasharray="3 4" />)}
         {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="3.5" fill="#1d4ed8" />)}

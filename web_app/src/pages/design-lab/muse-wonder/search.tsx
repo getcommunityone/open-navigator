@@ -62,7 +62,8 @@ export default function SearchConcept() {
   return (
     <LabShell concept="search">
       <section className="mw-wrap mw-hero">
-        <h1 className="mw-display mw-h1">What did your town decide, in the words actually said?</h1>
+        {/* #2116 round 20: the headline names the place; on a phone it is the short question alone. */}
+        <h1 className="mw-display mw-h1">What did {city ?? (stateName || 'your town')} decide<span className="mw-desktop-only">, in the words actually said</span>?</h1>
         <p className="mw-lede-lg">Search local government meetings {state ? `in ${place}` : 'across the United States'}. Every answer quotes the record and links to the source.</p>
         <form onSubmit={submit} role="search" aria-label="Search the record" className="mw-search">
           <label className="sr-only" htmlFor="mw-q">Search a topic</label>
@@ -112,7 +113,7 @@ export default function SearchConcept() {
       )}
 
       <section className="mw-wrap mw-section" id="mw-stories">
-        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`What ${label === "National" ? "towns across the country" : label} said and decided, in their own words.`} />
+        <SectionHead eyebrow="Start with a story" title={city ? `Four topics ${city} is deciding` : state ? `Four topics ${stateName} towns are deciding` : 'Four topics towns are deciding'} note={`What ${label === "National" ? "towns across the country" : label} said and decided, in their own words.`} />
         <StoriesGrid state={state} city={city} />
         <p className="mw-phone-only mw-swipe-hint">Swipe for all four topics →</p>
       </section>

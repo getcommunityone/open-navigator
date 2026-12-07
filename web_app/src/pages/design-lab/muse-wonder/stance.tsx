@@ -10,7 +10,9 @@ import { type StateQuote } from '../../../components/home/StoryStatesMap'
 import StanceChoropleth from './choropleth'
 import TopicCountyMap from '../../../components/stance/TopicCountyMap'
 import { stanceFromPublicLean } from '../../../utils/mapQuote'
-import { base, cleanSnippet } from './data'
+import { base, cleanSnippet, humanDate } from './data'
+import { BOX_COLORS } from '../../../components/home/storyColors'
+import { highlightSnippet } from '../../../lib/highlight'
 import './lab.css'
 
 // Production stance maps, reused unmodified (#2116): StoryStatesMap for the nation, TopicCountyMap for a state.
@@ -85,6 +87,7 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
   const side = (
     <div className="min-w-0">
       <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
+      <StateQuotes list={quotes.get(state) ?? []} stateName={STATE_CODE_TO_NAME[state] ?? state} />
     </div>
   )
   if (isPhone && !showStateMap) {
@@ -123,6 +126,25 @@ function RankList({ title, rows, strip = false, footer }: { title: string; rows:
         ))}
       </ol>
       {footer}
+    </div>
+  )
+}
+
+/** #2116 round 20: what people in the state said, the same quotes the national map shows for it. */
+function StateQuotes({ list, stateName }: { list: StateQuote[]; stateName: string }) {
+  if (!list.length) return null
+  return (
+    <div className="mt-5">
+      <h3 className="mw-h4 m-0 mb-2">What people in {stateName} said</h3>
+      <div className="flex flex-col gap-3">
+        {list.slice(0, 2).map((q, i) => (
+          <blockquote key={i} className="mw-choro-quote">
+            {q.side && <span className="mw-choro-side" style={{ color: q.side === 'against' ? BOX_COLORS.against : q.side === 'for' ? BOX_COLORS.for : undefined }}>{q.side === 'against' ? 'Against' : q.side === 'for' ? 'For' : 'Question'}</span>}
+            <p className="m-0">“{highlightSnippet(q.text)}”</p>
+            <footer className="mw-source">{[q.speakerName, q.role, q.place, humanDate(q.date)].filter(Boolean).join(' · ')}{q.url && <> · <a className="mw-table-link" href={q.url} target="_blank" rel="noreferrer">Watch the moment</a></>}</footer>
+          </blockquote>
+        ))}
+      </div>
     </div>
   )
 }

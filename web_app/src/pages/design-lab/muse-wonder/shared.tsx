@@ -12,6 +12,7 @@ import { base, TOPICS, STORY_DEFS, cleanSnippet, dateParts, humanDate, isWeakMat
 import MeetingActions from '../../../components/actions/MeetingActions'
 import OfficialActions from '../../../components/actions/OfficialActions'
 import { fetchOfficialContacts } from '../../../api/officialContacts'
+import { docsUrl } from '../../../utils/docsLinks'
 import './lab.css'
 
 
@@ -60,7 +61,13 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
       </nav>
       <main id="mw-main">{children}</main>
       <footer className="mt-10 border-t" style={{ borderColor: 'var(--mw-line)' }}>
-        <div className="mw-wrap py-8 text-sm flex flex-col gap-2" style={{ color: 'var(--mw-muted)' }}>
+        <div className="mw-wrap py-8 text-sm flex flex-col gap-3" style={{ color: 'var(--mw-muted)' }}>
+          {/* #2116 round 20: a real footer — the site's sections, and how to correct or remove how you are shown. */}
+          <nav aria-label="Footer" className="mw-footer-nav">
+            {MAIN_NAV.map((n) => <Link key={n.to} to={n.to}>{n.label}</Link>)}
+            <a href={docsUrl('/legal/privacy-policy')}>Privacy</a>
+            <a href={docsUrl('/legal/data-deletion')}>Correct or remove how you&apos;re shown</a>
+          </nav>
           <p className="m-0">Sources: local meeting recordings and transcripts, official meeting notices, and the U.S. Census Bureau American Community Survey. Private residents are named only as the record shows them (&ldquo;First L.&rdquo;).</p>
         </div>
       </footer>
@@ -341,7 +348,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
         <>
           <p className="m-0"><span className="mw-display mw-num">{s.count.toLocaleString('en-US')}</span>{' '}<span className="mw-note">{label}</span></p>
           {(s.widened || s.quoteWidened) && city && (
-            <p className="mw-widened m-0">{s.widened && s.quoteWidened ? `Nothing in ${city} yet · showing ${stateName}` : s.widened ? `Count is for all of ${stateName}` : `No quotable line from ${city}'s ${s.count === 1 ? 'meeting' : `${s.count} meetings`} · quote from ${s.quotePlace || `elsewhere in ${stateName}`}`}</p>
+            <p className="mw-scope-note m-0">{s.widened && s.quoteWidened ? `Showing ${stateName}: nothing in ${city} yet` : s.widened ? `Count is for all of ${stateName}` : `No quotable line from ${city}'s ${s.count === 1 ? 'meeting' : `${s.count} meetings`} · quote from ${s.quotePlace || `elsewhere in ${stateName}`}`}</p>
           )}
           {s.quote ? (
             <figure className="m-0">
@@ -471,6 +478,35 @@ function CityRecordLine({ state, city }: { state: string | null; city: string | 
   )
 }
 
+/** #2116 round 20: nothing scheduled — one line, then the latest meeting on record as a normal meeting row. */
+function NoUpcoming({ state, city, own, stateName, onNational }: { state: string | null; city: string | null; own: string; stateName: string; onNational: () => void }) {
+  const rec = useCityRecord(state, city)
+  const d = rec.latest ? dateParts(rec.latest.date) : null
+  return (
+    <div className="mw-card p-5">
+      <h3 className="mw-display mw-h3 m-0">Upcoming meetings</h3>
+      <p className="mw-note mt-1 mb-0">Nothing on data centers or Flock cameras is scheduled in {city ? `${city} or the rest of ${stateName}` : own} yet.</p>
+      {rec.latest && (
+        <ul style={{ listStyle: 'none', padding: 0 }} className="m-0 mt-2">
+          <li className="mw-meeting">
+            {d && <span className="mw-date" aria-hidden="true"><span>{d.month}</span><strong>{d.day}</strong></span>}
+            <span className="flex-1 min-w-0">
+              <span className="sr-only">{humanDate(rec.latest.date)}: </span>
+              <strong className="block">{rec.latest.body} meeting</strong>
+              <span className="mw-note">{city}, {state} · latest agenda on record</span>
+            </span>
+            <span className="mw-meeting-links"><a className="mw-table-link mw-meeting-link" href={rec.latest.url} target="_blank" rel="noreferrer">Agenda ↗</a></span>
+          </li>
+        </ul>
+      )}
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mt-3">
+        {rec.meetingsHref && <Link className="mw-btn mw-btn-ghost mw-btn-sm" to={rec.meetingsHref}>{rec.meetingCount ? `All ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings` : `All ${city} meetings`}</Link>}
+        {state && <button type="button" className="mw-table-link" style={{ minHeight: 44 }} onClick={onNational}>Show meetings elsewhere in the U.S.</button>}
+      </div>
+    </div>
+  )
+}
+
 export function UpcomingMeetings({ state, city }: { state: string | null; city: string | null }) {
   const [national, setNational] = useState(false)
   const [showAll, setShowAll] = useState(false)
@@ -479,17 +515,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
   const own = placePhrase(state, city)
   if (up.pending) return <div className="mw-skel" aria-label="Loading upcoming meetings" />
   if (up.items.length === 0) {
-    return (
-      <div className="mw-card px-5 py-4">
-        <h3 className="mw-display mw-h3 m-0">Upcoming meetings</h3>
-        <p className="m-0 mt-1 text-[16px]">
-          Nothing on data centers or Flock cameras is scheduled in {city ? `${city} or the rest of ${stateName}` : own} yet.{' '}
-          {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
-        </p>
-        <CityRecordLine state={state} city={city} />
-        <Link className="mw-btn mw-btn-ghost mw-btn-sm mt-3" to="/feed-setup">Add {city ?? (stateName || 'my area')} meetings to my feed</Link>
-      </div>
-    )
+    return <NoUpcoming state={state} city={city} own={own} stateName={stateName} onNational={() => setNational(true)} />
   }
   // #2116 round 18: two on a phone, three on a wider screen; the rest are one tap away.
   const shownMeetings = isPhoneNow() ? 2 : 3

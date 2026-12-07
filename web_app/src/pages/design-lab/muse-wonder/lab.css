@@ -274,3 +274,15 @@
   .lab-muse-wonder .mw-action-grid { gap: 10px; }
 }
 .lab-muse-wonder .mw-place-prompt { width: 100%; flex-basis: 100%; }
+/* #2116 round 20 */
+.lab-muse-wonder .mw-footer-nav { display: flex; flex-wrap: wrap; gap: 6px 22px; font-weight: 600; }
+.lab-muse-wonder .mw-footer-nav a { color: var(--mw-teal-dark); text-decoration: none; min-height: 32px; display: inline-flex; align-items: center; }
+.lab-muse-wonder .mw-scope-note { font-size: 14px; font-weight: 600; color: var(--mw-muted); }
+.lab-muse-wonder .mw-story-grid { align-items: stretch; }
+.lab-muse-wonder .mw-story .mw-lede { min-height: 2.9em; }
+@media (max-width: 760px) {
+  .lab-muse-wonder .mw-story-grid { align-items: flex-start; }
+  .lab-muse-wonder .mw-story .mw-lede { min-height: 0; }
+  .lab-muse-wonder .mw-swipe-hint { color: var(--mw-teal-dark); font-weight: 600; text-align: right; }
+  .lab-muse-wonder nav.mw-phone-sections { -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+}
