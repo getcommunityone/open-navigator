@@ -11,6 +11,15 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (6 Dec 2026, #1165): one hand-count sentence
+
+[#1165](https://github.com/getcommunityone/open-navigator/issues/1165). "N speakers counted by hand in K states: A against
+and B for." is built in one place, `handCountSentence(speakers, where)` in `web_app/src/utils/clauses.ts`. The caption basis
+(`storyCaption.ts`) and the hero points (`heroPoints.ts`) call it; the old copies `speakerBasis` and `handCountLine` are
+gone. It returns null for no speakers, so no zero is ever stated. The "hates" meeting gate is `HATES_MIN_MEETINGS` alone
+(`storyConclusion` and its `minLeanMeetings` were already removed), and the dead `'scope'` screen kind is gone (the
+`?screen=scope` alias to the Overview stays for old links).
+
 ## Decision (6 Dec 2026, #2085): `side=all` captions name both the public and officials
 
 [#2085](https://github.com/getcommunityone/open-navigator/issues/2085). Under Compare **All comments** (`side=all` on v4

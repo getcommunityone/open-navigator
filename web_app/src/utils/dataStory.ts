@@ -58,7 +58,7 @@ export interface StoryScreen {
    * readers answered (#950). `question` remains a kind for tests and any legacy screen helper; the story no longer opens on
    * it. `chart` is one dataset.
    */
-  kind: 'question' | 'scope' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'next-steps'
+  kind: 'question' | 'overview' | 'chart' | 'verdict' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'next-steps'
   /** "For context": the screen is records about the topic that are not something said in a meeting (sites, projects). */
   kicker?: string
 }
@@ -876,9 +876,6 @@ function screenTextRaw(
   // The three screens around the record carry the story's question, worded for the place in scope.
   if (screen.kind === 'question') {
     return { headline: question ? questionText(question, scope) : 'The question', context: PAUSE_NOTE, empty: false, failed: false }
-  }
-  if (screen.kind === 'scope') {
-    return { headline: 'Where?', context: 'Pick a city, a county or a state. Or stay with the whole country.', empty: false, failed: false }
   }
   if (screen.kind === 'verdict') {
     return {

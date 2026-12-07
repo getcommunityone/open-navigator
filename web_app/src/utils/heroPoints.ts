@@ -1,7 +1,7 @@
 // The home Data stories hero's numbered points (#1122): titles fixed, every figure from the API (CLAUDE.md, No Fabricated
 // Data). A point whose figure is missing or 0 is left out; nothing stands in for it.
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
-import { countClauses } from './clauses'
+import { handCountSentence } from './clauses'
 import { speakerStateCount } from './dataStory'
 import type { Who } from './storyCaption'
 
@@ -67,26 +67,12 @@ export interface HeroPointsOptions {
   who?: Who
 }
 
+/** The hero's speakers in the shared hand-count formatter's shape (`handCountSentence`, utils/clauses). */
+const handCount = (s: HeroSpeakerTotals | null | undefined, where: string): string | null =>
+  handCountSentence({ for: s?.speakers_for, against: s?.speakers_against, question: s?.speakers_question, neutral: s?.speakers_neutral }, where)
+
 /** Who "mostly opposed" in point 1, named for the group whose counts are printed (#2103). */
 const OPPOSERS: Record<Who, string> = { public: 'the public', all: 'the public or officials', council: 'voting officials' }
-
-function speakerTotal(s: HeroSpeakerTotals | null | undefined): number {
-  return num(s?.speakers_for) + num(s?.speakers_against) + num(s?.speakers_question) + num(s?.speakers_neutral)
-}
-
-/** "29 speakers counted by hand in 4 states: 18 against and 3 for." with zero sides left out (#1134); null for none. */
-export function handCountLine(s: HeroSpeakerTotals | null | undefined, where: string): string | null {
-  const total = speakerTotal(s)
-  if (total < 1) return null
-  const sides = countClauses(
-    [
-      { n: num(s?.speakers_against), text: (n) => `${n.toLocaleString('en-US')} against` },
-      { n: num(s?.speakers_for), text: (n) => `${n.toLocaleString('en-US')} for` },
-    ],
-    { leadLarger: true },
-  )
-  return `${plural(total, 'speaker')} counted by hand${where}${sides ? `: ${sides}` : ''}.`
-}
 
 export function heroPoints(
   lean: HeroLeanTotals | null | undefined,
@@ -104,8 +90,8 @@ export function heroPoints(
   const pAgainst = num(place?.lean?.public_against_meetings)
   const against = num(lean?.public_against_meetings)
   const states = num(lean?.public_against_states)
-  const pHand = place ? handCountLine(place.speakers, inPlace) : null
-  const nHand = handCountLine(speakers, num(opts.speakerStates) > 0 ? ` in ${plural(num(opts.speakerStates), 'state')}` : '')
+  const pHand = place ? handCount(place.speakers, inPlace) : null
+  const nHand = handCount(speakers, num(opts.speakerStates) > 0 ? ` in ${plural(num(opts.speakerStates), 'state')}` : '')
   let line1: string | null = null
   let line1Nat = false
   if (pAgainst > 0) line1 = `${plural(pAgainst, 'meeting')}${inPlace} where ${opposers} mostly opposed data centers.`
