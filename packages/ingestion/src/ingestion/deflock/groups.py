@@ -132,6 +132,7 @@ def parse_groups(html: str) -> list[dict]:
     state: str | None = None
     groups: list[dict] = []
     seen: set[str] = set()
+    skipped = 0
 
     def subtitle_of(tag):
         return tag.find(lambda t: _has_class(t, "v-list-item-subtitle"))
@@ -147,6 +148,7 @@ def parse_groups(html: str) -> list[dict]:
             continue
         name = _clean(el.get_text(" "))
         if not name or not state:
+            skipped += 1
             continue
         # The item: the widest ancestor that still holds only this title, so it never reads a neighbour's link.
         item = el
@@ -167,6 +169,8 @@ def parse_groups(html: str) -> list[dict]:
         subtitle = subtitle_of(item) if item is not None else None
         anchor = item.find("a", href=True) if item is not None else None
         url = _clean(anchor["href"]) if anchor else None
+        if url and not url.lower().startswith(("http://", "https://")):
+            url = None  # only web links reach the site; never a javascript: or data: href
         key = group_key(name, state, url)
         if key in seen:
             continue
@@ -182,6 +186,9 @@ def parse_groups(html: str) -> list[dict]:
                 "link_kind": link_kind(url),
             }
         )
+    if skipped:
+        # A title with no name or no state heading above it: a sign the page layout changed.
+        logger.warning("skipped {} list items with no name or no state heading", skipped)
     return groups
 
 

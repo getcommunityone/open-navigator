@@ -108,6 +108,14 @@ schema:
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
+  - id: state_jurisdiction_id
+    name: state_jurisdiction_id
+    logicalType: string
+    physicalType: text
+    description: FK -> jurisdictions.jurisdiction_id of the group's state row; null outside the US.
+    relationships:
+    - type: foreignKey
+      to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
   - id: source_url
     name: source_url
     logicalType: string

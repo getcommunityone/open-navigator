@@ -45,9 +45,11 @@ describe('scope wording', () => {
     expect(localGroupsFallbackNote(resp([g()], { scope: 'state', state: 'Alabama' }))).toBeNull()
   })
   it('the empty text names the asked place', () => {
-    expect(localGroupsEmptyText({ city: null, state: null })).toBe('No local group is listed for the U.S. yet.')
-    expect(localGroupsEmptyText({ city: null, state: 'Alabama' })).toBe('No local group is listed for Alabama yet.')
-    expect(localGroupsEmptyText({ city: 'Mobile', state: 'Alabama' })).toBe('No local group is listed for Mobile, Alabama yet.')
+    expect(localGroupsEmptyText({ scope: 'national', city: null, state: null })).toBe('No local group is listed for the U.S. yet.')
+    expect(localGroupsEmptyText({ scope: 'state', city: null, state: 'Alabama' })).toBe('No local group is listed for Alabama yet.')
+    expect(localGroupsEmptyText({ scope: 'city', city: 'Mobile', state: 'Alabama' })).toBe('No local group is listed for Mobile, Alabama yet.')
+    // A city that fell back to an empty state names the state, as the scope label does.
+    expect(localGroupsEmptyText({ scope: 'state', city: 'Mobile', state: 'Alabama' })).toBe('No local group is listed for Alabama yet.')
   })
 })
 

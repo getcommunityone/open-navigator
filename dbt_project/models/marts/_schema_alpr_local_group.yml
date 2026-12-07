@@ -73,6 +73,20 @@ models:
                 field: jurisdiction_id
               config:
                 severity: warn
+      - name: state_jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id of the group's state row; null outside the US."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+              config:
+                severity: warn
       - name: source_url
         data_type: text
         constraints:

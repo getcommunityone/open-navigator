@@ -99,3 +99,22 @@ def test_same_name_in_one_state_with_different_links_keeps_both():
     parsed = groups.parse_groups(html)
     assert [g["link_url"] for g in parsed] == ["https://example.org/one", "https://example.org/two"]
     assert len({g["group_key"] for g in parsed}) == 2
+
+
+def test_a_group_with_no_link_never_takes_a_neighbours_link():
+    html = (
+        "<h2>US</h2><h3>Ohio</h3><div class='v-list'>"
+        '<div class="v-list-item"><div class="v-list-item-title">Example Linkless</div>'
+        '<div class="v-list-item-subtitle">Exampletown</div></div>'
+        + _item("Example Linked", "https://example.org/linked")
+        + "</div>"
+    )
+    parsed = {g["name"]: g for g in groups.parse_groups(html)}
+    assert parsed["Example Linkless"]["link_url"] is None
+    assert parsed["Example Linked"]["link_url"] == "https://example.org/linked"
+
+
+def test_only_web_links_are_kept():
+    html = "<h2>US</h2><h3>Ohio</h3><div class='v-list'>" + _item("Example Script", "javascript:alert(1)") + "</div>"
+    (g,) = groups.parse_groups(html)
+    assert g["link_url"] is None and g["link_kind"] is None

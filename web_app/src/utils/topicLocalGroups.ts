@@ -35,9 +35,12 @@ export function localGroupsFallbackNote(d: Pick<TopicLocalGroupsResponse, 'scope
   return `No group is listed for ${d.city}, ${d.state}; showing the groups in ${d.state}.`
 }
 
-/** "No local group is listed for Birmingham, Alabama yet." The place is the one asked for, not the one fallen back to. */
-export const localGroupsEmptyText = (d: Pick<TopicLocalGroupsResponse, 'city' | 'state'>): string =>
-  `No local group is listed for ${placeOf(d)} yet.`
+/** "No local group is listed for Alabama yet." Names the place the answer covers, the same one the scope label
+ * names: a city that fell back to an empty state reads as the state, so the label and the text agree. */
+export function localGroupsEmptyText(d: Pick<TopicLocalGroupsResponse, 'scope' | 'city' | 'state'>): string {
+  const place = d.scope === 'city' ? placeOf(d) : d.scope === 'state' && d.state ? d.state : 'the U.S.'
+  return `No local group is listed for ${place} yet.`
+}
 
 const KIND_LABELS: Record<string, string> = {
   instagram: 'Instagram',

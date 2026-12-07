@@ -65,14 +65,19 @@ class TopicLocalGroups(BaseModel):
 
 
 # $1 state_code (or null), $2 city (or null). city_match: the group's jurisdiction is a city or town of that name
-# in that state, or its listed area names the city. US groups first, then elsewhere, then by place.
-_GROUPS_SQL = """
+# in that state ("Birmingham" or "Birmingham city"), or the city is one of the places its area lists, compared as
+# whole names ("Wilmington & New Hanover Counties" lists "wilmington"), so "Eden" never matches "Hidden". No LIKE
+# pattern is built from the input, so % and _ in a city name are plain text. US groups first, then by place.
+_GROUPS_SQL = r"""
     SELECT g.group_id, g.name, g.area, g.state_code, g.state, g.country, g.website_url, g.link_kind, g.description,
            g.fetched_at,
            ($2::text IS NOT NULL AND (
                 (j.jurisdiction_type IN ('city', 'town')
-                 AND (lower(j.name) = lower($2::text) OR lower(j.name) LIKE lower($2::text) || ' %'))
-                OR position(lower($2::text) IN lower(coalesce(g.area, ''))) > 0
+                 AND (lower(j.name) = lower($2::text)
+                      OR left(lower(j.name), length($2::text) + 1) = lower($2::text) || ' '))
+                OR lower(btrim($2::text)) = ANY (
+                    regexp_split_to_array(lower(coalesce(g.area, '')), '\s*(,\s*(and\s+)?|;|/|&|\s+and\s+)\s*')
+                )
            )) AS city_match
     FROM alpr_local_group g
     LEFT JOIN jurisdictions j ON j.jurisdiction_id = g.jurisdiction_id
