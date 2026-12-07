@@ -60,7 +60,7 @@ import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { drawableSites, type MapSite } from './siteMarkers'
-import { layerNote, resolveLayer, type MapLayer, type PickableLayer } from './mapLayer'
+import { layerNote, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import SiteLayerFrame from './SiteLayerFrame'
@@ -188,6 +188,11 @@ interface Props {
   onLayer?: (layer: PickableLayer) => void
   /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
   cameraLayer?: boolean
+  /**
+   * #2400: the state's for/against split on the national map when none of it could be placed on a town here. With it and no
+   * coloured area, the map shows the towns with meetings and a note with the split, never an empty comments map.
+   */
+  unplacedSplit?: UnplacedSplit | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -203,7 +208,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: requestedLayer = null, onLayer, cameraLayer = false }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: requestedLayer = null, onLayer, cameraLayer = false, unplacedSplit = null }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -446,7 +451,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const hasSides = positionReading
     ? [...placed.fills.values()].some((f) => f === 'for' || f === 'against') || [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending, unplacedSides: unplacedSplit != null })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -723,7 +728,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
     shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: placeRows, reading: [] as LegendItem[] }
-  const note = layerNote(choice, stateName)
+  const note = layerNote(choice, stateName, unplacedSplit)
 
   // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
   if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading data center locations in ${stateName}`} />

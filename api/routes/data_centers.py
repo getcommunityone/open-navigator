@@ -2201,6 +2201,21 @@ class LeanTotals(BaseModel):
     )
 
 
+class DataCenterPositionPlace(BaseModel):
+    """One government's sums from ``data_center_meeting_position`` in a drilled state (#2400), with the same
+    caption-shape fallback as ``by_state``. The mart has no government id, so the meeting's ``jurisdiction_name`` is
+    matched to ``jurisdictions`` the way ``GET /api/topics/{id}/places`` matches it, and the ids line up with that
+    endpoint's ``by_place`` rows."""
+
+    jurisdiction_id: str
+    jurisdiction_name: str | None = None
+    speakers_for: int = 0
+    speakers_against: int = 0
+    speakers_question: int = 0
+    speakers_neutral: int = 0
+    meetings: int = Field(0, description="Meetings in the mart (or with a caption-shape side) for the government.")
+
+
 class DataCenterPositionsResponse(BaseModel):
     scope: JobClaimScope
     available: bool = Field(
@@ -2212,6 +2227,13 @@ class DataCenterPositionsResponse(BaseModel):
         default_factory=list,
         description="Speakers per state across the whole country (never narrowed by the scope), for the home map "
         "(#1087). Only states with at least one meeting in the mart; empty when the mart isn't loaded.",
+    )
+    by_place: list[DataCenterPositionPlace] = Field(
+        default_factory=list,
+        description="#2400: speakers per government in the scope's state, from the same rows as by_state (and the "
+        "same caption-shape fallback when the state has no analysed speakers), so a drilled state map colours its "
+        "towns and counties from the counts that colour the state nationally. Filled only when `state` is given; a "
+        "meeting whose government can't be matched to a drawable jurisdiction is left out.",
     )
     lean_totals: LeanTotals | None = Field(
         None,
@@ -2512,6 +2534,99 @@ def merge_lean_by_state(state_rows: list[Any], lean: dict[str, dict[str, int]]) 
     return [out[k] for k in sorted(out)]
 
 
+def _by_place_sql(source: str) -> str:
+    """Wrap a per-``jurisdiction_name`` source (columns: jurisdiction_name, the four speaker counts, meetings; state
+    is ``$1``) in the name match ``GET /api/topics/{id}/places`` uses (#2400): the name without a leading "City of" or a
+    trailing "city/town/...", against the state's drawable governments (a county with a geoid, or a place with
+    coordinates), exact name first, a county for a county name, then city > town > ..., then the larger place."""
+    return (
+        "WITH src AS (" + source + "), "
+        "by_name AS (SELECT s.*, lower(btrim(s.jurisdiction_name)) AS exact_name, "
+        "lower(regexp_replace(regexp_replace(btrim(s.jurisdiction_name), "
+        "'^(city|town|village|borough)\\s+of\\s+', '', 'i'), "
+        "'\\s+(city|town|village|borough|municipality)$', '', 'i')) AS norm_name, "
+        "(lower(s.jurisdiction_name) ~ '\\m(county|parish)\\M') AS is_county FROM src s), "
+        "j_cand AS (SELECT j.jurisdiction_id, coalesce(nullif(btrim(j.name), ''), j.display_name) AS jname, "
+        "lower(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name))) AS exact_name, "
+        "lower(regexp_replace(regexp_replace(btrim(coalesce(nullif(btrim(j.name), ''), j.display_name)), "
+        "'^(city|town|village|borough)\\s+of\\s+', '', 'i'), "
+        "'\\s+(city|town|village|borough|municipality)$', '', 'i')) AS norm_name, "
+        "j.jurisdiction_type, j.population "
+        "FROM jurisdictions j WHERE j.state_code = $1 AND j.jurisdiction_type <> 'state' "
+        "AND ((j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL) "
+        "OR (j.latitude IS NOT NULL AND j.longitude IS NOT NULL))), "
+        "matched AS (SELECT DISTINCT ON (b.jurisdiction_name) b.*, j.jurisdiction_id, j.jname "
+        "FROM by_name b JOIN j_cand j ON b.norm_name = j.norm_name "
+        "ORDER BY b.jurisdiction_name, (b.exact_name = j.exact_name) DESC, "
+        "CASE WHEN b.is_county THEN CASE WHEN j.jurisdiction_type = 'county' THEN 0 ELSE 1 END "
+        "ELSE CASE j.jurisdiction_type WHEN 'city' THEN 0 WHEN 'town' THEN 1 WHEN 'municipality' THEN 2 "
+        "WHEN 'school_district' THEN 3 ELSE 4 END END, j.population DESC NULLS LAST, j.jurisdiction_id) "
+        "SELECT m.jurisdiction_id::text AS jurisdiction_id, max(m.jname) AS jurisdiction_name, "
+        "sum(m.speakers_for)::int AS speakers_for, sum(m.speakers_against)::int AS speakers_against, "
+        "sum(m.speakers_question)::int AS speakers_question, sum(m.speakers_neutral)::int AS speakers_neutral, "
+        "sum(m.meetings)::int AS meetings "
+        "FROM matched m GROUP BY m.jurisdiction_id ORDER BY m.jurisdiction_id"
+    )
+
+
+POSITION_BY_PLACE_SQL = _by_place_sql(
+    "SELECT p.jurisdiction_name, "
+    "coalesce(sum(p.speakers_for), 0)::int AS speakers_for, "
+    "coalesce(sum(p.speakers_against), 0)::int AS speakers_against, "
+    "coalesce(sum(p.speakers_question), 0)::int AS speakers_question, "
+    "coalesce(sum(p.speakers_neutral), 0)::int AS speakers_neutral, "
+    "count(*)::int AS meetings "
+    "FROM data_center_meeting_position p WHERE p.state_code = $1 "
+    "AND p.jurisdiction_name IS NOT NULL AND btrim(p.jurisdiction_name) <> '' "
+    "GROUP BY p.jurisdiction_name"
+)
+"""#2400: ``POSITION_BY_STATE_SQL`` for one state (``$1``), per government: the same rows, grouped by the meeting's
+government instead of its state."""
+
+CAPTION_SHAPE_BY_PLACE_SQL = _by_place_sql(
+    "SELECT c.jurisdiction_name, "
+    "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_for')::int AS speakers_for, "
+    "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_against')::int AS speakers_against, "
+    "0::int AS speakers_question, 0::int AS speakers_neutral, "
+    "count(DISTINCT c.video_id)::int AS meetings "
+    "FROM data_center_comment c WHERE c.state_code = $1 "
+    "AND c.stance_shape IN ('clear_for', 'clear_against') "
+    "AND c.jurisdiction_name IS NOT NULL AND btrim(c.jurisdiction_name) <> '' "
+    "GROUP BY c.jurisdiction_name"
+)
+"""#2400: ``CAPTION_SHAPE_BY_STATE_SQL`` for one state (``$1``), per government, matched by name like
+``POSITION_BY_PLACE_SQL`` so both paths give the same ids as the topic places rows."""
+
+_PLACE_COUNTS = ("speakers_for", "speakers_against", "speakers_question", "speakers_neutral", "meetings")
+
+
+def pick_position_places(
+    state_code: str, state_rows: list[Any], place_rows: list[Any], caption_place_rows: list[Any]
+) -> list[DataCenterPositionPlace]:
+    """``by_place`` for a drilled state (#2400), with ``merge_caption_speakers_by_state``'s rule: the analysed rows
+    when the state has an analysed speaker in ``POSITION_BY_STATE_SQL``, else the caption-shape rows when they carry
+    a side. So the places add up to the state's ``by_state`` row, apart from meetings with no matched government."""
+    analysed = 0
+    for r in state_rows:
+        row = dict(r)
+        if row.get("state_code") == state_code:
+            analysed = sum(int(row.get(k) or 0) for k in _PLACE_COUNTS[:4])
+    caption = [dict(r) for r in caption_place_rows]
+    use_caption = analysed == 0 and any(
+        int(r.get("speakers_for") or 0) + int(r.get("speakers_against") or 0) > 0 for r in caption
+    )
+    rows = caption if use_caption else [dict(r) for r in place_rows]
+    return [
+        DataCenterPositionPlace(
+            jurisdiction_id=str(row["jurisdiction_id"]),
+            jurisdiction_name=row.get("jurisdiction_name"),
+            **{k: int(row.get(k) or 0) for k in _PLACE_COUNTS},
+        )
+        for row in rows
+        if row.get("jurisdiction_id")
+    ]
+
+
 @router.get("/positions", response_model=DataCenterPositionsResponse)
 async def data_center_positions(
     state: str | None = Query(None, description="2-letter state code (a full name is normalized)."),
@@ -2569,6 +2684,9 @@ async def data_center_positions(
                         _t, _p, ungated_sql, _qp = build_position_queries(applied, limit, per_state, False)
                         quote_rows = await conn.fetch(ungated_sql, *quote_params)
                     state_rows = await conn.fetch(POSITION_BY_STATE_SQL)
+                    place_rows = (
+                        await conn.fetch(POSITION_BY_PLACE_SQL, applied.state_code) if applied.state_code else []
+                    )
                     state_lean = await _fetch_lean(conn, LEAN_BY_STATE_SQL)
                     lean_totals = await _fetch_lean_totals(conn)
                     scope_sql, scope_params = build_scope_lean_totals_query(applied)
@@ -2585,11 +2703,16 @@ async def data_center_positions(
                             _t, _p, ungated_cap_sql, _qp = build_caption_shape_queries(applied, limit, per_state, False)
                             cap_quote_rows = await conn.fetch(ungated_cap_sql, *cap_quote_params)
                         cap_state_rows = await conn.fetch(CAPTION_SHAPE_BY_STATE_SQL)
+                        cap_place_rows = (
+                            await conn.fetch(CAPTION_SHAPE_BY_PLACE_SQL, applied.state_code)
+                            if applied.state_code
+                            else []
+                        )
                     except asyncpg.exceptions.UndefinedTableError as e:
                         logger.warning(
                             "data-centers: data_center_comment unavailable for caption-shape fallback ({})", e
                         )
-                        cap_total_rows, cap_quote_rows, cap_state_rows = [], [], []
+                        cap_total_rows, cap_quote_rows, cap_state_rows, cap_place_rows = [], [], [], []
         except asyncpg.exceptions.UndefinedTableError as e:
             span.set_attribute("positions.relation_missing", True)
             logger.warning("data-centers: 'data_center_meeting_position' isn't here yet ({}); unavailable", e)
@@ -2647,14 +2770,21 @@ async def data_center_positions(
             speaker_source = "mixed"
         elif scope_source == "analysis" and national_source in ("caption_shape", "mixed"):
             speaker_source = "mixed"
+        by_place = (
+            pick_position_places(applied.state_code, state_rows, place_rows, cap_place_rows)
+            if applied.state_code
+            else []
+        )
         span.set_attribute("positions.meetings", totals.meetings or 0)
         span.set_attribute("positions.speaker_source", speaker_source or "")
+        span.set_attribute("positions.by_place", len(by_place))
         return await redact_response(
             DataCenterPositionsResponse(
                 scope=applied,
                 totals=totals,
                 quotes=PositionQuotes(for_=sides["for"], against=sides["against"], question=sides["question"]),
                 by_state=by_state,
+                by_place=by_place,
                 lean_totals=lean_totals,
                 scope_lean_totals=scope_lean_totals,
                 speaker_source=speaker_source,
