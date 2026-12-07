@@ -3,6 +3,26 @@
 // caption's words; it only says where the place sits in them.
 import { storyScopeLabel, type StoryScope } from './dataStory'
 import type { Caption } from './storyCaption'
+import type { StoryTitlePart } from './dataStory'
+
+const POSSESSIVE = '\u2019s'
+
+/**
+ * #2240: a title that joins the place to a possessive ("[America]’s meetings mostly opposed …", #2134) draws the "’s"
+ * inside the place control, so its caret follows "America’s", not "America". Returns the template with a leading "’s"
+ * taken off the text right after the place blank, and whether it was there.
+ */
+export function foldPlacePossessive(template: StoryTitlePart[]): { template: StoryTitlePart[]; possessive: boolean } {
+  const at = template.findIndex((p) => typeof p !== 'string' && p.blank === 'place')
+  const next = at >= 0 ? template[at + 1] : undefined
+  if (typeof next !== 'string' || !next.startsWith(POSSESSIVE)) return { template, possessive: false }
+  const out = [...template]
+  out[at + 1] = next.slice(POSSESSIVE.length)
+  return { template: out, possessive: true }
+}
+
+/** The place control's text, with the possessive the title folded into it. */
+export const placeWithPossessive = (place: string, possessive: boolean) => (possessive ? `${place}${POSSESSIVE}` : place)
 
 export interface CaptionPlaceSplit {
   /** Text before the place control ("" when the title leads with it). */
@@ -35,10 +55,11 @@ export function splitCaptionAtPlace(caption: Caption, topic: string, scope: Stor
   const namesScope = national ? NATIONAL_PLACES.includes(caption.place) : caption.place === scopePlace
   const at = caption.template.findIndex((p) => typeof p !== 'string' && p.blank === 'place')
   if (!namesScope || at < 0) return null
+  const folded = foldPlacePossessive(caption.template)
   return {
-    before: fill(caption.template.slice(0, at), caption, topic),
-    place: caption.place,
-    after: fill(caption.template.slice(at + 1), caption, topic),
+    before: fill(folded.template.slice(0, at), caption, topic),
+    place: placeWithPossessive(caption.place, folded.possessive),
+    after: fill(folded.template.slice(at + 1), caption, topic),
   }
 }
 

@@ -1,3 +1,4 @@
+import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -479,9 +480,11 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       : ['No meetings on record about ', { blank: 'topic' }, ' across ', { blank: 'place' }, ' yet.']
     : caption.template
   // The topic is always a control in the title (#1224), even when the conclusion's words don't name it.
-  const titleTemplate = withTopicBlank(template, topicWord)
+  // #2240: "America’s ▾ meetings …": a possessive after the place goes inside the place control.
+  const folded = foldPlacePossessive(withTopicBlank(template, topicWord))
+  const titleTemplate = folded.template
   const placeWord = city && stateName ? `${city}, ${stateName}` : (stateName ?? 'America')
-  const placeDisplay = noMeetings ? placeWord : caption.place
+  const placeDisplay = placeWithPossessive(noMeetings ? placeWord : caption.place, folded.possessive)
   const subhead = noMeetings ? null : captionSubhead(caption, def.slug, scope)
   // The Overview says "where it came up" once (#1349): its headline. A subhead or lede that only restates it is dropped.
   const lead = overviewLead(subhead, def.lede)
