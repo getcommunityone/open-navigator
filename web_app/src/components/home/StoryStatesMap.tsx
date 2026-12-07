@@ -1,3 +1,4 @@
+import { STATE_GRID_CAPTION_MEETINGS, STATE_GRID_CAPTION_SPEAKERS } from '../stance/countyMapWords'
 import { sumStances } from '../../utils/boxSplit'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -833,8 +834,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
-  // #2247: say what a square counts and what its colour means, so a speakers headline over a meetings grid isn't a puzzle.
-  const unitCaption = !positionReading && hasStance && split.length > 0 ? (byMeetings ? 'each square is a meeting; colour is the side most meetings leaned' : 'each square is a meeting; colour is the side most speakers took') : null
+  // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
+  const unitCaption = !positionReading && hasStance && split.length > 0 ? (byMeetings ? STATE_GRID_CAPTION_MEETINGS : STATE_GRID_CAPTION_SPEAKERS) : null
   const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption, unitCaption].filter(Boolean).join(' · ')
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),

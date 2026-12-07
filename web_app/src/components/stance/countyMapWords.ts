@@ -31,6 +31,10 @@ export const OFFICIALS_ONLY_LABEL = 'Only officials’ position is known (see th
 /** The ring drawn on a city, town or school district that has meetings. */
 export const RING_LABEL = 'Circle: a city or town with meetings (bigger = more meetings)'
 /** The square drawn on a school district that has meetings (#1707). */
+/** #2264: the national stance map's squares fill each state's shape; the colour bands are the real shares, not a count of squares. */
+export const STATE_GRID_CAPTION_SPEAKERS = "squares fill each state's shape; colour bands show the share of speakers on each side"
+export const STATE_GRID_CAPTION_MEETINGS = "squares fill each state's shape; colour bands show the share of meetings leaning each way"
+
 export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
 
 /** #1693: the county map can't yet tell a county we record from one we don't, so its empty color says so, not "calm". */
