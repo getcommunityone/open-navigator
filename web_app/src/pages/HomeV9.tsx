@@ -44,6 +44,7 @@ import { STATE_CODES } from '../lib/usStates'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 import { lensRuleLine } from '../utils/lensRule'
 import { SEARCH_CATEGORIES, SEARCH_CATEGORY_TYPES, countForCategory, type SearchCategory } from '../lib/searchCategories'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
 const TEAL = '#0f766e'
@@ -472,6 +473,8 @@ export default function HomeV9() {
           const n = new URLSearchParams(prev)
           if (on) n.set('scope', 'national')
           else n.delete('scope')
+          // #2337: a level change resets the map's own drill (#2304), so the map follows the scope.
+          n.delete(MAP_STATE_PARAM)
           return n
         },
         { replace: false, preventScrollReset: true },
