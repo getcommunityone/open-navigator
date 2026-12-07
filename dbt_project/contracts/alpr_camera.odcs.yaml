@@ -19,8 +19,8 @@ schema:
   name: alpr_camera
   physicalName: public.alpr_camera
   logicalType: object
-  description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. state or territory, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them. jurisdiction_id is the city when the camera is inside one, else the county.
-  dataGranularityDescription: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. state or territory, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
+  description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them. jurisdiction_id is the city when the camera is inside one, else the county.
+  dataGranularityDescription: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
   properties:
   - id: camera_id
     name: camera_id
@@ -101,7 +101,7 @@ schema:
     name: state_code
     logicalType: string
     physicalType: text
-    description: 2-letter state code of the state polygon the camera is in.
+    description: 2-letter state code of the county the camera is in.
     required: true
   - id: state
     name: state
