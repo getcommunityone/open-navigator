@@ -4,7 +4,9 @@
 --   2. is >= $1B and exceeds 2x a non-rate dollar figure stated in its summary, OR
 --   3. is >= $1B without passing civic_is_plausible_billion_decision (budget/capital/
 --      bond/tax-levy subject, not a statewide/national/class-action opt-in, and
---      corroborated by a >= $500M figure in its own title or summary).
+--      corroborated by a >= $500M figure in its own title or summary), OR
+--   4. is exactly 100x a dollar figure with cents stated in its title or summary
+--      ("$258,559.25" served as 25,855,925: the cents lost their decimal point, #2091).
 -- Passes when zero rows are returned.
 
 with parsed as (
@@ -29,7 +31,8 @@ checked as (
         net_dollar_impact,
         title_max_dollar,
         summary_max_dollar,
-        {{ civic_is_plausible_billion_decision('title', 'summary', 'title_max_dollar', 'summary_max_dollar') }} as allows_billion
+        {{ civic_is_plausible_billion_decision('title', 'summary', 'title_max_dollar', 'summary_max_dollar') }} as allows_billion,
+        {{ civic_cents_inflated_amount('net_dollar_impact', "coalesce(title, '') || ' ' || coalesce(summary, '')") }} as cents_inflated
     from parsed
 )
 select
@@ -49,6 +52,8 @@ select
             then 'exceeds_2x_summary_billion_amount'
         when abs(net_dollar_impact) >= 1000000000 and not allows_billion
             then 'implausible_billion_plus'
+        when cents_inflated
+            then 'exactly_100x_stated_cents_amount'
     end as failure_reason
 from checked
 where (title_max_dollar is not null and abs(net_dollar_impact) > 10 * title_max_dollar)
@@ -58,3 +63,4 @@ where (title_max_dollar is not null and abs(net_dollar_impact) > 10 * title_max_
        and abs(net_dollar_impact) > 2 * summary_max_dollar
    )
    or (abs(net_dollar_impact) >= 1000000000 and not allows_billion)
+   or cents_inflated
