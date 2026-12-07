@@ -17,8 +17,10 @@ only, mandatory scans), with this repository's rules from `CLAUDE.md` and `AGENT
      fallback constants that look real (`CLAUDE.md`, "No Fabricated Data"). 🔴 Blocking. Missing data must show an
      explicit empty state. An input's placeholder hint ("Try 123 Main St") isn't data.
    - **Personal data:** a user's address, location or other personal data stored or logged when the feature only
-     needs it for the moment (the "no data stored" promise), or private personal information added to the
-     warehouse. 🔴 Blocking. Public records (officials, meetings, votes) are fine.
+     needs it for the moment (the "no data stored" promise), or private personal information exposed in a served
+     path (gold/public serving models, the API, the site). 🔴 Blocking. Public records (officials, meetings, votes)
+     are fine. Keeping a source's own records whole in bronze, names included, is fine too, as long as no served
+     path shows them (owner, 2026-12-07, #2296, #2313).
    - **Privacy and data ethics** (`AGENTS.md`, #1080). Each of these is 🔴 Blocking:
      - a private person enriched beyond the public record (home address, workplace, church, school, family,
        personal email);
