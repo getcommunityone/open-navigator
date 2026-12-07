@@ -8,7 +8,7 @@ import { highlightSnippet } from '../../../lib/highlight'
 import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts, fetchTopicPlaces } from '../../../api/topics'
 import { fetchTopicUpcoming, type UpcomingItem } from '../../../api/topicUpcoming'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
-import { base, TOPICS, STORY_DEFS, cleanSnippet, dateParts, humanDate, isWeakMatch, placePhrase, quoteScore, stripTitleDate, useLabScope, type TopicDef } from './data'
+import { base, TOPICS, STORY_DEFS, cleanSnippet, dateParts, humanDate, isWeakMatch, placePhrase, quoteScore, stripTitleDate, transcriptNoise, useLabScope, type TopicDef } from './data'
 import './lab.css'
 
 
@@ -18,6 +18,14 @@ const CONCEPTS: Array<{ id: string; label: string; blurb: string }> = [
   { id: 'search', label: 'Search first', blurb: 'Ask, get an answer with sources' },
   { id: 'map', label: 'Map first', blurb: 'Explore by place' },
   { id: 'stories', label: 'Story first', blurb: 'Read the story, then act' },
+]
+
+// Real routes only (App.tsx): topics, meetings and events, Census data, about.
+const MAIN_NAV: Array<{ to: string; label: string }> = [
+  { to: '/browse-topics', label: 'Topics' },
+  { to: '/events', label: 'Meetings' },
+  { to: '/data-explorer', label: 'Census data' },
+  { to: '/about', label: 'About' },
 ]
 
 export function LabShell({ concept, children }: { concept: string; children: ReactNode }) {
@@ -32,18 +40,14 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
             <span aria-hidden="true" className="grid place-items-center rounded-full text-white font-bold" style={{ width: 36, height: 36, background: 'var(--mw-teal)' }}>C1</span>
             <span className="mw-display text-xl font-bold">CommunityOne</span>
           </Link>
-          <nav aria-label="Concepts" className="ml-auto hidden md:flex gap-1">
-            {CONCEPTS.map((c) => (
-              <Link key={c.id} className="mw-navlink" aria-current={c.id === concept ? 'page' : undefined} to={withScope(base(c.id))}>{c.label}</Link>
-            ))}
+          <nav aria-label="Main" className="ml-auto hidden md:flex gap-1">
+            {MAIN_NAV.map((n) => <Link key={n.to} className="mw-navlink" to={n.to}>{n.label}</Link>)}
           </nav>
           <button type="button" className="mw-pill ml-auto md:ml-2 md:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close menu' : 'Menu'}</button>
         </div>
         {open && (
           <nav aria-label="Concepts mobile" className="mw-wrap flex flex-col gap-1 pb-4 md:hidden">
-            {CONCEPTS.map((c) => (
-              <Link key={c.id} className="mw-navlink" aria-current={c.id === concept ? 'page' : undefined} to={withScope(base(c.id))} onClick={() => setOpen(false)}>{c.label} — {c.blurb}</Link>
-            ))}
+            {MAIN_NAV.map((n) => <Link key={n.to} className="mw-navlink" to={n.to} onClick={() => setOpen(false)}>{n.label}</Link>)}
           </nav>
         )}
         <ScopeBar state={state} city={city} label={label} onBroaden={setScope} />
@@ -52,7 +56,7 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
       <footer className="mt-16 border-t" style={{ borderColor: 'var(--mw-line)' }}>
         <div className="mw-wrap py-8 text-sm flex flex-col gap-2" style={{ color: 'var(--mw-muted)' }}>
           <p className="m-0">Sources: local meeting recordings and transcripts, official meeting notices, and the U.S. Census Bureau American Community Survey. Private residents are named only as the record shows them (&ldquo;First L.&rdquo;).</p>
-          <p className="m-0 mw-mono text-xs">Design lab concept · <a className="mw-table-link" href="https://github.com/getcommunityone/open-navigator/issues/2116">#2116</a></p>
+          <p className="m-0 mw-mono text-xs">Design lab concept · <a className="mw-table-link" href="https://github.com/getcommunityone/open-navigator/issues/2116">#2116</a> · other layouts: {CONCEPTS.filter((c) => c.id !== concept).map((c, k) => <span key={c.id}>{k ? ', ' : ''}<Link className="mw-table-link" to={withScope(base(c.id))}>{c.label}</Link></span>)}</p>
         </div>
       </footer>
     </div>
@@ -216,7 +220,12 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
       // Quote pool: the city's own meetings when a city is asked, else the scope's newest passages.
       // A passage counts only when the topic is used as a topic, not just a name that contains it (#2116 review).
       type Item = NonNullable<typeof topicQ.data>['newest'][number]
-      const strong = (items: Item[]) => items.filter((m) => { const c = cleanSnippet(m.excerpt); return c && !isWeakMatch(c) })
+      // Clean lines only when any exist: a garbled auto-transcript line is never the featured quote over a clean one.
+      const strong = (items: Item[]) => {
+        const ok = items.filter((m) => { const c = cleanSnippet(m.excerpt); return c && !isWeakMatch(c) })
+        const clean = ok.filter((m) => transcriptNoise(cleanSnippet(m.excerpt)) < 4)
+        return clean.length ? clean : ok
+      }
       const best = (items: Item[]) => (items.length ? items.reduce((a, b) => (quoteScore(cleanSnippet(b.excerpt)) > quoteScore(cleanSnippet(a.excerpt)) ? b : a)) : undefined)
       const inCity = (m: Item) => (m.jurisdiction_name ?? m.city ?? '').toLowerCase().startsWith((city ?? '').toLowerCase())
       const cityPool = city ? strong(cityMeetingsQ.data?.items ?? []).filter(inCity) : []
@@ -283,7 +292,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
   const when = humanDate(s.quoteDate) ? `${humanDate(s.quoteDate)}${ageMs > 3 * 365.25 * 864e5 ? ' (older record)' : ''}` : null
   const label = s.count === 1 ? s.countLabel.replace(/^meetings/, 'meeting').replace(/^decisions/, 'decision') : s.countLabel
   return (
-    <article className="mw-card mw-story p-5 flex flex-col gap-3">
+    <article className="mw-card mw-story p-5 flex flex-col gap-3" style={{ order: s.widened || s.quoteWidened || s.count === 0 ? 2 : 1 }}>
       <p className="mw-eyebrow m-0">{copy.title}</p>
       <p className="mw-lede m-0">{copy.lede}</p>
       {s.error || s.count === null ? (
@@ -294,7 +303,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
         <>
           <p className="m-0"><span className="mw-display mw-num">{s.count.toLocaleString('en-US')}</span>{' '}<span className="mw-note">{label}</span></p>
           {(s.widened || s.quoteWidened) && city && (
-            <p className="mw-widened m-0">{s.widened && s.quoteWidened ? `No ${city} records yet. Showing all of ${stateName}.` : s.widened ? `No separate ${city} count yet. The count is for all of ${stateName}.` : `No ${city} quote on record yet. The quote is from elsewhere in ${stateName}.`}</p>
+            <p className="mw-widened m-0">{s.widened && s.quoteWidened ? `Nothing in ${city} yet · showing ${stateName}` : s.widened ? `Count is for all of ${stateName}` : `Quote from ${s.quotePlace || `elsewhere in ${stateName}`}`}</p>
           )}
           {s.quote ? (
             <figure className="m-0">
@@ -428,7 +437,8 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
         {up.items.map((i) => {
           const d = dateParts(i.date)
           const title = stripTitleDate(i.title || i.body_name || 'Meeting')
-          const last = i.prior_meeting_date && i.matched_text ? cleanSnippet(i.matched_text) : ''
+          const rawLast = i.prior_meeting_date && i.matched_text ? cleanSnippet(i.matched_text) : ''
+          const last = rawLast && transcriptNoise(rawLast) < 2 ? rawLast : ''
           return (
             <li key={i.upcoming_id} className="mw-meeting">
               {d && <span className="mw-date" aria-hidden="true"><span>{d.month}</span><strong>{d.day}</strong></span>}
@@ -460,12 +470,11 @@ export function TakePart({ state, city }: { state: string | null; city: string |
   let first: ReactNode
   if (!scope) {
     first = (
-      <div className="mw-action">
+      <a className="mw-action" href="#mw-main">
         <span className="mw-eyebrow">Start with your place</span>
         <strong>See your town&apos;s meetings, votes and quotes</strong>
-        <AddressSearch compact />
-        <span className="mw-note">Your address is used once and is not stored.</span>
-      </div>
+        <span className="mw-note">Enter a city or address at the top ↑</span>
+      </a>
     )
   } else if (next) {
     first = (
@@ -492,16 +501,20 @@ export function TakePart({ state, city }: { state: string | null; city: string |
       </a>
     )
   }
+  const follow = (
+        <Link className="mw-action mw-action-primary" to="/feed-setup">
+          <span className="mw-eyebrow">Get updates</span>
+          <strong>Follow data centers, Flock cameras and more{scope ? ` in ${scope}` : ' near you'}</strong>
+          <span className="mw-btn mw-btn-sm self-start">Follow {scope ?? 'your area'}</span>
+        </Link>
+  )
   return (
     <section aria-labelledby="mw-take-part" className="mw-take-part">
       <h2 id="mw-take-part" className="mw-display mw-h2 m-0">{scope ? `Take part in ${scope}` : 'Take part where you live'}</h2>
       <div className="mw-action-grid mt-4">
+        {scope && !next && follow}
         {first}
-        <Link className="mw-action" to="/feed-setup">
-          <span className="mw-eyebrow">Get updates</span>
-          <strong>Follow data centers, Flock cameras and more{scope ? ` in ${scope}` : ' near you'}</strong>
-          <span className="mw-note">Set up your local feed →</span>
-        </Link>
+        {(!scope || next) && follow}
         <a className="mw-action" href="#mw-facts">
           <span className="mw-eyebrow">How {scope ?? 'your state'} compares</span>
           <strong>Income, housing and more, from the Census</strong>

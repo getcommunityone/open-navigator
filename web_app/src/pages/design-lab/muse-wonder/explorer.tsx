@@ -55,10 +55,10 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
     <figure className="m-0">
       <svg viewBox="0 0 280 64" width="100%" height="64" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)})`}>
         {segs.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
-        {gaps.map(([ax, ay, bx, by], i) => <line key={`g${i}`} x1={ax} y1={ay} x2={bx} y2={by} stroke="#93c5fd" strokeWidth="2" strokeDasharray="4 4" />)}
+        {gaps.map(([ax, , bx], i) => { const mx = (ax + bx) / 2; return <g key={`g${i}`} stroke="#a8a29e" strokeWidth="1.5"><line x1={ax} y1={60} x2={mx - 4} y2={60} /><line x1={mx - 7} y1={64} x2={mx - 1} y2={56} /><line x1={mx + 1} y1={64} x2={mx + 7} y2={56} /><line x1={mx + 4} y1={60} x2={bx} y2={60} /></g> })}
         {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="2.5" fill="#1d4ed8" />)}
       </svg>
-      <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>Dashed: {gapLabel}</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
+      <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>// {gapLabel}, not joined</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
     </figure>
   )
 }
@@ -219,6 +219,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows])
   const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches
   const [showAll, setShowAll] = useState(false)
+  const [showMap, setShowMap] = useState(false)
   const topN = isPhone ? 5 : 8
   const detailOutside = Boolean(detail && !rows.slice(0, topN).some((r) => r.id === detail.id) && rows.some((r) => r.id === detail.id))
   const listRows = showAll ? rows : [...rows.slice(0, topN), ...(detailOutside ? [detail!] : [])]
@@ -268,6 +269,9 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
 
       <div className="mw-hero-grid">
         <div className="flex flex-col gap-4 min-w-0">
+        {isPhone && !showMap ? (
+          <button type="button" className="mw-btn mw-btn-ghost self-start" onClick={() => setShowMap(true)}>Show the map</button>
+        ) : (
         <div className="mw-card p-3">
           {level === 'county' ? (
             <div className="p-2">
@@ -284,7 +288,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                   <text x={pt.x > 520 ? pt.x - 16 : pt.x + 16} textAnchor={pt.x > 520 ? 'end' : 'start'} y={pt.y - 14} fontSize="18" fontWeight="700" fill="#0f766e" stroke="#fff" strokeWidth="4" paintOrder="stroke">{pt.name.replace(/ (city|town|CDP|borough|village)(,.*)?$/i, '').replace(/,.*$/, '')}</text></g>)}
                 </svg>
               ) : <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Drawing the county map…</p>}
-              <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>One blue circle per city or town, placed from its real Census shape (darker = higher value; blue never means a side). Pick a place in the ranked list to see its value, rank and trend. <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Open the full data explorer</Link> for the drawn city shapes.</p>
+              <p className="text-sm m-0" style={{ color: 'var(--mw-muted)' }}>One circle per town. Darker = higher. Tap a town in the list.</p>
               {rows.length === 0 && <p className="text-sm mt-2">No city figures on record in this county for {effYear}. Try another year or measure.</p>}
             </div>
           ) : mapFeatures.length ? (
@@ -307,6 +311,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             </label>
           )}
         </div>
+        )}
             {detail && (
               <section className="mw-card p-5" aria-live="polite" aria-label="Region detail">
                 <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
@@ -330,15 +335,9 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
         </div>
 
         <div className="flex flex-col gap-4">
-          {level === 'nation' && !detail && (
-            <section className="mw-card p-5" aria-label="United States overview">
-              <p className="mw-eyebrow">United States</p>
-              <h3 className="mw-display text-2xl font-bold mt-1">Pick a state to see its detail</h3>
-              <p className="mt-2 text-[15px]">Across the {rows.length} states and areas with a figure, the middle one is <strong>{fmtVal(metric, parentValue)}</strong> for {metric.label.toLowerCase()} in {effYear}. Tap a state on the map or a row in the list to see its value, rank and trend.</p>
-            </section>
-          )}
           <section className="mw-card p-4" aria-label={`Ranked list of ${levelName}`}>
             <h3 className="font-bold m-0 text-base">{metric.label} ranked — {levelName} ({effYear})</h3>
+            {level === 'nation' && parentValue != null && <p className="text-sm mt-1 mb-0">The middle of {rows.length} is <strong>{fmtVal(metric, parentValue)}</strong>. Tap a state or a row for its rank and trend.</p>}
             <p className="text-xs mt-1" style={{ color: 'var(--mw-muted)' }}>{showAll ? `All ${rows.length}, highest first.` : `Top ${Math.min(topN, rows.length)}${detailOutside ? `, plus ${detail!.name}` : ''}.`}</p>
             <div className="max-h-[420px] overflow-auto mt-2">
               {listRows.map((r, i) => (

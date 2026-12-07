@@ -69,6 +69,11 @@ export default function SearchConcept() {
           <button type="submit" className="mw-btn">Search the record</button>
         </form>
         <LiveLine state={state} city={city} />
+        <nav aria-label="Popular searches" className="mw-pill-row mw-hero-chips">
+          {['data center', 'Flock cameras', 'property tax', 'zoning', 'school budget', 'water fluoridation', 'short-term rentals'].map((t) => (
+            <Link key={t} className="mw-pill" to={`?${(() => { const n = new URLSearchParams(sp); n.set('q', t); return n })()}`} onClick={() => setQ(t)}>{t}</Link>
+          ))}
+        </nav>
         {!state && (
           <div className="mw-place-prompt">
             {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
@@ -110,7 +115,7 @@ export default function SearchConcept() {
       </section>
 
       <section className="mw-wrap mw-section">
-        <SectionHead eyebrow="Where people stand" title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
+        <SectionHead eyebrow={state ? 'Where it came up' : 'Where people stand'} title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
         <TopicPills only={['data-centers', 'license-plate-readers']} value={mapTopic.id} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
         <div className="mw-card p-3 sm:p-5 mt-3">
           <Suspense fallback={loadingMap}><LabStanceMap topicId={mapTopic.topicId!} slug={mapTopic.id === 'license-plate-readers' ? 'license-plate-readers' : 'data-centers'} state={state} city={city} concept="search" /></Suspense>
@@ -122,7 +127,7 @@ export default function SearchConcept() {
       </section>
 
       <section className="mw-wrap mw-section" id="mw-facts">
-        <SectionHead eyebrow="Facts about my place" title={`How ${city ?? (state ? (STATE_CODE_TO_NAME[state] ?? state) : 'your state')} compares`} note="U.S. Census Bureau, American Community Survey. Pick a measure and a year." />
+        <SectionHead eyebrow={state ? 'Facts about your place' : 'Facts by state'} title={state ? `How ${city ?? stateName} compares` : 'How the states compare'} note="U.S. Census Bureau, American Community Survey. Pick a measure and a year." />
         <Suspense fallback={<div className="mw-skel" style={{ minHeight: 360 }} aria-label="Loading the place explorer" />}><PlaceExplorer state={state} city={city} /></Suspense>
       </section>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanSnippet, humanDate, isWeakMatch, stripTitleDate } from './data'
+import { cleanSnippet, transcriptNoise, humanDate, isWeakMatch, stripTitleDate } from './data'
 
 describe('muse wonder helpers', () => {
   it('formats human dates', () => {
@@ -24,5 +24,11 @@ describe('muse wonder helpers', () => {
   it('drops a doubled closing quote and marks a cut-off quote', () => {
     expect(cleanSnippet('We heard about the <mark>data</mark> <mark>center</mark> last week.”')).toBe('We heard about the <mark>data</mark> <mark>center</mark> last week.')
     expect(cleanSnippet('The <mark>data</mark> <mark>center</mark> board asked for more time and also')).toBe('The <mark>data</mark> <mark>center</mark> board asked for more time and also…')
+  })
+  it('scores garbled transcript lines as noisy', () => {
+    expect(transcriptNoise('A lot of people has gone kind of marry this with the flock cameras.')).toBeGreaterThan(0)
+    expect(transcriptNoise('U next items six is staff reports andformational briefings report.')).toBeGreaterThan(0)
+    expect(transcriptNoise('of the the data centers')).toBeGreaterThan(0)
+    expect(transcriptNoise('I have a motion for a resolution that we rescind our data center moratorium.')).toBe(0)
   })
 })

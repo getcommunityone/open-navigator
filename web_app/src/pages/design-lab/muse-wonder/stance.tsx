@@ -9,6 +9,7 @@ import { topicPositions } from '../../../utils/topicPositions'
 import StoryStatesMap, { type StateQuote } from '../../../components/home/StoryStatesMap'
 import TopicCountyMap from '../../../components/stance/TopicCountyMap'
 import { stanceFromPublicLean } from '../../../utils/mapQuote'
+import { BOX_COLORS, MEETING_GREYS } from '../../../components/home/storyColors'
 import { base, cleanSnippet } from './data'
 import './lab.css'
 
@@ -83,7 +84,10 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
       <div className="min-w-0">
       <TopicCountyMap topicId={topicId} topicSlug={slug} stateCode={state} scopeCity={city} scopeLabel={city ? `${city}, ${state}` : (STATE_CODE_TO_NAME[state] ?? state)} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} positions={topicPositions(slug)} onPickState={(code) => navigate(code ? `${base(concept)}?state=${code}` : base(concept))} onDrill={(c) => navigate(`${base(concept)}?state=${state}${c ? `&city=${encodeURIComponent(c)}` : ''}`)} fallback={national} chrome={false} />
       </div>
-      <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
+      <div className="min-w-0">
+        <StateSide row={stance.find((r) => r.state_code === state)} state={state} unit={slug === 'data-centers' ? 'speakers' : 'meetings'} />
+        <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
+      </div>
     </div>
   )
 }
@@ -106,6 +110,25 @@ function RankList({ title, rows, strip = false, footer }: { title: string; rows:
         ))}
       </ol>
       {footer}
+    </div>
+  )
+}
+
+/** The state-wide side split, from the same rows the national map colours (labelled as state-wide, never as the city's). */
+function StateSide({ row, state, unit }: { row?: { speakers_against: number; speakers_for: number; speakers_question?: number; speakers_neutral?: number }; state: string; unit: 'speakers' | 'meetings' }) {
+  const stateName = STATE_CODE_TO_NAME[state] ?? state
+  if (!row) return null
+  const total = row.speakers_against + row.speakers_for + (row.speakers_question ?? 0) + (row.speakers_neutral ?? 0)
+  if (!total) return <p className="mw-note mt-0 mb-3">No side recorded anywhere in {stateName} yet.</p>
+  const pct = (n: number) => `${(n / total) * 100}%`
+  return (
+    <div className="mb-4">
+      <p className="m-0 text-[15px]"><strong>Across {stateName}</strong>: {row.speakers_against} of {total} {unit} against, {row.speakers_for} for.</p>
+      <div className="mw-side-bar" role="img" aria-label={`${row.speakers_against} against, ${row.speakers_for} for, ${total - row.speakers_against - row.speakers_for} no side, of ${total} ${unit} in ${stateName}`}>
+        <span style={{ width: pct(row.speakers_against), background: BOX_COLORS.against }} />
+        <span style={{ width: pct(row.speakers_for), background: BOX_COLORS.for }} />
+        <span style={{ flex: 1, background: MEETING_GREYS[0] }} />
+      </div>
     </div>
   )
 }

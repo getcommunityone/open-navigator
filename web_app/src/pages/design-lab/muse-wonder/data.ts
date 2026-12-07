@@ -80,7 +80,21 @@ export function quoteScore(cleaned: string): number {
   else if (plain.length >= 35) s += 1
   if (cleaned.includes('<mark>')) s += 2
   if (/^(I['’]m going to talk|To clarify|Light Manufacturing in order)/i.test(plain)) s -= 2
-  return s
+  return s - transcriptNoise(plain)
+}
+
+/** How garbled an auto-transcribed line looks (#2116 review): stray single letters, doubled words, run-together
+ * words, broken grammar. 0 is clean; each sign of noise adds 2, so a clean quote outranks a garbled one. */
+export function transcriptNoise(text: string): number {
+  const plain = text.replace(/<[^>]+>/g, '')
+  const words = plain.split(/\s+/).filter(Boolean)
+  let n = 0
+  n += words.filter((w) => /^[b-hj-zB-HJ-Z]$/.test(w.replace(/[^\w]/g, ''))).length
+  for (let i = 1; i < words.length; i++) if (words[i]!.toLowerCase() === words[i - 1]!.toLowerCase() && /^[a-z]+$/i.test(words[i]!)) n += 1
+  n += words.filter((w) => /^[a-z]{15,}$/.test(w.replace(/[^\w]/g, ''))).length
+  if (/\b(people|they|we|you) has\b|\bkind of marry\b/i.test(plain)) n += 1
+  if (/^[a-z]/.test(plain.trim())) n += 1
+  return n * 2
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

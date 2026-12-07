@@ -129,9 +129,29 @@ Changes made from it:
 
 Findings in the production stance maps (the grey key row, the pink class, tap targets on the phone tile map, map width in the state card) belong to those components, not this lab, and are logged as their own issue.
 
-### Round 6 — pending
+### Round 6 — get-to-9 pass 3 (blind Claude judge, per image)
 
-Waiting on the owner's four-judge check: Claude, ChatGPT, Grok and Gemini, each scoring the same four screenshots.
+| Image | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 desktop, national | 7 | 7 | 8 | 8 | 7 | 7 |
+| 2 desktop, Tuscaloosa | 7 | 7 | 9 | 8 | 7 | 6 |
+| 3 phone, national | 7 | 7 | 8 | 7 | 7 | 7 |
+| 4 phone, Tuscaloosa | 7 | 7 | 9 | 7 | 7 | 6 |
+
+Changes made from it:
+
+- `transcriptNoise()` scores garbled auto-transcript lines (stray letters, doubled words, run-together words, broken grammar). A clean line is always featured over a garbled one, and a garbled "Last time" quote is hidden.
+- The header has real navigation (Topics, Meetings, Census data, About). The layout switch moved to the footer note.
+- Popular-search chips sit under the hero search.
+- Cards with local evidence come first and fallback cards last. The fallback notice is a short chip, for example "Quote from Florence, AL".
+- On a national page the Census section is titled "How the states compare"; "your place" is used only when a place is set.
+- The scoped map is headed "Where it came up", with an Alabama-wide for/against bar drawn in the production map colours and labelled as state-wide.
+- "Take part" leads with a Follow button when the town has nothing scheduled. On the national page it points to the single place input at the top instead of repeating it.
+- In the Census explorer, the "Pick a state" card is folded into the list header, the sparkline shows an axis break instead of joining across the gap, the town map caption is one line, and on phones the map sits behind "Show the map".
+
+### Round 7 — pending
+
+Waiting on the next blind Claude review, then the owner's four-judge check.
 
 ## Recommendation
 

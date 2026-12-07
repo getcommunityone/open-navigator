@@ -154,3 +154,10 @@
   .lab-muse-wonder .mw-scope-row { flex-wrap: wrap; row-gap: 0; }
   .lab-muse-wonder .mw-scope-chips { order: 3; width: 100%; margin-top: -8px; }
 }
+.lab-muse-wonder .mw-hero-chips { justify-content: center; margin-top: 12px; }
+.lab-muse-wonder .mw-hero-chips .mw-pill { text-decoration: none; display: inline-flex; align-items: center; white-space: nowrap; }
+@media (max-width: 760px) { .lab-muse-wonder .mw-hero-chips { justify-content: flex-start; } }
+.lab-muse-wonder .mw-action-primary { border-color: var(--mw-teal); border-width: 2px; }
+.lab-muse-wonder .mw-btn-sm { min-height: 44px; padding: 0 18px; margin-top: 6px; }
+.lab-muse-wonder .mw-side-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+.lab-muse-wonder .mw-btn-ghost { background: #fff; color: var(--mw-teal-dark); }
