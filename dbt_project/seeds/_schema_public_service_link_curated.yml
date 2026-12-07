@@ -1,0 +1,38 @@
+version: 2
+
+seeds:
+  - name: public_service_link_curated
+    config:
+      column_types:
+        state_code: text
+        jurisdiction_id: text
+        service: text
+        service_name: text
+        portal_url: text
+        source_url: text
+        steps: text
+        documents: text
+        fees_text: text
+        phone: text
+        checked_date: date
+        notes: text
+    description: >
+      How to use a common public service, one row per (place, service) (#2357), read by hand from the government's
+      own site on checked_date. A row with no jurisdiction_id is a state service (boat registration) and applies to
+      every city, town and county in the state. steps and documents are " | "-separated and follow the official
+      page's own wording; fees_text is the page's fee wording, empty when the page gives none. A page that refused
+      to be read (403, bot check) gets no row: the tool then says the service isn't available. The owner approved
+      the services 311 and boat_registration (2026-12-07). Upkeep: re-check a row within a year.
+    columns:
+      - name: state_code
+        tests: [not_null]
+      - name: service
+        tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['311', 'boat_registration']
+      - name: source_url
+        tests: [not_null]
+      - name: checked_date
+        tests: [not_null]

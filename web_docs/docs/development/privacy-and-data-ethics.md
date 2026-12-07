@@ -22,6 +22,13 @@ This page gives the reasons.
 A public meeting is a public record, but that doesn't make a resident a public figure. Someone who spoke for three
 minutes about a rezoning is shown with the quote and where it was said, and nothing more.
 
+**Bronze keeps the source whole; privacy applies where data is served** (owner, 2026-12-07,
+[#2313](https://github.com/getcommunityone/open-navigator/issues/2313)). Bronze holds everything a source gives us,
+names included: Open Publica's `speaker_names`, for example, are kept in `bronze_openpublica_transcript`
+([#2296](https://github.com/getcommunityone/open-navigator/pull/2296)). The rules on this page govern what leaves
+bronze for gold/public serving models, the API and the site. Enriching a private person from other sources, tying
+sensitive traits to them, and naming minors stay off limits in every layer.
+
 ## Names and addresses in quoted meeting text
 
 Issue: [#1468](https://github.com/getcommunityone/open-navigator/issues/1468). The site quotes meetings word for word:
@@ -143,6 +150,15 @@ We collect public information the way a careful person would, only faster:
   read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
   engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
   back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
+- **Public laws (#2328).** Enacted law is public: a government's codified code, ordinances, resolutions and
+  official zoning map. The text of law can't be copyrighted in the US (*Georgia v. Public.Resource.Org*, 2020, the
+  government edicts doctrine; *Veeck v. SBCCI*, 5th Cir. 2002, for model codes enacted as local law). We read it
+  politely from the government's site or a code publisher's, even where the publisher's terms are silent or
+  restrictive. We identify as `open-navigator`, send one request at a time per host at least 2 seconds apart, fetch
+  only the chapters a feature needs, keep the URL and date, take the law's text and not the publisher's annotations,
+  and never train a model on it. A bot check, CAPTCHA, login, 403 or 429 still means stop; we never pass a bot check.
+  What each publisher's robots.txt and front door said on 7 Dec 2026 is in
+  [Code publishers and zoning sources](./code-publishers-and-zoning-sources.md).
 - **Keep the source.** Every scraped record keeps its URL and the date fetched.
 
 ## AI tagging and extraction

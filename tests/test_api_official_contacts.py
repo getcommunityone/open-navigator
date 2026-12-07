@@ -1,0 +1,114 @@
+"""GET /api/officials/contacts (#2360): a place's current local officials with an official phone or email."""
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import asyncpg
+import httpx
+from fastapi import FastAPI
+
+from api.routes import official_contacts
+
+
+class _Conn:
+    def __init__(self, rows=None, missing=False):
+        self.rows = rows or []
+        self.missing = missing
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if self.missing:
+            raise asyncpg.exceptions.UndefinedTableError("missing")
+        return self.rows
+
+
+class _Acquire:
+    def __init__(self, conn):
+        self.conn = conn
+
+    async def __aenter__(self):
+        return self.conn
+
+    async def __aexit__(self, *a):
+        return False
+
+
+class _Pool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _Acquire(self.conn)
+
+
+def _get(monkeypatch, conn: _Conn, params: dict) -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(official_contacts, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(official_contacts.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/officials/contacts", params=params)
+
+    return asyncio.run(go())
+
+
+def _row(**kw) -> dict[str, Any]:
+    base = {
+        "id": "ocd-person/1", "full_name": "Pat Example", "title": "Mayor", "district": None,
+        "phone": "205-555-0100", "email": None, "website_url": "https://example.gov", "email_source_url": None,
+        "jurisdiction": "Tuscaloosa Government", "state_code": "AL",
+    }
+    base.update(kw)
+    return base
+
+
+def test_shapes_officials_and_passes_scope(monkeypatch) -> None:
+    conn = _Conn(rows=[_row(), _row(id="ocd-person/2", full_name="Lee Sample", title="Council Member", district="3",
+                                    phone=None, email="council3@example.gov")])
+    r = _get(monkeypatch, conn, {"state": "al", "city": " Tuscaloosa ", "limit": 5})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state_code"] == "AL" and body["city"] == "Tuscaloosa" and body["available"] is True
+    assert [o["name"] for o in body["officials"]] == ["Pat Example", "Lee Sample"]
+    mayor, member = body["officials"]
+    assert mayor == {
+        "official_id": "ocd-person/1", "name": "Pat Example", "office": "Mayor", "level": "local", "district": None,
+        "phone": "205-555-0100", "email": None, "contact_url": "https://example.gov", "source_url": None,
+        "jurisdiction": "Tuscaloosa Government", "state_code": "AL",
+    }
+    assert member["email"] == "council3@example.gov" and member["phone"] is None and member["district"] == "3"
+    sql, params = conn.calls[0]
+    assert sql is official_contacts._SQL
+    assert params == ("AL", "Tuscaloosa", 5)
+
+
+def test_sql_serves_only_current_local_officials_with_a_contact() -> None:
+    sql = official_contacts._SQL
+    assert "FROM contact_official" in sql
+    assert "office IN ('government', 'executive')" in sql
+    assert "is_current IS NOT FALSE" in sql
+    assert "phone), '') IS NOT NULL OR nullif(trim(email)" in sql
+
+
+def test_blank_fields_are_null_and_duplicate_names_collapse(monkeypatch) -> None:
+    conn = _Conn(rows=[_row(phone="  ", email="mayor@example.gov", title=" "), _row(id="ocd-person/9", full_name="pat example")])
+    officials = _get(monkeypatch, conn, {"state": "AL", "city": "Tuscaloosa"}).json()["officials"]
+    assert len(officials) == 1
+    assert officials[0]["phone"] is None and officials[0]["office"] is None
+
+
+def test_missing_table_is_unavailable_not_an_error(monkeypatch) -> None:
+    r = _get(monkeypatch, _Conn(missing=True), {"state": "AL", "city": "Tuscaloosa"})
+    assert r.status_code == 200
+    assert r.json() == {"state_code": "AL", "city": "Tuscaloosa", "available": False, "officials": []}
+
+
+def test_bad_state_is_rejected(monkeypatch) -> None:
+    assert _get(monkeypatch, _Conn(), {"state": "Alabama", "city": "Tuscaloosa"}).status_code == 400
+    assert _get(monkeypatch, _Conn(), {"state": "AL"}).status_code == 422

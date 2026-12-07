@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: public_service_link
+    description: >
+      How to use a common public service where a person lives (#2357), one row per (jurisdiction, service): the
+      official portal, the steps and documents in the page's own words, the fee wording and phone, the official page
+      read and the date it was checked. Services: 311 (a city's service request line or portal) and
+      boat_registration (a state service, carried on every city, town and county of the state, scope 'state').
+      From the public_service_link_curated seed. Read by the MCP tool get_service (#2294). A place with no row has
+      no checked source: say so and point to the government's own site, never guess a link.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'help']
+    constraints:
+      - type: primary_key
+        columns: [public_service_link_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: public_service_link_id
+        description: "md5(jurisdiction_id|service)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "The city, town or county the row applies to."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: service
+        description: "311 or boat_registration."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['311', 'boat_registration']
+      - name: service_name
+        description: "The service's own name (\"BOS:311\", \"Huntsville Connect\")."
+        data_type: text
+      - name: scope
+        description: "local (the place's own service) or state (the state's service, carried on the place)."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['local', 'state']
+      - name: portal_url
+        description: "The official page where the person acts (form, app or portal); null when none was checked."
+        data_type: text
+      - name: steps
+        description: "Steps in the official page's own words."
+        data_type: text[]
+      - name: documents
+        description: "What the page says to bring or provide."
+        data_type: text[]
+      - name: fees_text
+        description: "The page's fee wording; null when the page gives none. Never an estimate."
+        data_type: text
+      - name: phone
+        description: "The official phone number the page gives."
+        data_type: text
+      - name: source_url
+        description: "The official page the row was read from."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: checked_date
+        description: "When the row was read from the official page."
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: notes
+        description: "Hours, limits and caveats from the page."
+        data_type: text
+      - name: state_code
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        data_type: text

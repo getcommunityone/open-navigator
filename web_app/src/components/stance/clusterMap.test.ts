@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { US_MAX_BOX, boxOf, countLabel, floorZoom, inBox, sitePopupHtml } from './clusterMapMath'
+import { US_MAX_BOX, boxOf, countLabel, floorZoom, inBox, mergeClose, paddedBbox, sitePopupHtml } from './clusterMapMath'
 
 describe('story point map helpers (#2279)', () => {
   it('labels a count exactly under 10,000, else in thousands', () => {
@@ -55,5 +55,29 @@ describe('story point map helpers (#2279)', () => {
   it('a source URL that is not http(s) is not linked', () => {
     const html = sitePopupHtml({ name: 'X', operator: null, status: 'planned', city: null, address: null, stateCode: null, sourceName: 'S', sourceUrl: 'javascript:alert(1)' })
     expect(html).not.toContain('href=')
+  })
+})
+
+describe('paddedBbox (#2308)', () => {
+  it('pads the view by half its size each way and rounds to 2 decimals', () => {
+    expect(paddedBbox({ west: -100, south: 30, east: -90, north: 40 })).toEqual([-105, 25, -85, 45])
+    expect(paddedBbox({ west: -87.5691, south: 33.2011, east: -87.5, north: 33.25 })).toEqual([-87.6, 33.18, -87.47, 33.27])
+  })
+  it('clamps to the range the server accepts', () => {
+    expect(paddedBbox({ west: -179, south: -80, east: 179, north: 84 })).toEqual([-180, -85, 180, 85])
+  })
+})
+
+describe('mergeClose (#2308)', () => {
+  const c = (x: number, y: number, count: number, item: string | null = null) => ({ x, y, lat: y, lon: x, count, item })
+  it('merges bubbles closer than the gap into the largest, with the count-weighted centre', () => {
+    const out = mergeClose([c(0, 0, 3), c(10, 0, 1, 'node/1'), c(100, 0, 5)], 48)
+    expect(out).toHaveLength(2)
+    expect(out[0]).toMatchObject({ count: 5, x: 100 })
+    expect(out[1]).toMatchObject({ count: 4, lat: 0, lon: 2.5, item: null })
+  })
+  it('leaves bubbles apart, and a lone camera keeps its item', () => {
+    const out = mergeClose([c(0, 0, 1, 'node/1'), c(60, 0, 1, 'node/2')], 48)
+    expect(out.map((o) => o.item)).toEqual(['node/1', 'node/2'])
   })
 })

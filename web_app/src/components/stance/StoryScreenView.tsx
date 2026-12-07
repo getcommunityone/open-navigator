@@ -21,6 +21,9 @@ import { topicStateQuotes } from '../../utils/topicStateQuotes'
 import { questionPositions, topicPositions } from '../../utils/topicPositions'
 import MapSkeleton, { NATIONAL_MAP_ASPECT, useStateAspect } from './MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, STATES_ALBERS_TOPO, fetchTopo } from '../../lib/dotMatrix'
+import MapDrillBar from './MapDrillBar'
+import { useMapDrill } from '../../hooks/useMapDrill'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import MapDrill from './MapDrill'
 import StoryStatement from './StoryStatement'
 import type { ScreenStatement } from './useStoryStatements'
@@ -187,15 +190,22 @@ export default function StoryScreenView(p: Props) {
     boxSpec = jobClaimsBoxes(jobsData?.totals, place)
   }
 
+  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
+  // story is a separate link (MapDrillBar).
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode ?? null
+  const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
+  const storyHref = (code: string) => `/stories/${p.topicSlug ?? 'data-centers'}?${(p.carryReading ? p.carryReading(new URLSearchParams({ state: code, screen: 'overview' })) : new URLSearchParams({ state: code, screen: 'overview' })).toString()}`
   const statesMap = () => (
     <StoryStatesMap
+      onMapState={mapDrill.open}
       siteLayer={(p.topicSlug ?? 'data-centers') === 'data-centers'}
       byState={national.data?.states}
       quotes={quotes}
       highlight={scope.stateCode ?? null}
       zoom={scope.stateCode ? { stateCode: scope.stateCode } : null}
       officialsTotal={null}
-      href={(code) => `/stories/${p.topicSlug ?? 'data-centers'}?${(p.carryReading ? p.carryReading(new URLSearchParams({ state: code, screen: 'overview' })) : new URLSearchParams({ state: code, screen: 'overview' })).toString()}`}
+      href={storyHref}
       subject={topicSubject.replace(/s$/, '').replace(/^/, 'a ')}
       stance={reading?.stance}
       positionReading={reading?.positionReading ?? null}
@@ -264,9 +274,11 @@ export default function StoryScreenView(p: Props) {
                   <div className="map-fade-in">
                     {reading?.v4 && <ReadingScope status={reading.statusLine} />}
                     {stats.some((s) => s.key === 'meetings') && topicId > 0 && reading && !national.isError ? (
-                      scope.stateCode ? (
+                      mapState ? (
                         // At state scope, the state's counties (#1039) from the v4 place readings (#2042); the state outline when
-                        // none of its meetings can be placed.
+                        // none of its meetings can be placed. #2304: also when only the map was drilled, with the story a link.
+                        <>
+                        {mapOnly && <MapDrillBar stateCode={mapState} onCountry={() => mapDrill.open(null)} storyHref={storyHref(mapState)} />}
                         <TopicCountyMap
                           topicId={topicId}
                           topicSlug={p.topicSlug}
@@ -277,17 +289,19 @@ export default function StoryScreenView(p: Props) {
                           readingNotes={reading.readingNotes}
                           proposition={reading.propositionParam}
                           question={reading.propositionLabel}
-                          stateCode={scope.stateCode}
-                          scopeCity={scope.city ?? null}
-                          scopeLabel={storyScopeLabel(scope)}
+                          stateCode={mapState}
+                          scopeCity={mapOnly ? null : (scope.city ?? null)}
+                          scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : storyScopeLabel(scope)}
                           subject={topicSubject}
                           positions={reading?.chosenQuestion ? questionPositions(topicPositions(p.topicSlug), reading.chosenQuestion) : topicPositions(p.topicSlug)}
-                          passages={mentions?.items}
+                          passages={mapOnly ? undefined : mentions?.items}
                           labelledBy={`story-h-${screen.id}`}
-                          onPickState={(code) => drill(code, () => p.onBroaden(code, null))}
-                          onTown={(city) => p.onBroaden(scope.stateCode ?? null, city)}
+                          // #2332: choosing a state moves the map, never the story. "United States" on a scoped story widens it, as on the home cards.
+                          onPickState={(code) => (code || mapOnly ? mapDrill.open(code) : drill(code, () => p.onBroaden(code, null)))}
+                          onTown={mapOnly ? undefined : (city) => p.onBroaden(scope.stateCode ?? null, city)}
                           fallback={statesMap()}
                         />
+                        </>
                       ) : (
                         statesMap()
                       )

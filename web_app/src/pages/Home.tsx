@@ -927,7 +927,7 @@ export default function Home() {
               />
               <div className="flex flex-col">
                 <span className="text-base md:text-xl font-bold" style={{ color: '#354F52' }}>
-                  Open Navigator
+                  CommunityOne Navigator
                 </span>
                 <span className="hidden sm:block text-xs text-gray-500 -mt-1 group-hover:text-[#354F52] transition-colors">
                   The open path to everything local
@@ -2423,7 +2423,7 @@ export default function Home() {
               alt="CommunityOne Logo" 
               className="h-10 opacity-90"
             />
-            <span className="text-xl font-bold">Open Navigator</span>
+            <span className="text-xl font-bold">CommunityOne Navigator</span>
           </div>
           <p className="text-gray-400 mb-6">
             Making community impact accessible to everyone

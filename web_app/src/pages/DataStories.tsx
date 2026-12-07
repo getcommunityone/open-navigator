@@ -28,6 +28,7 @@ import { storyCardMeetings, storyCardTitle, storyFactsSlug, storyIndexCards } fr
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
 import type { ChartKey } from '../utils/stanceGame'
 import { useDocumentTitle } from '../utils/useDocumentTitle'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
 /** The datasets behind the data-center counts row. */
 const COUNT_CHARTS: ChartKey[] = ['meeting-mentions', 'agenda-items', 'sites', 'job-claims', 'projects']
@@ -63,6 +64,8 @@ export default function DataStories() {
           else next.delete('state')
           if (code && community) next.set('city', community)
           else next.delete('city')
+          // #2337: a new place resets the map's own drill (#2304), so the map follows the place.
+          next.delete(MAP_STATE_PARAM)
           return next
         },
         { replace: true },

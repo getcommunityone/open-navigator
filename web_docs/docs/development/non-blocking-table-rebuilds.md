@@ -63,8 +63,12 @@ For a large `table` model:
   - It records the rename timeout (10s) as a transaction-local setting.
 
   The project's **`postgres__rename_relation`** (same file) applies that timeout immediately before each `ALTER TABLE …
-  RENAME`. A swap that can't get its lock then rolls back fast (the old table keeps serving) instead of queuing every
-  reader. The timeout covers only the renames, not the build. A model with contract foreign keys creates its tmp table
+  RENAME`. Each attempt to get the swap's locks waits at most 10s, so readers are never queued longer than that.
+  Since #2345 an attempt that times out no longer rolls the finished build back. It is a rolled-back subtransaction,
+  so it holds no lock while it waits. The macro pauses 5s to let queued readers through, then tries again, up to
+  `swap_guard_max_attempts` (120 by default, about 30 minutes). Only then does the build roll back, with the old
+  table still serving. A long reader therefore delays a swap instead of discarding hours of build. The timeout
+  covers only the renames, not the build. A model with contract foreign keys creates its tmp table
   with `references <parent>`, which waits for sibling models building against the same parent. A timeout over the whole
   build would fail them for nothing, as review of #938 pointed out. Outside a guarded transaction the setting is empty,
   and the override is exactly dbt's own rename.
@@ -172,8 +176,9 @@ dependent views **inside the swap transaction itself**, automatically covering e
 2. **Deadlock-free pre-locking:** Before renaming `<model>`, the macro runs `CREATE OR REPLACE VIEW` on the captured
    views **outermost-first** (`dep_depth DESC`), acquiring `AccessExclusiveLock` in the exact same order concurrent
    readers acquire `AccessShareLock` (`view → base table`). This eliminates AB-BA deadlocks between a waiting swap and
-   arriving view readers. When `swap_guard()` set `swap_guard.lock_timeout`, `lock_not_available` propagates so the swap
-   still rolls back fast if a reader holds a view open.
+   arriving view readers. Since #2345 this pre-lock runs inside the rename's retry loop, together with the rename: if
+   a reader holds a view or the table open, the attempt times out after `swap_guard.lock_timeout`, releases
+   everything, pauses and retries (see above).
 3. **After Rename #2 (`<model>__dbt_tmp → <model>`), before `COMMIT`:** `rebind_dependent_views_sql` replays
    `CREATE OR REPLACE VIEW` **innermost-first** (`dep_depth ASC`) against the newly swapped `<model>`. Because
    `CREATE OR REPLACE VIEW` updates `pg_depend` in place **without changing the view's OID**, grants, owners, comments,
@@ -196,3 +201,4 @@ dependent views **inside the swap transaction itself**, automatically covering e
 | 4 consecutive swaps in a scratch schema (`tests/test_dbt_preserve_views_940.py`) with direct, transitive, diamond, and `security_barrier=true` views + additive column + concurrent reader | 0 errors; all 4 views survived `DROP TABLE … __dbt_backup CASCADE` with `reloptions` preserved |
 | Breaking column drop in the scratch schema | Build succeeded; compatible `v_public` survived; only incompatible views dropped via `CASCADE` |
 | Blocked view reader with `swap_guard.lock_timeout = 150ms` | Swap raised `LockNotAvailable` and rolled back cleanly; old table and view stayed intact |
+| #2345: reader holds the view for 1.5s, `lock_timeout = 150ms`, up to 20 attempts | The swap waited, retried, and went through once the reader finished; the view now reads the new table. With a reader that never lets go and 2 attempts, the swap rolled back with the old table intact (7 Dec 2026) |
