@@ -1114,8 +1114,9 @@ def _call_deepseek_text(
     raise RuntimeError(f"DeepSeek call failed for {model}: {last_exc}") from last_exc
 
 
-def _anthropic_api_key() -> str:
-    """``ANTHROPIC_API_KEY`` from the environment, else from the repo-root ``.env``."""
+def _anthropic_api_key() -> str | None:
+    """``ANTHROPIC_API_KEY`` from the environment, else from the repo-root ``.env``. Without a key,
+    ``None`` when the SDK can still sign in another way (an ``ant auth login`` profile, #2221)."""
     key = _strip_api_key(os.getenv("ANTHROPIC_API_KEY", ""))
     if not key:
         from dotenv import load_dotenv
@@ -1124,9 +1125,13 @@ def _anthropic_api_key() -> str:
         if env_file.is_file():
             load_dotenv(env_file, override=False)
             key = _strip_api_key(os.getenv("ANTHROPIC_API_KEY", ""))
-    if not key:
-        raise RuntimeError("ANTHROPIC_API_KEY not set")
-    return key
+    if key:
+        return key
+    from llm.claude.text_client import claude_credentials_available
+
+    if claude_credentials_available():
+        return None
+    raise RuntimeError("ANTHROPIC_API_KEY not set and no `ant auth login` profile found")
 
 
 _TRANSPORT_ERROR_NAMES = frozenset(
@@ -1193,7 +1198,9 @@ def _call_claude_text(
     # Read once, before any request, so a bad value or a missing key fails here and is not retried.
     effort = claude_effort()
     max_prompt_tokens = claude_max_prompt_tokens()
-    client = anthropic.Anthropic(api_key=_anthropic_api_key(), max_retries=0)
+    key = _anthropic_api_key()
+    # No key: the SDK signs in with the `ant auth login` profile (#2221).
+    client = anthropic.Anthropic(api_key=key, max_retries=0) if key else anthropic.Anthropic(max_retries=0)
 
     max_attempts = 3
     started = time.monotonic()
