@@ -1,58 +1,22 @@
 ---
 pr: 2226
 branch: feat/2205-curated-str-sources
-title: "feat(data): curated short-term rental news and official pages for Washington places (#2205)"
-author: jcbowyer
+reviewer: claude (coordinator review); supersedes the automated #648 pass
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 579948f5a97c73892caf45af50c756dcd0e2678c
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(data): curated short-term rental news and official pages for Washington places (#2205)
+# PR Review #2226
 
 ## Summary
+A seed of 11 owner-requested, coordinator-verified sources (4 news, 7 official) with `stg_curated_topic_source` and `gold.topic_source`. All 11 match a jurisdiction, and titles are verbatim. Mis-attributed and unverifiable items from the pasted list were left out and recorded on #2205. Spot-checked in the warehouse. The mart is named `topic_source` because a seed and a model can't share a name. 29 tests pass. Gold only; not unioned into the news marts.
 
-Automated review (#648) for PR #2226 on `feat/2205-curated-str-sources`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/models/marts/_schema_topic_source.yml`
-- `dbt_project/models/marts/topic_source.sql`
-- `dbt_project/models/staging/_schema_stg_curated_topic_source.yml`
-- `dbt_project/models/staging/stg_curated_topic_source.sql`
-- `dbt_project/seeds/_schema_curated_topic_source.yml`
-- `dbt_project/seeds/curated_topic_source.csv`
-- `web_docs/docs/development/short-term-rental-companies.md`
-
-## CI Status
-
-See the PR checks on `579948f5a97c`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+Secrets: clean. Fabricated data: none; every row traces to IRS org data or a verified URL. Personal data: none;
+these are organizations and public pages only. Destructive changes: none; new models, seeds and an opt-in flag.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+No blocking findings. Nits are tracked in follow-ups (#2228), or are noted in the PR body.
 
 ## Verdict
-
-**approve**
+**approve-with-nits.**
