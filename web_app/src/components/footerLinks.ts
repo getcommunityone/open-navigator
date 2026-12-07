@@ -1,0 +1,15 @@
+/**
+ * The main public sections, linked from every page's footer as plain `<a href>` links (#2192). Google reads site-wide
+ * links like these when it picks Sitelinks. Every href is a `routes.json` route with `"sitemap": true`
+ * (footerLinks.test.ts), so the footer never links a private or unknown page.
+ */
+export const EXPLORE_LINKS: ReadonlyArray<{ label: string; href: string }> = [
+  { label: 'Data stories', href: '/stories' },
+  { label: 'Topics', href: '/browse-topics' },
+  { label: 'Places', href: '/jurisdictions' },
+  { label: 'Decisions map', href: '/decisions-map' },
+  { label: 'Policy questions', href: '/policy-questions' },
+  { label: 'Nonprofits', href: '/nonprofits' },
+  { label: 'Data Explorer', href: '/data-explorer/map/us/2024/median_household_income' },
+  { label: 'Search', href: '/search' },
+]

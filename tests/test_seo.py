@@ -367,6 +367,10 @@ def test_homepage_jsonld_is_well_formed_and_current():
     # One brand name everywhere: the Organization, the WebSite and the site config agree.
     assert org["name"] == site["name"] == seo.SITE_NAME == "CommunityOne"
     assert site["publisher"]["@id"] == org["@id"]
+    # A search term no other "CommunityOne" holds (#2192): the brand plus the app name, on both nodes.
+    for node in (org, site):
+        assert "CommunityOne Open Navigator" in node["alternateName"]
+        assert node["disambiguatingDescription"]
     # The logo is a raster file the app actually ships (the old .svg URL returned 404 on the live site).
     logo_path = urlparse(org["logo"]["url"]).path
     assert (
@@ -562,10 +566,10 @@ def test_every_core_page_body_matches_its_head(stories, built_index):
         h, b = _head(text), _body(text)
         expected = h.title if path == "/" else f"{b.h1} | CommunityOne"
         assert b.h1 and (
-            b.h1 == "CommunityOne" if path == "/" else expected == h.title
+            b.h1 == seo.HOME_HEADING if path == "/" else expected == h.title
         ), (path, b.h1, h.title)
         assert b.p == h.meta["description"], path
-    assert _body(_get("/api/spa-shell?uri=/").text).h1 == "CommunityOne"
+    assert _body(_get("/api/spa-shell?uri=/").text).h1 == seo.HOME_HEADING
 
 
 def test_private_page_body_has_no_section_links(stories, built_index):
@@ -605,3 +609,14 @@ def test_about_page_is_indexable_and_in_the_sitemap(stories):
     assert meta.canonical == f"{BASE}/about"
     assert "501(c)(3)" in meta.description
     assert f"{BASE}/about" in _locs(_get("/sitemap-app.xml").text, "url")
+
+
+def test_home_title_and_heading_name_the_brand_and_the_app():
+    """#2192: the home page's <title> and server-rendered <h1> carry "CommunityOne Open Navigator"."""
+    assert seo.DEFAULT_TITLE.startswith("CommunityOne Open Navigator")
+    assert len(seo.DEFAULT_TITLE) <= 60
+    h = _head(INDEX_HTML.read_text(encoding="utf-8"))
+    assert h.title == seo.DEFAULT_TITLE
+    home = seo.RouteMeta(seo.DEFAULT_TITLE, seo.DEFAULT_DESCRIPTION, BASE + "/")
+    assert home.heading == "CommunityOne Open Navigator"
+    assert "<h1>CommunityOne Open Navigator</h1>" in seo.render_body(home)
