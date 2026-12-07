@@ -5,7 +5,7 @@ title: "feat(donations): support CommunityOne after an action, through Every.org
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: 6b67d1b4115c6d154b44ddb73723f7ab6e9fd37e
+head_sha: a033776f49e6cf047b6b43ed2e08e2e2d0cd19d7
 verdict: approve
 ---
 
@@ -20,6 +20,7 @@ Automated review (#648) for PR #2365 on `feat/2348-give-option`. Heuristic rubri
 
 - `api/main.py`
 - `api/routes/donations.py`
+- `pull_requests/pr-2365-review.md`
 - `tests/test_api_donations.py`
 - `web_app/src/api/donations.ts`
 - `web_app/src/components/actions/GiveLine.tsx`
@@ -35,7 +36,7 @@ Automated review (#648) for PR #2365 on `feat/2348-give-option`. Heuristic rubri
 
 ## CI Status
 
-See the PR checks on `6b67d1b4115c`.
+See the PR checks on `a033776f49e6`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
