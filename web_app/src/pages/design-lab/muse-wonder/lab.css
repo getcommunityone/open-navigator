@@ -99,7 +99,9 @@
 .lab-muse-wonder .mw-action strong { font-size: 18px; line-height: 1.3; }
 /* map */
 .lab-muse-wonder .mw-map-error { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px 16px; text-align: center; }
-.lab-muse-wonder .mw-scoped-map { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; }
+.lab-muse-wonder .mw-scoped-map { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 1fr); gap: 32px; align-items: start; }
+/* #2116 round 15: under 600px wide the shared county map stacks title, map and key, so no empty key column sits beside it. */
+.lab-muse-wonder .mw-scoped-map > div:first-child { max-width: 520px; }
 .lab-muse-wonder .mw-rank { margin-top: 16px; max-width: 520px; }
 .lab-muse-wonder .mw-scoped-map .mw-rank { margin-top: 0; }
 .lab-muse-wonder .mw-rank .mw-rank-row { min-height: 44px; align-items: center; text-decoration: none; color: var(--mw-ink); }

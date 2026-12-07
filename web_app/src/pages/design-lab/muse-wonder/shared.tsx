@@ -410,6 +410,17 @@ function useCityRecord(state: string | null, city: string | null) {
   }
 }
 
+interface BodyMember { member_name: string; role_title?: string | null; district?: string | null; is_current?: boolean }
+interface GovBody { governing_body_id: string; body_name: string; is_primary?: boolean; meeting_count?: number | null; last_meeting_date?: string | null; member_count?: number | null; members?: BodyMember[] }
+/** #2116 round 15: who decides in the reader's place, from the real governing-body roster (officials are public). */
+function useBodies(jurisdictionId: string | null | undefined) {
+  return useQuery({
+    queryKey: ['mw', 'bodies', jurisdictionId ?? ''],
+    queryFn: async () => (await api.get<{ bodies: GovBody[] }>(`/jurisdictions/${encodeURIComponent(jurisdictionId!)}/bodies`)).data,
+    enabled: Boolean(jurisdictionId), staleTime: 30 * 60_000, retry: 1,
+  })
+}
+
 function CityRecordLine({ state, city }: { state: string | null; city: string | null }) {
   const rec = useCityRecord(state, city)
   if (!city || !rec.meetingsHref) return null
@@ -484,6 +495,10 @@ export function TakePart({ state, city }: { state: string | null; city: string |
   const scope = city && state ? city : state ? (STATE_CODE_TO_NAME[state] ?? state) : null
   // Only a meeting in the reader's own scope counts as "your next meeting"; a widened one is never presented as theirs.
   const next = up.level === 'own' ? up.items[0] : undefined
+  const bodiesQ = useBodies(city ? rec.place?.jurisdiction_id : null)
+  const primary = (bodiesQ.data?.bodies ?? []).find((b) => b.is_primary) ?? bodiesQ.data?.bodies?.[0]
+  // One row per person: a mayor can also be listed as a council member.
+  const members = [...new Map((primary?.members ?? []).filter((m) => m.is_current !== false).map((m) => [m.member_name, m])).values()]
   let first: ReactNode
   if (!scope) {
     first = (
@@ -502,7 +517,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
         <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Open the agenda ↗</span>
       </a>
     )
-  } else if (rec.latest && rec.meetingsHref) {
+  } else if (rec.latest && rec.meetingsHref && (Date.now() - Date.parse(rec.latest.date)) / 864e5 <= 90) {
     first = (
       <a className="mw-action" href={rec.latest.url} target="_blank" rel="noreferrer">
         <span className="mw-eyebrow">{scope} meetings</span>
@@ -511,6 +526,9 @@ export function TakePart({ state, city }: { state: string | null; city: string |
         <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Open the agenda ↗</span>
       </a>
     )
+  } else if (primary && city) {
+    // #2116 round 15: a months-old agenda is not an action; the who-decides card already says when the council last met.
+    first = null
   } else {
     first = (
       <a className="mw-action" href="#mw-upcoming">
@@ -534,11 +552,21 @@ export function TakePart({ state, city }: { state: string | null; city: string |
         {scope && !next && follow}
         {first}
         {(!scope || next) && follow}
+        {primary && city ? (
+          <Link className="mw-action" to={rec.meetingsHref ?? '#mw-upcoming'}>
+            <span className="mw-eyebrow">Who decides in {city}</span>
+            <strong>{primary.body_name}{primary.member_count ? ` · ${primary.member_count} members` : ''}{primary.last_meeting_date ? `, last met ${humanDate(primary.last_meeting_date)}` : ''}</strong>
+            <span className="mw-note">{members.slice(0, 4).map((m) => `${m.member_name}${m.district ? ` (${m.district})` : m.role_title ? ` (${m.role_title})` : ''}`).join(' · ')}{members.length > 4 ? ` · and ${members.length - 4} more` : ''}</span>
+            <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">See their meetings and votes</span>
+          </Link>
+        ) : null}
+        {(!primary || !city || !first) && (
         <a className="mw-action" href="#mw-facts">
           <span className="mw-eyebrow">How {scope ?? 'your state'} compares</span>
           <strong>Income, housing and more, from the Census</strong>
           <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Jump to {scope ? `${scope}'s` : 'the'} Census facts</span>
         </a>
+        )}
       </div>
       {rec.meetingsHref && <p className="m-0 mt-3"><Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `Browse all ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings and agendas →` : `Browse ${city} meetings and agendas →`}</Link></p>}
     </section>
