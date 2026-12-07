@@ -38,9 +38,10 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
-import { SITE_STYLE, drawableSites, siteCredit, siteKey, siteTitle, toMapSite } from '../stance/siteMarkers'
+import { CLUSTER_KEY, drawableSites, siteCredit, siteKey, toMapSite } from '../stance/siteMarkers'
 import { layerNote, parseLayer, resolveLayer } from '../stance/mapLayer'
 import LayerSwitch from '../stance/LayerSwitch'
+import SiteMarks from '../stance/SiteMarks'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -830,7 +831,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
-  const { key: legend, reading: readingKey } = showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  const { key: legend, reading: readingKey } = showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
   const layerLine = layerNote(choice)
 
   return (
@@ -960,20 +961,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             </text>
           </g>
         )}
-        {/* Data center sites (#2233): every mapped site, a small diamond by status, on plain states. */}
-        {siteMarks.length > 0 && (
-          <g data-sites-layer="">
-            {siteMarks.map(({ site, x, y }) => {
-              const st = SITE_STYLE[site.status]
-              const h = grid.step * 0.6
-              return (
-                <path key={site.id} data-site={site.status} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={grid.step * 0.18} strokeLinejoin="round">
-                  <title>{siteTitle(site)}</title>
-                </path>
-              )
-            })}
-          </g>
-        )}
+        {/* Data center sites (#2233, #2245): every mapped site on plain states; close ones in one numbered bubble. */}
+        {siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 0.7} near={5.2} />}
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (
           <g pointerEvents="none" data-pin={zoom.pin.name}>
