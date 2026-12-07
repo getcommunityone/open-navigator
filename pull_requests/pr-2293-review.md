@@ -5,7 +5,7 @@ title: "feat(topics): add Access to health care as an active topic"
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: d5052d0e94e5e7a304557a49fed604a6a141985e
+head_sha: 0415d55dc0c0293cbc7f5ca9d1beaeb34dd1bd88
 verdict: approve
 ---
 
@@ -20,13 +20,16 @@ Automated review (#648) for PR #2293 on `feat/2292-health-care-topic`. Heuristic
 
 - `dbt_project/seeds/curated_topics.csv`
 - `dbt_project/seeds/topic_activation.csv`
+- `packages/llm/src/llm/typesafe/propositions.py`
+- `packages/llm/tests/test_propositions.py`
+- `pull_requests/pr-2293-review.md`
 - `tests/test_topic_registry.py`
 - `web_app/src/utils/homeTopicTiles.ts`
 - `web_docs/docs/development/topic-activation.md`
 
 ## CI Status
 
-See the PR checks on `d5052d0e94e5`.
+See the PR checks on `0415d55dc0c0`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
