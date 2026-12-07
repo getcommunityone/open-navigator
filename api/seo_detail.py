@@ -45,8 +45,12 @@ from api.student_events import not_student_event
 DETAIL_TIMEOUT_S = 1.5
 DETAIL_TTL_S = 3600.0
 DETAIL_CACHE_MAX = 4096
-# After a failed lookup, skip the warehouse for this long, so pages never queue behind a dead connection.
+# After this many failed lookups in a row, skip the warehouse for DETAIL_RETRY_S, so pages never queue behind a dead
+# connection. One slow query alone doesn't pause the others.
+DETAIL_FAILS_BEFORE_PAUSE = 3
 DETAIL_RETRY_S = 30.0
+# A missing record is remembered for less time than a found one, so a newly loaded record shows up soon.
+DETAIL_MISSING_TTL_S = 600.0
 SITEMAP_TTL_S = 3600.0
 SITEMAP_TIMEOUT_S = 20.0
 DESCRIPTION_MAX = 160
@@ -305,8 +309,16 @@ def decision_meta(row: Mapping[str, Any]) -> RouteMeta:
     extra += _section("About this decision", facts)
     extra += _section("Where it was decided", _meeting_link(row))
     crumbs = [Breadcrumb(SITE_NAME, f"{base}/"), Breadcrumb(headline, f"{base}{path}")]
+    robots = (
+        "noindex, follow" if row.get("is_public_meeting") is False else "index, follow"
+    )
     return RouteMeta(
-        title, description, f"{base}{path}", breadcrumbs=crumbs, body_html_extra=extra
+        title,
+        description,
+        f"{base}{path}",
+        robots=robots,
+        breadcrumbs=crumbs,
+        body_html_extra=extra,
     )
 
 
@@ -343,8 +355,16 @@ def bill_meta(row: Mapping[str, Any]) -> RouteMeta:
         "Where it came up", _meeting_link(row)
     )
     crumbs = [Breadcrumb(SITE_NAME, f"{base}/"), Breadcrumb(head, f"{base}{path}")]
+    robots = (
+        "noindex, follow" if row.get("is_public_meeting") is False else "index, follow"
+    )
     return RouteMeta(
-        title, description, f"{base}{path}", breadcrumbs=crumbs, body_html_extra=extra
+        title,
+        description,
+        f"{base}{path}",
+        robots=robots,
+        breadcrumbs=crumbs,
+        body_html_extra=extra,
     )
 
 
@@ -356,9 +376,22 @@ _MEETING_DATE = (
     "CASE WHEN COALESCE(NULLIF(em.event_date, ''), NULLIF(em.meeting_date, '')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' "
     "THEN COALESCE(NULLIF(em.event_date, ''), NULLIF(em.meeting_date, '')) END"
 )
-# True unless a recording linked to the meeting has a title that marks a student event (#2021).
-_PUBLIC_MEETING = (
-    "NOT EXISTS (SELECT 1 FROM meeting_body sx WHERE sx.event_meeting_id = em.event_meeting_id "
+
+
+def public_video_sql(video_expr: str) -> str:
+    """SQL: true unless a recording with this ``video_id`` has a title that marks a student event (#2021). Matched on
+    ``meeting_body.video_id``, which is indexed (``event_meeting_id`` there is not). A null video is public."""
+    return (
+        f"NOT EXISTS (SELECT 1 FROM meeting_body sx WHERE sx.video_id = {video_expr} "
+        f"AND NOT ({not_student_event('sx', 'meeting_title')}))"
+    )
+
+
+_PUBLIC_MEETING = public_video_sql("em.video_id")
+# For a decision or bill: false when the meeting it came from is a student event.
+_PUBLIC_SOURCE = (
+    "NOT EXISTS (SELECT 1 FROM event_meeting em JOIN meeting_body sx ON sx.video_id = em.video_id "
+    "WHERE em.c1_event_id = {alias}.c1_event_id "
     f"AND NOT ({not_student_event('sx', 'meeting_title')}))"
 )
 
@@ -367,7 +400,7 @@ MEETING_SQL = f"""
            {_MEETING_DATE} AS meeting_date, em.meeting_summary, em.agenda_summary,
            {HEADLINE_COLS},
            (SELECT mb.governing_body_id FROM meeting_body mb
-             WHERE mb.event_meeting_id = em.event_meeting_id AND mb.governing_body_id IS NOT NULL
+             WHERE mb.video_id = em.video_id AND mb.governing_body_id IS NOT NULL
              LIMIT 1) AS governing_body_id,
            (SELECT array_agg(h ORDER BY h) FROM (
                SELECT DISTINCT d.headline AS h FROM event_decision d
@@ -398,7 +431,8 @@ BODY_MEETINGS_SQL = f"""
 DECISION_SQL = f"""
     SELECT d.event_decision_id, d.headline, d.decision_statement, d.outcome, d.primary_theme,
            d.jurisdiction_name, d.city, d.state, d.state_code,
-           em.event_meeting_id, em.body_name AS meeting_name, {_MEETING_DATE} AS meeting_date
+           em.event_meeting_id, em.body_name AS meeting_name, {_MEETING_DATE} AS meeting_date,
+           {_PUBLIC_MEETING} AS is_public_meeting
     FROM event_decision d
     LEFT JOIN event_meeting em ON em.c1_event_id = d.c1_event_id
     WHERE d.event_decision_id = $1
@@ -408,7 +442,8 @@ DECISION_SQL = f"""
 BILL_SQL = f"""
     SELECT b.event_bill_id, b.official_number, b.title, b.leg_type, b.status,
            b.jurisdiction_name, b.city, b.state, b.state_code,
-           em.event_meeting_id, em.body_name AS meeting_name, {_MEETING_DATE} AS meeting_date
+           em.event_meeting_id, em.body_name AS meeting_name, {_MEETING_DATE} AS meeting_date,
+           {_PUBLIC_MEETING} AS is_public_meeting
     FROM event_bill b
     LEFT JOIN event_meeting em ON em.c1_event_id = b.c1_event_id
     WHERE b.event_bill_id = $1
@@ -455,18 +490,24 @@ async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
 
 
 _detail_cache: OrderedDict[str, tuple[float, RouteMeta]] = OrderedDict()
-_detail_state: dict[str, float] = {"retry_at": 0.0}
+_detail_state: dict[str, float] = {"retry_at": 0.0, "fails": 0}
 
 
 async def detail_meta(path: str) -> RouteMeta | None:
     """This detail page's own meta, or None when the path isn't a detail page or the warehouse didn't answer in time
-    (the caller then keeps the default meta). Answers are cached for an hour; a failure pauses lookups briefly."""
+    (the caller then keeps the default meta). Answers are cached for an hour (a missing record for ten minutes);
+    several failures in a row pause lookups briefly."""
     parsed = parse_detail(path)
     if parsed is None:
         return None
     now = time.monotonic()
     hit = _detail_cache.get(path)
-    if hit and now - hit[0] < DETAIL_TTL_S:
+    ttl = (
+        DETAIL_MISSING_TTL_S
+        if hit and hit[1].title == page_title("Not found")
+        else DETAIL_TTL_S
+    )
+    if hit and now - hit[0] < ttl:
         _detail_cache.move_to_end(path)
         return hit[1]
     if now < _detail_state["retry_at"]:
@@ -479,8 +520,12 @@ async def detail_meta(path: str) -> RouteMeta | None:
         logger.warning(
             "SEO: detail meta unavailable for {} ({}); serving the default", path, exc
         )
-        _detail_state["retry_at"] = time.monotonic() + DETAIL_RETRY_S
+        _detail_state["fails"] += 1
+        if _detail_state["fails"] >= DETAIL_FAILS_BEFORE_PAUSE:
+            _detail_state["retry_at"] = time.monotonic() + DETAIL_RETRY_S
+            _detail_state["fails"] = 0
         return None
+    _detail_state["fails"] = 0
     _detail_cache[path] = (time.monotonic(), meta)
     while len(_detail_cache) > DETAIL_CACHE_MAX:
         _detail_cache.popitem(last=False)
@@ -496,47 +541,50 @@ async def detail_meta(path: str) -> RouteMeta | None:
 class SitemapKind:
     kind: str
     prefix: str  # the app's route prefix
-    count_sql: str
-    page_sql: str  # $1 = offset; returns (id, lastmod)
+    base_sql: str  # one row per listed page: (id, lastmod)
 
 
 SITEMAP_KINDS: dict[str, SitemapKind] = {
     "meetings": SitemapKind(
         "meetings",
         "meetings",
-        f"SELECT count(*) FROM event_meeting em WHERE {_PUBLIC_MEETING}",
-        f"SELECT em.event_meeting_id AS id, {_MEETING_DATE} AS lastmod FROM event_meeting em "
-        f"WHERE {_PUBLIC_MEETING} ORDER BY em.event_meeting_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+        f"SELECT em.event_meeting_id AS id, {_MEETING_DATE} AS lastmod FROM event_meeting em WHERE {_PUBLIC_MEETING}",
     ),
     "bodies": SitemapKind(
         "bodies",
         "bodies",
-        "SELECT count(*) FROM governing_body WHERE meeting_count > 0",
-        "SELECT governing_body_id AS id, last_meeting_date AS lastmod FROM governing_body "
-        f"WHERE meeting_count > 0 ORDER BY governing_body_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+        "SELECT governing_body_id AS id, last_meeting_date AS lastmod FROM governing_body WHERE meeting_count > 0",
     ),
     "decisions": SitemapKind(
         "decisions",
         "decisions",
-        "SELECT count(*) FROM event_decision",
-        "SELECT event_decision_id AS id, extracted_at AS lastmod FROM event_decision "
-        f"ORDER BY event_decision_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+        "SELECT d.event_decision_id AS id, d.extracted_at AS lastmod FROM event_decision d "
+        f"WHERE {_PUBLIC_SOURCE.format(alias='d')}",
     ),
     "bills": SitemapKind(
         "bills",
         "bills",
-        "SELECT count(*) FROM event_bill",
-        "SELECT event_bill_id AS id, extracted_at AS lastmod FROM event_bill "
-        f"ORDER BY event_bill_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+        "SELECT b.event_bill_id AS id, b.extracted_at AS lastmod FROM event_bill b "
+        f"WHERE {_PUBLIC_SOURCE.format(alias='b')}",
     ),
 }
 
+
+def starts_sql(k: SitemapKind) -> str:
+    """The first id of each 50,000-row file, in id order: one sort an hour instead of a deep OFFSET per file."""
+    return (
+        f"SELECT id FROM (SELECT id, row_number() OVER (ORDER BY id) AS rn FROM ({k.base_sql}) b) x "
+        f"WHERE (rn - 1) % {SITEMAP_MAX_URLS} = 0 ORDER BY id"
+    )
+
+
+def chunk_sql(k: SitemapKind, last: bool) -> str:
+    """One file's rows: ids from its start ($1) up to the next file's start ($2), unless it's the last file."""
+    upper = "" if last else " AND id < $2"
+    return f"SELECT id, lastmod FROM ({k.base_sql}) b WHERE id >= $1{upper} ORDER BY id LIMIT {SITEMAP_MAX_URLS}"
+
+
 _sitemap_cache: dict[Any, tuple[float, Any]] = {}
-
-
-def chunk_count(rows: int) -> int:
-    """How many 50,000-URL files ``rows`` records need."""
-    return -(-max(rows, 0) // SITEMAP_MAX_URLS)
 
 
 def sitemap_file_path(kind: str, n: int) -> str:
@@ -562,34 +610,39 @@ async def _cached(key: Any, make: Any) -> Any:
     return value
 
 
-async def sitemap_sections() -> list[str]:
-    """The detail sitemap paths for the index (``/sitemap-meetings-1.xml`` …). A table that can't be counted right now
-    is left out of the index rather than guessed at."""
+async def _chunk_starts() -> dict[str, list[Any]]:
+    """Each kind's file start ids, cached for an hour. A kind whose table can't be read right now is left out."""
     from api.routes.search_postgres import get_db_pool
 
-    async def counts() -> dict[str, int]:
+    async def load() -> dict[str, list[Any]]:
         pool = await get_db_pool()
-        out: dict[str, int] = {}
+        out: dict[str, list[Any]] = {}
         async with pool.acquire() as conn:
             for k in SITEMAP_KINDS.values():
                 try:
-                    out[k.kind] = int(await conn.fetchval(k.count_sql) or 0)
+                    out[k.kind] = [r["id"] for r in await conn.fetch(starts_sql(k))]
                 except Exception as exc:  # noqa: BLE001 - one missing table doesn't drop the others
                     logger.warning(
-                        "SEO: can't count {} for the sitemap: {}", k.kind, exc
+                        "SEO: can't list {} for the sitemap: {}", k.kind, exc
                     )
         return out
 
+    return await _cached("starts", load)
+
+
+async def sitemap_sections() -> list[str]:
+    """The detail sitemap paths for the index (``/sitemap-meetings-1.xml`` …). A table that can't be read right now is
+    left out of the index rather than guessed at."""
     try:
-        found = await _cached("counts", counts)
+        starts = await _chunk_starts()
     except Exception as exc:  # noqa: BLE001
         logger.warning("SEO: detail sitemaps unavailable ({})", exc)
         return []
     return [
         sitemap_file_path(k, n)
         for k in SITEMAP_KINDS
-        if k in found
-        for n in range(1, chunk_count(found[k]) + 1)
+        if k in starts
+        for n in range(1, len(starts[k]) + 1)
     ]
 
 
@@ -598,17 +651,20 @@ async def sitemap_chunk(kind: str, n: int) -> list[SitemapUrl] | None:
     k = SITEMAP_KINDS.get(kind)
     if k is None or n < 1:
         return None
+    starts = (await _chunk_starts()).get(kind)
+    if starts is None:
+        raise ConnectionError(f"{kind} can't be listed right now")
+    if n > len(starts):
+        return None
     from api.routes.search_postgres import get_db_pool
+
+    last = n == len(starts)
+    args = (starts[n - 1],) if last else (starts[n - 1], starts[n])
 
     async def page() -> list[dict[str, Any]]:
         pool = await get_db_pool()
         async with pool.acquire() as conn:
-            return [
-                dict(r)
-                for r in await conn.fetch(k.page_sql, (n - 1) * SITEMAP_MAX_URLS)
-            ]
+            return [dict(r) for r in await conn.fetch(chunk_sql(k, last), *args)]
 
     rows = await _cached((kind, n), page)
-    if not rows:
-        return None
     return chunk_urls(kind, rows)

@@ -99,11 +99,11 @@ def no_warehouse(monkeypatch):
     monkeypatch.setattr(seo_detail, "sitemap_sections", no_sections)
     seo_detail._detail_cache.clear()
     seo_detail._sitemap_cache.clear()
-    seo_detail._detail_state["retry_at"] = 0.0
+    seo_detail._detail_state.update(retry_at=0.0, fails=0)
     yield
     seo_detail._detail_cache.clear()
     seo_detail._sitemap_cache.clear()
-    seo_detail._detail_state["retry_at"] = 0.0
+    seo_detail._detail_state.update(retry_at=0.0, fails=0)
 
 
 @pytest.fixture
@@ -851,12 +851,14 @@ def test_warehouse_down_keeps_the_default_and_backs_off(monkeypatch, built_index
         raise ConnectionError("down")
 
     monkeypatch.setattr(seo_detail, "_fetch_detail", down)
-    for _ in range(3):
+    for _ in range(5):
         h = _head(
             _get("/api/spa-shell", headers={"X-Original-URI": "/meetings/1"}).text
         )
         assert h.title == seo.DEFAULT_TITLE and h.meta["robots"] == "index, follow"
-    assert len(calls) == 1  # backed off after the first failure
+    assert (
+        len(calls) == seo_detail.DETAIL_FAILS_BEFORE_PAUSE
+    )  # paused after that many failures in a row
 
 
 def test_slow_warehouse_times_out(monkeypatch):
@@ -883,16 +885,6 @@ def test_sitemap_index_lists_detail_sitemaps(monkeypatch, stories):
         f"{BASE}/sitemap-meetings-2.xml",
         f"{BASE}/sitemap-bodies-1.xml",
         f"{BASE}/docs/sitemap.xml",
-    ]
-
-
-def test_chunk_count_splits_at_50k():
-    assert [seo_detail.chunk_count(n) for n in (0, 1, 50_000, 50_001, 137_000)] == [
-        0,
-        1,
-        1,
-        2,
-        3,
     ]
 
 
@@ -927,5 +919,86 @@ def test_detail_sitemap_file(monkeypatch):
 
 
 def test_sitemap_queries_keep_student_events_and_people_out():
-    assert "meeting_title" in seo_detail.SITEMAP_KINDS["meetings"].page_sql
+    for k in ("meetings", "decisions", "bills"):
+        assert "meeting_title" in seo_detail.SITEMAP_KINDS[k].base_sql, k
     assert set(seo_detail.SITEMAP_KINDS) == {"meetings", "bodies", "decisions", "bills"}
+
+
+def test_student_event_decision_and_bill_are_noindex():
+    d = {
+        "event_decision_id": "d1",
+        "headline": "Awards night",
+        "is_public_meeting": False,
+    }
+    b = {"event_bill_id": "b1", "official_number": "R-1", "is_public_meeting": False}
+    assert seo_detail.decision_meta(d).robots == "noindex, follow"
+    assert seo_detail.bill_meta(b).robots == "noindex, follow"
+    assert (
+        seo_detail.decision_meta({**d, "is_public_meeting": None}).robots
+        == "index, follow"
+    )
+
+
+def test_detail_sql_reads_student_flag_and_uses_indexed_video_id():
+    for sql in (seo_detail.MEETING_SQL, seo_detail.DECISION_SQL, seo_detail.BILL_SQL):
+        assert "is_public_meeting" in sql and "sx.video_id = em.video_id" in sql
+    assert "event_meeting_id = em.event_meeting_id" not in seo_detail.MEETING_SQL
+
+
+def test_sitemap_chunks_page_by_start_id_not_offset(monkeypatch):
+    starts = {"meetings": [1, 50_007, 100_013], "bodies": []}
+    calls = []
+
+    async def fake_starts():
+        return starts
+
+    class Conn:
+        async def fetch(self, sql, *args):
+            calls.append((sql, args))
+            return [{"id": args[0], "lastmod": None}]
+
+    class Pool:
+        def acquire(self):
+            class Ctx:
+                async def __aenter__(self):
+                    return Conn()
+
+                async def __aexit__(self, *a):
+                    return False
+
+            return Ctx()
+
+    async def get_pool():
+        return Pool()
+
+    import api.routes.search_postgres as sp
+
+    monkeypatch.setattr(seo_detail, "_chunk_starts", fake_starts)
+    monkeypatch.setattr(sp, "get_db_pool", get_pool)
+    mid = asyncio.run(seo_detail.sitemap_chunk("meetings", 2))
+    last = asyncio.run(seo_detail.sitemap_chunk("meetings", 3))
+    assert [u.loc for u in mid] == [f"{BASE}/meetings/50007"]
+    assert (
+        calls[0][1] == (50_007, 100_013)
+        and "id < $2" in calls[0][0]
+        and "OFFSET" not in calls[0][0]
+    )
+    assert calls[1][1] == (100_013,) and "id < $2" not in calls[1][0]
+    assert last[0].loc == f"{BASE}/meetings/100013"
+    assert asyncio.run(seo_detail.sitemap_chunk("meetings", 4)) is None
+    assert asyncio.run(seo_detail.sitemap_chunk("bodies", 1)) is None
+
+
+def test_one_slow_lookup_does_not_pause_the_others(monkeypatch):
+    calls = []
+
+    async def flaky(kind, rid, path):
+        calls.append(rid)
+        if rid == "1":
+            raise TimeoutError
+        return seo_detail.not_found_meta(path)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", flaky)
+    assert asyncio.run(seo_detail.detail_meta("/meetings/1")) is None
+    assert asyncio.run(seo_detail.detail_meta("/meetings/2")) is not None
+    assert calls == ["1", "2"]
