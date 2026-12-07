@@ -69,6 +69,12 @@ when a topic count is larger than its denominator (never capped to 100%).
   (`recorded_meeting_year`, a lean table, `topic_legislation_bill`) is checked with `to_regclass` and skipped, not a 500.
   `topic_legislation_bill` is gold-only today, so `bills_available` is false on the public serving path.
 
+**`scope.city` is the canonical name (#1354).** At city scope the response's `scope.city` is the government's name from
+`public.jurisdictions` (`name`, matched within `state_code` by the same whole-name rule as the filter), so `?city=tuscaloosa`
+answers `"Tuscaloosa"`, not `"tuscaloosa"`. A city that is a prefix of its county still resolves to the city; no prefix
+guessing, so `?city=tusc` finds nothing. When no government matches, `scope.city` echoes what was passed and the rows are
+empty (no invented name). One small query per request, at city scope only. `GET /api/topics/yoy` does the same.
+
 ### `GET /api/topics/{topic}/period-compare?state=&from=&to=`
 
 Rows `[{key, label, earlier_share, later_share, earlier_meetings, later_meetings, earlier_recorded, later_recorded}]`, by

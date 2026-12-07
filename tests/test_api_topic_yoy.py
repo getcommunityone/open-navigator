@@ -25,11 +25,16 @@ def _every_curated_topic_active(monkeypatch):
 class _Conn:
     def __init__(self, rows: list[dict[str, Any]]):
         self.rows = rows
+        self.canonical: str | None = None
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
         self.calls.append((sql, params))
         return self.rows
+
+    async def fetchval(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        return self.canonical
 
 
 class _Acquire:
@@ -123,10 +128,23 @@ def test_scope_params_reach_every_leg(monkeypatch) -> None:
 
     body = _get(monkeypatch, pool, {"state": "ga", "city": "Atlanta"}).json()
     assert body["scope"] == {"level": "city", "state_code": "GA", "state": "Georgia", "city": "Atlanta"}
-    sql, params = conn.calls[0]
+    sql, params = conn.calls[1]  # calls[0] is the canonical-name lookup
     # Two legs (topic_meeting_year and recorded_meeting_year) each filter on state and city.
     assert params.count("GA") == 2 and params.count("atlanta") == 2
     assert "topic_meeting_year" in sql and "recorded_meeting_year" in sql
+
+
+def test_city_scope_answers_the_canonical_name(monkeypatch) -> None:
+    conn = _Conn([_row(100001, "data-centers", 31, 65, 794, 790)])
+    conn.canonical = "Atlanta"
+
+    async def pool():
+        return _Pool(conn)
+
+    body = _get(monkeypatch, pool, {"state": "ga", "city": "atlanta"}).json()
+    assert body["scope"]["city"] == "Atlanta"
+    assert conn.calls[0][1] == ("GA", "atlanta")
+    assert conn.calls[1][1].count("atlanta") == 2  # the filter is unchanged
 
 
 def test_source_filter_and_validation(monkeypatch) -> None:
