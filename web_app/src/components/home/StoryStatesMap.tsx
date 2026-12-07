@@ -727,7 +727,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     const code = b.code
     const loaded = preloadStoryRoutes()
     onDrillStart?.(code)
-    drillThen(mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]'), { selector: `rect[data-state="${code}"]` }, () =>
+    const svg = mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]')
+    drillThen(svg, { selector: `rect[data-state="${code}"]` }, () =>
       // The chunk is normally in by now. A transition keeps the zoomed map on screen until the route is ready, so the switch
       // never shows the route's "Loading Data story…" fallback (a slow network waits at most 1.5 s, then navigates anyway).
       // The promise holds the map at its zoomed frame until the route has swapped (drillThen restores it after).
@@ -735,7 +736,16 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         startTransition(() => {
           void navigate(href(code), { state: DRILL_FROM_NATIONAL })
         })
-        return new Promise((r) => window.setTimeout(r, 600))
+        // Hold the zoomed frame until this map has left the page (the story replaced it), not for a fixed time: on a slow
+        // device the switch can take longer than any fixed hold, and restoring early flashed the national map (#2125).
+        return new Promise<void>((resolve) => {
+          const started = performance.now()
+          const tick = () => {
+            if (!svg?.isConnected || performance.now() - started > 6000) resolve()
+            else window.requestAnimationFrame(tick)
+          }
+          window.requestAnimationFrame(tick)
+        })
       }),
     )
   }
