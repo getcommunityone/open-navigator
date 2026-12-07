@@ -290,6 +290,14 @@ print('Yes Vacuum complete')
 "
 ```
 
+## Worker health check (#2250)
+
+`python main.py serve` runs `API_WORKERS` uvicorn workers (default 4). uvicorn pings each worker and restarts any that
+doesn't answer within `timeout_worker_healthcheck`. uvicorn's own default is 5 seconds. On a loaded machine (a dbt
+build, a vacuum), a busy worker missed that, died mid-request and restarted, so every request timed out. We pass
+`API_WORKER_HEALTHCHECK_S` instead (default 60). To see whether workers are being restarted, look for repeated
+`Child process [...] died` lines in `logs/api.log`.
+
 ## Monitoring
 
 ### Health Check
