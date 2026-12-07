@@ -842,7 +842,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption, unitCaption].filter(Boolean).join(' · ')
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
-    ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
+    // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
     hasStance
       ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
       : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
