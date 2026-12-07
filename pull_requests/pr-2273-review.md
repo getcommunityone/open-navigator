@@ -36,7 +36,7 @@ conflicts for a person; `event_meeting` is untouched.
 
 ## Nits
 
-- 🔵 `int_event_meeting__spoken_date` reads every transcript's opening on each build (486 s). Follow-up #2275 makes it
+- 🔵 `int_event_meeting__spoken_date` reads every transcript's opening on each build (486 s). Follow-up #2276 makes it
   incremental.
 - 🔵 `spoken_weekday_for_match` builds a regex from the matched words; they are letters, digits and hyphens only, so
   this is safe, but worth knowing if the pattern ever widens.
