@@ -1,0 +1,17 @@
+/* #2189: homelessness and housing conferences: a pin map (one pin per city) and a dated list. */
+.cf-map { height: 320px; margin: 8px 0 4px; border: 1px solid var(--rule); }
+.cf-map .leaflet-container { height: 100%; width: 100%; }
+.cf-pop p { margin: 0 0 4px; font-size: 12.5px; }
+.cf-pop strong { display: block; font-size: 13px; margin-bottom: 4px; }
+.cf-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.cf-item { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--rule); }
+.cf-when { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--ink); }
+.cf-name { margin: 0; font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.cf-name a { color: var(--violet-ink); }
+.cf-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.cf-tag { display: inline-block; margin-left: 6px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase;
+  letter-spacing: 0.04em; padding: 0 5px; border: 1px solid var(--rule); color: var(--ink-2); }
+@media (max-width: 479px) {
+  .cf-item { grid-template-columns: 1fr; gap: 2px; }
+  .cf-map { height: 240px; }
+}

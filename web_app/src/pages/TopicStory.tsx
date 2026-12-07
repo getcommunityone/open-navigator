@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -77,6 +77,8 @@ import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolic
 import UpcomingPanel from '../components/stance/UpcomingPanel'
 import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
 import MovingPanel from '../components/stance/MovingPanel'
+import { useTopicConferences } from '../hooks/useTopicConferences'
+import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
 import { useTopicMoving } from '../hooks/useTopicMoving'
 import { movingAvailability, movingHeadline } from '../utils/topicMoving'
 import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
@@ -100,6 +102,9 @@ import { HOUSE_STYLE } from '../utils/houseTheme'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
+
+// Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
+const ConferencesPanel = lazy(() => import('../components/stance/ConferencesPanel'))
 
 /**
  * A topic story (#1013): one curated topic's meetings, told from the transcript record. Since #1224 it is told screen by
@@ -393,6 +398,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const ballot = useTopicBallotMeasures(def.slug, stateCode)
   // Where it's moving (#2182): places active on it in the last weeks; the same cache entry as the screen's panel.
   const moving = useTopicMoving(def.slug, stateCode)
+  // Conferences (#2189): the same cache entry as the screen's panel.
+  const conferences = useTopicConferences(def.slug, stateCode)
   // What's coming up (#1302): the same query (and cache entry) as the screen's panel.
   const upcoming = useTopicUpcoming(def.slug, stateCode, city)
   // Who's working on this (#1345): the same query (and cache entry) as the screen's panel.
@@ -411,6 +418,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const availability: Partial<Record<TopicScreenId, ScreenAvailability>> = {
     moving: movingAvailability(loadOf(moving), moving.data),
     upcoming: upcomingAvailability(loadOf(upcoming), upcoming.data),
+    conferences: conferencesAvailability(loadOf(conferences), conferences.data),
     nonprofits: nonprofitsAvailability(loadOf(nonprofits), nonprofits.data),
     outcomes: outcomesAvailability(loadOf(outcomes), outcomes.data),
     timeline: avail(captionQ, () => meetingCount > 0),
@@ -635,6 +643,16 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               subject={subject}
               basePath={`/stories/${def.slug}`}
             />
+          ),
+        }
+      case 'conferences':
+        return {
+          headline: loadingOr(conferences, 'conferences', () => conferencesHeadline(conferences.data, stateName ?? null)),
+          context: `National and state conferences on homelessness and housing, where people working on it meet. Each links its organizer; the list is read daily from CoC Alliance.${stateName ? ` National conferences are kept in a state's view.` : ''}`,
+          right: (
+            <Suspense fallback={<p className="sc-note" role="status">Loading conferences…</p>}>
+              <ConferencesPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} />
+            </Suspense>
           ),
         }
       case 'nonprofits':
