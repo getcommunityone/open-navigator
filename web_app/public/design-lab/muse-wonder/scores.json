@@ -7,9 +7,30 @@
   "tokens_or_cost": null,
   "recommended": "search",
   "concepts": {
-    "search": { "visual": 7.8, "usability": 8.0, "trust": 8.2, "discoverability": 7.7, "mobile": 6.8, "engagement": 7.6 },
-    "map": { "visual": 7.3, "usability": 6.7, "trust": 7.1, "discoverability": 7.4, "mobile": 6.1, "engagement": 7.3 },
-    "stories": { "visual": 7.0, "usability": 7.1, "trust": 7.5, "discoverability": 6.7, "mobile": 6.6, "engagement": 7.3 }
+    "search": {
+      "visual": 7.8,
+      "usability": 8.0,
+      "trust": 8.2,
+      "discoverability": 7.7,
+      "mobile": 6.8,
+      "engagement": 7.6
+    },
+    "map": {
+      "visual": 7.3,
+      "usability": 6.7,
+      "trust": 7.1,
+      "discoverability": 7.4,
+      "mobile": 6.1,
+      "engagement": 7.3
+    },
+    "stories": {
+      "visual": 7.0,
+      "usability": 7.1,
+      "trust": 7.5,
+      "discoverability": 6.7,
+      "mobile": 6.6,
+      "engagement": 7.3
+    }
   },
   "rounds": [
     {
@@ -17,9 +38,30 @@
       "reviewer": "d3ec2cba-15c4-4238-9ce7-db1515b19f06",
       "recommended": "stories",
       "scores": {
-        "search": { "visual": 6, "usability": 6, "trust": 5.5, "discoverability": 6.5, "mobile": 3, "engagement": 5.5 },
-        "map": { "visual": 5.5, "usability": 5.5, "trust": 5, "discoverability": 7, "mobile": 3.5, "engagement": 6 },
-        "stories": { "visual": 7, "usability": 6.5, "trust": 6, "discoverability": 5.5, "mobile": 6, "engagement": 7 }
+        "search": {
+          "visual": 6,
+          "usability": 6,
+          "trust": 5.5,
+          "discoverability": 6.5,
+          "mobile": 3,
+          "engagement": 5.5
+        },
+        "map": {
+          "visual": 5.5,
+          "usability": 5.5,
+          "trust": 5,
+          "discoverability": 7,
+          "mobile": 3.5,
+          "engagement": 6
+        },
+        "stories": {
+          "visual": 7,
+          "usability": 6.5,
+          "trust": 6,
+          "discoverability": 5.5,
+          "mobile": 6,
+          "engagement": 7
+        }
       },
       "top_findings": [
         "\"in National\" scope grammar on national cards",
@@ -41,13 +83,34 @@
       "reviewer": "811d6b24-6a3f-4050-b52b-a9540da97063",
       "recommended": "search",
       "scores": {
-        "search": { "visual": 6.5, "usability": 6.5, "trust": 6.0, "discoverability": 7.0, "mobile": 6.0, "engagement": 6.0 },
-        "map": { "visual": 6.5, "usability": 5.5, "trust": 6.0, "discoverability": 5.5, "mobile": 5.0, "engagement": 6.5 },
-        "stories": { "visual": 6.5, "usability": 5.5, "trust": 5.5, "discoverability": 5.0, "mobile": 5.5, "engagement": 5.5 }
+        "search": {
+          "visual": 6.5,
+          "usability": 6.5,
+          "trust": 6.0,
+          "discoverability": 7.0,
+          "mobile": 6.0,
+          "engagement": 6.0
+        },
+        "map": {
+          "visual": 6.5,
+          "usability": 5.5,
+          "trust": 6.0,
+          "discoverability": 5.5,
+          "mobile": 5.0,
+          "engagement": 6.5
+        },
+        "stories": {
+          "visual": 6.5,
+          "usability": 5.5,
+          "trust": 5.5,
+          "discoverability": 5.0,
+          "mobile": 5.5,
+          "engagement": 5.5
+        }
       },
       "top_findings": [
         "Scoped counts contradicted each other (city count beside a state-only figure)",
-        "\"increase of 2.\" — quote truncated at a decimal point",
+        "\"increase of 2.\" \u2014 quote truncated at a decimal point",
         "\"Delaney Property Group\" matched as a property-tax decision",
         "National Census choropleth uncoloured; negative income rendered \"$-14,388\"",
         "Explorer defaulted its detail panel to District of Columbia; county level drew no map",
@@ -66,9 +129,30 @@
       "reviewer": "36a9ddfa-fecd-432f-9d55-98272fd25c1f",
       "recommended": "search",
       "scores": {
-        "search": { "visual": 7.8, "usability": 8.0, "trust": 8.2, "discoverability": 7.7, "mobile": 6.8, "engagement": 7.6 },
-        "map": { "visual": 7.3, "usability": 6.7, "trust": 7.1, "discoverability": 7.4, "mobile": 6.1, "engagement": 7.3 },
-        "stories": { "visual": 7.0, "usability": 7.1, "trust": 7.5, "discoverability": 6.7, "mobile": 6.6, "engagement": 7.3 }
+        "search": {
+          "visual": 7.8,
+          "usability": 8.0,
+          "trust": 8.2,
+          "discoverability": 7.7,
+          "mobile": 6.8,
+          "engagement": 7.6
+        },
+        "map": {
+          "visual": 7.3,
+          "usability": 6.7,
+          "trust": 7.1,
+          "discoverability": 7.4,
+          "mobile": 6.1,
+          "engagement": 7.3
+        },
+        "stories": {
+          "visual": 7.0,
+          "usability": 7.1,
+          "trust": 7.5,
+          "discoverability": 6.7,
+          "mobile": 6.6,
+          "engagement": 7.3
+        }
       },
       "top_findings": [
         "Search: stance-map panel is a dead grey block until the lazy map loads; \"mostly opposed\" headline on a ~51% split; long input-heavy 390px column; British spellings and inconsistent date formats",
@@ -76,11 +160,72 @@
         "Stories: \"More data stories\" heading sits over non-data-center stories; lead story is one quote beside a large empty map panel; section subhead overpromises city evidence where a card falls back to state data"
       ],
       "changes": [
-        "None after round 3 — the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
+        "None after round 3 \u2014 the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
       ]
+    },
+    {
+      "round": 4,
+      "reviewer": "blind Claude sub-agent (screenshots only), get-to-9 pass 1",
+      "recommended": "search",
+      "scores_by_image": {
+        "1-desktop-national": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 6,
+          "engagement": 6
+        },
+        "2-desktop-scoped": {
+          "visual": 6,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 7,
+          "mobile": 6,
+          "engagement": 5
+        },
+        "3-phone-national": {
+          "visual": 5,
+          "usability": 4,
+          "trust": 7,
+          "discoverability": 7,
+          "mobile": 3,
+          "engagement": 5
+        },
+        "4-phone-scoped": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 7,
+          "mobile": 7,
+          "engagement": 5
+        }
+      },
+      "top_findings": [
+        "Phone meeting rows crushed the title to ~100px",
+        "Census cards overflowed the phone viewport",
+        "Census copy: 52 vs 56 areas and 'export' jargon",
+        "Scoped map heading promised sides it did not draw; colour caption shown anyway",
+        "Take part pointed at an unrelated meeting nationally and a dead end in Tuscaloosa",
+        "Stale 2018 and state-only quotes; doubled closing quote marks"
+      ]
+    },
+    {
+      "round": 5,
+      "reviewer": "pending: owner's four-judge check (Claude, ChatGPT, Grok, Gemini)",
+      "recommended": "search",
+      "scores": null
     }
   ],
-  "axe": { "violations_desktop": 0, "violations_phone": 0 },
-  "checks": { "tsc": "pass (no design-lab or App.tsx errors)", "lint": "pass (eslint --max-warnings 0 on src/pages/design-lab and src/App.tsx)", "build": "pass (vite build)" },
+  "axe": {
+    "violations_desktop": 0,
+    "violations_phone": 0,
+    "violations": 0
+  },
+  "checks": {
+    "tsc": "pass (no design-lab or App.tsx errors)",
+    "lint": "pass (eslint --max-warnings 0 on src/pages/design-lab and src/App.tsx)",
+    "build": "pass (vite build)"
+  },
   "ceilings": "Recommended concept (search) plateaus at 7.6-8.2, below 9 on every axis, after three independent review rounds; a fourth iteration was not run because the owner asked to finish on demand. Recorded blockers: (1) the production stance map is reused unmodified, so its headline (\"mostly opposed\" on ~51% of speakers), its '50 states with at least one' caption beside grey states, and its extra legend entry cannot be corrected from the lab without forking a production component; (2) on this heavily loaded machine the lazy stance-map panel and some screenshot pages are still rendering when the scaffold shoot script captures them (bare 'Loading...' and empty grey panels in 2 of 13 round-3 shots), which the reviewer scored as visible dead space; (3) axe-core (WCAG 2.2 AA) was run at 1440px and 390px before the final rebuild and found 0 violations at both widths; it was not re-run on the final build. Also: the scaffold registry.ts MODELS list does not include muse-wonder and the scaffold may not be edited, so the compare page does not list this entry (the concept routes work via the glob import)."
 }

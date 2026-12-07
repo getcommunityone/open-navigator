@@ -6,7 +6,7 @@ import api from '../../../lib/api'
 import { highlightSnippet } from '../../../lib/highlight'
 import { fetchTopicStates } from '../../../api/topics'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
-import { LabShell, SectionHead, StoriesGrid, TakePart, TopicPills, UpcomingMeetings } from './shared'
+import { AddressSearch, LabShell, SectionHead, StoriesGrid, TakePart, TopicPills, UpcomingMeetings } from './shared'
 import { TOPICS, cleanSnippet, humanDate, isWeakMatch, placePhrase, useLabScope } from './data'
 
 const LabStanceMap = lazy(() => import('./stance'))
@@ -48,6 +48,8 @@ export default function SearchConcept() {
   const results = resultsQ.data?.results.decisions ?? []
   const submit = (e: React.FormEvent) => { e.preventDefault(); const n = new URLSearchParams(sp); if (q.trim()) n.set('q', q.trim()); else n.delete('q'); setSp(n, { preventScrollReset: true }) }
   const place = placePhrase(state, city)
+  const [placeOpen, setPlaceOpen] = useState(false)
+  const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
   return (
     <LabShell concept="search">
       <section className="mw-wrap mw-hero">
@@ -59,6 +61,13 @@ export default function SearchConcept() {
           <button type="submit" className="mw-btn">Search the record</button>
         </form>
         <LiveLine state={state} />
+        {!state && (
+          <div className="mw-place-prompt">
+            {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
+              <button type="button" className="mw-place-chip" onClick={() => setPlaceOpen(true)}><span aria-hidden="true">📍</span> See your town: enter a city or address</button>
+            )}
+          </div>
+        )}
       </section>
 
       {qParam && (
@@ -93,12 +102,11 @@ export default function SearchConcept() {
       </section>
 
       <section className="mw-wrap mw-section">
-        <SectionHead eyebrow="Where people stand" title={`${mapTopic.label}: who spoke for and against`} note={state ? 'Pick a town on the map to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
+        <SectionHead eyebrow="Where people stand" title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
         <TopicPills only={['data-centers', 'license-plate-readers']} value={mapTopic.id} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
         <div className="mw-card p-3 sm:p-5 mt-3">
           <Suspense fallback={loadingMap}><LabStanceMap topicId={mapTopic.topicId!} slug={mapTopic.id === 'license-plate-readers' ? 'license-plate-readers' : 'data-centers'} state={state} city={city} concept="search" /></Suspense>
         </div>
-        <p className="mw-small mt-2 mb-0">Red, green and purple mean a side only: spoke against, spoke for, spoke with no side. Grey means no side on record. Census values below are blue.</p>
       </section>
 
       <section className="mw-wrap mw-section" id="mw-upcoming">

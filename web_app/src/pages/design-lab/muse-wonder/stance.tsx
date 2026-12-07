@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicPlaces, fetchTopicStates, fetchTopicStanceMap } from '../../../api/topics'
@@ -13,6 +13,7 @@ import { base, cleanSnippet } from './data'
 import './lab.css'
 
 // Production stance maps, reused unmodified (#2116): StoryStatesMap for the nation, TopicCountyMap for a state.
+// Both carry the stories page's layer switch (#2233): comments or data center locations, kept in ?layer=.
 // Loaded lazily so a concept's first paint does not wait on the map code.
 /* --------------------------------- stance map -------------------------------- */
 export default function LabStanceMap({ topicId, slug, state, city, concept }: { topicId: number; slug: string; state: string | null; city: string | null; concept: string }) {
@@ -57,7 +58,7 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
   }, [slug, posQ.data, stanceQ.data])
   const href = (code: string) => `${base(concept)}?state=${encodeURIComponent(code)}`
   const national = (
-    <StoryStatesMap revealFullGrid phoneStateRow byState={statesQ.data?.states} quotes={quotes} stance={stance.length ? stance : undefined} stanceLoading={stanceQ.isLoading || posQ.isLoading} stanceUnit={slug === 'data-centers' ? 'speakers' : 'meetings'} positions={topicPositions(slug)} highlight={state} href={href} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} />
+    <StoryStatesMap revealFullGrid phoneStateRow siteLayer={slug === 'data-centers'} byState={statesQ.data?.states} quotes={quotes} stance={stance.length ? stance : undefined} stanceLoading={stanceQ.isLoading || posQ.isLoading} stanceUnit={slug === 'data-centers' ? 'speakers' : 'meetings'} positions={topicPositions(slug)} highlight={state} href={href} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} />
   )
   if (statesQ.isPending || !topoWarm) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} label="Loading the map…" />
   if (statesQ.isError) {
@@ -73,7 +74,7 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
     return (
       <>
         {national}
-        <RankList title="Most meetings, by state" rows={topStates.map((r) => ({ key: r.state_code, name: r.state ?? STATE_CODE_TO_NAME[r.state_code] ?? r.state_code, n: r.meetings, href: href(r.state_code) }))} />
+        <RankList strip title="Most meetings, by state" rows={topStates.map((r) => ({ key: r.state_code, name: r.state ?? STATE_CODE_TO_NAME[r.state_code] ?? r.state_code, n: r.meetings, href: href(r.state_code) }))} />
       </>
     )
   }
@@ -87,35 +88,54 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
   )
 }
 
-function RankList({ title, rows }: { title: string; rows: Array<{ key: string; name: string; n: number; href: string; current?: boolean }> }) {
+interface RankRow { key: string; name: string; n: number; href: string; current?: boolean; type?: string | null; rank?: number; gapBefore?: boolean }
+function RankList({ title, rows, strip = false, footer }: { title: string; rows: RankRow[]; strip?: boolean; footer?: ReactNode }) {
   if (!rows.length) return null
   return (
-    <div className="mw-rank">
-      <h3 className="mw-h4 m-0">{title}</h3>
+    <div className={`mw-rank${strip ? ' mw-rank-strip mt-4' : ''}`}>
+      <h3 className="mw-h4 m-0 mb-2">{title}</h3>
       <ol className="m-0 p-0" style={{ listStyle: 'none' }}>
         {rows.map((r, i) => (
           <li key={r.key}>
+            {r.gapBefore && <div className="mw-rank-gap" aria-hidden="true">…</div>}
             <a className="mw-rank-row" href={r.href} aria-current={r.current ? 'true' : undefined}>
-              <span><span className="mw-mono mw-rank-n">{i + 1}</span> {r.name}</span>
+              <span><span className="mw-mono mw-rank-n">{r.rank ?? i + 1}</span> {r.name}{r.type && <span className="mw-type">{r.type}</span>}</span>
               <span className="mw-mono">{r.n.toLocaleString('en-US')}</span>
             </a>
           </li>
         ))}
       </ol>
+      {footer}
     </div>
   )
 }
 
+const TYPE_LABEL: Record<string, string> = { city: 'city', town: 'town', village: 'village', county: 'county', township: 'township', school_district: 'school district' }
 function StatePlaces({ topicId, state, city, concept }: { topicId: number; state: string; city: string | null; concept: string }) {
   const placesQ = useQuery({ queryKey: ['mw', 'places', topicId, state], queryFn: () => fetchTopicPlaces(topicId, state), staleTime: 5 * 60_000, retry: 1 })
-  const rows = (placesQ.data?.by_place ?? []).filter((p) => p.jurisdiction_name).slice(0, 5)
+  const all = [...(placesQ.data?.by_place ?? [])].filter((p) => p.jurisdiction_name).sort((a, b) => b.meetings - a.meetings)
   const stateName = STATE_CODE_TO_NAME[state] ?? state
   if (placesQ.isPending) return <div className="mw-skel" aria-label="Loading places" />
-  if (!rows.length) return <p className="mw-note m-0">No governments in {stateName} have meetings on this yet.</p>
+  if (!all.length) return <p className="mw-note m-0">No governments in {stateName} have meetings on this yet.</p>
+  const isCity = (name: string, type: string | null) => Boolean(city && name.toLowerCase() === city.toLowerCase() && type !== 'county')
+  const ownIdx = city ? all.findIndex((p) => isCity(p.jurisdiction_name!, p.jurisdiction_type)) : -1
+  const top = all.slice(0, 5)
+  const picked = ownIdx >= 5 ? [...top.map((p) => ({ p, rank: all.indexOf(p) + 1 })), { p: all[ownIdx]!, rank: ownIdx + 1, gap: true }] : top.map((p) => ({ p, rank: all.indexOf(p) + 1 }))
+  const own = ownIdx >= 0 ? all[ownIdx]! : null
+  const sided = own ? own.speakers_against + own.speakers_for + own.speakers_neutral : 0
+  const ownLine = city && (
+    own ? (
+      <p className="mw-note mt-3 mb-0">
+        <strong>{city}</strong>: {own.meetings.toLocaleString('en-US')} {own.meetings === 1 ? 'meeting' : 'meetings'} on this.{' '}
+        {sided === 0 ? 'No side recorded at them yet.' : `The public mostly opposed at ${own.speakers_against}, supported at ${own.speakers_for}, and was split or neutral at ${own.speakers_neutral}.`}
+      </p>
+    ) : <p className="mw-note mt-3 mb-0">No {city} meetings on this yet.</p>
+  )
   return (
     <RankList
       title={`Most meetings in ${stateName}`}
-      rows={rows.map((p) => ({ key: p.jurisdiction_id, name: p.jurisdiction_name!, n: p.meetings, current: Boolean(city && p.jurisdiction_name!.toLowerCase().startsWith(city.toLowerCase())), href: `${base(concept)}?state=${state}&city=${encodeURIComponent(p.jurisdiction_name!)}` }))}
+      footer={ownLine}
+      rows={picked.map(({ p, rank, gap }: { p: (typeof all)[number]; rank: number; gap?: boolean }) => ({ key: p.jurisdiction_id, rank, gapBefore: gap, type: p.jurisdiction_type ? (TYPE_LABEL[p.jurisdiction_type] ?? p.jurisdiction_type.replace(/_/g, ' ')) : null, name: p.jurisdiction_name!, n: p.meetings, current: isCity(p.jurisdiction_name!, p.jurisdiction_type), href: `${base(concept)}?state=${state}&city=${encodeURIComponent(p.jurisdiction_name!)}` }))}
     />
   )
 }

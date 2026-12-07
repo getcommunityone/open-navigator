@@ -29,6 +29,9 @@ export function cleanSnippet(raw: string | null | undefined): string {
   const pick = (capitalMarked.length ? capitalMarked.reduce((a, b) => (plain(b).length > plain(a).length ? b : a)) : undefined) ?? withMark.find((s) => /^[A-Z0-9"“]/.test(plain(s))) ?? withMark[0] ?? sentences.find((s) => /^[A-Z]/.test(plain(s))) ?? sentences[0] ?? t
   let out = (pick ?? t).replace(/^…\s*/, '').trim()
   if (plain(out).length > 240) out = excerptAroundMark(out, 220).replace(/^…\s*/, '').trim()
+  // The UI adds its own quote marks: drop the record's stray outer ones, and mark a cut-off end with an ellipsis.
+  out = out.replace(/^["“”']+/, '').replace(/([.!?…])?["“”']+$/, '$1').trim()
+  if (!/[.!?…]$/.test(plain(out))) out = `${out}…`
   return out
 }
 

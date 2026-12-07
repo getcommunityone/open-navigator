@@ -13,7 +13,7 @@ const views = [
 const exe = process.env.PW_CHROMIUM || undefined
 const browser = await chromium.launch(exe ? { executablePath: exe } : {})
 for (const [name, path, w, h] of views) {
-  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 2 : 1 })
+  const page = await browser.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: w < 500 ? 2 : 1, isMobile: w < 500, hasTouch: w < 500 })
   const errs = []
   // Census files are deployed with the site, not kept in git: a local dev server reads them from CENSUS_ORIGIN.
   if (process.env.CENSUS_ORIGIN) {

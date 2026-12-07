@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { humanDate, isWeakMatch, stripTitleDate } from './data'
+import { cleanSnippet, humanDate, isWeakMatch, stripTitleDate } from './data'
 
 describe('muse wonder helpers', () => {
   it('formats human dates', () => {
@@ -20,5 +20,9 @@ describe('muse wonder helpers', () => {
     expect(isWeakMatch('We oppose the <mark>Flock</mark> cameras on Main Street.')).toBe(false)
     expect(isWeakMatch('This authorizes a rideway permit to <mark>flock</mark> <mark>safety</mark>.')).toBe(true)
     expect(isWeakMatch('Permit to <mark>flock</mark> <mark>safety</mark> for <mark>Flock</mark> cameras downtown.')).toBe(false)
+  })
+  it('drops a doubled closing quote and marks a cut-off quote', () => {
+    expect(cleanSnippet('We heard about the <mark>data</mark> <mark>center</mark> last week.”')).toBe('We heard about the <mark>data</mark> <mark>center</mark> last week.')
+    expect(cleanSnippet('The <mark>data</mark> <mark>center</mark> board asked for more time and also')).toBe('The <mark>data</mark> <mark>center</mark> board asked for more time and also…')
   })
 })

@@ -87,6 +87,32 @@ pill renders blank, explorer copy self-contradicts (52 vs 56 areas, Alabama comp
 non-data-center stories, thin lead story beside an empty map panel, section subhead overpromising city
 evidence.
 
+### Round 4 — get-to-9 pass 1 (blind Claude judge, per image)
+
+Reviewer: a fresh Claude sub-agent that saw only the four screenshots. Scores are 1–10 per image.
+
+| Image | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 desktop, national | 7 | 7 | 7 | 8 | 6 | 6 |
+| 2 desktop, Tuscaloosa | 6 | 7 | 8 | 7 | 6 | 5 |
+| 3 phone, national | 5 | 4 | 7 | 7 | 3 | 5 |
+| 4 phone, Tuscaloosa | 7 | 7 | 8 | 7 | 7 | 5 |
+
+Changes made from it:
+
+- Meeting rows are a grid: on a phone, the link moves under the details and the title gets the full width.
+- Census cards no longer overflow the phone viewport.
+- The Census copy uses the real count (52 states, DC and Puerto Rico have a figure) and drops "export". Source and help text sit behind "About this data", map shapes can be clicked, the list copy matches the rows shown with a "…" before your place, and town dots are labelled.
+- A scoped map is headed "which places took it up". Each row is tagged city or county, your place's row is always shown, and one line says whether a side was recorded there. The red/green/purple caption is gone; the production key describes the layer shown.
+- The national map passes `siteLayer`, so it gets the stories page's comments or data center locations switch (#2233) once `/api/data-centers/site-points` is deployed.
+- "Take part" asks for your place on the national page. In a town it shows your own next meeting, or the latest agenda on record and a link to all of the town's meetings (from `/api/jurisdiction/{id}/meeting-documents`). "Get updates" links to `/feed-setup`.
+- Decision quotes prefer records from the last two years with a named town, and older ones say "(older record)". Doubled closing quote marks are removed, and a cut-off quote ends with "…".
+- Phones are shot with touch emulation, so the production map says "Tap" instead of "Hover".
+
+### Round 5 — pending
+
+Waiting on the owner's four-judge check: Claude, ChatGPT, Grok and Gemini, each scoring the same four screenshots. The target is 9 or higher on every axis from every judge.
+
 ## Recommendation
 
 **Adopt the search-first concept** (`/design-lab/muse-wonder/search`). It is the round-2 and round-3

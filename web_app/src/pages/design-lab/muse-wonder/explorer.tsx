@@ -127,7 +127,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
       const atYear = series.find((s) => s.y === effYear)?.v ?? null
       return { id: (r.GEOID as string) ?? key, name: (r.NAME as string) ?? '', value: atYear, series, raw: r }
     }).sort((a, b) => (b.value ?? -Infinity) - (a.value ?? -Infinity))
-    if (level === 'nation') return mk(stateTrendsQ.data?.by_state)
+    if (level === 'nation') return mk(stateTrendsQ.data?.by_state).filter((r) => r.value != null)
     if (level === 'state') return mk(countyTrendsQ.data?.byGeoid)
     const all = mk(placeTrendsQ.data?.byGeoid)
     if (!countyGeoid || !countyTopoQ.data || !placeGeoQ.data) return countyParam ? all.filter((r) => r.name.toLowerCase().includes((countyParam ?? '').replace(/ county$/i, '').toLowerCase())) : all
@@ -169,8 +169,8 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
     if (level === 'county' && countyGeoid) return seriesOf(countyTrendsQ.data?.byGeoid?.[countyGeoid], metric.slug).find((s) => s.y === effYear)?.v ?? null
     return null
   }, [level, metric, rows, fips, stateTrendsQ.data, countyTrendsQ.data, effYear, countyGeoid])
-  const parentName = level === 'nation' ? `the middle value across all ${rows.filter((r) => r.value != null).length} areas in this export` : level === 'state' ? (STATE_CODE_TO_NAME[state!] ?? state) : (countyParam ?? 'County')
-  const levelName = level === 'nation' ? 'areas in this export (states, DC and any territories served)' : level === 'state' ? `counties in ${STATE_CODE_TO_NAME[state!] ?? state}` : `cities and towns in ${countyParam ?? 'this county'}`
+  const parentName = level === 'nation' ? `the middle state (median of ${rows.filter((r) => r.value != null).length} states and areas)` : level === 'state' ? (STATE_CODE_TO_NAME[state!] ?? state) : (countyParam ?? 'County')
+  const levelName = level === 'nation' ? (rows.length === 52 ? 'states, DC and Puerto Rico' : 'states and areas') : level === 'state' ? `counties in ${STATE_CODE_TO_NAME[state!] ?? state}` : `cities and towns in ${countyParam ?? 'this county'}`
 
   const ext = useMemo(() => quantileExtent(rows.map((r) => r.value)), [rows])
   const countyMap = useMemo(() => {
@@ -210,7 +210,9 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
   const rowById = useMemo(() => new Map(rows.map((r) => [r.id, r])), [rows])
   const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches
   const [showAll, setShowAll] = useState(false)
-  const listRows = showAll ? rows : isPhone && detail ? [...rows.slice(0, 5), ...(rows.slice(0, 5).some((r) => r.id === detail.id) ? [] : [detail])] : rows.slice(0, 12)
+  const topN = isPhone ? 5 : 8
+  const detailOutside = Boolean(detail && !rows.slice(0, topN).some((r) => r.id === detail.id) && rows.some((r) => r.id === detail.id))
+  const listRows = showAll ? rows : [...rows.slice(0, topN), ...(detailOutside ? [detail!] : [])]
 
   if (manifestQ.isPending || stateTrendsQ.isPending) return <div className="mw-skel" style={{ minHeight: 360 }} aria-label="Loading place explorer" />
   if (manifestQ.isError || !metric) return <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Census figures are unavailable right now. Meeting stories above still work.</p>
@@ -218,7 +220,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
   const statePeers: Array<{ id: string; value: number | null }> = !metric ? [] : Object.entries(stateTrendsQ.data?.by_state ?? {}).map(([k, rr]) => ({ id: (rr.GEOID as string) ?? k, value: seriesOf(rr, metric.slug).find((s) => s.y === effYear)?.v ?? null }))
   const isStateDetail = Boolean(detail && stateRow && detail.id === stateRow.id && !selected)
   const peers = isStateDetail ? statePeers : rows
-  const peerLabel = isStateDetail ? 'states and DC in this export' : levelName
+  const peerLabel = isStateDetail ? 'states and areas' : levelName
   const detailRank = detail ? peers.filter((r) => r.value != null && detail.value != null && r.value > detail.value).length + 1 : null
   const detailSeries = detail?.series ?? []
   const firstPt = detailSeries.find((d) => d.v != null); const lastPt = [...detailSeries].reverse().find((d) => d.v != null)
@@ -246,6 +248,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
           </select>
         </label>
       </div>
+      {!yearAdjusted && level === 'county' && <p className="text-sm mb-3" style={{ color: 'var(--mw-muted)' }}>The Census publishes city figures for 2009–2012 and 2022, so {effYear} is the latest year for towns.</p>}
       {yearAdjusted && <p className="text-sm rounded-xl px-3 py-2 mb-3" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>City figures exist for 2009–2012 and 2022, so this shows {effYear} (the closest year to {requestedYear}).</p>}
       <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-sm mb-4">
         <button type="button" className="mw-table-link" onClick={() => setParam({ state: null, county: null, city: null })}>United States</button>
@@ -263,7 +266,10 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                 <svg viewBox="0 0 680 400" width="100%" role="img" aria-label={`Map of places in ${countyParam} sized by ${metric.label}, ${effYear}`} style={{ display: 'block' }}>
                   <path d={countyMap.outline} fill="#f5f0e6" stroke="#a8a29e" strokeWidth="1.5" />
                   {countyMap.points.map((pt) => (
-                    <circle key={pt.id} cx={pt.x} cy={pt.y} r="7" fill={pt.fill} stroke="#fff" strokeWidth="1.5"><title>{`${pt.name}: ${fmtVal(metric, pt.value)} (${effYear})`}</title></circle>
+                    <g key={pt.id}>
+                      <circle cx={pt.x} cy={pt.y} r="7" fill={pt.fill} stroke="#fff" strokeWidth="1.5"><title>{`${pt.name}: ${fmtVal(metric, pt.value)} (${effYear})`}</title></circle>
+                      {countyMap.points.length <= 12 && <text x={pt.x + 10} y={pt.y + 4} fontSize="13" fill="#1c1917" stroke="#fff" strokeWidth="3" paintOrder="stroke">{pt.name.replace(/ (city|town|CDP|borough|village)(,.*)?$/i, '').replace(/,.*$/, '')}</text>}
+                    </g>
                   ))}
                 </svg>
               ) : <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Drawing the county map…</p>}
@@ -275,12 +281,12 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
               {mapFeatures.map((f) => {
                 const r = rowById.get(String(f.id).padStart(level === 'nation' ? 2 : 5, '0')) ?? rowById.get(String(f.id))
                 const fill = r?.value == null ? '#e7e5e4' : colorFromT(metricToDisplayT(r.value, ext.min, ext.max, 'linear'))
-                return <path key={String(f.id)} d={path(f as never) ?? ''} fill={fill} stroke="#fff" strokeWidth="0.7"><title>{`${r?.name ?? f.properties.name}: ${fmtVal(metric, r?.value)} (${effYear})`}</title></path>
+                return <path key={String(f.id)} className={r ? 'mw-map-path' : undefined} onClick={r ? () => pickRow(r) : undefined} d={path(f as never) ?? ''} fill={fill} stroke="#fff" strokeWidth="0.7"><title>{`${r?.name ?? f.properties.name}: ${fmtVal(metric, r?.value)} (${effYear})`}</title></path>
               })}
             </svg>
           ) : <div className="mw-skel" style={{ minHeight: 300 }} aria-label="Loading map shapes" />}
           <p className="text-xs px-2 pb-1 flex flex-wrap gap-x-4 gap-y-1" style={{ color: 'var(--mw-muted)' }}><span><span style={{ color: '#aab8d2' }}>■</span> lower value</span><span style={{ color: '#1d4ed8', fontWeight: 700 }}>■ darker blue = higher value (not a side)</span><span><span style={{ color: '#e7e5e4' }}>■</span> no figure on record</span></p>
-          <p className="text-xs px-2" style={{ color: 'var(--mw-muted)' }}>Tap a row in the ranked list (or a state on the map via its label button below) — map shapes are drawn from U.S. Census geography.</p>
+          <p className="text-xs px-2" style={{ color: 'var(--mw-muted)' }}>{level === 'nation' ? 'Tap or click a state, or use the picker below.' : level === 'state' ? 'Tap or click a county, or a row in the list.' : 'Tap a town in the list to see its value.'}</p>
           {level === 'nation' && (
             <label className="flex flex-col gap-1 text-sm font-semibold px-2 pb-2">Go to a state
               <select className="border rounded-xl px-3 py-2 bg-white" style={{ borderColor: 'var(--mw-line)', minHeight: 44 }} value={state ?? ''} onChange={(e) => setParam({ state: e.target.value || null, county: null, city: null })} aria-label="Go to a state (map alternative)">
@@ -296,7 +302,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             <section className="mw-card p-5" aria-label="United States overview">
               <p className="mw-eyebrow">United States</p>
               <h3 className="mw-display text-2xl font-bold mt-1">Pick a state to see its detail</h3>
-              <p className="mt-2 text-[15px]">The middle value across all {rows.filter((r) => r.value != null).length} areas in this export is <strong>{fmtVal(metric, parentValue)}</strong> for {metric.label.toLowerCase()} in {effYear}. There is no national median in this export, so no single “national” figure is shown as a state&apos;s. Choose a state on the map, in the picker, or in the ranked list.</p>
+              <p className="mt-2 text-[15px]">Across the {rows.length} states and areas with a figure, the middle one is <strong>{fmtVal(metric, parentValue)}</strong> for {metric.label.toLowerCase()} in {effYear}. Tap a state on the map or a row in the list to see its value, rank and trend.</p>
             </section>
           )}
           {detail && (
@@ -310,7 +316,9 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                 <li>Change since {firstPt?.y ?? '—'}: <strong>{change == null ? '—' : `${change >= 0 ? '+' : ''}${fmtVal(metric, change)}`}</strong>{metric.format === 'currency' ? ' · not adjusted for inflation' : ''}</li>
               </ul>
               <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
-              <p className="text-xs mt-2" style={{ color: 'var(--mw-muted)' }}>Source: U.S. Census Bureau, American Community Survey via CommunityOne Census export. Figures are the {effYear} estimates{metric.table ? ` (table ${metric.table})` : ''}; place shapes are the {manifestQ.data!.vintage} vintage. There is no national median in this export; the national comparison is the middle value across the areas served (states and DC).</p>
+              <details className="mw-about mt-2"><summary>About this data</summary>
+                <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. The national comparison is the middle state, not a national figure.</p>
+              </details>
               <p className="text-sm mt-2 flex flex-wrap gap-3">
                 <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
                 <Link className="mw-table-link" to={`${base('stories')}?${new URLSearchParams({ ...(state ? { state } : {}), ...(placeParam ? { city: placeParam } : {}) }).toString()}`}>Meetings in this place →</Link>
@@ -319,17 +327,17 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
           )}
           <section className="mw-card p-4" aria-label={`Ranked list of ${levelName}`}>
             <h3 className="font-bold m-0 text-base">{metric.label} ranked — {levelName} ({effYear})</h3>
-            <p className="text-xs mt-1" style={{ color: 'var(--mw-muted)' }}>This list does the same job as the map, for keyboard, screen reader and phone use.{isPhone ? ' Showing the top 5 plus your place.' : ''}</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--mw-muted)' }}>{showAll ? `All ${rows.length}, highest first.` : `Top ${Math.min(topN, rows.length)}${detailOutside ? `, plus ${detail!.name}` : ''}.`}</p>
             <div className="max-h-[420px] overflow-auto mt-2">
-              {listRows.map((r) => (
-                <button key={r.id} type="button" className="mw-rank-row" aria-current={detail?.id === r.id} onClick={() => pickRow(r)}>
+              {listRows.map((r, i) => (
+                <div key={r.id}>{!showAll && i === topN && <div className="mw-rank-gap" aria-hidden="true">…</div>}<button type="button" className="mw-rank-row" aria-current={detail?.id === r.id} onClick={() => pickRow(r)}>
                   <span>{rows.indexOf(r) + 1}. {r.name}</span><strong>{fmtVal(metric, r.value)}</strong>
-                </button>
+                </button></div>
               ))}
               {rows.length === 0 && <p className="text-sm">No figures on record for this level, measure and year.</p>}
             </div>
-            {rows.length > listRows.length && <button type="button" className="mw-table-link text-sm mt-2" onClick={() => setShowAll(true)}>Show all {rows.length} in the list</button>}
-            {showAll && rows.length > 12 && <button type="button" className="mw-table-link text-sm mt-2 ml-3" onClick={() => setShowAll(false)}>Show fewer</button>}
+            {!showAll && rows.length > listRows.length && <button type="button" className="mw-table-link text-sm mt-2" onClick={() => setShowAll(true)}>Show all {rows.length}</button>}
+            {showAll && rows.length > topN && <button type="button" className="mw-table-link text-sm mt-2 ml-3" onClick={() => setShowAll(false)}>Show fewer</button>}
           </section>
         </div>
       </div>

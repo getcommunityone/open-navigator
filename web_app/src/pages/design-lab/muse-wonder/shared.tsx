@@ -5,7 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
 import { highlightSnippet } from '../../../lib/highlight'
-import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts } from '../../../api/topics'
+import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts, fetchTopicPlaces } from '../../../api/topics'
 import { fetchTopicUpcoming, type UpcomingItem } from '../../../api/topicUpcoming'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { base, TOPICS, STORY_DEFS, cleanSnippet, dateParts, humanDate, isWeakMatch, placePhrase, quoteScore, stripTitleDate, useLabScope, type TopicDef } from './data'
@@ -192,7 +192,7 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
   const searchQ = useQuery({
     queryKey: ['mw', 'search-story', def.id, state ?? '', city ?? ''],
     queryFn: async () => {
-      const params: Record<string, string | number> = { q: def.search!, types: 'decisions', limit: 10 }
+      const params: Record<string, string | number> = { q: def.search!, types: 'decisions', limit: 25 }
       if (state) params.state = state
       if (state && city) params.city = city
       const r = await api.get('/search/', { params })
@@ -203,7 +203,7 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
   const stateSearchQ = useQuery({
     queryKey: ['mw', 'search-story-state', def.id, state ?? ''],
     queryFn: async () => {
-      const r = await api.get('/search/', { params: { q: def.search!, types: 'decisions', limit: 10, ...(state ? { state } : {}) } })
+      const r = await api.get('/search/', { params: { q: def.search!, types: 'decisions', limit: 25, ...(state ? { state } : {}) } })
       return r.data as typeof searchQ.data
     },
     enabled: isSearch && Boolean(city) && (searchQ.data?.total_results ?? 1) === 0, staleTime: 5 * 60_000, retry: 1,
@@ -247,7 +247,12 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
     // authority name that contains it; then the best whole-sentence excerpt.
     const phrase = def.id === 'taxes' ? /\bproperty tax(es|ation)?\b/i : def.id === 'healthcare' ? /\b(health insurance|clinic|hospital|healthcare costs?)\b/i : null
     const plainOf = (d: (typeof decisions)[number]) => cleanSnippet(d.description).replace(/<[^>]+>/g, '')
-    const scored = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description))).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) }))
+    // Fresher records and records with a named town rank first (#2116 review: a 2018 or state-only quote reads stale).
+    const dateOf = (d: (typeof decisions)[number]) => d.metadata?.meeting_date ?? /\((\d{4}-\d{2}-\d{2})\)/.exec(d.subtitle ?? '')?.[1] ?? null
+    const ageYears = (d: (typeof decisions)[number]) => { const t = Date.parse(dateOf(d) ?? ''); return Number.isFinite(t) ? (Date.now() - t) / (365.25 * 864e5) : 99 }
+    const fresh = (d: (typeof decisions)[number]) => { const a = ageYears(d); return a <= 2 ? 4 : a <= 4 ? 2 : 0 }
+    const named = (d: (typeof decisions)[number]) => (d.metadata?.jurisdiction ? 3 : 0)
+    const scored = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description))).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) + fresh(d) + named(d) }))
     const item = (scored.length ? scored.reduce((a, b) => (b.score > a.score ? b : a)).d : undefined)
     return {
       count: data.total_results,
@@ -272,7 +277,8 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
   const copy = STORY_COPY[def.id] ?? { title: def.label, lede: '' }
   const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
   if (s.pending) return <div className="mw-skel" aria-label={`Loading ${copy.title}`} />
-  const when = humanDate(s.quoteDate)
+  const ageMs = s.quoteDate ? Date.now() - Date.parse(s.quoteDate) : 0
+  const when = humanDate(s.quoteDate) ? `${humanDate(s.quoteDate)}${ageMs > 3 * 365.25 * 864e5 ? ' (older record)' : ''}` : null
   const label = s.count === 1 ? s.countLabel.replace(/^meetings/, 'meeting').replace(/^decisions/, 'decision') : s.countLabel
   return (
     <article className="mw-card mw-story p-5 flex flex-col gap-3">
@@ -345,6 +351,41 @@ function useUpcoming(state: string | null, city: string | null, national: boolea
   return { pending, items: [] as Upcoming[], level: 'none' as const, error: own.isError }
 }
 
+/** The city's government (from the topic places list) and its newest agenda on record (#2116 review: a citizen
+ * with nothing scheduled on these topics still gets a real next step in their own town). */
+interface MeetingDocs { meeting_count: number; meetings: Array<{ doc_date: string | null; body_name: string | null; documents: Array<{ document_type: string; document_url: string }> }> }
+function useCityRecord(state: string | null, city: string | null) {
+  const placesQ = useQuery({ queryKey: ['mw', 'places', 100001, state ?? ''], queryFn: () => fetchTopicPlaces(100001, state!), enabled: Boolean(state && city), staleTime: 5 * 60_000, retry: 1 })
+  const place = (placesQ.data?.by_place ?? []).find((p) => (p.jurisdiction_name ?? '').toLowerCase() === (city ?? '').toLowerCase() && p.jurisdiction_type !== 'county')
+    ?? (placesQ.data?.by_place ?? []).find((p) => (p.jurisdiction_name ?? '').toLowerCase().startsWith((city ?? '').toLowerCase()) && p.jurisdiction_type !== 'county')
+  const docsQ = useQuery({
+    queryKey: ['mw', 'docs', place?.jurisdiction_id ?? ''],
+    queryFn: async () => (await api.get<MeetingDocs>(`/jurisdiction/${encodeURIComponent(place!.jurisdiction_id)}/meeting-documents`)).data,
+    enabled: Boolean(place), staleTime: 30 * 60_000, retry: 1,
+  })
+  const withAgenda = (docsQ.data?.meetings ?? []).filter((m) => m.doc_date && m.documents.some((d) => d.document_type === 'agenda'))
+  const newest = [...withAgenda].sort((a, b) => (b.doc_date ?? '').localeCompare(a.doc_date ?? ''))
+  const latest = newest.find((m) => (m.body_name ?? '').toLowerCase() === 'council') ?? newest[0]
+  return {
+    pending: placesQ.isPending && Boolean(state && city),
+    place,
+    meetingsHref: place ? `/jurisdiction/${encodeURIComponent(place.jurisdiction_id)}/meetings` : null,
+    meetingCount: docsQ.data?.meeting_count ?? null,
+    latest: latest ? { date: latest.doc_date!, body: (latest.body_name ?? 'meeting').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase()), url: latest.documents.find((d) => d.document_type === 'agenda')!.document_url } : null,
+  }
+}
+
+function CityRecordLine({ state, city }: { state: string | null; city: string | null }) {
+  const rec = useCityRecord(state, city)
+  if (!city || !rec.meetingsHref) return null
+  return (
+    <p className="m-0 mt-2 text-[16px]">
+      {rec.latest && <>Latest {city} agenda on record: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
+      <Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `All ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings →` : `All ${city} meetings →`}</Link>
+    </p>
+  )
+}
+
 export function UpcomingMeetings({ state, city }: { state: string | null; city: string | null }) {
   const [national, setNational] = useState(false)
   const up = useUpcoming(state, city, national)
@@ -353,10 +394,14 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
   if (up.pending) return <div className="mw-skel" aria-label="Loading upcoming meetings" />
   if (up.items.length === 0) {
     return (
-      <p className="mw-card px-5 py-4 m-0 text-[16px]">
-        No upcoming meetings on data centers or Flock cameras scheduled in {city ? `${city} or the rest of ${stateName}` : own}.{' '}
-        {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
-      </p>
+      <div className="mw-card px-5 py-4">
+        <h3 className="mw-display mw-h3 m-0">Upcoming meetings</h3>
+        <p className="m-0 mt-1 text-[16px]">
+          Nothing on data centers or Flock cameras is scheduled in {city ? `${city} or the rest of ${stateName}` : own} yet.{' '}
+          {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
+        </p>
+        <CityRecordLine state={state} city={city} />
+      </div>
     )
   }
   const note = up.level === 'state' ? `None scheduled in ${city}. Showing ${stateName}.` : up.level === 'national' ? `None scheduled in ${city ? `${city} or ${stateName}` : stateName}. Showing the United States.` : null
@@ -365,6 +410,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
       <h3 className="mw-display mw-h3 m-0">Upcoming meetings</h3>
       <p className="mw-note mt-1 mb-0">Soonest first, on data centers and Flock cameras. Each links to the official agenda or notice.</p>
       {note && <p className="mw-widened mt-3 mb-0">{note}</p>}
+      {up.level !== 'own' && <CityRecordLine state={state} city={city} />}
       <ul style={{ listStyle: 'none', padding: 0 }} className="m-0 mt-2">
         {up.items.map((i) => {
           const d = dateParts(i.date)
@@ -391,30 +437,62 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
 
 export function TakePart({ state, city }: { state: string | null; city: string | null }) {
   const up = useUpcoming(state, city, false)
-  const scope = city && state ? city : state ? (STATE_CODE_TO_NAME[state] ?? state) : 'your area'
-  const q = new URLSearchParams(); if (state) q.set('state', state); if (state && city) q.set('city', city)
-  const qs = q.toString() ? `?${q}` : ''
-  const next = up.items[0]
+  const rec = useCityRecord(state, city)
+  const scope = city && state ? city : state ? (STATE_CODE_TO_NAME[state] ?? state) : null
+  // Only a meeting in the reader's own scope counts as "your next meeting"; a widened one is never presented as theirs.
+  const next = up.level === 'own' ? up.items[0] : undefined
+  let first: ReactNode
+  if (!scope) {
+    first = (
+      <div className="mw-action">
+        <span className="mw-eyebrow">Start with your place</span>
+        <strong>See your town&apos;s meetings, votes and quotes</strong>
+        <AddressSearch compact />
+        <span className="mw-note">Your address is used once and is not stored.</span>
+      </div>
+    )
+  } else if (next) {
+    first = (
+      <a className="mw-action" href={next.source_url} target="_blank" rel="noreferrer">
+        <span className="mw-eyebrow">Next meeting in {scope}</span>
+        <strong>{stripTitleDate(next.title || next.body_name || 'Meeting')}, {humanDate(next.date)}</strong>
+        <span className="mw-note">{[next.jurisdiction_name, next.state_code].filter(Boolean).join(', ')} · open the official agenda ↗</span>
+      </a>
+    )
+  } else if (rec.latest && rec.meetingsHref) {
+    first = (
+      <a className="mw-action" href={rec.latest.url} target="_blank" rel="noreferrer">
+        <span className="mw-eyebrow">{scope} meetings</span>
+        <strong>Latest agenda on record: {rec.latest.body}, {humanDate(rec.latest.date)}</strong>
+        <span className="mw-note">Nothing on these topics is scheduled yet · open the agenda ↗</span>
+      </a>
+    )
+  } else {
+    first = (
+      <a className="mw-action" href="#mw-upcoming">
+        <span className="mw-eyebrow">Meetings</span>
+        <strong>Nothing on these topics is scheduled in {scope} yet</strong>
+        <span className="mw-note">See the meetings list ↑</span>
+      </a>
+    )
+  }
   return (
     <section aria-labelledby="mw-take-part" className="mw-take-part">
-      <h2 id="mw-take-part" className="mw-display mw-h2 m-0">Take part in {scope}</h2>
+      <h2 id="mw-take-part" className="mw-display mw-h2 m-0">{scope ? `Take part in ${scope}` : 'Take part where you live'}</h2>
       <div className="mw-action-grid mt-4">
-        <a className="mw-action" href={next ? next.source_url : '#mw-upcoming'} target={next ? '_blank' : undefined} rel="noreferrer">
-          <span className="mw-eyebrow">Next meeting</span>
-          <strong>{next ? `${stripTitleDate(next.title || next.body_name || 'Meeting')}, ${humanDate(next.date)}` : 'No meeting scheduled on these topics'}</strong>
-          <span className="mw-note">{next ? `${[next.jurisdiction_name, next.state_code].filter(Boolean).join(', ')} · open the official agenda ↗` : 'See upcoming meetings elsewhere'}</span>
-        </a>
-        <Link className="mw-action" to={`/stories/data-centers${qs}`}>
-          <span className="mw-eyebrow">Follow data centers</span>
-          <strong>Every count and quote for {scope}</strong>
-          <span className="mw-note">Open the data center story →</span>
+        {first}
+        <Link className="mw-action" to="/feed-setup">
+          <span className="mw-eyebrow">Get updates</span>
+          <strong>Follow data centers, Flock cameras and more{scope ? ` in ${scope}` : ' near you'}</strong>
+          <span className="mw-note">Set up your local feed →</span>
         </Link>
         <a className="mw-action" href="#mw-facts">
-          <span className="mw-eyebrow">How {scope} compares</span>
+          <span className="mw-eyebrow">How {scope ?? 'your state'} compares</span>
           <strong>Income, housing and more, from the Census</strong>
           <span className="mw-note">Open the place explorer ↓</span>
         </a>
       </div>
+      {rec.meetingsHref && <p className="m-0 mt-3"><Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `Browse all ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings and agendas →` : `Browse ${city} meetings and agendas →`}</Link></p>}
     </section>
   )
 }
