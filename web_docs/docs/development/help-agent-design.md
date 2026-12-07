@@ -1,0 +1,161 @@
+---
+title: Help agent tools (MCP)
+description: Design for the MCP tools that help a person get care, shelter, food, jobs, local services and a say in local issues, from real sources only.
+---
+
+# Help agent tools (MCP)
+
+**Issue:** [#2294](https://github.com/getcommunityone/open-navigator/issues/2294)
+**Status:** proposed design (2026-12-07), for the owner to approve before any tool code
+**Builds on:** the MCP server ([#2281](https://github.com/getcommunityone/open-navigator/issues/2281), `packages/mcp-server`), rate limits ([#2280](https://github.com/getcommunityone/open-navigator/issues/2280))
+
+## Problem
+
+Today our MCP server answers research questions about meetings, bills, nonprofits and governments. It doesn't help
+a person do anything. When someone asks an assistant "where can I sleep tonight in Tuscaloosa?" or "how do I
+register my boat?", the server should get them to real help where they live, and say where each answer came from.
+
+## The agent loop
+
+Each tool does one step. The assistant chains them.
+
+1. **Place.** Resolve where the person is. The person gives a city, county, ZIP or a point. The existing resolver in
+   `navigator_mcp/places.py` (`find_governments_by_name`, `find_governments_by_zip`, `find_local_governments`)
+   returns a `jurisdiction_id`.
+2. **Need.** Pick one need from a fixed list (below). The assistant maps the person's words to it; the server never
+   guesses a need from free text.
+3. **Resources.** Call one tool for that need. It returns real rows, each with its source, link and date, or an
+   explicit "not available".
+4. **Next step.** Each result says what to do next: call this number, open this official form, come to this meeting.
+   The server links to the official place to act. It never acts for the person.
+
+## Tools
+
+Each tool has a `version` that changes whenever its inputs or outputs change, and tests against known answers
+(AGENTS.md, "Context for models and agents").
+
+### `find_help(place, need, near=None)`
+
+Real places that help, near the person.
+
+| Input | Type | Notes |
+|---|---|---|
+| `place` | string | A `jurisdiction_id`, GEOID, place name or ZIP; resolved as in step 1 |
+| `need` | enum | `shelter`, `food`, `health_care`, `dental`, `mental_health`, `addiction`, `women`, `pets_allowed`, `jobs` |
+| `near` | `{lat, lon}` or null | Optional. Used for this one call to sort by distance. Never stored or logged. |
+
+Output: `{available, items[], note, version}`. Each item carries `name`, `kind`, `url`, `phone` (official only),
+`address` (organizations only; null when the location is withheld), `source`, `source_url`, `as_of` and
+`distance_miles` (nullable).
+
+| Need | Source behind it | Status |
+|---|---|---|
+| `shelter`, `food`, `women`, `pets_allowed` | `public.homeless_resource` through `GET /api/homeless-resources` (HomelessShelterDirectory, Feed America, government open-data layers) | **Built** (#2285, #2309, #2310, #2289) |
+| `health_care` | The same table, tag `health_care` (HRSA health center sites) | **Built** |
+| `dental` | HRSA sites that offer dental services. The site file doesn't say which do; it needs HRSA's service-level data. | Follow-up |
+| `mental_health`, `addiction` | SAMHSA FindTreatment.gov locator (public federal data). Always also returns the 988 Suicide & Crisis Lifeline (call or text 988). | Follow-up |
+| `jobs` | `public.job_claim` | Exists; needs an API route that filters by place |
+
+On top of any listings, `shelter` always adds the place's HUD Continuum of Care contact and 211, once those are
+loaded (follow-up). A need with no source returns `available: false` and the note "Not available here yet. Call
+211 or visit 211.org." It never returns an invented listing.
+
+### `local_issue(place, topic)`
+
+What the person's local government is doing about something they worry about (crime, traffic safety, surveillance
+cameras, data centers, housing), and how to have a say.
+
+| Input | Type | Notes |
+|---|---|---|
+| `place` | string | As above |
+| `topic` | enum | An **active** curated topic slug from `api/topic_registry.py` (`topic_activation.csv`) |
+
+Output sections, each with links and dates:
+
+- **What was said and decided:** the topic's meetings and decisions here (`topic_transcript_link`,
+  `event_decision`), plus places named in those meetings (`place_meeting_mention`, #2317).
+- **Next meeting:** `topic_upcoming`, with date, body and agenda link.
+- **How to comment:** the body's public comment instructions, from the agenda or the body's page.
+- **Who works on it:** local groups (`/api/topic-local-groups`, for example DeFlock groups for cameras).
+- **Who decides:** officials at their official contact only (`contact_official`).
+
+### `get_service(place, service)`
+
+The official portal and steps for a common local service.
+
+| Input | Type | Notes |
+|---|---|---|
+| `place` | string | As above |
+| `service` | enum | Starts with `311` and `boat_registration`; the owner approves the list |
+
+Output: `{available, portal_url, steps[], documents[], fees, source_url, checked_date, version}`. The data comes from
+a curated, source-cited table (below). The server never files, pays or submits anything. "File a 311 request for
+me" would need its own issue and the owner's yes.
+
+## Data contracts
+
+### `public_service_link` (new seed, then a mart)
+
+- **Grain:** one row per (jurisdiction, service).
+- **Primary key:** `public_service_link_id` = md5(`jurisdiction_id`|`service`).
+- **Foreign key:** `jurisdiction_id` → `jurisdictions`.
+- **Columns:**
+  - `service` (text)
+  - `portal_url` (text, official domain only)
+  - `steps` (text[])
+  - `documents` (text[])
+  - `fees_text` (text, quoted from the source)
+  - `source_url` (text)
+  - `checked_date` (date)
+  - `state_code`, `state`
+- **State-level services.** Boat registration belongs to the state, so it carries the state's row for every
+  jurisdiction in that state, rather than one row per city.
+- **Upkeep.** Rows are added by hand from the official site, with the date checked. A row older than a year shows
+  its date and "check the official site".
+
+### Already built
+
+- `homeless_resource` (one row per resource site per source) and `GET /api/homeless-resources`. The contract is in
+  [Homeless resources](../data-sources/homeless-resources.md).
+- `place_meeting_mention` (one row per place, meeting and passage; #2317).
+
+## Privacy
+
+These follow AGENTS.md, "Privacy and data ethics" and "Our users' data".
+
+- **What a person tells us.** A person's place, coordinates, need and words are used for the one call. They are not
+  stored, logged or put on a trace with an identity. Spans record the tool name, the need and the result count only.
+- **Domestic violence shelters** never come back with an address or coordinates, and are never sorted by distance.
+  They come back by area, with their phone number.
+- **Contact details.** Officials appear only at their official address. Staff names from source directories stay in
+  bronze and aren't served.
+- **No action for the person.** No tool contacts anyone, files a form or pays for anything.
+- **A health need** names a kind of help, never a diagnosis. The server doesn't remember it.
+
+## Simple first
+
+- One need per call, one list per answer.
+- Each answer leads with the nearest or most relevant few (five by default), then "more at this link".
+- 211 and 988 are always offered when the listing is thin, not buried.
+
+## Build order
+
+1. `find_help` over what is built (shelter, food, women, pets, health care), with known-answer tests (Tuscaloosa
+   radius, Montgomery county, a state with no listings).
+2. `local_issue` over existing marts and routes.
+3. `public_service_link` seed for `311` and `boat_registration` in the launch states (AL, GA, MA, WA), after the
+   owner approves the service list. Then `get_service`.
+4. The follow-up sources, each through its own issue:
+   - SAMHSA treatment locator (#2354)
+   - HUD CoC contacts (#2355)
+   - a job API route (#2356)
+   - `public_service_link` (#2357)
+   - 211 feeds (#2311)
+   - HRSA dental flag (to open when HRSA's service-level data is found)
+
+## Decisions
+
+- **Name matching, not open-ended NER.** Linking meetings to the places we map uses our own names (#2317). Finding
+  places we don't list would need a paid model run and the owner's yes.
+- **Links, not filing.** The server points to the official form and does not submit it, so it never acts in a
+  person's name.
