@@ -267,3 +267,5 @@ recorded ceiling, not a pass at the 9+ bar.
   instruction.
 
 Round 13 matched round 12. The open questions for the owner are the production map key: whether the grey rows come back (#2122), and whether the pink class stays (#1117).
+
+**Owner decision, 7 Dec 2026:** the grey stays on the map, and it gets no key entry: "I want the grey, we just don't need a legend for nothing" (it confirms #2122). From round 14 on, judges are told that this is a fixed owner decision. They may still flag whether the grey is explained elsewhere on the page, but not that the key leaves it out.
