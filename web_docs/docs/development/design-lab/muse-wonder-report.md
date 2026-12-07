@@ -215,6 +215,7 @@ The owner chose to fix the shared pieces (7 Dec 2026): #2259 (one sequential Cen
 | 10 | 7–8 | 7–8 | 6–7 | 7–8 |
 | 11 | 7–9 | 7–8 | 7–8 | 8 |
 | 12 | 8–9 | 7–9 | 8 | 8–9 |
+| 13 | 8–9 | 7–9 | 7–8 | 8–9 |
 
 - Round 10's screenshots were taken without the Census files (a shoot error), and the judge caught a false caption from #2260 ("each square is a meeting"). #2265 corrects it, and a test pins the new wording (#2264).
 - Lab changes:
@@ -264,3 +265,5 @@ recorded ceiling, not a pass at the 9+ bar.
 - **A fourth iteration:** round-3 findings (explorer copy contradictions, blank toggle pill, stories
   heading) are logged in `scores.json` as the ceiling instead of being fixed, per the owner's finish
   instruction.
+
+Round 13 matched round 12. The open questions for the owner are the production map key: whether the grey rows come back (#2122), and whether the pink class stays (#1117).

@@ -114,7 +114,7 @@ export default function SearchConcept() {
       )}
 
       <section className="mw-wrap mw-section" id="mw-stories">
-        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label}. A card that uses a wider area says so.`} />
+        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label}. A card that uses a wider area says so. Follow adds a topic to your feed (free sign-in).`} />
         <StoriesGrid state={state} city={city} />
       </section>
 

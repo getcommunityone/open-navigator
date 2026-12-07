@@ -198,3 +198,15 @@ export function nationalAggregate(
   }
   return null
 }
+
+/**
+ * A Census place name as a reader says it (#2116 round 13): "Lake View town, Alabama" → { name: "Lake View", kind: "town" },
+ * "Cottondale CDP, Alabama" → kind "unincorporated community", "Tuscaloosa County, Alabama" → "Tuscaloosa County".
+ */
+export function readablePlace(raw: string): { name: string; kind: string | null } {
+  let n = raw.replace(/,\s*[A-Z][A-Za-z .]+$/, '').trim()
+  const m = /^(.*\S)\s+(city|town|village|borough|CDP|municipality|city and borough)$/.exec(n)
+  if (!m) return { name: n, kind: null }
+  n = m[1]!
+  return { name: n, kind: m[2] === 'CDP' ? 'unincorporated community' : m[2]! }
+}

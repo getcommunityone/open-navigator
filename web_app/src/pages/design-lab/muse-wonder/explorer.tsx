@@ -9,7 +9,7 @@ import { geoAlbersUsa, geoPath, geoContains, geoCentroid } from 'd3-geo'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { STATE_FIPS_TO_CODE } from '../../../utils/stateFips'
 import { groupMetricsForBrowser } from '../../../utils/censusMetricGroups'
-import { nationalAggregate } from './data'
+import { nationalAggregate, readablePlace } from './data'
 import { colorFromT, metricToDisplayT, quantileExtent } from '../../../utils/censusMapTransforms'
 import { base } from './data'
 
@@ -325,7 +325,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             {detail && (
               <section className="mw-card p-5" aria-live="polite" aria-label="Region detail">
                 <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
-                <h3 className="mw-display text-2xl font-bold mt-1">{detail.name}</h3>
+                <h3 className="mw-display text-2xl font-bold mt-1">{readablePlace(detail.name).name}{readablePlace(detail.name).kind && <span className="mw-type-tag ml-2 text-sm font-normal" style={{ color: 'var(--mw-muted)' }}>{readablePlace(detail.name).kind}</span>}</h3>
                 <p className="mt-2"><span className="mw-display text-4xl font-bold">{fmtVal(metric, detail.value)}</span> <span style={{ color: 'var(--mw-muted)' }}>{metric.label}, {effYear}</span></p>
                 <ul className="text-sm mt-2 flex flex-col gap-1" style={{ paddingLeft: 18 }}>
                   <li>Rank: <strong>{detail.value == null ? 'not ranked (no figure)' : `${ordinal(detailRank!)} of ${peers.filter((r) => r.value != null).length} ${peerLabel}`}</strong></li>
@@ -353,7 +353,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             <div className="max-h-[420px] overflow-auto mt-2">
               {listRows.map((r, i) => (
                 <div key={r.id}>{!showAll && i === topN && <div className="mw-rank-gap" aria-hidden="true">…</div>}<button type="button" className="mw-rank-row" aria-current={detail?.id === r.id} onClick={() => pickRow(r)}>
-                  <span>{rows.indexOf(r) + 1}. {r.name}</span><strong>{fmtVal(metric, r.value)}</strong>
+                  <span>{rows.indexOf(r) + 1}. {readablePlace(r.name).name}{readablePlace(r.name).kind && <span className="text-xs ml-1" style={{ color: 'var(--mw-muted)' }}>{readablePlace(r.name).kind}</span>}</span><strong>{fmtVal(metric, r.value)}</strong>
                 </button></div>
               ))}
               {rows.length === 0 && <p className="text-sm">No figures on record for this level, measure and year.</p>}

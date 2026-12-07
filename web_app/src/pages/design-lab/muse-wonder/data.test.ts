@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanSnippet, isUsStateOrDc, nationalAggregate, transcriptNoise, humanDate, isWeakMatch, stripTitleDate } from './data'
+import { readablePlace, cleanSnippet, isUsStateOrDc, nationalAggregate, transcriptNoise, humanDate, isWeakMatch, stripTitleDate } from './data'
 
 describe('muse wonder helpers', () => {
   it('formats human dates', () => {
@@ -46,5 +46,14 @@ describe('nationalAggregate', () => {
     expect(nationalAggregate(mk(51), 'median_age', 'years', '2024')).toBeNull()
     expect(nationalAggregate(mk(51), 'total_population', 'count', '2019')).toBeNull()
     expect(nationalAggregate(mk(50), 'total_population', 'count', '2024')).toBeNull()
+  })
+})
+
+describe('readablePlace', () => {
+  it('drops the state and tags the place type', () => {
+    expect(readablePlace('Lake View town, Alabama')).toEqual({ name: 'Lake View', kind: 'town' })
+    expect(readablePlace('Cottondale CDP, Alabama')).toEqual({ name: 'Cottondale', kind: 'unincorporated community' })
+    expect(readablePlace('Tuscaloosa County, Alabama')).toEqual({ name: 'Tuscaloosa County', kind: null })
+    expect(readablePlace('Alabama')).toEqual({ name: 'Alabama', kind: null })
   })
 })

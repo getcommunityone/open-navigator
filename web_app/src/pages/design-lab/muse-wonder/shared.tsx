@@ -319,7 +319,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
           {s.quote ? (
             <figure className="m-0">
               {s.kind === 'record' && s.recordTitle && !titleRepeats && <p className="mw-record-title m-0 mb-1">{s.recordTitle}</p>}
-              <blockquote className="mw-quote m-0">{highlightSnippet(more || !isPhoneNow() ? s.quote : excerptAroundMark(s.quote, 120))}</blockquote>
+              <blockquote className="mw-quote m-0">{highlightSnippet(more || !isPhoneNow() ? s.quote : excerptAroundMark(s.quote, 120).replace(/…\s*…/g, '…'))}</blockquote>
               {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
               <figcaption className="mw-source">
                 {[s.speaker, s.quotePlace, when, s.kind === 'record' ? 'Decision record' : 'Meeting recording, auto-transcribed'].filter(Boolean).join(' · ')}
@@ -327,7 +327,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
               </figcaption>
             </figure>
           ) : <p className="mw-note m-0">No clear, quotable line on record yet for {s.quoteWidened || s.widened ? (stateName || 'this state') : (city ?? (stateName || 'the United States'))}.{s.kind === 'record' && s.count > 0 && <> <Link className="mw-table-link" to={`/search?${new URLSearchParams({ q: def.search ?? def.id, ...(state ? { state } : {}) }).toString()}`}>{s.count === 1 ? 'See the decision →' : `See the ${s.count.toLocaleString('en-US')} decisions →`}</Link></>}{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
-          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link> <span className="text-xs" style={{ color: 'var(--mw-muted)' }}>adds it to your feed · free sign-in</span>
+          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link>
         </>
       )}
     </article>

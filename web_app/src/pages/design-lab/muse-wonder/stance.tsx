@@ -163,7 +163,7 @@ function StatePlaces({ topicId, state, city, concept }: { topicId: number; state
     own ? (
       <p className="mw-note mt-3 mb-0">
         <strong>{city}</strong>: {own.meetings.toLocaleString('en-US')} {own.meetings === 1 ? 'meeting' : 'meetings'} on this.{' '}
-        {sided === 0 ? 'No side recorded at them yet.' : `The public mostly opposed at ${own.speakers_against}, supported at ${own.speakers_for}, and was split or neutral at ${own.speakers_neutral}.`}
+        {sided === 0 ? 'No one’s side was recorded at these meetings yet.' : `The public mostly opposed at ${own.speakers_against}, supported at ${own.speakers_for}, and was split or neutral at ${own.speakers_neutral}.`}
       </p>
     ) : <p className="mw-note mt-3 mb-0">No {city} meetings on this yet.</p>
   )
