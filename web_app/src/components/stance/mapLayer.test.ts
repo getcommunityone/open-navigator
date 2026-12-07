@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { layerNote, parseLayer, resolveLayer } from './mapLayer'
+import { layerNote, ownLayer, parseLayer, resolveLayer } from './mapLayer'
 
 describe('one map layer at a time (#2233)', () => {
   it('opens on comment colours where the public took a side', () => {
@@ -59,3 +59,26 @@ describe('a drilled state keeps the locations layer (#2393)', () => {
   })
 })
 
+
+describe('ownLayer: a topic keeps only its own locations layer (#2405)', () => {
+  it('drops ?layer=sites on a topic without data center locations', () => {
+    expect(ownLayer('sites', null)).toBeNull()
+    const c = resolveLayer({ requested: ownLayer('sites', null), hasSides: false, hasSites: false })
+    expect(c.layer).toBe('cities')
+    expect(c.missing).toBeUndefined()
+    expect(layerNote(c, 'Washington') ?? '').not.toMatch(/data center/i)
+  })
+  it('drops ?layer=cameras on data centers, and ?layer=sites on cameras', () => {
+    expect(ownLayer('cameras', 'sites')).toBeNull()
+    expect(ownLayer('sites', 'cameras')).toBeNull()
+  })
+  it('keeps the topic own locations layer and the plain layers', () => {
+    expect(ownLayer('sites', 'sites')).toBe('sites')
+    expect(ownLayer('cameras', 'cameras')).toBe('cameras')
+    expect(ownLayer('comments', null)).toBe('comments')
+    expect(ownLayer('cities', null)).toBe('cities')
+  })
+  it('still reports missing data center locations on the data-centers topic (#2393)', () => {
+    expect(resolveLayer({ requested: ownLayer('sites', 'sites'), hasSides: true, hasSites: false }).missing).toBe('sites')
+  })
+})

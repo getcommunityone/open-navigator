@@ -60,7 +60,7 @@ import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { drawableSites, type MapSite } from './siteMarkers'
-import { layerNote, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
+import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import SiteLayerFrame from './SiteLayerFrame'
@@ -193,6 +193,8 @@ interface Props {
    * coloured area, the map shows the towns with meetings and a note with the split, never an empty comments map.
    */
   unplacedSplit?: UnplacedSplit | null
+  /** #2405: the topic's own locations layer (data center sites, or cameras); any other requested locations layer is ignored. */
+  locationsLayer?: 'sites' | 'cameras' | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -208,7 +210,8 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: requestedLayer = null, onLayer, cameraLayer = false, unplacedSplit = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: askedLayer = null, onLayer, cameraLayer = false, unplacedSplit = null, locationsLayer = null }: Props) {
+  const requestedLayer = ownLayer(askedLayer, cameraLayer ? 'cameras' : locationsLayer)
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'

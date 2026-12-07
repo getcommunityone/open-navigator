@@ -34,6 +34,15 @@ export interface UnplacedSplit {
   for: number
 }
 
+/**
+ * #2405: a requested locations layer the topic doesn't have is no request at all. `?layer=sites` stays in the link when
+ * the reader moves from data centers to another topic, and must not bring a data center layer with it.
+ */
+export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | null): MapLayer | null {
+  if ((requested === 'sites' || requested === 'cameras') && requested !== locations) return null
+  return requested
+}
+
 export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
   // #2400: sides the national map shows but no town can carry. Never an empty comments map: the towns with meetings, and a
   // note with the state-wide split. A reader who asked for the locations layer still gets it.
