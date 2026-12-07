@@ -134,7 +134,7 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/chat/meetings": "20/minute burst 5",
         "/api/contact/submit": "10/minute burst 3",
     },
-    exempt=("/health", "/api/health", "/api/spa-shell", "/static/", "/data/"),
+    exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
 )
 app.add_middleware(RateLimitMiddleware, config=rate_limit_config, service="api")
 _LOG_IP = os.getenv("API_LOG_CLIENT_IP", "masked").strip().lower()  # masked (default) | full | off
@@ -1533,6 +1533,34 @@ async def api_health_check():
         "timestamp": datetime.utcnow().isoformat(),
         "version": "1.0.0"
     }
+
+
+@app.get("/api/ready")
+async def api_ready_check():
+    """Readiness (#2378): 200 only when the serving database answers a query; 503 otherwise.
+
+    `/api/health` stays a liveness check that never touches the database, so a platform that restarts on a failed health
+    check doesn't recycle containers during a database outage. Uptime monitoring watches this route instead (#2371).
+    """
+    import asyncio
+    from datetime import UTC
+
+    from api.routes import search_postgres
+
+    timeout = float(os.getenv("READY_DB_TIMEOUT_SECONDS", "3") or 3)
+
+    async def _probe() -> None:
+        pool = await search_postgres.get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+
+    stamp = datetime.now(UTC).isoformat()
+    try:
+        await asyncio.wait_for(_probe(), timeout=timeout)
+    except Exception as e:  # noqa: BLE001 - any failure means not ready; the cause is logged, never served
+        logger.warning("readiness: serving database unavailable ({}: {})", type(e).__name__, e)
+        return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable", "timestamp": stamp})
+    return {"status": "ready", "database": "ok", "timestamp": stamp}
 
 
 @app.post("/admin/initialize")

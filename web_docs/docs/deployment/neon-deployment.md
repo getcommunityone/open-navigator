@@ -161,6 +161,18 @@ Expected: `Time: 0.0XX s` (under 100ms)
 
 ## Monitoring
 
+**Uptime checks: watch `/api/ready`, not `/api/health`** ([#2378](https://github.com/getcommunityone/open-navigator/issues/2378)).
+`/api/health` only says the API process is up; it never touches the database. On 7 Dec 2026 it stayed green while every
+data route returned 503 or 500 ([#2371](https://github.com/getcommunityone/open-navigator/issues/2371)). `/api/ready` runs
+`SELECT 1` on the serving pool, with a timeout of `READY_DB_TIMEOUT_SECONDS` (default 3):
+
+- `200 {"status": "ready", "database": "ok", "timestamp": "…"}` when Neon answers;
+- `503 {"status": "not_ready", "database": "unavailable", "timestamp": "…"}` when the pool can't connect, the query fails or it
+  times out. The cause goes to the API log only, never into the response.
+
+Point the platform's restart probe at `/api/health`, so containers aren't recycled during a database outage, and point
+alerting at `/api/ready`.
+
 **Neon Dashboard:**
 - https://console.neon.tech/app/projects
 - Monitor: Queries/second, response times, storage usage
