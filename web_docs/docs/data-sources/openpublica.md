@@ -117,6 +117,12 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
     those three, Open Publica's summaries say they were built from the agenda.
   - The first question wording named the category and flagged 4 real meetings of other boards. The question now
     names the title.
+  - The title's date then caused the same problem (#2272): Open Publica's date is often a day late, and Jev read
+    the mismatch as "a different meeting". The full screen of the 1,464 video meetings ($1.18) flagged 236 under
+    0.5. The question now takes the date out of the title (`title_without_date`); dates are checked in dbt
+    instead (#2271). Re-screening the 229 flagged in that run cost $0.09: 201 now read as the right meeting, and
+    the 28 still flagged are mostly real problems (recordings with no meeting, an unintelligible transcript, a
+    Nashville committee filed under Nashua).
 - **Haiku rewrite:** 50 of 50 succeeded for $0.012 (Batch API), about 2,650 input and 440 output tokens each, or
   about $0.00024 a meeting. All 64,581 would be about $15.60 from the Anthropic credit.
   - The rewrites dropped residents' names.

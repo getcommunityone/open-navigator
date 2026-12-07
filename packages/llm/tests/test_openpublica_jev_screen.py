@@ -40,6 +40,39 @@ def test_questions_add_right_meeting_naming_the_title_not_the_category() -> None
     assert "City Council Meetings" not in text
 
 
+def test_title_loses_its_date_in_any_form() -> None:
+    cases = {
+        "Woodstock City Council Meeting - February 21, 2023": "Woodstock City Council Meeting",
+        "Hillsborough County TDC Meeting: October 29, 2026 - Tampa Bay Rays Ballpark Funding Discussion": (
+            "Hillsborough County TDC Meeting: Tampa Bay Rays Ballpark Funding Discussion"
+        ),
+        "Hillsborough County BOCC Public Hearing on CPA & Rezonings - Feb 12, 2026": (
+            "Hillsborough County BOCC Public Hearing on CPA & Rezonings"
+        ),
+        "Payroll Modernization Update - City IT Meeting (May 21, 2026)": "Payroll Modernization Update - City IT Meeting",
+        "Broken Arrow Board of Adjustment Meeting Summary - 2026-01-12": "Broken Arrow Board of Adjustment Meeting Summary",
+        "October 27, 2025 Tuscaloosa Zoning Board of Adjustments Meeting Summary": (
+            "Tuscaloosa Zoning Board of Adjustments Meeting Summary"
+        ),
+        "Rapid City Council Meeting on November 3, 2026": "Rapid City Council Meeting",
+        "Red Wing City Council Workshop – October 26, 2026: Budget and Snow Policy": (
+            "Red Wing City Council Workshop – Budget and Snow Policy"
+        ),
+    }
+    for before, after in cases.items():
+        assert js.title_without_date(before) == after
+
+
+def test_words_that_look_like_months_stay() -> None:
+    assert js.title_without_date("May Budget Workshop") == "May Budget Workshop"
+    assert js.title_without_date("Committee on 2025 GO Bond Program") == "Committee on 2025 GO Bond Program"
+
+
+def test_question_never_carries_the_title_date() -> None:
+    text = json.dumps(js.right_meeting_question("Jersey City Zoning Board Meeting - November 9, 2026", None, "Jersey City, NJ"))
+    assert "November 9" not in text and "Jersey City Zoning Board Meeting" in text
+
+
 def test_missing_title_falls_back_to_the_category_then_a_governing_body() -> None:
     assert "City Council meeting" in json.dumps(js.right_meeting_question(None, "City Council", "Mobile, AL"))
     assert "a governing body" in json.dumps(js.right_meeting_question(None, None, "Mobile, AL"))
