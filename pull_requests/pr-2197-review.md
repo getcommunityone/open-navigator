@@ -2,7 +2,7 @@
 pr: 2197
 branch: feat/2192-seo-brand-term
 title: "feat(seo): own a distinct brand search term and link the main sections site-wide"
-author: johnbowyer
+author: jcbowyer
 reviewed_at: 2026-12-06
 reviewer: general-purpose subagent (Sonnet, read-only) and coordinator
 verdict: approve-with-nits
