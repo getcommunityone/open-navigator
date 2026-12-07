@@ -49,10 +49,11 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 
 ## What is left out, and why
 
-- **Personal data.** The directory's endpoint also returns a contact person's name, email addresses, scraped
-  phone numbers, and the submitter's user id, session and IP address. The loader keeps a fixed allowlist of
-  organization fields, and none of those reach the warehouse. A unit test checks this. User reviews and Q&A are
-  never fetched.
+- **Personal data.** The directory's endpoint also returns the submitter's user id, session and IP address, which
+  belong to the directory's own users. It also returns a `contacts` blob of phone numbers and emails scraped from
+  data-broker sites. The loader keeps neither, and a unit test checks this. It does keep the shelter's own listed
+  contact name, email and fax in bronze and staging, because staff acting in their role are public (#2299). The
+  gold table `homeless_resource` doesn't serve them. User reviews and Q&A are never fetched.
 - **Domestic violence shelter locations.** These shelters keep their location confidential to protect the people
   staying there. For a place the directory flags as a domestic violence shelter, or whose name or description says
   "domestic violence" or "domestic abuse", `address`, `latitude` and `longitude` are null and `location_withheld`
