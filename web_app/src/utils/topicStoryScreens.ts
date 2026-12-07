@@ -3,7 +3,7 @@
 // story (no segment, not reached by Next). Those rows are listed on the story quality report, not on the Overview.
 // Overview and the closing Recap always stay.
 
-export type TopicScreenId = 'overview' | 'moving' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
+export type TopicScreenId = 'overview' | 'moving' | 'upcoming' | 'conferences' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
 
 export interface TopicScreen {
   id: TopicScreenId
@@ -19,6 +19,8 @@ export const TOPIC_STORY_SCREENS: TopicScreen[] = [
   // What's coming up (#1302): second, because what a reader can still act on is where the story has most impact.
   // An empty scope is left out (#1509) and listed on the quality report.
   { id: 'upcoming', eyebrow: 'Coming up' },
+  // Conferences (#2189): homelessness and housing conferences on a map and a list. Left out when there is none.
+  { id: 'conferences', eyebrow: 'Conferences' },
   // Who's working on this (#1345): the nonprofits in the place tied to the topic. An empty scope is left out (#1509).
   { id: 'nonprofits', eyebrow: 'Nonprofits' },
   // What happened next (#1314): the chain from the meetings to what followed. Nothing followed, or only the clear
@@ -50,6 +52,7 @@ export type ScreenAvailability = 'loading' | 'error' | 'ready' | 'empty' | 'unif
 const EMPTY_WHY: Record<TopicScreenId, string> = {
   overview: '',
   moving: 'where it is moving (no meeting on it in the last weeks)',
+  conferences: 'conferences (none upcoming on this topic)',
   upcoming: 'what is coming up (nothing on the calendar, and no open state bill)',
   nonprofits: 'nonprofits (none tied to this topic on record)',
   outcomes: 'what happened next (nothing followed the meetings on record)',
@@ -70,6 +73,7 @@ const UNIFORM_WHY: Record<TopicScreenId, string> = {
   overview: '',
   moving: '',
   upcoming: '',
+  conferences: '',
   nonprofits: '',
   outcomes: 'what happened next (all green: only the clear outcome is on record)',
   timeline: '',
