@@ -4,8 +4,8 @@ branch: fix/2272-jev-question-no-date
 title: "fix(openpublica): Jev right-meeting question leaves the date out of the title"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 7f04e5a68b9260656f699afb02607de8165f1ffd
+reviewer: claude-opus-5-5
+head_sha: 13b15b6a68585ddb0687811c3706adc5ef1a79f2
 verdict: approve
 ---
 
@@ -13,42 +13,18 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #2274 on `fix/2272-jev-question-no-date`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`title_without_date` strips every date form Open Publica titles use before the title goes into Jev's right-meeting
+question; the question says "whatever its date"; `QUESTION_VERSION` changes so old readings stay separate.
 
-## Scope of Change
+## Scans
 
-- `packages/llm/src/llm/openpublica/jev_screen.py`
-- `packages/llm/tests/test_openpublica_jev_screen.py`
-- `web_docs/docs/data-sources/openpublica.md`
+- Secrets, fabricated data, personal data, destructive changes: none.
 
-## CI Status
+## Checks
 
-See the PR checks on `7f04e5a68b92`.
+- 21 tests pass (3 new: date forms, month-like words kept, the question never carries a date); ruff clean.
+- Paid re-screen inside the owner-approved budget: $0.093 for 229 meetings; 201 now right, 28 still flagged, which the
+  doc lists as mostly real problems. Usage logged under stage `openpublica_jev_screen`.
+- Docs updated in the same PR.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No findings.
