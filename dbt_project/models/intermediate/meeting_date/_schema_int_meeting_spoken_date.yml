@@ -1,0 +1,31 @@
+version: 2
+
+# #2271: the date a meeting's own opening states, read from its transcript (macros/spoken_meeting_date.sql).
+# Evidence, not truth: a caption can mishear a date. meeting_openpublica and meeting_date_review weigh it.
+
+models:
+  - name: int_openpublica_meeting__spoken_date
+    description: >
+      One row per Open Publica meeting whose downloaded transcript states a date in a meeting context
+      ("call ... to order", "welcome to", "meeting of/for/on") within its first 2,500 characters.
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id."
+        tests: [unique, not_null]
+      - name: spoken_meeting_date
+        description: "The stated date; null when the words don't make a real date."
+      - name: spoken_weekday
+        description: "The weekday said right before the date (lower case), when one was said."
+
+  - name: int_event_meeting__spoken_date
+    description: >
+      One row per video_id of ours whose transcript states a date in a meeting context within its first 2,500
+      characters (latest bronze_event_youtube_transcript row per video).
+    columns:
+      - name: video_id
+        description: "YouTube video id."
+        tests: [unique, not_null]
+      - name: spoken_meeting_date
+        description: "The stated date; null when the words don't make a real date."
+      - name: spoken_weekday
+        description: "The weekday said right before the date (lower case), when one was said."
