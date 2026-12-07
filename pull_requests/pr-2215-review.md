@@ -1,56 +1,22 @@
 ---
 pr: 2215
 branch: feat/2204-str-alliances
-title: "feat(dbt): short-term rental alliances from nonprofit data (#2204)"
-author: jcbowyer
+reviewer: claude (coordinator review); supersedes the automated #648 pass
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 1c6b9f77e1cfdeac5aa6a2c0489dd3eda25d30d5
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(dbt): short-term rental alliances from nonprofit data (#2204)
+# PR Review #2215
 
 ## Summary
+Adds `gold.str_alliance` (42 STR host and owner alliances from `gold.mdm_organization`, by scope) and an exclusion seed of 50 hand-reviewed false matches. It links 34 alliances to jurisdictions and counts STR-topic meetings there. Coordinator fix: consolidated city-counties now match on their leading city, so Nashville links with 164 STR meetings. Low meeting counts elsewhere come from topic-link coverage (Dallas has 130 meetings and 0 STR links, #2228), not from this model. 18 tests pass. Gold only.
 
-Automated review (#648) for PR #2215 on `feat/2204-str-alliances`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `dbt_project/models/marts/_schema_str_alliance.yml`
-- `dbt_project/models/marts/str_alliance.sql`
-- `dbt_project/seeds/_schema_str_alliance_exclusion.yml`
-- `dbt_project/seeds/str_alliance_exclusion.csv`
-- `web_docs/docs/development/short-term-rental-companies.md`
-
-## CI Status
-
-See the PR checks on `1c6b9f77e1cf`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+Secrets: clean. Fabricated data: none; every row traces to IRS org data or a verified URL. Personal data: none;
+these are organizations and public pages only. Destructive changes: none; new models, seeds and an opt-in flag.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+No blocking findings. Nits are tracked in follow-ups (#2228), or are noted in the PR body.
 
 ## Verdict
-
-**approve**
+**approve-with-nits.**
