@@ -1561,6 +1561,31 @@ sources:
             description: "Service OBJECTID (primary key)."
           - name: funding_amount
             description: "Activity funding in dollars."
+      - name: bronze_openpublica_government
+        description: |
+          Open Publica tracked governments (#2190): one row per government_id, landed by
+          `python -m ingestion.openpublica.load --governments` (free public API, no key).
+        columns:
+          - name: government_id
+            description: "Open Publica government id, e.g. 'tuscaloosa-alabama' (primary key)."
+      - name: bronze_openpublica_meeting
+        description: |
+          Open Publica meetings (#2190): one row per meeting_id with AI summary, topics, source and
+          transcript links, landed by `python -m ingestion.openpublica.load --meetings`. Transcripts
+          themselves are not stored here; the API fetches one on first view.
+        columns:
+          - name: meeting_id
+            description: "Open Publica meeting id (primary key)."
+          - name: government_id
+            description: "FK to bronze_openpublica_government."
+      - name: bronze_openpublica_transcript
+        description: |
+          Open Publica transcripts (#2190): one row per meeting_id with plain text, segment count and status,
+          landed by `python -m ingestion.openpublica.load --transcripts`. Timed segments are in the gzipped cache
+          data/cache/openpublica/transcripts/. speaker_names and metadata are dropped before writing.
+        columns:
+          - name: meeting_id
+            description: "Primary key; FK to bronze_openpublica_meeting."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective

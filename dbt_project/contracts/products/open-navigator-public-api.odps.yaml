@@ -585,6 +585,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_video_jurisdiction
   type: table
   description: 'One row per meeting video (video_id): the government its recording is attached to (event_youtube_with_jurisdiction), only when that government is in jurisdictions.'
+- name: meeting_openpublica
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_openpublica
+  type: table
+  description: 'One row per Open Publica meeting: title, date, body, Open Publica''s AI summary and topics, links (Open Publica page, the government''s source recording, the archive copy, the transcript JSON), attached to our jurisdiction through openpublica_jurisdiction_crosswalk.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading

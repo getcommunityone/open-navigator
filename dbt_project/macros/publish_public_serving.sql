@@ -209,6 +209,7 @@
     'topic_meeting_lean':                  "_s.state_code in {{states}}",
     'topic_place_meeting':                 "_s.state_code in {{states}}",
     'meeting_video_jurisdiction':          "_s.state_code in {{states}}",
+    'meeting_openpublica':                 "_s.state_code in {{states}}",
     'proposition_meeting_reading':         "_s.state_code in {{states}}",
     'proposition_place_summary':           "_s.state_code in {{states}}",
     'proposition_area_summary':            "(_s.state_code is null or _s.state_code in {{states}})",
@@ -318,6 +319,7 @@
     'topic_meeting_lean',
     'topic_place_meeting',
     'meeting_video_jurisdiction',
+    'meeting_openpublica',
     'proposition_meeting_reading', 'proposition_place_summary', 'proposition_area_summary',
     'meeting_video_kind',
     'student_event_video',
@@ -502,6 +504,8 @@ kept_org_ids as (
 {#- Neon-scoped table bodies. Keys present here override the default
     `select * from gold.x` / the projection for materialize mode only. -#}
 {%- set neon_bodies = {
+    'meeting_openpublica':
+        "select * from gold.meeting_openpublica where false /* #2190: ~200 MB of Open Publica summaries; kept out of Neon (0.5 GB budget) until the owner decides */",
     'event':
         analyzed_cte ~ "
 select c.*

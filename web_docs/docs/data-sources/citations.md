@@ -661,7 +661,7 @@ These services transcribe, summarize and index local government meetings, the sa
 - **Sources:** mostly Granicus, CivicClerk, YouTube, Cablecast and Swagit meeting archives. A meeting's `source_url` is often a YouTube watch URL, so it can be matched to our own `video_id`.
 - **Can we use the data?** Yes, within its terms. The API "is free and needs no key" and is "offered free for public-interest, research, and civic projects." robots.txt is `Allow: /` for every user agent. No license (CC or similar) is named. Rules: respect `Cache-Control`, keep requests bounded, back off on `429 Retry-After`, and "Reach out" before high-volume use. AI transcripts and summaries "may contain errors. The official record is authoritative."
 - **Attribution:** "Cite meetings by title and date, and link to the meeting's page on https://www.openpublica.com."
-- **Status:** Reference only; not loaded yet.
+- **Status:** Loaded. Meetings, summaries and links are in `public.meeting_openpublica`; transcripts are fetched on demand. See [Open Publica meetings](./openpublica.md) (#2186).
 
 **BibTeX:**
 ```bibtex
