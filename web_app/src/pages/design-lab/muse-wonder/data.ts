@@ -160,3 +160,41 @@ export function isWeakMatch(raw: string): boolean {
   })
   return !topical
 }
+
+/** The 50 states and DC: the Census "United States" total leaves out Puerto Rico and the island areas. */
+export function isUsStateOrDc(fips: string): boolean {
+  const n = Number(fips)
+  return Number.isInteger(n) && n >= 1 && n <= 56 && ![3, 7, 14, 43, 52].includes(n)
+}
+
+/**
+ * A national figure built from the state figures, only where adding up is exact (owner, 7 Dec 2026, #2116):
+ * counts are summed over the 50 states and DC, and per-capita income is the population-weighted mean (it is
+ * aggregate income over total population). A median can't be added up from state medians, so it returns null.
+ * Every one of the 51 must have a figure for that year, or there is no total (never a partial sum).
+ */
+export function nationalAggregate(
+  byState: Record<string, Record<string, unknown>> | undefined,
+  slug: string,
+  format: string,
+  year: string,
+): { value: number; method: 'sum' | 'weighted' } | null {
+  if (!byState) return null
+  const at = (r: Record<string, unknown>, s: string) => {
+    const v = (r[s] as Record<string, number | null> | undefined)?.[year]
+    return typeof v === 'number' && Number.isFinite(v) ? v : null
+  }
+  const states = Object.entries(byState).filter(([k, r]) => isUsStateOrDc(String((r.GEOID as string) ?? k).slice(0, 2)))
+  if (states.length !== 51) return null
+  if (format === 'count') {
+    let sum = 0
+    for (const [, r] of states) { const v = at(r, slug); if (v == null) return null; sum += v }
+    return { value: sum, method: 'sum' }
+  }
+  if (slug === 'per_capita_income') {
+    let num = 0, den = 0
+    for (const [, r] of states) { const v = at(r, slug); const p = at(r, 'total_population'); if (v == null || p == null) return null; num += v * p; den += p }
+    return den > 0 ? { value: num / den, method: 'weighted' } : null
+  }
+  return null
+}

@@ -9,6 +9,7 @@ import { geoAlbersUsa, geoPath, geoContains, geoCentroid } from 'd3-geo'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { STATE_FIPS_TO_CODE } from '../../../utils/stateFips'
 import { groupMetricsForBrowser } from '../../../utils/censusMetricGroups'
+import { nationalAggregate } from './data'
 import { colorFromT, metricToDisplayT, quantileExtent } from '../../../utils/censusMapTransforms'
 import { base } from './data'
 
@@ -170,17 +171,20 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
     return { id: fips, name: STATE_CODE_TO_NAME[state!] ?? state!, value: series.find((s) => s.y === effYear)?.v ?? null, series, raw: r }
   }, [level, fips, metric, stateTrendsQ.data, effYear, state])
   const detail: Row | null = selected ?? stateRow
+  // #2116 (owner, 7 Dec 2026): the national view adds the states up where that is exact; medians stay "the middle state".
+  const usFigure = useMemo(() => (level === 'nation' && metric ? nationalAggregate(stateTrendsQ.data?.by_state as never, metric.slug, metric.format, effYear) : null), [level, metric, stateTrendsQ.data, effYear])
   const parentValue = useMemo(() => {
     if (!metric) return null
     if (level === 'nation') {
+      if (usFigure) return usFigure.value
       const vals = rows.map((r) => r.value).filter((v): v is number => v != null).sort((a, b) => a - b)
       return vals.length ? vals[Math.floor(vals.length / 2)]! : null
     }
     if (level === 'state' && fips) return seriesOf(stateTrendsQ.data?.by_state?.[fips], metric.slug).find((s) => s.y === effYear)?.v ?? null
     if (level === 'county' && countyGeoid) return seriesOf(countyTrendsQ.data?.byGeoid?.[countyGeoid], metric.slug).find((s) => s.y === effYear)?.v ?? null
     return null
-  }, [level, metric, rows, fips, stateTrendsQ.data, countyTrendsQ.data, effYear, countyGeoid])
-  const parentName = level === 'nation' ? `the middle state (median of ${rows.filter((r) => r.value != null).length} states and areas)` : level === 'state' ? (STATE_CODE_TO_NAME[state!] ?? state) : (countyParam ?? 'County')
+  }, [level, metric, rows, fips, stateTrendsQ.data, countyTrendsQ.data, effYear, countyGeoid, usFigure])
+  const parentName = level === 'nation' && usFigure ? `the United States (${usFigure.method === 'sum' ? '50 states and DC added up' : 'population-weighted across the 50 states and DC'})` : level === 'nation' ? `the middle state (median of ${rows.filter((r) => r.value != null).length} states and areas)` : level === 'state' ? (STATE_CODE_TO_NAME[state!] ?? state) : (countyParam ?? 'County')
   const levelName = level === 'nation' ? (rows.length === 52 ? 'states, DC and Puerto Rico' : 'states and areas') : level === 'state' ? `counties in ${STATE_CODE_TO_NAME[state!] ?? state}` : `cities and towns in ${countyParam ?? 'this county'}`
 
   const ext = useMemo(() => quantileExtent(rows.map((r) => r.value)), [rows])
@@ -326,7 +330,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                 </ul>
                 <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
                 <details className="mw-about mt-2"><summary>About this data</summary>
-                  <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. The national comparison is the middle state, not a national figure.</p>
+                  <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. {usFigure ? 'The national figure adds up the 50 states and DC from these same tables.' : 'The national comparison is the middle state: a median can’t be added up from state medians.'}</p>
                 </details>
                 <p className="text-sm mt-2 flex flex-wrap gap-3">
                   <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
@@ -339,7 +343,8 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
         <div className="flex flex-col gap-4">
           <section className="mw-card p-4" aria-label={`Ranked list of ${levelName}`}>
             <h3 className="font-bold m-0 text-base">{metric.label} ranked — {levelName} ({effYear})</h3>
-            {level === 'nation' && parentValue != null && <p className="text-sm mt-1 mb-0">The middle of {rows.length} is <strong>{fmtVal(metric, parentValue)}</strong>. Tap a state or a row for its rank and trend.</p>}
+            {level === 'nation' && usFigure && <p className="text-sm mt-1 mb-0">United States: <strong className="mw-display text-lg">{fmtVal(metric, usFigure.value)}</strong> <span style={{ color: 'var(--mw-muted)' }}>({usFigure.method === 'sum' ? 'the 50 states and DC added up' : 'weighted by each state’s population'}; Puerto Rico not included). Tap a state or a row for its rank and trend.</span></p>}
+            {level === 'nation' && !usFigure && parentValue != null && <p className="text-sm mt-1 mb-0">The middle of {rows.length} is <strong>{fmtVal(metric, parentValue)}</strong>. <span style={{ color: 'var(--mw-muted)' }}>A national median can&apos;t be added up from state medians, so we show the middle state instead.</span> Tap a state or a row for its rank and trend.</p>}
             <p className="text-xs mt-1" style={{ color: 'var(--mw-muted)' }}>{showAll ? `All ${rows.length}, highest first.` : `Top ${Math.min(topN, rows.length)}${detailOutside ? `, plus ${detail!.name}` : ''}.`}</p>
             <div className="max-h-[420px] overflow-auto mt-2">
               {listRows.map((r, i) => (

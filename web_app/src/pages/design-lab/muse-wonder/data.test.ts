@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanSnippet, transcriptNoise, humanDate, isWeakMatch, stripTitleDate } from './data'
+import { cleanSnippet, isUsStateOrDc, nationalAggregate, transcriptNoise, humanDate, isWeakMatch, stripTitleDate } from './data'
 
 describe('muse wonder helpers', () => {
   it('formats human dates', () => {
@@ -30,5 +30,21 @@ describe('muse wonder helpers', () => {
     expect(transcriptNoise('U next items six is staff reports andformational briefings report.')).toBeGreaterThan(0)
     expect(transcriptNoise('of the the data centers')).toBeGreaterThan(0)
     expect(transcriptNoise('I have a motion for a resolution that we rescind our data center moratorium.')).toBe(0)
+  })
+})
+
+describe('nationalAggregate', () => {
+  const mk = (n: number) => Object.fromEntries(Array.from({ length: 60 }, (_, i) => String(i + 1).padStart(2, '0')).filter((k) => isUsStateOrDc(k)).slice(0, n).map((k) => [k, { total_population: { '2024': 10 }, per_capita_income: { '2024': k === '01' ? 30 : 20 }, median_age: { '2024': 40 } }]))
+  it('sums counts over the 50 states and DC only', () => {
+    const by = { ...mk(51), '72': { total_population: { '2024': 1000 } } }
+    expect(nationalAggregate(by, 'total_population', 'count', '2024')).toEqual({ value: 510, method: 'sum' })
+  })
+  it('weights per-capita income by population', () => {
+    expect(nationalAggregate(mk(51), 'per_capita_income', 'currency', '2024')!.value).toBeCloseTo((30 + 50 * 20) / 51)
+  })
+  it('gives no figure for a median, a missing year or a missing state', () => {
+    expect(nationalAggregate(mk(51), 'median_age', 'years', '2024')).toBeNull()
+    expect(nationalAggregate(mk(51), 'total_population', 'count', '2019')).toBeNull()
+    expect(nationalAggregate(mk(50), 'total_population', 'count', '2024')).toBeNull()
   })
 })
