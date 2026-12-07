@@ -1,54 +1,22 @@
 ---
 pr: 2210
 branch: feat/2209-title-regex
-title: "feat(scrapers): load_youtube_for_jurisdiction keeps only titles matching --title-regex"
-author: jcbowyer
+reviewer: claude (coordinator review); supersedes the automated #648 pass
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 8627fad54fad213a247c1219f2573a946c210010
-verdict: approve
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(scrapers): load_youtube_for_jurisdiction keeps only titles matching --title-regex
+# PR Review #2210
 
 ## Summary
+Optional `--title-regex` filter for shared regional channels, plus a pure helper. 2 new tests. Coordinator fix: the filter reads the attribute defensively, because tests build the loader without `__init__` (CI caught this). Shared-channel routing tests pass, 12 in total. No behaviour change when the option isn't set.
 
-Automated review (#648) for PR #2210 on `feat/2209-title-regex`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `packages/scrapers/src/scrapers/youtube/load_youtube_events_to_postgres.py`
-- `packages/scrapers/src/scrapers/youtube/load_youtube_for_jurisdiction.py`
-- `packages/scrapers/tests/test_title_regex_filter_2209.py`
-
-## CI Status
-
-See the PR checks on `8627fad54fad`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Scans
+Secrets: clean. Fabricated data: none; every row traces to IRS org data or a verified URL. Personal data: none;
+these are organizations and public pages only. Destructive changes: none; new models, seeds and an opt-in flag.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+No blocking findings. Nits are tracked in follow-ups (#2228), or are noted in the PR body.
 
 ## Verdict
-
-**approve**
+**approve-with-nits.**
