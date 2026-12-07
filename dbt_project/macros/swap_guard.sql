@@ -99,13 +99,66 @@ select set_config('swap_guard.lock_timeout', '', true)
       and to_relation.identifier is not none
       and from_relation.identifier == (to_relation.identifier[:max_len - 9] ~ '__dbt_tmp')
   ) %}
+  {% set max_attempts = var('swap_guard_max_attempts', 120) %}
+  {% set rename_sql = "'alter table " ~ (from_relation.render() | replace("'", "''")) ~ " rename to " ~ (target_name | replace("'", "''")) ~ "'" %}
+  {% set relation_literal = "'" ~ (from_relation.render() | replace("'", "''")) ~ "'" %}
   {% call statement('rename_relation') -%}
-    select set_config('lock_timeout', current_setting('swap_guard.lock_timeout', true), true)
-    where coalesce(current_setting('swap_guard.lock_timeout', true), '') <> '';
     {%- if is_backup_rename %}
     {{ capture_dependent_views_sql(from_relation.schema, from_relation.identifier) }};
     {%- endif %}
-    alter table {{ from_relation.render() }} rename to {{ target_name }}
+    {#- #2345: in a guarded transaction, a swap that can't get its locks (the dependent views', then the table's)
+        within swap_guard's lock_timeout no longer rolls the finished build back. It retries: each attempt holds readers for at most the timeout, the pause
+        between attempts lets queued readers through, and it gives up only after max_attempts (about 30 minutes at
+        the defaults). A failed attempt is a rolled-back subtransaction, so it holds no lock while it waits. Outside
+        a guarded transaction (no swap_guard.lock_timeout) it renames once, as dbt does. -#}
+    do $swap_rename$
+    declare
+        lt text := coalesce(current_setting('swap_guard.lock_timeout', true), '');
+        attempts int := 0;
+        v record;
+    begin
+        loop
+            begin
+                if lt <> '' then
+                    perform set_config('lock_timeout', lt, true);
+                end if;
+                {%- if is_backup_rename %}
+                -- Pre-lock the captured dependent views outermost-first (reader lock order, view -> table), by
+                -- replacing each with its own definition (AccessExclusiveLock on the view only).
+                for v in
+                    select view_schema, view_name, view_def, reloptions
+                    from pg_temp._dbt_swap_dependent_views
+                    where target_schema = {{ "'" ~ (from_relation.schema | replace("'", "''")) ~ "'" }}
+                      and target_name   = {{ "'" ~ (from_relation.identifier | replace("'", "''")) ~ "'" }}
+                    order by dep_depth desc, view_schema, view_name
+                loop
+                    begin
+                        execute format(
+                            'create or replace view %I.%I%s as %s', v.view_schema, v.view_name,
+                            case when v.reloptions is not null and array_length(v.reloptions, 1) > 0
+                                 then ' with (' || array_to_string(v.reloptions, ', ') || ')' else '' end,
+                            v.view_def);
+                    exception
+                        when lock_not_available or query_canceled or deadlock_detected then raise;
+                        when others then
+                            raise notice 'preserve_views: skipped pre-lock of %.% (%): %',
+                                v.view_schema, v.view_name, sqlstate, sqlerrm;
+                    end;
+                end loop;
+                {%- endif %}
+                execute {{ rename_sql }};
+                exit;
+            exception when lock_not_available or deadlock_detected then
+                attempts := attempts + 1;
+                if lt = '' or attempts >= {{ max_attempts }} then
+                    raise;
+                end if;
+                raise notice 'swap_guard: % is busy (readers); rename retry % of %', {{ relation_literal }}, attempts, {{ max_attempts }};
+                perform pg_sleep(5);
+            end;
+        end loop;
+    end
+    $swap_rename$
     {%- if is_swap_in_rename %};
     {{ rebind_dependent_views_sql(to_relation.schema, to_relation.identifier) }}
     {%- endif %}
