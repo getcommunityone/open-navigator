@@ -32,6 +32,7 @@ describe('help listing scripts (#2367)', () => {
     const h = helpCallScript(clinic, 'health_care')
     expect(h).toContain('Mercy Clinic')
     expect(h).toMatch(/new patients/)
+    expect(h).toMatch(/book a visit/)
     expect(h).toMatch(/sliding fee/)
   })
 })

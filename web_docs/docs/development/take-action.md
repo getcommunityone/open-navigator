@@ -89,7 +89,10 @@ Each listing under "Get help here" on a place page (`homeless_resource`, #2314) 
 | Send to someone → Text it / Voice script / Copy / Share… | The name, number and where, for someone you're helping | `share_shelter` or `share_health_center` with `method`. Text also fires `send_text` with `content_type=shelter` or `health_center` |
 
 - **Call script:** what to confirm before going. For a shelter: room tonight, what to bring, a time to arrive by. For a
-  health center: new patients, no insurance or a sliding fee, what to bring to the first visit.
+  health center: "I'd like to book a visit", then new patients, no insurance or a sliding fee, what to bring to the
+  first visit (#2306).
+- **Health centers** show "Source: HRSA Data Warehouse, as of [date]. Call to confirm hours." The site never says a
+  visit is booked; the reader books it on the call.
 - **Text:** name, phone, address and city, website, and "Call first to check they can help". A domestic violence
   shelter's address is withheld by the record (`location_withheld`), so the text and voice script never include it.
 - Call appears only when the listing has a number to dial.
@@ -107,5 +110,4 @@ At the end of "What you can do", next to Find your town:
 
 ## Still to come under #2305
 
-- **Health centers from HRSA's site file:** #2306. Until then, health centers come from the help listings above.
 - **Official contacts data:** #2363. The officials section shows contacts only where a phone or email is on record.
