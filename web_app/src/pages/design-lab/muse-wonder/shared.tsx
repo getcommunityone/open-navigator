@@ -82,11 +82,11 @@ function ScopeBar({ state, city, label, onBroaden }: { state: string | null; cit
             <span className="mw-scope-search"><AddressSearch compact autoFocus onDone={() => setEditing(false)} /></span>
           )}
         </span>
+        {state && <span className="mw-phone-only mw-scope-chips">{broaden}</span>}
         <button type="button" className="mw-scope-link mw-phone-only ml-auto" aria-expanded={sheet} aria-controls="mw-scope-sheet" onClick={() => setSheet(!sheet)}>{sheet ? 'Close' : 'Change'}</button>
       </div>
       {sheet && (
         <div id="mw-scope-sheet" className="mw-wrap mw-phone-only pb-4 flex flex-col gap-2" role="region" aria-label="Change place">
-          <div className="flex gap-2 flex-wrap">{broaden}</div>
           <AddressSearch compact onDone={() => setSheet(false)} />
         </div>
       )}
@@ -252,7 +252,9 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
     const ageYears = (d: (typeof decisions)[number]) => { const t = Date.parse(dateOf(d) ?? ''); return Number.isFinite(t) ? (Date.now() - t) / (365.25 * 864e5) : 99 }
     const fresh = (d: (typeof decisions)[number]) => { const a = ageYears(d); return a <= 2 ? 4 : a <= 4 ? 2 : 0 }
     const named = (d: (typeof decisions)[number]) => (d.metadata?.jurisdiction ? 3 : 0)
-    const scored = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description))).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) + fresh(d) + named(d) }))
+    const usable = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description)))
+    const namedOnly = usable.filter((d) => d.metadata?.jurisdiction)
+    const scored = (namedOnly.length ? namedOnly : usable).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) + fresh(d) + named(d) }))
     const item = (scored.length ? scored.reduce((a, b) => (b.score > a.score ? b : a)).d : undefined)
     return {
       count: data.total_results,
@@ -299,7 +301,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
               <blockquote className={`mw-quote m-0${more ? '' : ' mw-clamp3'}`}>{highlightSnippet(s.quote)}</blockquote>
               {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
               <figcaption className="mw-source">
-                {[s.speaker, s.quotePlace, when, s.kind === 'record' ? 'Decision record' : 'Meeting recording'].filter(Boolean).join(' · ')}
+                {[s.speaker, s.quotePlace, when, s.kind === 'record' ? 'Decision record' : 'Meeting recording, auto-transcribed'].filter(Boolean).join(' · ')}
                 {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.kind === 'record' ? 'Open the record' : 'Watch the moment'}</a></>}
               </figcaption>
             </figure>
@@ -335,6 +337,17 @@ async function fetchMergedUpcoming(state: string | null, city: string | null): P
     }
   }
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
+}
+
+/** A calendar file built only from the listed meeting's own date, time, title, place and link. */
+function icsHref(i: Upcoming, title: string): string {
+  const day = i.date.replace(/-/g, '')
+  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec((i.time ?? '').trim())
+  let when = `DTSTART;VALUE=DATE:${day}`
+  if (m) { let h = Number(m[1]) % 12; if (m[3]!.toUpperCase() === 'PM') h += 12; when = `DTSTART:${day}T${String(h).padStart(2, '0')}${m[2]}00` }
+  const esc = (t: string) => t.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, ' ')
+  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CommunityOne//Meetings//EN', 'BEGIN:VEVENT', `UID:${i.upcoming_id}@communityone`, when, `SUMMARY:${esc(title)}`, `LOCATION:${esc(i.location || [i.jurisdiction_name, i.state_code].filter(Boolean).join(', '))}`, `URL:${i.source_url}`, `DESCRIPTION:${esc(`Official agenda or notice: ${i.source_url}`)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
+  return `data:text/calendar;charset=utf-8,${encodeURIComponent(body)}`
 }
 
 /** Upcoming meetings for the scope; a city with none falls back to its state, labelled. National only on request. */
@@ -426,7 +439,10 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
                 {i.topicLabel.split(' · ').map((t) => <span key={t} className="mw-chip ml-1">{t}</span>)}
                 {last && <span className="mw-last"><strong>Last time ({humanDate(i.prior_meeting_date)}):</strong> “{highlightSnippet(last)}”</span>}
               </span>
-              <a className="mw-table-link mw-meeting-link" href={i.source_url} target="_blank" rel="noreferrer">{i.source_label || 'Official source'} ↗</a>
+              <span className="mw-meeting-links">
+                <a className="mw-table-link mw-meeting-link" href={i.source_url} target="_blank" rel="noreferrer">{i.source_label || 'Official source'} ↗</a>
+                <a className="mw-table-link mw-meeting-link" href={icsHref(i, title)} download={`${title.replace(/[^\w]+/g, '-').toLowerCase()}.ics`}>Add to calendar</a>
+              </span>
             </li>
           )
         })}

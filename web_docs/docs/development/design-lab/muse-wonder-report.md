@@ -109,9 +109,29 @@ Changes made from it:
 - Decision quotes prefer records from the last two years with a named town, and older ones say "(older record)". Doubled closing quote marks are removed, and a cut-off quote ends with "…".
 - Phones are shot with touch emulation, so the production map says "Tap" instead of "Hover".
 
-### Round 5 — pending
+### Round 5 — get-to-9 pass 2 (blind Claude judge, per image)
 
-Waiting on the owner's four-judge check: Claude, ChatGPT, Grok and Gemini, each scoring the same four screenshots. The target is 9 or higher on every axis from every judge.
+| Image | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 desktop, national | 8 | 8 | 7 | 8 | 8 | 7 |
+| 2 desktop, Tuscaloosa | 7 | 8 | 8 | 8 | 8 | 8 |
+| 3 phone, national | 7 | 7 | 7 | 8 | 6 | 7 |
+| 4 phone, Tuscaloosa | 8 | 8 | 8 | 8 | 8 | 8 |
+
+Changes made from it:
+
+- The hero counts use the city's own counts when it has them; otherwise the line says "Across Alabama (wider than Tuscaloosa)".
+- The phone scope bar keeps "Broaden to Alabama" and "National" on a second row.
+- Every upcoming meeting has "Add to calendar", a `.ics` file built only from that meeting's date, time, title, place and link.
+- Spoken quotes say "auto-transcribed". Decision quotes come from a record that names its town whenever one exists.
+- The sparkline uses a true time axis and draws the 2013–2021 gap as a labelled dashed line. On the town map, the reader's town gets a ring and a label drawn on top.
+- The Census columns are balanced (the detail card sits under the map), list numbers use tabular figures, and the phone "Take part" cards no longer spill out of their box.
+
+Findings in the production stance maps (the grey key row, the pink class, tap targets on the phone tile map, map width in the state card) belong to those components, not this lab, and are logged as their own issue.
+
+### Round 6 — pending
+
+Waiting on the owner's four-judge check: Claude, ChatGPT, Grok and Gemini, each scoring the same four screenshots.
 
 ## Recommendation
 

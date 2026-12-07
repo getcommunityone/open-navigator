@@ -38,18 +38,27 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
   const pts = data.filter((d) => d.v != null) as Array<{ y: string; v: number }>
   if (pts.length < 2) return <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Not enough years on record for a trend line.</p>
   const vals = pts.map((d) => d.v); const min = Math.min(...vals); const max = Math.max(...vals); const span = max - min || 1
-  const allYears = data.map((d) => d.y); const x = (y: string) => 8 + (allYears.indexOf(y) / Math.max(1, allYears.length - 1)) * 264
+  const allYears = data.map((d) => d.y); const y0 = Number(allYears[0]); const y1 = Number(allYears[allYears.length - 1])
+  // A true time axis: a ten-year gap is drawn ten years wide, as a dashed line, not one step.
+  const x = (y: string) => 8 + ((Number(y) - y0) / Math.max(1, y1 - y0)) * 264
   const yv = (v: number) => 52 - ((v - min) / span) * 40
   const segs: string[] = []; let cur: string[] = []
-  for (const d of data) { if (d.v == null) { if (cur.length > 1) segs.push(cur.join(' ')); cur = [] } else cur.push(`${x(d.y)},${yv(d.v)}`) }
+  const gaps: Array<[number, number, number, number]> = []
+  let prev: { y: string; v: number } | null = null
+  for (const d of pts) {
+    if (prev && Number(d.y) - Number(prev.y) > 1) { if (cur.length > 1) segs.push(cur.join(' ')); gaps.push([x(prev.y), yv(prev.v), x(d.y), yv(d.v)]); cur = [] }
+    cur.push(`${x(d.y)},${yv(d.v)}`); prev = d
+  }
   if (cur.length > 1) segs.push(cur.join(' '))
+  const gapLabel = gaps.length ? (() => { const i = pts.findIndex((d, k) => k > 0 && Number(d.y) - Number(pts[k - 1]!.y) > 1); return `no figures ${Number(pts[i - 1]!.y) + 1}–${Number(pts[i]!.y) - 1}` })() : null
   return (
     <figure className="m-0">
       <svg viewBox="0 0 280 64" width="100%" height="64" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)})`}>
         {segs.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
+        {gaps.map(([ax, ay, bx, by], i) => <line key={`g${i}`} x1={ax} y1={ay} x2={bx} y2={by} stroke="#93c5fd" strokeWidth="2" strokeDasharray="4 4" />)}
         {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="2.5" fill="#1d4ed8" />)}
       </svg>
-      <figcaption className="text-xs flex justify-between" style={{ color: 'var(--mw-muted)' }}><span>{allYears[0]}: {fmtVal(metric, pts[0]!.v)}</span><span>{allYears[allYears.length - 1]}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
+      <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>Dashed: {gapLabel}</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
     </figure>
   )
 }
@@ -258,6 +267,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
       </nav>
 
       <div className="mw-hero-grid">
+        <div className="flex flex-col gap-4 min-w-0">
         <div className="mw-card p-3">
           {level === 'county' ? (
             <div className="p-2">
@@ -267,10 +277,11 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                   <path d={countyMap.outline} fill="#f5f0e6" stroke="#a8a29e" strokeWidth="1.5" />
                   {countyMap.points.map((pt) => (
                     <g key={pt.id}>
-                      <circle cx={pt.x} cy={pt.y} r="7" fill={pt.fill} stroke="#fff" strokeWidth="1.5"><title>{`${pt.name}: ${fmtVal(metric, pt.value)} (${effYear})`}</title></circle>
-                      {countyMap.points.length <= 12 && <text x={pt.x + 10} y={pt.y + 4} fontSize="13" fill="#1c1917" stroke="#fff" strokeWidth="3" paintOrder="stroke">{pt.name.replace(/ (city|town|CDP|borough|village)(,.*)?$/i, '').replace(/,.*$/, '')}</text>}
+                      <circle cx={pt.x} cy={pt.y} r="9" fill={pt.fill} stroke="#fff" strokeWidth="1.5"><title>{`${pt.name}: ${fmtVal(metric, pt.value)} (${effYear})`}</title></circle>
                     </g>
                   ))}
+                  {selected && countyMap.points.filter((pt) => pt.id === selected.id).map((pt) => <g key="own"><circle cx={pt.x} cy={pt.y} r="12" fill="none" stroke="#0f766e" strokeWidth="3" />
+                  <text x={pt.x > 520 ? pt.x - 16 : pt.x + 16} textAnchor={pt.x > 520 ? 'end' : 'start'} y={pt.y - 14} fontSize="18" fontWeight="700" fill="#0f766e" stroke="#fff" strokeWidth="4" paintOrder="stroke">{pt.name.replace(/ (city|town|CDP|borough|village)(,.*)?$/i, '').replace(/,.*$/, '')}</text></g>)}
                 </svg>
               ) : <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Drawing the county map…</p>}
               <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>One blue circle per city or town, placed from its real Census shape (darker = higher value; blue never means a side). Pick a place in the ranked list to see its value, rank and trend. <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Open the full data explorer</Link> for the drawn city shapes.</p>
@@ -296,6 +307,27 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             </label>
           )}
         </div>
+            {detail && (
+              <section className="mw-card p-5" aria-live="polite" aria-label="Region detail">
+                <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
+                <h3 className="mw-display text-2xl font-bold mt-1">{detail.name}</h3>
+                <p className="mt-2"><span className="mw-display text-4xl font-bold">{fmtVal(metric, detail.value)}</span> <span style={{ color: 'var(--mw-muted)' }}>{metric.label}, {effYear}</span></p>
+                <ul className="text-sm mt-2 flex flex-col gap-1" style={{ paddingLeft: 18 }}>
+                  <li>Rank: <strong>{detail.value == null ? 'not ranked (no figure)' : `${ordinal(detailRank!)} of ${peers.filter((r) => r.value != null).length} ${peerLabel}`}</strong></li>
+                  <li>Compared with {parentName}: <strong>{parentValue == null || detail.value == null ? '—' : `${fmtVal(metric, detail.value - parentValue)} ${detail.value >= parentValue ? 'above' : 'below'} (${fmtVal(metric, parentValue)})`}</strong></li>
+                  <li>Change since {firstPt?.y ?? '—'}: <strong>{change == null ? '—' : `${change >= 0 ? '+' : ''}${fmtVal(metric, change)}`}</strong>{metric.format === 'currency' ? ' · not adjusted for inflation' : ''}</li>
+                </ul>
+                <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
+                <details className="mw-about mt-2"><summary>About this data</summary>
+                  <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. The national comparison is the middle state, not a national figure.</p>
+                </details>
+                <p className="text-sm mt-2 flex flex-wrap gap-3">
+                  <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
+                  <Link className="mw-table-link" to={`${base('stories')}?${new URLSearchParams({ ...(state ? { state } : {}), ...(placeParam ? { city: placeParam } : {}) }).toString()}`}>Meetings in this place →</Link>
+                </p>
+              </section>
+            )}
+        </div>
 
         <div className="flex flex-col gap-4">
           {level === 'nation' && !detail && (
@@ -303,26 +335,6 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
               <p className="mw-eyebrow">United States</p>
               <h3 className="mw-display text-2xl font-bold mt-1">Pick a state to see its detail</h3>
               <p className="mt-2 text-[15px]">Across the {rows.length} states and areas with a figure, the middle one is <strong>{fmtVal(metric, parentValue)}</strong> for {metric.label.toLowerCase()} in {effYear}. Tap a state on the map or a row in the list to see its value, rank and trend.</p>
-            </section>
-          )}
-          {detail && (
-            <section className="mw-card p-5" aria-live="polite" aria-label="Region detail">
-              <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
-              <h3 className="mw-display text-2xl font-bold mt-1">{detail.name}</h3>
-              <p className="mt-2"><span className="mw-display text-4xl font-bold">{fmtVal(metric, detail.value)}</span> <span style={{ color: 'var(--mw-muted)' }}>{metric.label}, {effYear}</span></p>
-              <ul className="text-sm mt-2 flex flex-col gap-1" style={{ paddingLeft: 18 }}>
-                <li>Rank: <strong>{detail.value == null ? 'not ranked (no figure)' : `${ordinal(detailRank!)} of ${peers.filter((r) => r.value != null).length} ${peerLabel}`}</strong></li>
-                <li>Compared with {parentName}: <strong>{parentValue == null || detail.value == null ? '—' : `${fmtVal(metric, detail.value - parentValue)} ${detail.value >= parentValue ? 'above' : 'below'} (${fmtVal(metric, parentValue)})`}</strong></li>
-                <li>Change since {firstPt?.y ?? '—'}: <strong>{change == null ? '—' : `${change >= 0 ? '+' : ''}${fmtVal(metric, change)}`}</strong>{metric.format === 'currency' ? ' · not adjusted for inflation' : ''}</li>
-              </ul>
-              <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
-              <details className="mw-about mt-2"><summary>About this data</summary>
-                <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. The national comparison is the middle state, not a national figure.</p>
-              </details>
-              <p className="text-sm mt-2 flex flex-wrap gap-3">
-                <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
-                <Link className="mw-table-link" to={`${base('stories')}?${new URLSearchParams({ ...(state ? { state } : {}), ...(placeParam ? { city: placeParam } : {}) }).toString()}`}>Meetings in this place →</Link>
-              </p>
             </section>
           )}
           <section className="mw-card p-4" aria-label={`Ranked list of ${levelName}`}>

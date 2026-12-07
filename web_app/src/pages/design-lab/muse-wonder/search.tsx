@@ -4,7 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
 import { highlightSnippet } from '../../../lib/highlight'
-import { fetchTopicStates } from '../../../api/topics'
+import { fetchTopicStates, fetchTopicCaptionFacts } from '../../../api/topics'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { AddressSearch, LabShell, SectionHead, StoriesGrid, TakePart, TopicPills, UpcomingMeetings } from './shared'
 import { TOPICS, cleanSnippet, humanDate, isWeakMatch, placePhrase, useLabScope } from './data'
@@ -16,13 +16,21 @@ const loadingMap = <div className="mw-skel" style={{ minHeight: 320 }} role="sta
 interface Decision { title: string; subtitle?: string; description?: string; url?: string; metadata?: { meeting_date?: string; jurisdiction?: string; state_code?: string } }
 
 /** "2,257 meetings on data centers. 1,235 on Flock cameras." from the same counts the story cards show. */
-function LiveLine({ state }: { state: string | null }) {
+function LiveLine({ state, city }: { state: string | null; city: string | null }) {
+  const dcCity = useQuery({ queryKey: ['mw', 'facts', 'data-centers', state ?? '', city ?? ''], queryFn: () => fetchTopicCaptionFacts('data-centers', state ?? undefined, city), enabled: Boolean(city), staleTime: 5 * 60_000, retry: 1 })
+  const flCity = useQuery({ queryKey: ['mw', 'facts', 'license-plate-readers', state ?? '', city ?? ''], queryFn: () => fetchTopicCaptionFacts('license-plate-readers', state ?? undefined, city), enabled: Boolean(city), staleTime: 5 * 60_000, retry: 1 })
   const dc = useQuery({ queryKey: ['mw', 'story', 'data-centers', state ?? '', ''], queryFn: () => fetchTopicStates(100001, { ...(state ? { state } : {}), quotes_per_state: 5 }), staleTime: 5 * 60_000, retry: 1 })
   const fl = useQuery({ queryKey: ['mw', 'story', 'license-plate-readers', state ?? '', ''], queryFn: () => fetchTopicStates(100004, { ...(state ? { state } : {}), quotes_per_state: 5 }), staleTime: 5 * 60_000, retry: 1 })
   const a = dc.data?.total_meetings
   const b = fl.data?.total_meetings
   if (typeof a !== 'number' || typeof b !== 'number') return <p className="mw-live" aria-hidden="true">&nbsp;</p>
-  const where = state ? `In ${STATE_CODE_TO_NAME[state] ?? state}: ` : ''
+  // A city line uses the city's own counts; if either is missing, the state line is shown and labelled as wider.
+  const ca = dcCity.data?.scope?.level === 'city' ? dcCity.data?.meetings : null
+  const cb = flCity.data?.scope?.level === 'city' ? flCity.data?.meetings : null
+  if (city && typeof ca === 'number' && typeof cb === 'number') {
+    return <p className="mw-live">In {city}: <strong>{ca.toLocaleString('en-US')}</strong> {ca === 1 ? 'meeting' : 'meetings'} on data centers. <strong>{cb.toLocaleString('en-US')}</strong> on Flock cameras.</p>
+  }
+  const where = state ? `${city ? 'Across' : 'In'} ${STATE_CODE_TO_NAME[state] ?? state}${city ? ` (wider than ${city})` : ''}: ` : ''
   return <p className="mw-live">{where}<strong>{a.toLocaleString('en-US')}</strong> meetings on data centers. <strong>{b.toLocaleString('en-US')}</strong> on Flock cameras.</p>
 }
 
@@ -60,7 +68,7 @@ export default function SearchConcept() {
           <input id="mw-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a topic…" />
           <button type="submit" className="mw-btn">Search the record</button>
         </form>
-        <LiveLine state={state} />
+        <LiveLine state={state} city={city} />
         {!state && (
           <div className="mw-place-prompt">
             {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
