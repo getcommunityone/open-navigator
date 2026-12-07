@@ -64,6 +64,8 @@ SITE: dict[str, Any] = ROUTES_DATA.get("site", {})
 SITE_NAME: str = SITE.get("name", "CommunityOne")
 TITLE_SUFFIX: str = SITE.get("titleSuffix", SITE_NAME)
 DEFAULT_TITLE: str = SITE.get("defaultTitle", SITE_NAME)
+# The home page's <h1>: the brand plus the app name, a search term no other "CommunityOne" holds (#2192).
+HOME_HEADING: str = SITE.get("homeHeading", SITE_NAME)
 DEFAULT_DESCRIPTION: str = SITE.get("defaultDescription", "")
 ROUTES: dict[str, dict[str, Any]] = {
     r["path"]: r for r in ROUTES_DATA.get("routes", [])
@@ -278,7 +280,7 @@ class RouteMeta:
         suffix = f" | {TITLE_SUFFIX}"
         if self.title.endswith(suffix):
             return self.title[: -len(suffix)]
-        return SITE_NAME if self.title == DEFAULT_TITLE else self.title
+        return HOME_HEADING if self.title == DEFAULT_TITLE else self.title
 
 
 def _norm_path(path: str) -> str:
