@@ -90,13 +90,24 @@ class NavigatorAPI:
 
     def get_bytes(self, path: str, params: dict[str, Any] | None = None, max_bytes: int = 40_000_000) -> bytes:
         """Raw body (for PDFs through the document proxy), capped at ``max_bytes``."""
-        # The document proxy answers 502 when the government's own site fails: retrying here won't help.
-        resp = self._get(path, params, retry_5xx=False)
-        if resp.status_code >= 400:
-            raise APIError(f"Open Navigator API error {resp.status_code} on {path}")
-        if len(resp.content) > max_bytes:
-            raise APIError("document is larger than this server reads")
-        return resp.content
+        # The document proxy answers 502 when the government's own site fails: retrying here won't help, so this
+        # is one streamed request, read only up to max_bytes.
+        self._throttle()
+        url = f"{self.base_url}{path}"
+        with self._http.stream("GET", url, params={k: v for k, v in (params or {}).items() if v is not None}) as resp:
+            if resp.status_code >= 400:
+                raise APIError(f"Open Navigator API error {resp.status_code} on {path}")
+            declared = resp.headers.get("content-length")
+            if declared and declared.isdigit() and int(declared) > max_bytes:
+                raise APIError("document is larger than this server reads")
+            chunks: list[bytes] = []
+            size = 0
+            for chunk in resp.iter_bytes():
+                size += len(chunk)
+                if size > max_bytes:
+                    raise APIError("document is larger than this server reads")
+                chunks.append(chunk)
+        return b"".join(chunks)
 
     def close(self) -> None:
         close = getattr(self._http, "close", None)

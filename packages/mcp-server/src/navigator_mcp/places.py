@@ -16,6 +16,7 @@ name and state, so it is the resolver.
 from __future__ import annotations
 
 import re
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -83,19 +84,29 @@ def parse_openpublica_id(value: str) -> tuple[str, str] | None:
 
 
 class PlaceResolver:
-    """Resolve any accepted id to a Place, caching answers for the life of the server."""
+    """Resolve any accepted id to a Place. Answers are cached for an hour, at most CACHE_SIZE of them, so a public
+    server neither grows without bound nor serves body lists that are days old."""
+
+    CACHE_SIZE = 2048
+    CACHE_SECONDS = 3600
 
     def __init__(self, api: NavigatorAPI) -> None:
         self.api = api
-        self._cache: dict[str, Place | None] = {}
+        self._cache: dict[str, tuple[float, Place | None]] = {}
 
     def resolve(self, government_id: str) -> Place | None:
         key = (government_id or "").strip()
-        if not key:
+        if not key or len(key) > 120:
             return None
-        if key not in self._cache:
-            self._cache[key] = self._resolve(key)
-        return self._cache[key]
+        now = time.monotonic()
+        hit = self._cache.get(key)
+        if hit and now - hit[0] < self.CACHE_SECONDS:
+            return hit[1]
+        place = self._resolve(key)
+        if len(self._cache) >= self.CACHE_SIZE:
+            self._cache.clear()
+        self._cache[key] = (now, place)
+        return place
 
     def _resolve(self, key: str) -> Place | None:
         low = key.lower()
@@ -124,9 +135,10 @@ class PlaceResolver:
         """The GEOID of the jurisdiction named ``name`` in ``state_code``: an exact title match wins."""
         hits = self.search_jurisdictions(name, state_code=state_code, limit=10)
         want = name.strip().lower()
+        # Exact title only: the top fuzzy hit for "Springfield" can be another place, and a wrong government is
+        # worse than none.
         exact = [h for h in hits if (h.get("title") or "").strip().lower() == want]
-        pick = (exact or hits or [None])[0]
-        return ((pick or {}).get("metadata") or {}).get("geoid")
+        return ((exact[0] if exact else {}).get("metadata") or {}).get("geoid")
 
     def search_jurisdictions(self, query: str, state_code: str | None = None, limit: int = 10) -> list[dict[str, Any]]:
         body = self.api.get_json(

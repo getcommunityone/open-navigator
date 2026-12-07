@@ -62,6 +62,15 @@ python -m navigator_mcp.server                      # stdio (clients that launch
 python -m navigator_mcp.server --transport http     # Streamable HTTP at http://127.0.0.1:8765/mcp
 ```
 
+Bound to `127.0.0.1` (the default), the server accepts only localhost `Host` headers (the MCP SDK's DNS-rebinding
+guard). Behind a reverse proxy that forwards the public host name, run it with `--host 0.0.0.0` inside the
+container, or have the proxy send `Host: 127.0.0.1`.
+
+**Scope of meeting lists.** The API filters meetings by place name, loosely. The server keeps only rows that name the
+government asked about, so "Tuscaloosa" never collects "North Tuscaloosa". A county lists only meetings filed under
+the county itself, not its cities' (often none yet). One call takes at most 10 `government_ids`.
+
+
 ## Install in a client
 
 Hosted (once `https://www.communityone.com/mcp` is deployed; see "Not yet" below), clients add the URL:

@@ -31,13 +31,15 @@ COUNTY_BODIES = {"jurisdiction_id": "tuscaloosa_01125", "jurisdiction_name": "Tu
                  "state_code": "AL", "state": "Alabama", "bodies": []}
 MEETINGS = {
     "items": [
-        {"meeting_id": 14313, "title": "Tuscaloosa City Council - Nov 17, 2026", "date": "2026-11-17", "video_id": "AAAAAAAAAAA",
+        {"meeting_id": 14313, "title": "Tuscaloosa City Council - Nov 17, 2026", "date": "2026-11-17", "video_id": "AAAAAAAAAAA", "jurisdiction": "Tuscaloosa",
          "video_url": "https://www.youtube.com/watch?v=AAAAAAAAAAA", "decision_count": 3},
         {"meeting_id": None, "title": "Tuscaloosa Planning Commission - Nov 10, 2026", "date": "2026-11-10",
          "video_id": "BBBBBBBBBBB", "video_url": "https://www.youtube.com/watch?v=BBBBBBBBBBB"},
         {"meeting_id": 14000, "title": "Tuscaloosa City Council - Oct 6, 2026", "date": "2026-10-06", "video_id": None},
+        # The API's city filter is a substring match: this one is another place and must not be credited.
+        {"meeting_id": 15000, "title": "North Tuscaloosa Council", "date": "2026-11-12", "jurisdiction": "North Tuscaloosa"},
     ],
-    "pagination": {"total": 3, "limit": 100, "offset": 0},
+    "pagination": {"total": 4, "limit": 100, "offset": 0},
 }
 
 
@@ -158,11 +160,39 @@ def test_category_tag_must_belong_to_the_place():
         tools.list_recent_meetings(ctx, government_id="tuscaloosa_0177256", category_tag="other")
 
 
-def test_counties_are_filtered_by_state_not_city():
-    ctx, api = ctx_for(BASE_ROUTES + [("/api/meetings", {"state": "AL"}, {"items": []})])
-    tools.list_recent_meetings(ctx, government_id="01125")
+def test_counties_get_only_their_own_meetings_not_the_states():
+    statewide = {"items": [{"meeting_id": 1, "title": "Mobile Council", "date": "2026-11-01", "jurisdiction": "Mobile"}],
+                 "pagination": {"total": 1}}
+    ctx, api = ctx_for(BASE_ROUTES + [("/api/meetings", {"state": "AL"}, statewide)])
+    out = tools.list_recent_meetings(ctx, government_id="01125")
     params = next(c[1] for c in api.calls if c[0] == "/api/meetings")
-    assert "city" not in params and params["state"] == "AL"
+    assert params["state"] == "AL" and params["city"] == "Tuscaloosa County"
+    assert out["count"] == 0
+
+
+def test_other_places_with_a_similar_name_are_not_credited():
+    ctx, _ = ctx_for(BASE_ROUTES)
+    out = tools.list_recent_meetings(ctx, government_id="tuscaloosa_0177256")
+    assert "15000" not in [m["meeting_id"] for m in out["meetings"]] and out["has_more"] is False
+    stats = tools.get_government_stats(ctx, "tuscaloosa_0177256", days=365)
+    assert stats["government_id"] == "tuscaloosa_0177256"
+
+
+def test_too_many_governments_is_a_tool_error():
+    ctx, _ = ctx_for(BASE_ROUTES)
+    with pytest.raises(tools.ToolError, match="At most"):
+        tools.search_meeting_content(ctx, "budget", government_ids=["0177256"] * 11)
+
+
+def test_video_meeting_ids_must_be_youtube_ids():
+    ctx, _ = ctx_for(BASE_ROUTES)
+    with pytest.raises(tools.ToolError, match="YouTube"):
+        tools.get_meeting(ctx, "video:../../stats")
+
+
+def test_names_without_an_exact_match_resolve_to_nothing():
+    ctx, _ = ctx_for(BASE_ROUTES)
+    assert ctx.places.resolve("tusc-alabama") is None
 
 
 def test_get_meeting_and_transcript_search():
@@ -240,7 +270,7 @@ def test_government_id_and_ids_are_exclusive():
 
 
 def test_read_pdf_pages_returns_cited_pages():
-    import pymupdf
+    pymupdf = pytest.importorskip("pymupdf")  # only to build the fixture; the server reads with pypdf
     from navigator_mcp.documents import read_pdf_pages
 
     doc = pymupdf.open()

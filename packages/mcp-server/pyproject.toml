@@ -12,7 +12,7 @@ dependencies = [
     "uvicorn>=0.30",
     "httpx>=0.27",
     "loguru>=0.7",
-    "pymupdf>=1.24",  # read_document_pages: read page ranges of agenda/minutes PDFs
+    "pypdf>=5",  # read_document_pages: page ranges of agenda/minutes PDFs (BSD; PyMuPDF is AGPL)
 ]
 
 [project.optional-dependencies]

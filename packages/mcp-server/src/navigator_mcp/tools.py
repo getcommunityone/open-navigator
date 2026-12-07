@@ -32,6 +32,7 @@ ATTRIBUTION = (
     "page_url."
 )
 _MARK_RE = re.compile(r"</?mark>")
+_VIDEO_ID_RE = re.compile(r"^[A-Za-z0-9_-]{6,20}$")
 
 
 @dataclass
@@ -61,6 +62,8 @@ def _places(ctx: Ctx, government_id: str | None, government_ids: list[str] | Non
     if government_id and government_ids:
         raise ToolError("Pass government_id or government_ids, not both.")
     ids = government_ids or ([government_id] if government_id else [])
+    if len(ids) > MAX_GOVERNMENTS:
+        raise ToolError(f"At most {MAX_GOVERNMENTS} governments per call; split the question into several calls.")
     return [_place(ctx, g) for g in ids]
 
 
@@ -88,8 +91,43 @@ def _plain(text: str | None) -> str:
 
 
 def _place_filter(place: Place) -> dict[str, Any]:
-    """state/city filters for list and search endpoints. Counties have no city filter, so they get state only."""
-    return {"state": place.state_code, "city": None if place.is_county else place.name}
+    """state/city filters for list and search endpoints. The API matches ``city`` loosely (a substring of the city
+    or the jurisdiction name), so every row is checked again with _belongs_to before it is credited to the place."""
+    return {"state": place.state_code, "city": place.name}
+
+
+def _belongs_to(place: Place, row: dict[str, Any]) -> bool:
+    """True unless the row names a different jurisdiction. "Tuscaloosa" must not collect "North Tuscaloosa" or the
+    county's meetings, and a county must not collect its cities'. Rows that name no jurisdiction are kept: they came
+    back for this place's filter and carry nothing to check against."""
+    names = {(row.get(k) or "").strip().lower() for k in ("jurisdiction", "jurisdiction_name", "city")} - {""}
+    return not names or place.name.strip().lower() in names
+
+
+# One call may name several governments; each costs a few API calls, so keep one request from stalling the server.
+MAX_GOVERNMENTS = 10
+# Pages of 100 read from /api/meetings for one answer, at most.
+MAX_MEETING_PAGES = 5
+
+
+def _place_meetings(
+    ctx: Ctx, place: Place | None, params: dict[str, Any], want: int, since: date | None = None
+) -> tuple[list[dict[str, Any]], bool]:
+    """Recent /api/meetings items for ``place`` (newest first), reading pages of 100 until ``want`` items that belong
+    to it are in hand, the dates pass ``since``, or the API has no more. Returns (items, complete): complete is False
+    when the page cap stopped the read before the end."""
+    out: list[dict[str, Any]] = []
+    for n in range(MAX_MEETING_PAGES):
+        body = ctx.api.get_json("/api/meetings", {**params, "sort": "recent", "limit": 100, "offset": n * 100}) or {}
+        items = body.get("items") or []
+        out.extend(i for i in items if not place or _belongs_to(place, i))
+        total = (body.get("pagination") or {}).get("total") or 0
+        oldest = min((i.get("date") or "9999")[:10] for i in items) if items else ""
+        if len(items) < 100 or (n + 1) * 100 >= total:
+            return out, True
+        if len(out) >= want or (since and oldest and oldest < since.isoformat()):
+            return out, True
+    return out, False
 
 
 def _body_for_tag(place: Place, category_tag: str | None) -> dict[str, Any] | None:
@@ -145,7 +183,7 @@ def _meeting_row(item: dict[str, Any], place: Place | None, body: dict[str, Any]
         "government": place.jurisdiction_id if place else None,
         "category": (body or {}).get("body_name") or item.get("body_name"),
         "category_tag": (body or {}).get("governing_body_id"),
-        "topics": [],
+        "topics": None,
         "video_url": item.get("video_url") or (f"https://www.youtube.com/watch?v={video_id}" if video_id else None),
         "source_url": item.get("video_url") or (f"https://www.youtube.com/watch?v={video_id}" if video_id else None),
         "thumbnail_url": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg" if video_id else None,
@@ -276,31 +314,23 @@ def list_recent_meetings(
     if category_tag and not place:
         raise ToolError("category_tag needs a government_id")
     topic_id = _topic_id(ctx, place, topic)
-    filtered = bool(body or start or end)
-    params: dict[str, Any] = {
-        **(_place_filter(place) if place else {}),
-        "topic_id": topic_id,
-        "sort": "recent",
-        # Client-side filters (body, dates) need a wider window than one page.
-        "limit": 100 if filtered else limit,
-        "offset": 0 if filtered else (page - 1) * limit,
-    }
-    body_json = ctx.api.get_json("/api/meetings", params) or {}
-    items = body_json.get("items") or []
-    rows = [
+    params: dict[str, Any] = {**(_place_filter(place) if place else {}), "topic_id": topic_id}
+    # Rows are checked here (place, body, dates), so read enough for this page and one more row.
+    items, complete = _place_meetings(ctx, place, params, want=page * limit + 1)
+    matched = [
         _meeting_row(i, place, body)
         for i in items
         if _in_range(i.get("date"), start, end) and (not body or _title_matches_body(i.get("title"), body))
     ]
-    if filtered:
-        rows = rows[(page - 1) * limit : page * limit]
-    total = (body_json.get("pagination") or {}).get("total")
+    rows = matched[(page - 1) * limit : page * limit]
     notes = []
+    if not complete:
+        notes.append(f"Read the {MAX_MEETING_PAGES * 100} most recent meetings; older ones are not listed here.")
     if body:
         notes.append(
             "category_tag filters meetings whose title names the body; meetings with a generic title can be missed."
         )
-    out = {"count": len(rows), "page": page, "meetings": rows, "has_more": bool(total and page * limit < total)}
+    out = {"count": len(rows), "page": page, "meetings": rows, "has_more": len(matched) > page * limit or not complete}
     return _with_attribution(out, notes)
 
 
@@ -308,7 +338,10 @@ def _meeting_detail(ctx: Ctx, meeting_id: str) -> tuple[dict[str, Any] | None, s
     """(event_meeting detail or None, video_id or None) for our meeting_id forms: '14313' or 'video:<id>'."""
     mid = (meeting_id or "").strip()
     if mid.startswith("video:"):
-        return None, mid.split(":", 1)[1]
+        vid = mid.split(":", 1)[1]
+        if not _VIDEO_ID_RE.match(vid):
+            raise ToolError("meeting_id 'video:<id>' takes a YouTube video id (letters, digits, - and _)")
+        return None, vid
     if mid.isdigit():
         detail = ctx.api.get_json(f"/api/meeting/{mid}")
         if not detail:
@@ -438,6 +471,8 @@ def search_meeting_content(
     has_more = False
     for place, r, pagination in _search(ctx, query.strip(), types, places, topic, limit, page):
         md = r.get("metadata") or {}
+        if place and not _belongs_to(place, md):
+            continue
         if not _in_range(md.get("date"), start, end):
             continue
         if body and not _title_matches_body(r.get("title"), body) and (md.get("body_name") or "") not in (
@@ -543,10 +578,11 @@ def get_government_stats(ctx: Ctx, government_id: str, days: int = 30) -> dict[s
         return get_coverage_overview(ctx)
     place = _place(ctx, government_id)
     since = date.today() - timedelta(days=days)
-    items = (ctx.api.get_json("/api/meetings", {**_place_filter(place), "sort": "recent", "limit": 100}) or {}).get(
-        "items"
-    ) or []
+    items, complete = _place_meetings(ctx, place, _place_filter(place), want=10**9, since=since)
     by_day = Counter(i["date"][:10] for i in items if i.get("date") and _in_range(i["date"], since, None))
+    stats_notes = [] if complete else [
+        f"Counted the {MAX_MEETING_PAGES * 100} most recent meetings; total_meetings is a lower bound."
+    ]
     return _with_attribution(
         {
             "government_id": place.jurisdiction_id,
@@ -558,7 +594,7 @@ def get_government_stats(ctx: Ctx, government_id: str, days: int = 30) -> dict[s
             ],
             "days": days,
         },
-        ["categories[].count is every meeting on file for the body, not only this window."],
+        ["categories[].count is every meeting on file for the body, not only this window.", *stats_notes],
     )
 
 
