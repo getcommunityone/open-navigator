@@ -76,6 +76,9 @@ import PositionBreakdown from '../components/stance/PositionBreakdown'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolicy'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
 import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
+import MovingPanel from '../components/stance/MovingPanel'
+import { useTopicMoving } from '../hooks/useTopicMoving'
+import { movingAvailability, movingHeadline } from '../utils/topicMoving'
 import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
 import { ballotAvailability, ballotHeadline } from '../utils/ballotMeasures'
 import NextStepsPanel from '../components/stance/NextStepsPanel'
@@ -388,6 +391,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
 
   // How voters decided (#2105): statewide ballot measures, tracked by state; the same cache entry as the screen's panel.
   const ballot = useTopicBallotMeasures(def.slug, stateCode)
+  // Where it's moving (#2182): places active on it in the last weeks; the same cache entry as the screen's panel.
+  const moving = useTopicMoving(def.slug, stateCode)
   // What's coming up (#1302): the same query (and cache entry) as the screen's panel.
   const upcoming = useTopicUpcoming(def.slug, stateCode, city)
   // Who's working on this (#1345): the same query (and cache entry) as the screen's panel.
@@ -404,6 +409,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const named = (companies.data ?? []).filter((c) => c.meetings + c.decisions > 0)
   const loadOf = (q: { isPending: boolean; isError: boolean }): LoadState => (q.isPending ? 'loading' : q.isError ? 'error' : 'ready')
   const availability: Partial<Record<TopicScreenId, ScreenAvailability>> = {
+    moving: movingAvailability(loadOf(moving), moving.data),
     upcoming: upcomingAvailability(loadOf(upcoming), upcoming.data),
     nonprofits: nonprofitsAvailability(loadOf(nonprofits), nonprofits.data),
     outcomes: outcomesAvailability(loadOf(outcomes), outcomes.data),
@@ -608,6 +614,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
             </>
           ),
+        }
+      case 'moving':
+        return {
+          headline: loadingOr(moving, 'places', () => movingHeadline(moving.data, topicWord, stateName ?? null)),
+          context: `The places where it came up at a meeting in the last weeks, strongest first: where a body acted on it, where the public spoke on both sides, then where it is on an agenda. Each links the meeting it rests on.${city && stateName ? ` Places are listed for the whole state, so this shows ${stateName}.` : ''}`,
+          right: <MovingPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} subject={subject} />,
         }
       case 'upcoming':
         return {

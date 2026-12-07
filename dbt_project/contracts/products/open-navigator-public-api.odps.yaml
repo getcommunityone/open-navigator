@@ -545,6 +545,16 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: conference
+  version: 1.0.0
+  contractId: open-navigator-public-conference
+  type: table
+  description: One row per homelessness or housing conference edition listed by CoC Alliance (PK conference_id = md5('cocalliance|' || conference_name || '|' || start_date)).
+- name: conference_topic_link
+  version: 1.0.0
+  contractId: open-navigator-public-conference_topic_link
+  type: table
+  description: Conference to topic link (#2181).
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant
