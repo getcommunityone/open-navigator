@@ -3,6 +3,7 @@ import type { UpcomingItem } from '../../api/topicUpcoming'
 import { track, type ShareMethod } from '../../lib/analytics'
 import { meetingActionEvents, type TrackCall } from '../../utils/meetingActionEvents'
 import { googleCalendarUrl, icsFileName, meetingIcs, meetingText, smsHref, voiceScript } from '../../utils/actionScripts'
+import GiveLine from './GiveLine'
 import './MeetingActions.css'
 
 interface Props {
@@ -24,7 +25,13 @@ export default function MeetingActions({ item, topic, subject }: Props) {
   const [script, setScript] = useState(false)
   const [copied, setCopied] = useState<'message' | 'script' | null>(null)
   const ev = meetingActionEvents(item, topic)
-  const fire = (list: TrackCall[]) => list.forEach(([name, params]) => track(name, params))
+  // #2348: once a key event fires, the Give line follows it, tied to that action.
+  const [done, setDone] = useState<string | null>(null)
+  const fire = (list: TrackCall[]) => {
+    list.forEach(([name, params]) => track(name, params))
+    const conversion = list.find(([name]) => name !== 'select_content' && name !== 'send_text')
+    if (conversion) setDone(conversion[0])
+  }
   const message = meetingText(item, subject)
   const added = () => fire(ev.add)
   const shared = (method: ShareMethod) => fire(ev.share(method))
@@ -111,6 +118,7 @@ export default function MeetingActions({ item, topic, subject }: Props) {
           )}
         </div>
       )}
+      {done && <GiveLine action={done} topic={topic} stateCode={item.state_code} />}
     </div>
   )
 }

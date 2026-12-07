@@ -395,6 +395,7 @@ from api.routes import rankings as rankings_routes
 from api.routes import topic_policy as topic_policy_routes
 from api.routes import topic_upcoming as topic_upcoming_routes
 from api.routes import official_contacts as official_contacts_routes
+from api.routes import donations as donations_routes
 from api.routes import topic_ballot_measures as topic_ballot_measures_routes
 from api.routes import topic_moving as topic_moving_routes
 from api.routes import topic_conferences as topic_conferences_routes
@@ -474,6 +475,7 @@ app.include_router(rankings_routes.router)
 app.include_router(topic_policy_routes.router)
 app.include_router(topic_upcoming_routes.router)
 app.include_router(official_contacts_routes.router)
+app.include_router(donations_routes.router)
 # Statewide ballot measures on a topic: how voters decided and what is on the ballot (#2105).
 app.include_router(topic_ballot_measures_routes.router)
 # Where a topic is moving: places active on it in the last weeks, from our own meetings (#2182).

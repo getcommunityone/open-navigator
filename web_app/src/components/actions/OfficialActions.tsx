@@ -14,6 +14,7 @@ import {
   servedPlace,
   telHref,
 } from '../../utils/officialScripts'
+import GiveLine from './GiveLine'
 import './MeetingActions.css'
 
 interface Props {
@@ -61,7 +62,13 @@ function OfficialRow({ official: o, topic, stateCode, city, subject }: { officia
   const [script, setScript] = useState(false)
   const [copied, setCopied] = useState<string | null>(null)
   const ev = officialActionEvents(topic, stateCode)
-  const fire = (list: TrackCall[]) => list.forEach(([name, params]) => track(name, params))
+  // #2348: once a key event fires, the Give line follows it, tied to that action.
+  const [done, setDone] = useState<string | null>(null)
+  const fire = (list: TrackCall[]) => {
+    list.forEach(([name, params]) => track(name, params))
+    const conversion = list.find(([name]) => name !== 'select_content' && name !== 'send_text')
+    if (conversion) setDone(conversion[0])
+  }
   const toggle = (which: 'call' | 'email' | 'send') => {
     const next = open === which ? null : which
     setOpen(next)
@@ -154,6 +161,7 @@ function OfficialRow({ official: o, topic, stateCode, city, subject }: { officia
             )}
           </div>
         )}
+        {done && <GiveLine action={done} topic={topic} stateCode={stateCode} />}
       </div>
     </>
   )
