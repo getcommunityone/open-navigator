@@ -10,6 +10,7 @@ import {
   splitRun,
   thinNote,
   thinYears,
+  MILESTONE_LABELS,
   milestoneLanes,
   niceMax,
   ppLabel,
@@ -82,6 +83,14 @@ describe('marker selection', () => {
       { ...ms(1)[0]!, kind: 'approved' },
     ])
     expect(lanes).toEqual(['approved', 'moratorium'])
+    // #1214: other topics' advanced / blocked votes get their own, plainly named lanes (not "Approved" / "Denied").
+    const other = milestoneLanes([
+      { ...ms(1)[0]!, kind: 'blocked' },
+      { ...ms(1)[0]!, kind: 'advanced' },
+    ])
+    expect(other).toEqual(['advanced', 'blocked'])
+    expect(MILESTONE_LABELS.advanced).toBe('Advanced')
+    expect(MILESTONE_LABELS.blocked).toBe('Blocked')
   })
 })
 

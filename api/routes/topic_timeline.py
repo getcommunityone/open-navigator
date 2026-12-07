@@ -54,7 +54,7 @@ MIN_RECORDED_MEETINGS = 20
 #: …and at least this many topic meetings across the two years, so a row shows the topic, not noise.
 MIN_TOPIC_MEETINGS = 3
 
-MilestoneKind = Literal["approved", "denied", "tabled", "moratorium", "bill_enacted"]
+MilestoneKind = Literal["approved", "denied", "advanced", "blocked", "tabled", "moratorium", "bill_enacted"]
 
 #: dc_outcome → milestone kind (data centers). Other outcomes (discussed, no item) are not milestones.
 DC_OUTCOME_KIND: dict[str, MilestoneKind] = {
@@ -66,10 +66,12 @@ DC_OUTCOME_KIND: dict[str, MilestoneKind] = {
 #: topic_meeting_lean.outcome_group → milestone kind (other topics, #1278). ``outcome`` keeps each topic question's own
 #: labels (advanced / blocked; water fluoridation: voted_to_keep_or_start / voted_to_end_fluoridation), and
 #: ``outcome_group`` rolls them up to advanced / blocked / tabled_or_deferred / discussed_no_action / no_item. The last
-#: two are not milestones.
+#: two are not milestones. ``advanced`` and ``blocked`` keep their own kinds (#1214): the model's description says they mean
+#: the body moved the item forward or stopped it, which is not the same as the final "approved" / "denied" of a data center
+#: project, so the track must not label them that way.
 TOPIC_OUTCOME_KIND: dict[str, MilestoneKind] = {
-    "advanced": "approved",
-    "blocked": "denied",
+    "advanced": "advanced",
+    "blocked": "blocked",
     "tabled_or_deferred": "tabled",
 }
 

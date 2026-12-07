@@ -11,7 +11,7 @@ export interface TimelineYear {
   share: number | null
 }
 
-export type MilestoneKind = 'approved' | 'denied' | 'tabled' | 'moratorium' | 'bill_enacted'
+export type MilestoneKind = 'approved' | 'denied' | 'advanced' | 'blocked' | 'tabled' | 'moratorium' | 'bill_enacted'
 
 export interface TimelineMilestone {
   date: string
