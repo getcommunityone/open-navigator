@@ -298,7 +298,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
                   <text x={pt.x > 520 ? pt.x - 16 : pt.x + 16} textAnchor={pt.x > 520 ? 'end' : 'start'} y={pt.y - 14} fontSize="18" fontWeight="700" fill="#0f766e" stroke="#fff" strokeWidth="4" paintOrder="stroke">{pt.name.replace(/ (city|town|CDP|borough|village)(,.*)?$/i, '').replace(/,.*$/, '')}</text></g>)}
                 </svg>
               ) : <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Drawing the county map…</p>}
-              <p className="text-sm m-0" style={{ color: 'var(--mw-muted)' }}>One circle per town. Darker = higher. Tap a town in the list.</p>
+              <p className="text-sm m-0" style={{ color: 'var(--mw-muted)' }}>One circle per town. Darker = higher.</p>
               {rows.length === 0 && <p className="text-sm mt-2">No city figures on record in this county for {effYear}. Try another year or measure.</p>}
             </div>
           ) : mapFeatures.length ? (

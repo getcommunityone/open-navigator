@@ -327,7 +327,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
               </figcaption>
             </figure>
           ) : <p className="mw-note m-0">No clear, quotable line on record yet for {s.quoteWidened || s.widened ? (stateName || 'this state') : (city ?? (stateName || 'the United States'))}.{s.kind === 'record' && s.count > 0 && <> <Link className="mw-table-link" to={`/search?${new URLSearchParams({ q: def.search ?? def.id, ...(state ? { state } : {}) }).toString()}`}>{s.count === 1 ? 'See the decision →' : `See the ${s.count.toLocaleString('en-US')} decisions →`}</Link></>}{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
-          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link>
+          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{s.widened && s.quoteWidened ? (stateName ? ` in ${stateName}` : '') : city ? ` in ${city}` : ''} →</Link>
         </>
       )}
     </article>
@@ -438,7 +438,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
           {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
         </p>
         <CityRecordLine state={state} city={city} />
-        <Link className="mw-btn mw-btn-sm mt-3" to="/feed-setup">Add {city ?? (stateName || 'my area')} meetings to my feed</Link>
+        <Link className="mw-btn mw-btn-ghost mw-btn-sm mt-3" to="/feed-setup">Add {city ?? (stateName || 'my area')} meetings to my feed</Link>
       </div>
     )
   }
@@ -516,7 +516,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
       <a className="mw-action" href="#mw-upcoming">
         <span className="mw-eyebrow">Meetings</span>
         <strong>Nothing on these topics is scheduled in {scope} yet</strong>
-        <span className="mw-note">See the meetings list ↑</span>
+        <span className="mw-note">Jump to the meetings list</span>
       </a>
     )
   }
@@ -537,7 +537,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
         <a className="mw-action" href="#mw-facts">
           <span className="mw-eyebrow">How {scope ?? 'your state'} compares</span>
           <strong>Income, housing and more, from the Census</strong>
-          <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Compare {scope ?? 'states'} ↑</span>
+          <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Jump to {scope ? `${scope}'s` : 'the'} Census facts</span>
         </a>
       </div>
       {rec.meetingsHref && <p className="m-0 mt-3"><Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `Browse all ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings and agendas →` : `Browse ${city} meetings and agendas →`}</Link></p>}
