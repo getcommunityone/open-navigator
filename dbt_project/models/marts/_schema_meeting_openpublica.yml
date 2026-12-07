@@ -1,0 +1,147 @@
+version: 2
+
+# #2190 (story #2186): Open Publica meetings (https://www.openpublica.com/api-docs, free public API).
+# meeting_openpublica is published to public (publish_public_serving's served list) for the API (#2191).
+
+models:
+  - name: openpublica_jurisdiction_crosswalk
+    description: >
+      One row per Open Publica government: the jurisdiction it is (same state; exact name, then with a trailing
+      city/town/village/borough/township word dropped; ties prefer the type the name implies, then population).
+      jurisdiction_id is null when nothing matches.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica']
+    constraints:
+      - type: primary_key
+        columns: [government_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: government_id
+        description: "Open Publica government id. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: government_name
+        description: "Open Publica display name, e.g. 'Sacramento County, California'."
+        data_type: text
+      - name: jurisdiction_id
+        description: "Matched jurisdictions.jurisdiction_id; null when unmatched."
+        data_type: text
+      - name: match_method
+        description: "exact_name or suffix_stripped; null when unmatched."
+        data_type: text
+        tests:
+          - accepted_values:
+              values: ['exact_name', 'suffix_stripped']
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state_name
+        description: "Full state name."
+        data_type: text
+
+  - name: meeting_openpublica
+    description: >
+      One row per Open Publica meeting: title, date, body, Open Publica's AI summary and topics, links (Open Publica
+      page, the government's source recording, the archive copy, the transcript JSON), attached to our jurisdiction
+      through openpublica_jurisdiction_crosswalk. in_our_archive / our_event_meeting_id mark recordings we also analysed.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'openpublica', 'serving']
+      indexes:
+        - columns: [jurisdiction_id, meeting_date]
+        - columns: [state_code, meeting_date]
+        - columns: [video_id]
+    constraints:
+      - type: primary_key
+        columns: [meeting_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id. Primary key."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: government_id
+        description: "Open Publica government id."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - not_null
+          - relationships:
+              to: ref('openpublica_jurisdiction_crosswalk')
+              field: government_id
+      - name: jurisdiction_id
+        description: "Our jurisdiction (jurisdictions); null when the government is unmatched."
+        data_type: text
+      - name: jurisdiction_name
+        description: "Our jurisdiction's name, or Open Publica's place name when unmatched."
+        data_type: text
+      - name: jurisdiction_type
+        description: "city, town or county (null when unmatched)."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state_name
+        description: "Full state name."
+        data_type: text
+      - name: title
+        description: "Meeting title as filed."
+        data_type: text
+      - name: meeting_date
+        description: "Meeting date (UTC)."
+        data_type: date
+      - name: duration_seconds
+        description: "Recording length in seconds, when measured."
+        data_type: double precision
+      - name: body_name
+        description: "Meeting body, e.g. 'City Council'."
+        data_type: text
+      - name: summary
+        description: "Open Publica's AI-written markdown summary. Label as theirs; redact names at serve time."
+        data_type: text
+      - name: topics
+        description: "[{topic, conversation_percentage}] from Open Publica."
+        data_type: jsonb
+      - name: video_id
+        description: "YouTube id of the recording, when it is on YouTube."
+        data_type: text
+      - name: source_url
+        description: "The government's original recording or meeting page."
+        data_type: text
+      - name: video_url
+        description: "Internet Archive copy, once Open Publica uploads it."
+        data_type: text
+      - name: thumbnail_url
+        description: "Thumbnail image URL."
+        data_type: text
+      - name: transcript_url
+        description: "Transcript JSON URL; the API fetches it on first view."
+        data_type: text
+      - name: openpublica_url
+        description: "The meeting's page on openpublica.com (citation link)."
+        data_type: text
+      - name: in_our_archive
+        description: "True when this YouTube recording is also one of our analysed meetings (event_meeting)."
+        data_type: boolean
+      - name: our_event_meeting_id
+        description: "Our event_meeting_id for the same recording (our meeting page); null when we don't have it."
+        data_type: bigint
+      - name: ingested_at
+        description: "When the loader last upserted the meeting."
+        data_type: timestamptz

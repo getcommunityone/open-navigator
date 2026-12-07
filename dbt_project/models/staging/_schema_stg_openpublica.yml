@@ -1,0 +1,75 @@
+version: 2
+
+# #2190: Open Publica (https://www.openpublica.com/api-docs), free public API. Story #2186.
+
+models:
+  - name: stg_openpublica__governments
+    description: "Open Publica tracked governments, one row per government_id, cleaned for jurisdiction matching."
+    config:
+      materialized: view
+    columns:
+      - name: government_id
+        description: "Open Publica government id (natural key)."
+        tests: [unique, not_null]
+      - name: government_name
+        description: "Display name as Open Publica writes it, e.g. 'Sacramento County, California'."
+      - name: base_name
+        description: "Lowercase place part before the last comma, periods dropped (matching key)."
+      - name: state_name_lower
+        description: "Lowercase full state name, e.g. 'south carolina'."
+      - name: longitude
+        description: "Point longitude (GeoJSON order)."
+      - name: latitude
+        description: "Point latitude."
+      - name: categories
+        description: "Tracked meeting bodies [{name, tag, data_source, playlist_url}]."
+      - name: topics
+        description: "Topic names seen across this government's meetings."
+      - name: ingested_at
+        description: "When the loader last upserted the row."
+
+  - name: stg_openpublica__meetings
+    description: "Open Publica meetings, one row per meeting_id, typed; adds openpublica_url."
+    config:
+      materialized: view
+    columns:
+      - name: meeting_id
+        description: "Open Publica meeting id (natural key)."
+        tests: [unique, not_null]
+      - name: government_id
+        description: "Open Publica government id."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_openpublica__governments')
+              field: government_id
+      - name: title
+        description: "Meeting title as filed."
+      - name: meeting_date
+        description: "Meeting date (UTC)."
+      - name: epoch_timestamp
+        description: "Meeting start in Unix seconds."
+      - name: duration_seconds
+        description: "Recording length when measured."
+      - name: body_name
+        description: "Meeting body, e.g. 'City Council'."
+      - name: body_tag
+        description: "Open Publica's opaque body UUID."
+      - name: summary
+        description: "Open Publica's AI-written markdown summary (may contain errors)."
+      - name: topics
+        description: "[{topic, conversation_percentage}]."
+      - name: source_url
+        description: "The government's original recording or meeting page."
+      - name: video_id
+        description: "YouTube id parsed from source_url, when the recording is on YouTube."
+      - name: video_url
+        description: "Internet Archive copy, once uploaded."
+      - name: thumbnail_url
+        description: "Thumbnail image."
+      - name: transcript_url
+        description: "Transcript JSON URL (fetched on demand by the API)."
+      - name: ingested_at
+        description: "When the loader last upserted the row."
+      - name: openpublica_url
+        description: "The meeting's page on openpublica.com (the citation link)."
