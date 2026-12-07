@@ -86,6 +86,45 @@ because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is 
 Open Publica lists 315 outcomes. The comparison and what it means for paid analysis:
 [Open Publica vs our light analysis](../development/openpublica-vs-our-analysis.md) (#2236).
 
+## Checked and rewritten (#2246)
+
+Two model steps read the loaded rows. Both write only to bronze, and nothing here is on the site yet.
+
+**Jev screen** (`python -m llm.openpublica.jev_screen`) reads each downloaded transcript in full, the same way
+`llm.typesafe.screen_transcripts` reads ours: chunks of up to 100,000 characters at sentence breaks, up to four per
+meeting. It asks the screen's own questions (meeting kind, decisions, topic flags) and one more per meeting,
+`right_meeting`: is this the meeting the title names, in that place? The question names the meeting's title, not
+Open Publica's category, because the category is a broad bucket that files a zoning board under the council.
+Results go to `bronze.bronze_openpublica_screen_jev` (PK `meeting_id`, `question_version`). Topic for/against
+readings are not asked until #1792 and #2119 land.
+
+**Haiku rewrite** (`python -m llm.openpublica.rewrite submit`, then `collect`) sends each Open Publica summary, never
+the transcript, to `claude-haiku-5-5` through the Message Batches API, with the prompt
+`prompts/openpublica_summary_rewrite.md`. The prompt asks for our own words, at most 220 words. It forbids anything
+not in the source, names of private people, house numbers and children. House numbers are also stripped in code. Votes are kept only "as reported". An
+agenda-only summary becomes "on the agenda", never decisions. Results go to
+`bronze.bronze_openpublica_summary_rewrite` (PK `meeting_id`, `prompt_version`). Batches are tracked in
+`bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text.
+
+Both runs are paid and need the owner's yes for each run (`AGENTS.md`, "GPU and paid compute"). Usage is logged
+through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
+
+**First test, 2026-12-07 (50 meetings each):**
+
+- **Jev:** cost $0.039, or about $0.00078 a meeting at 18,500 input tokens each. All 64,608 would be about $50 on
+  the Jev account.
+  - It found 3 recordings with no meeting in them: a cooking demonstration, a mic check and a recording test. For
+    those three, Open Publica's summaries say they were built from the agenda.
+  - The first question wording named the category and flagged 4 real meetings of other boards. The question now
+    names the title.
+- **Haiku rewrite:** 50 of 50 succeeded for $0.012 (Batch API), about 2,650 input and 440 output tokens each, or
+  about $0.00024 a meeting. All 64,581 would be about $15.60 from the Anthropic credit.
+  - The rewrites dropped residents' names.
+  - 5 of them kept house numbers from zoning, variance and code-enforcement cases, which are often homes.
+  - The prompt now forbids every street number, but a re-check still found them in 3 of 6. So `collect` also strips
+    every house number in code before storing, keeping the street name (`strip_house_numbers`). Over the 56 test
+    rewrites, house numbers went from 8 to 0.
+
 ## Rules we keep
 
 - **Fair use.** Requests identify as `open-navigator` and run at most one per second (the CLI refuses a faster setting).

@@ -58,6 +58,11 @@
 .folio *::after {
   border-radius: 0 !important;
 }
+/* The map's layer toggle is a pill (#2245, owner mockup), and so is a site cluster's key swatch. */
+.folio [data-layer-switch],
+.folio [data-layer-switch] button {
+  border-radius: 999px !important;
+}
 .folio code {
   font-family: var(--font-mono);
   font-size: 12px;

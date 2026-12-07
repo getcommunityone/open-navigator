@@ -59,9 +59,10 @@ import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
-import { SITE_STYLE, drawableSites, siteCredit, siteKey, siteTitle, type MapSite } from './siteMarkers'
+import { CLUSTER_KEY, drawableSites, siteCredit, siteKey, type MapSite } from './siteMarkers'
 import { layerNote, resolveLayer, type MapLayer } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
+import SiteMarks from './SiteMarks'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -715,7 +716,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const placeRows = fullKey.filter((i) => i.key === 'focus' || i.key === 'ring' || i.key === 'school')
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
-    shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: shown === 'sites' ? siteRows : placeRows, reading: [] as LegendItem[] }
+    shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: shown === 'sites' ? [...siteRows, ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])] : placeRows, reading: [] as LegendItem[] }
   const note = layerNote(choice)
 
   return (
@@ -886,20 +887,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               ))}
             </g>
           )}
-          {/* Data center sites (#2212): diamonds over the counties, under the hovered outline. */}
-          {shown === 'sites' && siteMarks.length > 0 && (
-            <g data-sites-layer="">
-              {siteMarks.map(({ site, x, y }) => {
-                const st = SITE_STYLE[site.status]
-                const h = grid.step * 1.15
-                return (
-                  <path key={site.id} data-site={site.status} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={grid.step * 0.28} strokeLinejoin="round">
-                    <title>{siteTitle(site)}</title>
-                  </path>
-                )
-              })}
-            </g>
-          )}
+          {/* Data center sites (#2212, #2245): diamonds, and numbered bubbles where sites are close, under the hovered outline. */}
+          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 1.25} near={3.6} />}
           {/* The hovered (tapped) county's outline, raised (#1277). */}
           {hoverFeat && (
             <path
