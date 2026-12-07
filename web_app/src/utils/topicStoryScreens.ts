@@ -3,7 +3,7 @@
 // story (no segment, not reached by Next). Those rows are listed on the story quality report, not on the Overview.
 // Overview and the closing Recap always stay.
 
-export type TopicScreenId = 'overview' | 'moving' | 'upcoming' | 'conferences' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
+export type TopicScreenId = 'overview' | 'moving' | 'upcoming' | 'conferences' | 'nonprofits' | 'groups' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
 
 export interface TopicScreen {
   id: TopicScreenId
@@ -23,6 +23,9 @@ export const TOPIC_STORY_SCREENS: TopicScreen[] = [
   { id: 'conferences', eyebrow: 'Conferences' },
   // Who's working on this (#1345): the nonprofits in the place tied to the topic. An empty scope is left out (#1509).
   { id: 'nonprofits', eyebrow: 'Nonprofits' },
+  // Local groups (#2235): independent groups organizing against Flock cameras, from DeFlock's list. Only the license plate
+  // reader story has it ('absent' elsewhere, with no note); left out when that list is not published.
+  { id: 'groups', eyebrow: 'Local groups' },
   // What happened next (#1314): the chain from the meetings to what followed. Nothing followed, or only the clear
   // outcome, is left out (#1509).
   { id: 'outcomes', eyebrow: 'What happened' },
@@ -55,6 +58,7 @@ const EMPTY_WHY: Record<TopicScreenId, string> = {
   conferences: 'conferences (none upcoming on this topic)',
   upcoming: 'what is coming up (nothing on the calendar, and no open state bill)',
   nonprofits: 'nonprofits (none tied to this topic on record)',
+  groups: 'local groups (none listed)',
   outcomes: 'what happened next (nothing followed the meetings on record)',
   timeline: 'meetings over time (no meetings on record)',
   positions: "who spoke (the public's position isn't on record yet)",
@@ -75,6 +79,7 @@ const UNIFORM_WHY: Record<TopicScreenId, string> = {
   upcoming: '',
   conferences: '',
   nonprofits: '',
+  groups: '',
   outcomes: 'what happened next (all green: only the clear outcome is on record)',
   timeline: '',
   positions: 'who spoke (all green: every meeting read had the public for it)',

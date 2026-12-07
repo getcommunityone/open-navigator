@@ -33,7 +33,9 @@ export default function BodyDetail() {
     enabled: Boolean(bodyId),
   })
   const b = data?.body
-  useDocumentTitle(b ? `${b.body_name} · ${b.jurisdiction_name}` : 'Governing body')
+  // The server's title for this page (api/seo_detail.py, #2206): "City Council — Tuscaloosa, Alabama".
+  const where = b ? [b.jurisdiction_name, b.state ?? b.state_code].filter(Boolean).join(', ') : ''
+  useDocumentTitle(b ? [b.body_name, where].filter(Boolean).join(' — ') : 'Governing body')
   const seats = groupMembers(data?.members ?? [])
   const current = seats.filter((s) => s.is_current)
   const past = seats.filter((s) => !s.is_current)
