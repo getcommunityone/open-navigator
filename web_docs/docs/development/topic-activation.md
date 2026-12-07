@@ -41,6 +41,10 @@ On December 7, 2026 the owner added a sixth (#2292):
   left out. It is descriptive only for now (`DESCRIPTIVE_TOPICS` in `llm.typesafe.propositions`): the map shows where
   it came up, with no for-or-against reading, until its own screening questions are written and a paid run is approved.
 
+- Jobs and workforce (`jobs-and-workforce`, #2312): job training and apprenticeships, AI reskilling and upskilling,
+  job fairs and career centers, the jobs a project creates (data center jobs) and chambers of commerce. Topic 100145,
+  descriptive only like health care. "Jobs" and "employment" alone are left out: they match personnel items.
+
 The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
 auditing those first is safer than showing all of them.
 
