@@ -39,6 +39,9 @@ from llm.usage.calls import LLMCallUsage, record_llm_call
 MODEL = "claude-haiku-5-5"
 MAX_TOKENS = 1024  # the prompt caps the summary at 220 words; a longer answer is a failure, not a summary
 MAX_BATCH_REQUESTS = 100_000  # the Batch API's per-batch limit
+# The Batch API also caps a batch at 256 MB. The prompt rides in every request, so the full run (64,575 requests,
+# 2026-12-07) is several times that: submit splits it, keeping each batch well under the cap (#2286).
+MAX_BATCH_BYTES = 200_000_000
 
 PROMPT_PATH = Path(__file__).resolve().parents[5] / "prompts" / "openpublica_summary_rewrite.md"
 
@@ -55,8 +58,10 @@ CREATE TABLE IF NOT EXISTS {BATCH_TABLE} (
     request_count      integer NOT NULL,
     submitted_at       timestamptz NOT NULL DEFAULT now(),
     processing_status  text,
-    collected_at       timestamptz
+    collected_at       timestamptz,
+    meeting_ids        text[]
 );
+ALTER TABLE {BATCH_TABLE} ADD COLUMN IF NOT EXISTS meeting_ids text[];
 CREATE TABLE IF NOT EXISTS {REWRITE_TABLE} (
     meeting_id      text NOT NULL REFERENCES {MEETING_TABLE} (meeting_id),
     prompt_version  text NOT NULL,
@@ -211,9 +216,13 @@ def usage_of(row: dict[str, Any]) -> LLMCallUsage:
 
 def select_sql(version: str, *, table_exists: bool) -> str:
     """Summaries not yet rewritten (or only failed) under this prompt version, in a fixed spread-out order."""
+    # Skips meetings already rewritten, and meetings sitting in a batch not yet collected, so a re-run after a crash
+    # (or a second submit before collect) never pays for the same meeting twice.
     pending = (
         f"AND NOT EXISTS (SELECT 1 FROM {REWRITE_TABLE} r WHERE r.meeting_id = m.meeting_id "
-        f"AND r.prompt_version = %(version)s AND r.status = 'ok')"
+        f"AND r.prompt_version = %(version)s AND r.status = 'ok') "
+        f"AND NOT EXISTS (SELECT 1 FROM {BATCH_TABLE} b WHERE b.collected_at IS NULL "
+        f"AND b.prompt_version = %(version)s AND m.meeting_id = ANY(b.meeting_ids))"
         if table_exists
         else ""
     )
@@ -230,6 +239,25 @@ def select_sql(version: str, *, table_exists: bool) -> str:
     """
 
 
+def split_requests(
+    requests: list[dict[str, Any]], max_bytes: int = MAX_BATCH_BYTES, max_requests: int = MAX_BATCH_REQUESTS
+) -> list[list[dict[str, Any]]]:
+    """Requests in order, cut into batches of at most ``max_requests`` and about ``max_bytes`` of JSON each."""
+    batches: list[list[dict[str, Any]]] = []
+    current: list[dict[str, Any]] = []
+    size = 0
+    for req in requests:
+        n = len(json.dumps(req).encode())
+        if current and (size + n > max_bytes or len(current) >= max_requests):
+            batches.append(current)
+            current, size = [], 0
+        current.append(req)
+        size += n
+    if current:
+        batches.append(current)
+    return batches
+
+
 def _connect(database_url: str):
     import psycopg2
 
@@ -243,47 +271,61 @@ def submit(args: argparse.Namespace) -> dict[str, Any]:
 
     prompt = load_prompt()
     version = prompt_version(prompt, args.model)
-    limit = min(args.limit, MAX_BATCH_REQUESTS)
+    limit = args.limit
     conn = _connect(args.database_url)
     try:
+        # Tables (and the meeting_ids column) first: the selection reads pending batches, and a batch that is paid
+        # for but has nowhere to be recorded can't be collected. CREATE/ADD COLUMN IF NOT EXISTS only.
         with conn.cursor() as cur:
-            cur.execute("SELECT to_regclass(%s) IS NOT NULL", [REWRITE_TABLE])
-            table_exists = cur.fetchone()[0]
+            cur.execute(CREATE_SQL)
+        conn.commit()
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                select_sql(version, table_exists=table_exists),
+                select_sql(version, table_exists=True),
                 {"version": version, "meeting_ids": args.meeting_id or None, "limit": limit},
             )
             rows = cur.fetchall()
         requests = build_requests(rows, prompt, args.model)
-        summary: dict[str, Any] = {"prompt_version": version, "requests": len(requests)}
+        chunks = split_requests(requests)
+        summary: dict[str, Any] = {"prompt_version": version, "requests": len(requests), "batches": len(chunks)}
         logger.info("{:,} summaries to rewrite (prompt {}, {})", len(requests), version, args.model)
         if not requests:
             return summary
         if args.dry_run:
             chars = sum(len(prompt) + len(r["params"]["messages"][0]["content"]) for r in requests)
             summary["estimated_input_tokens"] = chars // 4
-            logger.success("Dry run: ~{:,} input tokens over {:,} requests. Nothing sent.", chars // 4, len(requests))
+            logger.success(
+                "Dry run: ~{:,} input tokens over {:,} requests in {} batch(es). Nothing sent.",
+                chars // 4,
+                len(requests),
+                len(chunks),
+            )
             return summary
 
         import anthropic
 
         client = anthropic.Anthropic()
-        # Tables first: a batch that is paid for but has nowhere to be recorded can't be collected.
-        with conn.cursor() as cur:
-            cur.execute(CREATE_SQL)
-        conn.commit()
-        batch = client.messages.batches.create(requests=requests)
-        logger.info("Created batch {} ({:,} requests); recording it", batch.id, len(requests))
-        with conn.cursor() as cur:
-            cur.execute(
-                f"INSERT INTO {BATCH_TABLE} (batch_id, prompt_version, model, request_count, processing_status) "
-                "VALUES (%s, %s, %s, %s, %s)",
-                [batch.id, version, args.model, len(requests), batch.processing_status],
-            )
-        conn.commit()
-        summary["batch_id"] = batch.id
-        logger.success("Submitted batch {} with {:,} requests", batch.id, len(requests))
+        summary["batch_ids"] = []
+        for i, chunk in enumerate(chunks, 1):
+            batch = client.messages.batches.create(requests=chunk)
+            logger.info("Created batch {} ({}/{}, {:,} requests); recording it", batch.id, i, len(chunks), len(chunk))
+            with conn.cursor() as cur:
+                cur.execute(
+                    f"INSERT INTO {BATCH_TABLE} "
+                    "(batch_id, prompt_version, model, request_count, processing_status, meeting_ids) "
+                    "VALUES (%s, %s, %s, %s, %s, %s)",
+                    [
+                        batch.id,
+                        version,
+                        args.model,
+                        len(chunk),
+                        batch.processing_status,
+                        [r["custom_id"] for r in chunk],
+                    ],
+                )
+            conn.commit()
+            summary["batch_ids"].append(batch.id)
+        logger.success("Submitted {} batch(es) with {:,} requests", len(chunks), len(requests))
         return summary
     finally:
         conn.close()
