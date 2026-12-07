@@ -316,3 +316,15 @@ def test_bootstrap_skips_existing_columns_and_retries_lock_timeouts(monkeypatch)
     load_mod.bootstrap(_E(), sleep=slept.append)
     assert not any("ADD COLUMN IF NOT EXISTS a" in s for s in executed)  # existing column: no lock taken
     assert any("ADD COLUMN IF NOT EXISTS b" in s for s in executed) and slept == [30]
+
+
+def test_nan_in_a_response_is_stored_as_null():
+    import ingestion.openpublica.load as load_mod
+
+    raw = {"segments": [{"speaker": 0, "text": "Hi", "avg_logprob": float("nan"), "temperature": 1.0}],
+           "metadata": {"x": float("inf")}}
+    rec = load_mod.transcript_record("m", reduce_transcript(raw), "m.json.gz", raw)
+    assert "NaN" not in rec["raw"] and "Infinity" not in rec["raw"]
+    stored = json.loads(rec["raw"])
+    assert stored["segments"][0]["avg_logprob"] is None and stored["segments"][0]["temperature"] == 1.0
+    assert json.loads(rec["metadata"]) == {"x": None}

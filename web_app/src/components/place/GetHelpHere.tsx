@@ -16,7 +16,7 @@ import {
 
 import HelpActions from '../actions/HelpActions'
 import { track } from '../../lib/analytics'
-import { helpEvents } from '../../utils/helpScripts'
+import { asOfDate, helpEvents } from '../../utils/helpScripts'
 
 const HelpMap = lazy(() => import('./HelpMap'))
 
@@ -77,6 +77,9 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
         ) : (
           r.attribution
         )}
+        {asOfDate(r.as_of) && <span data-help-as-of="">, as of {asOfDate(r.as_of)}</span>}
+        {/* #2306: hours and openings change; we never claim a visit is booked. */}
+        {tag === 'health_care' && r.service_tags.includes('health_care') && <span>. Call to confirm hours.</span>}
       </div>
     </li>
   )

@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import gzip
 import json
+import math
 import os
 import re
 import shutil
@@ -185,9 +186,12 @@ MARK_FETCHED = text(f"UPDATE {GOV_TABLE} SET meetings_fetched_at = NOW() WHERE g
 
 
 def _clean(v: Any) -> Any:
-    """Drop NUL characters (Postgres text and JSONB reject them) from every string, recursively."""
+    """Drop NUL characters (Postgres text and JSONB reject them) from every string, and turn NaN / Infinity into
+    None (JSON has no such numbers; Postgres rejects ``NaN``, #2387), recursively. Everything else is kept as sent."""
     if isinstance(v, str):
         return v.replace("\x00", "")
+    if isinstance(v, float) and not math.isfinite(v):
+        return None
     if isinstance(v, list):
         return [_clean(x) for x in v]
     if isinstance(v, dict):

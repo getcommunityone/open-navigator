@@ -1,8 +1,11 @@
+import AddToAssistant from '../components/actions/AddToAssistant';
+import { mcpUrl } from '../utils/aiAssistant';
 import { CodeBracketIcon, RocketLaunchIcon, BookOpenIcon, CubeIcon, ServerIcon, CircleStackIcon } from '@heroicons/react/24/outline';
 
 export default function Developers() {
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <div className="w-full min-w-0 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+      {/* w-full: in the layout's flex column, mx-auto alone sizes the page to its widest line (the code sample), wider than a phone (#2381). */}
       {/* Page Header */}
       <div className="mb-8">
         <div className="flex items-center gap-3 mb-3">
@@ -15,6 +18,15 @@ export default function Developers() {
           </div>
         </div>
       </div>
+
+      {/* #2307: the hosted MCP server, once the owner deploys it (VITE_MCP_URL). */}
+      {mcpUrl() && (
+        <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6" data-developers-mcp="">
+          <h2 className="text-xl font-bold text-gray-900">Use it from your AI assistant</h2>
+          <p className="mt-1 text-gray-600">Our MCP server gives Claude, ChatGPT and other assistants the same public meetings, decisions, agendas and minutes this site shows.</p>
+          <AddToAssistant />
+        </div>
+      )}
 
       {/* Hero Section */}
       <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl p-8 mb-8 text-white">

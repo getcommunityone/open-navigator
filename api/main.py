@@ -125,6 +125,30 @@ from api.origins import allowed_origins
 # API_RATE_LIMIT_* / API_IP_* variables; docs: web_docs/docs/development/rate-limits.md.
 from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_ip, resolve_client_ip
 
+# Response cache (#2383): public JSON answers kept in memory for a few minutes, so repeat visits don't re-read Neon (its
+# Free plan suspends the database once the month's network transfer is used up, #2371). Added before the rate limiter,
+# so it is the innermost layer: limits still apply to cached answers, and CORS and gzip are worked out per request.
+# Only public data routes; never auth, addresses, geocode, search, chat, contact, batch jobs or admin. API_RESPONSE_CACHE_*.
+from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
+
+response_cache_config = ResponseCacheConfig.from_env(
+    "API",
+    prefixes=(
+        "/api/topics",
+        "/api/browse",
+        "/api/data-centers",
+        "/api/stance",
+        "/api/trending",
+        "/api/trends",
+        "/api/rankings",
+        "/api/news",
+        "/api/lenses",
+        "/api/money-flow",
+        "/api/short-term-rentals",
+    ),
+)
+app.add_middleware(ResponseCacheMiddleware, config=response_cache_config)
+
 rate_limit_config = RateLimitConfig.from_env(
     "API",
     default="120/minute burst 120",
@@ -134,7 +158,7 @@ rate_limit_config = RateLimitConfig.from_env(
         "/api/chat/meetings": "20/minute burst 5",
         "/api/contact/submit": "10/minute burst 3",
     },
-    exempt=("/health", "/api/health", "/api/spa-shell", "/static/", "/data/"),
+    exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
 )
 app.add_middleware(RateLimitMiddleware, config=rate_limit_config, service="api")
 _LOG_IP = os.getenv("API_LOG_CLIENT_IP", "masked").strip().lower()  # masked (default) | full | off
@@ -1537,6 +1561,34 @@ async def api_health_check():
         "timestamp": datetime.utcnow().isoformat(),
         "version": "1.0.0"
     }
+
+
+@app.get("/api/ready")
+async def api_ready_check():
+    """Readiness (#2378): 200 only when the serving database answers a query; 503 otherwise.
+
+    `/api/health` stays a liveness check that never touches the database, so a platform that restarts on a failed health
+    check doesn't recycle containers during a database outage. Uptime monitoring watches this route instead (#2371).
+    """
+    import asyncio
+    from datetime import UTC
+
+    from api.routes import search_postgres
+
+    timeout = float(os.getenv("READY_DB_TIMEOUT_SECONDS", "3") or 3)
+
+    async def _probe() -> None:
+        pool = await search_postgres.get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+
+    stamp = datetime.now(UTC).isoformat()
+    try:
+        await asyncio.wait_for(_probe(), timeout=timeout)
+    except Exception as e:  # noqa: BLE001 - any failure means not ready; the cause is logged, never served
+        logger.warning("readiness: serving database unavailable ({}: {})", type(e).__name__, e)
+        return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable", "timestamp": stamp})
+    return {"status": "ready", "database": "ok", "timestamp": stamp}
 
 
 @app.post("/admin/initialize")

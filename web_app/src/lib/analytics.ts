@@ -21,6 +21,7 @@ export type ConversionEvent =
   | 'contact_shelter'
   | 'call_health_center'
   | 'add_to_home_screen'
+  | 'add_ai_assistant'
   | 'share_representative'
   | 'share_shelter'
   | 'share_health_center'
