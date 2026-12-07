@@ -18,7 +18,7 @@ from urllib.parse import urlparse
 import httpx
 import pytest
 
-from api import seo
+from api import seo, seo_detail
 from api.main import app
 from api.routes import seo as seo_routes
 
@@ -82,6 +82,28 @@ STATE_ROWS = [
         "last_meeting": date(2026, 11, 18),
     },
 ]
+
+
+@pytest.fixture(autouse=True)
+def no_warehouse(monkeypatch):
+    """No test reaches a database: detail lookups fail fast (the default meta stays) and no detail sitemap is listed,
+    unless a test stubs them."""
+
+    async def down(*_a, **_k):
+        raise ConnectionError("warehouse down")
+
+    async def no_sections():
+        return []
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", down)
+    monkeypatch.setattr(seo_detail, "sitemap_sections", no_sections)
+    seo_detail._detail_cache.clear()
+    seo_detail._sitemap_cache.clear()
+    seo_detail._detail_state["retry_at"] = 0.0
+    yield
+    seo_detail._detail_cache.clear()
+    seo_detail._sitemap_cache.clear()
+    seo_detail._detail_state["retry_at"] = 0.0
 
 
 @pytest.fixture
@@ -621,3 +643,289 @@ def test_home_title_and_heading_name_the_brand_and_the_app():
     home = seo.RouteMeta(seo.DEFAULT_TITLE, seo.DEFAULT_DESCRIPTION, BASE + "/")
     assert home.heading == "CommunityOne Open Navigator"
     assert "<h1>CommunityOne Open Navigator</h1>" in seo.render_body(home)
+
+
+# --- detail pages (#2206) -----------------------------------------------------------------------------------------
+
+MEETING_ROW = {
+    "event_meeting_id": 4242,
+    "body_name": "Short Term Rental Working Group",
+    "jurisdiction_name": "Nashville",
+    "city": "Nashville",
+    "state": "Tennessee",
+    "state_code": "TN",
+    "meeting_date": "2026-10-13",
+    "meeting_summary": "The group reviewed **permit caps** for short-term rentals\nand heard from neighbors.",
+    "agenda_summary": None,
+    "headline_title": "Working group weighs a cap on STR permits",
+    "headline_summary": None,
+    "headline_decisions": None,
+    "governing_body_id": "tn-nashville-str-wg",
+    "decision_headlines": ["Recommend a 3% permit cap", "Hold a second hearing"],
+    "is_public_meeting": True,
+}
+
+
+def test_meeting_title_names_body_place_and_date():
+    m = seo_detail.meeting_meta(MEETING_ROW)
+    assert (
+        m.title
+        == "Short Term Rental Working Group meeting — Nashville, TN · Oct 13, 2026 | CommunityOne"
+    )
+    assert (
+        m.description
+        == "The group reviewed permit caps for short-term rentals and heard from neighbors."
+    )
+    assert m.canonical == f"{BASE}/meetings/4242"
+    assert m.robots == "index, follow"
+    assert "Recommend a 3% permit cap" in m.body_html_extra
+    assert 'href="/bodies/tn-nashville-str-wg"' in m.body_html_extra
+    assert [c.url for c in m.breadcrumbs] == [
+        f"{BASE}/",
+        f"{BASE}/bodies/tn-nashville-str-wg",
+        f"{BASE}/meetings/4242",
+    ]
+
+
+def test_meeting_with_missing_values_leaves_them_out_rather_than_invent_them():
+    row = {
+        "event_meeting_id": 7,
+        "body_name": None,
+        "jurisdiction_name": None,
+        "state_code": None,
+        "meeting_date": None,
+    }
+    m = seo_detail.meeting_meta(row)
+    assert m.title == "Meeting | CommunityOne"
+    assert m.description == "Meeting."
+    assert "<h2>" not in m.body_html_extra
+
+
+def test_student_event_meeting_is_noindex():
+    m = seo_detail.meeting_meta({**MEETING_ROW, "is_public_meeting": False})
+    assert m.robots == "noindex, follow"
+
+
+def test_meeting_without_summary_describes_its_decisions():
+    m = seo_detail.meeting_meta({**MEETING_ROW, "meeting_summary": None})
+    assert m.description.startswith(
+        "Short Term Rental Working Group meeting, Nashville, TN decided: Recommend a 3%"
+    )
+
+
+def test_long_descriptions_are_clipped_at_a_word():
+    long = "word " * 80
+    m = seo_detail.meeting_meta({**MEETING_ROW, "meeting_summary": long})
+    assert len(m.description) <= seo_detail.DESCRIPTION_MAX and m.description.endswith(
+        "word…"
+    )
+    assert "<p>word word" in m.body_html_extra  # the whole summary is in the body text
+
+
+def test_body_title_and_description_use_real_counts():
+    row = {
+        "governing_body_id": "al-tuscaloosa-council",
+        "body_name": "City Council",
+        "meeting_count": 212,
+        "first_meeting_date": date(2019, 1, 8),
+        "last_meeting_date": date(2026, 11, 24),
+        "jurisdiction_name": "Tuscaloosa",
+        "state_code": "AL",
+        "state": "Alabama",
+    }
+    meetings = [
+        {
+            "meeting_title": "Regular meeting",
+            "meeting_date": date(2026, 11, 24),
+            "event_meeting_id": 9,
+        }
+    ]
+    m = seo_detail.body_meta(row, meetings)
+    assert m.title == "City Council — Tuscaloosa, Alabama | CommunityOne"
+    assert m.description == (
+        "Meetings, members and decisions of the City Council in Tuscaloosa, Alabama: "
+        "212 meetings on record since Jan 2019, most recent Nov 24, 2026."
+    )
+    assert (
+        'href="/meetings/9"' in m.body_html_extra
+        and "Regular meeting, Nov 24, 2026" in m.body_html_extra
+    )
+
+
+def test_decision_and_bill_titles():
+    d = seo_detail.decision_meta(
+        {
+            "event_decision_id": "abc 1",
+            "headline": "Council caps short-term rental permits",
+            "decision_statement": "Approved an ordinance capping permits at 3% of units.",
+            "outcome": "approved",
+            "jurisdiction_name": "Pasco",
+            "state_code": "WA",
+            "event_meeting_id": 5,
+            "meeting_name": "City Council",
+            "meeting_date": "2026-06-02",
+        }
+    )
+    assert (
+        d.title == "Council caps short-term rental permits — Pasco, WA | CommunityOne"
+    )
+    assert d.canonical == f"{BASE}/decisions/abc%201"
+    assert d.description == "Approved an ordinance capping permits at 3% of units."
+    assert (
+        'href="/meetings/5"' in d.body_html_extra
+        and "Outcome: approved" in d.body_html_extra
+    )
+    b = seo_detail.bill_meta(
+        {
+            "event_bill_id": "b1",
+            "official_number": "Ord. 2026-14",
+            "title": "Short-term rentals",
+            "jurisdiction_name": "Pullman",
+            "state_code": "WA",
+            "meeting_name": "City Council",
+            "meeting_date": "2026-07-01",
+        }
+    )
+    assert b.title == "Ord. 2026-14: Short-term rentals — Pullman, WA | CommunityOne"
+    assert (
+        b.description
+        == "Ord. 2026-14: Short-term rentals, discussed at the City Council in Pullman, WA on Jul 1, 2026."
+    )
+
+
+def test_detail_markup_is_escaped():
+    m = seo_detail.meeting_meta(
+        {**MEETING_ROW, "decision_headlines": ["<script>x</script>"]}
+    )
+    assert (
+        "<script>x" not in m.body_html_extra and "&lt;script&gt;" in m.body_html_extra
+    )
+
+
+def test_parse_detail_only_takes_detail_paths():
+    assert seo_detail.parse_detail("/meetings/4242") == ("meetings", "4242")
+    assert seo_detail.parse_detail("/bodies/al-x") == ("bodies", "al-x")
+    assert seo_detail.parse_detail("/meetings/abc") is None
+    assert seo_detail.parse_detail("/meetings/1/extra") is None
+    assert seo_detail.parse_detail("/person/1") is None
+
+
+def test_bodies_are_indexable():
+    assert seo.route_meta("/bodies/al-x").robots == "index, follow"
+
+
+def test_detail_page_html_carries_the_record(monkeypatch, built_index):
+    async def fetch(kind, rid, path):
+        assert (kind, rid) == ("meetings", "4242")
+        return seo_detail.meeting_meta(MEETING_ROW)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", fetch)
+    r = _get("/api/spa-shell", headers={"X-Original-URI": "/meetings/4242"})
+    h = _head(r.text)
+    assert h.title.startswith("Short Term Rental Working Group meeting — Nashville, TN")
+    assert h.meta["og:title"] == h.title and h.canonical == f"{BASE}/meetings/4242"
+    b = _body(r.text)
+    assert (
+        b.h1 == "Short Term Rental Working Group meeting — Nashville, TN · Oct 13, 2026"
+    )
+    assert (
+        dict(b.links)["/bodies/tn-nashville-str-wg"]
+        == "Short Term Rental Working Group: all meetings"
+    )
+
+
+def test_missing_record_is_noindex(monkeypatch):
+    async def fetch(kind, rid, path):
+        return seo_detail.not_found_meta(path)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", fetch)
+    m = asyncio.run(seo_detail.detail_meta("/decisions/nope"))
+    assert m.robots == "noindex, follow"
+
+
+def test_warehouse_down_keeps_the_default_and_backs_off(monkeypatch, built_index):
+    calls = []
+
+    async def down(*a):
+        calls.append(a)
+        raise ConnectionError("down")
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", down)
+    for _ in range(3):
+        h = _head(
+            _get("/api/spa-shell", headers={"X-Original-URI": "/meetings/1"}).text
+        )
+        assert h.title == seo.DEFAULT_TITLE and h.meta["robots"] == "index, follow"
+    assert len(calls) == 1  # backed off after the first failure
+
+
+def test_slow_warehouse_times_out(monkeypatch):
+    async def slow(*a):
+        await asyncio.sleep(5)
+
+    monkeypatch.setattr(seo_detail, "_fetch_detail", slow)
+    monkeypatch.setattr(seo_detail, "DETAIL_TIMEOUT_S", 0.05)
+    assert asyncio.run(seo_detail.detail_meta("/meetings/1")) is None
+
+
+def test_sitemap_index_lists_detail_sitemaps(monkeypatch, stories):
+    async def sections():
+        return [
+            "/sitemap-meetings-1.xml",
+            "/sitemap-meetings-2.xml",
+            "/sitemap-bodies-1.xml",
+        ]
+
+    monkeypatch.setattr(seo_detail, "sitemap_sections", sections)
+    assert _locs(_get("/sitemap.xml").text, "sitemap") == [
+        f"{BASE}/sitemap-app.xml",
+        f"{BASE}/sitemap-meetings-1.xml",
+        f"{BASE}/sitemap-meetings-2.xml",
+        f"{BASE}/sitemap-bodies-1.xml",
+        f"{BASE}/docs/sitemap.xml",
+    ]
+
+
+def test_chunk_count_splits_at_50k():
+    assert [seo_detail.chunk_count(n) for n in (0, 1, 50_000, 50_001, 137_000)] == [
+        0,
+        1,
+        1,
+        2,
+        3,
+    ]
+
+
+def test_detail_sitemap_file(monkeypatch):
+    async def chunk(kind, n):
+        if (kind, n) != ("meetings", 2):
+            return None
+        return seo_detail.chunk_urls(
+            "meetings",
+            [{"id": 50_001, "lastmod": "2026-10-13"}, {"id": 50_002, "lastmod": None}],
+        )
+
+    monkeypatch.setattr(seo_detail, "sitemap_chunk", chunk)
+    r = _get("/sitemap-meetings-2.xml")
+    assert r.status_code == 200 and r.headers["content-type"].startswith(
+        "application/xml"
+    )
+    root = ET.fromstring(r.text)
+    urls = root.findall(f"{SM}url")
+    assert [u.findtext(f"{SM}loc") for u in urls] == [
+        f"{BASE}/meetings/50001",
+        f"{BASE}/meetings/50002",
+    ]
+    assert (
+        urls[0].findtext(f"{SM}lastmod") == "2026-10-13"
+        and urls[1].find(f"{SM}lastmod") is None
+    )
+    assert _get("/sitemap-meetings-9.xml").status_code == 404
+    assert (
+        _get("/sitemap-app.xml").status_code == 200
+    )  # the app sitemap still wins its own path
+
+
+def test_sitemap_queries_keep_student_events_and_people_out():
+    assert "meeting_title" in seo_detail.SITEMAP_KINDS["meetings"].page_sql
+    assert set(seo_detail.SITEMAP_KINDS) == {"meetings", "bodies", "decisions", "bills"}

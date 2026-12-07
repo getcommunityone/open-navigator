@@ -73,10 +73,23 @@ function BlankSelect({ b }: { b: Blank }) {
   )
 }
 
+/** The sentence as plain words, each blank read as its current choice: "America is divided on short-term rentals." */
+export function sentenceText(template: TemplatePart[], blanks: Blank[]): string {
+  return template
+    .map((part) => (typeof part === 'string' ? part : (blanks.find((x) => x.id === part.blank)?.display ?? '')))
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export default function SentenceHeading({ template, blanks, as: Tag = 'h1', className, suggestions }: Props) {
+  // The heading is the plain sentence (visually hidden); the controls sit in a div beside it. Inside a heading, a
+  // select's options become the heading's text, so crawlers and screen readers read "America ▾ is divided on Data
+  // centers Gun control Pickleball…" as the page's h1 (#2206).
   return (
     <>
-      <Tag className={`stance-sentence${className ? ` ${className}` : ''}`}>
+      <Tag className="sr-only">{sentenceText(template, blanks)}</Tag>
+      <div className={`stance-sentence${className ? ` ${className}` : ''}`} data-sentence-controls>
         {template.map((part, i) => {
           if (typeof part === 'string') {
             // Closing punctuation is drawn with the blank before it (below), so "?" never wraps onto a line alone.
@@ -94,7 +107,7 @@ export default function SentenceHeading({ template, blanks, as: Tag = 'h1', clas
             </span>
           )
         })}
-      </Tag>
+      </div>
       {suggestions && suggestions.length > 0 && (
         <p className="stance-try">
           Try:{' '}

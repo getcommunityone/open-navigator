@@ -1,0 +1,614 @@
+"""Per-record search meta and sitemaps for the detail pages (#2206).
+
+A meeting, committee, decision or bill page used to send the site's default title in its first HTML response, so
+Google saw about 137k pages with one title, and none of them was in a sitemap. This module gives each one:
+
+- ``detail_meta(path)``: its own ``<title>``, description, canonical and fallback body text (``RouteMeta``), read from
+  the ``public`` tables the page's own API reads. Cached, with a short timeout: a slow or down warehouse falls back
+  to the default meta and never holds the page.
+- ``sitemap_sections()`` / ``sitemap_chunk(kind, n)``: ``/sitemap-<kind>-<n>.xml`` files of at most 50,000 URLs with
+  a real ``lastmod`` where the table has a date.
+
+Every value comes from a warehouse row. A value that's missing is left out of the title, never filled in. A record
+that doesn't exist, and a meeting whose title marks a student event (AGENTS.md, "Minors and students"), gets
+``noindex`` and stays out of the sitemap. Person pages are not listed here: private residents are never indexed.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import re
+import time
+from collections import OrderedDict
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
+from urllib.parse import quote
+
+from loguru import logger
+
+from api.headline import HEADLINE_COLS, headline_join
+from api.seo import (
+    SITE_NAME,
+    SITEMAP_MAX_URLS,
+    STATE_NAMES,
+    Breadcrumb,
+    RouteMeta,
+    SitemapUrl,
+    _attr,
+    page_title,
+    site_url,
+)
+from api.student_events import not_student_event
+
+DETAIL_TIMEOUT_S = 1.5
+DETAIL_TTL_S = 3600.0
+DETAIL_CACHE_MAX = 4096
+# After a failed lookup, skip the warehouse for this long, so pages never queue behind a dead connection.
+DETAIL_RETRY_S = 30.0
+SITEMAP_TTL_S = 3600.0
+SITEMAP_TIMEOUT_S = 20.0
+DESCRIPTION_MAX = 160
+MAX_LIST_ITEMS = 8
+
+# ---------------------------------------------------------------------------
+# Text helpers
+# ---------------------------------------------------------------------------
+
+_MONTHS = (
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+)
+
+
+def as_date(v: Any) -> date | None:
+    """A ``date`` from a date, datetime or ``YYYY-MM-DD…`` string; None for anything else."""
+    if isinstance(v, datetime):
+        return v.date()
+    if isinstance(v, date):
+        return v
+    if isinstance(v, str):
+        m = re.match(r"(\d{4})-(\d{2})-(\d{2})", v.strip())
+        if m:
+            try:
+                return date(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            except ValueError:
+                return None
+    return None
+
+
+def human_date(v: Any) -> str | None:
+    """``"Oct 13, 2026"``, or None when there's no real date."""
+    d = as_date(v)
+    return f"{_MONTHS[d.month - 1]} {d.day}, {d.year}" if d else None
+
+
+def clean(text: Any) -> str:
+    """One line of plain text: markdown marks and runs of whitespace removed."""
+    if not isinstance(text, str):
+        return ""
+    t = re.sub(r"[*`#]+", "", text)
+    t = re.sub(
+        r"(?m)^\s*>\s?", "", t
+    )  # blockquote marks only; a ">" inside a sentence stays
+    t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", t)
+    return re.sub(r"\s+", " ", t).strip()
+
+
+def clip(text: str, limit: int = DESCRIPTION_MAX) -> str:
+    """``text`` cut at a word boundary to at most ``limit`` characters, with an ellipsis when cut."""
+    if len(text) <= limit:
+        return text
+    cut = text[: limit - 1].rsplit(" ", 1)[0].rstrip(" ,;:.—-")
+    return f"{cut}…"
+
+
+def place_label(row: Mapping[str, Any], full_state: bool = False) -> str:
+    """``"Tuscaloosa, AL"`` (or ``"Tuscaloosa, Alabama"``): the record's place and state, whichever are known."""
+    place = clean(row.get("jurisdiction_name")) or clean(row.get("city"))
+    code = (row.get("state_code") or "").strip().upper()
+    state = clean(row.get("state")) or STATE_NAMES.get(code, "")
+    st = (state or code) if full_state else (code or state)
+    if place and st and st.lower() not in place.lower():
+        return f"{place}, {st}"
+    return place or st
+
+
+def _join(*parts: str | None, sep: str = " — ") -> str:
+    return sep.join(p for p in parts if p)
+
+
+def _li_links(items: Sequence[tuple[str | None, str]]) -> str:
+    out = []
+    for href, label in items:
+        if not label:
+            continue
+        out.append(
+            f'<li><a href="{_attr(href)}">{_attr(label)}</a></li>'
+            if href
+            else f"<li>{_attr(label)}</li>"
+        )
+    return "".join(out)
+
+
+def _section(title: str, items: Sequence[tuple[str | None, str]]) -> str:
+    lis = _li_links(items)
+    return f"<h2>{_attr(title)}</h2><ul>{lis}</ul>" if lis else ""
+
+
+def _id_path(prefix: str, rid: Any) -> str:
+    return f"/{prefix}/{quote(str(rid), safe='')}"
+
+
+# ---------------------------------------------------------------------------
+# Builders: one warehouse row in, one RouteMeta out (pure, tested without a database)
+# ---------------------------------------------------------------------------
+
+
+def not_found_meta(path: str) -> RouteMeta:
+    return RouteMeta(
+        page_title("Not found"), "", f"{site_url()}{path}", robots="noindex, follow"
+    )
+
+
+def meeting_meta(row: Mapping[str, Any]) -> RouteMeta:
+    base = site_url()
+    path = _id_path("meetings", row["event_meeting_id"])
+    body = clean(row.get("body_name"))
+    where = place_label(row)
+    when = human_date(row.get("meeting_date"))
+    name = f"{body} meeting" if body else "Meeting"
+    tail = _join(where, when, sep=" · ")
+    title = page_title(_join(name, tail))
+    summary = (
+        clean(row.get("headline_summary"))
+        or clean(row.get("meeting_summary"))
+        or clean(row.get("agenda_summary"))
+    )
+    headline = clean(row.get("headline_title"))
+    decisions = [clean(h) for h in (row.get("decision_headlines") or []) if clean(h)][
+        :MAX_LIST_ITEMS
+    ]
+    if summary:
+        description = clip(summary)
+    elif decisions:
+        description = clip(
+            f"{_join(name, where, sep=', ')} decided: " + "; ".join(decisions) + "."
+        )
+    else:
+        description = clip(
+            _join(
+                f"{name} in {where}" if where else name,
+                f"on {when}" if when else None,
+                sep=" ",
+            )
+            + "."
+        )
+    extra = ""
+    if headline:
+        extra += f"<p><strong>{_attr(headline)}</strong></p>"
+    if summary and clip(summary) != summary:
+        extra += f"<p>{_attr(summary)}</p>"
+    extra += _section("Decisions", [(None, d) for d in decisions])
+    body_id = row.get("governing_body_id")
+    links: list[tuple[str | None, str]] = []
+    if body_id and body:
+        links.append((_id_path("bodies", body_id), f"{body}: all meetings"))
+    extra += _section("More from this place", links)
+    crumbs = [Breadcrumb(SITE_NAME, f"{base}/")]
+    if body_id and body:
+        crumbs.append(
+            Breadcrumb(
+                _join(body, where, sep=", "), f"{base}{_id_path('bodies', body_id)}"
+            )
+        )
+    crumbs.append(Breadcrumb(_join(name, when, sep=", "), f"{base}{path}"))
+    robots = (
+        "index, follow" if row.get("is_public_meeting", True) else "noindex, follow"
+    )
+    return RouteMeta(
+        title,
+        description,
+        f"{base}{path}",
+        robots=robots,
+        breadcrumbs=crumbs,
+        body_html_extra=extra,
+    )
+
+
+def body_meta(
+    row: Mapping[str, Any], meetings: Sequence[Mapping[str, Any]] = ()
+) -> RouteMeta:
+    base = site_url()
+    path = _id_path("bodies", row["governing_body_id"])
+    body = clean(row.get("body_name")) or "Governing body"
+    where = place_label(row, full_state=True)
+    title = page_title(_join(body, where))
+    n = int(row.get("meeting_count") or 0)
+    first, last = (
+        as_date(row.get("first_meeting_date")),
+        as_date(row.get("last_meeting_date")),
+    )
+    facts = []
+    if n:
+        span = f" since {_MONTHS[first.month - 1]} {first.year}" if first else ""
+        facts.append(f"{n:,} meeting{'s' if n != 1 else ''} on record{span}")
+    if last:
+        facts.append(f"most recent {human_date(last)}")
+    lead = f"Meetings, members and decisions of the {body}" + (
+        f" in {where}" if where else ""
+    )
+    description = clip(lead + (": " + ", ".join(facts) if facts else "") + ".")
+    items = []
+    for m in list(meetings)[:MAX_LIST_ITEMS]:
+        label = _join(
+            clean(m.get("meeting_title")) or f"{body} meeting",
+            human_date(m.get("meeting_date")),
+            sep=", ",
+        )
+        mid = m.get("event_meeting_id")
+        items.append((_id_path("meetings", mid) if mid else None, label))
+    extra = _section("Recent meetings", items)
+    crumbs = [
+        Breadcrumb(SITE_NAME, f"{base}/"),
+        Breadcrumb(_join(body, where, sep=", "), f"{base}{path}"),
+    ]
+    return RouteMeta(
+        title, description, f"{base}{path}", breadcrumbs=crumbs, body_html_extra=extra
+    )
+
+
+def _meeting_link(row: Mapping[str, Any]) -> list[tuple[str | None, str]]:
+    mid = row.get("event_meeting_id")
+    label = _join(
+        clean(row.get("meeting_name")) or "The meeting",
+        human_date(row.get("meeting_date")),
+        sep=", ",
+    )
+    return [(_id_path("meetings", mid), label)] if mid else []
+
+
+def decision_meta(row: Mapping[str, Any]) -> RouteMeta:
+    base = site_url()
+    path = _id_path("decisions", row["event_decision_id"])
+    headline = clean(row.get("headline")) or "Decision"
+    where = place_label(row)
+    title = page_title(_join(headline, where))
+    statement = clean(row.get("decision_statement"))
+    when = human_date(row.get("meeting_date"))
+    description = (
+        clip(statement)
+        if statement
+        else clip(_join(headline, where, when, sep=", ") + ".")
+    )
+    extra = ""
+    if statement and clip(statement) != statement:
+        extra += f"<p>{_attr(statement)}</p>"
+    facts = (
+        [(None, f"Outcome: {clean(row.get('outcome'))}")]
+        if clean(row.get("outcome"))
+        else []
+    )
+    if clean(row.get("primary_theme")):
+        facts.append((None, f"Topic: {clean(row.get('primary_theme'))}"))
+    extra += _section("About this decision", facts)
+    extra += _section("Where it was decided", _meeting_link(row))
+    crumbs = [Breadcrumb(SITE_NAME, f"{base}/"), Breadcrumb(headline, f"{base}{path}")]
+    return RouteMeta(
+        title, description, f"{base}{path}", breadcrumbs=crumbs, body_html_extra=extra
+    )
+
+
+def bill_meta(row: Mapping[str, Any]) -> RouteMeta:
+    base = site_url()
+    path = _id_path("bills", row["event_bill_id"])
+    number, name = clean(row.get("official_number")), clean(row.get("title"))
+    head = _join(number, name, sep=": ") or "Legislation"
+    where = place_label(row)
+    title = page_title(_join(head, where))
+    when = human_date(row.get("meeting_date"))
+    meeting = clean(row.get("meeting_name"))
+    said = f"discussed at the {meeting}" if meeting else "discussed at a public meeting"
+    description = clip(
+        _join(
+            head,
+            _join(
+                f"{said} in {where}" if where else said,
+                f"on {when}" if when else None,
+                sep=" ",
+            ),
+            sep=", ",
+        )
+        + "."
+    )
+    facts = (
+        [(None, f"Status: {clean(row.get('status'))}")]
+        if clean(row.get("status"))
+        else []
+    )
+    if clean(row.get("leg_type")):
+        facts.append((None, f"Type: {clean(row.get('leg_type'))}"))
+    extra = _section("About this legislation", facts) + _section(
+        "Where it came up", _meeting_link(row)
+    )
+    crumbs = [Breadcrumb(SITE_NAME, f"{base}/"), Breadcrumb(head, f"{base}{path}")]
+    return RouteMeta(
+        title, description, f"{base}{path}", breadcrumbs=crumbs, body_html_extra=extra
+    )
+
+
+# ---------------------------------------------------------------------------
+# Warehouse lookups (the same public tables the detail endpoints read)
+# ---------------------------------------------------------------------------
+
+_MEETING_DATE = (
+    "CASE WHEN COALESCE(NULLIF(em.event_date, ''), NULLIF(em.meeting_date, '')) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' "
+    "THEN COALESCE(NULLIF(em.event_date, ''), NULLIF(em.meeting_date, '')) END"
+)
+# True unless a recording linked to the meeting has a title that marks a student event (#2021).
+_PUBLIC_MEETING = (
+    "NOT EXISTS (SELECT 1 FROM meeting_body sx WHERE sx.event_meeting_id = em.event_meeting_id "
+    f"AND NOT ({not_student_event('sx', 'meeting_title')}))"
+)
+
+MEETING_SQL = f"""
+    SELECT em.event_meeting_id, em.body_name, em.jurisdiction_name, em.city, em.state, em.state_code,
+           {_MEETING_DATE} AS meeting_date, em.meeting_summary, em.agenda_summary,
+           {HEADLINE_COLS},
+           (SELECT mb.governing_body_id FROM meeting_body mb
+             WHERE mb.event_meeting_id = em.event_meeting_id AND mb.governing_body_id IS NOT NULL
+             LIMIT 1) AS governing_body_id,
+           (SELECT array_agg(h ORDER BY h) FROM (
+               SELECT DISTINCT d.headline AS h FROM event_decision d
+                WHERE d.c1_event_id = em.c1_event_id AND d.headline IS NOT NULL
+                LIMIT {MAX_LIST_ITEMS}) hs) AS decision_headlines,
+           {_PUBLIC_MEETING} AS is_public_meeting
+    FROM event_meeting em
+    {headline_join("em.video_id")}
+    WHERE em.event_meeting_id = $1
+"""
+
+BODY_SQL = """
+    SELECT g.governing_body_id, g.body_name, g.meeting_count, g.first_meeting_date, g.last_meeting_date,
+           j.name AS jurisdiction_name, j.state_code, j.state_name AS state
+    FROM governing_body g
+    JOIN jurisdictions j ON j.jurisdiction_id = g.jurisdiction_id
+    WHERE g.governing_body_id = $1
+"""
+
+BODY_MEETINGS_SQL = f"""
+    SELECT meeting_title, meeting_date, event_meeting_id
+    FROM meeting_body
+    WHERE governing_body_id = $1 AND {not_student_event("meeting_body", "meeting_title")}
+    ORDER BY meeting_date DESC NULLS LAST, meeting_body_id
+    LIMIT {MAX_LIST_ITEMS}
+"""
+
+DECISION_SQL = f"""
+    SELECT d.event_decision_id, d.headline, d.decision_statement, d.outcome, d.primary_theme,
+           d.jurisdiction_name, d.city, d.state, d.state_code,
+           em.event_meeting_id, em.body_name AS meeting_name, {_MEETING_DATE} AS meeting_date
+    FROM event_decision d
+    LEFT JOIN event_meeting em ON em.c1_event_id = d.c1_event_id
+    WHERE d.event_decision_id = $1
+    LIMIT 1
+"""
+
+BILL_SQL = f"""
+    SELECT b.event_bill_id, b.official_number, b.title, b.leg_type, b.status,
+           b.jurisdiction_name, b.city, b.state, b.state_code,
+           em.event_meeting_id, em.body_name AS meeting_name, {_MEETING_DATE} AS meeting_date
+    FROM event_bill b
+    LEFT JOIN event_meeting em ON em.c1_event_id = b.c1_event_id
+    WHERE b.event_bill_id = $1
+    LIMIT 1
+"""
+
+# (prefix, id pattern). Meeting ids are integers (``/api/meeting/{event_meeting_id}``); the rest are text keys.
+_DETAIL_ROUTES = {
+    "meetings": re.compile(r"[1-9][0-9]{0,17}"),
+    "bodies": re.compile(r"[^/]{1,200}"),
+    "decisions": re.compile(r"[^/]{1,200}"),
+    "bills": re.compile(r"[^/]{1,200}"),
+}
+
+
+def parse_detail(path: str) -> tuple[str, str] | None:
+    """``("meetings", "123")`` for ``/meetings/123``; None for any path that isn't a detail page this module serves."""
+    m = re.fullmatch(r"/([a-z]+)/([^/]+)", path)
+    if not m or m.group(1) not in _DETAIL_ROUTES:
+        return None
+    kind, rid = m.group(1), m.group(2)
+    return (kind, rid) if _DETAIL_ROUTES[kind].fullmatch(rid) else None
+
+
+async def _fetch_detail(kind: str, rid: str, path: str) -> RouteMeta:
+    from api.routes.search_postgres import get_db_pool
+
+    pool = await get_db_pool()
+    async with pool.acquire() as conn:
+        if kind == "meetings":
+            row = await conn.fetchrow(MEETING_SQL, int(rid))
+            return meeting_meta(dict(row)) if row else not_found_meta(path)
+        if kind == "bodies":
+            row = await conn.fetchrow(BODY_SQL, rid)
+            if not row:
+                return not_found_meta(path)
+            meetings = [dict(r) for r in await conn.fetch(BODY_MEETINGS_SQL, rid)]
+            return body_meta(dict(row), meetings)
+        if kind == "decisions":
+            row = await conn.fetchrow(DECISION_SQL, rid)
+            return decision_meta(dict(row)) if row else not_found_meta(path)
+        row = await conn.fetchrow(BILL_SQL, rid)
+        return bill_meta(dict(row)) if row else not_found_meta(path)
+
+
+_detail_cache: OrderedDict[str, tuple[float, RouteMeta]] = OrderedDict()
+_detail_state: dict[str, float] = {"retry_at": 0.0}
+
+
+async def detail_meta(path: str) -> RouteMeta | None:
+    """This detail page's own meta, or None when the path isn't a detail page or the warehouse didn't answer in time
+    (the caller then keeps the default meta). Answers are cached for an hour; a failure pauses lookups briefly."""
+    parsed = parse_detail(path)
+    if parsed is None:
+        return None
+    now = time.monotonic()
+    hit = _detail_cache.get(path)
+    if hit and now - hit[0] < DETAIL_TTL_S:
+        _detail_cache.move_to_end(path)
+        return hit[1]
+    if now < _detail_state["retry_at"]:
+        return None
+    try:
+        meta = await asyncio.wait_for(
+            _fetch_detail(*parsed, path), timeout=DETAIL_TIMEOUT_S
+        )
+    except Exception as exc:  # noqa: BLE001 - a page never fails for its meta
+        logger.warning(
+            "SEO: detail meta unavailable for {} ({}); serving the default", path, exc
+        )
+        _detail_state["retry_at"] = time.monotonic() + DETAIL_RETRY_S
+        return None
+    _detail_cache[path] = (time.monotonic(), meta)
+    while len(_detail_cache) > DETAIL_CACHE_MAX:
+        _detail_cache.popitem(last=False)
+    return meta
+
+
+# ---------------------------------------------------------------------------
+# Detail sitemaps: /sitemap-<kind>-<n>.xml
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class SitemapKind:
+    kind: str
+    prefix: str  # the app's route prefix
+    count_sql: str
+    page_sql: str  # $1 = offset; returns (id, lastmod)
+
+
+SITEMAP_KINDS: dict[str, SitemapKind] = {
+    "meetings": SitemapKind(
+        "meetings",
+        "meetings",
+        f"SELECT count(*) FROM event_meeting em WHERE {_PUBLIC_MEETING}",
+        f"SELECT em.event_meeting_id AS id, {_MEETING_DATE} AS lastmod FROM event_meeting em "
+        f"WHERE {_PUBLIC_MEETING} ORDER BY em.event_meeting_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+    ),
+    "bodies": SitemapKind(
+        "bodies",
+        "bodies",
+        "SELECT count(*) FROM governing_body WHERE meeting_count > 0",
+        "SELECT governing_body_id AS id, last_meeting_date AS lastmod FROM governing_body "
+        f"WHERE meeting_count > 0 ORDER BY governing_body_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+    ),
+    "decisions": SitemapKind(
+        "decisions",
+        "decisions",
+        "SELECT count(*) FROM event_decision",
+        "SELECT event_decision_id AS id, extracted_at AS lastmod FROM event_decision "
+        f"ORDER BY event_decision_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+    ),
+    "bills": SitemapKind(
+        "bills",
+        "bills",
+        "SELECT count(*) FROM event_bill",
+        "SELECT event_bill_id AS id, extracted_at AS lastmod FROM event_bill "
+        f"ORDER BY event_bill_id LIMIT {SITEMAP_MAX_URLS} OFFSET $1",
+    ),
+}
+
+_sitemap_cache: dict[Any, tuple[float, Any]] = {}
+
+
+def chunk_count(rows: int) -> int:
+    """How many 50,000-URL files ``rows`` records need."""
+    return -(-max(rows, 0) // SITEMAP_MAX_URLS)
+
+
+def sitemap_file_path(kind: str, n: int) -> str:
+    return f"/sitemap-{kind}-{n}.xml"
+
+
+def chunk_urls(kind: str, rows: Sequence[Mapping[str, Any]]) -> list[SitemapUrl]:
+    base = site_url()
+    prefix = SITEMAP_KINDS[kind].prefix
+    return [
+        SitemapUrl(f"{base}{_id_path(prefix, r['id'])}", as_date(r.get("lastmod")))
+        for r in rows
+        if r.get("id")
+    ]
+
+
+async def _cached(key: Any, make: Any) -> Any:
+    hit = _sitemap_cache.get(key)
+    if hit and time.monotonic() - hit[0] < SITEMAP_TTL_S:
+        return hit[1]
+    value = await asyncio.wait_for(make(), timeout=SITEMAP_TIMEOUT_S)
+    _sitemap_cache[key] = (time.monotonic(), value)
+    return value
+
+
+async def sitemap_sections() -> list[str]:
+    """The detail sitemap paths for the index (``/sitemap-meetings-1.xml`` …). A table that can't be counted right now
+    is left out of the index rather than guessed at."""
+    from api.routes.search_postgres import get_db_pool
+
+    async def counts() -> dict[str, int]:
+        pool = await get_db_pool()
+        out: dict[str, int] = {}
+        async with pool.acquire() as conn:
+            for k in SITEMAP_KINDS.values():
+                try:
+                    out[k.kind] = int(await conn.fetchval(k.count_sql) or 0)
+                except Exception as exc:  # noqa: BLE001 - one missing table doesn't drop the others
+                    logger.warning(
+                        "SEO: can't count {} for the sitemap: {}", k.kind, exc
+                    )
+        return out
+
+    try:
+        found = await _cached("counts", counts)
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("SEO: detail sitemaps unavailable ({})", exc)
+        return []
+    return [
+        sitemap_file_path(k, n)
+        for k in SITEMAP_KINDS
+        if k in found
+        for n in range(1, chunk_count(found[k]) + 1)
+    ]
+
+
+async def sitemap_chunk(kind: str, n: int) -> list[SitemapUrl] | None:
+    """The URLs of ``/sitemap-<kind>-<n>.xml``; None for a kind or page that doesn't exist."""
+    k = SITEMAP_KINDS.get(kind)
+    if k is None or n < 1:
+        return None
+    from api.routes.search_postgres import get_db_pool
+
+    async def page() -> list[dict[str, Any]]:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            return [
+                dict(r)
+                for r in await conn.fetch(k.page_sql, (n - 1) * SITEMAP_MAX_URLS)
+            ]
+
+    rows = await _cached((kind, n), page)
+    if not rows:
+        return None
+    return chunk_urls(kind, rows)
