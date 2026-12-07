@@ -1,7 +1,7 @@
 {
   "site": {
     "name": "CommunityOne",
-    "alternateName": "Open Navigator",
+    "alternateName": ["Open Navigator", "CommunityOne Open Navigator"],
     "baseUrl": "https://www.communityone.com",
     "logo": "/communityone_logo_512.png",
     "titleSuffix": "CommunityOne",

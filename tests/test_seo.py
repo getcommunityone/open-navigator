@@ -369,6 +369,7 @@ def test_homepage_jsonld_is_well_formed_and_current():
     assert site["publisher"]["@id"] == org["@id"]
     # A search term no other "CommunityOne" holds (#2192): the brand plus the app name, on both nodes.
     for node in (org, site):
+        assert node["alternateName"] == seo.SITE["alternateName"]
         assert "CommunityOne Open Navigator" in node["alternateName"]
         assert node["disambiguatingDescription"]
     # The logo is a raster file the app actually ships (the old .svg URL returned 404 on the live site).
