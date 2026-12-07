@@ -5,7 +5,7 @@ title: "feat(scrapers): dated history of each government's meeting sources"
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: eaa367423e0e407867dbfff8fcb2204ecf117738
+head_sha: 9351a65e1806c1306916a426836b1316574b41f2
 verdict: approve
 ---
 
@@ -18,6 +18,9 @@ Automated review (#648) for PR #2270 on `feat/1824-dated-meeting-sources`. Heuri
 
 ## Scope of Change
 
+- `dbt_project/contracts/jurisdiction_meeting_source.odcs.yaml`
+- `dbt_project/contracts/jurisdiction_meeting_source_history.odcs.yaml`
+- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
 - `dbt_project/dbt_project.yml`
 - `dbt_project/macros/ensure_meeting_source_history_table.sql`
 - `dbt_project/macros/publish_public_serving.sql`
@@ -31,11 +34,12 @@ Automated review (#648) for PR #2270 on `feat/1824-dated-meeting-sources`. Heuri
 - `packages/scrapers/src/scrapers/discovery/survey_meeting_sources.py`
 - `packages/scrapers/src/scrapers/platforms/run.py`
 - `packages/scrapers/tests/test_meeting_source_history_1824.py`
+- `pull_requests/pr-2270-review.md`
 - `web_docs/docs/development/meeting-source-history.md`
 
 ## CI Status
 
-See the PR checks on `eaa367423e0e`.
+See the PR checks on `9351a65e1806`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
