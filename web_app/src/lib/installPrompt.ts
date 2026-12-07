@@ -44,7 +44,9 @@ export async function promptInstall(): Promise<boolean> {
 /** Already running as the installed app. */
 export function isInstalled(): boolean {
   if (typeof window === 'undefined') return false
-  return window.matchMedia?.('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true
+  if (window.matchMedia?.('(display-mode: standalone)').matches) return true
+  // A server render or a test can have a window and no navigator.
+  return typeof navigator !== 'undefined' && (navigator as unknown as { standalone?: boolean } | undefined)?.standalone === true
 }
 
 /** An iPhone or iPad, where "Add to Home Screen" is in the Share menu. */
