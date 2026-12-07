@@ -20,6 +20,11 @@ During review, five claims were found overstated or wrong and were corrected:
 - four in the minutes section: a split-vote count, two vote-accuracy phrasings and an end-time gap;
 - one in the cost section: the fallback cost was $10 to $15, recomputed as $5 to $10.
 
+After review, the owner said no Gemini for this (2026-12-07). The cost section now prices the rerun on Claude Haiku
+5.5 instead: about $0.60 to $1.25 for the 63 meetings at the `prices.yaml` rates. That arithmetic was rechecked:
+$0.10 per million input tokens and $0.50 per million output, times the same token ranges. The page now recommends
+running nothing on these 78 meetings for now.
+
 No model was called, and no resident names or addresses appear. Verdict: approve.
 
 ## Scope of Change
@@ -58,8 +63,7 @@ No model was called, and no resident names or addresses appear. Verdict: approve
 None.
 
 ### 🟡 Should fix (Important, non-blocking)
-None outstanding. Fixed during review: the fallback cost was stated as $10 to $15. Recomputed at $0.75 and $3.75
-per million tokens, it is $0.07 to $0.15 a meeting, so $5 to $10 for 63 meetings.
+None outstanding. The Gemini figures were replaced by Haiku pricing, as the owner directed.
 
 ### 🔵 Nits / suggestions (Minor)
 - The action counts for each meeting ("about 20") are approximate on purpose: the minutes list grouped items such
