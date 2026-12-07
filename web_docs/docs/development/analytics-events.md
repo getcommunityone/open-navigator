@@ -36,19 +36,28 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 
 | For yourself | On behalf of someone | When | Parameters |
 | --- | --- | --- | --- |
-| `add_meeting_event` | `share_meeting_event` | Adding a public meeting to a calendar, or sending its date, place and how to speak. | `topic`, `state_code`, `method` |
+| `add_local_gov_meeting` | `share_local_gov_meeting` | A city, county or school board meeting (upcoming `kind=meeting`), added to a calendar or sent to someone with its date, place and how to speak. | `topic`, `state_code`, `method` |
+| `add_local_shelter_meeting` | `share_local_shelter_meeting` | A nonprofit event held by an organization in the served shelter and housing resources (#2285). | `topic`, `state_code`, `method` |
+| `add_public_hearing` | `share_public_hearing` | A public hearing (`kind=hearing`). | `topic`, `state_code`, `method` |
+| `add_comment_deadline` | `share_comment_deadline` | A public comment deadline (`kind=deadline`), as a calendar reminder. | `topic`, `state_code`, `method` |
+| `add_state_bill_action` | `share_state_bill_action` | A scheduled action on a state bill (`kind=bill_action`), such as a committee hearing. | `topic`, `state_code`, `method` |
+| `add_nonprofit_event` | `share_nonprofit_event` | Any other nonprofit event (`kind=event`). | `topic`, `state_code`, `method` |
+| `add_conference` | `share_conference` | A conference from the topic's conference list. | `topic`, `method` |
 | `call_representative`, `email_representative` | `share_representative` | Calling or emailing an elected official at their official contact, or sending someone the contact and a call script. | `topic`, `state_code`, `level`, `method` |
 | `contact_shelter` | `share_shelter` | Calling or opening a shelter or housing resource, or sending it to someone. | `state_code`, `method` |
 | `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
 | `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
-| `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (`meeting_event`, `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
+| `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
 
-`send_text` overlaps the `share_*` events: a text about a meeting fires both `share_meeting_event` (`method=text`) and
-`send_text` (`content_type=meeting_event`). Use `send_text` to count texts across every action, and the `share_*` events
+`send_text` overlaps the `share_*` events: a text about a council meeting fires both `share_local_gov_meeting`
+(`method=text`) and `send_text` (`content_type=local_gov_meeting`). Use `send_text` to count texts across every action, and the `share_*` events
 to count on-behalf actions by kind. Never add the two together.
 
 The actions themselves (the buttons, scripts and texts) arrive with #2305 (meetings, representatives, shelters) and
 #2306 (health centers). The event names are fixed here first, so each lands with its tracking.
+
+The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 23 key events, under GA4's limit
+of 30 per property; a new kind of meeting adds two.
 
 ### Engagement (not conversions)
 
