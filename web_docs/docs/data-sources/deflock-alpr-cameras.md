@@ -87,6 +87,10 @@ locations** (`?layer=cameras`), the same pill toggle as the data center maps.
   map does), so small neighbouring states merge into one bubble with their summed count and split as you zoom. Clicking a
   state opens it on the camera layer. All 148,000 pins are too many to cluster in a browser: it took over a minute in
   testing, so the national view uses the server's counts.
+- **Zoom limits (#2279):** the national map can't be zoomed out past the country it opens on, and a state's map no more
+  than one step past the state, so the bubbles never shrink into a world map. Bubbles and pins are round on every page
+  (the site theme squares corners; `.map-pin-round` is exempt in `styles/folio.css`). The camera and data center maps
+  share these pieces (`clusterMap.tsx`, `clusterMapMath.ts`).
 - **State:** every camera as a pin, clustered. A bubble gives the real count where cameras crowd, and zooming in
   separates them. A pin's popup shows its brand and operator tags and links its OpenStreetMap record.
 

@@ -9,6 +9,13 @@ import { fetchAlprCameraPoints, fetchAlprCameraStates, type AlprCameraPoints, ty
 import { cameraPopupHtml } from '../../lib/cameraPopup'
 import { MAP_POPUP_OPTIONS, escapeHtml } from '../../lib/mapPopup'
 import { CAMERA_COLOR } from './cameraColor'
+import { FitAndFloor, MAP_LIMITS, US_BOUNDS, clusterIcon as roundCluster, guardWhileOffMap, pinIcon as roundPin, toBounds } from './clusterMap'
+import { boxOf } from './clusterMapMath'
+
+export { countLabel } from './clusterMapMath'
+
+const pinIcon = () => roundPin(CAMERA_COLOR, '#ffffff', 10)
+const clusterIcon = (count: number) => roundCluster(count, CAMERA_COLOR)
 
 /**
  * License plate reader cameras on a Leaflet map (#2229), the data explorer's approach (`PlaceClusterMap`).
@@ -20,36 +27,6 @@ import { CAMERA_COLOR } from './cameraColor'
  *
  * Every number is a count of cameras DeFlock mapped on OpenStreetMap; nothing is invented. Lazy-loaded with its frame.
  */
-
-const US_BOUNDS = L.latLngBounds([24.4, -125], [49.5, -66.9])
-
-function pinIcon(): L.DivIcon {
-  return L.divIcon({
-    className: 'camera-cluster-pin',
-    html: `<span style="display:block;width:10px;height:10px;border-radius:9999px;background:${CAMERA_COLOR};border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,0.3)"></span>`,
-    iconSize: [10, 10],
-    iconAnchor: [5, 5],
-    popupAnchor: [0, -6],
-  })
-}
-
-/** A bubble's number: exact under 10,000, else rounded thousands ("43k"). */
-export function countLabel(count: number): string {
-  return count >= 10_000 ? `${Math.round(count / 1000)}k` : count.toLocaleString('en-US')
-}
-
-function clusterIcon(count: number): L.DivIcon {
-  const size = count < 100 ? 32 : count < 1000 ? 40 : 48
-  return L.divIcon({
-    className: 'camera-cluster-bubble',
-    html:
-      `<div style="display:flex;align-items:center;justify-content:center;width:${size}px;height:${size}px;` +
-      `border-radius:9999px;color:#fff;font-size:12px;font-weight:700;background:${CAMERA_COLOR};` +
-      `border:3px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,0.35)">${countLabel(count)}</div>`,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
-  })
-}
 
 /** One state's pins, clustered. */
 function Clusters({ data }: { data: AlprCameraPoints }) {
@@ -83,32 +60,6 @@ function Clusters({ data }: { data: AlprCameraPoints }) {
     }
   }, [map, data])
   return null
-}
-
-/** Internals the chunked addLayers loop calls with the map (leaflet.markercluster 1.5); not public API. */
-interface ClusterInternals {
-  _map: L.Map | null
-  _addLayer: (...a: unknown[]) => void
-  _refreshClustersIcons: () => void
-  _topClusterLevel: { _recursivelyAddChildrenToMap: (...a: unknown[]) => void }
-  options: { chunkProgress?: (processed: number, total: number, elapsed: number) => void }
-}
-
-/**
- * A group whose map is gone (removed mid-load) skips the rest of its chunked load instead of reading a null map: each
- * marker add is skipped, and the final placement (run right after the last progress report) does nothing.
- */
-function guardWhileOffMap(group: L.MarkerClusterGroup) {
-  const g = group as unknown as ClusterInternals
-  const add = g._addLayer
-  g._addLayer = function (this: ClusterInternals, ...a: unknown[]) {
-    if (this._map) add.apply(this, a)
-  }
-  g.options.chunkProgress = (processed, total) => {
-    if (processed < total || g._map) return
-    g._refreshClustersIcons = () => {}
-    g._topClusterLevel._recursivelyAddChildrenToMap = () => {}
-  }
 }
 
 /** A state's bubble carries its camera count, so a cluster of states shows their sum. */
@@ -146,14 +97,6 @@ function StateBubbles({ data, onPickState }: { data: AlprCameraStates; onPickSta
   return null
 }
 
-function FitTo({ bounds }: { bounds: L.LatLngBounds }) {
-  const map = useMap()
-  useEffect(() => {
-    map.fitBounds(bounds, { padding: [20, 20], maxZoom: 11 })
-  }, [map, bounds])
-  return null
-}
-
 const BOX = { height: 'min(70vh, 560px)', width: '100%' } as const
 
 function Status({ kind, children }: { kind: 'loading' | 'error' | 'empty'; children: ReactNode }) {
@@ -185,9 +128,10 @@ function NationalCameraMap({ scopeLabel, onPickState }: { scopeLabel: string; on
   if (!q.data.available || q.data.total === 0) return <Status kind="empty">No license plate reader cameras are mapped for {scopeLabel} yet.</Status>
   return (
     <div style={BOX} className="camera-map" data-camera-map="national" role="region" aria-label={`${q.data.total.toLocaleString('en-US')} license plate reader cameras by state, ${scopeLabel}`}>
-      <MapContainer bounds={US_BOUNDS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+      <MapContainer bounds={US_BOUNDS} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
         <Tiles />
         <StateBubbles data={q.data} onPickState={onPickState} />
+        <FitAndFloor bounds={US_BOUNDS} slack={0} />
       </MapContainer>
     </div>
   )
@@ -197,16 +141,8 @@ function StateCameraMap({ stateCode, scopeLabel }: { stateCode: string; scopeLab
   const q = useQuery({ queryKey: ['alpr-cameras', 'points', stateCode], queryFn: () => fetchAlprCameraPoints({ state: stateCode }), staleTime: 30 * 60_000, retry: 1 })
   const bounds = useMemo(() => {
     const d = q.data
-    if (!d || d.total === 0) return US_BOUNDS
-    let s = 90, w = 180, n = -90, e = -180
-    for (let i = 0; i < d.total; i++) {
-      const la = d.lat[i]!, lo = d.lon[i]!
-      if (la < s) s = la
-      if (la > n) n = la
-      if (lo < w) w = lo
-      if (lo > e) e = lo
-    }
-    return L.latLngBounds([s, w], [n, e])
+    const b = d && d.total > 0 ? boxOf(d.lat.map((la, i) => [la, d.lon[i]!] as const)) : null
+    return b ? toBounds(b) : US_BOUNDS
   }, [q.data])
   if (q.isPending) return <Status kind="loading">Loading license plate reader cameras for {scopeLabel}…</Status>
   if (q.isError)
@@ -218,10 +154,10 @@ function StateCameraMap({ stateCode, scopeLabel }: { stateCode: string; scopeLab
   if (!q.data.available || q.data.total === 0) return <Status kind="empty">No license plate reader cameras are mapped for {scopeLabel} yet.</Status>
   return (
     <div style={BOX} className="camera-map" data-camera-map="state" role="region" aria-label={`Map of ${q.data.total.toLocaleString('en-US')} license plate reader cameras, ${scopeLabel}`}>
-      <MapContainer bounds={US_BOUNDS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
+      <MapContainer bounds={US_BOUNDS} {...MAP_LIMITS} scrollWheelZoom={false} style={{ height: '100%', width: '100%' }}>
         <Tiles />
         <Clusters data={q.data} />
-        <FitTo bounds={bounds} />
+        <FitAndFloor bounds={bounds} maxZoom={11} />
       </MapContainer>
     </div>
   )
