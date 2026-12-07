@@ -5,7 +5,7 @@ title: "feat(ingestion): load Open Publica governments, meetings, summaries and 
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: a3f348bbca472b58ccfafd499ef827f0796ee352
+head_sha: 7681cb5c5a77db7be79be6c29f73e80f3fccd01c
 verdict: approve
 ---
 
@@ -32,12 +32,14 @@ Automated review (#648) for PR #2199 on `feat/2190-openpublica-ingestion`. Heuri
 - `packages/ingestion/src/ingestion/openpublica/client.py`
 - `packages/ingestion/src/ingestion/openpublica/load.py`
 - `packages/ingestion/tests/test_openpublica_pipeline.py`
+- `pull_requests/pr-2199-review.md`
 - `web_docs/docs/data-sources/citations.md`
 - `web_docs/docs/data-sources/openpublica.md`
+- `web_docs/docs/development/data-contracts.md`
 
 ## CI Status
 
-See the PR checks on `a3f348bbca47`.
+See the PR checks on `7681cb5c5a77`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
