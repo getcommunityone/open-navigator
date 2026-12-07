@@ -16,8 +16,9 @@ Issue: [#2285](https://github.com/getcommunityone/open-navigator/issues/2285).
 
 | Source | What it gives | How we load it |
 |---|---|---|
-| [HomelessShelterDirectory.org](https://www.homelessshelterdirectory.org/) | About 14,600 shelters, food pantries and other services, with coordinates and the site's own service flags | `python -m ingestion.shelters.directory` |
+| [HomelessShelterDirectory.org](https://www.homelessshelterdirectory.org/) | About 14,200 shelters, food pantries and other services, with coordinates and the site's own service flags | `python -m ingestion.shelters.directory` |
 | [HRSA health center sites](https://data.hrsa.gov/) ("Health Center Service Delivery and Look-Alike Sites") | About 18,400 active community health center sites (FQHCs and look-alikes). They see anyone, on a sliding fee. | `python -m ingestion.shelters.hrsa` |
+| [Feed America](https://feedam.org) open food directory (HSDS 3.0, CC BY 4.0) | About 275,000 food-assistance listings, of which about 156,000 are kept. We keep food pantries, food banks, mobile pantries, soup kitchens, community fridges, emergency food, delivered meals, and SNAP, WIC and state benefit offices (tag `benefits_help`). School and summer meal sites and health centers (already from HRSA) are left out. | `python -m ingestion.shelters.hsds --source feedam` |
 
 HomelessShelterDirectory's city pages load their listings from the site's own JSON endpoint. The loader asks it for
 ten listing ids at a time, two seconds apart, identified as `open-navigator`. The site has no robots.txt and no
@@ -25,7 +26,12 @@ terms of use (checked 2026-12-07). A 403 or 429 stops the run. If a connection f
 once on the home line (`scrapers.net.direct`, #2014). Progress is saved, so a stopped run picks up where it left
 off. HRSA's file is public U.S. government data, downloaded once per run.
 
-Credit the source in the row's `attribution` column wherever a row is shown.
+Credit the source in the row's `attribution` column wherever a row is shown. Feed America asks for
+"Data from Feed America, feedam.org, EIN 92-1761881", linked to https://feedam.org.
+
+The Feed America loader reads any [Open Referral HSDS 3.0](https://docs.openreferral.org) feed, the format many
+211s use, so a 211 feed can be added as another `--source` once we have access (#2311). HSDS `contacts` (named
+staff) are never fetched.
 
 ## Tags
 
@@ -33,7 +39,7 @@ A tag is set only when the source supports it. Otherwise it is false, never gues
 
 | Column / tag | Set when |
 |---|---|
-| `is_shelter` / `shelter` | The directory flags emergency, day, men's, women's, family or domestic violence shelter, or the name says "shelter" |
+| `is_shelter` / `shelter` | The directory lists it as a shelter, or flags emergency, day, men's, women's, family or domestic violence shelter, or the name says "shelter" |
 | `is_food_pantry` / `food_pantry` | The directory flags a food bank, soup kitchen or bag lunch, or its type is food bank, or the listing says "food pantry", "food bank" or "soup kitchen" |
 | `serves_women` / `women` | The directory's women's flag, or "women" in the name |
 | `allows_pets` / `pets_allowed` | The listing's own text says pets are allowed or welcome, that it's pet-friendly, or that it offers pet shelter or foster care. A "no pets" sentence turns the tag off. No source has a pets flag, so this tag misses places that take pets but don't say so. |
@@ -72,7 +78,8 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 ```bash
 python -m ingestion.shelters.directory      # resumes; about 75 minutes for a full sweep
 python -m ingestion.shelters.hrsa
-cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site homeless_resource
+python -m ingestion.shelters.hsds --source feedam   # about 30 minutes, one request a second
+cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site stg_hsds__service_location homeless_resource
 ```
 
 The table is built in `gold`. Serving it in `public` and showing it on a map is [#2289](https://github.com/getcommunityone/open-navigator/issues/2289).
