@@ -206,7 +206,30 @@ The scores have levelled off at 8. Some findings now reverse earlier rounds: rou
 - the shared Census colour ramp;
 - agenda freshness: no Tuscaloosa agendas collected after Jun 16, 2026.
 
-Pending the owner's decision on the next step.
+The owner chose to fix the shared pieces (7 Dec 2026): #2259 (one sequential Census ramp), #2260 and #2265 (stance map units and ring sizes, and a corrected caption), and #2266 (the nightly crawl reads Tuscaloosa from CivicClerk; #2261).
+
+### Rounds 10–12 — get-to-9 passes 7–9 (blind Claude judge, per image)
+
+| Round | 1 desktop national | 2 desktop Tuscaloosa | 3 phone national | 4 phone Tuscaloosa |
+|---|---|---|---|---|
+| 10 | 7–8 | 7–8 | 6–7 | 7–8 |
+| 11 | 7–9 | 7–8 | 7–8 | 8 |
+| 12 | 8–9 | 7–9 | 8 | 8–9 |
+
+- Round 10's screenshots were taken without the Census files (a shoot error), and the judge caught a false caption from #2260 ("each square is a meeting"). #2265 corrects it, and a test pins the new wording (#2264).
+- Lab changes:
+  - a topic card shows only a record that is about the topic;
+  - "Follow" says what it does (it adds the topic to your feed, with a free sign-in);
+  - an empty card names the area it shows and links its decisions;
+  - a quiet note when the newest agenda is months old;
+  - the trend chart uses a labelled scale from zero;
+  - phone quotes are cut around the matched words.
+- The national Census view now adds up the 50 states and DC where that is exact: counts are summed and per-capita income is weighted by population. A median can't be added up from state medians, so it keeps "the middle state" and says why. The official national figure is #2267.
+- Still below 9:
+  - the production map key (the grey rows and the pink class are owner decisions, #2122 and #1117);
+  - town ring scaling;
+  - Tuscaloosa's stale agendas (the crawl fix is merged; it waits on the nightly run and #2261);
+  - the length of the phone page.
 
 ## Recommendation
 

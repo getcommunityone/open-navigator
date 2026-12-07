@@ -110,7 +110,7 @@
       },
       "top_findings": [
         "Scoped counts contradicted each other (city count beside a state-only figure)",
-        "\"increase of 2.\" \u2014 quote truncated at a decimal point",
+        "\"increase of 2.\" — quote truncated at a decimal point",
         "\"Delaney Property Group\" matched as a property-tax decision",
         "National Census choropleth uncoloured; negative income rendered \"$-14,388\"",
         "Explorer defaulted its detail panel to District of Columbia; county level drew no map",
@@ -160,7 +160,7 @@
         "Stories: \"More data stories\" heading sits over non-data-center stories; lead story is one quote beside a large empty map panel; section subhead overpromises city evidence where a card falls back to state data"
       ],
       "changes": [
-        "None after round 3 \u2014 the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
+        "None after round 3 — the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
       ]
     },
     {
@@ -405,6 +405,126 @@
         }
       },
       "note": "Plateau at 8. Recurring findings are in the production stance maps (#2247), the shared Census colour ramp, and data freshness (no Tuscaloosa agendas collected after Jun 16, 2026). Several findings now reverse earlier ones (jump row, chip wrapping)."
+    },
+    {
+      "round": 10,
+      "reviewer": "blind Claude sub-agent (screenshots only), get-to-9 pass 7",
+      "recommended": "search",
+      "scores_by_image": {
+        "1-desktop-national": {
+          "visual": 8,
+          "usability": 7,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 7,
+          "engagement": 7
+        },
+        "2-desktop-scoped": {
+          "visual": 7,
+          "usability": 8,
+          "trust": 8,
+          "discoverability": 8,
+          "mobile": 7,
+          "engagement": 8
+        },
+        "3-phone-national": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 7,
+          "discoverability": 7,
+          "mobile": 6,
+          "engagement": 7
+        },
+        "4-phone-scoped": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 8,
+          "discoverability": 7,
+          "mobile": 8,
+          "engagement": 8
+        }
+      },
+      "note": "Shot without CENSUS_ORIGIN, so the Census section read 'unavailable' (a shoot error, not the site). Caught the false 'each square is a meeting' caption from #2260; fixed in #2265 (#2264)."
+    },
+    {
+      "round": 11,
+      "reviewer": "blind Claude sub-agent (screenshots only), get-to-9 pass 8",
+      "recommended": "search",
+      "scores_by_image": {
+        "1-desktop-national": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 7,
+          "discoverability": 9,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "2-desktop-scoped": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "3-phone-national": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "4-phone-scoped": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 8,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        }
+      },
+      "note": "After #2259 (ramp), #2260 (map units, ring sizes) and lab fixes: on-topic records only, honest follow copy (feed, free sign-in), stale-agenda note, national Census figure added up from the states where exact."
+    },
+    {
+      "round": 12,
+      "reviewer": "blind Claude sub-agent (screenshots only), get-to-9 pass 9",
+      "recommended": "search",
+      "scores_by_image": {
+        "1-desktop-national": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 8,
+          "discoverability": 9,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "2-desktop-scoped": {
+          "visual": 7,
+          "usability": 8,
+          "trust": 9,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "3-phone-national": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 8,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "4-phone-scoped": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 9,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        }
+      },
+      "note": "Trust reaches 9 on both scoped views. Still below 9: the production map's grey/pink key (owner decisions #2122, #1117), ring scaling, stale Tuscaloosa agendas (crawl fix #2266 merged, waits on the nightly run), long phone page."
     }
   ],
   "axe": {
