@@ -1,7 +1,7 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
 import { STORIES, scopeQuery, storyScopeLabel } from '../../utils/dataStory'
@@ -23,6 +23,8 @@ import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import StoryStatesMap, { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
+import MapDrillBar from '../stance/MapDrillBar'
+import { useMapDrill } from '../../hooks/useMapDrill'
 import { useHeroStateZoom } from './useHeroStateZoom'
 import HomeOutcomesScroller from './HomeOutcomesScroller'
 import { storyStartHref } from '../../utils/storyNav'
@@ -258,7 +260,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   }, [national.data, speakers.data, stateCode, scope.city, scope.stateCode])
   // At state (or city) scope the hero draws the story Overview's own state map (#1307): the state's counties with its
   // meeting towns, in the stance colours, from the same meeting-mentions place counts.
-  const navigate = useNavigate()
   const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
   const dcHeatConcern = useInsightHeatConcern('data-centers', scope.stateCode ?? undefined)
   const statePlaces = useQuery({
@@ -268,12 +269,12 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  const drill = (city: string | null) => {
-    if (!scope.stateCode) return
-    const p = new URLSearchParams({ state: scope.stateCode, screen: 'overview' })
-    if (city) p.set('city', city)
-    navigate(`/stories/data-centers?${p.toString()}`)
-  }
+  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and its state's
+  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode
+  const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
+  const mapToCountry = () => (scope.stateCode && !mapOnly ? applyPlace?.(null, null) : mapDrill.open(null))
   // The map zooms to the state the story speaks for, the asked city marked where its record has a coordinate (#1285).
   const zoom = scope.stateCode
     ? {
@@ -287,6 +288,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     <StoryStatesMap
       siteLayer
       revealFullGrid
+      onMapState={mapDrill.open}
       phoneStateRow
       onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId)}
       insightExtras={{ years: dcYears, ...dcHeatConcern }}
@@ -350,27 +352,27 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             </div>
             <HomeStoryDrill
               slotRef={setCardSlot}
-              hint={scope.stateCode ? 'Pick a county or a town on the map to open its story.' : undefined}
+              hint={mapState && !mapOnly ? 'Hover or tap a county to hear what was said there.' : undefined}
             />
             </>}
             map={
           <div className="home-story-map">
             {national.isError || topicStates.isError ? (
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-            ) : scope.stateCode ? (
+            ) : mapState ? (
+              <>
+              <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
               <TopicCountyMap
                 topicId={topicId}
                 topicSlug="data-centers"
-                stateCode={scope.stateCode}
-                scopeCity={asked.city}
-                scopeLabel={label}
+                stateCode={mapState}
+                scopeCity={mapOnly ? null : asked.city}
+                scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : label}
                 subject={dcTopic}
                 positions={positions}
-                passages={statePlaces.data?.items}
+                passages={mapOnly ? undefined : statePlaces.data?.items}
                 cardSlot={cardSlot}
-                onPickState={(code) => applyPlace?.(code, null)}
-                onDrill={drill}
-                onDrillStart={(c) => scope.stateCode && prefetchStoryScope(qc, 'data-centers', scope.stateCode, c)}
+                onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
                 chrome={false}
                 side={reading.side}
                 compare={reading.compare}
@@ -380,6 +382,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 proposition={reading.propositionParam}
                 fallback={statesMap}
               />
+              </>
             ) : (
               statesMap
             )}
