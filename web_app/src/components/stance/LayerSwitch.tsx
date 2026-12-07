@@ -1,14 +1,14 @@
-import { LAYER_WORDS, type MapLayer } from './mapLayer'
+import { LAYER_WORDS, type MapLayer, type PickableLayer } from './mapLayer'
 
 /**
  * "Show: Comments · Data center locations" (#2233): the one switch on a data-centers map. Comments is off where no public
  * comment took a side, so the reader never picks an empty map.
  */
-export default function LayerSwitch({ layer, hasSides, onLayer }: { layer: MapLayer; hasSides: boolean; onLayer: (l: 'comments' | 'sites') => void }) {
+export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sites' }: { layer: MapLayer; hasSides: boolean; onLayer: (l: PickableLayer) => void; /** The topic's locations layer (#2229): data center sites, or license plate reader cameras. */ locations?: 'sites' | 'cameras' }) {
   return (
     <span className="stance-layer-switch" role="group" aria-label="Show on the map" data-layer-switch="" style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.6em', flexWrap: 'wrap' }}>
       <span className="stance-layer-switch__label">Show:</span>
-      {(['comments', 'sites'] as const).map((l) => {
+      {(['comments', locations] as const).map((l) => {
         const off = l === 'comments' && !hasSides
         return (
           <button

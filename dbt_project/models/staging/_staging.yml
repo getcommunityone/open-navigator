@@ -1971,6 +1971,35 @@ sources:
             description: "The site name this timeline row belongs to (Epoch's 'Data center' link)."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_census_boundary
+        description: >
+          U.S. Census Bureau cartographic boundary polygons (cb_<year>_us_<layer>_500k; public domain) for
+          state, county and place, one row per (layer, vintage, geoid), as PostGIS MultiPolygon (SRID 4326,
+          stored from NAD83). Loaded by `python -m ingestion.census.boundaries` (#2229) from
+          data/cache/census/shapefiles. Needs the postgis extension.
+        columns:
+          - name: layer
+            description: "state, county or place; with vintage and geoid, the primary key."
+          - name: vintage
+            description: "Census vintage year (integer)."
+          - name: geoid
+            description: "Census GEOID."
+          - name: name
+            description: "Census NAME."
+          - name: name_lsad
+            description: "Census NAMELSAD."
+          - name: state_fips
+            description: "2-digit state FIPS."
+          - name: state_code
+            description: "2-letter state code (STUSPS)."
+          - name: aland
+            description: "Land area, square metres."
+          - name: awater
+            description: "Water area, square metres."
+          - name: geom
+            description: "Boundary geometry."
+          - name: loaded_at
+            description: "When the row was last written."
       - name: bronze_deflock_alpr_camera
         config:
           # Freshness (context-engineering.md, principle 5): `dbt source freshness`

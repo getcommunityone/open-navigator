@@ -1,0 +1,164 @@
+version: 2
+
+# #2229: DeFlock's license plate reader cameras placed in their state, county and city (PostGIS point-in-polygon
+# against Census boundaries). Built into gold and published to public (publish_public_serving) for the cameras map layer.
+
+models:
+  - name: alpr_camera
+    description: >
+      One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit
+      "© OpenStreetMap contributors · DeFlock"), inside a U.S. state or territory, with the state, county and
+      city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them. jurisdiction_id is the city
+      when the camera is inside one, else the county.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'deflock']
+    data_tests:
+      - dbt_utils.recency:
+          arguments:
+            datepart: day
+            field: last_seen_at
+            interval: 14
+          config:
+            severity: warn
+            tags: ['freshness']
+    constraints:
+      - type: primary_key
+        columns: [camera_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [place_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: camera_id
+        description: "Primary key: osm_type/osm_id, e.g. node/31431226."
+        data_type: text
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+      - name: osm_type
+        description: "OpenStreetMap element type (node, way or relation)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: osm_id
+        description: "OpenStreetMap element id."
+        data_type: bigint
+        constraints:
+          - type: not_null
+      - name: osm_url
+        description: "The camera's record on openstreetmap.org (the source)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: latitude
+        description: "WGS 84 latitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: longitude
+        description: "WGS 84 longitude."
+        data_type: double precision
+        constraints:
+          - type: not_null
+      - name: brand
+        description: "Camera maker as tagged (e.g. Flock Safety); null when untagged."
+        data_type: text
+      - name: operator
+        description: "Agency or business that runs the camera, as tagged; null when untagged."
+        data_type: text
+      - name: direction_degrees
+        description: "Facing direction in degrees (0 = north), when tagged as one number."
+        data_type: double precision
+      - name: mount_type
+        description: "How it is mounted (e.g. pole), as tagged."
+        data_type: text
+      - name: surveillance_zone
+        description: "OSM surveillance:zone (e.g. traffic), as tagged."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code of the state polygon the camera is in."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: county_geoid
+        description: "5-digit county GEOID of the county polygon the camera is in."
+        data_type: text
+      - name: county_name
+        description: "County name with its legal word (e.g. Tuscaloosa County)."
+        data_type: text
+      - name: county_jurisdiction_id
+        description: "Our county jurisdiction with that GEOID (FK jurisdictions)."
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: place_geoid
+        description: "7-digit Census place GEOID when the camera is inside a place."
+        data_type: text
+      - name: place_name
+        description: "Census place name."
+        data_type: text
+      - name: place_jurisdiction_id
+        description: "Our city jurisdiction with that place GEOID (FK jurisdictions)."
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: jurisdiction_id
+        description: "The city when the camera is inside one, else the county (FK jurisdictions)."
+        data_type: text
+        tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+      - name: is_listed
+        description: "True when the camera was in DeFlock's newest file."
+        data_type: boolean
+        constraints:
+          - type: not_null
+      - name: first_seen_at
+        description: "First load that listed the camera."
+        data_type: timestamp with time zone
+        constraints:
+          - type: not_null
+      - name: last_seen_at
+        description: "Latest load that listed the camera."
+        data_type: timestamp with time zone
+        constraints:
+          - type: not_null
+      - name: source_url
+        description: "https://deflock.org/"
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: license
+        description: "ODbL."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: attribution
+        description: "Credit to show: © OpenStreetMap contributors · DeFlock."
+        data_type: text
+        constraints:
+          - type: not_null

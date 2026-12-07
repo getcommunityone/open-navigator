@@ -350,6 +350,11 @@ outputPorts:
   contractId: open-navigator-public-viral_meeting_signal
   type: table
   description: 'Government meeting videos with statistically significant YouTube view spikes relative to their channel''s baseline, ranked by standard deviations (1-5 stars) and enriched with clustered comment timestamps (privacy-safe: timestamps and counts only) (#1887).'
+- name: alpr_camera
+  version: 1.0.0
+  contractId: open-navigator-public-alpr_camera
+  type: table
+  description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. state or territory, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim
