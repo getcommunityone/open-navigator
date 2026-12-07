@@ -189,6 +189,7 @@ export default function StoryScreenView(p: Props) {
 
   const statesMap = () => (
     <StoryStatesMap
+      siteLayer={(p.topicSlug ?? 'data-centers') === 'data-centers'}
       byState={national.data?.states}
       quotes={quotes}
       highlight={scope.stateCode ?? null}
