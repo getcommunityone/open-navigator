@@ -170,6 +170,10 @@ data route returned 503 or 500 ([#2371](https://github.com/getcommunityone/open-
 - `503 {"status": "not_ready", "database": "unavailable", "timestamp": "…"}` when the pool can't connect, the query fails or it
   times out. The cause goes to the API log only, never into the response.
 
+**Network transfer is the Free plan limit that bites.** Every byte the API reads out of Neon counts against 5 GB a
+month. The API's response cache keeps repeat answers off Neon; see
+[Rate limits and the response cache](../development/rate-limits.md#the-response-cache).
+
 Point the platform's restart probe at `/api/health`, so containers aren't recycled during a database outage, and point
 alerting at `/api/ready`.
 

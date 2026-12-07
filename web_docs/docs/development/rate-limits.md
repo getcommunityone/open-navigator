@@ -105,6 +105,29 @@ An IP address is personal data in many places. We keep IPs only to stop abuse, o
 when the container restarts (the Space's disk is not persistent). Do not copy them into the warehouse,
 analytics or issues. If logs are ever shipped somewhere that keeps them, set a retention limit there.
 
+## The response cache
+
+Rate limits cap how fast one address can call the API, but every visitor still asked Neon the same national questions,
+and Neon's Free plan suspends the database once a month's network transfer is used up (5 GB; it ran out on 7 Dec 2026,
+[#2371](https://github.com/getcommunityone/open-navigator/issues/2371)). So the API keeps public JSON answers in memory
+for a few minutes ([#2383](https://github.com/getcommunityone/open-navigator/issues/2383),
+`core_lib.http.response_cache`):
+
+- **What is cached:** a `GET` on a public data route (`/api/topics`, `/api/browse`, `/api/data-centers`, `/api/stance`,
+  trending, rankings, news, lenses, money flow, short-term rentals) with no `Authorization` header, answered `200` with
+  JSON, no `Set-Cookie`, and a body of 4 MB or less. The key is the path and the query string, with its parameters sorted.
+- **Never cached:** sign-in, addresses, geocode, search, chat, contact, batch jobs, admin, and anything sent with a token.
+  A looked-up address is never stored ([privacy rules](privacy-and-data-ethics.md)).
+- **One reader per answer:** when many requests miss the same answer at once, one goes to Neon and the rest wait for
+  it, so a burst on a cold page doesn't stampede the database.
+- **Bounded:** at most `API_RESPONSE_CACHE_MAX_MB` of bodies; the least recently used go first.
+- **Headers:** `X-Cache: HIT` or `MISS`. A cacheable answer without its own `Cache-Control` gets
+  `public, max-age=60, s-maxage=300`, so a CDN in front can cache it too.
+- **Where it sits:** innermost, inside the rate limiter, so cached answers still count against a client's limit, and CORS
+  and gzip are worked out per request. Each worker process keeps its own copy.
+
+Data is at most five minutes behind the database, which only changes at the nightly publish.
+
 ## Settings
 
 All are environment variables. `API_` is the web API; the MCP server reads the same names with `MCP_`.
@@ -119,6 +142,10 @@ All are environment variables. `API_` is the web API; the MCP server reads the s
 | `API_IP_BLOCKLIST_FILE` | `.huggingface/ip-blocklist.txt` in the image | file of IPs/CIDRs, one per line |
 | `API_IP_ALLOWLIST` | loopback | IPs/CIDRs never limited |
 | `API_TRUSTED_PROXIES` | loopback | peers whose `X-Forwarded-For` is believed |
+| `API_RESPONSE_CACHE_ENABLED` | `true` | turns the response cache off with `false` |
+| `API_RESPONSE_CACHE_TTL_S` | `300` | seconds a cached answer is kept |
+| `API_RESPONSE_CACHE_MAX_MB` | `128` | memory for cached bodies, per worker |
+| `API_RESPONSE_CACHE_PREFIXES` | public data routes | comma separated path prefixes; replaces the built-in list |
 | `API_LOG_CLIENT_IP` | `masked` | `masked`, `full` or `off` |
 
 The API limits are kept in memory in each process. The Space runs one API process, so that is exact; with more

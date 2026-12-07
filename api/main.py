@@ -125,6 +125,30 @@ from api.origins import allowed_origins
 # API_RATE_LIMIT_* / API_IP_* variables; docs: web_docs/docs/development/rate-limits.md.
 from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_ip, resolve_client_ip
 
+# Response cache (#2383): public JSON answers kept in memory for a few minutes, so repeat visits don't re-read Neon (its
+# Free plan suspends the database once the month's network transfer is used up, #2371). Added before the rate limiter,
+# so it is the innermost layer: limits still apply to cached answers, and CORS and gzip are worked out per request.
+# Only public data routes; never auth, addresses, geocode, search, chat, contact, batch jobs or admin. API_RESPONSE_CACHE_*.
+from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
+
+response_cache_config = ResponseCacheConfig.from_env(
+    "API",
+    prefixes=(
+        "/api/topics",
+        "/api/browse",
+        "/api/data-centers",
+        "/api/stance",
+        "/api/trending",
+        "/api/trends",
+        "/api/rankings",
+        "/api/news",
+        "/api/lenses",
+        "/api/money-flow",
+        "/api/short-term-rentals",
+    ),
+)
+app.add_middleware(ResponseCacheMiddleware, config=response_cache_config)
+
 rate_limit_config = RateLimitConfig.from_env(
     "API",
     default="120/minute burst 120",
