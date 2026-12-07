@@ -392,7 +392,8 @@ def test_homepage_jsonld_is_well_formed_and_current():
     # A search term no other "CommunityOne" holds (#2192): the brand plus the app name, on both nodes.
     for node in (org, site):
         assert node["alternateName"] == seo.SITE["alternateName"]
-        assert "CommunityOne Open Navigator" in node["alternateName"]
+        assert "CommunityOne Navigator" in node["alternateName"]
+        assert "Open Navigator" in node["alternateName"]  # the old name, so search links it to the new one (#2351)
         assert node["disambiguatingDescription"]
     # The logo is a raster file the app actually ships (the old .svg URL returned 404 on the live site).
     logo_path = urlparse(org["logo"]["url"]).path
@@ -635,14 +636,14 @@ def test_about_page_is_indexable_and_in_the_sitemap(stories):
 
 
 def test_home_title_and_heading_name_the_brand_and_the_app():
-    """#2192: the home page's <title> and server-rendered <h1> carry "CommunityOne Open Navigator"."""
-    assert seo.DEFAULT_TITLE.startswith("CommunityOne Open Navigator")
+    """#2192, #2351: the home page's <title> and server-rendered <h1> carry "CommunityOne Navigator"."""
+    assert seo.DEFAULT_TITLE.startswith("CommunityOne Navigator")
     assert len(seo.DEFAULT_TITLE) <= 60
     h = _head(INDEX_HTML.read_text(encoding="utf-8"))
     assert h.title == seo.DEFAULT_TITLE
     home = seo.RouteMeta(seo.DEFAULT_TITLE, seo.DEFAULT_DESCRIPTION, BASE + "/")
-    assert home.heading == "CommunityOne Open Navigator"
-    assert "<h1>CommunityOne Open Navigator</h1>" in seo.render_body(home)
+    assert home.heading == "CommunityOne Navigator"
+    assert "<h1>CommunityOne Navigator</h1>" in seo.render_body(home)
 
 
 # --- detail pages (#2206) -----------------------------------------------------------------------------------------

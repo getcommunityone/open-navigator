@@ -45,10 +45,14 @@ def test_rename_relation_captures_on_backup_and_rebinds_on_swap_in():
     assert "__dbt_tmp" in body
     assert "capture_dependent_views_sql" in body
     assert "rebind_dependent_views_sql" in body
-    # swap_guard lock_timeout must be applied BEFORE view capture/pre-lock and rename
-    assert body.index("swap_guard.lock_timeout") < body.index("capture_dependent_views_sql")
-    assert body.index("capture_dependent_views_sql") < body.index("alter table")
-    assert body.index("alter table") < body.index("rebind_dependent_views_sql")
+    # Capture first; then, in the retry loop, swap_guard's lock_timeout, the outermost-first view pre-lock and the
+    # rename; then the rebind (#940, #2345).
+    assert body.index("capture_dependent_views_sql") < body.index("swap_guard.lock_timeout")
+    assert body.index("swap_guard.lock_timeout") < body.index("dep_depth desc") < body.index("rename_sql }}")
+    assert body.index("rename_sql }}") < body.index("rebind_dependent_views_sql")
+    # A busy lock retries (rolled-back subtransaction, pause) instead of failing the build (#2345).
+    assert "exception when lock_not_available or deadlock_detected then" in body
+    assert "pg_sleep(" in body and "max_attempts" in body
 
     # Render postgres__rename_relation with normal and >51 / >54-char truncated identifiers.
     body_no_call = re.sub(r"\{%-?\s*call\s+statement\([^)]*\)\s*-?%\}", "", body)
@@ -75,6 +79,7 @@ def test_rename_relation_captures_on_backup_and_rebinds_on_swap_in():
             from_relation=_Rel("gold", f_name),
             to_relation=_Rel("gold", t_name),
             adapter=_Adapter(),
+            var=lambda _name, default=None: default,
             capture_dependent_views_sql=lambda s, n: f"-- CAPTURE {s}.{n}",
             rebind_dependent_views_sql=lambda s, n: f"-- REBIND {s}.{n}",
         )
@@ -101,9 +106,7 @@ def test_capture_and_rebind_sql_render_and_propagate_lock_timeouts():
     assert "pg_catalog.pg_get_viewdef" in cap
     assert "d.refclassid = 'pg_catalog.pg_class'::regclass" in cap
     assert "d.classid = 'pg_catalog.pg_rewrite'::regclass" in cap
-    assert "dep_depth desc" in cap  # outermost-first pre-lock matches reader lock order
-    assert "dep_depth asc" in reb   # innermost-first rebind
-    assert "when lock_not_available or query_canceled or deadlock_detected then" in cap
+    assert "dep_depth asc" in reb   # innermost-first rebind (the outermost-first pre-lock is in the rename, #2345)
     assert "when lock_not_available or query_canceled or deadlock_detected then" in reb
 
 
@@ -153,30 +156,53 @@ def scratch_schema():
         conn.close()
 
 
-def _run_dbt_table_swap(conn, schema: str, table: str, create_tmp_sql: str, *, lock_timeout: str | None = None):
-    """Execute dbt's exact table swap sequence using our rendered capture/rebind SQL."""
-    cap_sql = _render_preserve_macro("capture_dependent_views_sql", schema, table)
-    reb_sql = _render_preserve_macro("rebind_dependent_views_sql", schema, table)
+class _Rel:
+    def __init__(self, schema: str, identifier: str):
+        self.schema = schema
+        self.identifier = identifier
+
+    def relation_max_name_length(self) -> int:
+        return 63
+
+    def render(self) -> str:
+        return f'"{self.schema}"."{self.identifier}"'
+
+
+class _Adapter:
+    def quote_as_configured(self, ident: str, _kind: str) -> str:
+        return f'"{ident}"'
+
+
+def _render_rename(schema: str, from_name: str, to_name: str, max_attempts: int) -> str:
+    """postgres__rename_relation's SQL, rendered with the real capture/rebind macros."""
+    jinja2 = pytest.importorskip("jinja2")
+    body = _extract_macro_body(SWAP_GUARD_SQL, "postgres__rename_relation")
+    body = re.sub(r"\{%-?\s*call\s+statement\([^)]*\)\s*-?%\}", "", body)
+    body = re.sub(r"\{%-?\s*endcall\s*-?%\}", "", body)
+    return jinja2.Template(body).render(
+        from_relation=_Rel(schema, from_name),
+        to_relation=_Rel(schema, to_name),
+        adapter=_Adapter(),
+        var=lambda name, default=None: max_attempts if name == "swap_guard_max_attempts" else default,
+        capture_dependent_views_sql=lambda s_, n_: _render_preserve_macro("capture_dependent_views_sql", s_, n_),
+        rebind_dependent_views_sql=lambda s_, n_: _render_preserve_macro("rebind_dependent_views_sql", s_, n_),
+    )
+
+
+def _run_dbt_table_swap(
+    conn, schema: str, table: str, create_tmp_sql: str, *, lock_timeout: str | None = None, max_attempts: int = 120
+):
+    """Execute dbt's table swap sequence with our rendered postgres__rename_relation (capture, retry, rebind)."""
     with conn.cursor() as cur:
         if lock_timeout:
             cur.execute("select set_config('swap_guard.lock_timeout', %s, true)", (lock_timeout,))
         cur.execute(create_tmp_sql)
-        # Rename #1: target -> target__dbt_backup (capture + pre-lock views first)
-        cur.execute(
-            "select set_config('lock_timeout', current_setting('swap_guard.lock_timeout', true), true) "
-            "where coalesce(current_setting('swap_guard.lock_timeout', true), '') <> '';\n"
-            f"{cap_sql};\n"
-            f'alter table "{schema}"."{table}" rename to "{table}__dbt_backup"'
-        )
+        # Rename #1: target -> target__dbt_backup (capture, then pre-lock views and rename, retrying)
+        cur.execute(_render_rename(schema, table, f"{table}__dbt_backup", max_attempts))
         # Rename #2: target__dbt_tmp -> target (rebind captured views immediately after)
-        cur.execute(
-            "select set_config('lock_timeout', current_setting('swap_guard.lock_timeout', true), true) "
-            "where coalesce(current_setting('swap_guard.lock_timeout', true), '') <> '';\n"
-            f'alter table "{schema}"."{table}__dbt_tmp" rename to "{table}";\n'
-            f"{reb_sql}"
-        )
+        cur.execute(_render_rename(schema, f"{table}__dbt_tmp", table, max_attempts))
     conn.commit()
-    # Post-commit: dbt drops __dbt_backup CASCADE
+    # Post-commit: dbt removes __dbt_backup with CASCADE
     with conn.cursor() as cur:
         cur.execute(f'drop table if exists "{schema}"."{table}__dbt_backup" cascade')
     conn.commit()
@@ -308,7 +334,7 @@ def test_live_rebuild_preserves_public_and_dbt_views_under_concurrent_reads(scra
 
 
 def test_live_swap_guard_lock_timeout_propagates_when_reader_blocks_view(scratch_schema):
-    """When swap_guard.lock_timeout is active and a reader holds a view open, swap rolls back fast."""
+    """A reader that never lets go: the swap retries max_attempts times, then rolls back with the old table intact."""
     psycopg2 = pytest.importorskip("psycopg2")
     s = scratch_schema
     writer = _pg_connect()
@@ -332,6 +358,7 @@ def test_live_swap_guard_lock_timeout_propagates_when_reader_blocks_view(scratch
                 "t",
                 f'create table "{s}".t__dbt_tmp as select 2 as id',
                 lock_timeout="150ms",
+                max_attempts=2,
             )
         writer.rollback()
         blocker.rollback()
@@ -340,6 +367,37 @@ def test_live_swap_guard_lock_timeout_propagates_when_reader_blocks_view(scratch
         with writer.cursor() as cur:
             cur.execute(f'select id from "{s}".v')
             assert cur.fetchall() == [(1,)]
+    finally:
+        blocker.close()
+        writer.close()
+
+
+def test_live_swap_waits_for_a_reader_then_succeeds(scratch_schema):
+    """#2345: a reader holding the view delays the swap; when it finishes the swap goes through, nothing rolls back."""
+    s = scratch_schema
+    writer = _pg_connect()
+    blocker = _pg_connect()
+    try:
+        with writer.cursor() as cur:
+            cur.execute(f'create table "{s}".t (id int)')
+            cur.execute(f'insert into "{s}".t values (1)')
+            cur.execute(f'create view "{s}".v as select id from "{s}".t')
+        writer.commit()
+        with blocker.cursor() as bcur:
+            bcur.execute(f'select * from "{s}".v')
+            assert bcur.fetchall() == [(1,)]
+
+        release = threading.Timer(1.5, blocker.rollback)
+        release.start()
+        started = time.monotonic()
+        _run_dbt_table_swap(
+            writer, s, "t", f'create table "{s}".t__dbt_tmp as select 2 as id', lock_timeout="150ms", max_attempts=20
+        )
+        release.join()
+        assert time.monotonic() - started >= 1.0  # it waited for the reader
+        with writer.cursor() as cur:
+            cur.execute(f'select id from "{s}".v')
+            assert cur.fetchall() == [(2,)]  # the new table is in, behind the same view
     finally:
         blocker.close()
         writer.close()

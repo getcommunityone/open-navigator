@@ -1,5 +1,5 @@
 ---
-title: Open Navigator
+title: CommunityOne Navigator
 emoji: 🏛️
 colorFrom: blue
 colorTo: green
@@ -9,11 +9,11 @@ pinned: false
 license: mit
 ---
 
-# Open Navigator
+# CommunityOne Navigator
 **See what your local government decided, with the record to prove it.**
 
 **The goal: one map for every community.** The U.S. has 91,438 local governments (U.S. Census Bureau, 2025), and
-each publishes its agendas, minutes, videos and budgets its own way. Open Navigator, the open-source engine behind
+each publishes its agendas, minutes, videos and budgets its own way. CommunityOne Navigator, the open-source engine behind
 [CommunityOne](https://www.communityone.com) (a 501(c)(3) nonprofit), reads those public records, plus nonprofit
 filings and Census data, and shows what was decided, where, and the passage from the record that says so. Nothing on
 the site is a made-up number: when data is missing, it says so.
@@ -199,7 +199,7 @@ the Space), [Databricks Apps](web_docs/docs/deployment/databricks-apps.md), or `
 transcripts first. Coding agents (Claude Code and others) follow [AGENTS.md](AGENTS.md). Long agent sessions get
 *compacted*: when a conversation outgrows the model's context window, older turns are replaced by a summary and exact
 details can be lost. So anything that matters goes into an issue, a PR or a docs page, never only the chat, and a
-summary is never used as evidence. More: [how Open Navigator uses AI](web_docs/docs/development/ai-overview.md)
+summary is never used as evidence. More: [how CommunityOne Navigator uses AI](web_docs/docs/development/ai-overview.md)
 (including [compaction](web_docs/docs/development/ai-overview.md#compaction)) and
 [context engineering](web_docs/docs/development/context-engineering.md).
 

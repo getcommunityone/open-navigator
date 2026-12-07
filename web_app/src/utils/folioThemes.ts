@@ -1,5 +1,5 @@
 /**
- * The Open Navigator house theme (the default) and the seven Folio reference themes, as the CSS custom properties the reference defines for each one (index.html, the
+ * The CommunityOne Navigator house theme (the default) and the seven Folio reference themes, as the CSS custom properties the reference defines for each one (index.html, the
  * "Curated Theme Blocks"). They are applied as inline custom properties on the `.folio` root only, so no other page changes.
  * Colours that charts need as plain hex (ramp steps, series) are derived from the same values, so the contrast test in
  * folioRamp.test.ts checks exactly what is drawn.
@@ -98,7 +98,7 @@ export const FOLIO_THEMES: readonly FolioTheme[] = [
   // teal-700 -> primary-700. Series avoid red/green pairs and differ in lightness as well as hue (checked in folioRamp.test.ts).
   make(
     'open-navigator',
-    'Open Navigator',
+    'CommunityOne Navigator',
     false,
     {
       paper: '#F5F3EE', paperRaised: '#FCFBF8', ink: '#1F2328', ink2: '#454D52', ink3: '#5B666B', rule: '#C5CACE', band: '#354F52', white: '#FFFFFF',

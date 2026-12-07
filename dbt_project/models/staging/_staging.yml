@@ -2092,6 +2092,17 @@ sources:
           layers), one row per (layer_id, feature_id) (#2310). Landed by `python -m ingestion.shelters.open_data` from
           the layers listed in the `shelter_open_data_layer` seed. properties and geometry are the layer's GeoJSON as
           published (WGS84); the field names differ by layer and the seed names which hold the name, address and phone.
+      - name: bronze_womenshelters_listing
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Women's shelters listed on WomenShelters.org, one row per listing_id (#2288). Landed by
+          `python -m ingestion.shelters.womenshelters`, which crawls the state, city and listing pages. record holds
+          the organization's own listing fields. Visitor comments and questionnaire answers are never read. The street
+          address is shown on the site only as an image and is not read (street is null).
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at

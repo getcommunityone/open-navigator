@@ -98,6 +98,8 @@ RUN mkdir -p /app/logs /app/data /var/log/supervisor
 
 # Copy Hugging Face specific configs
 COPY .huggingface/nginx.conf /etc/nginx/nginx.conf
+# start.sh rewrites this from .huggingface/ip-blocklist.txt; the empty file keeps `nginx -t` valid before then.
+RUN touch /etc/nginx/ip-blocklist.conf
 COPY .huggingface/supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 COPY .huggingface/start.sh /app/start.sh
 COPY .huggingface/restore_lfs_static.sh /app/restore_lfs_static.sh
@@ -110,6 +112,8 @@ EXPOSE 7860
 ENV PYTHONUNBUFFERED=1
 ENV LOG_LEVEL=INFO
 ENV HF_SPACES=1
+# Rate limits and IP blocklist (core_lib.http.ratelimit; nginx reads the same blocklist file).
+ENV API_IP_BLOCKLIST_FILE=/app/.huggingface/ip-blocklist.txt
 
 # Use supervisor to run all services
 CMD ["/app/start.sh"]
