@@ -135,6 +135,24 @@ county. It is part of the [help agent tools](../development/help-agent-design.md
 - **Domestic violence shelters:** they come back with their phone and city only, never an address or a distance.
 - **Read-only:** the tool never files, pays or submits anything.
 
+### A local issue: `local_issue`
+
+`local_issue(place, topic, limit?)` answers "what is my local government doing about this, and how do I have a say?"
+for one city or county and one active topic.
+
+- **`topic`:** `data-centers`, `license-plate-readers`, `short-term-rentals`, `homelessness-and-shelters`,
+  `traffic-safety`, `access-to-health-care` or `jobs-and-workforce` (the active topics in
+  `dbt_project/seeds/topic_activation.csv`).
+- **Sections:** each has `available`, `total` and `items`, with links and dates.
+  - `said`: meetings where the topic came up, with the matched passage and a video link at that moment.
+  - `decided`: decisions on the topic (not ones that only mention it), with their pages.
+  - `next`: upcoming meetings, hearings and deadlines, with the agenda or notice link.
+  - `groups`: local groups that work on the topic, where we list them.
+  - `who_decides`: the place's current officials, at their official phone, email or website only.
+- **People:** speakers' names are left out of the answer. It says what was said and decided and where to read it.
+- **How to comment:** the answer points to the next meeting's agenda, which gives the public comment rules.
+- **Failure:** one section that fails comes back `available: false` with a note; the others still answer.
+
 
 ### Jurisdiction Tools
 

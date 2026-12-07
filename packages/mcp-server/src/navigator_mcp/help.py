@@ -151,3 +151,151 @@ def find_help(
     elif out["total"] > len(items):
         out["note"] = f"Showing the first {len(items)} of {out['total']}."
     return _with_attribution(out, ["Each item names its source; check hours and eligibility with the place itself."])
+
+
+# --- local_issue (#2294, step 2) -------------------------------------------------------------------------------------
+
+LOCAL_ISSUE_VERSION = "1.0.0"
+# The active curated topics (dbt_project/seeds/topic_activation.csv). A test keeps this list in step with the seed.
+ACTIVE_TOPICS: tuple[str, ...] = (
+    "data-centers",
+    "license-plate-readers",
+    "short-term-rentals",
+    "homelessness-and-shelters",
+    "traffic-safety",
+    "access-to-health-care",
+    "jobs-and-workforce",
+)
+
+
+def _section(fetch, shape) -> dict[str, Any]:
+    """One answer section: ``{available, total, items}`` from the API, or ``available: false`` when it fails."""
+    try:
+        body = fetch()
+    except APIError as exc:
+        return {"available": False, "total": 0, "items": [], "note": f"Unavailable right now ({exc})."}
+    items, total = shape(body or {})
+    return {"available": True, "total": total, "items": items}
+
+
+def _meetings(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    items = [
+        {
+            "title": m.get("title"),
+            "date": m.get("date"),
+            "government": m.get("jurisdiction_name") or m.get("city"),
+            "excerpt": m.get("excerpt"),
+            "video_url": m.get("video_url"),
+        }
+        for m in body.get("items") or []
+    ]
+    return items, int(body.get("total") or len(items))
+
+
+def _decisions(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    # Decisions on the topic only, not the ones that mention it in passing. Speakers are left out: the answer is what
+    # was decided and where to read it.
+    items = [
+        {
+            "title": d.get("title"),
+            "outcome": d.get("outcome"),
+            "date": d.get("meeting_date"),
+            "government": d.get("jurisdiction_name"),
+            "meeting": d.get("meeting_name"),
+            "excerpt": d.get("excerpt"),
+            "url": d.get("decision_url"),
+        }
+        for d in body.get("on_topic") or []
+    ]
+    return items, int(body.get("on_topic_total") or len(items))
+
+
+def _upcoming(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    items = [
+        {
+            "kind": u.get("kind"),
+            "date": u.get("date"),
+            "time": u.get("time"),
+            "body": u.get("body_name"),
+            "government": u.get("jurisdiction_name"),
+            "title": u.get("title"),
+            "location": u.get("location"),
+            "tentative": bool(u.get("tentative")),
+            "source_url": u.get("source_url"),
+            "source": u.get("source_label"),
+        }
+        for u in body.get("items") or []
+    ]
+    return items, int(body.get("total") or len(items))
+
+
+def _groups(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    if not body.get("available"):
+        return [], 0
+    items = [
+        {"name": g.get("name"), "area": g.get("area"), "url": g.get("website_url"), "about": g.get("description")}
+        for g in body.get("groups") or []
+    ]
+    return items, int(body.get("total") or len(items))
+
+
+def _officials(body: dict[str, Any]) -> tuple[list[dict[str, Any]], int]:
+    # Official contact details only, as the source gives them (contact_official).
+    items = [
+        {
+            "name": o.get("name"),
+            "office": o.get("office"),
+            "district": o.get("district"),
+            "phone": o.get("phone"),
+            "email": o.get("email"),
+            "contact_url": o.get("contact_url"),
+        }
+        for o in body.get("officials") or []
+    ]
+    return items, len(items)
+
+
+def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
+    """What a local government has said, decided and scheduled on one topic, who works on it and who decides."""
+    from navigator_mcp.tools import ToolError, _place, _with_attribution
+
+    slug = (topic or "").strip().lower()
+    if slug not in ACTIVE_TOPICS:
+        raise ToolError(f"topic must be one of: {', '.join(ACTIVE_TOPICS)}")
+    limit = max(1, min(int(limit), 10))
+    where = _place(ctx, place)
+    scope = {"state": where.state_code, "city": where.name}
+    out: dict[str, Any] = {
+        "version": LOCAL_ISSUE_VERSION,
+        "topic": slug,
+        "place": {"jurisdiction_id": where.jurisdiction_id, "name": where.name, "state": where.state},
+    }
+
+    try:
+        status = ctx.api.get_json(f"/api/topics/{slug}/status") or {}
+    except APIError as exc:
+        out.update(available=False, note=f"Topics are unavailable right now ({exc}).")
+        return _with_attribution(out)
+    topic_id = status.get("topic_id")
+    if status.get("status") != "active" or topic_id is None:
+        out.update(available=False, note=f"The topic {slug!r} isn't available yet.")
+        return _with_attribution(out)
+    out["topic_name"] = status.get("name")
+
+    get = ctx.api.get_json
+    out["said"] = _section(lambda: get(f"/api/topics/{topic_id}/meetings", {**scope, "limit": limit}), _meetings)
+    out["decided"] = _section(lambda: get(f"/api/topics/{topic_id}/decisions", {**scope, "limit": limit}), _decisions)
+    out["next"] = _section(lambda: get(f"/api/topics/{slug}/upcoming", {**scope, "limit": limit}), _upcoming)
+    out["groups"] = _section(lambda: get(f"/api/topics/{slug}/local-groups", scope), _groups)
+    out["who_decides"] = _section(
+        lambda: get("/api/officials/contacts", {**scope, "limit": limit}) if where.state_code else {}, _officials
+    )
+    out["available"] = any(out[k]["available"] for k in ("said", "decided", "next", "groups", "who_decides"))
+
+    notes = [
+        "To comment, open the next meeting's agenda (its source link): it gives the public comment rules.",
+        "Officials are listed at their official contact only.",
+    ]
+    if not any(out[k]["items"] for k in ("said", "decided", "next")):
+        notes.insert(0, f"We found no meetings, decisions or upcoming items on this topic in {where.name}.")
+    return _with_attribution(out, notes)

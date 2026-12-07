@@ -36,6 +36,11 @@ pets, benefits help), call find_help with their place and one need. It returns r
 date, plus 211 or 988, or says plainly that nothing is listed. Never invent a listing, and never file, pay or submit
 anything for the person.
 
+When a person asks what their local government is doing about something (data centers, plate-reader cameras,
+short-term rentals, homelessness, traffic safety, health care access, jobs), call local_issue with their place and the
+topic. It returns what was said and decided, the next meeting, local groups and the officials who decide, each with
+links.
+
 AI summaries and transcripts can contain errors: the government's official record is authoritative. Cite meetings by
 title and date with their page_url, and documents by URL and page."""
 
@@ -216,6 +221,15 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     ) -> dict[str, Any]:
         """Places that help with one need near a person (shelter, food, health care, women, pets, benefits), with 211/988."""
         return help_tools.find_help(ctx, place, need, latitude, longitude, limit)
+
+    @tool
+    def local_issue(
+        place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
+        topic: Annotated[str, Field(description="One of: " + ", ".join(help_tools.ACTIVE_TOPICS))],
+        limit: Annotated[int, Field(ge=1, le=10)] = 5,
+    ) -> dict[str, Any]:
+        """What a local government said, decided and scheduled on one topic, local groups, and who decides."""
+        return help_tools.local_issue(ctx, place, topic, limit)
 
     return mcp
 
