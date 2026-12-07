@@ -22,7 +22,7 @@ function ensureGtagHeadStubPlugin() {
 }
 
 const config: Config = {
-  title: 'Open Navigator',
+  title: 'CommunityOne Navigator',
   tagline: 'One Map for Every Community',
   favicon: 'img/favicon.svg',
 
@@ -129,9 +129,9 @@ const config: Config = {
     // SEO metadata
     metadata: [
       {name: 'keywords', content: 'civic engagement, policy tracking, meeting minutes, nonprofit tracking, municipal government, advocacy, open data, local government'},
-      {name: 'description', content: 'Open Navigator - Track local governments, 1.8M nonprofits, and analyze meeting minutes with AI. The open path to everything local.'},
+      {name: 'description', content: 'CommunityOne Navigator - Track local governments, 1.8M nonprofits, and analyze meeting minutes with AI. The open path to everything local.'},
       {property: 'og:type', content: 'website'},
-      {property: 'og:site_name', content: 'Open Navigator'},
+      {property: 'og:site_name', content: 'CommunityOne Navigator'},
       {name: 'twitter:card', content: 'summary_large_image'},
     ],
     tableOfContents: {
@@ -243,7 +243,7 @@ const config: Config = {
           title: 'Resources',
           items: [
             {
-              label: 'Launch Open Navigator',
+              label: 'Launch CommunityOne Navigator',
               href: process.env.APP_URL || (process.env.NODE_ENV === 'development' ? 'http://localhost:5173' : 'https://www.communityone.com'),
             },
             {

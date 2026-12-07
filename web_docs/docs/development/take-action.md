@@ -6,7 +6,7 @@ sidebar_label: Take action
 
 # Take action
 
-The site's goal is the 23 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+The site's goal is the 24 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
 Every action has two versions: one the reader takes for themselves, and the same action sent to someone they're helping,
 such as a parent, a partner or a neighbour. This page defines each action, its wording and the event it fires.
 
@@ -52,9 +52,74 @@ source link. A missing field is left out, never filled in.
 Nothing is sent from the site. The reader's own phone, calendar or clipboard does the sending. We never ask for, see or
 store a phone number or a message, and events carry only short codes (`cleanParams` in `analytics.ts`).
 
+## Contact your officials (#2360)
+
+On a town's story end ("What you can do", when a city is in scope), "Contact your officials" lists up to three of the
+town's current local officials who have an official phone or email on record, mayor first. They come from
+`GET /api/officials/contacts?state=&city=`, which reads `public.contact_official` (`office` `government` or
+`executive`, current, with a phone or email). State legislators aren't listed: which one is yours depends on your
+address, and we don't ask for it. The component is `web_app/src/components/actions/OfficialActions.tsx`, the wording is
+in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/utils/officialActionEvents.ts`.
+
+| Control | What it does | Event |
+| --- | --- | --- |
+| Call (opening it) | Shows the call script and the number | `select_content`, `content_type=action_open`, `item_id=representative` |
+| Call → Call (number) | Opens the phone's dialer (`tel:`) | `call_representative`, `level=local` |
+| Email → Write the email | Opens the mail app with a draft (`mailto:`) to the official address | `email_representative`, `level=local` |
+| Send to someone → Text it / Voice script / Copy / Share… | Who to contact and how, for someone you're helping | `share_representative` with `method`. Text also fires `send_text` with `content_type=representative` |
+
+- **Call script:** "Hello, my name is [your name] and I live in Tuscaloosa. I'm calling Mayor … about data centers.
+  I'd like to know where the mayor stands, and when it will come up at a public meeting. [Say in a sentence what you'd
+  like them to do.] Thank you for your time." The brackets are for the reader to fill in. We never fill them for the reader.
+- **Email draft:** the subject is "Data centers in Tuscaloosa", and the body asks where they stand and when it will be
+  discussed, with brackets to fill in.
+- Only the official contact the source publishes is shown, never a personal address. A Call or Email button appears
+  only when that contact is on record. With none on record, the section says so.
+- The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
+
+## Help listings: Call and Send to someone (#2367)
+
+Each listing under "Get help here" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
+`HelpActions.tsx`, with words from `utils/helpScripts.ts`.
+
+| Control | What it does | Event |
+| --- | --- | --- |
+| Call or Send to someone (opening it) | Shows the call script, or the ways to send | `select_content`, `content_type=action_open`, `item_id=shelter` or `health_center` |
+| Call → Call (number), or the listed number itself | Opens the phone's dialer (`tel:`) | `contact_shelter`, or `call_health_center` under the Health care tag, with `method=tel` |
+| Send to someone → Text it / Voice script / Copy / Share… | The name, number and where, for someone you're helping | `share_shelter` or `share_health_center` with `method`. Text also fires `send_text` with `content_type=shelter` or `health_center` |
+
+- **Call script:** what to confirm before going. For a shelter: room tonight, what to bring, a time to arrive by. For a
+  health center: "I'd like to book a visit", then new patients, no insurance or a sliding fee, what to bring to the
+  first visit (#2306).
+- **Health centers** show "Source: HRSA Data Warehouse, as of [date]. Call to confirm hours." The site never says a
+  visit is booked; the reader books it on the call.
+- **Text:** name, phone, address and city, website, and "Call first to check they can help". A domestic violence
+  shelter's address is withheld by the record (`location_withheld`), so the text and voice script never include it.
+- Call appears only when the listing has a number to dial.
+
+## Add to your phone (#2367)
+
+At the end of "What you can do", next to Find your town:
+
+- Where the browser offers an install prompt (Chrome, Edge, Samsung Internet on Android, desktop Chrome), the button
+  shows that prompt. `lib/installPrompt.ts` keeps it from page load, because the browser fires it once, early.
+- On an iPhone or iPad, which has no prompt, the button shows the steps: Share, then "Add to Home Screen".
+- Once the site runs as the installed app, the button is hidden.
+- Installing fires `add_to_home_screen` (the `appinstalled` event, #2323).
+- The app's name in the manifest (`vite-plugin-pwa`, `vite.config.ts`) is "CommunityOne Navigator".
+
+## Add to your AI assistant (#2307)
+
+At the end of "What you can do", after Add to your phone, and on the Developers page: the reader picks their app
+(Claude, ChatGPT, Claude Code, Codex, or Cursor, VS Code and others) and copies one line to connect the MCP server.
+The steps are built by `utils/aiAssistant.ts`.
+
+- **Hidden until live.** The button shows only when the build sets `VITE_MCP_URL` to an https address. Nothing sets
+  it until the owner deploys the hosted server.
+- Opening it fires `select_content` (`action_open`, `item_id=ai_assistant`). Copying fires `add_ai_assistant` with
+  the app as `method`.
+- Reader steps and the go-live checklist: [Add CommunityOne Navigator to your AI assistant](../integrations/mcp-server.md).
+
 ## Still to come under #2305
 
-- **Contact your official:** call or email at the official contact in `contact_official`, with a call script, plus the
-  on-behalf version (`call_representative`, `email_representative`, `share_representative`).
-- **Contact a shelter:** from the served shelter and housing resources (`contact_shelter`, `share_shelter`).
-- **Health centers:** #2306 (`call_health_center`, `share_health_center`).
+- **Official contacts data:** #2363. The officials section shows contacts only where a phone or email is on record.

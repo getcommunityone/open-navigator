@@ -44,9 +44,9 @@ export default defineConfig({
         enabled: false
       },
       manifest: {
-        name: 'Open Navigator',
+        name: 'CommunityOne Navigator',
         short_name: 'Navigator',
-        description: 'Track jurisdictions, nonprofits, and local policy with open data and AI.',
+        description: 'What your local government is deciding, and what you can do about it.',
         theme_color: '#ffffff',
         icons: [
           {

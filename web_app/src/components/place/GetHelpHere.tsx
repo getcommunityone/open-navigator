@@ -14,6 +14,10 @@ import {
   safeUrl,
 } from '../../api/homelessResources'
 
+import HelpActions from '../actions/HelpActions'
+import { track } from '../../lib/analytics'
+import { asOfDate, helpEvents } from '../../utils/helpScripts'
+
 const HelpMap = lazy(() => import('./HelpMap'))
 
 /**
@@ -53,13 +57,18 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
         {r.location_withheld ? r.city : address || r.city}
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
-        {r.phone && <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`} className="underline">{r.phone}</a>}
+        {r.phone && (
+          <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`} className="underline" onClick={() => track(helpEvents(tag).call, { state_code: r.state_code ?? undefined, method: 'tel' })}>
+            {r.phone}
+          </a>
+        )}
         {site && (
           <a href={site} target="_blank" rel="noopener noreferrer" className="underline">
             Website
           </a>
         )}
       </div>
+      <HelpActions resource={r} tag={tag} />
       <div className="mt-1 text-xs text-gray-500" data-help-credit="">
         {source ? (
           <a href={source} target="_blank" rel="noopener noreferrer" className="underline">
@@ -68,6 +77,9 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
         ) : (
           r.attribution
         )}
+        {asOfDate(r.as_of) && <span data-help-as-of="">, as of {asOfDate(r.as_of)}</span>}
+        {/* #2306: hours and openings change; we never claim a visit is booked. */}
+        {tag === 'health_care' && r.service_tags.includes('health_care') && <span>. Call to confirm hours.</span>}
       </div>
     </li>
   )

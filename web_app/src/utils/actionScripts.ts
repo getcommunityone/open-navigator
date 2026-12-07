@@ -136,7 +136,7 @@ export function meetingIcs(i: ActionItem & { upcoming_id?: string }, subject: st
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//CommunityOne//Open Navigator//EN',
+    'PRODID:-//CommunityOne//Navigator//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     `UID:${(i.upcoming_id ?? `${ymd(i.date)}-${itemName(i)}`).replace(/[^\w.-]/g, '-')}@communityone.com`,

@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { DEFAULT_THEME_ID, themeById } from './folioThemes'
 
 /**
- * The Open Navigator house theme, read from `folioThemes.ts` (the same theme the Matrix map defaults to). The data stories hub,
+ * The CommunityOne Navigator house theme, read from `folioThemes.ts` (the same theme the Matrix map defaults to). The data stories hub,
  * the Data Center Story and the Data Center Challenge apply its custom properties on their `.folio` wrapper, so links, buttons,
  * bars, dots and the reveal bars all take their colours from it and no hex value is copied into the stylesheet.
  */

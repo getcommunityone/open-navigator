@@ -915,3 +915,12 @@ input.range-x:disabled::-moz-range-thumb { border-color: #d6d3d1; cursor: defaul
 svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
   vector-effect: non-scaling-stroke;
 }
+
+/* #2393: the map's way back to the country, as a clear pill button. */
+.map-drill-back {
+  appearance: none; display: inline-flex; align-items: center; min-height: 36px; padding: 4px 14px;
+  border: 1px solid #0f766e; border-radius: 999px; background: #fff; color: #115e59;
+  font: inherit; font-weight: 600; cursor: pointer;
+}
+.map-drill-back:hover { background: #f0fdfa; }
+.map-drill-back:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }

@@ -41,6 +41,13 @@ The Feed America loader reads any [Open Referral HSDS 3.0](https://docs.openrefe
 211s use, so a 211 feed can be added as another `--source` once we have access (#2311). HSDS `contacts` (named
 staff) are never fetched.
 
+## Health centers on the site
+
+HRSA's sites (tag `health_care`) show under Health care in "Get help here" on each place page. Each one shows its
+source and as-of date (`last_updated_at`, served as `as_of`), and "Call to confirm hours", because hours and openings
+change. The call script starts "I'd like to book a visit" (see [Take action](../development/take-action.md)). The
+site never claims a visit is booked.
+
 ## Tags
 
 A tag is set only when the source supports it. Otherwise it is false, never guessed.
@@ -107,6 +114,12 @@ On the site, each place page has a "Get help here" section (#2314). It is one li
 for one kind of help at a time: Shelter, Food, Health care, Women or Pets allowed. The kind is in the URL
 (`?help=food_pantry`). Each row credits its source. A domestic violence shelter shows its phone and city only, with
 no pin. When nothing is listed, the section says to call 211.
+
+## Meetings that name a place
+
+`place_meeting_mention` links these places to the meetings of their own city or county that name them. Each link
+carries a quoted excerpt with the name highlighted, and domestic violence shelters are never linked (#2317). The
+method and its precision are in [Linking meetings to the places we map](../development/place-meeting-mention-design.md).
 
 ## Refresh
 

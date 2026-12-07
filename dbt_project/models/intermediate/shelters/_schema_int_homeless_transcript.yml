@@ -1,0 +1,25 @@
+version: 2
+
+models:
+  - name: int_homeless_transcript__passage
+    description: >
+      One row per (video_id, passage_index) whose own text says a homelessness or help word (homeless_help_regex)
+      (#2317). A passage is a ~3-minute window of timed cues, or a 2,500-character window of raw_text when the
+      transcript has no timing.
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [video_id, passage_index]
+    columns:
+      - name: video_id
+        description: "YouTube video id."
+        tests: [not_null]
+      - name: passage_index
+        description: "floor(start / 180) for timed passages; the 2,500-character window number otherwise."
+        tests: [not_null]
+      - name: timing_source
+        description: "segments, caption_text_timed, or null (untimed)."
+      - name: start_seconds
+        description: "Second of the first cue in the passage that says a help word; null when untimed."
+      - name: passage_text
+        description: "The transcript's own words in the passage."

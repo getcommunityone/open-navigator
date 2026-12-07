@@ -10,7 +10,7 @@ sidebar_label: Site goal and conversion funnel
 in [Analytics events and conversions](./analytics-events.md), read as a conversion funnel. Each key event is an action someone
 takes for themselves, or the same action sent on behalf of someone else.
 
-## The 23 key events
+## The 24 key events
 
 **Meetings: add to calendar, or send to someone (14)**
 
@@ -32,9 +32,11 @@ takes for themselves, or the same action sent on behalf of someone else.
 | `contact_shelter` | `share_shelter` |
 | `call_health_center` | `share_health_center` |
 
-**Other (2)**
+**Other (3)**
 
 - `add_to_home_screen`: someone adds the site to their phone.
+- `add_ai_assistant`: someone copies the steps to add our MCP server to their AI assistant (#2307). It can fire only
+  once the hosted address is live, because the button is hidden until then.
 - `send_text`: fires for every text sent from any action, with `content_type` saying what it was about. It overlaps the
   `share_*` events, so the two are never added together.
 
