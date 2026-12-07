@@ -123,7 +123,7 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
   const page = await ctx.newPage()
   await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-map-keys]'
-  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   await page.waitForTimeout(800)
   console.log(`\n${label} ${path} (state box map)`)
   let r = await mapState(page, sel, 'p.mt-1')
@@ -133,7 +133,7 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
     // A tap narrows the story to that state's county map, which has no state boxes, so start each tap from the national page.
     if (n > 0) {
       await page.goto(base + path, { waitUntil: 'networkidle', timeout: 120_000 })
-      await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).catch(() => {})
+      await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 }).catch(() => {})
     }
     const pts = await statePoints(page, sel)
     if (!pts[code]) {
@@ -147,7 +147,7 @@ async function boxMapPhone(ctx, label, path, storyHref, codes) {
     await page.waitForURL((u) => u.toString().replace(base, '').startsWith(storyHref(code)), { timeout: 8000 }).catch(() => {})
     ok(here(page).startsWith(storyHref(code)), `tap ${code} opens its story at once (${here(page)})`)
     await page.waitForTimeout(1500)
-    await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 30_000 }).catch(() => {})
+    await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 30_000 }).catch(() => {})
   }
   r = await mapState(page, sel, 'p.mt-1')
   ok(r.cards === 0, 'still no card after the story opened')
@@ -309,7 +309,7 @@ async function desktop(ctx) {
   // gone), which is what #1905 hit: no TX or AZ to hover. So the box-map checks use /stories/guns; the county map has its own section.
   await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-map-keys]'
-  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   console.log('\nDesktop 1440x900 /stories/guns')
   await hoverChecks(page, sel, 'p.mt-1', 'TX', 'AZ', 'guns')
   // Keyboard: same card and highlight, but never autoplay from focus.
@@ -336,7 +336,7 @@ async function desktop(ctx) {
   ok(here(page).includes(`state=${target}`), `Enter opens ${target}'s story (${here(page)})`)
   // Enter opened a state's county map, so go back to the national box map for the click check.
   await page.goto(base + '/stories/guns', { waitUntil: 'networkidle', timeout: 120_000 })
-  await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   const pts = await statePoints(page, sel)
   if (!pts.OR) ok(false, `no click point for OR (map has ${Object.keys(pts).length} states)`)
   else {
@@ -352,7 +352,7 @@ async function desktop(ctx) {
 
   const home = await ctx.newPage()
   await home.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
-  await home.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await home.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   console.log('\nDesktop 1440x900 / (home)')
   await hoverChecks(home, sel, 'p.mt-1', 'TX', 'VA', 'home')
   // Moving across different bands/boxes within Texas switches the meeting card (#1357).
@@ -404,7 +404,7 @@ async function desktop(ctx) {
   }
   // The card's link (in the text column) reaches the same story: hover Texas, cross to the card, click its link.
   await home.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
-  await home.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 })
+  await home.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 })
   hp = await statePoints(home, sel)
   await home.mouse.move(hp.TX.x, hp.TX.y)
   await home.waitForTimeout(600)
@@ -451,7 +451,7 @@ async function home1690() {
   console.log('\n[#1690] Phone 390x844 / (map first, counts under it, small-state buttons)')
   await page.goto(base + '/', { waitUntil: 'networkidle', timeout: 120_000 })
   const sel = 'svg[data-national-grid="ready"]'
-  const mapUp = await page.waitForSelector(`${sel} rect[data-state]`, { timeout: 60_000 }).then(() => true, () => false)
+  const mapUp = await page.waitForSelector(`${sel} :is(rect,path)[data-state]`, { timeout: 60_000 }).then(() => true, () => false)
   ok1690(mapUp, 'the national map is drawn')
   if (!mapUp) {
     await ctx.close()
@@ -568,7 +568,7 @@ async function home1690() {
   ok1690(n > 0, `the open list has buttons (${n})`)
   const tiny = await page.evaluate((sel) => {
     const per = {}
-    for (const el of document.querySelector(sel).querySelectorAll('rect[data-state]')) {
+    for (const el of document.querySelector(sel).querySelectorAll(':is(rect,path)[data-state]')) {
       const b = el.getBoundingClientRect()
       if (b.width < 0.5) continue
       const c = (per[el.getAttribute('data-state')] ??= { l: 1e9, t: 1e9, r: -1e9, b: -1e9 })
