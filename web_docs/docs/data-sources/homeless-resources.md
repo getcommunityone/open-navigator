@@ -96,6 +96,12 @@ Each item gives its `source`, `source_url` and the `attribution` to show with it
 
 Example: `/api/homeless-resources?lat=33.21&lon=-87.57&radius_miles=10&tag=food_pantry`.
 
+## Meetings that name a place
+
+`place_meeting_mention` links these places to the meetings of their own city or county that name them. Each link
+carries a quoted excerpt with the name highlighted, and domestic violence shelters are never linked (#2317). The
+method and its precision are in [Linking meetings to the places we map](../development/place-meeting-mention-design.md).
+
 ## Refresh
 
 ```bash
