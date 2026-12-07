@@ -2,6 +2,8 @@
 
 - ``GET /sitemap.xml``: the sitemap index (the app's sitemap and the docs' sitemap).
 - ``GET /sitemap-app.xml``: every public route and live story, with real ``lastmod`` dates (``api.seo``).
+- ``GET /sitemap-<kind>-<n>.xml``: meetings, committees (bodies), decisions and bills, 50,000 URLs a file
+  (``api.seo_detail``, #2206).
 - ``GET /api/spa-shell``: the built ``index.html`` with the ``<head>`` meta of the page named by the
   ``X-Original-URI`` header (or ``?uri=``). nginx on the Hugging Face Space sends SPA page requests here
   (``.huggingface/nginx.conf``); the single-process deployment renders the same shell from its catch-all.
@@ -15,7 +17,7 @@ from fastapi import APIRouter, Header, HTTPException, Query
 from fastapi.responses import HTMLResponse, Response
 from opentelemetry import trace
 
-from api import seo
+from api import seo, seo_detail
 
 router = APIRouter(tags=["seo"])
 tracer = trace.get_tracer(__name__)
@@ -32,8 +34,9 @@ async def sitemap_index() -> Response:
         stories = await seo.load_stories()
         urls = seo.sitemap_urls(stories, seo.deployed_on(SPA_INDEX))
         dates = [u.lastmod for u in urls if u.lastmod]
+        detail = await seo_detail.sitemap_sections()
         return Response(
-            seo.build_sitemap_index(max(dates) if dates else None),
+            seo.build_sitemap_index(max(dates) if dates else None, detail),
             media_type="application/xml",
             headers=XML_CACHE,
         )
@@ -46,6 +49,28 @@ async def sitemap_app() -> Response:
         urls = seo.sitemap_urls(stories, seo.deployed_on(SPA_INDEX))
         span.set_attribute("seo.sitemap.urls", len(urls))
         span.set_attribute("seo.stories_loaded", stories is not None)
+        return Response(
+            seo.build_urlset(urls), media_type="application/xml", headers=XML_CACHE
+        )
+
+
+@router.api_route(
+    "/sitemap-{kind}-{n:int}.xml", methods=["GET", "HEAD"], include_in_schema=False
+)
+async def sitemap_detail(kind: str, n: int) -> Response:
+    with tracer.start_as_current_span("seo.sitemap-detail") as span:
+        span.set_attribute("seo.sitemap.kind", kind)
+        span.set_attribute("seo.sitemap.page", n)
+        try:
+            urls = await seo_detail.sitemap_chunk(kind, n)
+        except Exception as exc:  # a crawler retries a 503; it drops a 404
+            span.record_exception(exc)
+            raise HTTPException(
+                status_code=503, detail="Sitemap temporarily unavailable."
+            ) from exc
+        if urls is None:
+            raise HTTPException(status_code=404, detail="No such sitemap.")
+        span.set_attribute("seo.sitemap.urls", len(urls))
         return Response(
             seo.build_urlset(urls), media_type="application/xml", headers=XML_CACHE
         )
