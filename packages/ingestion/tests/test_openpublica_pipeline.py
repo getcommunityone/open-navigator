@@ -219,6 +219,48 @@ def test_load_transcripts_writes_cache_without_names(tmp_path, monkeypatch):
     with _gz.open(tmp_path / "m1.json.gz", "rt") as fh:
         cached = fh.read()
     assert "Pat" not in cached and "uploader" not in cached and "Speaker 0" in cached
+    # Bronze keeps the whole response verbatim (#2295); only the cache the API reads leaves names out.
+    assert json.loads(eng.rows[0]["raw"]) == raw
+    assert json.loads(eng.rows[0]["speaker_names"]) == {"0": "Pat Resident"}
+    assert json.loads(eng.rows[0]["metadata"]) == {"uploader": "x"}
+    assert eng.rows[1]["raw"] is None
+
+
+def test_transcript_record_keeps_raw_minus_nul_only():
+    import ingestion.openpublica.load as load_mod
+
+    raw = {"text": "a\x00b", "segments": [{"id": 7, "no_speech_prob": 0.2, "speaker": 1, "text": "ab"}],
+           "speaker_names": {"1": "Sam Person"}, "metadata": {"model": "whisper"}}
+    rec = load_mod.transcript_record("m", reduce_transcript(raw), "m.json.gz", raw)
+    stored = json.loads(rec["raw"])
+    assert stored["text"] == "ab" and stored["segments"][0]["no_speech_prob"] == 0.2
+    assert stored["speaker_names"] == {"1": "Sam Person"} and json.loads(rec["metadata"]) == {"model": "whisper"}
+
+
+def test_backfill_selects_stored_rows_without_raw_after_new_ones():
+    import ingestion.openpublica.load as load_mod
+
+    class _Conn:
+        sql = ""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, stmt):
+            _Conn.sql = str(stmt)
+            return []
+
+    class _E:
+        def connect(self):
+            return _Conn()
+
+    load_mod.transcripts_to_fetch(_E(), None)
+    assert "t.raw IS NULL" not in _Conn.sql
+    load_mod.transcripts_to_fetch(_E(), None, backfill_raw=True)
+    assert "t.raw IS NULL" in _Conn.sql and "ORDER BY (t.meeting_id IS NOT NULL)" in _Conn.sql
 
 
 def test_load_transcripts_stops_on_low_disk(tmp_path, monkeypatch):
@@ -230,3 +272,47 @@ def test_load_transcripts_stops_on_low_disk(tmp_path, monkeypatch):
     n = load_mod.load_transcripts(client, eng, [("m1", "https://api.openpublica.com/t.json")],
                                   min_free_gb=15, free_gb=lambda: 3.0)
     assert n == 0 and http.calls == []
+
+
+def test_bootstrap_skips_existing_columns_and_retries_lock_timeouts(monkeypatch):
+    import ingestion.openpublica.load as load_mod
+    from sqlalchemy.exc import OperationalError
+
+    monkeypatch.setattr(load_mod, "DDL", (
+        "ALTER TABLE bronze.t ADD COLUMN IF NOT EXISTS a TEXT",
+        "ALTER TABLE bronze.t ADD COLUMN IF NOT EXISTS b TEXT",
+    ))
+    executed, fails = [], {"b": 1}
+
+    class _Res:
+        def __init__(self, row):
+            self.row = row
+
+        def first(self):
+            return self.row
+
+    class _Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, stmt, params=None):
+            sql = str(stmt)
+            if "information_schema" in sql:
+                return _Res((1,) if params["c"] == "a" else None)
+            if "ADD COLUMN" in sql and fails["b"]:
+                fails["b"] -= 1
+                raise OperationalError(sql, {}, Exception("canceling statement due to lock timeout"))
+            executed.append(sql)
+            return _Res(None)
+
+    class _E:
+        def begin(self):
+            return _Conn()
+
+    slept = []
+    load_mod.bootstrap(_E(), sleep=slept.append)
+    assert not any("ADD COLUMN IF NOT EXISTS a" in s for s in executed)  # existing column: no lock taken
+    assert any("ADD COLUMN IF NOT EXISTS b" in s for s in executed) and slept == [30]

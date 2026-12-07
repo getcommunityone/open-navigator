@@ -1,12 +1,12 @@
 import { Cctv, MapPin, MessageSquare } from 'lucide-react'
 import { LAYER_WORDS, type MapLayer, type PickableLayer } from './mapLayer'
 
-/** The selected option's fill: the same navy as the site clusters (#2245). */
-const NAVY = '#14305e'
+/** The selected option's fill: the Data explorer's slate green, as the site clusters (#2245, #2255). */
+const SELECTED = '#354F52'
 
 /**
  * "Comments | Data center locations" (#2233, #2245): the one switch on a data-centers map, a pill toggle with an icon on
- * each side and the selected side filled navy. Comments is off where no public comment took a side, so the reader never
+ * each side and the selected side filled slate green. Comments is off where no public comment took a side, so the reader never
  * picks an empty map.
  */
 export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sites' }: { layer: MapLayer; hasSides: boolean; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' }) {
@@ -42,7 +42,7 @@ export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sit
               padding: '5px 12px',
               borderRadius: 9999,
               border: 0,
-              background: on ? NAVY : 'transparent',
+              background: on ? SELECTED : 'transparent',
               color: on ? '#ffffff' : '#1f2937',
               fontWeight: 700,
               fontSize: '0.9rem',
