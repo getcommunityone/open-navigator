@@ -58,6 +58,18 @@ listed there.
 
 Both tables are on the public serving list and the prod copy's allow-list.
 
+## Curated news and official pages (#2205)
+
+The `curated_topic_source` seed holds hand-verified news stories and official pages for a topic and a place. Today
+it has 4 news stories and 7 official pages on short-term rentals (topic 100003) for Bellingham, Pullman, Pasco,
+Seattle, Mason County and Shoreline, Washington. `stg_curated_topic_source` types it and `gold.topic_source` (PK
+`url`, FK `jurisdiction_id`, FK `topic_id`) serves it beside the topic's feed news. It is not unioned into
+`news_item`, `news_item_jurisdiction` or `news_story`, which the news pipeline owns, and it is not public.
+
+News titles are the headlines read from the article pages; official-page titles are factual descriptions. Items from
+the owner's pasted list that were mis-attributed or unverifiable are recorded in issue #2205 and not loaded. Add a row
+only for a page someone has opened and read.
+
 ## Short-term rental alliances (#2204)
 
 `gold.str_alliance` lists the short-term rental host and owner alliances and associations found in our own
