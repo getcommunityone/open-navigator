@@ -464,6 +464,10 @@ analyze_one() {
   if [[ -n "${DRY_RUN:-}" ]]; then
     ana_args+=(--dry-run)
   fi
+  # The worker checks the stop too (#2369): a start that raced the stop must not make another paid call.
+  if [[ -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
+    return 0
+  fi
   local ec=0
   "$PYTHON" -m llm.gemini.meeting_transcript_policy "${ana_args[@]}" || ec=$?
   if (( ec != 0 )); then
@@ -483,7 +487,6 @@ analyze_one() {
 
 run_analyze() {
   local jid st name
-  local running=0
   rm -f "$ANALYZE_BILLING_STOP_FILE"  # a stop left by an earlier run or stage does not block this one
   while IFS=$'\t' read -r st jid name _jtype; do
     if [[ -e "$ANALYZE_BILLING_STOP_FILE" ]]; then
@@ -491,10 +494,11 @@ run_analyze() {
     fi
     if (( PARALLEL > 1 )); then
       analyze_one "$st" "$jid" "$name" &
-      if (( ++running >= PARALLEL )); then
-        wait -n
-        (( running-=1 ))
-      fi
+      # Wait for a free slot by counting the workers still running, not by assuming each `wait -n` freed one: in CI a
+      # third jurisdiction started with PARALLEL=2 (#2369).
+      while (( $(jobs -rp | wc -l) >= PARALLEL )); do
+        wait -n || true
+      done
     else
       analyze_one "$st" "$jid" "$name"
     fi
