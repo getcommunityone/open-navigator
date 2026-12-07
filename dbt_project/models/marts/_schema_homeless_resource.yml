@@ -47,13 +47,13 @@ models:
         constraints: [{type: not_null}]
         tests: [unique, not_null]
       - name: source
-        description: "homelessshelterdirectory, hrsa or feedam."
+        description: "homelessshelterdirectory, hrsa, feedam or gov_open_data."
         data_type: text
         constraints: [{type: not_null}]
         tests:
           - accepted_values:
               arguments:
-                values: ['homelessshelterdirectory', 'hrsa', 'feedam']
+                values: ['homelessshelterdirectory', 'hrsa', 'feedam', 'gov_open_data']
       - name: source_record_id
         description: "The record's id at its source."
         data_type: text

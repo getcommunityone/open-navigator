@@ -19,6 +19,7 @@ Issue: [#2285](https://github.com/getcommunityone/open-navigator/issues/2285).
 | [HomelessShelterDirectory.org](https://www.homelessshelterdirectory.org/) | About 14,200 shelters, food pantries and other services, with coordinates and the site's own service flags | `python -m ingestion.shelters.directory` |
 | [HRSA health center sites](https://data.hrsa.gov/) ("Health Center Service Delivery and Look-Alike Sites") | About 18,400 active community health center sites (FQHCs and look-alikes). They see anyone, on a sliding fee. | `python -m ingestion.shelters.hrsa` |
 | [Feed America](https://feedam.org) open food directory (HSDS 3.0, CC BY 4.0) | About 275,000 food-assistance listings, of which about 156,000 are kept. We keep food pantries, food banks, mobile pantries, soup kitchens, community fridges, emergency food, delivered meals, and SNAP, WIC and state benefit offices (tag `benefits_help`). School and summer meal sites and health centers (already from HRSA) are left out. | `python -m ingestion.shelters.hsds --source feedam` |
+| Government open-data shelter layers (listed in the `shelter_open_data_layer` seed) | About 870 shelters from 26 ArcGIS layers that city, county and state agencies publish themselves (for example Baltimore, Los Angeles County, Oregon and Georgia DCA). Each row credits its agency. A domestic violence shelter layer, or a row whose own categories say domestic violence services, has its location withheld. Rows with no name are left out. | `python -m ingestion.shelters.open_data` |
 
 HomelessShelterDirectory's city pages load their listings from the site's own JSON endpoint. The loader asks it for
 ten listing ids at a time, two seconds apart, identified as `open-navigator`. The site has no robots.txt and no
@@ -39,7 +40,7 @@ A tag is set only when the source supports it. Otherwise it is false, never gues
 
 | Column / tag | Set when |
 |---|---|
-| `is_shelter` / `shelter` | The directory lists it as a shelter, or flags emergency, day, men's, women's, family or domestic violence shelter, or the name says "shelter" |
+| `is_shelter` / `shelter` | Every row from a government shelter layer; the directory lists it as a shelter, or flags emergency, day, men's, women's, family or domestic violence shelter, or the name says "shelter" |
 | `is_food_pantry` / `food_pantry` | The directory flags a food bank, soup kitchen or bag lunch, or its type is food bank, or the listing says "food pantry", "food bank" or "soup kitchen" |
 | `serves_women` / `women` | The directory's women's flag, or "women" in the name |
 | `allows_pets` / `pets_allowed` | The listing's own text says pets are allowed or welcome, that it's pet-friendly, or that it offers pet shelter or foster care. A "no pets" sentence turns the tag off. No source has a pets flag, so this tag misses places that take pets but don't say so. |
@@ -79,6 +80,7 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 python -m ingestion.shelters.directory      # resumes; about 75 minutes for a full sweep
 python -m ingestion.shelters.hrsa
 python -m ingestion.shelters.hsds --source feedam   # about 30 minutes, one request a second
+python -m ingestion.shelters.open_data              # 26 layers, about a minute
 cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site stg_hsds__service_location homeless_resource
 ```
 

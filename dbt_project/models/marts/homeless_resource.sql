@@ -9,7 +9,8 @@
 /*
     Homeless shelters, food pantries, women's shelters, transitional housing and health care
     sites, with service tags (#2285).
-    Grain: one row per resource site per source (resource_id = 'hsd:<listing_id>' or 'hrsa:<site_key>').
+    Grain: one row per resource site per source (resource_id = 'hsd:<listing_id>', 'hrsa:<site_key>',
+    'feedam:<service_id>' or 'gov:<layer_id>:<feature_id>').
 
     Sources:
       hsd  : HomelessShelterDirectory.org listings (stg_shelter_directory__listing).
@@ -18,10 +19,14 @@
              food pantries, food banks, soup kitchens, fridges, emergency food, delivered meals,
              and SNAP/WIC/state benefit offices (tag benefits_help). School and summer meal
              sites and FQHCs are left out.
+      gov  : government open-data shelter layers, a city, county or state agency's own ArcGIS layer
+             (stg_shelter_open_data__feature, layers in the shelter_open_data_layer seed, #2310).
+             Every row counts as a shelter. A layer marked withhold_location (domestic violence)
+             has its locations withheld. Rows with no name are left out.
 
     Tags come from the source's own service flags where it has them, else from the listing's
     own words (case-insensitive phrase match on name and description):
-      is_shelter              hsd listed as a shelter, its emergency/day/men's/women's/family/DV flags, or "shelter" in the name
+      is_shelter              every gov row; hsd listed as a shelter, its emergency/day/men's/women's/family/DV flags, or "shelter" in the name
       is_food_pantry          hsd food bank/soup kitchen/bag lunch flags or type foodbank, or "food pantry/bank", "soup kitchen"
       serves_women            hsd women's flag, or "women"/"woman" in the name
       allows_pets             listing text says pets are allowed/welcome/accepted or pet-friendly, or offers pet
@@ -127,12 +132,37 @@ feedam as (
           'snap-application-assistance', 'state-assistance-offices', 'wic-offices']
 ),
 
+gov as (
+    select
+        'gov:' || layer_id || ':' || feature_id            as resource_id,
+        'gov_open_data'                                    as source,
+        layer_id || ':' || feature_id                      as source_record_id,
+        name,
+        'shelter'                                          as resource_type,
+        description,
+        address, city, state_code, zip, phone, website_url, latitude, longitude,
+        false as flag_men, false as flag_women, false as flag_family, false as flag_youth,
+        false as flag_veterans, withhold_location as flag_domestic_violence, false as flag_transitional,
+        false as flag_emergency, false as flag_day_shelter, false as flag_food_bank,
+        false as flag_soup_kitchen, false as flag_bag_lunch, false as flag_medical,
+        false as flag_mental_health, false as flag_substance_use, false as flag_legal_aid,
+        layer_url                                          as source_url,
+        publisher || ' (open data)'                        as attribution,
+        array[]::text[]                                    as extra_tags,
+        last_seen_at                                       as last_updated_at,
+        last_seen_at
+    from {{ ref('stg_shelter_open_data__feature') }}
+    where name is not null
+),
+
 unioned as (
     select * from hsd
     union all
     select * from hrsa
     union all
     select * from feedam
+    union all
+    select * from gov
 ),
 
 tagged as (
@@ -145,7 +175,7 @@ tagged as (
 tags as (
     select
         t.*,
-        (t.source = 'homelessshelterdirectory' and (
+        t.source = 'gov_open_data' or (t.source = 'homelessshelterdirectory' and (
             t.resource_type = 'shelter'
             or t.flag_emergency or t.flag_day_shelter or t.flag_men or t.flag_women or t.flag_family
             or t.flag_domestic_violence or t.name ~* '\mshelter'
