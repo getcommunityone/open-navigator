@@ -555,6 +555,11 @@ outputPorts:
   contractId: open-navigator-public-conference_topic_link
   type: table
   description: Conference to topic link (#2181).
+- name: alpr_local_group
+  version: 1.0.0
+  contractId: open-navigator-public-alpr_local_group
+  type: table
+  description: One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id = md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))).
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant
