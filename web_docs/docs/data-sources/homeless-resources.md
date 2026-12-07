@@ -20,12 +20,19 @@ Issue: [#2285](https://github.com/getcommunityone/open-navigator/issues/2285).
 | [HRSA health center sites](https://data.hrsa.gov/) ("Health Center Service Delivery and Look-Alike Sites") | About 18,400 active community health center sites (FQHCs and look-alikes). They see anyone, on a sliding fee. | `python -m ingestion.shelters.hrsa` |
 | [Feed America](https://feedam.org) open food directory (HSDS 3.0, CC BY 4.0) | About 275,000 food-assistance listings, of which about 156,000 are kept. We keep food pantries, food banks, mobile pantries, soup kitchens, community fridges, emergency food, delivered meals, and SNAP, WIC and state benefit offices (tag `benefits_help`). School and summer meal sites and health centers (already from HRSA) are left out. | `python -m ingestion.shelters.hsds --source feedam` |
 | Government open-data shelter layers (listed in the `shelter_open_data_layer` seed) | About 870 shelters from 26 ArcGIS layers that city, county and state agencies publish themselves (for example Baltimore, Los Angeles County, Oregon and Georgia DCA). Each row credits its agency. A domestic violence shelter layer, or a row whose own categories say domestic violence services, has its location withheld. Rows with no name are left out. | `python -m ingestion.shelters.open_data` |
+| [womenshelters.org](https://www.womenshelters.org/) | About 1,450 women's shelters and domestic violence programs in all 50 states and DC. Every row is tagged `women` and `shelter`. Most are domestic violence programs, so their location is withheld. The site shows street addresses only as images, so no row has a street address. Rows are placed by city name (`placed_by = 'city_name'`). | `python -m ingestion.shelters.womenshelters` |
 
 HomelessShelterDirectory's city pages load their listings from the site's own JSON endpoint. The loader asks it for
 ten listing ids at a time, two seconds apart, identified as `open-navigator`. The site has no robots.txt and no
 terms of use (checked 2026-12-07). A 403 or 429 stops the run. If a connection fails behind the VPN, it is retried
 once on the home line (`scrapers.net.direct`, #2014). Progress is saved, so a stopped run picks up where it left
 off. HRSA's file is public U.S. government data, downloaded once per run.
+
+womenshelters.org has no data feed, so its loader reads the public state, city and listing pages that its
+robots.txt allows, one page every two seconds, identified as `open-navigator`. A 403 or 429 stops the run, and
+progress is saved. It keeps only the organization's own listing fields. Visitors' questionnaire answers and comments
+are never read. Each street address is shown only as an image, which keeps it from being copied. We respect that, so
+the image is never read and `address` stays null. City, state, ZIP and phone are kept.
 
 Credit the source in the row's `attribution` column wherever a row is shown. Feed America asks for
 "Data from Feed America, feedam.org, EIN 92-1761881", linked to https://feedam.org.
@@ -71,8 +78,8 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 - **HUD Find Shelter** (`hud.gov/findshelter`). It has no data of its own: the page runs a Google Places search in
   the browser with HUD's Google key. Copying it would copy Google's data under HUD's key, so we don't.
 - **petsofthehomeless.org**. It answers automated requests with a bot-check page, and we don't get around those.
-- **foodpantries.org, womenshelters.org, transitionalhousing.org, shelterlistings.org**. These are sister
-  directories with their own listings, reached through city pages. They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
+- **foodpantries.org, transitionalhousing.org, shelterlistings.org**. These are sister directories of
+  womenshelters.org (now loaded). They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
 
 ## API
 
@@ -108,7 +115,8 @@ python -m ingestion.shelters.directory      # resumes; about 75 minutes for a fu
 python -m ingestion.shelters.hrsa
 python -m ingestion.shelters.hsds --source feedam   # about 30 minutes, one request a second
 python -m ingestion.shelters.open_data              # 26 layers, about a minute
-cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site stg_hsds__service_location homeless_resource
+python -m ingestion.shelters.womenshelters          # resumes; about 4 hours at 2 s a page
+cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site stg_hsds__service_location stg_womenshelters__listing homeless_resource
 ```
 
 The table is built in `gold`. Serving it in `public` and showing it on a map is [#2289](https://github.com/getcommunityone/open-navigator/issues/2289).

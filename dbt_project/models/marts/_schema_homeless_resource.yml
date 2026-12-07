@@ -47,13 +47,13 @@ models:
         constraints: [{type: not_null}]
         tests: [unique, not_null]
       - name: source
-        description: "homelessshelterdirectory, hrsa, feedam or gov_open_data."
+        description: "homelessshelterdirectory, hrsa, feedam, gov_open_data or womenshelters."
         data_type: text
         constraints: [{type: not_null}]
         tests:
           - accepted_values:
               arguments:
-                values: ['homelessshelterdirectory', 'hrsa', 'feedam', 'gov_open_data']
+                values: ['homelessshelterdirectory', 'hrsa', 'feedam', 'gov_open_data', 'womenshelters']
       - name: source_record_id
         description: "The record's id at its source."
         data_type: text
@@ -136,8 +136,15 @@ models:
       - name: place_jurisdiction_id
         data_type: text
       - name: jurisdiction_id
-        description: "The city when the site is inside one, else the county; null without coordinates."
+        description: "The city when the site is inside one, else the county. Without coordinates, the city of that name in the state when only one has it; else null."
         data_type: text
+      - name: placed_by
+        description: "point (point-in-polygon), city_name (no coordinates; the only city of that name in the state), or null (not placed)."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['point', 'city_name']
       - name: source_url
         description: "The record at its source (the listing page, or HRSA's download)."
         data_type: text
