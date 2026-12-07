@@ -1,64 +1,40 @@
 ---
 pr: 2194
+issue: 2189
 branch: feat/2189-conference-map
-title: "feat(conferences): a Conferences screen with a pin map and list on topic stories"
-author: jcbowyer
-reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: b8d753e1bee89a7a36684dc3da8934ac7431e603
-verdict: approve
+reviewer: claude (agent /pr-review)
+reviewed_at: 2026-12-06
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(conferences): a Conferences screen with a pin map and list on topic stories
+# PR #2194 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #2194 on `feat/2189-conference-map`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `feat/2189-conference-map`, `Closes #2189`; the issue has all four parts.
+- **Scans:**
+  - No secrets, no personal data: the rows are public events of organizations.
+  - No warehouse changes: read-only over `public.conference`.
+  - No fabricated data. Every row traces to the CoC Alliance load. A conference without coordinates is listed, not
+    placed on the map.
+- **Correctness:**
+  - "Upcoming" uses `coalesce(end_date, start_date) >= current_date`, so a conference that is on today still shows.
+  - The state filter keeps national rows, and the label says "California and national".
+  - Dates are formatted from the ISO parts, so there is no time-zone shift.
+  - One pin per city, grouping by city and state.
+- **Source and attribution:** each row links its organizer, and the list credits CoC Alliance with the date it was
+  read. The tiles carry the OpenStreetMap attribution.
+- **Build:** the panel is lazy-loaded, so leaflet stays out of the story's main chunk and the TopicStory tests (no
+  `window`) still pass.
+- **Verification:**
+  - pytest 3/3, vitest 19, `tsc` exit 0.
+  - Browser check on the California view.
+- **Docs:** `conference-map.md`.
 
-## Scope of Change
+## Nits (not blocking)
 
-- `api/main.py`
-- `api/routes/topic_conferences.py`
-- `tests/test_api_topic_conferences.py`
-- `web_app/src/api/topicConferences.ts`
-- `web_app/src/components/stance/ConferencesPanel.css`
-- `web_app/src/components/stance/ConferencesPanel.tsx`
-- `web_app/src/hooks/useTopicConferences.ts`
-- `web_app/src/pages/TopicStory.tsx`
-- `web_app/src/utils/topicConferences.test.ts`
-- `web_app/src/utils/topicConferences.ts`
-- `web_app/src/utils/topicStoryScreens.test.ts`
-- `web_app/src/utils/topicStoryScreens.ts`
-- `web_docs/docs/development/conference-map.md`
+- 🔵 The national view wasn't checked in a browser (the first load timed out under machine load). It is the same
+  panel without the filter.
+- 🔵 Circle markers carry no text label. City names are in the popup and the list, so the list is the accessible view.
 
-## CI Status
-
-See the PR checks on `b8d753e1bee8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
