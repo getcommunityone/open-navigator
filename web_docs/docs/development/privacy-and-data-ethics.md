@@ -150,6 +150,15 @@ We collect public information the way a careful person would, only faster:
   read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
   engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
   back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
+- **Public laws (#2328).** Enacted law is public: a government's codified code, ordinances, resolutions and
+  official zoning map. The text of law can't be copyrighted in the US (*Georgia v. Public.Resource.Org*, 2020, the
+  government edicts doctrine; *Veeck v. SBCCI*, 5th Cir. 2002, for model codes enacted as local law). We read it
+  politely from the government's site or a code publisher's, even where the publisher's terms are silent or
+  restrictive. We identify as `open-navigator`, send one request at a time per host at least 2 seconds apart, fetch
+  only the chapters a feature needs, keep the URL and date, take the law's text and not the publisher's annotations,
+  and never train a model on it. A bot check, CAPTCHA, login, 403 or 429 still means stop; we never pass a bot check.
+  What each publisher's robots.txt and front door said on 7 Dec 2026 is in
+  [Code publishers and zoning sources](./code-publishers-and-zoning-sources.md).
 - **Keep the source.** Every scraped record keeps its URL and the date fetched.
 
 ## AI tagging and extraction
