@@ -77,7 +77,35 @@ in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/ut
   only when that contact is on record. With none on record, the section says so.
 - The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
 
+## Help listings: Call and Send to someone (#2367)
+
+Each listing under "Get help here" on a place page (`homeless_resource`, #2314) has the same two controls as an official:
+`HelpActions.tsx`, with words from `utils/helpScripts.ts`.
+
+| Control | What it does | Event |
+| --- | --- | --- |
+| Call or Send to someone (opening it) | Shows the call script, or the ways to send | `select_content`, `content_type=action_open`, `item_id=shelter` or `health_center` |
+| Call → Call (number), or the listed number itself | Opens the phone's dialer (`tel:`) | `contact_shelter`, or `call_health_center` under the Health care tag, with `method=tel` |
+| Send to someone → Text it / Voice script / Copy / Share… | The name, number and where, for someone you're helping | `share_shelter` or `share_health_center` with `method`. Text also fires `send_text` with `content_type=shelter` or `health_center` |
+
+- **Call script:** what to confirm before going. For a shelter: room tonight, what to bring, a time to arrive by. For a
+  health center: new patients, no insurance or a sliding fee, what to bring to the first visit.
+- **Text:** name, phone, address and city, website, and "Call first to check they can help". A domestic violence
+  shelter's address is withheld by the record (`location_withheld`), so the text and voice script never include it.
+- Call appears only when the listing has a number to dial.
+
+## Add to your phone (#2367)
+
+At the end of "What you can do", next to Find your town:
+
+- Where the browser offers an install prompt (Chrome, Edge, Samsung Internet on Android, desktop Chrome), the button
+  shows that prompt. `lib/installPrompt.ts` keeps it from page load, because the browser fires it once, early.
+- On an iPhone or iPad, which has no prompt, the button shows the steps: Share, then "Add to Home Screen".
+- Once the site runs as the installed app, the button is hidden.
+- Installing fires `add_to_home_screen` (the `appinstalled` event, #2323).
+- The app's name in the manifest (`vite-plugin-pwa`, `vite.config.ts`) is "CommunityOne Navigator".
+
 ## Still to come under #2305
 
-- **Contact a shelter:** from the served shelter and housing resources (`contact_shelter`, `share_shelter`).
-- **Health centers:** #2306 (`call_health_center`, `share_health_center`).
+- **Health centers from HRSA's site file:** #2306. Until then, health centers come from the help listings above.
+- **Official contacts data:** #2363. The officials section shows contacts only where a phone or email is on record.
