@@ -83,3 +83,25 @@ def test_select_sql_retries_only_failed_rewrites() -> None:
     sql = rw.select_sql("v1", table_exists=True)
     assert "r.status = 'ok'" in sql
     assert "NOT EXISTS" not in rw.select_sql("v1", table_exists=False)
+
+
+def test_house_numbers_are_stripped_keeping_the_street() -> None:
+    cases = {
+        "Rezone 0.08 acres at 1800 Whipple Drive from R-5 to PR": "Rezone 0.08 acres at Whipple Drive from R-5 to PR",
+        "cases at 2602 Bayshore Blvd and 1209 Royal Oak Dr, fines paid": "cases at Bayshore Blvd and Royal Oak Dr, fines paid",
+        "homes at 916/926 East 19th Street": "homes at East 19th Street",
+        "the residence at 5441 Pleasant Drive": "the residence at Pleasant Drive",
+        "a lot at 402 Clay Street SE": "a lot at Clay Street SE",
+    }
+    for before, after in cases.items():
+        assert rw.strip_house_numbers(before)[0] == after
+
+
+def test_numbers_that_are_not_house_numbers_stay() -> None:
+    for text in ("Approved 12 contracts", "(vote 5-2, as reported)", "$3 million for library materials", "Ordinance 9708 adopted"):
+        assert rw.strip_house_numbers(text) == (text, 0)
+
+
+def test_result_row_strips_house_numbers() -> None:
+    row = rw.result_row(_result("succeeded", text="A variance at 1140 Ohio Street approved."), batch_id="b", version="v")
+    assert row["summary_text"] == "A variance at Ohio Street approved."

@@ -101,7 +101,7 @@ readings are not asked until #1792 and #2119 land.
 **Haiku rewrite** (`python -m llm.openpublica.rewrite submit`, then `collect`) sends each Open Publica summary, never
 the transcript, to `claude-haiku-5-5` through the Message Batches API, with the prompt
 `prompts/openpublica_summary_rewrite.md`. The prompt asks for our own words, at most 220 words. It forbids anything
-not in the source, names of private people, home addresses and children. Votes are kept only "as reported". An
+not in the source, names of private people, house numbers and children. House numbers are also stripped in code. Votes are kept only "as reported". An
 agenda-only summary becomes "on the agenda", never decisions. Results go to
 `bronze.bronze_openpublica_summary_rewrite` (PK `meeting_id`, `prompt_version`). Batches are tracked in
 `bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text.
@@ -120,8 +120,10 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
 - **Haiku rewrite:** 50 of 50 succeeded for $0.012 (Batch API), about 2,650 input and 440 output tokens each, or
   about $0.00024 a meeting. All 64,581 would be about $15.60 from the Anthropic credit.
   - The rewrites dropped residents' names.
-  - 5 of them kept house numbers from zoning, variance and code-enforcement cases, which are often homes. The
-    prompt now forbids every street number and was re-checked on those meetings.
+  - 5 of them kept house numbers from zoning, variance and code-enforcement cases, which are often homes.
+  - The prompt now forbids every street number, but a re-check still found them in 3 of 6. So `collect` also strips
+    every house number in code before storing, keeping the street name (`strip_house_numbers`). Over the 56 test
+    rewrites, house numbers went from 8 to 0.
 
 ## Rules we keep
 

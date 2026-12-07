@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 from collections.abc import Iterable, Sequence
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -83,6 +84,24 @@ ON CONFLICT (meeting_id, prompt_version) DO UPDATE SET
     summary_text = EXCLUDED.summary_text, input_tokens = EXCLUDED.input_tokens,
     output_tokens = EXCLUDED.output_tokens, error = EXCLUDED.error, created_at = EXCLUDED.created_at
 """
+
+
+_STREET_TYPES = (
+    "Street|St|Avenue|Ave|Road|Rd|Drive|Dr|Lane|Ln|Place|Pl|Court|Ct|Way|Boulevard|Blvd|Parkway|Pkwy|Highway|Hwy|"
+    "Circle|Cir|Terrace|Ter|Trail|Trl|Pike|Square|Sq|Loop"
+)
+# A house number before a street name: "1800 Whipple Drive", "2602 Bayshore Blvd", "916/926 East 19th Street".
+_HOUSE_NUMBER_RE = re.compile(
+    rf"\b\d{{1,6}}[A-Za-z]?(?:\s*[-/–&]\s*\d{{1,6}}[A-Za-z]?)*\s+"
+    rf"(?=(?:(?:North|South|East|West|N|S|E|W)\.?\s+)?(?:[A-Z0-9][\w'.-]*\s+){{1,4}}(?:{_STREET_TYPES})\b)"
+)
+
+
+def strip_house_numbers(text: str) -> tuple[str, int]:
+    """Remove house numbers before street names, keeping the street ("1800 Whipple Drive" -> "Whipple Drive").
+    The prompt forbids them, but the first test kept them in 3 of 6 zoning and code-enforcement summaries, where the
+    property is often someone's home, so code enforces it. Returns the text and how many were removed."""
+    return _HOUSE_NUMBER_RE.subn("", text)
 
 
 def load_prompt(path: Path = PROMPT_PATH) -> str:
@@ -162,6 +181,9 @@ def result_row(result: Any, *, batch_id: str, version: str, model: str = MODEL) 
         elif not text:
             row["status"] = "empty"
         else:
+            text, removed = strip_house_numbers(text)
+            if removed:
+                logger.info("{}: removed {} house number(s)", result.custom_id, removed)
             row["status"] = "ok"
             row["summary_text"] = text
     elif result.result.type == "errored":
