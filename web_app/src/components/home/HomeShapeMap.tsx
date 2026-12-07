@@ -440,7 +440,7 @@ export default function HomeShapeMap(p: Props) {
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
   const title = mapState ? `Meetings where ${subject} came up · ${stateName(mapState)}` : `Meetings where ${subject} came up, by state`
-  const caption = [questionCaption(p.positionReading?.question, restrict), mapState ? 'Counties coloured by the same reading as the states' : 'Each state is coloured by its reading'].filter(Boolean).join(' · ')
+  const caption = [questionCaption(p.positionReading?.question, restrict), mapState ? (mode === 'state' ? 'The state keeps its colour from the reading' : 'Counties coloured by the same reading as the states') : 'Each state is coloured by its reading'].filter(Boolean).join(' · ')
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -539,6 +539,14 @@ export default function HomeShapeMap(p: Props) {
                 ))}
               </g>
             )}
+            {/* The state kept as one national colour: its county boundaries as thin light lines over it, no fill change. */}
+            {mapState && mode === 'state' && (
+              <g data-county-lines="" fill="none" stroke="#ffffff" strokeOpacity={0.6} strokeWidth={0.7} strokeLinejoin="round" pointerEvents="none">
+                {countyFeats.map((f) => (
+                  <path key={f.id} d={featPath(f)} vectorEffect="non-scaling-stroke" data-county-line={f.id} />
+                ))}
+              </g>
+            )}
             {/* Divergence (#2038): an orange outline where the public and the voting officials took opposite sides. */}
             <g fill="none" strokeLinejoin="round" pointerEvents="none" data-divergence-overlay="">
               {!mapState && stateFeats.filter((f) => divergentStates.has(STATE_FIPS_TO_CODE[f.id] ?? '')).map((f) => (
@@ -605,7 +613,7 @@ export default function HomeShapeMap(p: Props) {
       {cardSlotPortal(slot, cardShown)}
       <p className="mt-1 min-h-[2.1rem] text-xs leading-snug text-stone-600" aria-live="off">
         {mapState ? (
-          touch ? 'Tap a county to see its numbers.' : <strong className="font-semibold text-teal-800">Hover a county to see its numbers</strong>
+          mode === 'state' ? `Counties aren't coloured yet: ${stateName(mapState)}'s meetings aren't placed on counties.` : touch ? 'Tap a county to see its numbers.' : <strong className="font-semibold text-teal-800">Hover a county to see its numbers</strong>
         ) : touch ? (
           'Tap a state to fly into its counties, or open the data table below for every state.'
         ) : (
