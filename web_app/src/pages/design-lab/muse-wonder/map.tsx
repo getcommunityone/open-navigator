@@ -37,8 +37,8 @@ export default function MapConcept() {
           <button type="submit" className="mw-btn mw-btn-ghost justify-center">Search</button>
         </form>
         <div className="inline-flex gap-1 mt-6 rounded-full p-1" role="group" aria-label="Map views" style={{ background: '#e7e0d4' }}>
-          <button type="button" className="mw-pill" style={view === 'decided' ? { background: '#fff', borderColor: '#fff', boxShadow: '0 1px 3px rgba(28,25,23,.25)' } : { background: 'transparent', borderColor: 'transparent' }} aria-pressed={view === 'decided'} onClick={() => setView('decided')}>What&apos;s being decided</button>
-          <button type="button" className="mw-pill" style={view === 'numbers' ? { background: '#fff', borderColor: '#fff', boxShadow: '0 1px 3px rgba(28,25,23,.25)' } : { background: 'transparent', borderColor: 'transparent' }} aria-pressed={view === 'numbers'} onClick={() => setView('numbers')}>Facts about my place</button>
+          <button type="button" className="mw-pill" style={view === 'decided' ? { background: '#fff', color: '#1c1917', borderColor: '#fff', boxShadow: '0 1px 3px rgba(28,25,23,.25)' } : { background: 'transparent', color: '#57534e', borderColor: 'transparent' }} aria-pressed={view === 'decided'} onClick={() => setView('decided')}>What&apos;s being decided</button>
+          <button type="button" className="mw-pill" style={view === 'numbers' ? { background: '#fff', color: '#1c1917', borderColor: '#fff', boxShadow: '0 1px 3px rgba(28,25,23,.25)' } : { background: 'transparent', color: '#57534e', borderColor: 'transparent' }} aria-pressed={view === 'numbers'} onClick={() => setView('numbers')}>Facts about my place</button>
         </div>
       </section>
 

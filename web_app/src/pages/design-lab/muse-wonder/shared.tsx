@@ -1,14 +1,14 @@
 // Muse Wonder design lab — shared shell, scope, stories, meetings (#2116). Every figure comes from a live API
 // value; missing data renders an honest empty state. Stance hues live only in the production maps (storyColors).
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
 import { highlightSnippet } from '../../../lib/highlight'
 import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts } from '../../../api/topics'
 import { fetchTopicUpcoming, type UpcomingItem } from '../../../api/topicUpcoming'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
-import { base, TOPICS, STORY_DEFS, cleanSnippet, placePhrase, quoteScore, useLabScope, type TopicDef } from './data'
+import { base, TOPICS, STORY_DEFS, cleanSnippet, dateParts, humanDate, isWeakMatch, placePhrase, quoteScore, stripTitleDate, useLabScope, type TopicDef } from './data'
 import './lab.css'
 
 
@@ -23,7 +23,6 @@ const CONCEPTS: Array<{ id: string; label: string; blurb: string }> = [
 export function LabShell({ concept, children }: { concept: string; children: ReactNode }) {
   const { label, state, city, setScope, withScope } = useLabScope()
   const [open, setOpen] = useState(false)
-  const loc = useLocation()
   return (
     <div className="lab-muse-wonder">
       <a href="#mw-main" className="sr-only focus:not-sr-only focus:absolute focus:bg-white focus:p-3 focus:z-50">Skip to content</a>
@@ -32,7 +31,6 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
           <Link to={withScope(base(concept))} className="flex items-center gap-2 no-underline" style={{ color: 'var(--mw-ink)' }}>
             <span aria-hidden="true" className="grid place-items-center rounded-full text-white font-bold" style={{ width: 36, height: 36, background: 'var(--mw-teal)' }}>C1</span>
             <span className="mw-display text-xl font-bold">CommunityOne</span>
-            <span className="mw-mono hidden sm:inline text-[11px] uppercase tracking-widest" style={{ color: 'var(--mw-muted)' }}>Design lab · Muse Wonder</span>
           </Link>
           <nav aria-label="Concepts" className="ml-auto hidden md:flex gap-1">
             {CONCEPTS.map((c) => (
@@ -48,35 +46,57 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
             ))}
           </nav>
         )}
-        <ScopeBar state={state} city={city} label={label} onBroaden={setScope} path={loc.pathname} />
+        <ScopeBar state={state} city={city} label={label} onBroaden={setScope} />
       </header>
       <main id="mw-main">{children}</main>
       <footer className="mt-16 border-t" style={{ borderColor: 'var(--mw-line)' }}>
-        <div className="mw-wrap py-8 text-sm flex flex-col gap-3" style={{ color: 'var(--mw-muted)' }}>
-          <p><strong style={{ color: 'var(--mw-ink)' }}>How to read this page.</strong> Counts are real meetings, decisions and Census estimates from CommunityOne&apos;s live record. Colour on a stance map means a side only: <span style={{ color: '#B4443F', fontWeight: 700 }}>spoke against</span>, <span style={{ color: '#0F766E', fontWeight: 700 }}>spoke for</span>, <span style={{ color: '#6B4E75', fontWeight: 700 }}>spoke, no side</span>. Census shades are blue and never mean a side. Where a place has too little on record, the wider area is shown and labelled.</p>
-          <p>Sources: local meeting recordings and transcripts, official meeting notices, and the U.S. Census Bureau American Community Survey. Private residents are named only as the record shows them (&ldquo;First L.&rdquo;). Design lab concept by Muse Wonder for <a className="mw-table-link" href="https://github.com/getcommunityone/open-navigator/issues/2116">issue #2116</a> — not the production homepage.</p>
+        <div className="mw-wrap py-8 text-sm flex flex-col gap-2" style={{ color: 'var(--mw-muted)' }}>
+          <p className="m-0">Sources: local meeting recordings and transcripts, official meeting notices, and the U.S. Census Bureau American Community Survey. Private residents are named only as the record shows them (&ldquo;First L.&rdquo;).</p>
+          <p className="m-0 mw-mono text-xs">Design lab concept · <a className="mw-table-link" href="https://github.com/getcommunityone/open-navigator/issues/2116">#2116</a></p>
         </div>
       </footer>
     </div>
   )
 }
 
-function ScopeBar({ state, city, label, onBroaden }: { state: string | null; city: string | null; label: string; onBroaden: (s: string | null, c: string | null) => void; path: string }) {
+function ScopeBar({ state, city, label, onBroaden }: { state: string | null; city: string | null; label: string; onBroaden: (s: string | null, c: string | null) => void }) {
+  const [sheet, setSheet] = useState(false)
+  const [editing, setEditing] = useState(false)
+  const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
+  const broaden = (
+    <>
+      {city && state && <button type="button" className="mw-scope-link" onClick={() => { onBroaden(state, null); setSheet(false) }}>Broaden to {stateName}</button>}
+      {state && <button type="button" className="mw-scope-link" onClick={() => { onBroaden(null, null); setSheet(false) }}>National</button>}
+    </>
+  )
   return (
     <div className="border-t" style={{ borderColor: 'var(--mw-line)', background: '#fff' }}>
-      <div className="mw-wrap flex items-center gap-2 py-2 text-sm" style={{ flexWrap: 'nowrap', overflowX: 'auto', whiteSpace: 'nowrap' }}>
-        <span className="mw-chip" aria-live="polite">📍 Showing: {label}</span>
-        {city && state && <button type="button" className="mw-pill" onClick={() => onBroaden(state, null)}>Broaden to all of {STATE_CODE_TO_NAME[state] ?? state} →</button>}
-        {state && <button type="button" className="mw-pill" onClick={() => onBroaden(null, null)}>Broaden to National →</button>}
-        {!state && <span style={{ color: 'var(--mw-muted)' }}>Search an address below to see your own place.</span>}
+      <div className="mw-wrap mw-scope-row">
+        <span className="mw-scope-current" aria-live="polite"><span aria-hidden="true">📍</span> <span className="sr-only">Showing: </span>{label}</span>
+        <span className="mw-desktop-only mw-scope-actions">
+          {state && <span aria-hidden="true" className="mw-dot">·</span>}
+          {broaden}
+          {!editing ? (
+            <button type="button" className="mw-scope-link" onClick={() => setEditing(true)}>{state ? 'Change place' : 'Your place'}</button>
+          ) : (
+            <span className="mw-scope-search"><AddressSearch compact autoFocus onDone={() => setEditing(false)} /></span>
+          )}
+        </span>
+        <button type="button" className="mw-scope-link mw-phone-only ml-auto" aria-expanded={sheet} aria-controls="mw-scope-sheet" onClick={() => setSheet(!sheet)}>{sheet ? 'Close' : 'Change'}</button>
       </div>
+      {sheet && (
+        <div id="mw-scope-sheet" className="mw-wrap mw-phone-only pb-4 flex flex-col gap-2" role="region" aria-label="Change place">
+          <div className="flex gap-2 flex-wrap">{broaden}</div>
+          <AddressSearch compact onDone={() => setSheet(false)} />
+        </div>
+      )}
     </div>
   )
 }
 
 /* ------------------------------- address search ------------------------------- */
 interface GeoHit { display_name: string; name?: string; lat: string; lon: string; address?: Record<string, string> }
-export function AddressSearch({ onPlace, autoFocus = false }: { onPlace?: (state: string, city: string | null, lat?: number, lon?: number) => void; autoFocus?: boolean }) {
+export function AddressSearch({ onPlace, autoFocus = false, compact = false, onDone }: { onPlace?: (state: string, city: string | null, lat?: number, lon?: number) => void; autoFocus?: boolean; compact?: boolean; onDone?: () => void }) {
   const { setScope } = useLabScope()
   const navigate = useNavigate()
   const [q, setQ] = useState('')
@@ -100,8 +120,28 @@ export function AddressSearch({ onPlace, autoFocus = false }: { onPlace?: (state
     const cityName = h.address?.city || h.address?.town || h.address?.village || h.name || null
     if (!code) { setMsg('That result is outside the United States, so there is no local record to show.'); return }
     if (onPlace) onPlace(code, cityName, Number(h.lat), Number(h.lon)); else setScope(code, cityName)
-    setHits([]); setQ(h.display_name)
+    setHits([]); setQ(h.display_name); onDone?.()
     navigate({ search: (() => { const p = new URLSearchParams(window.location.search); p.set('state', code); if (cityName) p.set('city', cityName); else p.delete('city'); return `?${p}` })() }, { preventScrollReset: true })
+  }
+  const list = hits.length > 0 && (
+    <ul className="mw-card mt-2 divide-y overflow-hidden" style={{ listStyle: 'none', padding: 0, position: compact ? 'absolute' : undefined, zIndex: 50, minWidth: 280 }}>
+      {hits.map((h, i) => (
+        <li key={i}><button type="button" className="w-full text-left px-4 py-3 hover:bg-stone-50" style={{ minHeight: 44 }} onClick={() => pick(h)}>{h.display_name}</button></li>
+      ))}
+    </ul>
+  )
+  if (compact) {
+    return (
+      <div style={{ position: 'relative' }}>
+        <form onSubmit={search} role="search" aria-label="Find your place" className="flex gap-2">
+          <label className="sr-only" htmlFor="mw-address-compact">Your address or city</label>
+          <input id="mw-address-compact" type="search" autoFocus={autoFocus} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Address or city" className="mw-input-compact" autoComplete="off" />
+          <button type="submit" className="mw-btn" disabled={busy}>{busy ? '…' : 'Go'}</button>
+        </form>
+        {msg && <p role="status" className="text-sm mt-1" style={{ color: 'var(--mw-amber)' }}>{msg}</p>}
+        {list}
+      </div>
+    )
   }
   return (
     <div>
@@ -112,22 +152,16 @@ export function AddressSearch({ onPlace, autoFocus = false }: { onPlace?: (state
       </form>
       <p className="text-sm mt-2" style={{ color: 'var(--mw-muted)' }}>Your address is used once to find your area and is not stored.</p>
       {msg && <p role="status" className="text-sm mt-1" style={{ color: 'var(--mw-amber)' }}>{msg}</p>}
-      {hits.length > 0 && (
-        <ul className="mw-card mt-2 divide-y overflow-hidden" style={{ listStyle: 'none', padding: 0 }}>
-          {hits.map((h, i) => (
-            <li key={i}><button type="button" className="w-full text-left px-4 py-3 hover:bg-stone-50" onClick={() => pick(h)}>{h.display_name}</button></li>
-          ))}
-        </ul>
-      )}
+      {list}
     </div>
   )
 }
 
 /* --------------------------------- topic pills -------------------------------- */
-export function TopicPills({ value, onPick }: { value: string; onPick: (id: string) => void }) {
+export function TopicPills({ value, onPick, only }: { value: string; onPick: (id: string) => void; only?: string[] }) {
   return (
-    <div aria-label="Topics" className="flex gap-2 overflow-x-auto py-1" role="group" style={{ scrollbarWidth: 'thin' }}>
-      {TOPICS.map((t) => (
+    <div aria-label="Topics" className="mw-pill-row" role="group">
+      {TOPICS.filter((t) => !only || only.includes(t.id)).map((t) => (
         <button key={t.id} type="button" className="mw-pill" aria-pressed={value === t.id} onClick={() => onPick(t.id)}>{t.label}</button>
       ))}
       <Link className="mw-pill" style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center' }} to="/topics">More topics →</Link>
@@ -180,11 +214,15 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
       if (topicQ.isPending) return { count: null, countLabel: '', quote: '', quotePlace: '', quoteDate: null, speaker: null, sourceUrl: null, sourceLabel: '', widened: false, kind: 'spoken' as const, pending: true, error: false }
       if (topicQ.isError || !topicQ.data) return { count: null, countLabel: '', quote: '', quotePlace: '', quoteDate: null, speaker: null, sourceUrl: null, sourceLabel: '', widened: false, kind: 'spoken' as const, pending: false, error: true }
       // Quote pool: the city's own meetings when a city is asked, else the scope's newest passages.
-      const cityItems = cityMeetingsQ.data?.items ?? []
-      const pool = city && cityItems.length ? cityItems : (topicQ.data.newest ?? [])
-      const newest = pool.length ? pool.reduce((a, b) => (quoteScore(cleanSnippet(b.excerpt)) > quoteScore(cleanSnippet(a.excerpt)) ? b : a)) : undefined
-      const quoteIsCity = Boolean(newest && (newest.jurisdiction_name ?? newest.city ?? '').toLowerCase().startsWith((city ?? '').toLowerCase()))
-      const quoteWidened = Boolean(city && pool.length && !quoteIsCity)
+      // A passage counts only when the topic is used as a topic, not just a name that contains it (#2116 review).
+      type Item = NonNullable<typeof topicQ.data>['newest'][number]
+      const strong = (items: Item[]) => items.filter((m) => { const c = cleanSnippet(m.excerpt); return c && !isWeakMatch(c) })
+      const best = (items: Item[]) => (items.length ? items.reduce((a, b) => (quoteScore(cleanSnippet(b.excerpt)) > quoteScore(cleanSnippet(a.excerpt)) ? b : a)) : undefined)
+      const inCity = (m: Item) => (m.jurisdiction_name ?? m.city ?? '').toLowerCase().startsWith((city ?? '').toLowerCase())
+      const cityPool = city ? strong(cityMeetingsQ.data?.items ?? []).filter(inCity) : []
+      const scopePool = strong(topicQ.data.newest ?? [])
+      const newest = best(city ? (cityPool.length ? cityPool : scopePool) : scopePool)
+      const quoteWidened = Boolean(city && newest && !inCity(newest))
       // A city count is used only when the caption facts really resolved to the city; otherwise the state count is
       // shown and labelled as the state count — never as "none on record" for the city.
       const cityCount = factsQ.data?.scope?.level === 'city' ? factsQ.data?.meetings : null
@@ -193,7 +231,7 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
       const widened = Boolean(city && !useCity)
       return {
         count,
-        countLabel: widened ? `meetings counted for all of ${STATE_CODE_TO_NAME[state!] ?? state} (no separate ${city} count on record)` : `meetings in ${scopeName} where this came up`,
+        countLabel: `meetings in ${widened ? (STATE_CODE_TO_NAME[state!] ?? state) : scopeName} where this came up`,
         quote: cleanSnippet(newest?.excerpt), quotePlace: [newest?.jurisdiction_name ?? newest?.city, newest?.state_code].filter(Boolean).join(', '),
         quoteDate: newest?.date ?? null, speaker: newest?.speaker_display_name ?? null,
         sourceUrl: newest?.video_url ?? newest?.meeting_url ?? null, sourceLabel: newest?.video_url ? 'Watch the moment' : 'Open the meeting',
@@ -209,13 +247,15 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
     // authority name that contains it; then the best whole-sentence excerpt.
     const phrase = def.id === 'taxes' ? /\bproperty tax(es|ation)?\b/i : def.id === 'healthcare' ? /\b(health insurance|clinic|hospital|healthcare costs?)\b/i : null
     const plainOf = (d: (typeof decisions)[number]) => cleanSnippet(d.description).replace(/<[^>]+>/g, '')
-    const scored = decisions.map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) }))
+    const scored = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description))).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) }))
     const item = (scored.length ? scored.reduce((a, b) => (b.score > a.score ? b : a)).d : undefined)
     return {
       count: data.total_results,
-      countLabel: widened ? `decisions counted for all of ${STATE_CODE_TO_NAME[state!] ?? state} — none on record for ${city} yet` : `decisions in ${scopeName} matching “${def.search}”`,
-      quote: cleanSnippet(item?.description), quotePlace: item?.subtitle ?? '', quoteDate: item?.metadata?.meeting_date ?? null, speaker: null,
-      sourceUrl: item?.url ?? null, sourceLabel: 'Open the decision record', widened, kind: 'record' as const, pending: false, error: false,
+      countLabel: `decisions in ${widened ? (STATE_CODE_TO_NAME[state!] ?? state) : scopeName} on “${def.search}”`,
+      quote: cleanSnippet(item?.description),
+      quotePlace: [item?.metadata?.jurisdiction, item?.metadata?.state_code].filter(Boolean).join(', ') || (item?.subtitle ?? '').split(' • ').slice(-2, -1)[0] || '',
+      quoteDate: item?.metadata?.meeting_date ?? (/\((\d{4}-\d{2}-\d{2})\)/.exec(item?.subtitle ?? '')?.[1] ?? null), speaker: null,
+      sourceUrl: item?.url ?? null, sourceLabel: 'Open the record', widened, quoteWidened: widened, kind: 'record' as const, pending: false, error: false,
     }
   }, [isSearch, topicQ, factsQ, cityMeetingsQ, searchQ, stateSearchQ, state, city, def])
 }
@@ -228,36 +268,36 @@ const STORY_COPY: Record<string, { title: string; lede: string }> = {
 }
 export function StoryCard({ def, state, city }: { def: TopicDef; state: string | null; city: string | null }) {
   const s = useStory(def, state, city)
+  const [more, setMore] = useState(false)
   const copy = STORY_COPY[def.id] ?? { title: def.label, lede: '' }
+  const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
   if (s.pending) return <div className="mw-skel" aria-label={`Loading ${copy.title}`} />
+  const when = humanDate(s.quoteDate)
+  const label = s.count === 1 ? s.countLabel.replace(/^meetings/, 'meeting').replace(/^decisions/, 'decision') : s.countLabel
   return (
-    <article className="mw-card p-5 flex flex-col gap-3">
-      <p className="mw-eyebrow">{copy.title}</p>
-      <p className="text-[15px] leading-snug" style={{ color: 'var(--mw-muted)' }}>{copy.lede}</p>
+    <article className="mw-card mw-story p-5 flex flex-col gap-3">
+      <p className="mw-eyebrow m-0">{copy.title}</p>
+      <p className="mw-lede m-0">{copy.lede}</p>
       {s.error || s.count === null ? (
-        <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>No data available for this place right now. Try broadening the scope above.</p>
+        <p className="mw-note m-0">No data available for this place right now.</p>
       ) : s.count === 0 ? (
-        <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Nothing on record for this scope yet. Broaden to the state or National above to see where it has come up.</p>
+        <p className="mw-note m-0">Nothing on record for {placePhrase(state, city)} yet.</p>
       ) : (
         <>
-          <p><span className="mw-display text-4xl font-bold">{s.count.toLocaleString('en-US')}</span>{' '}<span className="text-sm" style={{ color: 'var(--mw-muted)' }}>{s.count === 1 ? s.countLabel.replace(/^meetings/, 'meeting').replace(/^decisions/, 'decision') : s.countLabel}</span></p>
-          {s.quoteWidened && <p className="text-sm font-semibold rounded-lg px-3 py-2 m-0" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>No clean {city} passage on record yet — the passage below is the newest for all of {STATE_CODE_TO_NAME[state!] ?? state}.</p>}
+          <p className="m-0"><span className="mw-display mw-num">{s.count.toLocaleString('en-US')}</span>{' '}<span className="mw-note">{label}</span></p>
+          {(s.widened || s.quoteWidened) && city && (
+            <p className="mw-widened m-0">{s.widened && s.quoteWidened ? `No ${city} records yet. Showing all of ${stateName}.` : s.widened ? `No separate ${city} count yet. The count is for all of ${stateName}.` : `No ${city} quote on record yet. The quote is from elsewhere in ${stateName}.`}</p>
+          )}
           {s.quote ? (
             <figure className="m-0">
-              {s.kind === 'record' ? (
-                <>
-                  <p className="mw-eyebrow" style={{ marginBottom: 4 }}>From the decision record</p>
-                  <p className="m-0" style={{ fontSize: 15, lineHeight: 1.55 }}>{highlightSnippet(s.quote)}</p>
-                </>
-              ) : (
-                <blockquote className="mw-quote m-0">{highlightSnippet(s.quote)}&rdquo;</blockquote>
-              )}
-              <figcaption className="text-sm mt-2" style={{ color: 'var(--mw-muted)' }}>
-                {s.speaker ? `${s.speaker} · ` : ''}{s.quotePlace}{s.quoteDate && !s.quotePlace.includes(s.quoteDate) ? ` · ${s.quoteDate}` : ''}
-                {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.sourceLabel}</a></>}
+              <blockquote className={`mw-quote m-0${more ? '' : ' mw-clamp3'}`}>{highlightSnippet(s.quote)}</blockquote>
+              {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
+              <figcaption className="mw-source">
+                {[s.speaker, s.quotePlace, when, s.kind === 'record' ? 'Decision record' : 'Meeting recording'].filter(Boolean).join(' · ')}
+                {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.kind === 'record' ? 'Open the record' : 'Watch the moment'}</a></>}
               </figcaption>
             </figure>
-          ) : <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Meetings are on record, but no clean verbatim passage is available for this scope.</p>}
+          ) : <p className="mw-note m-0">No quote on record that discusses it directly.</p>}
         </>
       )}
     </article>
@@ -273,56 +313,108 @@ export function StoriesGrid({ state, city, exclude }: { state: string | null; ci
 }
 
 /* --------------------------------- meetings --------------------------------- */
-export function UpcomingMeetings({ state, city }: { state: string | null; city: string | null }) {
-  const dc = useQuery({ queryKey: ['mw', 'up', 'dc', state ?? '', city ?? ''], queryFn: () => fetchTopicUpcoming('data-centers', state, city, 6), staleTime: 5 * 60_000, retry: 1 })
-  const flock = useQuery({ queryKey: ['mw', 'up', 'flock', state ?? '', city ?? ''], queryFn: () => fetchTopicUpcoming('license-plate-readers', state, city, 6), staleTime: 5 * 60_000, retry: 1 })
-  const items: Array<UpcomingItem & { topicLabel: string }> = useMemo(() => {
-    const byKey = new Map<string, UpcomingItem & { topicLabel: string }>()
-    for (const [data, label] of [[dc.data, 'Data centers'], [flock.data, 'Flock cameras']] as const) {
-      for (const i of data?.items ?? []) {
-        const key = `${i.date}|${(i.title ?? '').toLowerCase()}|${i.jurisdiction_name ?? ''}`
-        const hit = byKey.get(key)
-        if (hit) { if (!hit.topicLabel.includes(label)) hit.topicLabel += ` · ${label}` } else byKey.set(key, { ...i, topicLabel: label })
-      }
+type Upcoming = UpcomingItem & { topicLabel: string }
+
+async function fetchMergedUpcoming(state: string | null, city: string | null): Promise<Upcoming[]> {
+  const [dc, flock] = await Promise.all([
+    fetchTopicUpcoming('data-centers', state, city, 6),
+    fetchTopicUpcoming('license-plate-readers', state, city, 6),
+  ])
+  const byKey = new Map<string, Upcoming>()
+  for (const [data, label] of [[dc, 'Data centers'], [flock, 'Flock cameras']] as const) {
+    for (const i of data?.items ?? []) {
+      const key = `${i.date}|${(i.title ?? '').toLowerCase()}|${i.jurisdiction_name ?? ''}`
+      const hit = byKey.get(key)
+      if (hit) { if (!hit.topicLabel.includes(label)) hit.topicLabel += ` · ${label}` } else byKey.set(key, { ...i, topicLabel: label })
     }
-    return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
-  }, [dc.data, flock.data])
-  const broader = dc.data?.broader ?? flock.data?.broader
-  if (dc.isPending || flock.isPending) return <div className="mw-skel" aria-label="Loading upcoming meetings" />
+  }
+  return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
+}
+
+/** Upcoming meetings for the scope; a city with none falls back to its state, labelled. National only on request. */
+function useUpcoming(state: string | null, city: string | null, national: boolean) {
+  const own = useQuery({ queryKey: ['mw', 'upcoming', state ?? '', city ?? ''], queryFn: () => fetchMergedUpcoming(state, city), staleTime: 5 * 60_000, retry: 1 })
+  const needState = Boolean(city && own.data && own.data.length === 0)
+  const stateQ = useQuery({ queryKey: ['mw', 'upcoming', state ?? '', ''], queryFn: () => fetchMergedUpcoming(state, null), enabled: needState, staleTime: 5 * 60_000, retry: 1 })
+  const needNational = Boolean(state && national)
+  const nationalQ = useQuery({ queryKey: ['mw', 'upcoming', '', ''], queryFn: () => fetchMergedUpcoming(null, null), enabled: needNational, staleTime: 5 * 60_000, retry: 1 })
+  const pending = own.isPending || (needState && stateQ.isPending) || (needNational && nationalQ.isPending)
+  if (own.data?.length) return { pending, items: own.data, level: 'own' as const }
+  if (needState && stateQ.data?.length) return { pending, items: stateQ.data, level: 'state' as const }
+  if (needNational && nationalQ.data?.length) return { pending, items: nationalQ.data, level: 'national' as const }
+  return { pending, items: [] as Upcoming[], level: 'none' as const, error: own.isError }
+}
+
+export function UpcomingMeetings({ state, city }: { state: string | null; city: string | null }) {
+  const [national, setNational] = useState(false)
+  const up = useUpcoming(state, city, national)
+  const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
+  const own = placePhrase(state, city)
+  if (up.pending) return <div className="mw-skel" aria-label="Loading upcoming meetings" />
+  if (up.items.length === 0) {
+    return (
+      <p className="mw-card px-5 py-4 m-0 text-[16px]">
+        No upcoming meetings on data centers or Flock cameras scheduled in {city ? `${city} or the rest of ${stateName}` : own}.{' '}
+        {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
+      </p>
+    )
+  }
+  const note = up.level === 'state' ? `None scheduled in ${city}. Showing ${stateName}.` : up.level === 'national' ? `None scheduled in ${city ? `${city} or ${stateName}` : stateName}. Showing the United States.` : null
   return (
     <div className="mw-card p-5">
-      <h3 className="mw-display text-xl font-bold m-0">Upcoming meetings</h3>
-      <p className="text-sm mt-1" style={{ color: 'var(--mw-muted)' }}>Soonest first, for {city && state ? `${city}, ${state}` : state ? (STATE_CODE_TO_NAME[state] ?? state) : 'the United States'}. Links go to the official source.</p>
-      {items.length === 0 ? (
-        <p className="text-sm mt-3" style={{ color: 'var(--mw-muted)' }}>No upcoming meetings on record for this scope{broader ? <> — {broader.total.toLocaleString('en-US')} on record for {broader.label}. Broaden above to see them.</> : '.'}</p>
-      ) : (
-        <ul style={{ listStyle: 'none', padding: 0 }} className="m-0 mt-3 divide-y">
-          {items.map((i) => (
-            <li key={i.upcoming_id} className="py-3 flex flex-col sm:flex-row sm:items-center gap-1 sm:gap-4">
-              <span className="mw-mono text-sm font-semibold" style={{ color: 'var(--mw-teal-dark)', minWidth: 110 }}>{new Date(`${i.date}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}{i.time ? ` · ${i.time}` : ''}</span>
-              <span className="flex-1"><strong>{i.title || i.body_name || 'Meeting'}</strong><span style={{ color: 'var(--mw-muted)' }}> — {i.jurisdiction_name ?? ''}{i.state_code ? `, ${i.state_code}` : ''} · {i.topicLabel}</span></span>
-              <a className="mw-table-link" href={i.source_url} target="_blank" rel="noreferrer">{i.source_label || 'Official source'} ↗</a>
+      <h3 className="mw-display mw-h3 m-0">Upcoming meetings</h3>
+      <p className="mw-note mt-1 mb-0">Soonest first, on data centers and Flock cameras. Each links to the official agenda or notice.</p>
+      {note && <p className="mw-widened mt-3 mb-0">{note}</p>}
+      <ul style={{ listStyle: 'none', padding: 0 }} className="m-0 mt-2">
+        {up.items.map((i) => {
+          const d = dateParts(i.date)
+          const title = stripTitleDate(i.title || i.body_name || 'Meeting')
+          const last = i.prior_meeting_date && i.matched_text ? cleanSnippet(i.matched_text) : ''
+          return (
+            <li key={i.upcoming_id} className="mw-meeting">
+              {d && <span className="mw-date" aria-hidden="true"><span>{d.month}</span><strong>{d.day}</strong></span>}
+              <span className="flex-1 min-w-0">
+                <span className="sr-only">{humanDate(i.date)}{i.time ? `, ${i.time}` : ''}: </span>
+                <strong className="block">{title}</strong>
+                <span className="mw-note">{[i.jurisdiction_name, i.state_code].filter(Boolean).join(', ')}{i.time ? ` · ${i.time}` : ''}</span>{' '}
+                {i.topicLabel.split(' · ').map((t) => <span key={t} className="mw-chip ml-1">{t}</span>)}
+                {last && <span className="mw-last"><strong>Last time ({humanDate(i.prior_meeting_date)}):</strong> “{highlightSnippet(last)}”</span>}
+              </span>
+              <a className="mw-table-link mw-meeting-link" href={i.source_url} target="_blank" rel="noreferrer">{i.source_label || 'Official source'} ↗</a>
             </li>
-          ))}
-        </ul>
-      )}
+          )
+        })}
+      </ul>
     </div>
   )
 }
 
 export function TakePart({ state, city }: { state: string | null; city: string | null }) {
-  const scope = city && state ? `${city}, ${state}` : state ? (STATE_CODE_TO_NAME[state] ?? state) : 'your area'
+  const up = useUpcoming(state, city, false)
+  const scope = city && state ? city : state ? (STATE_CODE_TO_NAME[state] ?? state) : 'your area'
   const q = new URLSearchParams(); if (state) q.set('state', state); if (state && city) q.set('city', city)
   const qs = q.toString() ? `?${q}` : ''
+  const next = up.items[0]
   return (
-    <section aria-label="Take part" className="mw-card p-5" style={{ background: 'var(--mw-teal-soft)', borderColor: '#99d5cf' }}>
-      <h3 className="mw-display text-xl font-bold m-0">Take part in {scope}</h3>
-      <div className="grid sm:grid-cols-3 gap-3 mt-4">
-        <Link className="mw-btn justify-center" to="#mw-upcoming">Attend a meeting</Link>
-        <Link className="mw-btn mw-btn-ghost justify-center" to={`/stories/data-centers${qs}`}>Follow a topic</Link>
-        <Link className="mw-btn mw-btn-ghost justify-center" to={base('map') + (qs ? `${qs}&view=numbers` : '?view=numbers')}>See the numbers</Link>
+    <section aria-labelledby="mw-take-part" className="mw-take-part">
+      <h2 id="mw-take-part" className="mw-display mw-h2 m-0">Take part in {scope}</h2>
+      <div className="mw-action-grid mt-4">
+        <a className="mw-action" href={next ? next.source_url : '#mw-upcoming'} target={next ? '_blank' : undefined} rel="noreferrer">
+          <span className="mw-eyebrow">Next meeting</span>
+          <strong>{next ? `${stripTitleDate(next.title || next.body_name || 'Meeting')}, ${humanDate(next.date)}` : 'No meeting scheduled on these topics'}</strong>
+          <span className="mw-note">{next ? `${[next.jurisdiction_name, next.state_code].filter(Boolean).join(', ')} · open the official agenda ↗` : 'See upcoming meetings elsewhere'}</span>
+        </a>
+        <Link className="mw-action" to={`/stories/data-centers${qs}`}>
+          <span className="mw-eyebrow">Follow data centers</span>
+          <strong>Every count and quote for {scope}</strong>
+          <span className="mw-note">Open the data center story →</span>
+        </Link>
+        <a className="mw-action" href="#mw-facts">
+          <span className="mw-eyebrow">How {scope} compares</span>
+          <strong>Income, housing and more, from the Census</strong>
+          <span className="mw-note">Open the place explorer ↓</span>
+        </a>
       </div>
-      <p className="text-sm mt-3 m-0" style={{ color: 'var(--mw-muted)' }}>Attending: open an official source link above for the agenda and how to comment. Following: a story page keeps the counts and quotes for your scope. Numbers: Census estimates for your place, with their year and source.</p>
     </section>
   )
 }
@@ -331,8 +423,8 @@ export function SectionHead({ eyebrow, title, note }: { eyebrow: string; title: 
   return (
     <div className="mb-4">
       <p className="mw-eyebrow">{eyebrow}</p>
-      <h2 className="mw-display text-3xl font-bold mt-1 mb-1">{title}</h2>
-      {note && <p className="text-[15px] m-0" style={{ color: 'var(--mw-muted)' }}>{note}</p>}
+      <h2 className="mw-display mw-h2 mt-1 mb-1">{title}</h2>
+      {note && <p className="mw-note m-0">{note}</p>}
     </div>
   )
 }

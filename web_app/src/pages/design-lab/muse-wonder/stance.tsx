@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { fetchTopicStates, fetchTopicStanceMap } from '../../../api/topics'
+import { fetchTopicPlaces, fetchTopicStates, fetchTopicStanceMap } from '../../../api/topics'
+import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../../../components/stance/MapSkeleton'
 import { fetchDataCenterPositions } from '../../../api/dataCenters'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { topicPositions } from '../../../utils/topicPositions'
@@ -58,10 +59,63 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
   const national = (
     <StoryStatesMap revealFullGrid phoneStateRow byState={statesQ.data?.states} quotes={quotes} stance={stance.length ? stance : undefined} stanceLoading={stanceQ.isLoading || posQ.isLoading} stanceUnit={slug === 'data-centers' ? 'speakers' : 'meetings'} positions={topicPositions(slug)} highlight={state} href={href} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} />
   )
-  if (statesQ.isPending || !topoWarm) return <div className="mw-skel" style={{ minHeight: 320 }} aria-label="Loading map" />
-  if (statesQ.isError) return <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>The map could not be loaded right now. The ranked stories below still work.</p>
-  if (!state) return national
+  if (statesQ.isPending || !topoWarm) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} label="Loading the map…" />
+  if (statesQ.isError) {
+    return (
+      <div className="mw-map-error" role="status">
+        <p className="m-0">The map couldn&apos;t load. The list below has the same numbers.</p>
+        <button type="button" className="mw-btn mw-btn-ghost" onClick={() => statesQ.refetch()}>Try again</button>
+      </div>
+    )
+  }
+  const topStates = [...(statesQ.data?.states ?? [])].sort((a, b) => b.meetings - a.meetings).slice(0, 5)
+  if (!state) {
+    return (
+      <>
+        {national}
+        <RankList title="Most meetings, by state" rows={topStates.map((r) => ({ key: r.state_code, name: r.state ?? STATE_CODE_TO_NAME[r.state_code] ?? r.state_code, n: r.meetings, href: href(r.state_code) }))} />
+      </>
+    )
+  }
   return (
-    <TopicCountyMap topicId={topicId} topicSlug={slug} stateCode={state} scopeCity={city} scopeLabel={city ? `${city}, ${state}` : (STATE_CODE_TO_NAME[state] ?? state)} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} positions={topicPositions(slug)} onPickState={(code) => navigate(code ? `${base(concept)}?state=${code}` : base(concept))} onDrill={(c) => navigate(`${base(concept)}?state=${state}${c ? `&city=${encodeURIComponent(c)}` : ''}`)} fallback={national} chrome={false} />
+    <div className="mw-scoped-map">
+      <div className="min-w-0">
+      <TopicCountyMap topicId={topicId} topicSlug={slug} stateCode={state} scopeCity={city} scopeLabel={city ? `${city}, ${state}` : (STATE_CODE_TO_NAME[state] ?? state)} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} positions={topicPositions(slug)} onPickState={(code) => navigate(code ? `${base(concept)}?state=${code}` : base(concept))} onDrill={(c) => navigate(`${base(concept)}?state=${state}${c ? `&city=${encodeURIComponent(c)}` : ''}`)} fallback={national} chrome={false} />
+      </div>
+      <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
+    </div>
+  )
+}
+
+function RankList({ title, rows }: { title: string; rows: Array<{ key: string; name: string; n: number; href: string; current?: boolean }> }) {
+  if (!rows.length) return null
+  return (
+    <div className="mw-rank">
+      <h3 className="mw-h4 m-0">{title}</h3>
+      <ol className="m-0 p-0" style={{ listStyle: 'none' }}>
+        {rows.map((r, i) => (
+          <li key={r.key}>
+            <a className="mw-rank-row" href={r.href} aria-current={r.current ? 'true' : undefined}>
+              <span><span className="mw-mono mw-rank-n">{i + 1}</span> {r.name}</span>
+              <span className="mw-mono">{r.n.toLocaleString('en-US')}</span>
+            </a>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
+}
+
+function StatePlaces({ topicId, state, city, concept }: { topicId: number; state: string; city: string | null; concept: string }) {
+  const placesQ = useQuery({ queryKey: ['mw', 'places', topicId, state], queryFn: () => fetchTopicPlaces(topicId, state), staleTime: 5 * 60_000, retry: 1 })
+  const rows = (placesQ.data?.by_place ?? []).filter((p) => p.jurisdiction_name).slice(0, 5)
+  const stateName = STATE_CODE_TO_NAME[state] ?? state
+  if (placesQ.isPending) return <div className="mw-skel" aria-label="Loading places" />
+  if (!rows.length) return <p className="mw-note m-0">No governments in {stateName} have meetings on this yet.</p>
+  return (
+    <RankList
+      title={`Most meetings in ${stateName}`}
+      rows={rows.map((p) => ({ key: p.jurisdiction_id, name: p.jurisdiction_name!, n: p.meetings, current: Boolean(city && p.jurisdiction_name!.toLowerCase().startsWith(city.toLowerCase())), href: `${base(concept)}?state=${state}&city=${encodeURIComponent(p.jurisdiction_name!)}` }))}
+    />
   )
 }

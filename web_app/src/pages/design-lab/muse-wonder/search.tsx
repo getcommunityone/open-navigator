@@ -1,17 +1,30 @@
 // Concept A — Search first (#2116): ask a question, get an answer whose every claim links to its source.
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
 import { highlightSnippet } from '../../../lib/highlight'
-import { AddressSearch, LabShell, SectionHead, StoriesGrid, TakePart, TopicPills, UpcomingMeetings } from './shared'
-import { lazy, Suspense } from 'react'
+import { fetchTopicStates } from '../../../api/topics'
+import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
+import { LabShell, SectionHead, StoriesGrid, TakePart, TopicPills, UpcomingMeetings } from './shared'
+import { TOPICS, cleanSnippet, humanDate, isWeakMatch, placePhrase, useLabScope } from './data'
+
 const LabStanceMap = lazy(() => import('./stance'))
-const stanceFallback = <div className="mw-skel" style={{ minHeight: 320 }} aria-label="Loading map" />
+const PlaceExplorer = lazy(() => import('./explorer'))
+const loadingMap = <div className="mw-skel" style={{ minHeight: 320 }} role="status" aria-label="Loading the map">Loading the map…</div>
 
-import { TOPICS, cleanSnippet, placePhrase , useLabScope } from './data'
+interface Decision { title: string; subtitle?: string; description?: string; url?: string; metadata?: { meeting_date?: string; jurisdiction?: string; state_code?: string } }
 
-interface Decision { title: string; subtitle?: string; description?: string; url?: string }
+/** "2,257 meetings on data centers. 1,235 on Flock cameras." from the same counts the story cards show. */
+function LiveLine({ state }: { state: string | null }) {
+  const dc = useQuery({ queryKey: ['mw', 'story', 'data-centers', state ?? '', ''], queryFn: () => fetchTopicStates(100001, { ...(state ? { state } : {}), quotes_per_state: 5 }), staleTime: 5 * 60_000, retry: 1 })
+  const fl = useQuery({ queryKey: ['mw', 'story', 'license-plate-readers', state ?? '', ''], queryFn: () => fetchTopicStates(100004, { ...(state ? { state } : {}), quotes_per_state: 5 }), staleTime: 5 * 60_000, retry: 1 })
+  const a = dc.data?.total_meetings
+  const b = fl.data?.total_meetings
+  if (typeof a !== 'number' || typeof b !== 'number') return <p className="mw-live" aria-hidden="true">&nbsp;</p>
+  const where = state ? `In ${STATE_CODE_TO_NAME[state] ?? state}: ` : ''
+  return <p className="mw-live">{where}<strong>{a.toLocaleString('en-US')}</strong> meetings on data centers. <strong>{b.toLocaleString('en-US')}</strong> on Flock cameras.</p>
+}
 
 export default function SearchConcept() {
   const { state, city, label } = useLabScope()
@@ -19,8 +32,8 @@ export default function SearchConcept() {
   const qParam = sp.get('q') ?? ''
   const [q, setQ] = useState(qParam)
   const topic = sp.get('topic') ?? 'data-centers'
-  const topicDef = TOPICS.find((t) => t.id === topic) ?? TOPICS[0]
-  const mapTopic = topicDef.topicId ? topicDef : TOPICS[0]
+  const topicDef = TOPICS.find((t) => t.id === topic) ?? TOPICS[0]!
+  const mapTopic = topicDef.topicId && (topicDef.id === 'data-centers' || topicDef.id === 'license-plate-readers') ? topicDef : TOPICS[0]!
   const resultsQ = useQuery({
     queryKey: ['mw', 'answer', qParam, state ?? '', city ?? ''],
     queryFn: async () => {
@@ -34,58 +47,70 @@ export default function SearchConcept() {
   })
   const results = resultsQ.data?.results.decisions ?? []
   const submit = (e: React.FormEvent) => { e.preventDefault(); const n = new URLSearchParams(sp); if (q.trim()) n.set('q', q.trim()); else n.delete('q'); setSp(n, { preventScrollReset: true }) }
+  const place = placePhrase(state, city)
   return (
     <LabShell concept="search">
-      <section className="mw-wrap pt-10 pb-6 text-center" style={{ maxWidth: 860 }}>
-        <p className="mw-eyebrow">CommunityOne · Search first</p>
-        <h1 className="mw-display font-bold mt-2" style={{ fontSize: 'clamp(34px,6vw,56px)', lineHeight: 1.05 }}>What did your town decide —<br />in the words actually said?</h1>
-        <p className="text-lg mt-3" style={{ color: 'var(--mw-muted)' }}>Ask about a decision in {placePhrase(state, city)}. Every answer quotes the meeting record and links to its source. No summaries without evidence.</p>
-        <form onSubmit={submit} role="search" aria-label="Search decisions" className="flex flex-col sm:flex-row gap-2 mt-6">
-          <label className="sr-only" htmlFor="mw-q">Search decisions</label>
-          <input id="mw-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Try “property tax”, “Flock cameras” or “data center”…" className="flex-1 rounded-full border px-5 py-3 bg-white" style={{ borderColor: 'var(--mw-line)', minHeight: 52, fontSize: 17 }} />
-          <button type="submit" className="mw-btn justify-center" style={{ minHeight: 52 }}>Search the record</button>
+      <section className="mw-wrap mw-hero">
+        <h1 className="mw-display mw-h1">What did your town decide, in the words actually said?</h1>
+        <p className="mw-lede-lg">Search local government meetings {state ? `in ${place}` : 'across the United States'}. Every answer quotes the record and links to the source.</p>
+        <form onSubmit={submit} role="search" aria-label="Search the record" className="mw-search">
+          <label className="sr-only" htmlFor="mw-q">Search a topic</label>
+          <input id="mw-q" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a topic…" />
+          <button type="submit" className="mw-btn">Search the record</button>
         </form>
-        <div className="text-left mt-5 mw-card p-4"><p className="font-semibold mb-2">Or start with your place</p><AddressSearch /></div>
+        <LiveLine state={state} />
       </section>
 
       {qParam && (
-        <section className="mw-wrap pb-4" style={{ maxWidth: 860 }} aria-label="Answer">
-          <SectionHead eyebrow={`Answer for ${placePhrase(state, city)}`} title={`“${qParam}”`} note={resultsQ.data ? `${resultsQ.data.total_results.toLocaleString('en-US')} decisions on record in ${placePhrase(state, city)} match. Showing the ${Math.min(6, resultsQ.data.total_results)} strongest below, each with its evidence and source.` : undefined} />
+        <section className="mw-wrap mw-section" aria-label="Answer">
+          <SectionHead eyebrow={`Answer for ${place}`} title={`“${qParam}”`} note={resultsQ.data ? `${resultsQ.data.total_results.toLocaleString('en-US')} decisions on record in ${place} match. The strongest ${Math.min(6, resultsQ.data.total_results)}, each with its source:` : undefined} />
           {resultsQ.isPending ? <div className="mw-skel" aria-label="Searching" /> : resultsQ.isError ? (
-            <p className="mw-card p-5 text-sm">Search is unavailable right now. The stories below still work.</p>
+            <p className="mw-card p-5 m-0">Search is unavailable right now. The stories below still work.</p>
           ) : results.length === 0 ? (
-            <p className="mw-card p-5 text-sm">No decisions on record in {placePhrase(state, city)} match “{qParam}”. That is the honest answer for this scope — broaden to the state or National above, or try different words.</p>
+            <p className="mw-card p-5 m-0">No decisions on record in {place} match “{qParam}”. Broaden the place above, or try other words.</p>
           ) : (
-            <ol style={{ listStyle: 'none', padding: 0 }} className="flex flex-col gap-3 m-0">
-              {results.map((r, i) => (
-                <li key={i} className="mw-card p-5">
-                  <p className="mw-eyebrow">Source {i + 1} · Decision record</p>
-                  <h3 className="font-bold text-lg mt-1">{r.title}</h3>
-                  {r.subtitle && <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>{r.subtitle}</p>}
-                  {r.description && <p className="mw-quote mt-2">{highlightSnippet(cleanSnippet(r.description))}&rdquo;</p>}
-                  {r.url && <Link className="mw-table-link text-sm" to={r.url}>Open the source record →</Link>}
-                </li>
-              ))}
+            <ol className="mw-answers">
+              {results.map((r, i) => {
+                const quote = cleanSnippet(r.description)
+                const where = [r.metadata?.jurisdiction, r.metadata?.state_code].filter(Boolean).join(', ')
+                return (
+                  <li key={i} className="mw-card p-5">
+                    <p className="mw-eyebrow m-0">Source {i + 1}</p>
+                    <h3 className="mw-h3 mt-1 mb-0">{r.title}</h3>
+                    {quote && !isWeakMatch(quote) && <blockquote className="mw-quote mt-2 mb-0">{highlightSnippet(quote)}</blockquote>}
+                    <p className="mw-source">{[where, humanDate(r.metadata?.meeting_date), 'Decision record'].filter(Boolean).join(' · ')}{r.url && <> · <Link className="mw-table-link" to={r.url}>Open the record</Link></>}</p>
+                  </li>
+                )
+              })}
             </ol>
           )}
         </section>
       )}
 
-      <section className="mw-wrap py-6">
-        <SectionHead eyebrow="Start with a story" title="Four topics every town is deciding" note={`Counts and quotes are for ${label}; a wider count always says so on the card.`} />
-        <TopicPills value={topic} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
-        <div className="mt-4"><StoriesGrid state={state} city={city} /></div>
+      <section className="mw-wrap mw-section">
+        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label}. A card that uses a wider area says so.`} />
+        <StoriesGrid state={state} city={city} />
       </section>
 
-      <section className="mw-wrap py-6">
-        <SectionHead eyebrow="Where people stand" title={`${mapTopic.label} across the map`} note="Pick a state to re-scope this page. Colour means a side only — never “more”." />
-        <div className="mw-card p-3 sm:p-5">
-          <Suspense fallback={stanceFallback}><LabStanceMap topicId={mapTopic.topicId!} slug={mapTopic.id === 'license-plate-readers' ? 'license-plate-readers' : 'data-centers'} state={state} city={city} concept="search" /></Suspense>
+      <section className="mw-wrap mw-section">
+        <SectionHead eyebrow="Where people stand" title={`${mapTopic.label}: who spoke for and against`} note={state ? 'Pick a town on the map to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
+        <TopicPills only={['data-centers', 'license-plate-readers']} value={mapTopic.id} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
+        <div className="mw-card p-3 sm:p-5 mt-3">
+          <Suspense fallback={loadingMap}><LabStanceMap topicId={mapTopic.topicId!} slug={mapTopic.id === 'license-plate-readers' ? 'license-plate-readers' : 'data-centers'} state={state} city={city} concept="search" /></Suspense>
         </div>
+        <p className="mw-small mt-2 mb-0">Red, green and purple mean a side only: spoke against, spoke for, spoke with no side. Grey means no side on record. Census values below are blue.</p>
       </section>
 
-      <section className="mw-wrap py-6 flex flex-col gap-4" id="mw-upcoming">
+      <section className="mw-wrap mw-section" id="mw-upcoming">
         <UpcomingMeetings state={state} city={city} />
+      </section>
+
+      <section className="mw-wrap mw-section" id="mw-facts">
+        <SectionHead eyebrow="Facts about my place" title={`How ${city ?? (state ? (STATE_CODE_TO_NAME[state] ?? state) : 'your state')} compares`} note="U.S. Census Bureau, American Community Survey. Pick a measure and a year." />
+        <Suspense fallback={<div className="mw-skel" style={{ minHeight: 360 }} aria-label="Loading the place explorer" />}><PlaceExplorer state={state} city={city} /></Suspense>
+      </section>
+
+      <section className="mw-wrap mw-section">
         <TakePart state={state} city={city} />
       </section>
     </LabShell>

@@ -79,3 +79,67 @@ export function quoteScore(cleaned: string): number {
   if (/^(I['’]m going to talk|To clarify|Light Manufacturing in order)/i.test(plain)) s -= 2
   return s
 }
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+/** "Oct 13, 2026" from "2026-10-13" (or an ISO timestamp); null when it isn't a real date. */
+export function humanDate(v: string | null | undefined): string | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? '')
+  if (!m) return null
+  const mo = Number(m[2])
+  if (mo < 1 || mo > 12) return null
+  return `${MONTHS[mo - 1]} ${Number(m[3])}, ${m[1]}`
+}
+
+/** The date block of a meeting row: { month: "Dec", day: "7" }. */
+export function dateParts(v: string): { month: string; day: string; weekday: string } | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v)
+  if (!m) return null
+  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]))
+  return { month: MONTHS[d.getMonth()]!, day: String(d.getDate()), weekday: d.toLocaleDateString('en-US', { weekday: 'short' }) }
+}
+
+const DATE_WORDS =
+  '(?:(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\\.? \\d{1,2},? \\d{4}|\\d{1,2}/\\d{1,2}/\\d{2,4}|\\d{4}-\\d{2}-\\d{2})'
+const LEAD_DATE = new RegExp(`^\\s*${DATE_WORDS}\\s*[-–—:,]?\\s*`, 'i')
+const TRAIL_DATE = new RegExp(`\\s*[-–—:,]?\\s*${DATE_WORDS}\\s*$`, 'i')
+
+/** A meeting title without the date it repeats: "December 7, 2026 Board of Supervisors Meeting" → "Board of
+ *  Supervisors meeting". Words are only removed, never added; a title that is only a date comes back unchanged. */
+export function stripTitleDate(title: string | null | undefined): string {
+  const t = (title ?? '').trim()
+  const out = t.replace(LEAD_DATE, '').replace(TRAIL_DATE, '').trim()
+  if (!out) return t
+  return out.replace(/\bMeeting$/, 'meeting')
+}
+
+/**
+ * True when every highlighted word in a passage is part of a proper name ("Flock Safety", "Healthcare Authority",
+ * "Delaney Property Group") rather than the topic used as a topic. A name-like mark is capitalised, isn't the first
+ * word of a sentence, and sits next to another capitalised word.
+ */
+// Names that contain a topic word but aren't the topic, matched however they're capitalised in a transcript.
+const KNOWN_NAMES = [['flock', 'safety'], ['healthcare', 'authority'], ['health', 'care', 'authority']]
+const nameRe = (words: string[]) => new RegExp(words.map((w) => `(?:<mark>)?${w}(?:</mark>)?`).join('\\s+'), 'gi')
+
+export function isWeakMatch(raw: string): boolean {
+  if (!raw.includes('<mark>')) return false
+  const cleaned = KNOWN_NAMES.reduce((t, words) => t.replace(nameRe(words), words.join(' ')), raw)
+  if (!cleaned.includes('<mark>')) return true
+  const marks = [...cleaned.matchAll(/<mark>(.*?)<\/mark>/g)]
+  if (!marks.length) return false
+  const plain = cleaned.replace(/<\/?mark>/g, '')
+  const words = plain.split(/\s+/)
+  const strip = (w: string) => w.replace(/^[^\w]+|[^\w]+$/g, '')
+  const isCap = (w: string | undefined) => Boolean(w && /^[A-Z]/.test(strip(w)))
+  const sentenceStart = (i: number) => i === 0 || /[.!?:]["'”]?$/.test(words[i - 1] ?? '')
+  const markWords = new Set(marks.flatMap((m) => m[1]!.split(/\s+/).map(strip).filter(Boolean)))
+  let topical = false
+  words.forEach((w, i) => {
+    if (!markWords.has(strip(w))) return
+    const nameLike = isCap(w) && !sentenceStart(i) && ((isCap(words[i + 1]) && !sentenceStart(i + 1)) || (isCap(words[i - 1]) && !sentenceStart(i - 1)))
+    const sentenceName = isCap(w) && sentenceStart(i) && isCap(words[i + 1]) && !markWords.has(strip(words[i + 1] ?? ''))
+    if (!nameLike && !sentenceName) topical = true
+  })
+  return !topical
+}
