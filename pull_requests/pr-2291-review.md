@@ -5,7 +5,7 @@ title: "feat(stories): data center sites drill down in place on a street map; ro
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: 2dcf81d6331ee200a25b6b88e4d600acaafa2e90
+head_sha: 1df3dc56701f7b5989eff7eb14a638c4096f5006
 verdict: approve
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #2291 on `feat/2279-site-street-map`. Heuristic r
 ## Scope of Change
 
 - `api/routes/data_center_site_points.py`
+- `pull_requests/pr-2291-review.md`
 - `tests/test_api_data_center_site_points.py`
 - `web_app/src/components/stance/CameraClusterMap.tsx`
 - `web_app/src/components/stance/CameraLayerFrame.tsx`
@@ -37,7 +38,7 @@ Automated review (#648) for PR #2291 on `feat/2279-site-street-map`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `2dcf81d6331e`.
+See the PR checks on `1df3dc56701f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
