@@ -60,6 +60,9 @@ export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean;
   if (o.requested === 'cameras' && o.hasCameras) return { layer: 'cameras', fellBack: false }
   if (o.requested === 'cities') return { layer: 'cities', fellBack: false }
   if (o.hasSides) return { layer: 'comments', fellBack: false }
+  // #2407 (owner: "If am on comments and go from national to state it should stay on comments"): Comments, asked for or
+  // the default, never turns into a locations layer on its own. With no sides here it shows the towns with meetings.
+  if (o.requested == null || o.requested === 'comments') return { layer: 'cities', fellBack: true }
   return { layer: plain, fellBack: true }
 }
 

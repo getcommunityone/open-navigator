@@ -6,10 +6,10 @@ const SELECTED = '#354F52'
 
 /**
  * "Comments | Data center locations" (#2233, #2245): the one switch on a data-centers map, a pill toggle with an icon on
- * each side and the selected side filled slate green. Comments is off where no public comment took a side, so the reader never
- * picks an empty map.
+ * each side and the selected side filled slate green. Comments stays open where no public comment took a side: it then
+ * shows the towns with meetings and says so (#2407), rather than handing the reader a layer they didn't pick.
  */
-export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sites' }: { layer: MapLayer; hasSides: boolean; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' }) {
+export default function LayerSwitch({ layer, onLayer, locations = 'sites' }: { layer: MapLayer; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' }) {
   const options = [
     { id: 'comments' as const, Icon: MessageSquare },
     locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : { id: 'sites' as const, Icon: MapPin },
@@ -22,15 +22,13 @@ export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sit
       style={{ display: 'inline-flex', alignItems: 'stretch', maxWidth: '100%', boxSizing: 'border-box', padding: 3, gap: 2, borderRadius: 9999, background: '#eef1f5', border: '1px solid #c9d1dc' }}
     >
       {options.map(({ id, Icon }) => {
-        const on = layer === id
-        const off = id === 'comments' && !hasSides
+        // #2407: the towns view is Comments with no sides yet, so Comments stays the selected option.
+        const on = layer === id || (id === 'comments' && layer === 'cities')
         return (
           <button
             key={id}
             type="button"
             aria-pressed={on}
-            disabled={off}
-            title={off ? 'No public comments took a side here yet' : undefined}
             onClick={() => onLayer(id)}
             style={{
               display: 'inline-flex',
@@ -47,8 +45,7 @@ export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sit
               fontWeight: 700,
               fontSize: '0.9rem',
               lineHeight: 1.2,
-              cursor: off ? 'not-allowed' : on ? 'default' : 'pointer',
-              opacity: off ? 0.45 : 1,
+              cursor: on ? 'default' : 'pointer',
               // A narrow column (the state map's side panel) wraps the words inside the pill rather than cutting them off.
               textAlign: 'left',
             }}

@@ -894,7 +894,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2229/#2308: the camera layer is its own server-clustered map in the same frame, with the switch to go back to comments.
   if (choice.layer === 'cameras') {
     const camState = zoom?.stateCode ?? null
-    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} controls={<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />} />
+    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} controls={<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />} />
   }
 
   return (
@@ -910,7 +910,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg

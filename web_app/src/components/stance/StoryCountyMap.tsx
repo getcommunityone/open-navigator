@@ -768,10 +768,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
-    return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations="cameras" /> : null} />
+    return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="cameras" /> : null} />
   // #2279: data center sites are a street map in the same frame, drilled in place (numbers split as you zoom, pins open).
   if (shown === 'sites')
-    return <SiteLayerFrame sites={siteList} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations="sites" /> : null} />
+    return <SiteLayerFrame sites={siteList} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} onLayer={onLayer} locations="sites" /> : null} />
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -814,7 +814,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
               {!chrome && note && (
