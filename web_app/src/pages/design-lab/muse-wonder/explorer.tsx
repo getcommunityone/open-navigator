@@ -302,7 +302,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
               })}
             </svg>
           ) : <div className="mw-skel" style={{ minHeight: 300 }} aria-label="Loading map shapes" />}
-          <p className="text-xs px-2 pb-1 flex flex-wrap gap-x-4 gap-y-1" style={{ color: 'var(--mw-muted)' }}><span><span style={{ color: '#aab8d2' }}>■</span> lower value</span><span style={{ color: '#1d4ed8', fontWeight: 700 }}>■ darker blue = higher value (not a side)</span><span><span style={{ color: '#e7e5e4' }}>■</span> no figure on record</span></p>
+          <p className="text-xs px-2 pb-1 flex flex-wrap gap-x-4 gap-y-1" style={{ color: 'var(--mw-muted)' }}><span><span style={{ color: colorFromT(0) }}>■</span> lower value</span><span style={{ color: colorFromT(1), fontWeight: 700 }}>■ darker blue = higher value (not a side)</span><span><span style={{ color: '#e7e5e4' }}>■</span> no figure on record</span></p>
           <p className="text-xs px-2" style={{ color: 'var(--mw-muted)' }}>{level === 'nation' ? 'Tap or click a state, or use the picker below.' : level === 'state' ? 'Tap or click a county, or a row in the list.' : 'Tap a town in the list to see its value.'}</p>
           {level === 'nation' && (
             <label className="flex flex-col gap-1 text-sm font-semibold px-2 pb-2">Go to a state
