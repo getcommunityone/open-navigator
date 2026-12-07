@@ -2069,6 +2069,18 @@ sources:
           and Look-Alike Sites" file, one row per site, keyed by its BPHC assigned number (#2285). Landed by
           `python -m ingestion.shelters.hrsa`. Public U.S. government data, no personal data. record is the CSV
           row with HRSA's column names; staging reads the newest load only.
+      - name: bronze_hsds_record
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Records from Open Referral HSDS 3.0 feeds, one row per (source, resource, record_id) (#2309). Landed raw by
+          `python -m ingestion.shelters.hsds --source <source>`. Today: feedam = Feed America (https://feedam.org),
+          U.S. food-assistance listings, CC BY 4.0, credit "Data from Feed America, feedam.org, EIN 92-1761881".
+          resource is the HSDS resource (services, locations, addresses, phones, service_at_location, attributes,
+          taxonomy_terms). HSDS contacts (named staff) are never fetched.
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at

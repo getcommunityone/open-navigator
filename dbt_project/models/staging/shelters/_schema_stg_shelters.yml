@@ -55,3 +55,24 @@ models:
         description: "WGS 84 latitude (HRSA's Y coordinate)."
       - name: longitude
         description: "WGS 84 longitude (HRSA's X coordinate)."
+  - name: stg_hsds__service_location
+    description: >
+      One row per service at its location from an HSDS 3.0 feed (bronze.bronze_hsds_record), with the feed's own
+      categories (taxonomy_term_ids). Today: Feed America food-assistance listings (CC BY 4.0).
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [source, service_id]
+    columns:
+      - name: source
+        description: "Which HSDS feed (feedam)."
+        tests: [not_null]
+      - name: service_id
+        description: "The feed's service id; with source, the primary key."
+        tests: [not_null]
+      - name: taxonomy_term_ids
+        description: "The feed's categories for the service, e.g. {food-pantries}."
+      - name: latitude
+        description: "WGS 84 latitude; null when missing, 0,0 or out of range."
+      - name: longitude
+        description: "WGS 84 longitude; null when missing, 0,0 or out of range."
