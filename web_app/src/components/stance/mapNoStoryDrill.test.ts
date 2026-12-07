@@ -7,6 +7,7 @@ const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), 'utf8'
 const county = read('./StoryCountyMap.tsx')
 const screen = read('./StoryScreenView.tsx')
 const topic = read('../../pages/TopicStory.tsx')
+const dataStory = read('../../pages/DataStory.tsx')
 
 /** Every `<StoryStatesMap …/>` element in a file, props included. */
 const statesMaps = (src: string) => [...src.matchAll(/<StoryStatesMap\b[\s\S]*?\/>/g)].map((m) => m[0])
@@ -43,9 +44,11 @@ describe('no story map click opens or narrows a story (#2332)', () => {
   })
 
   it('a new story place resets the map drill, so the map follows it', () => {
-    const apply = topic.match(/const applyPlace = useCallback\([\s\S]*?\n {2}\)\n/)
-    expect(apply).not.toBeNull()
-    expect(apply![0]).toMatch(/n\.delete\(MAP_STATE_PARAM\)/)
+    for (const src of [topic, dataStory]) {
+      const apply = src.match(/const applyPlace = useCallback\([\s\S]*?\n {2}\)\n/)
+      expect(apply).not.toBeNull()
+      expect(apply![0]).toMatch(/\.delete\(MAP_STATE_PARAM\)/)
+    }
   })
 
   it('choosing a state on a story screen county map moves the map, not the story', () => {

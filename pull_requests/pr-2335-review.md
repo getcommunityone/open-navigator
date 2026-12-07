@@ -45,14 +45,14 @@ None.
 ### 🟡 Should fix (Important)
 
 - Found and fixed in review: choosing a new story place while the map was drilled elsewhere kept `map_state`, so the map
-  stayed on the old state. `applyPlace` now clears it, and a test covers it.
+  stayed on the old state. `applyPlace` in `TopicStory.tsx` and `DataStory.tsx` now clears it, and a test covers both.
 
 ### 🔵 Nit (Minor)
 
 - The tests check how the code is wired by reading the source, because vitest here has no DOM. The live tap path belongs to
   `web_app/e2e/map-taps.check.mjs`. That check still expects the old "tap opens the story" and is tracked as #2336.
-- The home cards' `applyPlace` (`HomeDataStories`, `HomeTopicStoryCard`) may keep a stale `map_state` the same way. That is
-  out of scope here; check it with #2336.
+- The home page's place setter (`HomeV9.tsx` `applyTitlePlace`) and `DataStories.tsx` may keep a stale `map_state` the
+  same way. They are a separate path and are tracked as #2337.
 
 ## Verdict
 
