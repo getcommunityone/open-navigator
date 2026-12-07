@@ -44,7 +44,9 @@
       ]
     }
   ],
-  "axe": {"violations_desktop": 0, "violations_phone": 0},
-  "checks": {"tsc": "pass", "lint": "pass", "build": "pass"},
-  "ceilings": "Recommended concept (stories) scored 6-7 on the first independent round, so the 9+ bar is not met. A second independent review was not run after the round-1 fixes. The fixes above target round-1 findings, but nothing has been re-scored, so the scores above are round 1 only. Search and map stay below 7 on mobile. The map concept's explorer is a separate view (?view=numbers), and the search and stories concepts link to it rather than embed it. Data-center stance colours are all grey on the national map because the production state-map has no side counts (every by_state row has public_for/against 0), so the map cannot show stance on the national view. Production returns 404 for default-proposition, divergence and recorded-meetings coverage; the concepts render without them. axe ran on the build before the final round of fixes."
+  "axe": {"violations_desktop": 0, "violations_phone": 0, "run": "final build, 2026-12-06, wcag2a/wcag2aa/wcag21a/wcag21aa/wcag22aa, 1440 and 390, search/map/stories/map-numbers"},
+  "checks": {"tsc": "pass", "lint": "pass", "build": "pass (vite build to temp dir; npm run build not run)"},
+  "screenshots": "All 27 re-shot on the final build, 2026-12-06. Round-1 scores were taken on the older shots.",
+  "status": "stopped on demand after round 1 and the round-2 checks. No second independent review was run, so no new scores exist.",
+  "ceilings": "Recommended concept (stories) scored 6-7 on the first independent round, so the 9+ bar is not met. A second independent review was not run after the round-1 fixes. The fixes above target round-1 findings, but nothing has been re-scored, so the scores above are round 1 only. Search and map stay below 7 on mobile. The map concept's explorer is a separate view (?view=numbers), and the search and stories concepts link to it rather than embed it. Data-center stance colours are all grey on the national map because the production state-map has no side counts (every by_state row has public_for/against 0), so the map cannot show stance on the national view. Production returns 404 for default-proposition, divergence and recorded-meetings coverage; the concepts render without them."
 }

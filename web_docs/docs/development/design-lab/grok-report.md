@@ -51,23 +51,23 @@ Not run. The fixes above were lint-checked, built, and their screenshots re-shot
 
 ## Screenshots
 
-Screenshots are at `/design-lab/grok/shots/`. **They do not all match the committed code.** Round 1 was scored on shots taken before the round-1 fixes. A later partial run re-shot only `search-390`, `search-768`, `search-1440` and `map-390`, and it was stopped before the rest. A full re-shot is needed before any score is taken as current.
+Screenshots are at `/design-lab/grok/shots/`. All 27 were re-shot on 2026-12-06 from the rebuilt bundle at the final code (`useUpcoming.ts` type fix included). Round 1 was scored on shots taken before the round-1 fixes, so **the round-1 scores still describe the older screenshots, not the current build.** Nothing has been re-scored since.
 
 - Search: [1440](/design-lab/grok/shots/search-1440.png), [768](/design-lab/grok/shots/search-768.png), [390](/design-lab/grok/shots/search-390.png), [Tuscaloosa 1440](/design-lab/grok/shots/search-scoped-1440.png)
 - Map: [1440](/design-lab/grok/shots/map-1440.png), [768](/design-lab/grok/shots/map-768.png), [390](/design-lab/grok/shots/map-390.png), [Tuscaloosa 1440](/design-lab/grok/shots/map-scoped-1440.png)
 - Stories: [1440](/design-lab/grok/shots/stories-1440.png), [768](/design-lab/grok/shots/stories-768.png), [390](/design-lab/grok/shots/stories-390.png), [Tuscaloosa 1440](/design-lab/grok/shots/stories-scoped-1440.png)
 - Place explorer: [nation](/design-lab/grok/shots/map-explorer-nation-1440.png), [Alabama](/design-lab/grok/shots/map-explorer-state-1440.png), [Tuscaloosa county](/design-lab/grok/shots/map-explorer-county-1440.png)
 
-Note on the screenshot run: the shoot script's fixed 2-second wait was too short for the stance map, which draws after its data arrives. The script was run unchanged against a local preview server whose HTML carried a hold that waits for the map to draw. That hold is a local-only change and is not in the branch.
+Note on the screenshot run: the shoot script's fixed 2-second wait was not always long enough. Two 1440 shots (`stories-1440`, `map-explorer-county-1440`) first caught the "Loading…" fallback, and an earlier run caught a 404 page because the preview server had no build. The final set was taken with a temporary driver outside the repo. It is `tools/design-lab/shoot.mjs` plus a wait for the page text to clear "Loading" and for `main` to fill. The driver was removed afterward and is not in the branch. Every shot is now a rendered page, not a fallback.
 
 ## Checks
 
 | Check | Result | Note |
 |---|---|---|
-| `tsc --noEmit` | pass | Run on the tree before the last round of edits. Not re-run after them. |
-| eslint, `--max-warnings 0` | pass | Run on `src/pages/design-lab/grok`, `src/App.tsx`, and the changed files. |
-| `vite build` | pass | Built to a temp directory. `npm run build` was not run, because it writes into `api/static`. |
-| axe-core, WCAG 2.2 AA (`wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa`) | 0 violations at 1440 and 390, for all six concept and width pairs | Run on the build before the last round of fixes. |
+| `tsc --noEmit` | pass | Re-run on the final tree. It had failed on `useUpcoming.ts` (a `meeting` null-check after use), which is fixed. |
+| eslint on `src/pages/design-lab`, `src/App.tsx` | pass | Re-run on the final tree. |
+| `vite build` | pass | Built to a temp directory. `npm run build` was not run here. It writes into `api/static`, which is gitignored. |
+| axe-core, WCAG 2.2 AA (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`) | 0 violations at 1440 and 390 on search, map, stories, and the map's numbers view (8 runs) | Re-run on the final build. |
 
 ## Recommendation
 
@@ -83,6 +83,5 @@ Known weaknesses:
 ## What the brief asked for that is not done
 
 - A second and later independent review. Without it, nothing shows a score above 7, and the 9+ bar is not met.
-- A fresh `tsc` and axe run after the last fixes.
-- `npm run build`, which writes into `api/static`.
+- `npm run build` (the full script, which writes into the gitignored `api/static`). The equivalent `vite build` passed to a temp directory.
 - The later blind cross-judgement and the merge into `chore/<issue>-design-lab-compare`. Those are for the later chat.

@@ -96,8 +96,9 @@ export function useUpcoming(stateCode: string | null, city: string | null, state
     for (const row of rows) {
       for (const item of row.items) {
         const meeting = toMeeting(item, row.label, note)
+        if (!meeting) continue
         const key = `${meeting.date}|${meeting.title.toLowerCase()}|${meeting.where.toLowerCase()}`
-        if (!meeting || seen.has(meeting.id) || seen.has(key)) continue
+        if (seen.has(meeting.id) || seen.has(key)) continue
         seen.add(meeting.id)
         seen.add(key)
         out.push(meeting)
