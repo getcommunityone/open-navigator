@@ -18,6 +18,7 @@ import { HomeStoryDrill } from './HomeTopicStoryCard'
 import { TopicSelect, type TopicControl } from './HomeStoryTitle'
 import '../../styles/story-actions.css'
 import '../../styles/home-place.css'
+import { track } from '../../lib/analytics'
 
 const QUOTES_PER_STATE = 12
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -147,7 +148,7 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
           Counted from local meeting recordings and transcripts that mention the topic.{heat}
         </p>
         <div className="home-story-actions">
-          <Link to={href} className="home-story-start">
+          <Link to={href} className="home-story-start" onClick={() => track('select_content', { content_type: 'story_start', item_id: topic.slug })}>
             See {subject} meetings <span aria-hidden="true">→</span>
           </Link>
         </div>

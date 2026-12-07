@@ -22,6 +22,7 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import TopicCountyMap from '../stance/TopicCountyMap'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
 import { storyStartHref } from '../../utils/storyNav'
+import { track } from '../../lib/analytics'
 
 /** A state's map passages, newest first, at most this many. */
 const QUOTES_PER_STATE = 12
@@ -181,6 +182,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         <div className="home-story-actions">
           <Link
             to={href}
+            onClick={() => track('select_content', { content_type: 'story_start', item_id: def.slug })}
             className="home-story-start"
           >
             {storyStartLabel(def.slug, label, def.subject)} <span aria-hidden="true">→</span>
