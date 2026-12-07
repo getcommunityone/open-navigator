@@ -136,7 +136,7 @@ function StateSide({ row, state, unit, scopeCity }: { scopeCity?: string | null;
   const pct = (n: number) => `${(n / total) * 100}%`
   return (
     <div className="mb-4">
-      <p className="m-0 text-[15px]"><span className="mw-chip-wide">All of {stateName}{scopeCity ? `, not just ${scopeCity}` : ''}</span> {row.speakers_against} of {total} {unit} against, {row.speakers_for} for.</p>
+      <p className="m-0 text-[15px]"><span className="mw-chip-wide" style={{ display: 'table', marginBottom: 4 }}>All of {stateName}{scopeCity ? `, not just ${scopeCity}` : ''}</span>{row.speakers_against} of {total} {unit} against, {row.speakers_for} for.</p>
       <div className="mw-side-bar" role="img" aria-label={`${row.speakers_against} against, ${row.speakers_for} for, ${total - row.speakers_against - row.speakers_for} no side, of ${total} ${unit} in ${stateName}`}>
         <span style={{ width: pct(row.speakers_against), background: BOX_COLORS.against }} />
         <span style={{ width: pct(row.speakers_for), background: BOX_COLORS.for }} />

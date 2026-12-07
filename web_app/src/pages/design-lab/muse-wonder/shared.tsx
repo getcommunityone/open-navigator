@@ -324,7 +324,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
                 {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.kind === 'record' ? 'Open the record' : 'Watch the moment'}</a></>}
               </figcaption>
             </figure>
-          ) : <p className="mw-note m-0">No clear, quotable line on record yet{city ? ` for ${city}` : ''}.{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
+          ) : <p className="mw-note m-0">No clear, quotable line on record yet for {s.quoteWidened || s.widened ? (stateName || 'this state') : (city ?? (stateName || 'the United States'))}.{s.kind === 'record' && s.count > 0 && <> <Link className="mw-table-link" to={`/search?${new URLSearchParams({ q: def.search, ...(state ? { state } : {}) }).toString()}`}>See the {s.count.toLocaleString('en-US')} decisions →</Link></>}{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
           <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link> <span className="text-xs" style={{ color: 'var(--mw-muted)' }}>adds it to your feed · free sign-in</span>
         </>
       )}
@@ -414,7 +414,7 @@ function CityRecordLine({ state, city }: { state: string | null; city: string | 
   return (
     <p className="m-0 mt-2 text-[16px]">
       {rec.latest && <>Newest {city} agenda we have collected: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
-      {rec.latest && (Date.now() - Date.parse(rec.latest.date)) / 864e5 > 90 && <strong>{Math.floor((Date.now() - Date.parse(rec.latest.date)) / (30.44 * 864e5))} months ago: we may be missing newer {city} agendas, so &ldquo;nothing scheduled&rdquo; may not mean nothing is planned. </strong>}
+      {rec.latest && (Date.now() - Date.parse(rec.latest.date)) / 864e5 > 90 && <span className="text-sm" style={{ color: 'var(--mw-muted)' }}>({Math.floor((Date.now() - Date.parse(rec.latest.date)) / (30.44 * 864e5))} months ago; newer agendas may be missing.) </span>}
       <Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `All ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings →` : `All ${city} meetings →`}</Link>
     </p>
   )
