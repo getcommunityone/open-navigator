@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_curated_topic_source
+    description: "Typed, trimmed rows of the curated_topic_source seed (#2205). One row per url."
+    columns:
+      - name: url
+        tests: [unique, not_null]
+      - name: kind
+        tests:
+          - accepted_values:
+              values: [news, official]
