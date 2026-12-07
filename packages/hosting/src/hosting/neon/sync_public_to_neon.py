@@ -107,6 +107,11 @@ RUNTIME_OWNED = frozenset(
         "stance_response",
         # the story's before and after question (#915), written the same way; it was left unclassified until #1775
         "stance_choice_response",
+        # claims of a person page and the edits a claimant makes (#2416: written by the running app)
+        "person_claim",
+        "person_profile_edit",
+        # a signed-in user's alerts for decisions near their places (#2416: written by the running app)
+        "proximity_alerts",
     }
 )
 
@@ -121,6 +126,9 @@ RUNTIME_OWNED = frozenset(
 DEDICATED_LOADER = frozenset(
     {
         "event_documents",
+        # the Databricks analysis queue (video_id + transcript text), staged by
+        # hosting/neon/stage_transcripts_to_analyze.py; never a site table (#2416)
+        "transcript_to_analyze",
     }
 )
 
@@ -156,6 +164,23 @@ NON_SERVING = frozenset(
         # Uncontested (consent) items (#932): ~41k rows, ~12 MB in gold. No endpoint reads
         # them yet; move to CIVIC_SERVING (after a size check) when #933 serves them.
         "event_uncontested_item",
+        # --- classified in #2416 (2026-12-07) ---
+        # PostGIS's own catalog views and table: the extension makes them on every database
+        "geography_columns",
+        "geometry_columns",
+        "spatial_ref_sys",
+        # full payroll history (~47 MB); the served latest year is jurisdiction_public_payroll_latest
+        "jurisdiction_public_payroll",
+        # all topic-nonprofit pairs (~69 MB); the API reads topic_organization_serving and topic_organization_count
+        "topic_organization",
+        # the API applies the student-event title rule inline (api/student_events.py), so the mart isn't read
+        "student_event_video",
+        # no API route reads these yet; move them when one does
+        "meeting_vote",
+        "organization_event",
+        "ballot_measure_data_center",
+        "data_center_community_action",
+        "data_center_community_action_source",
     }
 )
 
@@ -355,6 +380,49 @@ CIVIC_SERVING = frozenset(
     }
 )
 
+# Served objects copied only to Lakebase (production since 2026-12-07, #2390, #2416). Every one is read by an API
+# route, but together they are ~1.2 GB, more than Neon's whole 512 MB project, so the Neon targets skip them and
+# keep their budget. Lakebase has no such cap.
+LAKEBASE_SERVING = frozenset(
+    {
+        # meetings: headline per meeting (/api/meetings), OpenPublica meetings (#2199), video -> jurisdiction,
+        # the topic links behind the meeting-browse topic filter, and the viral-meeting signal
+        "meeting_headline",
+        "meeting_openpublica",
+        "meeting_video_jurisdiction",
+        "meeting_topic_link",
+        "viral_meeting_signal",
+        # topics: place pages, rankings, upcoming meetings, nonprofits, state legislation
+        "topic_place_meeting",
+        "topic_place_ranking",
+        "topic_upcoming",
+        "topic_organization_serving",
+        "topic_organization_count",
+        "topic_legislation_bill",
+        "topic_legislation_category",
+        # proposition readings (v4 topic readings, api/topic_readings.py) and their summaries
+        "proposition_meeting_reading",
+        "proposition_area_summary",
+        "proposition_place_summary",
+        # ballot measures and conferences tied to topics
+        "ballot_measure_result",
+        "ballot_measure_topic_link",
+        "conference",
+        "conference_topic_link",
+        # help and services: shelters and resources (#2285, #2397), 311 / boat registration links (#2379)
+        "homeless_resource",
+        "public_service_link",
+        # federal awards (/api/benchmark federal_opioid) and license-plate reader cameras (alpr routes)
+        "federal_award",
+        "alpr_camera",
+    }
+)
+
+
+def serving_set(target: str) -> frozenset:
+    """The served objects a target receives: Lakebase gets the Neon list plus LAKEBASE_SERVING."""
+    return CIVIC_SERVING | LAKEBASE_SERVING if target == "lakebase" else CIVIC_SERVING
+
 
 # Lakebase production (#2390, #2412): a publish login if one is set, else the API's own login.
 LAKEBASE_ENVS = ("LAKEBASE_PUBLISH_DATABASE_URL", "LAKEBASE_DATABASE_URL")
@@ -536,7 +604,7 @@ def _is_dns_failure(exc: BaseException) -> bool:
     return any(h in str(exc).lower() for h in _DNS_FAILURE_HINTS)
 
 
-def _serving_objects(local_conn) -> List[str]:
+def _serving_objects(local_conn, target: str = "prod") -> List[str]:
     """Civic-serving local public relations to mirror, sorted.
 
     Returns only objects on the :data:`CIVIC_SERVING` allow-list. Under Neon's
@@ -563,6 +631,7 @@ def _serving_objects(local_conn) -> List[str]:
         r
         for r in present
         if r not in CIVIC_SERVING
+        and r not in LAKEBASE_SERVING
         and r not in RUNTIME_OWNED
         and r not in NON_SERVING
         and r not in DEDICATED_LOADER
@@ -575,7 +644,8 @@ def _serving_objects(local_conn) -> List[str]:
             ", ".join(unclassified),
         )
 
-    missing = sorted(CIVIC_SERVING - set(present))
+    serving = serving_set(target)
+    missing = sorted(serving - set(present))
     if missing:
         logger.warning(
             "⚠️  {} allow-listed object(s) absent from local public (not built?): {}",
@@ -583,7 +653,7 @@ def _serving_objects(local_conn) -> List[str]:
             ", ".join(missing),
         )
 
-    return [r for r in present if r in CIVIC_SERVING]
+    return [r for r in present if r in serving]
 
 
 def _column_defs(local_conn, name: str) -> List[Tuple[str, str]]:
@@ -868,7 +938,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         objects = sorted(wanted - RUNTIME_OWNED)
         logger.info("🗂️  {} object(s) to copy (--only override)", len(objects))
     else:
-        objects = _serving_objects(local_conn)
+        objects = _serving_objects(local_conn, args.target)
         logger.info(
             "🗂️  {} civic-serving object(s) to copy "
             "(runtime + nonprofit/MDM money graph excluded)",
@@ -888,7 +958,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.dry_run:
         for o in objects:
             logger.info("   • {} (~{:.1f} MB)", o, incoming[o] / _MB)
-        logger.info("   total incoming ~{:.0f} MB (budget {:.0f} MB)", sum(incoming.values()) / _MB, args.max_mb)
+        budget = f"budget {args.max_mb:.0f} MB" if args.target in NEON_TARGETS else "no size budget"
+        logger.info("   total incoming ~{:.0f} MB ({})", sum(incoming.values()) / _MB, budget)
         local_conn.close()
         return 0
 
