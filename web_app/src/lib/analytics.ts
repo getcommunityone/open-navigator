@@ -8,7 +8,29 @@
  * The events, and which are marked as key events in GA Admin: web_docs/docs/development/analytics-events.md.
  */
 
-export type AnalyticsEvent = 'map_drill' | 'select_content' | 'share' | 'take_action' | 'pwa_install'
+/**
+ * Key events (conversions) are one name per action (owner, 2026-12-07): the reader acting for themselves, and the same
+ * action sent on behalf of someone else (`share_*`, with `method` = text, voice_script, copy or native). `send_text` also
+ * fires for every text sent, with `content_type` saying what was sent; it overlaps the `share_*` events, so never add them up.
+ * The rest (`select_content`, `map_drill`, `share`) are engagement, not conversions.
+ */
+export type ConversionEvent =
+  | 'add_meeting_event'
+  | 'call_representative'
+  | 'email_representative'
+  | 'contact_shelter'
+  | 'call_health_center'
+  | 'add_to_home_screen'
+  | 'share_meeting_event'
+  | 'share_representative'
+  | 'share_shelter'
+  | 'share_health_center'
+  | 'send_text'
+
+export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share'
+
+/** How an on-behalf action was sent. */
+export type ShareMethod = 'text' | 'voice_script' | 'copy' | 'native'
 
 export interface AnalyticsParams {
   topic?: string

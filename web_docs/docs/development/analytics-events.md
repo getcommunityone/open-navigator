@@ -28,22 +28,44 @@ phone number or email.
 
 ## Events
 
-| Event | When | Parameters | Key event (conversion) |
+### Conversions (key events)
+
+One event name per action (owner, 2026-12-07). Each action the reader takes for themselves has an on-behalf version,
+because many readers act for a parent, a partner or a friend. The on-behalf events carry `method`: `text` (a prefilled
+text message), `voice_script` (a script to read or leave as a voicemail), `copy` or `native` (the device's share sheet).
+
+| For yourself | On behalf of someone | When | Parameters |
 | --- | --- | --- | --- |
-| `take_action` | The reader follows a way to act: a meeting's own page, a government's meetings, a nonprofit. #2305 adds calling or emailing an official, sending to someone, and booking a health visit. | `action`, `topic`, `state_code`, `for_someone_else` | **Yes** |
-| `share` | The story was shared through the device's share sheet, or its link was copied. | `method` (`native`, `copy`), `content_type` | **Yes** |
-| `pwa_install` | The reader added the site to their phone. | none | **Yes** |
-| `select_content` | The reader started a story (`content_type=story_start`, `item_id`=topic) or opened a state's story from the map (`story_from_map`, `item_id`=state). | `content_type`, `item_id` | No |
-| `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` | No |
+| `add_meeting_event` | `share_meeting_event` | Adding a public meeting to a calendar, or sending its date, place and how to speak. | `topic`, `state_code`, `method` |
+| `call_representative`, `email_representative` | `share_representative` | Calling or emailing an elected official at their official contact, or sending someone the contact and a call script. | `topic`, `state_code`, `level`, `method` |
+| `contact_shelter` | `share_shelter` | Calling or opening a shelter or housing resource, or sending it to someone. | `state_code`, `method` |
+| `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
+| `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
+| `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (`meeting_event`, `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
+
+`send_text` overlaps the `share_*` events: a text about a meeting fires both `share_meeting_event` (`method=text`) and
+`send_text` (`content_type=meeting_event`). Use `send_text` to count texts across every action, and the `share_*` events
+to count on-behalf actions by kind. Never add the two together.
+
+The actions themselves (the buttons, scripts and texts) arrive with #2305 (meetings, representatives, shelters) and
+#2306 (health centers). The event names are fixed here first, so each lands with its tracking.
+
+### Engagement (not conversions)
+
+| Event | When | Parameters |
+| --- | --- | --- |
+| `select_content` | Starting a story (`content_type=story_start`), opening a state's story from the map (`story_from_map`), or following a way in from "What you can do" (`meeting_source`, `government`, `nonprofit`). | `content_type`, `item_id`, `topic`, `state_code` |
+| `share` | Sharing a story through the share sheet, or copying its link. | `method`, `content_type` |
+| `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
 
 Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
 **Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
 
 ## Marking key events in GA (owner)
 
-In GA, go to **Admin → Events** and mark `take_action`, `share` and `pwa_install` as key events. They appear in that list
-after their first hit from the live site. To report on them by action, register `action`, `topic`, `state_code`,
-`method` and `for_someone_else` under **Admin → Custom definitions → Custom dimensions** (scope: Event).
+In GA, go to **Admin → Events** and mark every event in the conversions table above as a key event. They appear in that list
+after their first hit from the live site. To report on them by action, register `content_type`, `topic`,
+`state_code`, `level` and `method` under **Admin → Custom definitions → Custom dimensions** (scope: Event).
 
 ## Adding an event
 

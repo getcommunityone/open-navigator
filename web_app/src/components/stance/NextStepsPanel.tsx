@@ -54,8 +54,9 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
     p.set('screen', id)
     return `${basePath}?${p.toString()}`
   }
-  // #2323: each way in is a conversion in GA (take_action), with the topic and state; never who or what was clicked.
-  const acted = (action: string) => () => track('take_action', { action, topic, state_code: stateCode ?? undefined })
+  // #2323: following a way in is engagement (select_content), with the topic and state; never who or what was clicked.
+  // The conversions are the actions themselves (#2305): add_meeting_event, call_representative, share_* and so on.
+  const acted = (kind: string) => () => track('select_content', { content_type: kind, topic, state_code: stateCode ?? undefined })
   const govLine = governmentsLine(plan.governments, coverageQ.data, scopeLabel)
   const govs = governmentsList(coverageQ.data)
   const meetings = upcomingQ.data?.items.slice(0, FIRST_MEETINGS) ?? []

@@ -28,7 +28,7 @@ const queryClient = new QueryClient({
 })
 
 // #2323: the reader added the site to their phone (the installable web app); a conversion in GA.
-window.addEventListener('appinstalled', () => track('pwa_install'))
+window.addEventListener('appinstalled', () => track('add_to_home_screen'))
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
