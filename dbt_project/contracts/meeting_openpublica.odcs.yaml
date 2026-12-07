@@ -91,7 +91,68 @@ schema:
     name: meeting_date
     logicalType: date
     physicalType: date
-    description: Meeting date (UTC).
+    description: 'The meeting''s date: Open Publica''s, corrected on evidence (#2271). It moves 1-3 days earlier only when meeting_date_confidence is high or medium (see the model header); otherwise it is Open Publica''s.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+  - id: meeting_date_confidence
+    name: meeting_date_confidence
+    logicalType: string
+    physicalType: text
+    description: 'high: two sources agree on the day, or the date said at call to order is confirmed by the weekday said with it. medium: the said date falls on the body''s usual meeting weekday, or our archive''s date stands alone. low: one source only, or an unsettled disagreement.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - high
+        - medium
+        - low
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: meeting_date_source
+    name: meeting_date_source
+    logicalType: string
+    physicalType: text
+    description: 'Which date meeting_date is: openpublica, spoken (said at call to order) or our_archive.'
+    required: true
+    quality:
+    - type: library
+      metric: nullValues
+      mustBe: 0
+      dimension: completeness
+      severity: error
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - openpublica
+        - spoken
+        - our_archive
+      mustBe: 0
+      dimension: conformity
+      severity: error
+  - id: openpublica_meeting_date
+    name: openpublica_meeting_date
+    logicalType: date
+    physicalType: date
+    description: Open Publica's own date (often the day the recording was posted).
+  - id: spoken_meeting_date
+    name: spoken_meeting_date
+    logicalType: date
+    physicalType: date
+    description: The date said at the meeting's opening in its transcript, when one was said (int_openpublica_meeting__spoken_date).
   - id: duration_seconds
     name: duration_seconds
     logicalType: number

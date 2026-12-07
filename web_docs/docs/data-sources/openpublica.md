@@ -125,6 +125,38 @@ through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
     every house number in code before storing, keeping the street name (`strip_house_numbers`). Over the 56 test
     rewrites, house numbers went from 8 to 0.
 
+## Meeting dates (#2271)
+
+Open Publica's date is often the day the recording was posted, not the day of the meeting. Where a transcript
+states its date at call to order (3,651 of 15,160 checked on 2026-12-06), Open Publica's date matched 89% of the
+time and was one day late 11% of the time. A caption can also mishear a date, though, so neither source wins by
+default. `meeting_openpublica.meeting_date` is Open Publica's date, corrected only on evidence, and each row says
+how sure we are (`meeting_date_confidence`) and where the date came from (`meeting_date_source`).
+
+**The evidence.** `macros/spoken_meeting_date.sql` reads the date the meeting states in its first 2,500 characters,
+only in a meeting context ("I call this meeting to order on…", "welcome to the … meeting for…"), in figures or in
+words ("November sixteenth, twenty twenty-six"). "Approve the minutes of September 21st" isn't read as the meeting's
+date. A weekday said with the date ("Monday, November 2nd") confirms it: it matched in 96% of the meetings where
+the two sources already agreed.
+
+| Confidence | When | Date used |
+|---|---|---|
+| high | Two sources agree on the day (the date said at call to order, our archive, Open Publica), or the said date is 1 to 3 days before Open Publica's and the weekday said with it confirms it | The agreed or said date |
+| medium | The said date is 1 to 3 days before Open Publica's and falls on that body's usual meeting weekday, or our archive's date is 1 to 3 days earlier and no date was said | The said date, or ours |
+| low | One source only, or a disagreement nothing settles | Open Publica's |
+
+The date only ever moves 1 to 3 days earlier, because a recording is posted after the meeting, never before.
+Open Publica's own date stays in `openpublica_meeting_date`.
+
+On the first build (2026-12-07, about 16,000 of 64,608 transcripts downloaded), 185 dates moved: 137 at high
+confidence, 45 at medium and 3 from our archive. Most rows are low only because their transcript isn't downloaded
+yet or doesn't state a date. The share rises as the download finishes and the model is rebuilt.
+
+**Our own dates.** `event_meeting.meeting_date` comes from the AI analysis. Against the date said at call to order,
+it matched exactly in 87.5% of 1,083 meetings. `gold.meeting_date_review` (not served) lists our meetings whose
+opening states a different date: 170 on the first build, 19 of them confirmed by the weekday said. Nothing changes
+`event_meeting` automatically; a person checks the list.
+
 ## Rules we keep
 
 - **Fair use.** Requests identify as `open-navigator` and run at most one per second (the CLI refuses a faster setting).
