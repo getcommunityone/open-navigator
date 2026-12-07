@@ -36,9 +36,11 @@ import argparse
 import gzip
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+import time
 from collections.abc import Iterable
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -47,6 +49,7 @@ from typing import Any
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.engine import Engine
+from sqlalchemy.exc import OperationalError
 
 from ingestion.pgutil import get_engine
 
@@ -264,10 +267,42 @@ def meeting_record(m: dict[str, Any], government_id: str | None = None) -> dict[
     }
 
 
-def bootstrap(engine: Engine) -> None:
-    with engine.begin() as conn:
-        for stmt in DDL:
-            conn.execute(text(stmt))
+_ADD_COLUMN_RE = re.compile(r"ALTER TABLE\s+(\w+)\.(\w+)\s+ADD COLUMN IF NOT EXISTS\s+(\w+)", re.IGNORECASE)
+
+
+def _column_exists(conn: Any, schema: str, table: str, column: str) -> bool:
+    return bool(
+        conn.execute(
+            text(
+                "SELECT 1 FROM information_schema.columns "
+                "WHERE table_schema = :s AND table_name = :t AND column_name = :c"
+            ),
+            {"s": schema, "t": table, "c": column},
+        ).first()
+    )
+
+
+def bootstrap(engine: Engine, lock_timeout_s: float = 5.0, retry_for_s: float = 1800.0, sleep=time.sleep) -> None:
+    """Create or upgrade the tables (#2339). ``ADD COLUMN IF NOT EXISTS`` still takes an exclusive lock when the
+    column exists, so it would queue behind a long reader (a dbt build) and block everyone behind it: a column that
+    exists is skipped. DDL that does run waits at most ``lock_timeout_s`` for its lock and is retried every 30 s for
+    up to ``retry_for_s``, never sitting in the lock queue."""
+    deadline = time.monotonic() + retry_for_s
+    for stmt in DDL:
+        m = _ADD_COLUMN_RE.search(stmt)
+        while True:
+            try:
+                with engine.begin() as conn:
+                    if m and _column_exists(conn, m.group(1), m.group(2), m.group(3)):
+                        break
+                    conn.execute(text(f"SET LOCAL lock_timeout = '{int(lock_timeout_s * 1000)}ms'"))
+                    conn.execute(text(stmt))
+                break
+            except OperationalError as e:
+                if "lock timeout" not in str(e).lower() or time.monotonic() > deadline:
+                    raise
+                logger.info("Table busy (another session is reading it); retrying in 30 s")
+                sleep(30)
 
 
 def load_governments(
