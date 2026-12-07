@@ -55,15 +55,33 @@ GOVERNMENT_TABLE = "bronze.bronze_openpublica_government"
 # Named by the meeting's title, not Open Publica's category: the category is a broad bucket ("City Council &
 # Boards") that files a zoning board or planning commission under the council, which made Jev answer "no" for the
 # right meeting in the first test (4 of 50, 2026-12-07).
+# The title goes in without its date (#2272): Open Publica's date is often the day the video was posted, a day after
+# the meeting, and with the date in the question Jev answered "a different meeting" for right meetings (236 of 1,514
+# under 0.5). Dates are checked in dbt instead (meeting_openpublica.meeting_date_confidence, #2271).
 RIGHT_MEETING_TEMPLATE = (
-    'The transcript is the public meeting titled "{title}" in {place}: that body\'s meeting, as opposed to a '
-    "meeting of a different body or place, or a recording with no meeting in it"
+    'The transcript is the public meeting "{title}" in {place}: that body\'s meeting, whatever its date, as opposed '
+    "to a meeting of a different body or place, or a recording with no meeting in it"
 )
+TITLE_DATES = "removed"  # part of QUESTION_VERSION: the title is passed through title_without_date
 
 # Changes whenever a question's wording changes, so a rewording can be rescreened.
 QUESTION_VERSION = hashlib.sha256(
-    json.dumps({"screen": QUESTIONS, "right_meeting": RIGHT_MEETING_TEMPLATE}, sort_keys=True).encode()
+    json.dumps(
+        {"screen": QUESTIONS, "right_meeting": RIGHT_MEETING_TEMPLATE, "title_dates": TITLE_DATES}, sort_keys=True
+    ).encode()
 ).hexdigest()[:12]
+
+_MONTH = (
+    r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?"
+    r"|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?"
+)
+_DATE = (
+    rf"(?:(?:Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day,?\s+)?{_MONTH}\s+\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?"
+    r"|\d{4}-\d{1,2}-\d{1,2}|\d{1,2}/\d{1,2}/\d{2,4}"
+)
+_TITLE_DATE_RE = re.compile(rf"(?:\s+(?:on|of|for)\s+|\s*,\s*)?\(?\s*\b(?:{_DATE})\b\s*\)?", re.IGNORECASE)
+_DANGLING_RE = re.compile(r"^[\s\-–—:|,]+|[\s\-–—:|,]+$")
+_DOUBLE_SEP_RE = re.compile(r"\s*([-–—:|])(?:\s*[-–—:|])+\s*")
 
 CREATE_SQL = f"""
 CREATE TABLE IF NOT EXISTS {TABLE} (
@@ -120,10 +138,21 @@ def place_label(city: str | None, state: str | None, government_name: str | None
     return (government_name or city or "the named place").strip()
 
 
+def title_without_date(title: str | None) -> str:
+    """Open Publica's title with its date taken out ("Woodstock City Council Meeting - February 21, 2023" ->
+    "Woodstock City Council Meeting"), so Jev judges the body and place, not a date that may be a day late."""
+    text = _TITLE_DATE_RE.sub(" ", title or "")
+    text = _DOUBLE_SEP_RE.sub(r" \1 ", text)
+    text = re.sub(r"\(\s*\)", "", text)
+    text = re.sub(r"\s+", " ", text)
+    text = re.sub(r"\s+([:,])", r"\1", text)
+    return _DANGLING_RE.sub("", text).strip()
+
+
 def right_meeting_question(title: str | None, body: str | None, place: str) -> dict[str, Any]:
     """The per-meeting Noul: is this transcript the meeting Open Publica's title names? The category stands in
     only when there is no title."""
-    title = (title or "").strip() or f"{(body or '').strip() or 'a governing body'} meeting"
+    title = title_without_date(title) or f"{(body or '').strip() or 'a governing body'} meeting"
     return noul(RIGHT_MEETING_TEMPLATE.format(title=title, place=place))
 
 
