@@ -34,6 +34,7 @@ import TopicCountyMap from '../stance/TopicCountyMap'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import CoverageLine from '../stance/CoverageLine'
+import { track } from '../../lib/analytics'
 
 
 interface Props {
@@ -345,6 +346,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             <div className="home-story-actions">
               <Link
                 to={storyStartHref('data-centers', q)}
+                onClick={() => track('select_content', { content_type: 'story_start', item_id: 'data-centers' })}
                 className="home-story-start"
               >
                 {storyStartLabel('data-centers', label)} <span aria-hidden="true">→</span>

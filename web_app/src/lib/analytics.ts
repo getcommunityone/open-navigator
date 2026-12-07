@@ -1,0 +1,68 @@
+/**
+ * Google Analytics 4 events (#2323): the one way the app reports what readers do, so the actions can be measured as
+ * conversions. Only known event names and parameter keys go out, with short coded values (a topic slug, a state code, an
+ * action name). Never free text, a phone number, an email, a message or an address (AGENTS.md "Our users' data").
+ *
+ * GA itself is loaded by `index.html` only on a real host and only when the browser hasn't asked not to be tracked (Do Not
+ * Track, Global Privacy Control); `shouldLoadAnalytics` is the same rule, tested here. Without GA, `track` does nothing.
+ * The events, and which are marked as key events in GA Admin: web_docs/docs/development/analytics-events.md.
+ */
+
+export type AnalyticsEvent = 'map_drill' | 'select_content' | 'share' | 'take_action' | 'pwa_install'
+
+export interface AnalyticsParams {
+  topic?: string
+  state_code?: string
+  level?: string
+  action?: string
+  method?: string
+  content_type?: string
+  item_id?: string
+  for_someone_else?: boolean
+}
+
+const KEYS: readonly (keyof AnalyticsParams)[] = ['topic', 'state_code', 'level', 'action', 'method', 'content_type', 'item_id', 'for_someone_else']
+const MAX = 64
+// A coded value: letters, digits, dashes, underscores, dots and colons. No spaces, so no sentences; no @ or +, so no emails.
+const CODE = /^[A-Za-z0-9_.:-]+$/
+// Seven or more digits in a value read as a phone number (or an id we don't need): dropped.
+const MANY_DIGITS = /\d[\d\s().-]{5,}\d/
+
+export function cleanParams(params: AnalyticsParams = {}): AnalyticsParams {
+  const out: AnalyticsParams = {}
+  for (const k of KEYS) {
+    const v = (params as Record<string, unknown>)[k]
+    if (k === 'for_someone_else') {
+      if (typeof v === 'boolean') out.for_someone_else = v
+      continue
+    }
+    if (typeof v !== 'string' || !v || v.length > MAX || !CODE.test(v) || MANY_DIGITS.test(v)) continue
+    if (k === 'state_code') {
+      if (/^[A-Za-z]{2}$/.test(v)) out.state_code = v.toUpperCase()
+      continue
+    }
+    Object.assign(out, { [k]: v })
+  }
+  return out
+}
+
+/** The rule `index.html` applies before it loads GA. */
+export function shouldLoadAnalytics(env: { hostname: string; doNotTrack: string | null | undefined; gpc: boolean | undefined }): boolean {
+  const h = env.hostname
+  if (h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || h.endsWith('.local')) return false
+  if (env.doNotTrack === '1' || env.doNotTrack === 'yes' || env.gpc === true) return false
+  return true
+}
+
+type Gtag = (command: 'event', name: string, params: Record<string, unknown>) => void
+
+export function track(name: AnalyticsEvent, params?: AnalyticsParams): void {
+  if (typeof window === 'undefined') return
+  const w = window as unknown as { gtag?: Gtag; __gaOn?: boolean }
+  if (!w.__gaOn || typeof w.gtag !== 'function') return
+  try {
+    w.gtag('event', name, { ...cleanParams(params) })
+  } catch {
+    // Analytics never breaks the page.
+  }
+}

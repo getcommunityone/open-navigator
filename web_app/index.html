@@ -46,15 +46,32 @@
     <meta name="twitter:description" content="Follow what local governments decide: cities, counties and school districts across the U.S. Explore nonprofits and analyze meeting minutes with AI. The open path to everything local." />
     <meta name="twitter:image" content="https://www.communityone.com/communityone_logo_512.png" />
     
-    <!-- Google tag (gtag.js) — after DOM; avoids head-time null refs in strict embeds -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-5EQV815915"></script>
+    <!-- Google tag (gtag.js), #2323. Loaded only on a real host (never localhost) and only when the browser hasn't asked not
+         to be tracked (Do Not Track, Global Privacy Control); the same rule as shouldLoadAnalytics in src/lib/analytics.ts.
+         Google Signals and ad personalisation are off. ?ga_debug=1 loads it anywhere in DebugView mode, for checking. -->
     <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag() { dataLayer.push(arguments); }
-      window.addEventListener('DOMContentLoaded', function () {
-        gtag('js', new Date());
-        gtag('config', 'G-5EQV815915');
-      });
+      (function () {
+        var id = 'G-5EQV815915';
+        var h = location.hostname;
+        var debug = /[?&]ga_debug=1(&|$)/.test(location.search);
+        var local = h === 'localhost' || h === '127.0.0.1' || h === '[::1]' || /\.local$/.test(h);
+        var dnt = navigator.doNotTrack || window.doNotTrack;
+        var optOut = dnt === '1' || dnt === 'yes' || navigator.globalPrivacyControl === true;
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function () { window.dataLayer.push(arguments); };
+        window.__gaOn = debug || (!local && !optOut);
+        if (!window.__gaOn) return;
+        var s = document.createElement('script');
+        s.async = true;
+        s.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+        document.head.appendChild(s);
+        window.gtag('js', new Date());
+        window.gtag('config', id, {
+          allow_google_signals: false,
+          allow_ad_personalization_signals: false,
+          debug_mode: debug || undefined
+        });
+      })();
     </script>
     
     <!-- Structured data (JSON-LD, #1430). One brand name everywhere: the Organization is CommunityOne; Open Navigator is its app. The section list matches web_app/src/data/seo/routes.json (tested in api/tests/test_seo.py). -->

@@ -8,6 +8,7 @@ import { noNonprofits, placeOf } from '../../utils/topicOrganizations'
 import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topicUpcoming'
 import './storyCharts.css'
 import './UpcomingPanel.css'
+import { track } from '../../lib/analytics'
 
 interface Props {
   topic: string
@@ -53,6 +54,8 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
     p.set('screen', id)
     return `${basePath}?${p.toString()}`
   }
+  // #2323: each way in is a conversion in GA (take_action), with the topic and state; never who or what was clicked.
+  const acted = (action: string) => () => track('take_action', { action, topic, state_code: stateCode ?? undefined })
   const govLine = governmentsLine(plan.governments, coverageQ.data, scopeLabel)
   const govs = governmentsList(coverageQ.data)
   const meetings = upcomingQ.data?.items.slice(0, FIRST_MEETINGS) ?? []
@@ -71,7 +74,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
             {meetings.map((i) => (
               <li key={i.upcoming_id} className="np-item">
                 <p className="np-name">
-                  <a href={i.source_url} target="_blank" rel="noopener noreferrer">
+                  <a href={i.source_url} target="_blank" rel="noopener noreferrer" onClick={acted('meeting_source')}>
                     {upcomingDate(i.date)} · {i.title ?? i.body_name ?? 'Meeting'}
                   </a>
                 </p>
@@ -96,7 +99,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
           {govs.map((g, i) => (
             <li key={g.id} className="np-item" data-fit-extra={i >= PHONE_GOVERNMENTS ? '' : undefined}>
               <p className="np-name">
-                <Link to={g.href}>{g.name}</Link>
+                <Link to={g.href} onClick={acted('government')}>{g.name}</Link>
               </p>
               <p className="up-meta">
                 {g.meetings.toLocaleString('en-US')} {g.meetings === 1 ? 'meeting' : 'meetings'}
@@ -122,7 +125,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
           {orgs.map((o) => (
             <li key={o.master_org_id} className="np-item">
               <p className="np-name">
-                <Link to={`/organizations/${encodeURIComponent(o.master_org_id)}`}>{o.org_name}</Link>
+                <Link to={`/organizations/${encodeURIComponent(o.master_org_id)}`} onClick={acted('nonprofit')}>{o.org_name}</Link>
               </p>
               <p className="up-meta">{placeOf(o)}</p>
             </li>
