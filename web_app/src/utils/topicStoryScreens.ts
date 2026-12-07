@@ -3,7 +3,7 @@
 // story (no segment, not reached by Next). Those rows are listed on the story quality report, not on the Overview.
 // Overview and the closing Recap always stay.
 
-export type TopicScreenId = 'overview' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
+export type TopicScreenId = 'overview' | 'moving' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
 
 export interface TopicScreen {
   id: TopicScreenId
@@ -13,6 +13,9 @@ export interface TopicScreen {
 
 export const TOPIC_STORY_SCREENS: TopicScreen[] = [
   { id: 'overview', eyebrow: 'Overview' },
+  // Where it's moving (#2182): the places active on it in the last weeks, strongest status first. An empty window is left
+  // out.
+  { id: 'moving', eyebrow: "Where it's moving" },
   // What's coming up (#1302): second, because what a reader can still act on is where the story has most impact.
   // An empty scope is left out (#1509) and listed on the quality report.
   { id: 'upcoming', eyebrow: 'Coming up' },
@@ -46,6 +49,7 @@ export type ScreenAvailability = 'loading' | 'error' | 'ready' | 'empty' | 'unif
 /** Why an empty screen is not in the story. */
 const EMPTY_WHY: Record<TopicScreenId, string> = {
   overview: '',
+  moving: 'where it is moving (no meeting on it in the last weeks)',
   upcoming: 'what is coming up (nothing on the calendar, and no open state bill)',
   nonprofits: 'nonprofits (none tied to this topic on record)',
   outcomes: 'what happened next (nothing followed the meetings on record)',
@@ -64,6 +68,7 @@ const EMPTY_WHY: Record<TopicScreenId, string> = {
 /** Why an all-green screen is not in the story. */
 const UNIFORM_WHY: Record<TopicScreenId, string> = {
   overview: '',
+  moving: '',
   upcoming: '',
   nonprofits: '',
   outcomes: 'what happened next (all green: only the clear outcome is on record)',

@@ -4,16 +4,21 @@ import { droppedNote, planTopicScreens } from './topicStoryScreens'
 describe('planTopicScreens (#1224)', () => {
   it('keeps every screen while its data loads, Overview first and Recap last', () => {
     const { screens, dropped } = planTopicScreens({})
-    expect(screens.map((s) => s.id)).toEqual(['overview', 'upcoming', 'nonprofits', 'outcomes', 'timeline', 'positions', 'bills', 'ballot', 'actions', 'companies', 'said', 'decided', 'next-steps', 'recap'])
+    expect(screens.map((s) => s.id)).toEqual(['overview', 'moving', 'upcoming', 'nonprofits', 'outcomes', 'timeline', 'positions', 'bills', 'ballot', 'actions', 'companies', 'said', 'decided', 'next-steps', 'recap'])
     expect(dropped).toEqual([])
   })
   it('drops an empty screen with a reason and an absent one silently; a failed one stays', () => {
     const { screens, dropped } = planTopicScreens({ timeline: 'ready', positions: 'empty', bills: 'ready', ballot: 'ready', actions: 'empty', companies: 'absent', said: 'error', decided: 'empty' })
-    expect(screens.map((s) => s.id)).toEqual(['overview', 'upcoming', 'nonprofits', 'outcomes', 'timeline', 'bills', 'ballot', 'said', 'next-steps', 'recap'])
+    expect(screens.map((s) => s.id)).toEqual(['overview', 'moving', 'upcoming', 'nonprofits', 'outcomes', 'timeline', 'bills', 'ballot', 'said', 'next-steps', 'recap'])
     expect(dropped.map((d) => d.id)).toEqual(['positions', 'actions', 'decided'])
     expect(droppedNote(dropped, 'Ohio')).toBe(
       "Not in this story for Ohio: who spoke (the public's position isn't on record yet); votes by local bodies (none in the meetings read); decisions (none on record).",
     )
+  })
+  it("drops Where it's moving when nothing came up in the window (#2182)", () => {
+    const { screens, dropped } = planTopicScreens({ moving: 'empty' })
+    expect(screens.map((s) => s.id)).not.toContain('moving')
+    expect(droppedNote(dropped, 'Ohio')).toBe('Not in this story for Ohio: where it is moving (no meeting on it in the last weeks).')
   })
   it('drops Voters decided when the scope has no ballot measure on the topic (#2105)', () => {
     const { screens, dropped } = planTopicScreens({ ballot: 'empty' })
