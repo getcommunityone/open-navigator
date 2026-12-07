@@ -101,6 +101,12 @@ for one kind of help at a time: Shelter, Food, Health care, Women or Pets allowe
 (`?help=food_pantry`). Each row credits its source. A domestic violence shelter shows its phone and city only, with
 no pin. When nothing is listed, the section says to call 211.
 
+## Meetings that name a place
+
+`place_meeting_mention` links these places to the meetings of their own city or county that name them. Each link
+carries a quoted excerpt with the name highlighted, and domestic violence shelters are never linked (#2317). The
+method and its precision are in [Linking meetings to the places we map](../development/place-meeting-mention-design.md).
+
 ## Refresh
 
 ```bash
