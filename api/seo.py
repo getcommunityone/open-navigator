@@ -75,7 +75,8 @@ REGISTRY_STORIES: dict[str, dict[str, str]] = STORY_COPY.get("stories", {})
 TOPIC_COPY: dict[str, dict[str, str]] = STORY_COPY.get("topics", {})
 # The one state-name map the server and the app share (web_app/src/data/seo/states.json): 50 states + DC.
 STATE_NAMES: dict[str, str] = _load_json("states.json")
-# Real detail routes (decisions, meetings, organizations…): indexable though not listed in the sitemap.
+# Real detail routes (decisions, meetings, committees…): indexable. Meetings, committees, decisions and bills are
+# listed in their own sitemaps (api.seo_detail).
 INDEXABLE_PREFIXES: list[str] = ROUTES_DATA.get("indexablePrefixes", [])
 
 
@@ -271,6 +272,8 @@ class RouteMeta:
     robots: str = "index, follow"
     og_type: str = "website"
     breadcrumbs: list[Breadcrumb] = field(default_factory=list)
+    # Escaped HTML for the fallback body under the description: a detail page's summary, decisions and links (#2206).
+    body_html_extra: str = ""
     # The path (and query) these tags were rendered for; set by render_spa_page.
     rendered_for: str = ""
 
@@ -460,6 +463,8 @@ def render_body(meta: RouteMeta) -> str:
     ]
     if meta.description:
         parts.append(f"<p>{_attr(meta.description)}</p>")
+    if meta.body_html_extra:
+        parts.append(meta.body_html_extra)
     if "nofollow" not in meta.robots:
         items = "".join(
             f'<li><a href="{_attr(path)}">{_attr(title)}</a></li>'
@@ -550,9 +555,15 @@ def parse_original_uri(uri: str) -> tuple[str, dict[str, list[str]]]:
 
 
 async def render_spa_page(index_file: Path, path: str, query: Mapping[str, Any]) -> str:
-    """The built ``index.html`` for ``path``, with its own meta. Story pages read the live-story catalog."""
+    """The built ``index.html`` for ``path``, with its own meta. Story pages read the live-story catalog; a meeting,
+    committee, decision or bill page reads its own record (``api.seo_detail``, #2206)."""
+    from api import seo_detail  # imports this module
+
     stories = await load_stories() if _norm_path(path).startswith("/stories/") else None
     meta = route_meta(path, query, stories)
+    detail = await seo_detail.detail_meta(_norm_path(path))
+    if detail is not None:
+        meta = detail
     qs = urlencode(query, doseq=True)
     meta.rendered_for = path + (f"?{qs}" if qs else "")
     return render_index(read_index(index_file), meta)
@@ -631,10 +642,12 @@ def build_urlset(urls: list[SitemapUrl]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_sitemap_index(app_lastmod: date | None) -> str:
+def build_sitemap_index(app_lastmod: date | None, detail_paths: Iterable[str] = ()) -> str:
+    """The sitemap index: the app's sitemap, the detail sitemaps (``/sitemap-meetings-1.xml`` …, #2206) and the docs'."""
     base = site_url()
     entries = [
         (f"{base}/sitemap-app.xml", app_lastmod),
+        *((f"{base}{p}", None) for p in detail_paths),
         (f"{base}/docs/sitemap.xml", None),
     ]
     lines = [
