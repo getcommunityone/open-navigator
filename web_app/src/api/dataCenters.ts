@@ -53,6 +53,21 @@ export interface PositionQuote {
 /** One state's speaker sums for the home box map (#1087); national, never narrowed by the scope. Generated type. */
 export type PositionStateCount = Schemas['PositionStateCount']
 
+/**
+ * One government's speaker sums in a drilled state (#2400): the same `data_center_meeting_position` rows (or caption-shape
+ * fallback) that colour the state on the national map, matched to the government the way `/api/topics/{id}/places` is,
+ * so `jurisdiction_id` lines up with that endpoint's rows. Written by hand to match `DataCenterPositionPlace`.
+ */
+export interface DataCenterPositionPlace {
+  jurisdiction_id: string
+  jurisdiction_name?: string | null
+  speakers_for: number
+  speakers_against: number
+  speakers_question: number
+  speakers_neutral: number
+  meetings: number
+}
+
 export interface DataCenterPositionsResponse {
   scope: Schemas['JobClaimScope']
   /** False when the table is not in the database yet: every total is null, not zero. */
@@ -61,6 +76,8 @@ export interface DataCenterPositionsResponse {
   quotes: { for: PositionQuote[]; against: PositionQuote[]; question: PositionQuote[] }
   /** Speakers per state across the country (#1087); empty when the table isn't loaded. Optional for older servers. */
   by_state?: PositionStateCount[]
+  /** #2400: speakers per government in the scope's state; filled only when `state` is given. Optional for older servers. */
+  by_place?: DataCenterPositionPlace[]
   /** National totals of Jev's meeting readings for the home hero (#1122); null when the lean table isn't loaded. */
   lean_totals?: Schemas['LeanTotals'] | null
   /** The same AI-reading totals narrowed to the scope (#1134); equal to lean_totals nationally. */

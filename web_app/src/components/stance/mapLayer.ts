@@ -24,6 +24,14 @@ export interface LayerChoice {
   pending?: boolean
   /** #2393: the reader asked for this locations layer but none could be drawn here (none mapped, or the request failed). */
   missing?: 'sites' | 'cameras'
+  /** #2400: the state's speakers took sides on the national map but none could be placed on a town: show the towns and say the split. */
+  unplaced?: boolean
+}
+
+/** #2400: the state-wide split that couldn't be placed on any town, for the note. */
+export interface UnplacedSplit {
+  against: number
+  for: number
 }
 
 /**
@@ -35,7 +43,11 @@ export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'camer
   return requested
 }
 
-export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean }): LayerChoice {
+export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean; unplacedSides?: boolean }): LayerChoice {
+  // #2400: sides the national map shows but no town can carry. Never an empty comments map: the towns with meetings, and a
+  // note with the state-wide split. A reader who asked for the locations layer still gets it.
+  if (!o.hasSides && o.unplacedSides && (o.requested == null || o.requested === 'comments' || o.requested === 'cities'))
+    return { layer: 'cities', fellBack: true, unplaced: true }
   const plain: MapLayer = o.hasSites ? 'sites' : o.hasCameras ? 'cameras' : 'cities'
   if (o.requested === 'sites' && o.hasSites) return { layer: 'sites', fellBack: false }
   // #2393: a drilled state keeps the reader's layer. While its locations load it waits for them instead of flashing
@@ -51,7 +63,8 @@ export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean;
   return { layer: plain, fellBack: true }
 }
 
-export function layerNote(c: LayerChoice, placeName?: string | null): string | null {
+export function layerNote(c: LayerChoice, placeName?: string | null, split?: UnplacedSplit | null): string | null {
+  if (c.unplaced && split) return unplacedSplitNote(split, placeName)
   if (c.missing === 'sites') {
     const shows = c.layer === 'comments' ? 'comments' : c.layer === 'cameras' ? 'license plate reader cameras' : 'the cities and towns with meetings'
     return `No data center locations are mapped in ${placeName || 'this area'} yet, so the map shows ${shows}.`
@@ -63,3 +76,9 @@ export function layerNote(c: LayerChoice, placeName?: string | null): string | n
 }
 
 export const LAYER_WORDS: Record<PickableLayer, string> = { comments: 'Comments', sites: 'Data center locations', cameras: 'Camera locations' }
+
+/** "Across Alabama: 6 against, 9 for; not yet placed on towns." (#2400). A side with no speakers is left out. */
+export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | null): string {
+  const parts = [split.against > 0 ? `${split.against.toLocaleString('en-US')} against` : null, split.for > 0 ? `${split.for.toLocaleString('en-US')} for` : null].filter(Boolean)
+  return `Across ${placeName || 'this state'}: ${parts.join(', ')}; not yet placed on towns.`
+}
