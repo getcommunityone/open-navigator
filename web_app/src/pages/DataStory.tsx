@@ -81,7 +81,7 @@ import { nextStoryLink, storyCloseHref, storyStartHref, storyTopicOptions } from
 import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
-import { scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
+import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
 
 
 /** How long a first answer stays on screen, locked, before the story moves on. */
@@ -492,6 +492,11 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
     error: voteError,
     onAnswer: answerStable,
   }
+  // #2240: "America’s ▾ meetings …": a possessive after the place goes inside the place control, before its caret.
+  const titleFolded = foldPlacePossessive(
+    withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic),
+  )
+  const titlePlace = placeWithPossessive(title.place, titleFolded.possessive)
   const placeBlank = (open: boolean, onOpenChange: (o: boolean) => void, display = storyPlaceDisplay(scope)) => (
     <PlaceControl
       variant="blank"
@@ -594,17 +599,17 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             template={
               placePending
                 ? ['Loading ', { blank: 'place' }, '…']
-                : withTopicBlank(titleNamesScope ? title.template : title.template.map((p) => (typeof p !== 'string' && p.blank === 'place' ? title.place : p)), story.topic)
+                : titleFolded.template
             }
             blanks={[
               {
                 id: 'place',
                 label: 'Place',
                 value: stateCode ?? '',
-                display: placePending ? placePending.label : title.place,
+                display: placePending ? placePending.label : titlePlace,
                 options: [],
                 onChange: () => {},
-                control: placeBlank(placeOpen, setPlaceOpen, placePending ? placePending.label : title.place),
+                control: placeBlank(placeOpen, setPlaceOpen, placePending ? placePending.label : titlePlace),
               },
               {
                 id: 'topic',
