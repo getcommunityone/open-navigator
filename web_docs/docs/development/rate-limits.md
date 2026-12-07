@@ -59,7 +59,8 @@ They are good open-source API gateways, but each is another service to run, conf
 FastAPI process behind one nginx in one container. What they would add (API keys, quotas per key, a developer
 portal, analytics) only matters once we issue API keys. If we do, Kong or APISIX (both built on nginx) are the
 natural next step, and the nginx limits move into their config. A CDN or WAF in front (Cloudflare and similar)
-is the other option, for attacks bigger than one container can absorb.
+is the other option, for attacks bigger than one container can absorb. The steps for Cloudflare's free plan, with a US and Canada
+challenge and edge caching, are in [Cloudflare in front of the Space](../deployment/cloudflare.md) (#2385).
 
 ### The client IP
 
