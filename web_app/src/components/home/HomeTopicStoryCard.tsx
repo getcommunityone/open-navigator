@@ -114,7 +114,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
     <StoryStatesMap
       revealFullGrid
       phoneStateRow
-      onDrillStart={(code) => prefetchStoryScope(qc, def.slug, code, null)}
+      onDrillStart={(code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId)}
       strongVerbNote={strongVerbNote(def.slug)}
       insightExtras={{ years: natYears, ...natHeatConcern }}
       byState={states.data?.states}

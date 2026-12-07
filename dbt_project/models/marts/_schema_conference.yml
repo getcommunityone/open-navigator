@@ -1,0 +1,122 @@
+version: 2
+
+# #2181: homelessness and housing conferences from CoC Alliance (reference use; robots/terms checked 2026-12-06).
+# Built into gold, published to public (publish_public_serving's served list). Small, served whole.
+
+models:
+  - name: conference
+    description: >
+      One row per homelessness or housing conference edition listed by CoC Alliance (PK conference_id =
+      md5('cocalliance|' || conference_name || '|' || start_date)). jurisdiction_id, latitude and longitude come
+      from our own jurisdictions mart (city + state_code), null when no city is posted or none matches. scope is
+      derived ('national' if the title or organizer says national, or the event is in DC; else 'state').
+      Every row credits source_name and source_url.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: conference_id
+        description: "Primary key: md5('cocalliance|' || conference_name || '|' || start_date)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: conference_name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: organizer_name
+        data_type: text
+      - name: start_date
+        data_type: date
+        constraints:
+          - type: not_null
+      - name: end_date
+        data_type: date
+      - name: venue_name
+        data_type: text
+      - name: city
+        description: "City from the listed location; null while the page says the city is not posted."
+        data_type: text
+      - name: state_code
+        data_type: text
+      - name: state
+        description: "Full state name for state_code."
+        data_type: text
+      - name: scope
+        description: "'national' or 'state' (derived; the source has no scope field)."
+        data_type: text
+        constraints:
+          - type: not_null
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['national', 'state']
+      - name: website_url
+        description: "The organizer's page for the conference."
+        data_type: text
+      - name: source_url
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id; null when the city does not resolve."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+              config:
+                severity: warn
+      - name: latitude
+        data_type: double precision
+      - name: longitude
+        data_type: double precision
+      - name: scraped_at
+        data_type: timestamp with time zone
+
+  - name: conference_topic_link
+    description: >
+      Conference to topic link (#2181). PK (conference_id, topic_id). Every CoC Alliance conference links to
+      topic 100018 (homelessness-and-shelters) with match_basis 'source_list'.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [conference_id, topic_id]
+    columns:
+      - name: conference_id
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('conference')
+            to_columns: [conference_id]
+        data_tests: [not_null]
+      - name: topic_id
+        data_type: integer
+        constraints:
+          - type: not_null
+          - type: foreign_key
+            to: ref('civicsearch_topic')
+            to_columns: [topic_id]
+        data_tests: [not_null]
+      - name: match_basis
+        data_type: text
+        constraints:
+          - type: not_null
