@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
-import { highlightSnippet } from '../../../lib/highlight'
+import { excerptAroundMark, highlightSnippet } from '../../../lib/highlight'
 import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts, fetchTopicPlaces } from '../../../api/topics'
 import { fetchTopicUpcoming, type UpcomingItem } from '../../../api/topicUpcoming'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
@@ -289,6 +289,8 @@ const STORY_COPY: Record<string, { title: string; lede: string }> = {
   taxes: { title: 'Local taxes', lede: 'Property tax decisions your local board actually voted on, in their own words.' },
   healthcare: { title: 'Healthcare', lede: 'County health insurance, clinics and hospital decisions from the meeting record.' },
 }
+// #2116 round 12: on a phone the collapsed quote is cut around the matched words, never through them.
+const isPhoneNow = () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 640px)').matches)
 export function StoryCard({ def, state, city }: { def: TopicDef; state: string | null; city: string | null }) {
   const s = useStory(def, state, city)
   const [more, setMore] = useState(false)
@@ -317,14 +319,14 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
           {s.quote ? (
             <figure className="m-0">
               {s.kind === 'record' && s.recordTitle && !titleRepeats && <p className="mw-record-title m-0 mb-1">{s.recordTitle}</p>}
-              <blockquote className={`mw-quote m-0${more ? '' : ' mw-clamp3'}`}>{highlightSnippet(s.quote)}</blockquote>
+              <blockquote className="mw-quote m-0">{highlightSnippet(more || !isPhoneNow() ? s.quote : excerptAroundMark(s.quote, 120))}</blockquote>
               {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
               <figcaption className="mw-source">
                 {[s.speaker, s.quotePlace, when, s.kind === 'record' ? 'Decision record' : 'Meeting recording, auto-transcribed'].filter(Boolean).join(' · ')}
                 {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.kind === 'record' ? 'Open the record' : 'Watch the moment'}</a></>}
               </figcaption>
             </figure>
-          ) : <p className="mw-note m-0">No clear, quotable line on record yet for {s.quoteWidened || s.widened ? (stateName || 'this state') : (city ?? (stateName || 'the United States'))}.{s.kind === 'record' && s.count > 0 && <> <Link className="mw-table-link" to={`/search?${new URLSearchParams({ q: def.search ?? def.id, ...(state ? { state } : {}) }).toString()}`}>See the {s.count.toLocaleString('en-US')} decisions →</Link></>}{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
+          ) : <p className="mw-note m-0">No clear, quotable line on record yet for {s.quoteWidened || s.widened ? (stateName || 'this state') : (city ?? (stateName || 'the United States'))}.{s.kind === 'record' && s.count > 0 && <> <Link className="mw-table-link" to={`/search?${new URLSearchParams({ q: def.search ?? def.id, ...(state ? { state } : {}) }).toString()}`}>{s.count === 1 ? 'See the decision →' : `See the ${s.count.toLocaleString('en-US')} decisions →`}</Link></>}{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
           <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link> <span className="text-xs" style={{ color: 'var(--mw-muted)' }}>adds it to your feed · free sign-in</span>
         </>
       )}

@@ -38,11 +38,13 @@ function seriesOf(row: Record<string, unknown> | undefined, slug: string): Array
 function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null }>; metric: Metric | undefined }) {
   const pts = data.filter((d) => d.v != null) as Array<{ y: string; v: number }>
   if (pts.length < 2) return <p className="text-sm" style={{ color: 'var(--mw-muted)' }}>Not enough years on record for a trend line.</p>
-  const vals = pts.map((d) => d.v); const min = Math.min(...vals); const max = Math.max(...vals); const span = max - min || 1
+  // #2116 round 12: one honest scale from zero, labelled, so a gap in the years never reads as a jump in value.
+  const top = Math.max(...pts.map((d) => d.v))
+  const step = 10 ** Math.floor(Math.log10(top || 1)); const niceMax = Math.ceil(top / step) * step
   const allYears = data.map((d) => d.y); const y0 = Number(allYears[0]); const y1 = Number(allYears[allYears.length - 1])
   // A true time axis: a ten-year gap is drawn ten years wide, as a dashed line, not one step.
-  const x = (y: string) => 8 + ((Number(y) - y0) / Math.max(1, y1 - y0)) * 264
-  const yv = (v: number) => 100 - ((v - min) / span) * 76
+  const x = (y: string) => 52 + ((Number(y) - y0) / Math.max(1, y1 - y0)) * 220
+  const yv = (v: number) => 104 - (v / niceMax) * 92
   const segs: string[] = []; let cur: string[] = []
   const gaps: Array<[number, number, number, number]> = []
   let prev: { y: string; v: number } | null = null
@@ -51,17 +53,19 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
     cur.push(`${x(d.y)},${yv(d.v)}`); prev = d
   }
   if (cur.length > 1) segs.push(cur.join(' '))
-  const gapLabel = gaps.length ? (() => { const i = pts.findIndex((d, k) => k > 0 && Number(d.y) - Number(pts[k - 1]!.y) > 1); return `no figures ${Number(pts[i - 1]!.y) + 1}–${Number(pts[i]!.y) - 1}` })() : null
+  const gapLabel = gaps.length ? (() => { const i = pts.findIndex((d, k) => k > 0 && Number(d.y) - Number(pts[k - 1]!.y) > 1); return `${Number(pts[i - 1]!.y) + 1}–${Number(pts[i]!.y) - 1}` })() : null
+  const ticks = [0, niceMax / 2, niceMax]
   return (
     <figure className="m-0">
-      <svg viewBox="0 0 280 120" width="100%" height="120" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)})`}>
-        {segs.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
-        {gaps.map(([ax, , bx], i) => { const mx = (ax + bx) / 2; return <g key={`g${i}`} stroke="#a8a29e" strokeWidth="1.5"><line x1={ax} y1={114} x2={mx - 4} y2={114} /><line x1={mx - 7} y1={118} x2={mx - 1} y2={110} /><line x1={mx + 1} y1={118} x2={mx + 7} y2={110} /><line x1={mx + 4} y1={114} x2={bx} y2={114} /></g> })}
+      <svg viewBox="0 0 280 124" width="100%" height="124" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)}), on a scale from zero`}>
+        {ticks.map((t) => <g key={t}><line x1={50} x2={274} y1={yv(t)} y2={yv(t)} stroke="#e7e5e4" strokeWidth="1" /><text x={46} y={yv(t) + 4} fontSize="10" textAnchor="end" fill="#57534e">{fmtVal(metric, t)}</text></g>)}
+        {segs.map((sg, i) => <polyline key={i} points={sg} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
+        {gaps.map(([ax, ay, bx, by], i) => <line key={`g${i}`} x1={ax} y1={ay} x2={bx} y2={by} stroke="#2563eb" strokeWidth="1.5" strokeDasharray="3 4" />)}
         {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="3.5" fill="#1d4ed8" />)}
-        <text x={x(pts[0]!.y) + 6} y={yv(pts[0]!.v) + 16} fontSize="11" fill="#44403c">{fmtVal(metric, pts[0]!.v)}</text>
-        <text x={x(pts[pts.length - 1]!.y)} y={yv(pts[pts.length - 1]!.v) - 8} fontSize="11" textAnchor="end" fill="#44403c">{fmtVal(metric, pts[pts.length - 1]!.v)}</text>
+        <text x={x(pts[0]!.y)} y={118} fontSize="10" fill="#57534e">{pts[0]!.y}</text>
+        <text x={x(pts[pts.length - 1]!.y)} y={118} fontSize="10" textAnchor="end" fill="#57534e">{pts[pts.length - 1]!.y}</text>
       </svg>
-      <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>No Census city figures {gapLabel.replace('no figures ', '')}</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
+      <figcaption className="text-xs" style={{ color: 'var(--mw-muted)' }}>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)} → {pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}{gapLabel ? ` · dashed: no Census city figures ${gapLabel}` : ''}</figcaption>
     </figure>
   )
 }
