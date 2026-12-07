@@ -299,3 +299,60 @@ def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
     if not any(out[k]["items"] for k in ("said", "decided", "next")):
         notes.insert(0, f"We found no meetings, decisions or upcoming items on this topic in {where.name}.")
     return _with_attribution(out, notes)
+
+
+# --- get_service (#2294, step 3) -------------------------------------------------------------------------------------
+
+GET_SERVICE_VERSION = "1.0.0"
+# The owner-approved services (#2357). public_service_link holds a row per place and service.
+SERVICES: tuple[str, ...] = ("311", "boat_registration")
+SERVICE_LABELS = {"311": "a 311 or city service request line", "boat_registration": "boat registration"}
+
+
+def get_service(ctx, place: str, service: str) -> dict[str, Any]:
+    """The official portal, steps, documents and fees for one public service where a person lives."""
+    from navigator_mcp.tools import ToolError, _place, _with_attribution
+
+    service = (service or "").strip().lower()
+    if service not in SERVICES:
+        raise ToolError(f"service must be one of: {', '.join(SERVICES)}")
+    where = _place(ctx, place)
+    out: dict[str, Any] = {
+        "version": GET_SERVICE_VERSION,
+        "service": service,
+        "place": {"jurisdiction_id": where.jurisdiction_id, "name": where.name, "state": where.state},
+        "available": False,
+    }
+    try:
+        body = ctx.api.get_json("/api/public-services", {"jurisdiction_id": where.jurisdiction_id, "service": service})
+    except APIError as exc:
+        out["note"] = f"Service links are unavailable right now ({exc}). Check the government's own website."
+        return _with_attribution(out)
+    rows = (body or {}).get("items") or []
+    if not body or not body.get("available") or not rows:
+        out["note"] = (
+            f"We don't have a checked official source for {SERVICE_LABELS[service]} in {where.name} yet. "
+            "Check the government's own website"
+            + (", or call 311 if the city has it." if service == "311" else ".")
+        )
+        return _with_attribution(out)
+    r = rows[0]
+    out.update(
+        available=True,
+        service_name=r.get("service_name"),
+        scope=r.get("scope"),
+        portal_url=r.get("portal_url"),
+        steps=list(r.get("steps") or []),
+        documents=list(r.get("documents") or []),
+        fees=r.get("fees_text"),
+        phone=r.get("phone"),
+        source_url=r.get("source_url"),
+        checked_date=r.get("checked_date"),
+        notes=r.get("notes"),
+    )
+    notes = ["Steps and fees are the official page's own words; it is the authority. We never file or pay for you."]
+    if r.get("scope") == "state":
+        notes.insert(0, f"This is a {where.state or 'state'} service, the same for every place in the state.")
+    if r.get("stale"):
+        notes.insert(0, f"Checked {r.get('checked_date')}, over a year ago: confirm on the official site.")
+    return _with_attribution(out, notes)

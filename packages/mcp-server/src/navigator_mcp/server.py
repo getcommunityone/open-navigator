@@ -41,6 +41,10 @@ short-term rentals, homelessness, traffic safety, health care access, jobs), cal
 topic. It returns what was said and decided, the next meeting, local groups and the officials who decide, each with
 links.
 
+When a person asks how to use a public service (report a pothole through 311, register a boat), call get_service
+with their place and the service. It returns the official portal, steps, documents and fees in the official page's
+words, with the page and the date it was checked, or says plainly that we have no checked source.
+
 AI summaries and transcripts can contain errors: the government's official record is authoritative. Cite meetings by
 title and date with their page_url, and documents by URL and page."""
 
@@ -230,6 +234,14 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     ) -> dict[str, Any]:
         """What a local government said, decided and scheduled on one topic, local groups, and who decides."""
         return help_tools.local_issue(ctx, place, topic, limit)
+
+    @tool
+    def get_service(
+        place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
+        service: Annotated[str, Field(description="One of: " + ", ".join(help_tools.SERVICES))],
+    ) -> dict[str, Any]:
+        """The official portal, steps, documents and fees for a public service (311, boat registration) here."""
+        return help_tools.get_service(ctx, place, service)
 
     return mcp
 

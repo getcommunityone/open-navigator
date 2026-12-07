@@ -18,7 +18,7 @@ computer (below). The site shows an "Add to your AI assistant" button only once 
 
 ## What it can do
 
-The server has 16 read-only tools, and its meeting tools match the Open Publica MCP server's names and arguments:
+The server has 17 read-only tools, and its meeting tools match the Open Publica MCP server's names and arguments:
 
 - **Find a place:** by name, by ZIP code, or by location.
 - **List meetings:** a place's meetings, newest first, by body, topic or date.
@@ -27,6 +27,8 @@ The server has 16 read-only tools, and its meeting tools match the Open Publica 
 - **Read documents:** a range of pages of an agenda or minutes PDF.
 - **Get help:** places near you for shelter, food, health care and more, with 211 and 988 (`find_help`); and what
   your local government is doing about a topic, with the next meeting and who decides (`local_issue`).
+- **Use a public service:** the official portal, steps and fees for 311 or boat registration where you live
+  (`get_service`).
 
 The full tool list and how ids work: [MCP server](../development/mcp-server.md).
 

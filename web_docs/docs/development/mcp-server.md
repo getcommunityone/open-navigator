@@ -52,6 +52,7 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `read_document_pages` | A page range of an agenda/minutes PDF as markdown, `## Page N` per page | `/api/document/proxy` |
 | `find_help` | Places that help with one need (shelter, food, health care, women, pets, benefits), with 211/988 | `/api/homeless-resources` |
 | `local_issue` | What a place said, decided and scheduled on one active topic; local groups; officials | `/api/topics/...`, `/api/officials/contacts` |
+| `get_service` | Official portal, steps, documents and fees for 311 or boat registration | `/api/public-services` |
 
 ### Help tools (#2294)
 
@@ -67,6 +68,11 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
   `groups` and `who_decides` (officials at official contact only). Each has `available`, `total` and `items`; a
   failing section says so and the others still answer. Speakers' names are left out. To comment, the answer points
   to the next agenda.
+- **`get_service(place, service)`:** `service` is `311` or `boat_registration`. It returns the official portal, the
+  steps and documents in the official page's words, the page's fee wording, the phone, `source_url` and
+  `checked_date`, from `public_service_link` ([Public service links](../data-sources/public-services.md), #2357). A
+  state service says it is the same everywhere in the state; a row checked over a year ago says to confirm on the
+  official site. With no checked source it says so (`available: false`) and never guesses a link or fee.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.
