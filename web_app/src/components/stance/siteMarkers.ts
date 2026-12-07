@@ -63,3 +63,75 @@ export function siteTitle(s: MapSite): string {
   const words = isDrawn(s.status) ? SITE_STYLE[s.status].words : (s.status ?? 'status unknown')
   return [s.name, s.operator, `${words} data center site`].filter(Boolean).join(' · ')
 }
+
+/** Sites close together (#2245): one numbered bubble at their centre, like the Data explorer's place clusters. */
+export interface SiteCluster<T extends { site: { status: string | null } } = { site: { status: string | null }; x: number; y: number }> {
+  x: number
+  y: number
+  members: T[]
+  counts: Record<SiteStatus, number>
+}
+
+/** The cluster bubble's colour: the map toggle's navy, the same for every status (the hover lists them). */
+export const CLUSTER_FILL = '#14305e'
+
+/**
+ * Greedy clustering in map units: each site joins the first cluster whose centre is within `radius`, else starts one.
+ * The centre is the members' mean; clusters whose centres drift within `radius` are then merged. Fast enough for every US
+ * site (about 2,100) on each render.
+ */
+export function clusterSites<T extends { site: { status: string | null }; x: number; y: number }>(points: readonly T[], radius: number): SiteCluster<T>[] {
+  const r2 = radius * radius
+  const out: (SiteCluster<T> & { sx: number; sy: number })[] = []
+  for (const pt of points) {
+    const c = out.find((k) => (k.x - pt.x) ** 2 + (k.y - pt.y) ** 2 <= r2)
+    const st = isDrawn(pt.site.status) ? pt.site.status : null
+    if (c) {
+      c.members.push(pt)
+      c.sx += pt.x
+      c.sy += pt.y
+      c.x = c.sx / c.members.length
+      c.y = c.sy / c.members.length
+      if (st) c.counts[st] += 1
+    } else {
+      const counts = { operating: 0, under_construction: 0, planned: 0 }
+      if (st) counts[st] = 1
+      out.push({ x: pt.x, y: pt.y, sx: pt.x, sy: pt.y, members: [pt], counts })
+    }
+  }
+  // Centres drift as sites join, so two clusters can end up within the radius (overlapping bubbles): merge them until none are.
+  for (let merged = true; merged; ) {
+    merged = false
+    for (let i = 0; i < out.length && !merged; i++) {
+      for (let j = i + 1; j < out.length; j++) {
+        const a = out[i]!
+        const b = out[j]!
+        if ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 > r2) continue
+        a.members.push(...b.members)
+        a.sx += b.sx
+        a.sy += b.sy
+        a.x = a.sx / a.members.length
+        a.y = a.sy / a.members.length
+        for (const k of ORDER) a.counts[k] += b.counts[k]
+        out.splice(j, 1)
+        merged = true
+        break
+      }
+    }
+  }
+  return out.map(({ sx: _sx, sy: _sy, ...c }) => c)
+}
+
+export function clusterTitle(c: { counts: Record<SiteStatus, number> }): string {
+  const n = ORDER.reduce((a, s) => a + c.counts[s], 0)
+  const parts = ORDER.filter((s) => c.counts[s] > 0).map((s) => `${c.counts[s]} ${SITE_STYLE[s].words}`)
+  return `${n} data center sites close together: ${parts.join(', ')}`
+}
+
+/** Bubble radius in map units, by count (the explorer's 34 / 42 / 50 px steps). */
+export function clusterRadius(n: number, unit: number): number {
+  return unit * (n < 10 ? 1.7 : n < 100 ? 2.1 : 2.5)
+}
+
+/** `folio-dot-ring` keeps the swatch round inside the folio theme, which squares every corner. */
+export const CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: data center sites close together', color: CLUSTER_FILL, shape: 'dot', className: 'folio-dot-ring' }
