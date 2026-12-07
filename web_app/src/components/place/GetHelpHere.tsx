@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { withSpan } from '../../instrumentation'
@@ -14,7 +14,18 @@ import {
   safeUrl,
 } from '../../api/homelessResources'
 
+import ForSomeoneElse from '../actions/ForSomeoneElse'
+import { track, type ShareMethod } from '../../lib/analytics'
+import { helpCallScript, helpText, helpVoiceScript, telHref } from '../../utils/actionScripts'
+
 const HelpMap = lazy(() => import('./HelpMap'))
+
+/** The conversions for a listing (#2305, #2323): a health center under Health care, otherwise a shelter or help line. */
+function helpEvents(tag: HelpTag) {
+  return tag === 'health_care'
+    ? ({ call: 'call_health_center', share: 'share_health_center', content: 'health_center' } as const)
+    : ({ call: 'contact_shelter', share: 'share_shelter', content: 'shelter' } as const)
+}
 
 /**
  * "Get help here" on the place page (#2314): one list of local help listings (#2289), filtered by one tag at a time, the
@@ -39,6 +50,13 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
   const source = safeUrl(r.source_url)
   // A withheld row (a domestic violence shelter) shows its name, city and phone: never an address.
   const address = r.location_withheld ? null : [r.address, r.city, r.state_code, r.zip].filter(Boolean).join(', ')
+  const tel = telHref(r.phone)
+  const ev = helpEvents(tag)
+  const [script, setScript] = useState(false)
+  const sent = (method: ShareMethod) => {
+    track(ev.share, { state_code: r.state_code ?? undefined, method, for_someone_else: true })
+    if (method === 'text') track('send_text', { state_code: r.state_code ?? undefined, content_type: ev.content })
+  }
   return (
     <li className="px-5 py-4" data-help-row={r.resource_id} data-withheld={r.location_withheld ? 'true' : undefined}>
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -53,12 +71,23 @@ function Row({ r, tag }: { r: HelpResource; tag: HelpTag }) {
         {r.location_withheld ? r.city : address || r.city}
       </div>
       <div className="mt-1 flex flex-wrap gap-x-4 text-sm">
-        {r.phone && <a href={`tel:${r.phone.replace(/[^+\d]/g, '')}`} className="underline">{r.phone}</a>}
+        {r.phone && tel && (
+          <a href={tel} className="underline" onClick={() => track(ev.call, { state_code: r.state_code ?? undefined, method: 'tel' })}>
+            {r.phone}
+          </a>
+        )}
         {site && (
           <a href={site} target="_blank" rel="noopener noreferrer" className="underline">
             Website
           </a>
         )}
+      </div>
+      <div className="mt-2 text-sm">
+        <button type="button" className="underline" aria-expanded={script} onClick={() => setScript((v) => !v)}>
+          Call script
+        </button>
+        {script && <p className="mt-1 max-w-prose text-gray-700" data-call-script="">{helpCallScript(r, tag)}</p>}
+        <ForSomeoneElse text={helpText(r)} voiceScript={helpVoiceScript(r)} onSent={sent} />
       </div>
       <div className="mt-1 text-xs text-gray-500" data-help-credit="">
         {source ? (

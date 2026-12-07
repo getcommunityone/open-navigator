@@ -618,7 +618,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 // Center Story. The state outline is kept only when none of its meetings can be placed. #2332: also when only
                 // the map was drilled, with that state's story a link.
                 <>
-                {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={storyHref(mapState)} />}
+                {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={storyHref(mapState)} topic={def.slug} subject={topicWord} />}
                 <TopicCountyMap
                   topicId={def.topicId}
                   topicSlug={def.slug}

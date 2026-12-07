@@ -196,7 +196,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
         ) : mapState ? (
           <>
-          <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
+          <MapDrillBar stateCode={mapState} onCountry={mapToCountry} topic={def.slug} subject={topicNoun} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
           <TopicCountyMap
             topicId={def.topicId}
             topicSlug={def.slug}

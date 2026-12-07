@@ -278,7 +278,7 @@ export default function StoryScreenView(p: Props) {
                         // At state scope, the state's counties (#1039) from the v4 place readings (#2042); the state outline when
                         // none of its meetings can be placed. #2304: also when only the map was drilled, with the story a link.
                         <>
-                        {mapOnly && <MapDrillBar stateCode={mapState} onCountry={() => mapDrill.open(null)} storyHref={storyHref(mapState)} />}
+                        {mapOnly && <MapDrillBar stateCode={mapState} onCountry={() => mapDrill.open(null)} storyHref={storyHref(mapState)} topic={p.topicSlug ?? 'data-centers'} subject={topicSubject} />}
                         <TopicCountyMap
                           topicId={topicId}
                           topicSlug={p.topicSlug}

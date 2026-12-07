@@ -363,7 +363,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
             ) : mapState ? (
               <>
-              <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
+              <MapDrillBar stateCode={mapState} onCountry={mapToCountry} topic="data-centers" subject="data centers" storyHref={mapOnly ? `/stories/data-centers?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
               <TopicCountyMap
                 topicId={topicId}
                 topicSlug="data-centers"

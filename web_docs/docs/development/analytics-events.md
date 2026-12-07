@@ -35,7 +35,8 @@ phone number or email.
 
 One event name per action (owner, 2026-12-07). Each action the reader takes for themselves has an on-behalf version,
 because many readers act for a parent, a partner or a friend. The on-behalf events carry `method`: `text` (a prefilled
-text message), `voice_script` (a script to read or leave as a voicemail), `copy` or `native` (the device's share sheet).
+text message), `voice_script` (a script to read or leave as a voicemail), `copy` or `native` (the device's share sheet). The for-yourself events carry it too: `ics` (the calendar file),
+`google_calendar`, or `tel` (a call from a listed number). Where they fire: [Take action](./take-action.md).
 
 | For yourself | On behalf of someone | When | Parameters |
 | --- | --- | --- | --- |

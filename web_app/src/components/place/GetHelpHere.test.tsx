@@ -81,4 +81,15 @@ describe('Get help here (#2314)', () => {
   it('escapes what a popup shows', () => {
     expect(helpPopupHtml(row({ name: '<b>x</b>' }))).not.toContain('<b>x')
   })
+
+  it('each row can go to someone else as a text with the name and phone, never a withheld address (#2305)', () => {
+    const w = row({ location_withheld: true, address: '99 Secret Ln', name: 'Safe Place' })
+    const html = view({ available: true, total: 1, items: [w], note: null })
+    expect(html).toContain('data-for-someone-else')
+    const sms = html.match(/href="(sms:[^"]+)"/)?.[1] ?? ''
+    expect(decodeURIComponent(sms.replace(/&amp;/g, '&'))).toContain('Safe Place')
+    expect(decodeURIComponent(sms)).toContain('(205) 555-0100')
+    expect(decodeURIComponent(sms)).not.toContain('Secret')
+    expect(html).toContain('Call script')
+  })
 })

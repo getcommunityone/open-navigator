@@ -9,6 +9,7 @@ import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topi
 import './storyCharts.css'
 import './UpcomingPanel.css'
 import { track } from '../../lib/analytics'
+import TakeAction from '../actions/TakeAction'
 
 interface Props {
   topic: string
@@ -65,6 +66,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
   return (
     <div className="sc-block np ns" data-testid="next-steps">
       <p className="sc-h">What you can do on {subject} · {scopeLabel}</p>
+      <TakeAction topic={topic} stateCode={stateCode} city={cityScope} subject={subject} />
 
       <p className="la-sub">Meetings</p>
       {plan.meetings === 'loading' && <p className="sc-note" role="status">Loading what&apos;s coming up…</p>}
