@@ -1,0 +1,72 @@
+version: 2
+
+models:
+  - name: topic_source
+    description: >
+      Hand-verified news stories and official pages for a topic and a place (#2205): 4 news and 7 official pages on
+      short-term rentals in Washington places. One row per url. Kept beside, not inside, the news marts; gold only.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [url]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [topic_id]
+        to: ref('civicsearch_topic')
+        to_columns: [topic_id]
+    columns:
+      - name: url
+        description: 'Primary key; the page address.'
+        data_type: text
+        constraints:
+          - type: not_null
+        tests: [unique, not_null]
+      - name: title
+        description: 'Headline (news) or factual description (official page).'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: outlet
+        description: 'Publisher or the government that owns the page.'
+        data_type: text
+      - name: published_date
+        description: 'Publication date for news; null for official pages.'
+        data_type: date
+      - name: kind
+        description: 'news | official.'
+        data_type: text
+        tests:
+          - accepted_values:
+              values: [news, official]
+      - name: topic_slug
+        description: 'curated_topics slug.'
+        data_type: text
+      - name: topic_id
+        description: 'FK to civicsearch_topic.'
+        data_type: integer
+        constraints:
+          - type: not_null
+      - name: jurisdiction_id
+        description: 'FK to jurisdictions.'
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: '2-letter state code of the jurisdiction.'
+        data_type: text
+      - name: state
+        description: 'Full state name of the jurisdiction.'
+        data_type: text
+      - name: added_on
+        description: 'Date verified and added.'
+        data_type: date
+      - name: note
+        description: 'How it was verified.'
+        data_type: text

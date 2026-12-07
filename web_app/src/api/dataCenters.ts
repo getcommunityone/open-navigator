@@ -212,6 +212,7 @@ export type JobClaimsResponse = Schemas['JobClaimsResponse']
 export type DataCenterSite = Schemas['DataCenterSite']
 export type DataCenterSiteStatus = NonNullable<DataCenterSite['status']>
 export type DataCenterSitesResponse = Schemas['DataCenterSitesResponse']
+export type DataCenterSitePoints = Schemas['SitePoints']
 export type DataCenterAgendaItem = Schemas['DataCenterAgendaItem']
 export type DataCenterAgendaItemsResponse = Schemas['DataCenterAgendaItemsResponse']
 export type DataCenterMeetingMention = Schemas['DataCenterMeetingMention']
@@ -246,6 +247,12 @@ export async function fetchJobClaims(params: {
 }
 
 /** Data center sites (DC-4.1, #249): Epoch AI, CC BY 4.0. Narrows by state only. */
+/** Every mapped site, lean, for a map's "Data center locations" layer (#2233). No `state`: the whole country. */
+export async function fetchDataCenterSitePoints(params: { state?: string } = {}): Promise<DataCenterSitePoints> {
+  const res = await api.get<DataCenterSitePoints>('/data-centers/site-points', { params: params.state ? { state: params.state } : {} })
+  return res.data
+}
+
 export async function fetchDataCenterSites(params: { state?: string; limit?: number }): Promise<DataCenterSitesResponse> {
   const q: Record<string, string> = {}
   if (params.state) q.state = params.state

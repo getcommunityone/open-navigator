@@ -285,6 +285,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
 
   const statesMap = (
     <StoryStatesMap
+      siteLayer
       revealFullGrid
       phoneStateRow
       onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId)}

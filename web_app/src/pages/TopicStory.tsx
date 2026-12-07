@@ -509,6 +509,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   // The national box map; at state scope, the outline kept when no meeting there can be placed on a county (#1349).
   const statesMap = (
     <StoryStatesMap
+      siteLayer={def.slug === 'data-centers'}
       byState={national.data?.states}
       quotes={quotes}
       highlight={stateCode}
