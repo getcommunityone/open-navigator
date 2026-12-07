@@ -82,6 +82,10 @@ because about 200 MB of summaries won't fit the 0.5 GB budget. Changing that is 
 - A transcript is read from the gzipped cache. When it isn't cached yet, it is fetched from Open Publica's own hosts
   only, at most one request per second for the whole process.
 
+**Compared with our analysis.** On the 78 meetings both sides have, our light analysis found 140 decisions where
+Open Publica lists 315 outcomes. The comparison and what it means for paid analysis:
+[Open Publica vs our light analysis](../development/openpublica-vs-our-analysis.md) (#2236).
+
 ## Rules we keep
 
 - **Fair use.** Requests identify as `open-navigator` and run at most one per second (the CLI refuses a faster setting).
