@@ -766,6 +766,7 @@ These services transcribe, summarize and index local government meetings, the sa
 - [Curate (FiscalNote)](#curate-fiscalnote)
 - [CivicTally / CivicMeeting](#civictally--civicmeeting)
 - [Citizen Portal](#citizen-portal)
+- [MyTownView](#mytownview)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category Open Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
@@ -899,6 +900,25 @@ These are **commercial peers** in local government data, meeting intelligence, l
  title = {Citizen Portal},
  url = {https://citizenportal.ai/},
  note = {Civic AI peer; friendly reference-only. Not fetched by Open Navigator.}
+}
+```
+
+### MyTownView
+
+**Organization:** MyTownView
+**What they do:** Commercial **local civic information** product (mytownview.com) for residents following their town.
+
+- **Website:** https://mytownview.com/
+- **How we reference them:** As a commercial peer in resident-facing local government information.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check (403), so Open Navigator does not fetch it.
+
+**BibTeX:**
+```bibtex
+@misc{mytownview,
+ author = {{MyTownView}},
+ title = {MyTownView},
+ url = {https://mytownview.com/},
+ note = {Local civic information peer; friendly reference-only. Not fetched by Open Navigator.}
 }
 ```
 
