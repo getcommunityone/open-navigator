@@ -635,6 +635,27 @@ These platforms present **multiple positions on the same issue side by side** â€
 
 ---
 
+## Homelessness and housing conference lists
+
+### CoC Alliance
+
+**Organization:** CoC Alliance
+**What they do:** Keeps a public list of homelessness and housing conferences, with dates, venues and organizers.
+
+- **Website:** https://cocalliance.org/conferences/
+- **How we reference them:** Reference use. We list each conference, link to its organizer and credit CoC Alliance as the source on every row. We fetch the one page once a day, identified as `open-navigator`, and read only the schema.org `Event` data it publishes. Nothing is trained on it.
+- **robots.txt / terms (checked 6 Dec 2026):** robots.txt gives `User-agent: *` `Allow: /` with `Content-Signal: search=yes, ai-train=no, use=reference`. The terms (https://cocalliance.org/terms) forbid scraping only the CoC Finder dataset, which we never fetch.
+- **Pipeline:** [Conferences from CoC Alliance](../development/conferences-cocalliance.md).
+
+```bibtex
+@misc{cocalliance_conferences,
+ author = {{CoC Alliance}},
+ title = {Homelessness and Housing Conferences},
+ url = {https://cocalliance.org/conferences/},
+ note = {Reference use (Content-Signal: search=yes, ai-train=no, use=reference). Listed and linked with credit; not used for training.}
+}
+```
+
 ## Proprietary competitors
 
 **In this section:**

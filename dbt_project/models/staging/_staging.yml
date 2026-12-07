@@ -885,6 +885,12 @@ sources:
           Upcoming events nonprofits publish on their own websites as schema.org Event markup or an iCal feed, one
           row per event_key (#1347). Landed by python -m ingestion.org_events.crawl.
 
+      - name: bronze_conference_cocalliance
+        description: >
+          Homelessness and housing conferences listed at cocalliance.org/conferences (#2181), one row per
+          schema.org Event JSON-LD object per scrape batch (raw_event jsonb). Landed by
+          python -m ingestion.conferences.cocalliance; staging reads the latest scrape_batch_id only.
+
       - name: bronze_grants_gt990_schedule_i
         description: >
           GivingTuesday 990 Schedule I Part II datamart (ScheduleIPart2Grants):
