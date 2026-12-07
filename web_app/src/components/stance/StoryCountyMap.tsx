@@ -59,6 +59,7 @@ import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
+import { SITE_STYLE, drawableSites, siteCredit, siteKey, siteTitle, type MapSite } from './siteMarkers'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -173,6 +174,8 @@ interface Props {
   readingNotes?: ReactNode
   /** Extra real findings for the title (#1409): the topic's timeline years, heat by year, the top concern in opposing turns. */
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
+  /** Data center sites to mark (#2212): diamonds by status, keyed and credited. Absent on other topics. */
+  sites?: readonly MapSite[] | null
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -188,7 +191,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -259,6 +262,14 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     const bbox = bboxOf(feats)
     return { feats, bbox, ...dotsFor(feats, bbox, 60) }
   }, [topo, stateFips])
+  // #2212: the sites inside this state's counties, projected like the town rings.
+  const siteMarks = useMemo(() => {
+    if (!grid || !sites?.length) return []
+    return drawableSites(sites).flatMap((site) => {
+      const pt = albersPoint(site.longitude, site.latitude)
+      return pt && featAt(pt[0], pt[1], grid.feats) ? [{ site, x: pt[0], y: pt[1] }] : []
+    })
+  }, [grid, sites])
   // The grid's boxes mount a slice per frame, not all in one task (#1458).
   const drawn = useFlightProgressiveCount(grid?.dots.length ?? 0)
 
@@ -679,8 +690,9 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
     stanceMapKey.empty(),
   ]
+  const siteRows = siteKey(siteMarks.map((m) => m.site))
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
-  const { key: legend, reading: readingKey } = splitCountyKey(fullKey, Boolean(positionReading) || anySide)
+  const { key: legend, reading: readingKey } = splitCountyKey([...fullKey, ...siteRows], Boolean(positionReading) || anySide)
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -849,6 +861,20 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               ))}
             </g>
           )}
+          {/* Data center sites (#2212): diamonds over the counties, under the hovered outline. */}
+          {siteMarks.length > 0 && (
+            <g data-sites-layer="">
+              {siteMarks.map(({ site, x, y }) => {
+                const st = SITE_STYLE[site.status]
+                const h = grid.step * 1.15
+                return (
+                  <path key={site.id} data-site={site.status} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={grid.step * 0.28} strokeLinejoin="round">
+                    <title>{siteTitle(site)}</title>
+                  </path>
+                )
+              })}
+            </g>
+          )}
           {/* The hovered (tapped) county's outline, raised (#1277). */}
           {hoverFeat && (
             <path
@@ -982,6 +1008,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       {stateAreaLine && (
         <p className="stance-note" data-testid="state-reading">
           Across {stateName}: {stateAreaLine}
+        </p>
+      )}
+      {siteMarks.length > 0 && (
+        <p className="stance-note" data-site-credit="">
+          {siteCredit(siteMarks.map((m) => m.site))}
         </p>
       )}
       {unplacedAll > 0 && (

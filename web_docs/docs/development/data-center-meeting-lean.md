@@ -169,6 +169,25 @@ speakers split with both sides substantial), then volume and the question. A pla
 "hates" never rest on the "supported" or "mixed" readings. On 26 Nov 2026 no Alabama scope reached a conclusion: the
 state had 6 confident public-against meetings (under 10) and no officials-sided meeting, and Tuscaloosa had none.
 
+## Data center sites on the state map (#2212)
+
+Few meetings carry a public side, so in most states the county map has little colour (Alabama: the public took a side
+in about 9 of 86 meetings). The data-centers topic's state map therefore also marks every site we hold that has
+coordinates. The sites come from `public.data_center_site` (US Data Center Registry and Epoch AI, both CC BY 4.0),
+served by `GET /api/data-centers/sites`.
+
+- Each site is a diamond, so it doesn't read as a town's circle or a school district's square:
+  - filled dark: operating;
+  - filled grey: under construction;
+  - outlined: planned.
+- Cancelled sites, and sites with no coordinates, are not drawn.
+- The key counts each status drawn.
+- A credit line under the map names the sources and licence.
+- Hovering a site names it, its operator and its status.
+- Other topics' maps are unchanged.
+- The grey "came up" and "didn't come up" rows wait in "How to read this map" whenever the map draws sides
+  ([#2207](https://github.com/getcommunityone/open-navigator/issues/2207)).
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the
