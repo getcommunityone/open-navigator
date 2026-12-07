@@ -43,7 +43,7 @@ import {
 } from '../home/storyColors'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
-import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
+import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords, ringRadiusSteps } from './countyMapWords'
 import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
 import CountyMeetings from './CountyMeetings'
 import { pickLabelSlots, type LabelBox } from './labelCollision'
@@ -831,9 +831,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const ringMax = Math.max(0, ...rings.map((r) => r.place.meetings || 0))
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
-            // #2247: a ring's area grows with its meetings (square-root scale), so the map shows which towns had more.
-            const share = ringMax > 0 ? Math.sqrt(Math.max(0, g.place.meetings) / ringMax) : 0
-            const rad = grid.step * Math.max(mine ? 1 : 0.55, 0.55 + 0.9 * share)
+            // #2247, #2342: a ring's area grows with its meetings (square-root scale), so the map shows which towns had more.
+            const rad = grid.step * ringRadiusSteps(g.place.meetings || 0, ringMax, mine)
             const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
             // #2332 (owner: no map click opens or narrows a story): a ring opens its county's place list; the list's buttons narrow.
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county))
