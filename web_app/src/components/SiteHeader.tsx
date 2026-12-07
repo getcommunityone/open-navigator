@@ -466,7 +466,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
     <header ref={headerRef} className="site-header" style={{ position: 'sticky', top: 0, zIndex: 50 }}>
       <style>{HEADER_CSS}</style>
       <div className="sh-top">
-        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="Open Navigator home" data-testid="header-home-link" className="sh-brand">
+        <Link to={homeHref} onClick={onNavClick(goHome)} aria-label="CommunityOne Navigator home" data-testid="header-home-link" className="sh-brand">
           <div
             className="font-mono-x"
             aria-hidden="true"
@@ -475,11 +475,12 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             C1
           </div>
           <div className="sh-brand-text">
+            {/* #2350: the company name on top and the product under it, so it reads as one name, "CommunityOne Navigator". */}
             <div className="font-display" style={{ fontSize: 18, fontWeight: 700, lineHeight: 1.05, letterSpacing: '-0.02em' }}>
-              Open Navigator
+              CommunityOne
             </div>
-            <div className="sh-brand-sub" style={{ fontSize: 11, color: '#78716c' }}>
-              by CommunityOne
+            <div className="sh-brand-sub" style={{ fontSize: 12, fontWeight: 600, color: '#57534e', letterSpacing: '0.02em' }}>
+              Navigator
             </div>
           </div>
         </Link>
