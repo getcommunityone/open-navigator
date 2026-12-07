@@ -1,7 +1,7 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { useMemo, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchTopicCaptionFacts, fetchTopicStates } from '../../api/topics'
 import { useTopicReading } from '../../hooks/useTopicReading'
@@ -12,6 +12,9 @@ import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { CAPTION_COPY, captionSubhead, captionText, isLongTitle, pickCaption, storyStartLabel, strongVerbNote } from '../../utils/storyCaption'
 import '../../styles/story-actions.css'
 import type { TopicStoryDef } from '../../utils/topicStories'
+import MapDrillBar from '../stance/MapDrillBar'
+import { useMapDrill } from '../../hooks/useMapDrill'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
 import { stanceFromPublicLean } from '../../utils/mapQuote'
 import { useInsightYears } from '../chart/useInsightYears'
@@ -19,6 +22,7 @@ import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import TopicCountyMap from '../stance/TopicCountyMap'
 import HomeStoryTitle, { type TopicControl, HomeStorySubhead } from './HomeStoryTitle'
 import { storyStartHref } from '../../utils/storyNav'
+import { track } from '../../lib/analytics'
 
 /** A state's map passages, newest first, at most this many. */
 const QUOTES_PER_STATE = 12
@@ -100,16 +104,14 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const title = captionText(caption, topicNoun)
   // Start opens the story past its cover (#1222).
   const href = storyStartHref(def.slug, query)
-  const navigate = useNavigate()
   const qc = useQueryClient()
   const positions = topicPositions(def.slug)
-  // At state scope (#1349) the hero draws the story Overview's county map: a county or a town ring opens the story there.
-  const drill = (city: string | null) => {
-    if (!scope.stateCode) return
-    const p = new URLSearchParams({ state: scope.stateCode, screen: 'overview' })
-    if (city) p.set('city', city)
-    navigate(`/stories/${encodeURIComponent(def.slug)}?${p.toString()}`)
-  }
+  // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and that state's
+  // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? scope.stateCode
+  const mapOnly = mapDrill.state != null && mapDrill.state !== scope.stateCode
+  const mapToCountry = () => (scope.stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
 
   const statesMap = (
     <StoryStatesMap
@@ -117,6 +119,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       cameraLayer={def.slug === 'license-plate-readers'}
       revealFullGrid
       phoneStateRow
+      onMapState={mapDrill.open}
       onDrillStart={(code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId)}
       strongVerbNote={strongVerbNote(def.slug)}
       insightExtras={{ years: natYears, ...natHeatConcern }}
@@ -179,30 +182,31 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         <div className="home-story-actions">
           <Link
             to={href}
+            onClick={() => track('select_content', { content_type: 'story_start', item_id: def.slug })}
             className="home-story-start"
           >
             {storyStartLabel(def.slug, label, def.subject)} <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} hint={scope.stateCode ? 'Pick a county or a town on the map to open its story.' : undefined} />
+        <HomeStoryDrill slotRef={setCardSlot} hint={mapState && !mapOnly ? 'Hover or tap a county to hear what was said there.' : undefined} />
         </>}
         map={
       <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
-        ) : scope.stateCode ? (
+        ) : mapState ? (
+          <>
+          <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? `/stories/${encodeURIComponent(def.slug)}?state=${encodeURIComponent(mapState)}&screen=overview` : null} />
           <TopicCountyMap
             topicId={def.topicId}
             topicSlug={def.slug}
-            stateCode={scope.stateCode}
-            scopeCity={scope.city ?? null}
-            scopeLabel={label}
+            stateCode={mapState}
+            scopeCity={mapOnly ? null : (scope.city ?? null)}
+            scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : label}
             subject={topicNoun.toLowerCase()}
             positions={positions}
             cardSlot={cardSlot}
-            onPickState={(code) => onPlaceApply?.(code, null)}
-            onDrill={drill}
-            onDrillStart={() => scope.stateCode && prefetchStoryScope(qc, def.slug, scope.stateCode, null)}
+            onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
             chrome={false}
             side={reading.side}
             compare={reading.compare}
@@ -212,6 +216,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             proposition={reading.propositionParam}
             fallback={statesMap}
           />
+          </>
         ) : (
           statesMap
         )}

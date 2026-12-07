@@ -52,6 +52,11 @@ describe('pickInsight', () => {
     expect(r.kind).toBe('lean')
     expect(r.title).toBe('The public mostly opposed short-term rentals: 8 of 10 meetings where the public spoke')
   })
+  it('says "mostly" only at 60% or more; a closer split gives the share (#2275)', () => {
+    const r = pickInsight({ ...base, lean: { unit: 'speakers', against: 284, for: 200, other: 42 } })
+    expect(r.title).toBe('More of the public opposed short-term rentals than supported it: 284 of 526 speakers (54%)')
+    expect(r.title).not.toMatch(/mostly/)
+  })
   it('adds the top concern only when the evidence is there', () => {
     const lean = { unit: 'speakers' as const, against: 30, for: 5, other: 5 }
     const withC = pickInsight({ ...base, lean, concern: { label: 'noise', count: 12, of: 30, basis: 'opposing' } })

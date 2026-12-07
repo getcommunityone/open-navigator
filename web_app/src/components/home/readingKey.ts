@@ -131,7 +131,8 @@ export const POSITION_FLOOR = 5
 export const LEAN_FLOOR = 2
 
 /** How far a thin side's colour is mixed toward white (#2070). */
-export const LEAN_TINT = 0.55
+/** #2275 (owner): a thin side is drawn in full colour too; its meeting count is in the hover and the data table. */
+export const LEAN_TINT = 0
 
 /** True where the area shows a side from fewer than POSITION_FLOOR meetings with a position: drawn light (#2070). */
 export function readingThin(a: AreaReading | null | undefined): boolean {
@@ -219,9 +220,7 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
   return [
     { key: 'against', label: words.against, color: readingColor('against', false, rs) },
     { key: 'for', label: words.for, color: readingColor('for', false, rs) },
-    // The light tint (#2070) is a one-sided signal, not neutral: it stays in the key whatever "Exclude neutral" says.
-    { key: 'lean-against', label: READING_WORDS.leanAgainst, color: readingColor('against', true, rs) },
-    { key: 'lean-for', label: READING_WORDS.leanFor, color: readingColor('for', true, rs) },
+    // #2275 (owner): no light lean entries; a thin side is drawn in the full side colour and its count is in the hover.
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),

@@ -144,6 +144,18 @@ conflict, the rule wins: stop and ask the owner.
     those search engines. A 403 or 429 still means stop or back off. This exception is only the official
     meeting archive. It does not cover American Sentiment, ProphecyGov, job boards, or any other host whose
     terms forbid competitors' use.
+  - **Public laws.** The enacted text of a government's own laws is public: its codified municipal or county code,
+    its ordinances and resolutions, and its official zoning map. In the US, the text of law can't be copyrighted
+    (*Georgia v. Public.Resource.Org*, 2020; *Veeck v. SBCCI*, 2002). Read it politely, from the government's own site
+    or a code publisher's (Municode Library, American Legal Publishing, eCode360, Code Publishing Company, Open Law
+    Library), even where the publisher's terms are silent or restrictive:
+    - Identify as `open-navigator`, one request at a time per host, at least 2 seconds apart, and fetch only the
+      chapters a feature needs, never a whole library.
+    - Keep the source URL and the date fetched, and link back to the section.
+    - Take the law's text, not the publisher's own additions (annotations, editor's notes, commentary, search tools).
+    - A bot check or CAPTCHA ("Just a moment…"), a login, a 403 or a 429 means stop. Never pass a bot check with a
+      headless browser or by any other means. Ask the publisher for access, or use the government's own copy.
+    - Never use the text to train a model (the publishers' `ai-train=no` signal).
 - **Contact.** Never email, text or call a private person who hasn't asked us to. Officials are contacted only at
   their official address, by the owner, never automatically. Any bulk email follows CAN-SPAM: who it's from, why,
   and how to opt out.
@@ -155,8 +167,10 @@ conflict, the rule wins: stop and ask the owner.
 - **Third-party sources.** Don't reference CareQuest (CareQuest Institute) or use its data, polls, charts or wording
   anywhere in the product, code, comments, docs, issues, PRs or commits. Build our own maps and charts from our meeting
   and bill data.
-- **Blocking in review.** A PR that adds private personal data, ties sensitive data to a person, names a minor,
-  scrapes against a site's terms or contacts people unasked is 🔴 Blocking (`.claude/review-rubric.md`).
+- **Blocking in review.** A PR that exposes private personal data in a served path (gold/public, the API, the site),
+  ties sensitive data to a person, names a minor, scrapes against a site's terms or contacts people unasked is 🔴
+  Blocking (`.claude/review-rubric.md`). Keeping a source's records whole in bronze, names included, is not: bronze
+  holds everything the source gives, and privacy is applied where data is served (owner, 2026-12-07, #2313).
 
 ## Context for models and agents
 

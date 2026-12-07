@@ -76,19 +76,30 @@ state polygon are left out.
 
 Two API routes serve the map:
 
-- `GET /api/alpr-cameras/states` gives, for each state, its listed cameras and their mean position (53 rows).
-- `GET /api/alpr-cameras/points?state=` gives one state's listed cameras as parallel arrays: `ids`, `lat`, `lon`, and
-  `brand` / `operator` as indexes into `brands` / `operators` (-1 where untagged).
+- `GET /api/alpr-cameras/clusters?bbox=west,south,east,north&zoom=&state=` (#2308) clusters the cameras in the visible
+  box in the database. It groups them on a Web Mercator grid of about 60 screen pixels at that zoom
+  (`60 × 360 / (256 × 2^zoom)` degrees), so cells look square on the map. Each cell comes back with its camera count and
+  the mean position of its cameras. A cell holding one camera also carries that camera's `id`, `brand` and `operator`.
+  A response holds a few hundred features at most, whatever the zoom, and the API caches each view for ten minutes.
+- `GET /api/alpr-cameras/states` gives each state's listed cameras, their mean position and their bounds (53 rows).
+  A state's map opens fitted to those bounds without loading any cameras first.
+
+The browser never receives every camera. 148,000 points are several megabytes and took over a minute to cluster in a
+page, so all clustering happens on the server.
 
 On the license plate readers topic, the national and state maps' **Show** switch offers **Comments | Camera
 locations** (`?layer=cameras`), the same pill toggle as the data center maps.
 
-- **National:** one numbered bubble per state, clustered like pins (Leaflet markercluster, as the data explorer's place
-  map does), so small neighbouring states merge into one bubble with their summed count and split as you zoom. Clicking a
-  state opens it on the camera layer. All 148,000 pins are too many to cluster in a browser: it took over a minute in
-  testing, so the national view uses the server's counts.
-- **State:** every camera as a pin, clustered. A bubble gives the real count where cameras crowd, and zooming in
-  separates them. A pin's popup shows its brand and operator tags and links its OpenStreetMap record.
+- **Panning and zooming:** the map asks for clusters after each pan or zoom. It asks for its view padded by half its
+  size each way, so cells cut by the edge of the box stay off screen. A numbered bubble shows how many cameras are in
+  that cell, and clicking it zooms in two steps. A pin is a single camera. Its popup shows the brand and operator tags
+  and links its OpenStreetMap record.
+- **National and state:** the same map at a different scope. The national map counts every camera. A state's map counts
+  only that state's cameras (`state=`), matching its title.
+- **Zoom limits (#2279):** the national map can't be zoomed out past the country it opens on, and a state's map no more
+  than one step past the state, so the bubbles never shrink into a world map. Bubbles and pins are round on every page
+  (the site theme squares corners; `.map-pin-round` is exempt in `styles/folio.css`). The camera and data center maps
+  share these pieces (`clusterMap.tsx`, `clusterMapMath.ts`).
 
 Where no public comment took a side, or no meeting in the state can be placed, the map opens on camera locations and
 says why. The credit "© OpenStreetMap contributors · DeFlock (ODbL)" shows under the map.

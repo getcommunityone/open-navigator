@@ -1,7 +1,7 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTopicStates } from '../../api/topics'
 import type { YoyResponse, YoyTopic } from '../../api/topicsYoy'
@@ -10,11 +10,15 @@ import { changeLabel, relChange, topicDestination, yearBLabel } from '../../util
 import { strongVerbNote } from '../../utils/storyCaption'
 import TopicCountyMap from '../stance/TopicCountyMap'
 import PlaceControl from '../stance/PlaceControl'
+import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
+import MapDrillBar from '../stance/MapDrillBar'
+import { useMapDrill } from '../../hooks/useMapDrill'
 import StoryStatesMap, { type StateQuote } from './StoryStatesMap'
 import { HomeStoryDrill } from './HomeTopicStoryCard'
 import { TopicSelect, type TopicControl } from './HomeStoryTitle'
 import '../../styles/story-actions.css'
 import '../../styles/home-place.css'
+import { track } from '../../lib/analytics'
 
 const QUOTES_PER_STATE = 12
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -35,7 +39,6 @@ interface Props {
  * nothing was recorded, it says so.
  */
 export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topicControl }: Props) {
-  const navigate = useNavigate()
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
   const scope = yoy.scope
   const stateCode = scope.state_code ?? undefined
@@ -89,15 +92,15 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       : ''
   const href = topicDestination(topic, stateCode, city)
   const where = (code: string) => `/browse-topics?${new URLSearchParams({ topic_id: String(topic.topic_id), state: code }).toString()}`
-  const drill = (c: string | null) => {
-    if (!stateCode) return
-    const p = new URLSearchParams({ topic_id: String(topic.topic_id), state: stateCode })
-    if (c) p.set('city', c)
-    navigate(`/browse-topics?${p.toString()}`)
-  }
+  // The map drills on its own (#2304): `map_state` is the state the map shows; that state's meetings are a separate link.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? stateCode ?? null
+  const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
+  const mapToCountry = () => (stateCode && !mapOnly ? onPlaceApply?.(null, null) : mapDrill.open(null))
   const statesMap = (
     <StoryStatesMap
       revealFullGrid
+      onMapState={mapDrill.open}
       strongVerbNote={strongVerbNote(topic.slug)}
       byState={states.data?.states}
       quotes={quotes}
@@ -145,11 +148,11 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
           Counted from local meeting recordings and transcripts that mention the topic.{heat}
         </p>
         <div className="home-story-actions">
-          <Link to={href} className="home-story-start">
+          <Link to={href} className="home-story-start" onClick={() => track('select_content', { content_type: 'story_start', item_id: topic.slug })}>
             See {subject} meetings <span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} hint={stateCode ? 'Pick a county or a town on the map to open its meetings.' : 'Pick a state on the map to open its meetings.'} />
+        <HomeStoryDrill slotRef={setCardSlot} hint={mapState ? (mapOnly ? undefined : 'Hover or tap a county to hear what was said there.') : 'Pick a state on the map to see its counties.'} />
         </>}
         map={
       <div className="home-story-map">
@@ -160,19 +163,21 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
               Try again
             </button>
           </p>
-        ) : stateCode ? (
+        ) : mapState ? (
+          <>
+          <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={mapOnly ? where(mapState) : null} linkWords={`See ${STATE_CODE_TO_NAME[mapState] ?? mapState}’s meetings`} />
           <TopicCountyMap
             topicId={topic.topic_id}
-            stateCode={stateCode}
-            scopeCity={city}
-            scopeLabel={place}
+            stateCode={mapState}
+            scopeCity={mapOnly ? null : city}
+            scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : place}
             subject={subject}
             cardSlot={cardSlot}
-            onPickState={(code) => onPlaceApply?.(code, null)}
-            onDrill={drill}
+            onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
             chrome={false}
             fallback={statesMap}
           />
+          </>
         ) : (
           statesMap
         )}

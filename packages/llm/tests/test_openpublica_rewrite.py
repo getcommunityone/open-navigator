@@ -106,3 +106,20 @@ def test_result_row_strips_house_numbers() -> None:
     row = rw.result_row(_result("succeeded", text="A variance at 1140 Ohio Street approved."), batch_id="b", version="v")
     assert row["summary_text"] == "A variance at Ohio Street approved."
     assert row["house_numbers_removed"] == 1
+
+
+def test_split_requests_respects_size_and_count() -> None:
+    reqs = rw.build_requests([{**ROW, "meeting_id": f"m{i}"} for i in range(10)], "P" * 1000)
+    one = len(__import__("json").dumps(reqs[0]).encode())
+    by_size = rw.split_requests(reqs, max_bytes=one * 3, max_requests=100)
+    assert [len(b) for b in by_size] == [3, 3, 3, 1]
+    by_count = rw.split_requests(reqs, max_bytes=10**9, max_requests=4)
+    assert [len(b) for b in by_count] == [4, 4, 2]
+    assert [r["custom_id"] for b in by_size for r in b] == [f"m{i}" for i in range(10)]
+    assert rw.split_requests([]) == []
+
+
+def test_select_sql_skips_meetings_in_uncollected_batches() -> None:
+    sql = rw.select_sql("v1", table_exists=True)
+    assert "collected_at IS NULL" in sql and "ANY(b.meeting_ids)" in sql
+    assert "meeting_ids text[]" in rw.CREATE_SQL
