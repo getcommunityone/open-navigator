@@ -4,49 +4,44 @@ branch: docs/2390-lakebase-production
 title: "docs(deployment): production database moved from Neon to Databricks Lakebase"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: b32f3d1d5bee75c8a2f3e31523bea41358bd3a18
+reviewer: coordinator
 verdict: approve
 ---
 
 # PR Review: docs(deployment): production database moved from Neon to Databricks Lakebase
 
 ## Summary
-
-Automated review (#648) for PR #2399 on `docs/2390-lakebase-production`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Docs only. Records the owner-directed move of production from Neon to Databricks Lakebase on 2026-12-07 (#2390):
+where it runs, how it was moved and checked, how to connect (including the VPN note), the refresh status and rollback.
+The facts match the run: 128 tables and 1,686,914 rows matched; the Space restarted in 64 s; live routes return 200.
+Approve.
 
 ## Scope of Change
-
-- `web_docs/docs/deployment/lakebase-production.md`
+- Files changed: 1 (+~90), `web_docs/docs/deployment/lakebase-production.md`
+- Areas touched: web_docs
+- Commits: docs(deployment): production database moved from Neon to Databricks Lakebase (#2390)
+- Range reviewed: `origin/main..docs/2390-lakebase-production`
 
 ## CI Status
-
-See the PR checks on `b32f3d1d5bee`.
+| Check | Status |
+|---|---|
+| Frontend Build | pass |
+| Documentation Build | pass |
+| Backend Tests | pass |
+| API Types | pass |
+| PR conventions | pass |
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Secrets:** clean. The page names the role and the endpoint host, never the password. The connection string stays in
+  the local `.env` and the Space secret.
+- **Fabricated data:** clean. Every figure comes from the run's own output.
+- **Personal data:** none.
+- **Destructive data changes:** none (docs only).
 
 ## Findings
-
 ### 🔴 Blocking (Critical)
-
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+### 🟡 Should fix (Important, non-blocking)
+None.
+### 🔵 Nits / suggestions (Minor)
+- Update the Refresh section when a Lakebase publish target is built.
