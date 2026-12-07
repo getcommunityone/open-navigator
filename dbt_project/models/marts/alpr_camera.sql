@@ -22,35 +22,31 @@
     state polygon (offshore or outside the U.S.) are left out.
 */
 
-with cam as (
+with cam as materialized (
     select
         *,
         ST_SetSRID(ST_MakePoint(longitude, latitude), 4326) as pt
     from {{ ref('stg_deflock_alpr_camera') }}
 ),
 
-boundary as (
-    select layer, geoid, name, name_lsad, state_code, geom from {{ ref('stg_census_boundary') }}
-),
-
 in_state as (
     select distinct on (c.camera_id) c.camera_id, b.state_code
     from cam as c
-    inner join boundary as b on b.layer = 'state' and ST_Intersects(b.geom, c.pt)
+    inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'state' and ST_Intersects(b.geom, c.pt)
     order by c.camera_id, b.geoid
 ),
 
 in_county as (
     select distinct on (c.camera_id) c.camera_id, b.geoid, b.name_lsad
     from cam as c
-    inner join boundary as b on b.layer = 'county' and ST_Intersects(b.geom, c.pt)
+    inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'county' and ST_Intersects(b.geom, c.pt)
     order by c.camera_id, b.geoid
 ),
 
 in_place as (
     select distinct on (c.camera_id) c.camera_id, b.geoid, b.name
     from cam as c
-    inner join boundary as b on b.layer = 'place' and ST_Intersects(b.geom, c.pt)
+    inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'place' and ST_Intersects(b.geom, c.pt)
     order by c.camera_id, b.geoid
 ),
 
