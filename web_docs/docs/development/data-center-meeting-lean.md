@@ -212,6 +212,20 @@ How the map chooses:
 Code: `web_app/src/components/stance/mapLayer.ts` (the choice), `LayerSwitch.tsx`, `siteMarkers.ts`, `StoryCountyMap.tsx`
 and `StoryStatesMap.tsx`; API `api/routes/data_center_site_points.py`.
 
+## The map drills on its own; the story is a link (#2304)
+
+Owner, 2026-12-07: the map should drill down like the Data explorer map, on the same page, and should not open the story.
+
+- Clicking a state on a national story map (the home cards and the story Overview) zooms the map into that state and
+  shows its counties in place. The story keeps the place it speaks for.
+- The map's own state is in the URL as `map_state` (`utils/mapDrill.ts`, `hooks/useMapDrill.ts`), apart from the story's
+  `state` and `city`. It is a history push, so Back steps the map back out.
+- Over a drilled map, `MapDrillBar` shows "United States › Alabama" and a plain link, "Read Alabama's story →". That
+  link is the only way from the map into a place's story. On a meetings-only topic, the link opens the state's meetings.
+- On the home cards, clicking a county shows what was said there; it no longer opens the story. On the story page, the
+  county's list of towns still narrows the story, because it is an explicit list.
+- When the story already speaks for the state, there is no bar and no story link: the reader is already in that story.
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the

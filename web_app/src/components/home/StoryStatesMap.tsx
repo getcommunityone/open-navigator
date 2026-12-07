@@ -145,6 +145,11 @@ interface Props {
   officialsTotal?: number | null
   /** The data-centers maps (#2233): a "Show: Comments · Data center locations" switch and every mapped site. */
   siteLayer?: boolean
+  /**
+   * The map drills in place (#2304): a click on a state zooms in and calls this (the page shows that state's counties on
+   * the same page) instead of opening the state's story. The story stays a separate link.
+   */
+  onMapState?: (stateCode: string) => void
   /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
   cameraLayer?: boolean
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
@@ -393,7 +398,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false, onMapState }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -550,7 +555,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     noun: 'state',
     describe: (code) => countsFor(code),
     onActivate: (code) => {
-      if (!isCurrentPage(href(code), location.pathname, location.search)) navigate(href(code), { state: DRILL_FROM_NATIONAL })
+      if (onMapState) onMapState(code)
+      else if (!isCurrentPage(href(code), location.pathname, location.search)) navigate(href(code), { state: DRILL_FROM_NATIONAL })
     },
   })
 
@@ -672,7 +678,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // Autoplay only for the mouse, and not for a reader who asked for less motion or data: then the still image and a play button.
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   // The card's state is the page the reader is on: no button to it, and the caption says so.
-  const shownIsHere = shownCode ? isCurrentPage(href(shownCode), location.pathname, location.search) : false
+  const shownIsHere = shownCode && !onMapState ? isCurrentPage(href(shownCode), location.pathname, location.search) : false
   // The words for a state with meetings and no reading: the topic's "No AI reading yet" (#1200; guns: "No reading yet", #1237).
   const noReading = words ? words.unread.charAt(0).toLowerCase() + words.unread.slice(1) : 'not read yet'
   // One wording for the line under the map, the keyboard's announcement and the hover card (#1691).
@@ -728,10 +734,17 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     shownIsHere ? (
       <p className="map-hover-here">You’re reading the {stateName(shownCode)} story</p>
     ) : (
+      onMapState ? (
+        // #2304: the same as a click on the state: its counties, on this page.
+        <button type="button" className="map-hover-open folio-link-btn" onClick={() => onMapState(shownCode)}>
+          {keyNav.keyed ? `Press Enter to see ${stateName(shownCode)}'s counties` : `Click ${stateName(shownCode)} to see its counties`} <span aria-hidden="true">→</span>
+        </button>
+      ) : (
       // A real link, the same target as a click on the state (#1277).
       <Link to={href(shownCode)} state={DRILL_FROM_NATIONAL} className="map-hover-open">
         {keyNav.keyed ? `Press Enter to open the ${stateName(shownCode)} story` : `Click ${stateName(shownCode)} to open its story`} <span aria-hidden="true">→</span>
       </Link>
+      )
     )
   ) : null
   const card =
@@ -774,6 +787,23 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const onBox = (i: number) => {
     const b = boxes[i]
     if (!b?.code) return
+    if (onMapState) {
+      // #2304: zoom into the state, then show its counties on this page; hold the zoomed frame until the map is swapped.
+      const code = b.code
+      const svg = mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]')
+      drillThen(svg, { selector: `[data-state="${code}"]` }, () => {
+        startTransition(() => onMapState(code))
+        return new Promise<void>((resolve) => {
+          const started = performance.now()
+          const tick = () => {
+            if (!svg?.isConnected || performance.now() - started > 3000) resolve()
+            else window.requestAnimationFrame(tick)
+          }
+          window.requestAnimationFrame(tick)
+        })
+      })
+      return
+    }
     if (isCurrentPage(href(b.code), location.pathname, location.search)) {
       setHover(firstBox.get(b.code) ?? i)
       return
@@ -1085,9 +1115,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             {shownIsHere ? (
               'You’re reading its story.'
             ) : touch ? (
-              'Tap a state to open its story.'
+              onMapState ? 'Tap a state to see its counties.' : 'Tap a state to open its story.'
             ) : (
-              <strong className="font-semibold text-teal-800">{`Click ${stateName(shownCode)} to open its story →`}</strong>
+              <strong className="font-semibold text-teal-800">{onMapState ? `Click ${stateName(shownCode)} to see its counties →` : `Click ${stateName(shownCode)} to open its story →`}</strong>
             )}
           </>
         ) : grid.zoomed && zoom ? (
@@ -1098,7 +1128,11 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         ) : (
           <>
             {`${plural(withMeetings, 'state', 'states')} with at least one meeting where ${subject} came up. `}
-            {touch ? 'Tap a state to open its story, or open the data table below for every state.' : <strong className="font-semibold text-teal-800">Hover a state to hear what was said · click any state to drill down →</strong>}
+            {touch
+              ? onMapState
+                ? 'Tap a state to see its counties, or open the data table below for every state.'
+                : 'Tap a state to open its story, or open the data table below for every state.'
+              : <strong className="font-semibold text-teal-800">{onMapState ? 'Hover a state to hear what was said · click it to see its counties →' : 'Hover a state to hear what was said · click any state to drill down →'}</strong>}
           </>
         )}
       </p>
