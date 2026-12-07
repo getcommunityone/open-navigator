@@ -685,6 +685,100 @@ These platforms present **multiple positions on the same issue side by side** â€
 
 ---
 
+## Health care access: public sources and AI care navigation
+
+Issue [#2294](https://github.com/getcommunityone/open-navigator/issues/2294) plans MCP help tools that point people
+to medical, dental and oral health, mental health and addiction care near where they live. This section lists the
+public sources those tools would read, and the AI care-navigation products we looked at for the design.
+
+**Status:** none of these sources is loaded or on the site yet, so nothing needs on-screen credit. Reviewed 7 Dec 2026.
+
+### Public sources for finding care (candidates)
+
+These are U.S. government sources, free to use. Each result the tools return will name its source and link back to it.
+
+- **NPPES NPI Registry** (CMS): https://npiregistry.cms.hhs.gov/ , API https://npiregistry.cms.hhs.gov/api-page .
+  Every licensed provider and organization with an NPI, searchable by place and specialty (taxonomy): dentists,
+  psychiatrists, counselors, clinics. Public domain. It does not say whether a provider takes new patients or which
+  insurance they accept, and the tools must say so.
+- **HRSA Find a Health Center**: https://findahealthcenter.hrsa.gov/ . Federally funded health centers. They offer
+  medical, dental and behavioral health care on a sliding fee scale, whether or not a patient has insurance. Public
+  domain.
+- **FindTreatment.gov** (SAMHSA): https://findtreatment.gov/ . State-licensed treatment for substance use and mental
+  health. Public domain.
+- **988 Suicide & Crisis Lifeline**: https://988lifeline.org/ . Call or text 988. Any answer about mental health or
+  addiction shows it.
+- **CMS Medicare Coverage Database**: https://www.cms.gov/medicare-coverage-database/ . National and Local Coverage
+  Determinations. For the planned "appeal a denial" letter (#2297), if the owner approves it. Public domain.
+
+```bibtex
+@misc{nppes_npi_registry,
+ author = {{Centers for Medicare \& Medicaid Services}},
+ title = {NPPES NPI Registry},
+ url = {https://npiregistry.cms.hhs.gov/},
+ note = {U.S. government work, public domain. Candidate source for the MCP find-help tool (#2294).}
+}
+@misc{hrsa_find_a_health_center,
+ author = {{Health Resources and Services Administration}},
+ title = {Find a Health Center},
+ url = {https://findahealthcenter.hrsa.gov/},
+ note = {U.S. government work, public domain. Candidate source (#2294).}
+}
+@misc{samhsa_findtreatment,
+ author = {{Substance Abuse and Mental Health Services Administration}},
+ title = {FindTreatment.gov},
+ url = {https://findtreatment.gov/},
+ note = {U.S. government work, public domain. Candidate source (#2294).}
+}
+```
+
+### AI care-navigation products (reference only)
+
+We name these products as reference for how others help patients get to care. We don't fetch, copy or redistribute
+anything from them. The descriptions below come from each company's own announcement or site. The launch dates were
+checked against the company's announcement, with press coverage where we have it.
+
+- **Anthropic, Claude for Healthcare** (January 2026):
+  https://www.anthropic.com/news/healthcare-life-sciences . Connectors to the CMS Coverage Database, ICD-10 and the NPI
+  Registry, used by care teams for prior authorization and appeals. On the consumer side, HealthEx and Function
+  connectors let a patient connect their own records. Coverage:
+  [Fierce Healthcare](https://www.fiercehealthcare.com/ai-and-machine-learning/jpm26-anthropic-launches-claude-healthcare-targeting-health-systems-payers),
+  [Fortune](https://fortune.com/2026/01/11/anthropic-unveils-claude-for-healthcare-and-expands-life-science-features-partners-with-healthex-to-let-users-connect-medical-records/).
+- **OpenAI, OpenAI for Healthcare / ChatGPT for Healthcare** (8 January 2026):
+  https://openai.com/index/openai-for-healthcare/ . A HIPAA-eligible workspace and API for health organizations;
+  OpenAI names early customers including AdventHealth, Cedars-Sinai and HCA Healthcare.
+- **Google Cloud, Gemini for healthcare** (preview, 10 November 2026):
+  https://www.googlecloudpresscorner.com/2026-11-10-Google-Cloud-Launches-Gemini-for-Healthcare . Agents for
+  registration, eligibility, care coordination, prior authorization and claims. Launch customers named include HCA
+  Healthcare, Highmark Health and Northwell Health. Coverage:
+  [Healthcare Dive](https://www.healthcaredive.com/news/google-cloud-debuts-gemini-for-healthcare/874371/).
+- **Amazon, Amazon Connect Health**:
+  https://aws.amazon.com/blogs/industries/introducing-amazon-connect-health-agentic-ai-for-healthcare-built-for-the-people-who-deliver-it .
+  Voice and chat agents that book, reschedule or cancel appointments in the health system's record, with real-time
+  insurance checks and a hand-off to staff ([appointment management](https://aws.amazon.com/blogs/industries/one-call-no-waiting-amazon-connect-health-expands-agentic-ai-for-patient-access/)).
+- **Transcarent (WayFinding)**: https://transcarent.com/ . Navigation for people with health coverage through an
+  employer: benefits, in-network doctors, booking.
+- **Luma Health (Navigator)**: https://www.lumahealth.io/ . Scheduling, refills and care-gap outreach for health
+  systems, in English and Spanish.
+- **Pager Health (Navigator)**: https://www.pagerhealth.com/ . Symptom triage and benefit guidance for health plan
+  members, with escalation to registered nurses.
+- **Hyro**: https://www.hyro.ai/ and **Sierra**: https://sierra.ai/ . Voice and web agents for hospital front doors
+  and call centers.
+- **HealthEx**: https://healthex.io/ and **Function Health**: https://www.functionhealth.com/ . Let a patient connect
+  their own records to an assistant (the Claude connectors above).
+- **Counterforce Health**: https://www.counterforcehealth.org/ . Helps patients appeal insurance denials.
+
+**What we took from them for #2294:**
+- **Escalate to a person.** Pager hands off to nurses and Amazon to staff. Our equivalent: every mental health or
+  addiction answer shows 988, and every answer gives the provider's own phone and site.
+- **Link, don't book.** These products book into a health system's own records. We have no such access and keep no
+  patient data, so our tools link to the provider and the official finder.
+- **Work alongside the health connectors.** A person using Claude with the NPI Registry or HealthEx connectors can
+  add our MCP server for the local, civic side: which clinics their county funds, when the board meets about the
+  hospital, and how to comment. We never read or receive anyone's health records.
+
+---
+
 ## Public meeting search and transcript services
 
 **In this section:**
