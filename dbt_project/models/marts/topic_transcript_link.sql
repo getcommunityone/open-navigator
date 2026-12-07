@@ -118,6 +118,7 @@ doc as (
 -- First locate the first keyword mention (cheap regex scan) and run ts_headline on a 3,000-char
 -- window around it; only fall back to ts_headline over the full transcript when that window
 -- returns no <mark> highlight (#1495).
+, passage as (
 select
     md5(l.topic_id::text || '|' || l.video_id)::text as topic_transcript_link_id,
     l.topic_id::integer                              as topic_id,
@@ -141,7 +142,10 @@ select
             ) f
             where f.hl like '%<mark>%'
         )
-    end::text                                        as evidence_passage
+    end::text                                        as evidence_passage,
+    -- The words around the first mention (#1135): the highlight can cut "I'm" off the front of a quote, so the
+    -- sensitive-topic screen reads this too. Never served.
+    case when p.pos > 0 then substr(d.content, greatest(1, p.pos - 400), 800) end as screen_context
 from link l
 join doc d
     on d.video_id = l.video_id
@@ -160,3 +164,21 @@ cross join lateral (
         )), '')
     end as window_hl
 ) h
+)
+
+-- Sensitive topics (#1135): a passage where a speaker talks about their own status (housing, immigration, health or
+-- addiction, being a victim) is not served; the tile then shows no quote. Rule and limits: macros/sensitive_topic_evidence.sql.
+select
+    p.topic_transcript_link_id,
+    p.topic_id,
+    p.video_id,
+    p.event_title,
+    p.event_date,
+    p.state_code,
+    p.state,
+    p.city,
+    p.jurisdiction_name,
+    p.video_url,
+    p.n_keyword_hits,
+    ({{ screen_first_person_status('p.evidence_passage', 'p.topic_id', 'p.screen_context') }})::text as evidence_passage
+from passage p

@@ -81,6 +81,16 @@ finances and precise home location are never tied to an identifiable private per
   links a person to a condition. Counts with no one identifiable, such as "12 speakers raised water quality", are fine.
 - **Religion, schools, family.** A church or school may appear as an organization. We never record that a private
   person attends one.
+- **Quotes on sensitive topics (#1135).** On Drugs and overdoses, Domestic violence, Homelessness and shelters,
+  Immigration and sanctuary, and Homeless encampments, a topic tile's evidence quote is dropped when a speaker talks
+  about their own status in the first person: "I am homeless", "I'm undocumented", "I'm in recovery", "my husband beat
+  me". The tile then shows no quote. A quote about policy ("fund forty more beds at the homeless shelter") is kept.
+  The rule is in dbt (`topic_transcript_link`, macros in `dbt_project/macros/sensitive_topic_evidence.sql`) and reads
+  the quote and up to 400 characters either side of the first mention, because the highlight can cut the first words of
+  a sentence. A dbt test (`assert_topic_transcript_link_no_first_person_status`) fails if a served quote still matches.
+  **Limits:** it is a word rule, not a reader. It misses status said without the first person ("as a homeless man")
+  and in words it doesn't list, so it narrows the risk rather than removing it. A resident can still ask to hide or
+  remove a quote (see Correction and removal).
 
 ## Minors and students
 
