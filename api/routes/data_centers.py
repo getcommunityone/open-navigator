@@ -2232,15 +2232,25 @@ class DataCenterPositionsResponse(BaseModel):
     )
 
 
+#: Quote only real public meetings (#1246): a recording Jev read as not a public meeting is left out, an unscreened
+#: one (no ``meeting_video_kind`` row) is kept. Same rule as the map passages (#1230).
+VIDEO_KIND_JOIN = "LEFT JOIN meeting_video_kind k ON k.video_id = {alias}.video_id "
+VIDEO_KIND_GATE = " AND k.is_public_meeting IS NOT FALSE"
+
+
 def build_position_queries(
-    scope: JobClaimScope, limit: int, per_state: int = 0
+    scope: JobClaimScope, limit: int, per_state: int = 0, gate_video_kind: bool = True
 ) -> tuple[str, list[Any], str, list[Any]]:
     """(totals SQL, params, quotes SQL, params). The rule for which comments and votes count
     lives in dbt (int_data_center__public_comment, data_center_meeting_position); this only
     sums and lists what the marts hold.
 
     Quotes from a speaker heard by name ("Rob D.") come first. With ``per_state`` > 0 the quotes are up to that many
-    per state and side instead of ``limit`` per side, so the home map has a named speaker for each state it can."""
+    per state and side instead of ``limit`` per side, so the home map has a named speaker for each state it can.
+
+    Only real public meetings are quoted (#1246, as the map passages since #1230): a recording Jev read as not a public
+    meeting (``meeting_video_kind.is_public_meeting`` false: a media briefing, a podcast) is left out; an unscreened
+    one is kept. ``gate_video_kind=False`` is the fallback for a serving copy without ``meeting_video_kind``."""
     where: list[str] = []
     params: list[Any] = []
     if scope.state_code:
@@ -2277,8 +2287,11 @@ def build_position_queries(
         "FROM (SELECT p.*, row_number() OVER (PARTITION BY p.stance_bucket, p.event_meeting_id "
         "ORDER BY p.start_seconds NULLS LAST, p.public_comment_id) AS meeting_rank "
         "FROM data_center_public_comment p "
-        f"WHERE {where_sql} AND p.is_counted AND p.quote IS NOT NULL "
-        "AND p.stance_bucket IN ('for', 'against', 'question')) p"
+        + (VIDEO_KIND_JOIN.format(alias="p") if gate_video_kind else "")
+        + f"WHERE {where_sql} AND p.is_counted AND p.quote IS NOT NULL "
+        "AND p.stance_bucket IN ('for', 'against', 'question')"
+        + (VIDEO_KIND_GATE if gate_video_kind else "")
+        + ") p"
         f") q WHERE q.side_rank <= ${len(quote_params)} "
         "ORDER BY q.stance_bucket, q.side_rank"
     )
@@ -2286,13 +2299,14 @@ def build_position_queries(
 
 
 def build_caption_shape_queries(
-    scope: JobClaimScope, limit: int, per_state: int = 0
+    scope: JobClaimScope, limit: int, per_state: int = 0, gate_video_kind: bool = True
 ) -> tuple[str, list[Any], str, list[Any]]:
     """Totals and quotes from ``data_center_comment`` clear_for / clear_against (#1500).
 
     Used when analysed ``data_center_public_comment`` speakers are missing for the scope. The quote is the
     free ``shape_cue_text`` (a short verbatim phrase), never a paraphrased summary. ``question`` stays empty:
-    caption shape has no asked-a-question bucket.
+    caption shape has no asked-a-question bucket. Quotes skip recordings that aren't public meetings, as
+    :func:`build_position_queries` does (#1246).
     """
     where: list[str] = ["c.stance_shape IN ('clear_for', 'clear_against')", "c.shape_cue_text IS NOT NULL"]
     params: list[Any] = []
@@ -2327,8 +2341,11 @@ def build_caption_shape_queries(
         "SELECT c.*, CASE c.stance_shape WHEN 'clear_for' THEN 'for' ELSE 'against' END AS side, "
         "row_number() OVER (PARTITION BY c.stance_shape, c.video_id "
         "ORDER BY c.start_seconds NULLS LAST, c.data_center_comment_id) AS meeting_rank "
-        f"FROM data_center_comment c WHERE {where_sql}"
-        ") c WHERE c.meeting_rank = 1"
+        "FROM data_center_comment c "
+        + (VIDEO_KIND_JOIN.format(alias="c") if gate_video_kind else "")
+        + f"WHERE {where_sql}"
+        + (VIDEO_KIND_GATE if gate_video_kind else "")
+        + ") c WHERE c.meeting_rank = 1"
         f") q WHERE q.side_rank <= ${len(quote_params)} "
         "ORDER BY q.stance_bucket, q.side_rank"
     )
@@ -2542,7 +2559,15 @@ async def data_center_positions(
             async with pool.acquire() as conn:
                 with tracer.start_as_current_span("data-centers.positions.query"):
                     total_rows = await conn.fetch(totals_sql, *params)
-                    quote_rows = await conn.fetch(quotes_sql, *quote_params)
+                    try:
+                        quote_rows = await conn.fetch(quotes_sql, *quote_params)
+                    except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+                        if "meeting_video_kind" not in str(e) and "is_public_meeting" not in str(e):
+                            raise
+                        # A serving copy without meeting_video_kind: quote ungated, as before #1246.
+                        logger.warning("data-centers: meeting_video_kind unavailable for positions quotes ({})", e)
+                        _t, _p, ungated_sql, _qp = build_position_queries(applied, limit, per_state, False)
+                        quote_rows = await conn.fetch(ungated_sql, *quote_params)
                     state_rows = await conn.fetch(POSITION_BY_STATE_SQL)
                     state_lean = await _fetch_lean(conn, LEAN_BY_STATE_SQL)
                     lean_totals = await _fetch_lean_totals(conn)
@@ -2552,7 +2577,13 @@ async def data_center_positions(
                     )
                     try:
                         cap_total_rows = await conn.fetch(cap_totals_sql, *cap_params)
-                        cap_quote_rows = await conn.fetch(cap_quotes_sql, *cap_quote_params)
+                        try:
+                            cap_quote_rows = await conn.fetch(cap_quotes_sql, *cap_quote_params)
+                        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+                            if "meeting_video_kind" not in str(e) and "is_public_meeting" not in str(e):
+                                raise
+                            _t, _p, ungated_cap_sql, _qp = build_caption_shape_queries(applied, limit, per_state, False)
+                            cap_quote_rows = await conn.fetch(ungated_cap_sql, *cap_quote_params)
                         cap_state_rows = await conn.fetch(CAPTION_SHAPE_BY_STATE_SQL)
                     except asyncpg.exceptions.UndefinedTableError as e:
                         logger.warning(
