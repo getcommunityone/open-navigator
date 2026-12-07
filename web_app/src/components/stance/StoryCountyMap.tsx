@@ -817,9 +817,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             )
           })}
           {shown === 'cities' && rings.map((g) => {
+            const ringMax = Math.max(0, ...rings.map((r) => r.place.meetings || 0))
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
-            const rad = grid.step * (mine ? 1 : 0.7)
+            // #2247: a ring's area grows with its meetings (square-root scale), so the map shows which towns had more.
+            const share = ringMax > 0 ? Math.sqrt(Math.max(0, g.place.meetings) / ringMax) : 0
+            const rad = grid.step * Math.max(mine ? 1 : 0.55, 0.55 + 0.9 * share)
             const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {
