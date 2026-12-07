@@ -68,6 +68,10 @@ real caller from `X-Forwarded-For`, trusting only private ranges and reading rig
 pretend to be someone else by sending its own `X-Forwarded-For`. nginx then passes just the resolved IP to the
 API, which trusts `X-Forwarded-For` only from loopback (`API_TRUSTED_PROXIES`).
 
+**If that goes wrong,** every visitor shares one limit and the site starts answering `429`. The quick fix is
+`API_RATE_LIMIT_ENABLED=false` in the Space's variables (it restarts with the API limits off); then add the proxy's
+range with `set_real_ip_from` and redeploy.
+
 **Check after each deploy that changes this:** the nginx access log should show many different client IPs. If
 every line shows the same private address, Hugging Face's proxy connects from a range nginx does not trust, and
 everyone shares one limit. Add that range with `set_real_ip_from`.
@@ -89,17 +93,17 @@ innocent people (a school, a library, a mobile carrier).
 
 ## IP logging
 
-- **nginx** writes `/app/logs/nginx-access.log`: client IP, time, request, status, bytes, response time, whether a
+- **nginx** writes `/app/logs/nginx-access.log`: client IP, time, method and path (never the query string, which
+  can hold what a visitor typed, such as an address), status, bytes, response time, whether a
   limit applied (`limit=PASSED|DELAYED|REJECTED`), user agent, the proxy's address (`peer=`), the raw
   `X-Forwarded-For` and the request id.
-- **The API** logs each request with the client IP. Set `API_LOG_CLIENT_IP=masked` to log only the network
-  (`/24` for IPv4, `/48` for IPv6), or `off` to log none.
+- **The API** logs each request with the client's network only (`/24` for IPv4, `/48` for IPv6). Set
+  `API_LOG_CLIENT_IP=full` for the full IP or `off` for none. nginx keeps the full IP, which blocking needs.
 - Refusals (`429`, `403`) are logged at most once a minute per IP, so a flood cannot flood the log.
 
 An IP address is personal data in many places. We keep IPs only to stop abuse, only in these logs, and they go
 when the container restarts (the Space's disk is not persistent). Do not copy them into the warehouse,
-analytics or issues. If logs are ever shipped somewhere that keeps them, use `API_LOG_CLIENT_IP=masked` or set a
-retention limit there.
+analytics or issues. If logs are ever shipped somewhere that keeps them, set a retention limit there.
 
 ## Settings
 
@@ -115,7 +119,7 @@ All are environment variables. `API_` is the web API; the MCP server reads the s
 | `API_IP_BLOCKLIST_FILE` | `.huggingface/ip-blocklist.txt` in the image | file of IPs/CIDRs, one per line |
 | `API_IP_ALLOWLIST` | loopback | IPs/CIDRs never limited |
 | `API_TRUSTED_PROXIES` | loopback | peers whose `X-Forwarded-For` is believed |
-| `API_LOG_CLIENT_IP` | `full` | `full`, `masked` or `off` |
+| `API_LOG_CLIENT_IP` | `masked` | `masked`, `full` or `off` |
 
 The API limits are kept in memory in each process. The Space runs one API process, so that is exact; with more
 processes or replicas, each keeps its own count (nginx still limits the total per container).

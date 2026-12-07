@@ -312,7 +312,16 @@ class RateLimiter:
                 )
             return
         if mtime != self._file_mtime:
-            self._file_nets = parse_networks(path.read_text(encoding="utf-8"))
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError) as exc:
+                logger.warning(
+                    "rate limit: cannot read blocklist file {} ({}); keeping the last list",
+                    path,
+                    exc,
+                )
+                return
+            self._file_nets = parse_networks(text)
             self._file_mtime = mtime
             logger.info(
                 "rate limit: loaded {} blocked networks from {}",

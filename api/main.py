@@ -137,7 +137,7 @@ rate_limit_config = RateLimitConfig.from_env(
     exempt=("/health", "/api/health", "/api/spa-shell", "/static/", "/data/"),
 )
 app.add_middleware(RateLimitMiddleware, config=rate_limit_config, service="api")
-_LOG_IP = os.getenv("API_LOG_CLIENT_IP", "full").strip().lower()  # full | masked | off
+_LOG_IP = os.getenv("API_LOG_CLIENT_IP", "masked").strip().lower()  # masked (default) | full | off
 
 app.add_middleware(
     CORSMiddleware,

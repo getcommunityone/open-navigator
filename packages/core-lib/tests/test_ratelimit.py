@@ -194,3 +194,17 @@ def test_no_usable_peer_address_is_not_limited():
     )
     for _ in range(3):
         assert call(mw, scope(client=("testclient", 50000)))[0] == 200
+
+
+def test_unreadable_blocklist_file_keeps_the_last_list(tmp_path):
+    f = tmp_path / "blocklist.txt"
+    f.write_text("192.0.2.0/24\n")
+    clock = Clock()
+    lim = RateLimiter(RateLimitConfig(blocklist_file=f), clock=clock)
+    assert lim.is_blocked("192.0.2.1")
+    f.write_bytes(b"\xff\xfe bad")
+    import os
+
+    os.utime(f, (5, 5))
+    clock.t += 31
+    assert lim.is_blocked("192.0.2.1")
