@@ -37,7 +37,7 @@ export function helpVoiceScript(r: HelpForScript): string {
 export function helpCallScript(r: HelpForScript, tag: string): string {
   const ask =
     tag === 'health_care'
-      ? 'Are you taking new patients? Do you see people without insurance, or on a sliding fee? What should we bring to the first visit?'
+      ? "I'd like to book a visit. Are you taking new patients? Do you see people without insurance, or on a sliding fee? What should we bring to the first visit?"
       : 'Do you have room tonight? What should we bring, and is there a time to arrive by?'
   return `Hi, I'm calling ${r.name}, for myself or for someone I'm helping. ${ask} Thank you.`
 }
@@ -47,4 +47,11 @@ export function helpEvents(tag: string): { call: AnalyticsEvent; share: Analytic
   return tag === 'health_care'
     ? { call: 'call_health_center', share: 'share_health_center', content: 'health_center' }
     : { call: 'contact_shelter', share: 'share_shelter', content: 'shelter' }
+}
+
+/** "Dec 7, 2026" from a listing's as-of date (read at noon so no time zone moves the day); null without one. */
+export function asOfDate(iso: string | null | undefined): string | null {
+  if (!iso) return null
+  const t = new Date(`${iso.slice(0, 10)}T12:00:00`)
+  return Number.isNaN(t.getTime()) ? null : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }

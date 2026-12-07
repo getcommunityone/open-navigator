@@ -88,4 +88,17 @@ describe('Get help here (#2314)', () => {
     expect(html.match(/data-help-call=/g)?.length).toBe(1)
     expect(html.match(/Send to someone/g)?.length).toBe(2)
   })
+
+  it('a health center says its source date and to call to confirm hours; we never claim a booking (#2306)', () => {
+    const h = row({ name: 'Mercy Clinic', service_tags: ['health_care'], resource_type: 'health_center', as_of: '2026-12-07', attribution: 'HRSA Data Warehouse' })
+    const html = view({ available: true, total: 1, items: [h], note: null }, 'health_care')
+    expect(html).toContain('as of Dec 7, 2026')
+    expect(html).toContain('Call to confirm hours')
+    expect(html.toLowerCase()).not.toContain('booked')
+  })
+
+  it('a listing without a date shows no as-of line', () => {
+    const html = view({ available: true, total: 1, items: [row({ as_of: null })], note: null })
+    expect(html).not.toContain('as of')
+  })
 })
