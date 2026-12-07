@@ -14,10 +14,14 @@
     Sources:
       hsd  : HomelessShelterDirectory.org listings (stg_shelter_directory__listing).
       hrsa : HRSA health center service sites, FQHCs and look-alikes (stg_hrsa__health_center_site).
+      feedam : Feed America's open HSDS food directory, CC BY 4.0 (stg_hsds__service_location, #2309):
+             food pantries, food banks, soup kitchens, fridges, emergency food, delivered meals,
+             and SNAP/WIC/state benefit offices (tag benefits_help). School and summer meal
+             sites and FQHCs are left out.
 
     Tags come from the source's own service flags where it has them, else from the listing's
     own words (case-insensitive phrase match on name and description):
-      is_shelter              hsd emergency/day/men's/women's/family/DV flags, or "shelter" in the name
+      is_shelter              hsd listed as a shelter, its emergency/day/men's/women's/family/DV flags, or "shelter" in the name
       is_food_pantry          hsd food bank/soup kitchen/bag lunch flags or type foodbank, or "food pantry/bank", "soup kitchen"
       serves_women            hsd women's flag, or "women"/"woman" in the name
       allows_pets             listing text says pets are allowed/welcome/accepted or pet-friendly, or offers pet
@@ -50,6 +54,7 @@ with hsd as (
         flag_bag_lunch, flag_medical, flag_mental_health, flag_substance_use, flag_legal_aid,
         source_url,
         'HomelessShelterDirectory.org'                     as attribution,
+        array[]::text[]                                    as extra_tags,
         coalesce(source_updated_at::timestamptz, last_seen_at) as last_updated_at,
         last_seen_at
     from {{ ref('stg_shelter_directory__listing') }}
@@ -71,15 +76,63 @@ hrsa as (
         false as flag_mental_health, false as flag_substance_use, false as flag_legal_aid,
         source_url,
         'HRSA Data Warehouse (U.S. Health Resources and Services Administration)' as attribution,
+        array[]::text[]                                    as extra_tags,
         last_seen_at                                       as last_updated_at,
         last_seen_at
     from {{ ref('stg_hrsa__health_center_site') }}
+),
+
+feedam as (
+    select
+        'feedam:' || service_id                            as resource_id,
+        'feedam'                                           as source,
+        service_id                                         as source_record_id,
+        name,
+        case
+            when taxonomy_term_ids && array['food-pantries', 'mobile-food-pantries'] then 'food_pantry'
+            when 'food-banks' = any(taxonomy_term_ids) then 'foodbank'
+            when 'soup-kitchens' = any(taxonomy_term_ids) then 'soup_kitchen'
+            when 'community-fridges' = any(taxonomy_term_ids) then 'community_fridge'
+            when 'emergency-food' = any(taxonomy_term_ids) then 'emergency_food'
+            when 'home-delivered-meals' = any(taxonomy_term_ids) then 'home_delivered_meals'
+            when taxonomy_term_ids && array['wic-offices'] then 'wic_office'
+            else 'benefits_office'
+        end                                                as resource_type,
+        description,
+        address, city, state_code, zip, phone, website_url, latitude, longitude,
+        false as flag_men, false as flag_women, false as flag_family, false as flag_youth,
+        false as flag_veterans, false as flag_domestic_violence, false as flag_transitional,
+        false as flag_emergency, false as flag_day_shelter,
+        (taxonomy_term_ids && array['food-pantries', 'mobile-food-pantries', 'food-banks',
+            'community-fridges', 'emergency-food'])        as flag_food_bank,
+        ('soup-kitchens' = any(taxonomy_term_ids))         as flag_soup_kitchen,
+        false as flag_bag_lunch, false as flag_medical,
+        false as flag_mental_health, false as flag_substance_use, false as flag_legal_aid,
+        'https://feedam.org'                               as source_url,
+        'Data from Feed America, feedam.org, EIN 92-1761881 (CC BY 4.0)' as attribution,
+        array_remove(array[
+            case when taxonomy_term_ids && array['snap-enrollment', 'snap-application-assistance',
+                'state-assistance-offices', 'wic-offices'] then 'benefits_help' end,
+            case when 'home-delivered-meals' = any(taxonomy_term_ids) then 'meals_delivered' end
+        ], null)                                           as extra_tags,
+        coalesce(source_updated_at::timestamptz, last_seen_at) as last_updated_at,
+        last_seen_at
+    from {{ ref('stg_hsds__service_location') }}
+    where source = 'feedam'
+      and name is not null
+      -- In scope: food and benefits help. School and summer meal sites (mostly schools) and
+      -- FQHCs (already loaded from HRSA) are left out.
+      and taxonomy_term_ids && array['food-pantries', 'mobile-food-pantries', 'food-banks', 'soup-kitchens',
+          'community-fridges', 'emergency-food', 'home-delivered-meals', 'snap-enrollment',
+          'snap-application-assistance', 'state-assistance-offices', 'wic-offices']
 ),
 
 unioned as (
     select * from hsd
     union all
     select * from hrsa
+    union all
+    select * from feedam
 ),
 
 tagged as (
@@ -93,7 +146,8 @@ tags as (
     select
         t.*,
         (t.source = 'homelessshelterdirectory' and (
-            t.flag_emergency or t.flag_day_shelter or t.flag_men or t.flag_women or t.flag_family
+            t.resource_type = 'shelter'
+            or t.flag_emergency or t.flag_day_shelter or t.flag_men or t.flag_women or t.flag_family
             or t.flag_domestic_violence or t.name ~* '\mshelter'
         ))                                                                     as is_shelter,
         (t.resource_type = 'foodbank' or t.flag_food_bank or t.flag_soup_kitchen or t.flag_bag_lunch
@@ -181,7 +235,7 @@ select
         case when p.flag_mental_health then 'mental_health' end,
         case when p.flag_substance_use then 'substance_use' end,
         case when p.flag_legal_aid then 'legal_aid' end
-    ], null)::text[]                                           as service_tags,
+    ] || p.extra_tags, null)::text[]                                           as service_tags,
     co.geoid::text                                             as county_geoid,
     co.name_lsad::text                                         as county_name,
     cj.jurisdiction_id::text                                   as county_jurisdiction_id,
