@@ -75,6 +75,9 @@ export default function SearchConcept() {
             <Link key={t} className="mw-pill" to={`?${(() => { const n = new URLSearchParams(sp); n.set('q', t); return n })()}`} onClick={() => setQ(t)}>{t}</Link>
           ))}
         </nav>
+        <nav aria-label="On this page" className="mw-jump">
+          {[['mw-stories', 'Stories'], ['mw-where', 'Map'], ['mw-upcoming', 'Meetings'], ['mw-facts', 'Census'], ['mw-take-part', 'Take part']].map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
+        </nav>
         {!state && (
           <div className="mw-place-prompt">
             {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
@@ -110,12 +113,12 @@ export default function SearchConcept() {
         </section>
       )}
 
-      <section className="mw-wrap mw-section">
+      <section className="mw-wrap mw-section" id="mw-stories">
         <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label}. A card that uses a wider area says so.`} />
         <StoriesGrid state={state} city={city} />
       </section>
 
-      <section className="mw-wrap mw-section">
+      <section className="mw-wrap mw-section" id="mw-where">
         <SectionHead eyebrow={state ? 'Where it came up' : 'Where people stand'} title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
         <TopicPills only={['data-centers', 'license-plate-readers']} value={mapTopic.id} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
         <div className="mw-card p-3 sm:p-5 mt-3">

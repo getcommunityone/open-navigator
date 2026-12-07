@@ -19,6 +19,8 @@ import './lab.css'
 /* --------------------------------- stance map -------------------------------- */
 export default function LabStanceMap({ topicId, slug, state, city, concept }: { topicId: number; slug: string; state: string | null; city: string | null; concept: string }) {
   const navigate = useNavigate()
+  const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches
+  const [showStateMap, setShowStateMap] = useState(false)
   // Warm the production maps' own topo files into this page's HTTP cache before mounting them, so the map
   // draws immediately instead of sitting on its loading box (the URLs are the maps' own, from lib/dotMatrix).
   const [topoWarm, setTopoWarm] = useState(false)
@@ -79,15 +81,26 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
       </>
     )
   }
+  const side = (
+    <div className="min-w-0">
+      <StateSide scopeCity={city} row={stance.find((r) => r.state_code === state)} state={state} unit={slug === 'data-centers' ? 'speakers' : 'meetings'} />
+      <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
+    </div>
+  )
+  if (isPhone && !showStateMap) {
+    return (
+      <div className="flex flex-col gap-3">
+        {side}
+        <button type="button" className="mw-btn mw-btn-ghost self-start" onClick={() => setShowStateMap(true)}>Show the {STATE_CODE_TO_NAME[state] ?? state} map</button>
+      </div>
+    )
+  }
   return (
     <div className="mw-scoped-map">
       <div className="min-w-0">
       <TopicCountyMap topicId={topicId} topicSlug={slug} stateCode={state} scopeCity={city} scopeLabel={city ? `${city}, ${state}` : (STATE_CODE_TO_NAME[state] ?? state)} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} positions={topicPositions(slug)} onPickState={(code) => navigate(code ? `${base(concept)}?state=${code}` : base(concept))} onDrill={(c) => navigate(`${base(concept)}?state=${state}${c ? `&city=${encodeURIComponent(c)}` : ''}`)} fallback={national} chrome={false} />
       </div>
-      <div className="min-w-0">
-        <StateSide row={stance.find((r) => r.state_code === state)} state={state} unit={slug === 'data-centers' ? 'speakers' : 'meetings'} />
-        <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
-      </div>
+      {side}
     </div>
   )
 }
@@ -115,7 +128,7 @@ function RankList({ title, rows, strip = false, footer }: { title: string; rows:
 }
 
 /** The state-wide side split, from the same rows the national map colours (labelled as state-wide, never as the city's). */
-function StateSide({ row, state, unit }: { row?: { speakers_against: number; speakers_for: number; speakers_question?: number; speakers_neutral?: number }; state: string; unit: 'speakers' | 'meetings' }) {
+function StateSide({ row, state, unit, scopeCity }: { scopeCity?: string | null; row?: { speakers_against: number; speakers_for: number; speakers_question?: number; speakers_neutral?: number }; state: string; unit: 'speakers' | 'meetings' }) {
   const stateName = STATE_CODE_TO_NAME[state] ?? state
   if (!row) return null
   const total = row.speakers_against + row.speakers_for + (row.speakers_question ?? 0) + (row.speakers_neutral ?? 0)
@@ -123,7 +136,7 @@ function StateSide({ row, state, unit }: { row?: { speakers_against: number; spe
   const pct = (n: number) => `${(n / total) * 100}%`
   return (
     <div className="mb-4">
-      <p className="m-0 text-[15px]"><strong>Across {stateName}</strong>: {row.speakers_against} of {total} {unit} against, {row.speakers_for} for.</p>
+      <p className="m-0 text-[15px]"><span className="mw-chip-wide">All of {stateName}{scopeCity ? `, not just ${scopeCity}` : ''}</span> {row.speakers_against} of {total} {unit} against, {row.speakers_for} for.</p>
       <div className="mw-side-bar" role="img" aria-label={`${row.speakers_against} against, ${row.speakers_for} for, ${total - row.speakers_against - row.speakers_for} no side, of ${total} ${unit} in ${stateName}`}>
         <span style={{ width: pct(row.speakers_against), background: BOX_COLORS.against }} />
         <span style={{ width: pct(row.speakers_for), background: BOX_COLORS.for }} />

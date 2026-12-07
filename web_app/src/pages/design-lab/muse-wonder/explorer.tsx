@@ -57,10 +57,10 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
         {segs.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
         {gaps.map(([ax, , bx], i) => { const mx = (ax + bx) / 2; return <g key={`g${i}`} stroke="#a8a29e" strokeWidth="1.5"><line x1={ax} y1={114} x2={mx - 4} y2={114} /><line x1={mx - 7} y1={118} x2={mx - 1} y2={110} /><line x1={mx + 1} y1={118} x2={mx + 7} y2={110} /><line x1={mx + 4} y1={114} x2={bx} y2={114} /></g> })}
         {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="3.5" fill="#1d4ed8" />)}
-        <text x={x(pts[0]!.y)} y={yv(pts[0]!.v) - 8} fontSize="11" fill="#44403c">{fmtVal(metric, pts[0]!.v)}</text>
+        <text x={x(pts[0]!.y) + 6} y={yv(pts[0]!.v) + 16} fontSize="11" fill="#44403c">{fmtVal(metric, pts[0]!.v)}</text>
         <text x={x(pts[pts.length - 1]!.y)} y={yv(pts[pts.length - 1]!.v) - 8} fontSize="11" textAnchor="end" fill="#44403c">{fmtVal(metric, pts[pts.length - 1]!.v)}</text>
       </svg>
-      <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>// {gapLabel}, not joined</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
+      <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>No Census city figures {gapLabel.replace('no figures ', '')}</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
     </figure>
   )
 }
@@ -260,14 +260,14 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
           </select>
         </label>
       </div>
-      {!yearAdjusted && level === 'county' && <p className="text-sm mb-3" style={{ color: 'var(--mw-muted)' }}>The Census publishes city figures for 2009–2012 and 2022, so {effYear} is the latest year for towns.</p>}
+      {!yearAdjusted && level === 'county' && <p className="mw-widened mb-3">The Census publishes city figures for 2009–2012 and 2022, so {effYear} is the latest year for towns.</p>}
       {yearAdjusted && <p className="text-sm rounded-xl px-3 py-2 mb-3" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>City figures exist for 2009–2012 and 2022, so this shows {effYear} (the closest year to {requestedYear}).</p>}
-      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-sm mb-4">
+      {state && <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-sm mb-4">
         <button type="button" className="mw-table-link" onClick={() => setParam({ state: null, county: null, city: null })}>United States</button>
         {state && <><span aria-hidden="true">›</span><button type="button" className="mw-table-link" onClick={() => setParam({ county: null, city: null })}>{STATE_CODE_TO_NAME[state] ?? state}</button></>}
         {state && countyParam && <><span aria-hidden="true">›</span><button type="button" className="mw-table-link" onClick={() => setParam({ city: null })}>{countyParam}</button></>}
         {state && countyParam && placeParam && <><span aria-hidden="true">›</span><span aria-current="page" className="font-semibold">{placeParam}</span></>}
-      </nav>
+      </nav>}
 
       <div className="mw-hero-grid">
         <div className="flex flex-col gap-4 min-w-0">

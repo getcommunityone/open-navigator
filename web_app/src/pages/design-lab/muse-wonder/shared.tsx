@@ -223,8 +223,8 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
       // Clean lines only when any exist: a garbled auto-transcript line is never the featured quote over a clean one.
       const strong = (items: Item[]) => {
         const ok = items.filter((m) => { const c = cleanSnippet(m.excerpt); return c && !isWeakMatch(c) })
-        const clean = ok.filter((m) => { const c = cleanSnippet(m.excerpt); return transcriptNoise(c) < 4 && c.replace(/<[^>]+>/g, '').length >= 40 })
-        return clean.length ? clean : ok
+        const clean = ok.filter((m) => { const c = cleanSnippet(m.excerpt); return transcriptNoise(c) < 2 && c.replace(/<[^>]+>/g, '').length >= 40 })
+        return clean
       }
       const best = (items: Item[]) => (items.length ? items.reduce((a, b) => (quoteScore(cleanSnippet(b.excerpt)) > quoteScore(cleanSnippet(a.excerpt)) ? b : a)) : undefined)
       const inCity = (m: Item) => (m.jurisdiction_name ?? m.city ?? '').toLowerCase().startsWith((city ?? '').toLowerCase())
@@ -259,9 +259,11 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
     // Fresher records and records with a named town rank first (#2116 review: a 2018 or state-only quote reads stale).
     const dateOf = (d: (typeof decisions)[number]) => d.metadata?.meeting_date ?? /\((\d{4}-\d{2}-\d{2})\)/.exec(d.subtitle ?? '')?.[1] ?? null
     const ageYears = (d: (typeof decisions)[number]) => { const t = Date.parse(dateOf(d) ?? ''); return Number.isFinite(t) ? (Date.now() - t) / (365.25 * 864e5) : 99 }
-    const fresh = (d: (typeof decisions)[number]) => { const a = ageYears(d); return a <= 2 ? 4 : a <= 4 ? 2 : 0 }
+    const fresh = (d: (typeof decisions)[number]) => { const a = ageYears(d); return a <= 1 ? 6 : a <= 2 ? 3 : a <= 4 ? 1 : 0 }
     const named = (d: (typeof decisions)[number]) => (d.metadata?.jurisdiction ? 3 : 0)
-    const usable = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description)))
+    const sameAsTitle = (d: (typeof decisions)[number]) => { const n = (t: string) => t.replace(/<[^>]+>/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); return n(cleanSnippet(d.description)).replace(/…$/, '').startsWith(n(d.title).slice(0, 40)) && n(cleanSnippet(d.description)).length <= n(d.title).length + 20 }
+    const usable0 = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description)))
+    const usable = usable0.filter((d) => !sameAsTitle(d)).length ? usable0.filter((d) => !sameAsTitle(d)) : usable0
     const namedOnly = usable.filter((d) => d.metadata?.jurisdiction)
     const scored = (namedOnly.length ? namedOnly : usable).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) + fresh(d) + named(d) }))
     const item = (scored.length ? scored.reduce((a, b) => (b.score > a.score ? b : a)).d : undefined)
@@ -290,7 +292,9 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
   const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
   if (s.pending) return <div className="mw-skel" aria-label={`Loading ${copy.title}`} />
   const ageMs = s.quoteDate ? Date.now() - Date.parse(s.quoteDate) : 0
-  const when = humanDate(s.quoteDate) ? `${humanDate(s.quoteDate)}${ageMs > 3 * 365.25 * 864e5 ? ' (older record)' : ''}` : null
+  const when = humanDate(s.quoteDate) ? `${humanDate(s.quoteDate)}${ageMs > 365.25 * 864e5 ? ` (from ${s.quoteDate!.slice(0, 4)}, over a year ago)` : ''}` : null
+  const norm = (t: string) => t.replace(/<[^>]+>/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+  const titleRepeats = Boolean(s.recordTitle && norm(s.quote).startsWith(norm(s.recordTitle).slice(0, 40)))
   const label = s.count === 1 ? s.countLabel.replace(/^meetings/, 'meeting').replace(/^decisions/, 'decision') : s.countLabel
   return (
     <article className="mw-card mw-story p-5 flex flex-col gap-3" style={{ order: s.widened || s.quoteWidened || s.count === 0 ? 2 : 1 }}>
@@ -308,7 +312,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
           )}
           {s.quote ? (
             <figure className="m-0">
-              {s.kind === 'record' && s.recordTitle && <p className="mw-record-title m-0 mb-1">{s.recordTitle}</p>}
+              {s.kind === 'record' && s.recordTitle && !titleRepeats && <p className="mw-record-title m-0 mb-1">{s.recordTitle}</p>}
               <blockquote className={`mw-quote m-0${more ? '' : ' mw-clamp3'}`}>{highlightSnippet(s.quote)}</blockquote>
               {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
               <figcaption className="mw-source">
@@ -316,7 +320,8 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
                 {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.kind === 'record' ? 'Open the record' : 'Watch the moment'}</a></>}
               </figcaption>
             </figure>
-          ) : <p className="mw-note m-0">No quote on record that discusses it directly.</p>}
+          ) : <p className="mw-note m-0">No clear, quotable line on record yet{city ? ` for ${city}` : ''}.{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
+          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link>
         </>
       )}
     </article>
@@ -404,7 +409,7 @@ function CityRecordLine({ state, city }: { state: string | null; city: string | 
   if (!city || !rec.meetingsHref) return null
   return (
     <p className="m-0 mt-2 text-[16px]">
-      {rec.latest && <>Latest {city} agenda on record: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
+      {rec.latest && <>Newest {city} agenda we have collected: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
       <Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `All ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings →` : `All ${city} meetings →`}</Link>
     </p>
   )
@@ -412,6 +417,7 @@ function CityRecordLine({ state, city }: { state: string | null; city: string | 
 
 export function UpcomingMeetings({ state, city }: { state: string | null; city: string | null }) {
   const [national, setNational] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const up = useUpcoming(state, city, national)
   const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
   const own = placePhrase(state, city)
@@ -425,6 +431,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
           {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
         </p>
         <CityRecordLine state={state} city={city} />
+        <Link className="mw-btn mw-btn-sm mt-3" to="/feed-setup">Alert me when {city ?? (stateName || 'my area')} schedules one</Link>
       </div>
     )
   }
@@ -436,7 +443,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
       {note && <p className="mw-widened mt-3 mb-0">{note}</p>}
       {up.level !== 'own' && <CityRecordLine state={state} city={city} />}
       <ul style={{ listStyle: 'none', padding: 0 }} className="m-0 mt-2">
-        {up.items.map((i) => {
+        {up.items.slice(0, showAll ? undefined : 3).map((i) => {
           const d = dateParts(i.date)
           const title = stripTitleDate(i.title || i.body_name || 'Meeting')
           const rawLast = i.prior_meeting_date && i.matched_text ? cleanSnippet(i.matched_text) : ''
@@ -459,6 +466,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
           )
         })}
       </ul>
+      {!showAll && up.items.length > 3 && <button type="button" className="mw-table-link mt-2" style={{ minHeight: 44 }} onClick={() => setShowAll(true)}>Show all {up.items.length} meetings</button>}
     </div>
   )
 }

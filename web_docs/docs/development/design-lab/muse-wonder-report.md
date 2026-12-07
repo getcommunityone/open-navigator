@@ -172,7 +172,26 @@ Changes made from it:
 - Desktop meeting actions sit under the place line. The hero chips wrap on desktop. The footer gap is trimmed.
 - The sparkline is taller and labels its first and last values.
 
-### Round 8 — pending
+### Round 8 — get-to-9 pass 5 (blind Claude judge, per image)
+
+| Image | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 desktop, national | 8 | 7 | 8 | 8 | 7 | 8 |
+| 2 desktop, Tuscaloosa | 7 | 8 | 9 | 8 | 7 | 8 |
+| 3 phone, national | 8 | 7 | 8 | 8 | 7 | 8 |
+| 4 phone, Tuscaloosa | 8 | 8 | 9 | 8 | 8 | 8 |
+
+Changes made from it:
+
+- A spoken quote is featured only when it is clean (`transcriptNoise` below 2) and at least 40 characters long. Otherwise the card says there is no clear, quotable line yet and links to the topic's story page.
+- A decision quote that only repeats its title is skipped. Records less than a year old rank first, and older ones say "(from 2025, over a year ago)".
+- Each story card has a Follow link. The empty meetings state has "Alert me when … schedules one". A phone shows 3 meetings, then "Show all".
+- An "On this page" jump row (Stories, Map, Meetings, Census, Take part) sits under the hero.
+- On a phone, the scoped state ranking comes first and the state map sits behind "Show the Alabama map". The state-wide bar is labelled "All of Alabama, not just Tuscaloosa".
+- On a national page the Census explorer has no single-item breadcrumb. The towns-year note is a highlighted chip. The sparkline caption is one line.
+- "Newest Tuscaloosa agenda we have collected", so the date reads as our collection, not the city's.
+
+### Round 9 — pending
 
 Waiting on the next blind Claude review.
 
