@@ -1,0 +1,50 @@
+version: 2
+
+# #2285: homeless shelters, food pantries and health care sites. Mart: homeless_resource.
+
+models:
+  - name: stg_shelter_directory__listing
+    description: >
+      HomelessShelterDirectory.org listings (https://www.homelessshelterdirectory.org/), one row per approved
+      listing that doesn't redirect elsewhere. Typed from bronze.bronze_shelter_directory_listing. The loader keeps
+      organization fields only (no contact person, email, user id, session or IP). Service flags are the site's own.
+    columns:
+      - name: listing_id
+        description: "The site's listing id; primary key."
+        tests: [unique, not_null]
+      - name: name
+        description: "Listing title as the site wrote it."
+        tests: [not_null]
+      - name: listing_type
+        description: "The site's listing type (e.g. shelter, foodbank)."
+      - name: description_text
+        description: "The listing's description with HTML tags removed."
+      - name: state_code
+        description: "2-letter state code; null when the site gave none."
+      - name: zip
+        description: "5-digit ZIP code."
+      - name: website_url
+        description: "The organization's website (http/https only)."
+      - name: latitude
+        description: "WGS 84 latitude; null when missing, 0 or outside the U.S. range."
+      - name: longitude
+        description: "WGS 84 longitude; null when missing, 0 or outside the U.S. range."
+      - name: source_url
+        description: "The listing's page on HomelessShelterDirectory.org."
+  - name: stg_hrsa__health_center_site
+    description: >
+      Active HRSA health center service sites (FQHCs and look-alikes), one row per site in the newest load of
+      bronze.bronze_hrsa_health_center_site. Public U.S. government data (https://data.hrsa.gov/).
+    columns:
+      - name: site_key
+        description: "BPHC assigned number; primary key."
+        tests: [unique, not_null]
+      - name: name
+        description: "Site name."
+        tests: [not_null]
+      - name: state_code
+        description: "2-letter state or territory code."
+      - name: latitude
+        description: "WGS 84 latitude (HRSA's Y coordinate)."
+      - name: longitude
+        description: "WGS 84 longitude (HRSA's X coordinate)."
