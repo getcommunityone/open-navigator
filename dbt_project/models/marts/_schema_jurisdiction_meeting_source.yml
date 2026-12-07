@@ -1,0 +1,144 @@
+version: 2
+
+# #1824: the dated history of each government's meeting sources.
+
+models:
+  - name: jurisdiction_meeting_source_history
+    description: >
+      One row per government, platform and URL where it has published meetings (#1824), with
+      first_seen_at, last_ok_at, last_checked_at, last_status and, when the portal moved,
+      ended_at and end_reason. Closed rows are kept; nothing is deleted.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'meeting_sources']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: meeting_source_id
+        description: "Primary key: md5(jurisdiction_id | platform | url)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: platform
+        description: "Vendor or channel kind (civicclerk, suiteone, granicus, legistar, youtube, ...)."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: url
+        description: "The portal or page address."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: found_on
+        description: "The page that linked it, or registered / owner for a hand-entered source."
+        data_type: text
+      - name: first_seen_at
+        description: "When the source was first recorded (not when the government started using it)."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
+      - name: last_ok_at
+        description: "The last read that worked."
+        data_type: timestamptz
+      - name: last_checked_at
+        description: "The last read, whatever its outcome."
+        data_type: timestamptz
+      - name: last_status
+        description: "Outcome of the last read: ok, moved, blocked, empty or error. Null before the first read."
+        data_type: text
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['ok', 'moved', 'blocked', 'empty', 'error']
+      - name: ended_at
+        description: "When the source stopped being used; null while current."
+        data_type: timestamptz
+      - name: end_reason
+        description: "Why it ended (moved, blocked)."
+        data_type: text
+      - name: is_current
+        description: "ended_at is null."
+        data_type: boolean
+        constraints:
+          - type: not_null
+
+  - name: jurisdiction_meeting_source
+    description: >
+      One row per government's current meeting source (#1824): the history rows with
+      ended_at null. Read by `python -m scrapers.platforms.run --jurisdiction-id`.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+      tags: ['marts', 'meetings', 'meeting_sources']
+    constraints:
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: meeting_source_id
+        description: "Primary key: md5(jurisdiction_id | platform | url)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        tests: [unique, not_null]
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: state_code
+        description: "Two-letter state code."
+        data_type: text
+      - name: state
+        description: "Full state name."
+        data_type: text
+      - name: platform
+        description: "Vendor or channel kind."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: url
+        description: "The portal or page address."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: found_on
+        description: "The page that linked it, or registered / owner for a hand-entered source."
+        data_type: text
+      - name: first_seen_at
+        description: "When the source was first recorded."
+        data_type: timestamptz
+        constraints:
+          - type: not_null
+      - name: last_ok_at
+        description: "The last read that worked."
+        data_type: timestamptz
+      - name: last_checked_at
+        description: "The last read, whatever its outcome."
+        data_type: timestamptz
+      - name: last_status
+        description: "Outcome of the last read; null before the first read."
+        data_type: text

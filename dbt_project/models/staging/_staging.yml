@@ -2155,6 +2155,16 @@ sources:
             description: "The government (jurisdictions.jurisdiction_id)."
           - name: data_center_site_id
             description: "The data center site (data_center_site.data_center_site_id) the government was surveyed for."
+      - name: bronze_jurisdiction_meeting_source_history
+        description: >
+          The dated history of each government's meeting sources (#1824), one row per
+          (jurisdiction_id, platform, url); closed with ended_at when a portal moves, never deleted.
+          Written by `python -m scrapers.discovery.survey_meeting_sources --apply`,
+          `python -m scrapers.platforms.run --jurisdiction-id` and
+          `python -m scrapers.discovery.meeting_source_history --seed --apply`.
+        columns:
+          - name: jurisdiction_id
+            description: "The government (jurisdictions.jurisdiction_id)."
       - name: bronze_platform_meeting
         description: >
           Meetings read from Granicus portals and the Legistar Web API (#536), one row per

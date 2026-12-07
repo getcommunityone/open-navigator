@@ -144,6 +144,8 @@
 {%- set launch_predicates = {
     'jurisdictions':                       "_s.geoid in {{geoids}}",
     'civic_jurisdiction':                  "_s.geoid in {{geoids}}",
+    'jurisdiction_meeting_source':          "_s.state_code in {{states}}",
+    'jurisdiction_meeting_source_history':  "_s.state_code in {{states}}",
     'event':                               "_s.state_code in {{states}}",
     'event_meeting':                       "_s.state_code in {{states}}",
     'event_decision':                      "_s.state_code in {{states}}",
@@ -271,6 +273,7 @@
     'contact_official', 'person_government', 'jurisdictions', 'civic_jurisdiction',
     'jurisdiction_county_crosswalk',
     'jurisdiction_document', 'jurisdiction_finance', 'jurisdiction_finance_category',
+    'jurisdiction_meeting_source', 'jurisdiction_meeting_source_history',
     'federal_award', 'jurisdiction_federal_funding', 'cdbg_allocation', 'cdbg_activity_summary',
     'opioid_settlement_spending',
     'jurisdiction_public_payroll', 'jurisdiction_public_payroll_latest',

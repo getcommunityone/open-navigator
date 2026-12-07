@@ -30,6 +30,8 @@ on-run-start:
   - "{{ ensure_data_center_hearing_tables() }}"
   # bronze tables of the open data center inventories; empty until the loader runs (#958)
   - "{{ ensure_data_center_inventory_tables() }}"
+  # dated meeting-source history; empty until the survey or seed writes it (#1824)
+  - "{{ ensure_meeting_source_history_table() }}"
 
 # Rebuild-proof the /search performance indexes. Models declare them in their dbt `indexes`
 # config (#938; built before the swap). If one still goes missing, its text-search leg

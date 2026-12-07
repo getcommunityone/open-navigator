@@ -15,6 +15,7 @@ Usage::
     python -m scrapers.platforms.run --data-center --pattern-target 20 --apply
     python -m scrapers.platforms.run --data-center --state-code FL --apply   # only the FL survey portals (#1425)
     python -m scrapers.platforms.run --legistar-client dakota --apply
+    python -m scrapers.platforms.run --jurisdiction-id tuscaloosa_0177256 --apply   # current sources from the dated history (#1824)
     python -m scrapers.platforms.run --export-whisper-queue data/cache/platform_meetings/whisper_queue.tsv
 
 Free: public pages and the public Legistar Web API only. Local warehouse only.
@@ -44,6 +45,7 @@ from scrapers.platforms.discover import (
     survey_targets,
 )
 from scrapers.platforms.http import PoliteClient
+from scrapers.discovery.meeting_source_history import classify_portal_result
 from scrapers.platforms.model import PortalResult
 
 
@@ -170,8 +172,93 @@ def resolve_civicclerk_tenant(value: str) -> str:
     return slug
 
 
+READABLE_PLATFORMS = frozenset({"granicus", "legistar"}) | public_video.READABLE | public_portals.READABLE
+
+
+def _history_sources(store: Any, jurisdiction_id: str) -> tuple[list[dict[str, Any]], Optional[str]]:
+    """The government's current sources (``ended_at is null``) and its state code."""
+    from scrapers.discovery.meeting_source_history import MeetingSourceHistory
+
+    hist = MeetingSourceHistory(store._conn)  # noqa: SLF001
+    hist.ensure_table()
+    rows = hist.rows(jurisdiction_id, current_only=True)
+    with store._conn.cursor() as cur:  # noqa: SLF001
+        cur.execute("SELECT state_code FROM public.jurisdictions WHERE jurisdiction_id = %s", (jurisdiction_id,))
+        found = cur.fetchone()
+    return rows, (found[0] if found else None)
+
+
+async def probe_source(http: PoliteClient, url: str) -> tuple[str, str]:
+    """One GET of a source we have no reader for: (history status, detail). Never retried."""
+    from scrapers.discovery.meeting_source_history import classify_fetch
+    from scrapers.platforms.http import PlatformFetchError
+
+    try:
+        resp = await http.get(url)
+    except PlatformFetchError as exc:
+        return classify_portal_result(exc.status, str(exc)), str(exc)[:300]
+    return classify_fetch(url, resp.status_code, str(resp.url)), f"HTTP {resp.status_code} {resp.url}"
+
+
+def history_targets(
+    rows: Sequence[dict[str, Any]], state_code: Optional[str]
+) -> tuple[list[PortalTarget], dict[tuple[str, str], dict[str, Any]], list[dict[str, Any]]]:
+    """Portal targets for a government's current sources, the row each came from, and the
+    rows with no reader (probed once instead)."""
+    targets: list[PortalTarget] = []
+    by_portal: dict[tuple[str, str], dict[str, Any]] = {}
+    unread: list[dict[str, Any]] = []
+    for r in rows:
+        if r["platform"] not in READABLE_PLATFORMS:
+            unread.append(r)
+            continue
+        one = survey_targets([{"jurisdiction_id": r["jurisdiction_id"], "state_code": state_code,
+                               "platform": r["platform"], "url": r["url"], "data_center_site_id": None}])
+        for t in one:
+            t.found_via = "history"
+            targets.append(t)
+            by_portal[(t.platform, t.portal)] = r
+    return targets, by_portal, unread
+
+
+def record_outcomes(
+    store: Any, outcomes: Sequence[tuple[dict[str, Any], str, Optional[str]]], *, apply: bool
+) -> list[str]:
+    """Record each read on the history row it used; return the governments to re-survey.
+
+    A source that moved or is blocked is not read again here: the government's own site
+    is surveyed instead (a 403 or 429 is never retried).
+    """
+    from scrapers.discovery.meeting_source_history import MeetingSourceHistory
+
+    hist = MeetingSourceHistory(store._conn) if (store is not None and apply) else None  # noqa: SLF001
+    resurvey: list[str] = []
+    for row, status, detail in outcomes:
+        logger.info("{} {}: {} ({})", row["platform"], row["url"], status, detail)
+        if hist is not None:
+            hist.record_read(row, status)
+        if status in ("moved", "blocked") and row["jurisdiction_id"] not in resurvey:
+            resurvey.append(row["jurisdiction_id"])
+    for jid in resurvey:
+        logger.warning(
+            "{} has a source that moved or is blocked; re-survey: python -m scrapers.discovery."
+            "survey_meeting_sources --jurisdiction-id {} --apply", jid, jid,
+        )
+    return resurvey
+
+
 async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
     targets: list[PortalTarget] = []
+    history_rows: dict[tuple[str, str], dict[str, Any]] = {}
+    unread_rows: list[dict[str, Any]] = []
+    manual = bool(args.legistar_client or args.granicus_host or getattr(args, "civicclerk_tenant", None))
+    if args.jurisdiction_id and not manual and not args.data_center:
+        if store is None:
+            raise SystemExit("--jurisdiction-id alone needs the warehouse (it reads the meeting source history)")
+        rows, state = _history_sources(store, args.jurisdiction_id)
+        if not rows:
+            logger.warning("{} has no current meeting sources in the history; run the survey or the seed", args.jurisdiction_id)
+        targets, history_rows, unread_rows = history_targets(rows, state)
     cur = store._conn.cursor() if store is not None else None  # noqa: SLF001
     if args.data_center:
         if cur is None:
@@ -209,6 +296,7 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         )
 
     results: list[PortalResult] = []
+    outcomes: list[tuple[dict[str, Any], str, Optional[str]]] = []
     probed = 0
     async with PoliteClient(min_interval_s=args.min_interval) as http:
         for t in targets:
@@ -216,6 +304,12 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
             results.append(res)
             if store is not None and args.apply:
                 store.write_portal(res)
+            row = history_rows.get((t.platform, t.portal))
+            if row is not None:
+                outcomes.append((row, classify_portal_result(res.status, res.detail), res.detail))
+        for row in unread_rows:  # no reader for this platform: one probe dates the outcome
+            status, detail = await probe_source(http, row["url"])
+            outcomes.append((row, status, detail))
         if args.pattern_target and cur is not None:
             have = {t.jurisdiction_id for t in targets if t.platform == "legistar"}
             granicus_hosts = {t.jurisdiction_id: t.portal for t in targets if t.platform == "granicus"}
@@ -232,6 +326,9 @@ async def run(args: argparse.Namespace, store: Any) -> dict[str, Any]:
         requests = http.requests
 
     summary = summarize(results)
+    resurvey = record_outcomes(store, outcomes, apply=bool(args.apply))
+    summary["resurvey"] = resurvey
+    summary["source_outcomes"] = [{"platform": r["platform"], "url": r["url"], "status": st} for r, st, _ in outcomes]
     summary.update({"governments_probed_by_pattern": probed, "http_requests": requests, "since": args.since.isoformat(),
                     "applied": bool(args.apply)})
     out = args.report_dir or report_dir()
@@ -251,7 +348,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--granicus-host", action="append", help="read this Granicus host (repeatable)")
     p.add_argument("--civicclerk-tenant", action="append", help="read this CivicClerk tenant or portal host (repeatable)")
     p.add_argument("--granicus-view-id", type=int, action="append")
-    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant")
+    p.add_argument("--jurisdiction-id", help="jurisdiction for --legistar-client / --granicus-host / --civicclerk-tenant; "
+                   "alone, read that government's current sources from the dated history (#1824)")
     p.add_argument("--state-code", help="state of --legistar-client/--granicus-host/--civicclerk-tenant; with --data-center, limits the survey portals to this state")
     p.add_argument("--since", type=date.fromisoformat, default=date(2025, 1, 1))
     p.add_argument("--max-events", type=int, default=400, help="most recent meetings per Legistar client")
