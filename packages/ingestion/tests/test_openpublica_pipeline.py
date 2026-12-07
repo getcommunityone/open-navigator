@@ -272,3 +272,47 @@ def test_load_transcripts_stops_on_low_disk(tmp_path, monkeypatch):
     n = load_mod.load_transcripts(client, eng, [("m1", "https://api.openpublica.com/t.json")],
                                   min_free_gb=15, free_gb=lambda: 3.0)
     assert n == 0 and http.calls == []
+
+
+def test_bootstrap_skips_existing_columns_and_retries_lock_timeouts(monkeypatch):
+    import ingestion.openpublica.load as load_mod
+    from sqlalchemy.exc import OperationalError
+
+    monkeypatch.setattr(load_mod, "DDL", (
+        "ALTER TABLE bronze.t ADD COLUMN IF NOT EXISTS a TEXT",
+        "ALTER TABLE bronze.t ADD COLUMN IF NOT EXISTS b TEXT",
+    ))
+    executed, fails = [], {"b": 1}
+
+    class _Res:
+        def __init__(self, row):
+            self.row = row
+
+        def first(self):
+            return self.row
+
+    class _Conn:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, stmt, params=None):
+            sql = str(stmt)
+            if "information_schema" in sql:
+                return _Res((1,) if params["c"] == "a" else None)
+            if "ADD COLUMN" in sql and fails["b"]:
+                fails["b"] -= 1
+                raise OperationalError(sql, {}, Exception("canceling statement due to lock timeout"))
+            executed.append(sql)
+            return _Res(None)
+
+    class _E:
+        def begin(self):
+            return _Conn()
+
+    slept = []
+    load_mod.bootstrap(_E(), sleep=slept.append)
+    assert not any("ADD COLUMN IF NOT EXISTS a" in s for s in executed)  # existing column: no lock taken
+    assert any("ADD COLUMN IF NOT EXISTS b" in s for s in executed) and slept == [30]
