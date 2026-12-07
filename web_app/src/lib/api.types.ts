@@ -164,6 +164,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/alpr-cameras/points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alpr Camera Points */
+        get: operations["alpr_camera_points_api_alpr_cameras_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/alpr-cameras/states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Alpr Camera States */
+        get: operations["alpr_camera_states_api_alpr_cameras_states_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/batch-jobs/": {
         parameters: {
             query?: never;
@@ -1832,6 +1866,71 @@ export interface components {
             jurisdictions?: components["schemas"]["JurisdictionRunModel"][];
             /** State Code */
             state_code: string;
+        };
+        /** CameraPoints */
+        CameraPoints: {
+            /**
+             * Attribution
+             * @default © OpenStreetMap contributors · DeFlock
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Brand
+             * @default []
+             */
+            brand: number[];
+            /**
+             * Brands
+             * @default []
+             */
+            brands: string[];
+            /**
+             * Ids
+             * @default []
+             */
+            ids: string[];
+            /**
+             * Lat
+             * @default []
+             */
+            lat: number[];
+            /**
+             * License
+             * @default ODbL
+             */
+            license: string;
+            /**
+             * Lon
+             * @default []
+             */
+            lon: number[];
+            /**
+             * Operator
+             * @default []
+             */
+            operator: number[];
+            /**
+             * Operators
+             * @default []
+             */
+            operators: string[];
+            /**
+             * Source Url
+             * @default https://deflock.org/
+             */
+            source_url: string;
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
         };
         /** CaptionComment */
         CaptionComment: {
@@ -4475,6 +4574,10 @@ export interface components {
         };
         /** SitePoint */
         SitePoint: {
+            /** Address */
+            address?: string | null;
+            /** City */
+            city?: string | null;
             /** Id */
             id: string;
             /** Latitude */
@@ -4489,6 +4592,8 @@ export interface components {
             operator?: string | null;
             /** Source Name */
             source_name?: string | null;
+            /** Source Url */
+            source_url?: string | null;
             /** State Code */
             state_code?: string | null;
             /** Status */
@@ -4768,6 +4873,42 @@ export interface components {
             scope: string;
             /** Stage */
             stage: string;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
+        /** StateCount */
+        StateCount: {
+            /** Cameras */
+            cameras: number;
+            /** Latitude */
+            latitude: number;
+            /** Longitude */
+            longitude: number;
+            /** State */
+            state?: string | null;
+            /** State Code */
+            state_code: string;
+        };
+        /** StateCounts */
+        StateCounts: {
+            /**
+             * Attribution
+             * @default © OpenStreetMap contributors · DeFlock
+             */
+            attribution: string;
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * States
+             * @default []
+             */
+            states: components["schemas"]["StateCount"][];
             /**
              * Total
              * @default 0
@@ -5521,6 +5662,58 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+        };
+    };
+    alpr_camera_points_api_alpr_cameras_points_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CameraPoints"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    alpr_camera_states_api_alpr_cameras_states_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StateCounts"];
                 };
             };
         };

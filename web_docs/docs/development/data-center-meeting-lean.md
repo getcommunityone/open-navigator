@@ -196,10 +196,13 @@ How the map chooses:
   least one mapped site gets one teal circle near its centre, area scaled by its count, with the count in white. Hovering
   a circle gives the state's split by status. States with no mapped site get no circle, and sites the inventory gives no
   state for are left out (`stateSiteBubbles` in `siteMarkers.ts`). Hover and click on a state work as on the comment map.
-- On a zoomed state, sites close together are drawn as one slate-green bubble with the count in white, in the style of the Data explorer's place
-  clusters (#2245). A site on its own keeps its status diamond, and hovering a bubble lists its sites by status.
-  Clustering happens in map units (`clusterSites` in `siteMarkers.ts`): each site joins the nearest cluster within the
-  radius, and clusters whose centres drift within the radius are merged, so bubbles never overlap.
+- On a state, the sites layer is a street map (#2279, `SiteLayerFrame` and `SiteStreetMap`), drilled in place like the
+  Data explorer's place map: sites close together are one round slate-green numbered bubble that splits as you zoom (clicking it
+  zooms in), and each site is a round pin coloured by status, down to street level. A pin's popup gives the site's name,
+  operator, status, city and street address when the inventory has one, and a link to its source page. The open pin is
+  kept in the URL as `?site=<data_center_site_id>`, so Back, reload and a shared link land on it. Clicking the map never
+  leaves the page; the story's own drill-down stays a link. The map opens fitted to the state and can't be zoomed out
+  more than one step past that, nor panned past the country.
 - The choice is kept in the URL as `?layer=comments|sites|cities`.
 - The key, the caption and the hint describe only the layer shown. The Compare menu appears only on the Comments
   layer.
