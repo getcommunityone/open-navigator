@@ -6,6 +6,9 @@ description: The Google Analytics 4 events the site sends, their parameters, whi
 
 # Analytics events and conversions (#2323)
 
+The site's goal is these key events, read as a funnel from a visit to an action: see
+[Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+
 The site reports what readers do to Google Analytics 4 (property `G-5EQV815915`), so the actions on the site can be
 measured as conversions. Every event goes through `track()` in `web_app/src/lib/analytics.ts`.
 
@@ -53,8 +56,9 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 (`method=text`) and `send_text` (`content_type=local_gov_meeting`). Use `send_text` to count texts across every action, and the `share_*` events
 to count on-behalf actions by kind. Never add the two together.
 
-The actions themselves (the buttons, scripts and texts) arrive with #2305 (meetings, representatives, shelters) and
-#2306 (health centers). The event names are fixed here first, so each lands with its tracking.
+The meeting actions fire now: Add to calendar and Send to someone on every upcoming item (#2353, [Take action](./take-action.md)).
+Representatives and shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
+Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting` so far).
 
 The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 23 key events, under GA4's limit
 of 30 per property; a new kind of meeting adds two.

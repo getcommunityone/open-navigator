@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchRecordedCoverage } from '../../api/sitesTimeline'
 import { useTopicOrganizations } from '../../hooks/useTopicOrganizations'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
+import MeetingActions from '../actions/MeetingActions'
 import { allGovernmentsLabel, governmentsHref, governmentsLine, governmentsList, PHONE_GOVERNMENTS, nextStepsPlan, noMeetingsLine, OPEN_FIND_TOWN_EVENT, type NextStepsLoad } from '../../utils/nextSteps'
 import { noNonprofits, placeOf } from '../../utils/topicOrganizations'
 import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topicUpcoming'
@@ -55,7 +56,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
     return `${basePath}?${p.toString()}`
   }
   // #2323: following a way in is engagement (select_content), with the topic and state; never who or what was clicked.
-  // The conversions are the actions themselves (#2305): add_local_gov_meeting and the other meeting kinds (#2325), call_representative, share_* and so on.
+  // The conversions are the actions themselves: MeetingActions fires add_* / share_* / send_text per item (#2353).
   const acted = (kind: string) => () => track('select_content', { content_type: kind, topic, state_code: stateCode ?? undefined })
   const govLine = governmentsLine(plan.governments, coverageQ.data, scopeLabel)
   const govs = governmentsList(coverageQ.data)
@@ -80,6 +81,7 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
                   </a>
                 </p>
                 <p className="up-meta">{[upcomingKindLabel(i), upcomingPlace(i)].filter(Boolean).join(' · ')}</p>
+                <MeetingActions item={i} topic={topic} subject={subject} />
               </li>
             ))}
           </ul>

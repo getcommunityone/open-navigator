@@ -85,3 +85,13 @@ export function placeWords(p: PlaceComments): string {
   const comments = commentsLine(p)
   return [comments, officialsLine(p, comments != null)].filter(Boolean).join(' ')
 }
+
+/**
+ * #2342: a town ring's radius in grid steps, on a square-root scale of its meetings so the ring's area follows the
+ * count: from 0.5 steps (fewest) to 2.4 (most). The page's own town never drops below 1 step, so it stays easy to find.
+ */
+export function ringRadiusSteps(meetings: number, maxMeetings: number, isScopeCity: boolean): number {
+  const share = maxMeetings > 0 ? Math.sqrt(Math.max(0, meetings) / maxMeetings) : 0
+  const r = 0.5 + 1.9 * share
+  return isScopeCity ? Math.max(1, r) : r
+}
