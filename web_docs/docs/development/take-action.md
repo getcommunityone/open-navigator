@@ -52,9 +52,32 @@ source link. A missing field is left out, never filled in.
 Nothing is sent from the site. The reader's own phone, calendar or clipboard does the sending. We never ask for, see or
 store a phone number or a message, and events carry only short codes (`cleanParams` in `analytics.ts`).
 
+## Contact your officials (#2360)
+
+On a town's story end ("What you can do", when a city is in scope), "Contact your officials" lists up to three of the
+town's current local officials who have an official phone or email on record, mayor first. They come from
+`GET /api/officials/contacts?state=&city=`, which reads `public.contact_official` (`office` `government` or
+`executive`, current, with a phone or email). State legislators aren't listed: which one is yours depends on your
+address, and we don't ask for it. The component is `web_app/src/components/actions/OfficialActions.tsx`, the wording is
+in `web_app/src/utils/officialScripts.ts`, and the events are in `web_app/src/utils/officialActionEvents.ts`.
+
+| Control | What it does | Event |
+| --- | --- | --- |
+| Call (opening it) | Shows the call script and the number | `select_content`, `content_type=action_open`, `item_id=representative` |
+| Call → Call (number) | Opens the phone's dialer (`tel:`) | `call_representative`, `level=local` |
+| Email → Write the email | Opens the mail app with a draft (`mailto:`) to the official address | `email_representative`, `level=local` |
+| Send to someone → Text it / Voice script / Copy / Share… | Who to contact and how, for someone you're helping | `share_representative` with `method`. Text also fires `send_text` with `content_type=representative` |
+
+- **Call script:** "Hello, my name is [your name] and I live in Tuscaloosa. I'm calling Mayor … about data centers.
+  I'd like to know where the mayor stands, and when it will come up at a public meeting. [Say in a sentence what you'd
+  like them to do.] Thank you for your time." The brackets are for the reader to fill in. We never fill them for the reader.
+- **Email draft:** the subject is "Data centers in Tuscaloosa", and the body asks where they stand and when it will be
+  discussed, with brackets to fill in.
+- Only the official contact the source publishes is shown, never a personal address. A Call or Email button appears
+  only when that contact is on record. With none on record, the section says so.
+- The reader contacts the official from their own phone or mail app. The site never contacts anyone (AGENTS.md "Contact").
+
 ## Still to come under #2305
 
-- **Contact your official:** call or email at the official contact in `contact_official`, with a call script, plus the
-  on-behalf version (`call_representative`, `email_representative`, `share_representative`).
 - **Contact a shelter:** from the served shelter and housing resources (`contact_shelter`, `share_shelter`).
 - **Health centers:** #2306 (`call_health_center`, `share_health_center`).

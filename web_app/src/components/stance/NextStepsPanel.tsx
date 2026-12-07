@@ -4,6 +4,7 @@ import { fetchRecordedCoverage } from '../../api/sitesTimeline'
 import { useTopicOrganizations } from '../../hooks/useTopicOrganizations'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import MeetingActions from '../actions/MeetingActions'
+import OfficialActions from '../actions/OfficialActions'
 import { allGovernmentsLabel, governmentsHref, governmentsLine, governmentsList, PHONE_GOVERNMENTS, nextStepsPlan, noMeetingsLine, OPEN_FIND_TOWN_EVENT, type NextStepsLoad } from '../../utils/nextSteps'
 import { noNonprofits, placeOf } from '../../utils/topicOrganizations'
 import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topicUpcoming'
@@ -118,6 +119,14 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
         </p>
       )}
       {plan.governments === 'unavailable' && <p className="sc-note">How many governments we record here could not be loaded right now.</p>}
+
+      {/* #2360: who decides here, with an official phone or email; a town scope only (state legislators depend on an address). */}
+      {stateCode && cityScope && (
+        <>
+          <p className="la-sub">Contact your officials</p>
+          <OfficialActions topic={topic} stateCode={stateCode} city={cityScope} subject={subject} />
+        </>
+      )}
 
       <p className="la-sub">Nonprofits</p>
       {plan.nonprofits === 'loading' && <p className="sc-note" role="status">Loading nonprofits…</p>}

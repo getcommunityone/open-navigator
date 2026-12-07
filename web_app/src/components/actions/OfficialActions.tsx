@@ -1,0 +1,160 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { fetchOfficialContacts, type OfficialContact } from '../../api/officialContacts'
+import { track, type ShareMethod } from '../../lib/analytics'
+import { smsHref } from '../../utils/actionScripts'
+import { officialActionEvents, type TrackCall } from '../../utils/officialActionEvents'
+import {
+  callScript,
+  emailDraft,
+  mailtoHref,
+  officialLabel,
+  officialShareText,
+  officialVoiceScript,
+  servedPlace,
+  telHref,
+} from '../../utils/officialScripts'
+import './MeetingActions.css'
+
+interface Props {
+  topic: string
+  stateCode: string
+  city: string
+  /** The topic in words ("data centers"). */
+  subject: string
+}
+
+const SHOWN = 3
+
+/**
+ * Contact your official (#2360, part of #2305): the place's current local officials with an official phone or email,
+ * each with Call (and a script), Email (a draft) and Send to someone. Each control fires its key event:
+ * `call_representative`, `email_representative`, `share_representative` with `method`, and `send_text` with a text.
+ * Only official contacts are shown, and nothing is sent from the site.
+ */
+export default function OfficialActions({ topic, stateCode, city, subject }: Props) {
+  const q = useQuery({
+    queryKey: ['officials', 'contacts', stateCode, city],
+    queryFn: () => fetchOfficialContacts(stateCode, city),
+    staleTime: 30 * 60_000,
+    retry: 1,
+  })
+  if (q.isPending) return <p className="sc-note" role="status">Loading who to contact…</p>
+  if (q.isError) return <p className="sc-note">Who to contact could not be loaded right now.</p>
+  const officials = q.data?.officials ?? []
+  if (!q.data?.available || officials.length === 0) {
+    return <p className="sc-note">No official phone or email for {city}&apos;s officials is on record yet.</p>
+  }
+  return (
+    <ul className="np-list" data-testid="official-actions">
+      {officials.slice(0, SHOWN).map((o) => (
+        <li key={o.official_id} className="np-item">
+          <OfficialRow official={o} topic={topic} stateCode={stateCode} city={city} subject={subject} />
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function OfficialRow({ official: o, topic, stateCode, city, subject }: { official: OfficialContact } & Omit<Props, never>) {
+  const [open, setOpen] = useState<'call' | 'email' | 'send' | null>(null)
+  const [script, setScript] = useState(false)
+  const [copied, setCopied] = useState<string | null>(null)
+  const ev = officialActionEvents(topic, stateCode)
+  const fire = (list: TrackCall[]) => list.forEach(([name, params]) => track(name, params))
+  const toggle = (which: 'call' | 'email' | 'send') => {
+    const next = open === which ? null : which
+    setOpen(next)
+    if (next) fire(ev.open)
+  }
+  const tel = telHref(o.phone)
+  const draft = emailDraft(o, subject, city)
+  const mailto = mailtoHref(o.email, draft)
+  const shareText = officialShareText(o, subject, city)
+  const shared = (method: ShareMethod) => fire(ev.share(method))
+  const copy = async (text: string, what: string, method: ShareMethod | null) => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopied(what)
+      if (method) shared(method)
+    } catch {
+      setCopied(null)
+    }
+  }
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+  return (
+    <>
+      <p className="np-name">{officialLabel(o)}</p>
+      <p className="up-meta">{servedPlace(o, city)}{o.phone ? ` · ${o.phone}` : ''}{o.email ? ` · ${o.email}` : ''}</p>
+      <div className="ma">
+        <div className="ma-row">
+          {tel && (
+            <button type="button" className="ma-btn" aria-expanded={open === 'call'} onClick={() => toggle('call')}>
+              📞 Call
+            </button>
+          )}
+          {mailto && (
+            <button type="button" className="ma-btn" aria-expanded={open === 'email'} onClick={() => toggle('email')}>
+              ✉️ Email
+            </button>
+          )}
+          <button type="button" className="ma-btn" aria-expanded={open === 'send'} onClick={() => toggle('send')}>
+            💬 Send to someone
+          </button>
+        </div>
+        {open === 'call' && tel && (
+          <div className="ma-panel">
+            <div className="ma-script">
+              <p>{callScript(o, subject, city)}</p>
+            </div>
+            <a className="ma-opt" href={tel} onClick={() => fire(ev.call)}>
+              Call {o.phone}
+            </a>
+          </div>
+        )}
+        {open === 'email' && mailto && (
+          <div className="ma-panel">
+            <p className="ma-note">Opens your email app with a draft to {o.email}. Fill in the brackets before you send it.</p>
+            <a className="ma-opt" href={mailto} onClick={() => fire(ev.email)}>
+              Write the email
+            </a>
+          </div>
+        )}
+        {open === 'send' && (
+          <div className="ma-panel">
+            <p className="ma-note">For someone you&apos;re helping: they get who to contact and how. You choose who on your own phone; we never see the number.</p>
+            <a className="ma-opt" href={smsHref(shareText)} onClick={() => shared('text')}>
+              Text it
+            </a>
+            <button type="button" className="ma-opt" aria-expanded={script} onClick={() => setScript(!script)}>
+              Voice message script
+            </button>
+            <button type="button" className="ma-opt" onClick={() => void copy(shareText, 'message', 'copy')}>
+              {copied === 'message' ? 'Copied ✓' : 'Copy the message'}
+            </button>
+            {canShare && (
+              <button
+                type="button"
+                className="ma-opt"
+                onClick={() => {
+                  navigator.share({ text: shareText }).then(() => shared('native'), () => undefined)
+                }}
+              >
+                Share…
+              </button>
+            )}
+            {script && (
+              <div className="ma-script">
+                <p>{officialVoiceScript(o, subject, city)}</p>
+                <button type="button" className="ma-opt" onClick={() => void copy(officialVoiceScript(o, subject, city), 'script', 'voice_script')}>
+                  {copied === 'script' ? 'Copied ✓' : 'Copy the script'}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    </>
+  )
+}
