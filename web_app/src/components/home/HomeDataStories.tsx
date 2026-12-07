@@ -80,7 +80,10 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const topicId = STORY.topicId
   const [sp, setSp] = useSearchParams()
   // The same readings and Compare menu as the story page (#2038, #2042, #2077); the headline's counts read the same side.
-  const reading = useTopicReading({ topicId, sp, setSp })
+  // #2421: while another topic's card is shown, the data-centers reading sits idle. Live, it took that topic's
+  // `?proposition=` for a stray slug and deleted it, so the other card's Question menu snapped back to its first question.
+  const otherStory = (askedStoryOf(sp) ?? 'data-centers') !== 'data-centers'
+  const reading = useTopicReading({ topicId: otherStory ? 0 : topicId, sp, setSp })
   // The title (#1125): the caption picker over the caption facts for the scope used, shared with the story header.
   const dcFacts = useQuery({
     queryKey: ['caption-facts', 'data-centers', scope.stateCode ?? '', scope.city ?? '', ...(reading.side !== DEFAULT_SIDE || reading.propositionParam ? [reading.side, reading.propositionParam ?? ''] : [])],
