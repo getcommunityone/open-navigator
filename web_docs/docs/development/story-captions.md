@@ -22,7 +22,22 @@ against, 33 split) when the public alone took a side in only 245.
 - When `facts.side === 'all'` on a v4 reading (`isAllSides(facts)` in `storyCaption.ts`), the caption basis, subhead,
   fallback, and `TopicStory` positions screen name both groups ("where the public or officials took a side", "neither
   took a side", "How the public and officials leaned").
-- `side=public`, `side=council`, and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+- `side=public` and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+
+## Decision (6 Dec 2026, #2103): `side=council` captions, hero points and the strong-verb note name voting officials
+
+[#2103](https://github.com/getcommunityone/open-navigator/issues/2103). Under `side=council` the API fills `public_*` with
+the voting officials' readings, so the captions stopped saying "the public". `whoOf(facts)` in `storyCaption.ts` gives
+`'public' | 'all' | 'council'` (council only on a v4 reading), and one table of words (`WHO`) feeds the basis, the
+subhead, the fallback line and `strongVerbNote(topicKey, who)`.
+
+- `council`: "138 of 245 where voting officials took a side", "In 8,336 no voting official took a side", "How voting
+  officials leaned on ...". Captions carry `council: true` (as `allSides: true` for `all`).
+- The story's own "fever pitch" subhead (written about public comment) is used only on the public side.
+- `heroPoints` point 1 reads "where the public mostly opposed", "where the public or officials mostly opposed" or "where
+  voting officials mostly opposed" from `HeroRead.who`; `DataStory` sets it from the caption facts.
+- Not yet changed: the `TopicStory` positions screen and `TopicPositionsBreakdown` still use the `allSides` boolean, so
+  they say "the public" under `council`.
 
 ## Decision (4 Dec 2026, #1774): a screen's headline says what there is first
 

@@ -69,7 +69,7 @@ import PositionsSummary from '../components/stance/PositionsSummary'
 import { disagreementLine, recordedEvidence } from '../utils/stanceEvidence'
 import { composeShareCopy, screenShareParts, sharePlaceLabel } from '../utils/storyShareCopy'
 import { useExactDocumentTitle } from '../utils/useDocumentTitle'
-import { captionSubhead, captionText, pickCaption, strongVerbNote, withTopicBlank } from '../utils/storyCaption'
+import { captionSubhead, captionText, pickCaption, strongVerbNote, whoOf, withTopicBlank } from '../utils/storyCaption'
 import '../styles/story-actions.css'
 import { HOUSE_STYLE } from '../utils/houseTheme'
 import { STATE_CODE_TO_NAME } from '../utils/stateMapping'
@@ -135,7 +135,7 @@ function readOf(f: TopicCaptionFacts | undefined, scoped: boolean): HeroRead | n
   const counts = (x: { public_against_meetings?: number | null; public_against_states?: number | null; disagreement_meetings?: number | null; disagreement_states?: number | null } | null | undefined) =>
     x ? { public_against_meetings: x.public_against_meetings, public_against_states: x.public_against_states, disagreement_meetings: x.disagreement_meetings, disagreement_states: x.disagreement_states } : null
   const nat = scoped ? f.wider?.find((w) => w.level === 'national') : f
-  return { national: counts(nat), place: scoped ? counts(f) : null }
+  return { who: whoOf(f), national: counts(nat), place: scoped ? counts(f) : null }
 }
 
 /** The story itself, for a settled scope (#1564): every query below reads `placeScope.effective` once, at its level. */
@@ -820,7 +820,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
             return panel([data, status, statements.get(s.id), saidLine, leadKey, captionQ.data?.meetings, pendingHere?.label, readingKey, reading.stance, reading.stanceQ.data, reading.divergence, reading.loading, reading.stanceQ.isError], () => (
               <StoryScreenView
                 {...common}
-                strongVerbNote={strongVerbNote(storyId)}
+                strongVerbNote={strongVerbNote(storyId, whoOf(captionQ.data))}
                 data={data}
                 status={status}
                 onBroaden={applyPlaceStable}

@@ -152,3 +152,21 @@ describe('storyHeroPoints reads the topic\'s readings for the map\'s meetings (#
     expect(storyHeroPoints(positions, null, null)[0]!.line).toContain('1,234 meetings')
   })
 })
+
+describe('heroPoints names the group whose readings it counts (#2103)', () => {
+  const positions = { available: true, totals: speakers, lean_totals: lean, scope_lean_totals: null, by_state: [] } as never
+  const read = (who?: 'public' | 'all' | 'council') => ({ who, national: { public_against_meetings: 55, public_against_states: 9 }, place: null })
+
+  it('says the public for the public side, and by default', () => {
+    expect(storyHeroPoints(positions, null, null, read('public'))[0]!.line).toBe('55 meetings across 9 states where the public mostly opposed data centers.')
+    expect(heroPoints({ public_against_meetings: 4 }, null)[0]!.line).toBe('4 meetings where the public mostly opposed data centers.')
+  })
+  it('says the public or officials under side=all', () => {
+    expect(storyHeroPoints(positions, null, null, read('all'))[0]!.line).toBe('55 meetings across 9 states where the public or officials mostly opposed data centers.')
+  })
+  it('says voting officials under side=council, for a place and nationally', () => {
+    expect(storyHeroPoints(positions, null, null, read('council'))[0]!.line).toBe('55 meetings across 9 states where voting officials mostly opposed data centers.')
+    const p = heroPoints({ public_against_meetings: 9 }, null, { who: 'council', place: { label: 'Texas', lean: { public_against_meetings: 3 } } })
+    expect(p[0]!.line).toBe('3 meetings in Texas where voting officials mostly opposed data centers.')
+  })
+})
