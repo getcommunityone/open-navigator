@@ -52,9 +52,35 @@ the VPN to connect. The Space isn't affected.
 
 ## Refreshing the data
 
-Today the data in Lakebase is the copy of Neon production from 2026-12-07. Publishing the local warehouse's
-`public` relations to Lakebase is the next step (the publish tool in `hosting.neon` only targets Neon so far). As
-with Neon, a publish waits for the owner's yes.
+Today the data in Lakebase is the copy of Neon production from 2026-12-07. The publish tool copies the local
+warehouse's `public` relations into Lakebase (#2412). As with Neon, a publish waits for the owner's yes.
+
+```bash
+# Daily: publish only the served tables the last dbt run rebuilt
+python -m hosting.neon.sync_public_to_neon --target lakebase \
+  --from-dbt-run dbt_project/target/run_results.json --dry-run   # list first
+python -m hosting.neon.sync_public_to_neon --target lakebase \
+  --from-dbt-run dbt_project/target/run_results.json
+
+# After a large change: publish every served table
+python -m hosting.neon.sync_public_to_neon --target lakebase
+```
+
+- **Login.** `--target lakebase` uses `LAKEBASE_PUBLISH_DATABASE_URL` when it is set, otherwise
+  `LAKEBASE_DATABASE_URL`. The login must own the served tables, because each one is replaced.
+- **One table at a time.** Each table is loaded into a staging copy and swapped in one transaction. The site
+  keeps reading the old rows until the swap, and a table that fails leaves the old one in place.
+- **Shrink guard.** A table that would lose more than 20% of its rows (and had at least 100) is not swapped,
+  and the run exits with code 5. That catches a rebuild on thin bronze. Pass `--allow-shrink` when the drop is
+  right, or change the limit with `--max-shrink`.
+- **Keys kept.** Primary keys, unique keys, indexes and foreign keys (its own and those pointing at it) are read
+  before the swap and re-created after it. Foreign keys come back `NOT VALID`: enforced for new rows, without a
+  scan of the old ones.
+- **No size budget.** The 480 MB budget applies to Neon targets only; Lakebase has no 512 MB cap.
+
+A full publish copies every served table, so it costs the most time. The daily `--from-dbt-run` mode copies
+only what changed. A full dump and restore (as in the move above) is for a new database, not for routine
+refreshes.
 
 ## Rolling back to Neon
 
