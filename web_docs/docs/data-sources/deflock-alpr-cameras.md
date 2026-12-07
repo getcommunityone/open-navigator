@@ -74,12 +74,21 @@ state polygon are left out.
 
 ## On the map
 
-`GET /api/alpr-cameras/points?state=` returns the listed cameras as parallel arrays (`ids`, `lat`, `lon`, and `brand` /
-`operator` as indexes into `brands` / `operators`, -1 where untagged), so the whole country stays small on the wire.
+Two API routes serve the map:
 
-On the license plate readers topic, the national and state maps' **Show** switch offers **Comments · Camera
-locations** (`?layer=cameras`). The camera layer draws clustered pins (Leaflet markercluster, as the data explorer's
-place map does): a bubble gives the real count where cameras crowd, and zooming in separates them. A pin's popup shows its
-brand and operator tags and links its OpenStreetMap record. Where no public comment took a side, or no meeting in the
-state can be placed, the map opens on camera locations and says why. The credit "© OpenStreetMap contributors ·
-DeFlock (ODbL)" shows under the map.
+- `GET /api/alpr-cameras/states` gives, for each state, its listed cameras and their mean position (53 rows).
+- `GET /api/alpr-cameras/points?state=` gives one state's listed cameras as parallel arrays: `ids`, `lat`, `lon`, and
+  `brand` / `operator` as indexes into `brands` / `operators` (-1 where untagged).
+
+On the license plate readers topic, the national and state maps' **Show** switch offers **Comments | Camera
+locations** (`?layer=cameras`), the same pill toggle as the data center maps.
+
+- **National:** one numbered bubble per state, clustered like pins (Leaflet markercluster, as the data explorer's place
+  map does), so small neighbouring states merge into one bubble with their summed count and split as you zoom. Clicking a
+  state opens it on the camera layer. All 148,000 pins are too many to cluster in a browser: it took over a minute in
+  testing, so the national view uses the server's counts.
+- **State:** every camera as a pin, clustered. A bubble gives the real count where cameras crowd, and zooming in
+  separates them. A pin's popup shows its brand and operator tags and links its OpenStreetMap record.
+
+Where no public comment took a side, or no meeting in the state can be placed, the map opens on camera locations and
+says why. The credit "© OpenStreetMap contributors · DeFlock (ODbL)" shows under the map.

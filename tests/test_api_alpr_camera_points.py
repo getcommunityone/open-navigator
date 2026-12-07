@@ -88,3 +88,30 @@ def test_state_filter_and_unpublished(monkeypatch) -> None:
     assert body["state_code"] == "AL" and conn.calls[0][1] == ("AL",)
     r = _get(monkeypatch, _Conn(missing=True))
     assert r.status_code == 200 and r.json()["available"] is False and r.json()["ids"] == []
+
+
+def _get_states(monkeypatch, conn: _Conn) -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(cp, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(cp.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get("/api/alpr-cameras/states")
+
+    return asyncio.run(go())
+
+
+def test_state_counts_for_the_national_bubbles(monkeypatch) -> None:
+    rows = [
+        {"state_code": "CA", "state": "California", "cameras": 22010, "latitude": 35.123456, "longitude": -119.98765},
+        {"state_code": "TX", "state": "Texas", "cameras": 17643, "latitude": 31.0, "longitude": -97.5},
+    ]
+    b = _get_states(monkeypatch, _Conn(rows=rows)).json()
+    assert b["available"] is True and b["total"] == 39653
+    assert b["states"][0] == {"state_code": "CA", "state": "California", "cameras": 22010, "latitude": 35.1235, "longitude": -119.9877}
+    r = _get_states(monkeypatch, _Conn(missing=True))
+    assert r.status_code == 200 and r.json()["available"] is False

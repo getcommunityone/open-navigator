@@ -7,6 +7,10 @@ License plate reader camera points (#2229): every mapped ALPR camera, lean, for 
     and ``brand`` / ``operator`` as indexes into the ``brands`` / ``operators`` lists (-1: not tagged). The page
     clusters them (Leaflet markercluster, as the data explorer's place map does) and credits ``attribution``.
     A relation not published yet answers 200 with ``available: false``.
+
+``GET /api/alpr-cameras/states``
+    One row per state: its listed cameras and the mean position of them, for the national map's numbered bubbles (the
+    whole country's 148,000 pins are too many to cluster in a browser). A bubble opens the state, whose own pins cluster.
 """
 
 from __future__ import annotations
@@ -98,3 +102,55 @@ async def alpr_camera_points(
         out = build_points(rows, state_code)
         span.set_attribute("cameras.points", out.total)
         return out
+
+
+class StateCount(BaseModel):
+    state_code: str
+    state: str | None = None
+    cameras: int
+    latitude: float
+    longitude: float
+
+
+class StateCounts(BaseModel):
+    available: bool = False
+    total: int = 0
+    attribution: str = ATTRIBUTION
+    states: list[StateCount] = []
+
+
+_STATES_SQL = """
+    SELECT state_code, max(state) AS state, count(*) AS cameras, avg(latitude) AS latitude, avg(longitude) AS longitude
+    FROM alpr_camera
+    WHERE is_listed AND state_code IS NOT NULL
+    GROUP BY state_code
+    ORDER BY cameras DESC
+"""
+
+
+@router.get("/states", response_model=StateCounts)
+async def alpr_camera_states() -> StateCounts:
+    with tracer.start_as_current_span("alpr-cameras.states") as span:
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_STATES_SQL)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("alpr camera states: relation not published yet ({})", e)
+            return StateCounts()
+        except Exception as exc:
+            logger.exception("alpr camera states failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Camera counts are unavailable right now.") from exc
+        states = [
+            StateCount(
+                state_code=r["state_code"],
+                state=r["state"],
+                cameras=int(r["cameras"]),
+                latitude=round(float(r["latitude"]), 4),
+                longitude=round(float(r["longitude"]), 4),
+            )
+            for r in rows
+        ]
+        span.set_attribute("cameras.states", len(states))
+        return StateCounts(available=True, total=sum(s.cameras for s in states), states=states)

@@ -840,7 +840,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (choice.layer === 'cameras') {
     const camState = zoom?.stateCode ?? null
-    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} controls={<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />} />
+    // A state's bubble opens that state on the camera layer (its own pins cluster there).
+    const openState = (code: string) => {
+      const u = href(code)
+      navigate(`${u}${u.includes('?') ? '&' : '?'}layer=cameras`, { state: DRILL_FROM_NATIONAL })
+    }
+    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} onPickState={openState} controls={<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />} />
   }
 
   return (
