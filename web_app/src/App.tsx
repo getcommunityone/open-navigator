@@ -179,6 +179,8 @@ const BrowseAllTopics = lazy(() => import('./pages/BrowseAllTopics'))
 const WhereTownsStand = lazy(() => import('./pages/WhereTownsStand'))
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'))
 const DataStories = lazy(() => import('./pages/DataStories'))
+const DesignLabCompare = lazy(() => import('./pages/design-lab/DesignLabCompare'))
+const DesignLabRoute = lazy(() => import('./pages/design-lab/DesignLabRoute'))
 
 /**
  * The Data Center Challenge is retired (#981): its statements are asked in the story itself. `/challenge`,
@@ -369,6 +371,8 @@ function App() {
       </Route>
       
       {/* 404 Page - Catch all unmatched routes */}
+        <Route path="/design-lab" element={<DesignLabCompare />} />
+        <Route path="/design-lab/:model/:concept" element={<DesignLabRoute />} />
       <Route path="*" element={<NotFound />} />
       </Routes>
       </BoxFlightProvider>

@@ -1,0 +1,86 @@
+{
+  "model": "muse-wonder",
+  "model_version": "Muse Wonder",
+  "started": "2026-12-06T18:51:23Z",
+  "finished": "2026-12-07T01:01:57Z",
+  "minutes": 371,
+  "tokens_or_cost": null,
+  "recommended": "search",
+  "concepts": {
+    "search": { "visual": 7.8, "usability": 8.0, "trust": 8.2, "discoverability": 7.7, "mobile": 6.8, "engagement": 7.6 },
+    "map": { "visual": 7.3, "usability": 6.7, "trust": 7.1, "discoverability": 7.4, "mobile": 6.1, "engagement": 7.3 },
+    "stories": { "visual": 7.0, "usability": 7.1, "trust": 7.5, "discoverability": 6.7, "mobile": 6.6, "engagement": 7.3 }
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "reviewer": "d3ec2cba-15c4-4238-9ce7-db1515b19f06",
+      "recommended": "stories",
+      "scores": {
+        "search": { "visual": 6, "usability": 6, "trust": 5.5, "discoverability": 6.5, "mobile": 3, "engagement": 5.5 },
+        "map": { "visual": 5.5, "usability": 5.5, "trust": 5, "discoverability": 7, "mobile": 3.5, "engagement": 6 },
+        "stories": { "visual": 7, "usability": 6.5, "trust": 6, "discoverability": 5.5, "mobile": 6, "engagement": 7 }
+      },
+      "top_findings": [
+        "\"in National\" scope grammar on national cards",
+        "Lead story duplicated in the stories grid below it",
+        "Quotes carried caption filler and truncated fragments",
+        "City-scoped cards showed state passages without saying so",
+        "Stance map topic did not always match the card above it"
+      ],
+      "changes": [
+        "placePhrase() renders \"the United States\" for national scope",
+        "StoriesGrid excludes the lead story definition",
+        "cleanSnippet()/quoteScore() pick a complete sentence carrying the highlighted match",
+        "City quotes fetched per city; widened quotes carry a prominent banner naming the wider scope",
+        "Stance map topic follows the selected pill"
+      ]
+    },
+    {
+      "round": 2,
+      "reviewer": "811d6b24-6a3f-4050-b52b-a9540da97063",
+      "recommended": "search",
+      "scores": {
+        "search": { "visual": 6.5, "usability": 6.5, "trust": 6.0, "discoverability": 7.0, "mobile": 6.0, "engagement": 6.0 },
+        "map": { "visual": 6.5, "usability": 5.5, "trust": 6.0, "discoverability": 5.5, "mobile": 5.0, "engagement": 6.5 },
+        "stories": { "visual": 6.5, "usability": 5.5, "trust": 5.5, "discoverability": 5.0, "mobile": 5.5, "engagement": 5.5 }
+      },
+      "top_findings": [
+        "Scoped counts contradicted each other (city count beside a state-only figure)",
+        "\"increase of 2.\" — quote truncated at a decimal point",
+        "\"Delaney Property Group\" matched as a property-tax decision",
+        "National Census choropleth uncoloured; negative income rendered \"$-14,388\"",
+        "Explorer defaulted its detail panel to District of Columbia; county level drew no map",
+        "Map and stories concepts had no keyword search; upcoming dates in ISO form; distinct view toggle and mobile scope bar needed"
+      ],
+      "changes": [
+        "Scoped count used only when caption-facts scope.level is city, otherwise the state count is shown labelled as such",
+        "Decimal points guarded before sentence splitting in cleanSnippet()",
+        "Search-topic stories prefer a passage matching the real phrase (property tax / healthcare), then best quoteScore",
+        "Blue choropleth scale with grey = no figure; negative currency as -$14,388; nation shows an overview card; county level draws county outline plus one circle per place centroid",
+        "Keyword search added to map and stories (hands off to search concept, scope preserved); human-readable upcoming dates; segmented view toggle; one-line scrollable scope bar; stance map and explorer lazy-loaded"
+      ]
+    },
+    {
+      "round": 3,
+      "reviewer": "36a9ddfa-fecd-432f-9d55-98272fd25c1f",
+      "recommended": "search",
+      "scores": {
+        "search": { "visual": 7.8, "usability": 8.0, "trust": 8.2, "discoverability": 7.7, "mobile": 6.8, "engagement": 7.6 },
+        "map": { "visual": 7.3, "usability": 6.7, "trust": 7.1, "discoverability": 7.4, "mobile": 6.1, "engagement": 7.3 },
+        "stories": { "visual": 7.0, "usability": 7.1, "trust": 7.5, "discoverability": 6.7, "mobile": 6.6, "engagement": 7.3 }
+      },
+      "top_findings": [
+        "Search: stance-map panel is a dead grey block until the lazy map loads; \"mostly opposed\" headline on a ~51% split; long input-heavy 390px column; British spellings and inconsistent date formats",
+        "Map: view-toggle active pill renders blank; explorer copy self-contradicts (52 vs 56 areas, Alabama compared with itself, silent 2024 to 2022 year change); pipeline jargon (\"in this export\") in resident-facing copy",
+        "Stories: \"More data stories\" heading sits over non-data-center stories; lead story is one quote beside a large empty map panel; section subhead overpromises city evidence where a card falls back to state data"
+      ],
+      "changes": [
+        "None after round 3 — the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
+      ]
+    }
+  ],
+  "axe": { "violations_desktop": 0, "violations_phone": 0 },
+  "checks": { "tsc": "pass (no design-lab or App.tsx errors)", "lint": "pass (eslint --max-warnings 0 on src/pages/design-lab and src/App.tsx)", "build": "pass (vite build)" },
+  "ceilings": "Recommended concept (search) plateaus at 7.6-8.2, below 9 on every axis, after three independent review rounds; a fourth iteration was not run because the owner asked to finish on demand. Recorded blockers: (1) the production stance map is reused unmodified, so its headline (\"mostly opposed\" on ~51% of speakers), its '50 states with at least one' caption beside grey states, and its extra legend entry cannot be corrected from the lab without forking a production component; (2) on this heavily loaded machine the lazy stance-map panel and some screenshot pages are still rendering when the scaffold shoot script captures them (bare 'Loading...' and empty grey panels in 2 of 13 round-3 shots), which the reviewer scored as visible dead space; (3) axe-core (WCAG 2.2 AA) was run at 1440px and 390px before the final rebuild and found 0 violations at both widths; it was not re-run on the final build. Also: the scaffold registry.ts MODELS list does not include muse-wonder and the scaffold may not be edited, so the compare page does not list this entry (the concept routes work via the glob import)."
+}

@@ -1,0 +1,122 @@
+---
+title: Design lab — Muse Wonder homepage concepts report
+sidebar_label: Muse Wonder lab report
+---
+
+# Design lab: Muse Wonder homepage concepts — report
+
+- **Model:** Muse Wonder (slug `muse-wonder`)
+- **Issue:** [#2116](https://github.com/getcommunityone/open-navigator/issues/2116) (Refs #2034)
+- **Branch:** `feat/2116-design-lab-muse-wonder` — pushed, no pull request opened, per the lab brief
+- **Started:** 2026-12-06T18:51:23Z · **Finished:** 2026-12-07T01:01:57Z · **Elapsed:** 371 minutes
+- **Design system:** [Muse Wonder design system](./muse-wonder-design-system.md)
+- **Machine scores:** [`scores.json`](/design-lab/muse-wonder/scores.json) (also in `web_app/public/design-lab/muse-wonder/scores.json`)
+
+Three homepage concepts were built under `web_app/src/pages/design-lab/muse-wonder/`, all fed only by the live
+CommunityOne API and Census place-explorer export — no fabricated figures; missing data renders an explicit
+empty state. The production stance map and county map components are reused unmodified.
+
+| Concept | Route | Idea |
+| --- | --- | --- |
+| Search first | `/design-lab/muse-wonder/search` | Hero question search over decisions, highlighted `<mark>` evidence, then stories, stance map, upcoming meetings |
+| Map first | `/design-lab/muse-wonder/map` | Segmented toggle: "What's being decided" (stance map) / "Facts about my place" (Census place explorer, nation → state → county → city) |
+| Story first | `/design-lab/muse-wonder/stories` | Editorial headline, lead verbatim-quote story switched by topic pills, stance map, remaining stories |
+
+Final screenshots: [search 1440](/design-lab/muse-wonder/shots/search-1440.png) ·
+[search answer](/design-lab/muse-wonder/shots/search-answer-1440.png) ·
+[search phone](/design-lab/muse-wonder/shots/search-390.png) ·
+[map 1440](/design-lab/muse-wonder/shots/map-1440.png) ·
+[explorer nation](/design-lab/muse-wonder/shots/map-explorer-nation-1440.png) ·
+[explorer state](/design-lab/muse-wonder/shots/map-explorer-state-1440.png) ·
+[explorer county](/design-lab/muse-wonder/shots/map-explorer-county-1440.png) ·
+[stories scoped](/design-lab/muse-wonder/shots/stories-scoped-1440.png) ·
+[stories phone](/design-lab/muse-wonder/shots/stories-390.png)
+
+## Review rounds
+
+Each round was scored by a fresh independent reviewer sub-agent that saw only the screenshots
+(axes: visual, usability, trust, discoverability, mobile, engagement; 0–10).
+
+### Round 1 — recommended: stories
+
+| Concept | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| search | 6 | 6 | 5.5 | 6.5 | 3 | 5.5 |
+| map | 5.5 | 5.5 | 5 | 7 | 3.5 | 6 |
+| stories | 7 | 6.5 | 6 | 5.5 | 6 | 7 |
+
+Top findings: "in National" scope grammar; lead story duplicated in the grid below; quotes with caption
+filler and truncated fragments; city cards silently showing state passages; stance-map topic not matching
+the card above it.
+Changes: `placePhrase()` ("the United States"); lead excluded from the grid; `cleanSnippet()`/`quoteScore()`
+sentence picking; per-city quote fetch with a banner when a quote is widened to the state; stance map
+follows the selected topic.
+
+### Round 2 — recommended: search
+
+| Concept | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| search | 6.5 | 6.5 | 6.0 | 7.0 | 6.0 | 6.0 |
+| map | 6.5 | 5.5 | 6.0 | 5.5 | 5.0 | 6.5 |
+| stories | 6.5 | 5.5 | 5.5 | 5.0 | 5.5 | 5.5 |
+
+Top findings: scoped counts contradicting each other; "increase of 2." decimal truncation; "Delaney
+Property Group" false-matched as a property-tax decision; uncoloured national choropleth; `$-14,388`;
+explorer detail defaulting to District of Columbia; county level drawing no map; no keyword search on the
+map/stories concepts; ISO upcoming dates.
+Changes: city count used only when `caption-facts` reports city scope, otherwise the labelled state count;
+decimal guard in `cleanSnippet()`; real-phrase matching before `quoteScore`; blue choropleth with
+grey = no figure; `-$14,388`; nation overview card; county outline plus per-place centroid circles;
+keyword search on map/stories handing off to the search concept with scope preserved; human-readable
+dates; segmented view toggle; one-line scope bar; lazy-loaded maps.
+
+### Round 3 — recommended: search (final)
+
+Reviewer: [Round 3 review](36a9ddfa-fecd-432f-9d55-98272fd25c1f) (fresh sub-agent, screenshots only).
+
+| Concept | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| search | 7.8 | 8.0 | 8.2 | 7.7 | 6.8 | 7.6 |
+| map | 7.3 | 6.7 | 7.1 | 7.4 | 6.1 | 7.3 |
+| stories | 7.0 | 7.1 | 7.5 | 6.7 | 6.6 | 7.3 |
+
+Top findings: search — lazy stance-map panel reads as a dead grey block, "mostly opposed" headline on a
+~51% split, long input-heavy phone column, British spellings and mixed date formats. Map — active toggle
+pill renders blank, explorer copy self-contradicts (52 vs 56 areas, Alabama compared with itself, silent
+2024→2022 year change), pipeline jargon in resident copy. Stories — "More data stories" heading over
+non-data-center stories, thin lead story beside an empty map panel, section subhead overpromising city
+evidence.
+
+## Recommendation
+
+**Adopt the search-first concept** (`/design-lab/muse-wonder/search`). It is the round-2 and round-3
+recommendation and the strongest on trust (8.2): the scope chip matches every figure below it, filtered
+cards show the highlighted verbatim evidence with a source link, and fallbacks widen honestly
+("counted for all of Alabama — none on record for Tuscaloosa yet"). Its known weaknesses, in order:
+mobile length (6.8 — two stacked inputs before content at 390px), the lazy stance map's dead grey panel
+while it loads, and copy polish (British spellings, two date formats). None of the three concepts reached
+9 on any axis; the iteration stopped at round 3 at the owner's request to finish on demand, so this is a
+recorded ceiling, not a pass at the 9+ bar.
+
+## Checks
+
+- `tsc --noEmit`: no errors in `design-lab` or `App.tsx`.
+- `eslint src/pages/design-lab src/App.tsx --max-warnings 0`: clean.
+- `vite build`: passes.
+- axe-core (WCAG 2.2 AA tags) at 1440px and 390px: **0 violations at both widths**, measured before the
+  final rebuild; it was not re-run on the final build (recorded in `scores.json` ceilings).
+
+## What could not be done
+
+- **Scaffold `MODELS` list:** `registry.ts` lists `['claude','grok','openai','gemini']`; the scaffold may
+  not be edited, so the compare page does not list `muse-wonder`. The concept routes work via the glob.
+- **Production map copy:** the stance map is reused unmodified, so its "mostly opposed" headline on ~51%,
+  its "50 states with at least one" caption beside grey states, and its extra legend entry are production
+  behaviour the lab cannot correct without forking a production component.
+- **Screenshot timing on this machine:** the box is heavily loaded by parallel sessions; the lazy stance
+  map and some pages are still rendering when the scaffold shoot script captures them (bare "Loading…"
+  and empty grey panels in 2 of 13 round-3 shots). Reviewers were told to weight fully rendered shots of
+  the same concept more heavily, and did.
+- **A fourth iteration:** round-3 findings (explorer copy contradictions, blank toggle pill, stories
+  heading) are logged in `scores.json` as the ceiling instead of being fixed, per the owner's finish
+  instruction.
