@@ -1,0 +1,19 @@
+/* #2105: statewide ballot measures on a topic. A list, not a map layer: what voters decided is a separate signal from
+   what was said at meetings, so it never borrows the meeting map's teal/red. Pass/fail are said in words, in ink. */
+.bm-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.bm-item { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.bm-when { display: flex; flex-direction: column; gap: 2px; }
+.bm-year { font-family: var(--font-mono); font-size: 13px; font-weight: 600; color: var(--ink); }
+.bm-state { font-size: 12.5px; color: var(--ink-2); }
+.bm-body { min-width: 0; }
+.bm-result { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--ink-2); }
+.bm-tag { display: inline-block; font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em;
+  padding: 1px 6px; border: 1px solid var(--rule); color: var(--ink); background: var(--paper-raised); }
+.bm-tag--upcoming { border-color: var(--violet-ink); color: var(--violet-ink); }
+.bm-title { margin: 4px 0 0; font-size: 15px; font-weight: 500; line-height: 1.3; color: var(--ink); overflow-wrap: anywhere; }
+.bm-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.bm-meta mark { background: color-mix(in srgb, var(--violet) 22%, transparent); color: var(--ink); }
+.bm-go { display: inline-block; margin-top: 6px; font-size: 13.5px; font-weight: 600; color: var(--violet-ink); min-height: 24px; }
+@media (max-width: 479px) {
+  .bm-item { grid-template-columns: 1fr; gap: 4px; }
+}
