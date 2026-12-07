@@ -4,52 +4,35 @@ branch: fix/2416-classify-public-objects
 title: "fix(hosting): classify the 38 public objects the publish tool skipped (#2416)"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 2b845f552ec8f4747c6960e1df7b4fb0c63ee56d
+reviewer: claude (coordinator review, replaces the heuristic bot file)
+head_sha: ede117d13
 verdict: approve
 ---
 
-# PR Review: fix(hosting): classify the 38 public objects the publish tool skipped (#2416)
+# PR Review: #2419 classify the 38 public objects (#2416)
 
 ## Summary
+List membership in the publish tool, plus one new Lakebase-only list. It runs no publish.
 
-Automated review (#648) for PR #2419 on `fix/2416-classify-public-objects`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- **Secrets:** none.
+- **Fabricated data:** none.
+- **Personal data:** improved. The three app-written tables (`person_claim`, `person_profile_edit`, `proximity_alerts`) are now never published, and the Makefile's public backup excludes them. `student_event_video` is not served, and the API's inline filter (minors rule) is unchanged.
+- **Destructive data changes:** none. The new served tables replace only their own names on Lakebase.
 
-## Scope of Change
-
-- `Makefile`
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/hosting/tests/test_classify_public_2416.py`
-- `web_docs/docs/deployment/lakebase-production.md`
-
-## CI Status
-
-See the PR checks on `2b845f552ec8`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verified
+- Each of the 23 `LAKEBASE_SERVING` objects is read by an API route (grep of `api/`). Each `NON_SERVING` addition has no reader, or is served through a slimmer object.
+- `serving_set("prod")` equals `CIVIC_SERVING`, so the Neon dry run is unchanged at 105 objects.
+- `--only` still refuses `RUNTIME_OWNED`, which now covers the new runtime tables.
+- Hosting tests: 73 pass. Required CI is green.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
+None.
+### 🟡 Should fix
+None.
+### 🔵 Nit
 None.
 
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
 ## Verdict
-
 **approve**
