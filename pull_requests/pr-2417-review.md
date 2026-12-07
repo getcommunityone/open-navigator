@@ -4,51 +4,37 @@ branch: feat/2412-lakebase-publish
 title: "feat(hosting): publish public to Lakebase, only what dbt rebuilt, with a shrink guard and keys kept (#2412)"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 997f32c96604d82ba2d96cfa63b665464de4efd9
-verdict: approve
+reviewer: claude (coordinator review, replaces the heuristic bot file)
+head_sha: 8a4219d15
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(hosting): publish public to Lakebase, only what dbt rebuilt, with a shrink guard and keys kept (#2412)
+# PR Review: #2417 publish public to Lakebase (#2412)
 
 ## Summary
+Adds a Lakebase target, a daily mode driven by dbt's run_results.json, a shrink guard, and keeps keys and indexes through the table swap. It ships code only: it runs no publish, and production publishes still wait for the owner.
 
-Automated review (#648) for PR #2417 on `feat/2412-lakebase-publish`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+## Scans
+- **Secrets:** none; env names only.
+- **Fabricated data:** none in a served path. Test fixtures stay in tests.
+- **Personal data:** none.
+- **Destructive data changes:** the swap removes and replaces each served table, as it did before. New: a shrink refusal rolls back the whole transaction, so the staging table goes and the old table is untouched. The target connection is transactional (`lock_timeout` is committed before any copy), so that rollback is complete.
 
-## Scope of Change
-
-- `packages/hosting/src/hosting/neon/sync_public_to_neon.py`
-- `packages/hosting/tests/test_lakebase_publish_2412.py`
-- `web_docs/docs/deployment/lakebase-production.md`
-
-## CI Status
-
-See the PR checks on `997f32c96604`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verified
+- The restore order is primary/unique keys, then plain indexes (not ones backing a constraint), then foreign keys with `NOT VALID` added once. An incoming FK on another table is re-added on that table.
+- A primary key the new rows break fails that object's transaction and leaves the old table. It is counted as failed, exit 1.
+- `TARGET_INDEXES` uses `IF NOT EXISTS`, so an index already restored under the same name is skipped.
+- The budget is skipped for `lakebase`; the Neon behaviour is unchanged.
+- Checks: 27 hosting tests pass; all required checks are green.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### 🟡 Should fix
+None.
+### 🔵 Nit
+- The new code follows the module's `Optional`/`Dict` typing style, which ruff UP006/UP045 flag; the module had 22 such findings on main. A whole-module ruff cleanup is a separate change.
+- The allow-list gap (38 unclassified public objects, including `meeting_headline`) predates this PR. It is logged as #2416.
 
 ## Verdict
-
-**approve**
+**approve-with-nits**
