@@ -6,6 +6,9 @@ description: The Google Analytics 4 events the site sends, their parameters, whi
 
 # Analytics events and conversions (#2323)
 
+The site's goal is these key events, read as a funnel from a visit to an action: see
+[Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+
 The site reports what readers do to Google Analytics 4 (property `G-5EQV815915`), so the actions on the site can be
 measured as conversions. Every event goes through `track()` in `web_app/src/lib/analytics.ts`.
 

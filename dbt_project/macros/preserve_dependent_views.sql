@@ -8,11 +8,11 @@
         Before the rename, pg_get_viewdef(oid, false) deparses that OID as
         target_schema.target_name; after the rename it would deparse as
         target_schema.target_name__dbt_backup.
-      * Pre-locking the captured views outermost-first (highest dep_depth first)
-        acquires AccessExclusiveLock in the same order concurrent readers take
+      * The captured views are pre-locked outermost-first (highest dep_depth first)
+        by postgres__rename_relation, in the same order concurrent readers take
         AccessShareLock (view -> base table), preventing AB-BA deadlocks during
-        the swap. If swap_guard() set swap_guard.lock_timeout, lock_not_available
-        propagates so the swap rolls back cleanly instead of queueing readers.
+        the swap. Since #2345 that pre-lock and the rename retry together: a busy
+        view or table delays the swap instead of rolling the build back.
 
     The captured definitions live in pg_temp._dbt_swap_dependent_views for the
     duration of the swap and are replayed by rebind_dependent_views_sql() right
@@ -104,32 +104,8 @@ begin
         from direct d
         left join depths dp on dp.view_oid = d.view_oid;
 
-        -- Pre-lock captured views outermost-first to match reader lock order (view -> table).
-        for v_rec in
-            select view_schema, view_name, view_def, reloptions
-            from pg_temp._dbt_swap_dependent_views
-            where target_schema = '{{ s_lit }}'
-              and target_name   = '{{ t_lit }}'
-            order by dep_depth desc, view_schema, view_name
-        loop
-            v_opts := case
-                when v_rec.reloptions is not null and array_length(v_rec.reloptions, 1) > 0
-                then ' with (' || array_to_string(v_rec.reloptions, ', ') || ')'
-                else ''
-            end;
-            begin
-                execute format(
-                    'create or replace view %I.%I%s as %s',
-                    v_rec.view_schema, v_rec.view_name, v_opts, v_rec.view_def
-                );
-            exception
-                when lock_not_available or query_canceled or deadlock_detected then
-                    raise;
-                when others then
-                    raise notice 'preserve_views: skipped pre-lock of %.% (%): %',
-                        v_rec.view_schema, v_rec.view_name, sqlstate, sqlerrm;
-            end;
-        end loop;
+        -- #2345: the pre-lock (create or replace of each captured view, outermost-first) moved into
+        -- postgres__rename_relation's retry loop, so a busy view delays the swap instead of rolling it back.
     end if;
 end
 $preserve_views_capture$

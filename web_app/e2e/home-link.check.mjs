@@ -18,7 +18,7 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const storyUrl = `${base}/stories/data-centers?state=AL&city=Tuscaloosa`
   await page.goto(storyUrl, { waitUntil: 'networkidle', timeout: 120_000 })
   const mark = page.locator('[data-testid="header-home-link"]')
-  ok((await mark.getAttribute('aria-label')) === 'Open Navigator home', 'the mark is named "Open Navigator home"')
+  ok((await mark.getAttribute('aria-label')) === 'CommunityOne Navigator home', 'the mark is named "CommunityOne Navigator home"')
   const text = (await mark.evaluate((el) => el.innerText)).trim()
   ok(/C1|Open Navigator/.test(text), `and shows a visible label (${text.replace(/\n/g, ' / ')})`)
   const fit = await page.evaluate(() => {
