@@ -76,8 +76,8 @@ See [Analytics events and conversions](./analytics-events.md) and
 
 ## Owner setup
 
-1. Create CommunityOne's page on Every.org (as a nonprofit, or a fundraiser for a fiscal sponsor), and set
-   `EVERYORG_COMMUNITYONE_SLUG` to its slug. The Give line appears once this is set.
+1. CommunityOne's page on Every.org is https://www.every.org/communityone-navigator, so set
+   `EVERYORG_COMMUNITYONE_SLUG=communityone-navigator` where the API runs. The Give line appears once this is set.
 2. In Every.org's developer dashboard, create a partner webhook pointing to
    `https://www.communityone.com/api/donations/everyorg-webhook?secret=<a long random value>`. Set that value as
    `EVERYORG_WEBHOOK_SECRET`, and the webhook's token as `EVERYORG_WEBHOOK_TOKEN`. Ask Every.org to exclude donor info
