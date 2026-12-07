@@ -264,6 +264,12 @@ _KEEP_OTHER_PLACE_SQL = (
 )
 
 
+def filter_videos_by_title(videos: List[Dict[str, Any]], pattern: "re.Pattern[str]") -> tuple[List[Dict[str, Any]], int]:
+    """Videos whose title matches ``pattern``, and how many were dropped (#2209)."""
+    kept = [v for v in videos if pattern.search(str(v.get("title") or ""))]
+    return kept, len(videos) - len(kept)
+
+
 def event_title_names_its_jurisdiction(event: Dict[str, Any]) -> bool:
     """True when the event's title names the jurisdiction it is being filed under (#778)."""
     name = event.get("jurisdiction_name")
@@ -300,12 +306,15 @@ class YouTubeEventsLoader:
         persist_scraped_channel_ids: bool = True,
         write_policy_cache: bool = True,
         policy_cache_dir: Optional[Union[str, Path]] = None,
+        title_regex: Optional[str] = None,
     ):
         # Sanitize database URL to fix common connection issues (Neon channel_binding)
         self.database_url = self._sanitize_database_url(database_url)
         self.youtube_api_key = youtube_api_key
         self.max_videos = max_videos_per_channel
         self.min_duration_seconds = max(0, int(min_duration_seconds or 0))
+        # Shared regional channels (#2209): keep only titles that match, e.g. '^Mason County Commission'.
+        self.title_regex = re.compile(title_regex, re.I) if title_regex else None
         self.days_lookback = days_lookback
         self.fetch_transcripts = fetch_transcripts
         self.force_full_fetch = force_full_fetch
@@ -3089,6 +3098,18 @@ class YouTubeEventsLoader:
                 if not videos:
                     logger.info(f"    No new videos found (already up to date)")
                     continue
+
+                if self.title_regex is not None:
+                    videos, skipped_title = filter_videos_by_title(videos, self.title_regex)
+                    if skipped_title:
+                        logger.info(
+                            "    Filtered out {} video(s) whose title does not match {!r}",
+                            skipped_title,
+                            self.title_regex.pattern,
+                        )
+                    if not videos:
+                        logger.info("    No videos match the title filter")
+                        continue
 
                 if self.min_duration_seconds > 0:
                     min_minutes = self.min_duration_seconds / 60.0
