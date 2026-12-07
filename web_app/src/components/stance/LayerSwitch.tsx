@@ -1,5 +1,5 @@
-import { MapPin, MessageSquare } from 'lucide-react'
-import { LAYER_WORDS, type MapLayer } from './mapLayer'
+import { Cctv, MapPin, MessageSquare } from 'lucide-react'
+import { LAYER_WORDS, type MapLayer, type PickableLayer } from './mapLayer'
 
 /** The selected option's fill: the same navy as the site clusters (#2245). */
 const NAVY = '#14305e'
@@ -9,10 +9,10 @@ const NAVY = '#14305e'
  * each side and the selected side filled navy. Comments is off where no public comment took a side, so the reader never
  * picks an empty map.
  */
-export default function LayerSwitch({ layer, hasSides, onLayer }: { layer: MapLayer; hasSides: boolean; onLayer: (l: 'comments' | 'sites') => void }) {
+export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sites' }: { layer: MapLayer; hasSides: boolean; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' }) {
   const options = [
     { id: 'comments' as const, Icon: MessageSquare },
-    { id: 'sites' as const, Icon: MapPin },
+    locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : { id: 'sites' as const, Icon: MapPin },
   ]
   return (
     <span

@@ -29,4 +29,12 @@ describe('one map layer at a time (#2233)', () => {
     expect(layerNote({ layer: 'cities', fellBack: true })).toBe('No public comments took a side here yet, so the map shows the cities and towns with meetings.')
     expect(layerNote({ layer: 'comments', fellBack: false })).toBeNull()
   })
+
+  it('camera topics (#2229) fall back to and switch to camera locations', () => {
+    expect(resolveLayer({ requested: null, hasSides: false, hasSites: false, hasCameras: true })).toEqual({ layer: 'cameras', fellBack: true })
+    expect(resolveLayer({ requested: 'cameras', hasSides: true, hasSites: false, hasCameras: true })).toEqual({ layer: 'cameras', fellBack: false })
+    expect(resolveLayer({ requested: 'cameras', hasSides: true, hasSites: true })).toEqual({ layer: 'comments', fellBack: false })
+    expect(parseLayer(new URLSearchParams('layer=cameras'))).toBe('cameras')
+    expect(layerNote({ layer: 'cameras', fellBack: true })).toBe('No public comments took a side here yet, so the map shows license plate reader cameras.')
+  })
 })

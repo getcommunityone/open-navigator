@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
-import { parseLayer } from './mapLayer'
+import { layerNote, parseLayer, type PickableLayer } from './mapLayer'
+import CameraLayerFrame from './CameraLayerFrame'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
@@ -14,6 +15,8 @@ import { toMapSite, type MapSite } from './siteMarkers'
 
 /** The topic whose state map marks data center sites (#2212). */
 const DATA_CENTERS_SLUG = 'data-centers'
+/** The topic whose maps offer license plate reader camera locations (#2229). */
+const CAMERAS_SLUG = 'license-plate-readers'
 
 interface Props {
   topicId: number
@@ -109,7 +112,7 @@ export default function TopicCountyMap({
   // #2233: one layer at a time, the reader's choice carried in `?layer=` (replace, so Back leaves the page, not the layer).
   const [params, setParams] = useSearchParams()
   const layer = parseLayer(params)
-  const onLayer = (l: 'comments' | 'sites') =>
+  const onLayer = (l: PickableLayer) =>
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -131,7 +134,11 @@ export default function TopicCountyMap({
   // that note would be false when the places exist and the request only timed out.
   if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
-  if (!data || !data.available || data.by_place.length === 0) return <>{fallback}</>
+  if (!data || !data.available || data.by_place.length === 0) {
+    // #2229: a camera topic still has its camera locations where no meeting can be placed on a county.
+    if (topicSlug === CAMERAS_SLUG) return <CameraLayerFrame stateCode={stateCode} scopeLabel={scopeLabel} controls={null} note={layerNote({ layer: 'cameras', fellBack: true })} />
+    return <>{fallback}</>
+  }
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.
   const read = data.by_place.some((p) => p.lean_meetings > 0)
   // The v4 reading (#2016): its own colours and key, whatever the topic's old position words are. by_county may be empty.
@@ -148,6 +155,7 @@ export default function TopicCountyMap({
       sites={sites.data ?? null}
       layer={layer}
       onLayer={onLayer}
+      cameraLayer={topicSlug === CAMERAS_SLUG}
       positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
       compareControl={compareControl}
       readingNotes={readingNotes}
