@@ -5,7 +5,7 @@ title: "feat(actions): add to calendar and send to someone on every upcoming mee
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: fbfbb89b580d46f3d1cc41c5d662635426f29f2e
+head_sha: 7020441380368a70ef5d9fe3d67aeb6b0b25a442
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2359 on `feat/2353-meeting-actions`. Heuristic r
 
 ## Scope of Change
 
+- `pull_requests/pr-2359-review.md`
 - `web_app/src/components/actions/MeetingActions.css`
 - `web_app/src/components/actions/MeetingActions.test.tsx`
 - `web_app/src/components/actions/MeetingActions.tsx`
@@ -31,7 +32,7 @@ Automated review (#648) for PR #2359 on `feat/2353-meeting-actions`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `fbfbb89b580d`.
+See the PR checks on `702044138036`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
