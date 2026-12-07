@@ -4,50 +4,26 @@ branch: fix/2339-loader-no-lock-on-start
 title: "fix(openpublica): loader start takes no table lock when its columns already exist"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 0697702d920273ec4203a07ee996a9e3834a8835
+reviewer: claude-opus-5-5
+head_sha: bd6aef7014a13ccd3a41f6904edfc44a1ea77dd8
 verdict: approve
 ---
 
-# PR Review: fix(openpublica): loader start takes no table lock when its columns already exist
+# PR Review: loader start takes no table lock when its columns already exist
 
 ## Summary
 
-Automated review (#648) for PR #2340 on `fix/2339-loader-no-lock-on-start`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`bootstrap` skips existing columns and runs needed DDL with a 5 s `lock_timeout`, retrying every 30 s for up to
+30 minutes, so a loader start never queues behind (or blocks) a long reader of the bronze tables.
 
-## Scope of Change
+## Scans
 
-- `packages/ingestion/src/ingestion/openpublica/load.py`
-- `packages/ingestion/tests/test_openpublica_pipeline.py`
+- Secrets, fabricated data, personal data, destructive changes: none.
 
-## CI Status
+## Checks
 
-See the PR checks on `0697702d9202`.
+- Only `OperationalError` mentioning a lock timeout is retried; anything else still raises.
+- Non-column DDL (`CREATE TABLE/INDEX IF NOT EXISTS`, the FK `DO` block) also gets the short lock timeout.
+- 26 tests pass; ruff clean. Seen live: "Table busy ... retrying in 30 s" during another session's dbt build.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No findings.
