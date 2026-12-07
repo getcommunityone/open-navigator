@@ -15,6 +15,9 @@ operators, enforcement or surveillance**. The owner's words (December 6, 2026): 
 developer". The direction is decided by what the action means for the people the topic is about, not by its verb:
 "adding evacuations" or "adopting camping rules" is red.
 
+**Data centers are the exception the owner set:** against a data center is red (December 6, 2026, #2167), the same as on
+the speaker maps, so approving a project or its site is teal.
+
 - A proposition whose action is **support** draws "for" teal and "against" red.
 - A proposition whose action is a **restriction** draws "for" red and "against" teal. The key keeps its words
   ("For: clear or close a specific encampment") and only the swatch moves.
@@ -35,9 +38,9 @@ learns the proposition from the `proposition` slug the positions and places APIs
 | `homeless-encampments.p1-camping-rules` | red (restrict) | camping rules limit where people can stay, even when worded as "adopt" or "tighten" | set |
 | `homeless-encampments.p2-clear-encampment` | red (restrict) | clearing an encampment removes people from a site, even when worded as an action to take | set |
 | `homeless-encampments.p3-site` | teal (support) | approving a shelter, service or housing site adds help for people experiencing homelessness | set |
-| `data-centers.p1-approve-project` | red (restrict) | approving the project sides with the developer | set (owner's rule, 2026-12-06) |
-| `data-centers.p2-siting` | red (restrict) | approving the proposed site sides with the developer | set (owner's rule, 2026-12-06) |
-| `data-centers.p3-mitigation` | teal (support) | water, power or utility-rate conditions protect the community from the project | set (owner's rule, 2026-12-06) |
+| `data-centers.p1-approve-project` | teal (support) | against a data center is red (owner), so approving the project draws teal | set (owner, 2026-12-06, #2167) |
+| `data-centers.p2-siting` | teal (support) | against a data center is red (owner), so approving the proposed site draws teal | set (owner, 2026-12-06, #2167) |
+| `data-centers.p3-mitigation` | red (restrict) | water, power or utility-rate requirements are conditions on the data center | set (owner, 2026-12-06, #2167) |
 | `license-plate-readers.p1-procure` | red (restrict) | buying, renewing or expanding readers adds surveillance of residents | set (owner's rule, 2026-12-06) |
 | `license-plate-readers.p2-limits` | teal (support) | retention and sharing limits protect residents' data | set (owner's rule, 2026-12-06) |
 | `license-plate-readers.p3-remove` | teal (support) | removing readers ends the surveillance | set (owner's rule, 2026-12-06) |
