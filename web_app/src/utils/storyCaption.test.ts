@@ -120,9 +120,9 @@ describe('pickCaption (c) state gap', () => {
     const c = pickCaption('short-term-rentals', facts(), nat)
     // National scope: the nation is the subject, so the scope selector never reads the top state (#1935).
     expect(c.place).toBe('America')
-    expect(captionText(c, 'short-term rentals')).toBe('America took up short-term rentals in 1,000 meetings. Oregon had the most for its size: 6.7 per 100,000 residents.')
+    expect(captionText(c, 'short-term rentals')).toBe('America took up short-term rentals in 1,000 meetings. Oregon had the most for its population.')
     expect(c.basis).toBe(
-      'Then Tennessee, 3.6 per 100,000. Rates use Census ACS population. Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.',
+      'Ranked by meetings per 100,000 residents: 6.7 in Oregon. Then Tennessee, 3.6. Rates use Census ACS population. Counted from local meeting recordings and transcripts on record; how many meetings are on record varies by state.',
     )
   })
 
@@ -133,8 +133,8 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'NC', state: 'North Carolina', meetings: 300, population: 10_000_000 }, // 3.0 per 100,000
     ]
     const c = pickCaption('animal-shelters', facts({ states, meetings: 7356 }), nat)
-    expect(captionText(c, 'animal shelters')).toBe('America talked about animal shelters in 7,356 meetings. Vermont had the most for its size: 9.4 per 100,000 residents.')
-    expect(c.basis).toMatch(/^Then North Carolina, 3\.0 per 100,000\. Rates use Census ACS population\. /)
+    expect(captionText(c, 'animal shelters')).toBe('America talked about animal shelters in 7,356 meetings. Vermont had the most for its population.')
+    expect(c.basis).toMatch(/^Ranked by meetings per 100,000 residents: 9\.4 in Vermont\. Then North Carolina, 3\.0\. Rates use Census ACS population\. /)
     expect(captionText(c, 'animal shelters')).not.toContain('California')
   })
 
@@ -148,7 +148,7 @@ describe('pickCaption (c) state gap', () => {
     const text = captionText(c, 'gun control')
     expect(text).not.toContain('Wyoming')
     expect(c.basis).not.toContain('Wyoming')
-    expect(text).toBe('America took up gun control in 1,000 meetings. North Carolina had the most for its size: 3.0 per 100,000 residents.')
+    expect(text).toBe('America took up gun control in 1,000 meetings. North Carolina had the most for its population.')
   })
 
   it('national: a state with no population on record is left out, never given an estimate', () => {
@@ -162,7 +162,7 @@ describe('pickCaption (c) state gap', () => {
     // 3.0 vs 2.5 is a near tie (under 1.25x), and both clearly lead Tennessee.
     expect(captionText(c, 'gun control')).not.toContain('Texas')
     expect(c.basis).not.toContain('Texas')
-    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. North Carolina and Oregon led for their size: 3.0 and 2.5 per 100,000 residents.')
+    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. North Carolina and Oregon led for their population.')
   })
 
   it('national: fewer than two states with a population leaves no state gap', () => {
@@ -179,7 +179,7 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'OR', state: 'Oregon', meetings: 228, population: 4_200_000 }, // 5.4
     ]
     expect(captionText(pickCaption('license-plate-readers', facts({ states }), nat), 'Flock and license plate readers')).toBe(
-      'America weighed Flock and license plate readers in 1,000 meetings. Oregon had the most for its size: 5.4 per 100,000 residents.',
+      'America weighed Flock and license plate readers in 1,000 meetings. Oregon had the most for its population.',
     )
   })
 
@@ -190,9 +190,9 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'SD', state: 'South Dakota', meetings: 239, population: 9_000_000 }, // 2.7
     ]
     const c = pickCaption('guns', facts({ states }), nat)
-    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. California and North Carolina led for their size: 6.6 and 5.9 per 100,000 residents.')
+    expect(captionText(c, 'gun control')).toBe('America took up gun control in 1,000 meetings. California and North Carolina led for their population.')
     expect(c.place).toBe('America')
-    expect(c.basis).toMatch(/^Then South Dakota, 2\.7 per 100,000\. Rates use Census ACS population\. /)
+    expect(c.basis).toMatch(/^Ranked by meetings per 100,000 residents: 6\.6 in California, 5\.9 in North Carolina\. Then South Dakota, 2\.7\. Rates use Census ACS population\. /)
   })
 
   it('national: a near tie that does not clearly lead the third state gives no state gap', () => {
@@ -211,20 +211,20 @@ describe('pickCaption (c) state gap', () => {
       { state_code: 'CA', state: 'California', meetings: 37, population: 10_000_000 },
     ]
     expect(captionText(pickCaption('water-fluoridation', facts({ states }), nat), 'water fluoridation')).toBe(
-      'America took up water fluoridation in 1,000 meetings. Michigan and Washington led for their size: 6.0 per 100,000 residents each.',
+      'America took up water fluoridation in 1,000 meetings. Michigan and Washington led for their population.',
     )
   })
 
-  it('state: the top state by rate, and a ranked state, state the rate per 100,000 residents', () => {
+  it('state: the top state by rate, and a ranked state, state the rank in plain words, no rate', () => {
     expect(captionText(pickCaption('short-term-rentals', facts({ meetings: 268 }, or), or), 'short-term rentals')).toBe(
-      'Oregon took up short-term rentals in 268 meetings, 6.7 per 100,000 residents, the most of any state.',
+      'Oregon took up short-term rentals in 268 meetings, more than any other state for its population.',
     )
     expect(captionText(pickCaption('short-term-rentals', facts({ meetings: 250 }, { stateCode: 'TN', stateName: 'Tennessee', city: null }), { stateCode: 'TN', stateName: 'Tennessee', city: null }), 'short-term rentals')).toBe(
-      'Tennessee took up short-term rentals in 250 meetings, 3.6 per 100,000 residents, the 2nd most of any state.',
+      'Tennessee took up short-term rentals in 250 meetings, the 2nd most of any state for its population.',
     )
     const c = pickCaption('short-term-rentals', facts({ meetings: 317 }, nc), nc)
-    expect(captionText(c, 'short-term rentals')).toBe('North Carolina took up short-term rentals in 317 meetings, 3.2 per 100,000 residents, the 3rd most of any state.')
-    expect(c.basis).toMatch(/^Ahead: Oregon \(6\.7 per 100,000\), Tennessee \(3\.6 per 100,000\)\. Rates use Census ACS population\. /)
+    expect(captionText(c, 'short-term rentals')).toBe('North Carolina took up short-term rentals in 317 meetings, the 3rd most of any state for its population.')
+    expect(c.basis).toMatch(/^Ranked by meetings per 100,000 residents: 3\.2 in North Carolina\. Ahead: Oregon \(6\.7\), Tennessee \(3\.6\)\. Rates use Census ACS population\. /)
   })
 
   it('state: the state with the most meetings is not named the top when its rate is lower', () => {
