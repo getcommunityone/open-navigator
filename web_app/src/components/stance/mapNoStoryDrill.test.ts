@@ -42,6 +42,12 @@ describe('no story map click opens or narrows a story (#2332)', () => {
     expect(topic).toMatch(/onTown=\{mapOnly \? undefined :/)
   })
 
+  it('a new story place resets the map drill, so the map follows it', () => {
+    const apply = topic.match(/const applyPlace = useCallback\([\s\S]*?\n {2}\)\n/)
+    expect(apply).not.toBeNull()
+    expect(apply![0]).toMatch(/n\.delete\(MAP_STATE_PARAM\)/)
+  })
+
   it('choosing a state on a story screen county map moves the map, not the story', () => {
     expect(screen).toMatch(/onPickState=\{\(code\) => \(code \|\| mapOnly \? mapDrill\.open\(code\) :/)
   })

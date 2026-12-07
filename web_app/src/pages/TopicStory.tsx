@@ -52,6 +52,7 @@ import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
 import MapDrillBar from '../components/stance/MapDrillBar'
 import { useMapDrill } from '../hooks/useMapDrill'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
 import TimelineChart from '../components/stance/TimelineChart'
@@ -311,6 +312,8 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           else n.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
           n.set('screen', 'overview')
+          // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
+          n.delete(MAP_STATE_PARAM)
           return n
         },
         { replace: true },

@@ -1,42 +1,40 @@
 ---
 pr: 2335
+issue: 2332
 branch: fix/2332-maps-no-story-drill
 title: "fix(stories): no map click opens or narrows a story; topic story maps drill in place"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 40f8bd3a506ac91997a784f362c8405f199924b3
-verdict: approve
+reviewer: claude-code (/pr-review)
+verdict: approve-with-nits
 ---
 
 # PR Review: fix(stories): no map click opens or narrows a story; topic story maps drill in place
 
 ## Summary
 
-Automated review (#648) for PR #2335 on `fix/2332-maps-no-story-drill`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Carries out the owner's decision on #1252 (2026-12-07): no story map click opens or narrows a story; the map drills in place
+like the Data explorer. #2318 did the home cards and the data center story screens; this PR covers the topic story pages
+(`TopicStory.tsx`), town rings on every county map (`StoryCountyMap.tsx`) and the story screen's state picker.
 
 ## Scope of Change
 
-- `web_app/src/components/stance/StoryCountyMap.tsx`
-- `web_app/src/components/stance/StoryScreenView.tsx`
-- `web_app/src/components/stance/mapNoStoryDrill.test.ts`
-- `web_app/src/pages/TopicStory.tsx`
-- `web_docs/docs/development/data-center-meeting-lean.md`
-- `web_docs/docs/guides/data-stories.md`
+- `web_app/src/pages/TopicStory.tsx`: `onMapState={mapDrill.open}` on the national map, the county map follows `map_state`
+  with `MapDrillBar` and its story link, and `applyPlace` clears `map_state`.
+- `web_app/src/components/stance/StoryCountyMap.tsx`: a ring click calls `clickCounty` (the place list), not `onTown`.
+- `web_app/src/components/stance/StoryScreenView.tsx`: a picked state calls `mapDrill.open`.
+- `web_app/src/components/stance/mapNoStoryDrill.test.ts`: new (6 tests).
+- Docs: `guides/data-stories.md` (dated change note), `development/data-center-meeting-lean.md` (decision section).
 
-## CI Status
+## Rubric
 
-See the PR checks on `40f8bd3a506a`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Issue first / branch / PR body:** #2332 has all four parts; the branch and `Closes #2332` match.
+- **Docs with the change:** both governed pages are updated in this PR.
+- **UX rules (`web_app/CLAUDE.md`):** the scope label follows the map (`scopeLabel` is the drilled state when `mapOnly`), and
+  the story's own label is unchanged. The match evidence (`passages`) is held back on a map-only state, as on the home cards.
+- **No fabricated data / privacy / secrets:** none added; there are no data or API changes.
+- **Tests:** the new tests fail on `main` and pass here. Full vitest earlier: 218 files and 1,797 tests pass. `tsc` and eslint
+  are clean.
 
 ## Findings
 
@@ -46,12 +44,16 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+- Found and fixed in review: choosing a new story place while the map was drilled elsewhere kept `map_state`, so the map
+  stayed on the old state. `applyPlace` now clears it, and a test covers it.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+- The tests check how the code is wired by reading the source, because vitest here has no DOM. The live tap path belongs to
+  `web_app/e2e/map-taps.check.mjs`. That check still expects the old "tap opens the story" and is tracked as #2336.
+- The home cards' `applyPlace` (`HomeDataStories`, `HomeTopicStoryCard`) may keep a stale `map_state` the same way. That is
+  out of scope here; check it with #2336.
 
 ## Verdict
 
-**approve**
+**approve-with-nits**
