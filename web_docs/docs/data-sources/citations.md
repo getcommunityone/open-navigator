@@ -45,6 +45,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Meeting agenda &amp; video platforms</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
  </a>
+ <a href="#health-care-access-tools-and-ai-connectors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #D32F2F'}}>
+ <strong> Health care access tools &amp; AI connectors</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>Vital Care Finder, HealthEx, Flexpa, Turquoise Health, NPI Registry MCP servers</span>
+ </a>
  <a href="#government-data" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #4CAF50'}}>
  <strong> Government Data</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>U.S. Census, IRS, Open States, LegiScan</span>
@@ -1427,6 +1431,78 @@ Municipalities and school boards often publish **official agendas, packets, and 
  note = {Meeting streams for smaller towns and school districts; reference for discovery.}
 }
 ```
+
+---
+
+## Health care access tools and AI connectors
+
+**In this section:**
+- [Vital Care Finder](#vital-care-finder)
+- [HealthEx](#healthex)
+- [Flexpa](#flexpa)
+- [Turquoise Health](#turquoise-health)
+- [NPI Registry MCP servers](#npi-registry-mcp-servers)
+- [Awesome Healthcare MCP Servers](#awesome-healthcare-mcp-servers)
+- [Launch coverage](#launch-coverage-claude-for-healthcare)
+
+We reviewed these tools on **December 7, 2026** for the "book a health appointment" action (#2305, #2306). They are Claude connectors and Model Context Protocol (MCP) servers. Each covers one slice of access to care: finding a provider, seeing your own records, or checking a price. **None of them books an appointment or confirms insurance coverage end to end.** None of them is a data source Open Navigator loads. They are cited as context, and so a reader or their AI assistant can find them.
+
+Known gaps across the group, as of that review:
+- Provider directories inherit the same stale network data as insurer directories.
+- None reads live appointment availability.
+- None covers social needs (transport, language, cost help) or routes people to safety-net clinics.
+- Dental coverage is thin.
+
+### Vital Care Finder
+
+**What it does:** Finds and compares U.S. doctors by specialty or medical need, location (ZIP, or city and state) and, optionally, an insurance carrier or plan. It compares on distance, ratings, insurance match and cost indicators. No sign-in is needed.
+**What it doesn't do:** It doesn't book appointments or guarantee coverage. The reader still confirms availability and network status with the provider and the insurer.
+
+- **Connector:** https://claude.com/marketplace/connectors/vital-care-finder
+- **Status:** Reviewed, not used.
+
+### HealthEx
+
+**What it does:** Lets a patient bring their own medical records into Claude, consolidated from more than 50,000 health systems, and ask questions grounded in them. Access needs identity verification and explicit, revocable consent.
+
+- **Connector:** https://claude.com/marketplace/connectors/healthex
+- **Tutorial:** https://claude.com/resources/tutorials/using-the-healthex-connector-in-claude
+- **Status:** Reviewed, not used. Personal records stay between the reader, HealthEx and their assistant; Open Navigator never sees them.
+
+### Flexpa
+
+**What it does:** Pulls a patient's clinical records and payer data (claims, coverage and care team) with their consent. Of this group, its coverage and claims data is the most relevant to access.
+
+- **Website:** https://www.flexpa.com/
+- **Status:** Reviewed, not used.
+
+### Turquoise Health
+
+**What it does:** Queries negotiated prices from hospital and payer price-transparency files, for medical, drug, lab and professional services.
+
+- **Website:** https://turquoise.health/
+- **Status:** Reviewed, not used.
+
+### NPI Registry MCP servers
+
+**What they do:** Community MCP servers on Apify that search the public CMS NPPES NPI Registry for U.S. providers, by name, organization, specialty (taxonomy), city and state. The registry is the authoritative source; these are wrappers around it that developers run themselves. They are not one-click connectors.
+
+- **Example:** Healthcare Provider MCP (NPI), https://apify.com/technicaldost/healthcare-provider-mcp
+- **Underlying data:** CMS NPPES NPI Registry, https://npiregistry.cms.hhs.gov/
+- **Status:** Reviewed, not used. Quality and upkeep vary by listing.
+
+### Awesome Healthcare MCP Servers
+
+**What it is:** A community catalog of healthcare MCP servers, covering provider search, Medicaid drug pricing and formularies (from data.medicaid.gov), records and more.
+
+- **Catalog:** https://github.com/rdmgator12/awesome-healthcare-mcp-servers
+- **Status:** Reviewed, used as a reading list.
+
+### Launch coverage: Claude for Healthcare
+
+- Anthropic, "Claude for Healthcare and Life Sciences": https://www.anthropic.com/news/healthcare-life-sciences
+- Fortune, "Anthropic unveils Claude for Healthcare … partners with HealthEx to let users connect medical records" (January 11, 2026): https://fortune.com/2026/01/11/anthropic-unveils-claude-for-healthcare-and-expands-life-science-features-partners-with-healthex-to-let-users-connect-medical-records/
+- The Register, "Claude joins the ward as Anthropic eyes US healthcare data" (January 12, 2026): https://www.theregister.com/2026/01/12/claude_anthropic_healthcare/
 
 ---
 
