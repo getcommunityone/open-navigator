@@ -644,6 +644,7 @@ These platforms present **multiple positions on the same issue side by side** â€
 - [USLege](#uslege)
 - [Hamlet](#hamlet)
 - [GovWell](#govwell)
+- [Citizen Portal](#citizen-portal)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category Open Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
@@ -758,6 +759,25 @@ These are **commercial peers** in local government data, meeting intelligence, l
  title = {GovWell},
  url = {https://govwell.com/},
  note = {Local government software peer; friendly reference-only.}
+}
+```
+
+### Citizen Portal
+
+**Organization:** Citizen Portal
+**What they do:** Commercial **civic AI** product (citizenportal.ai) in the local-government and resident information space.
+
+- **Website:** https://citizenportal.ai/
+- **How we reference them:** As a commercial peer in civic AI tools for residents and local government.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check, so Open Navigator does not fetch it.
+
+**BibTeX:**
+```bibtex
+@misc{citizen_portal,
+ author = {{Citizen Portal}},
+ title = {Citizen Portal},
+ url = {https://citizenportal.ai/},
+ note = {Civic AI peer; friendly reference-only. Not fetched by Open Navigator.}
 }
 ```
 
