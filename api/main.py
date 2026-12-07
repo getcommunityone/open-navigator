@@ -119,6 +119,26 @@ setup_telemetry(app)
 # the caller's Origin, so "*" would trust every site on the internet.
 from api.origins import allowed_origins
 
+# Per-IP rate limits and IP blocklist (core_lib.http.ratelimit). nginx is the outer guard in production
+# (.huggingface/nginx.conf); this is the friendly per-route policy, and the only guard without nginx. Added
+# before CORS so CORS wraps it and a browser sees 429/403 with CORS headers, not a CORS error. Tune with
+# API_RATE_LIMIT_* / API_IP_* variables; docs: web_docs/docs/development/rate-limits.md.
+from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_ip, resolve_client_ip
+
+rate_limit_config = RateLimitConfig.from_env(
+    "API",
+    default="120/minute burst 120",
+    rules={
+        "/api/search": "60/minute burst 30",
+        "/api/document/proxy": "30/minute burst 15",
+        "/api/chat/meetings": "20/minute burst 5",
+        "/api/contact/submit": "10/minute burst 3",
+    },
+    exempt=("/health", "/api/health", "/api/spa-shell", "/static/", "/data/"),
+)
+app.add_middleware(RateLimitMiddleware, config=rate_limit_config, service="api")
+_LOG_IP = os.getenv("API_LOG_CLIENT_IP", "masked").strip().lower()  # masked (default) | full | off
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(allowed_origins()),
@@ -137,8 +157,12 @@ async def log_requests(request: Request, call_next):
     """Log all API requests with timing and response info"""
     start_time = time.time()
     
-    # Get client info
-    client_host = request.client.host if request.client else "unknown"
+    # The caller's real IP (behind nginx, from X-Forwarded-For sent by a trusted proxy), as the rate limiter sees it.
+    client_host = resolve_client_ip(request.scope, rate_limit_config.trusted_proxies)
+    if _LOG_IP == "masked":
+        client_host = mask_ip(client_host)
+    elif _LOG_IP == "off":
+        client_host = "-"
     
     # Log incoming request
     logger.info(f"➡️  {request.method} {request.url.path} - Client: {client_host}")
