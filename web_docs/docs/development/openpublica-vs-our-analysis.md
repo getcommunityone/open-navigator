@@ -167,7 +167,7 @@ million output, from `packages/llm/src/llm/usage/prices.yaml`; half that through
 | Cost, Batch API | $0.02 to $0.05 | about $1.50 to $3 | about $2 to $3.50 |
 
 A meeting that fails on Flash-Lite falls back to `gemini-3.8-flash`, which costs about 1.5 to 2.5 times as much.
-If every meeting fell back, the 63 would cost about $10 to $15. These are estimates from lengths and published
+If every meeting fell back, the 63 would cost about $5 to $10 ($0.07 to $0.15 a meeting). These are estimates from lengths and published
 rates. The real cost is read from the usage log (`python -m llm.usage.report`) after the run. Before any run, probe
 the Gemini keys: on 2026-12-04 several were out of prepaid credit.
 
