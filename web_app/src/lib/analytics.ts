@@ -15,17 +15,54 @@
  * The rest (`select_content`, `map_drill`, `share`) are engagement, not conversions.
  */
 export type ConversionEvent =
-  | 'add_meeting_event'
+  | MeetingConversion
   | 'call_representative'
   | 'email_representative'
   | 'contact_shelter'
   | 'call_health_center'
   | 'add_to_home_screen'
-  | 'share_meeting_event'
   | 'share_representative'
   | 'share_shelter'
   | 'share_health_center'
   | 'send_text'
+
+/** Adding a meeting to a calendar, and sending it to someone, one pair per kind of meeting (#2325). */
+export type MeetingConversion =
+  | 'add_local_gov_meeting'
+  | 'share_local_gov_meeting'
+  | 'add_local_shelter_meeting'
+  | 'share_local_shelter_meeting'
+  | 'add_public_hearing'
+  | 'share_public_hearing'
+  | 'add_comment_deadline'
+  | 'share_comment_deadline'
+  | 'add_state_bill_action'
+  | 'share_state_bill_action'
+  | 'add_nonprofit_event'
+  | 'share_nonprofit_event'
+  | 'add_conference'
+  | 'share_conference'
+
+export type MeetingKind = 'meeting' | 'hearing' | 'deadline' | 'bill_action' | 'event' | 'conference'
+
+const MEETING_NAME: Record<MeetingKind, string> = {
+  meeting: 'local_gov_meeting',
+  hearing: 'public_hearing',
+  deadline: 'comment_deadline',
+  bill_action: 'state_bill_action',
+  event: 'nonprofit_event',
+  conference: 'conference',
+}
+
+/**
+ * The conversion pair for a meeting the reader adds to a calendar or sends to someone (#2325). An upcoming item's `kind`
+ * picks it; a nonprofit event counts as a local shelter meeting only when the organization holding it is one of the served
+ * shelter and housing resources (#2285), which the caller knows from the record, never from the event's wording.
+ */
+export function meetingConversion(kind: MeetingKind, isShelter = false): { add: MeetingConversion; share: MeetingConversion } {
+  const name = kind === 'event' && isShelter ? 'local_shelter_meeting' : MEETING_NAME[kind]
+  return { add: `add_${name}` as MeetingConversion, share: `share_${name}` as MeetingConversion }
+}
 
 export type AnalyticsEvent = ConversionEvent | 'map_drill' | 'select_content' | 'share'
 
