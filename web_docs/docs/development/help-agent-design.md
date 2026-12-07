@@ -6,7 +6,7 @@ description: Design for the MCP tools that help a person get care, shelter, food
 # Help agent tools (MCP)
 
 **Issue:** [#2294](https://github.com/getcommunityone/open-navigator/issues/2294)
-**Status:** approved by the owner (2026-12-07). `find_help` built (#2294, this page's build order step 1).
+**Status:** approved by the owner (2026-12-07). `find_help` and `local_issue` built (#2294, build order steps 1 and 2).
 **Builds on:** the MCP server ([#2281](https://github.com/getcommunityone/open-navigator/issues/2281), `packages/mcp-server`), rate limits ([#2280](https://github.com/getcommunityone/open-navigator/issues/2280))
 
 ## Problem
@@ -78,6 +78,12 @@ Output sections, each with links and dates:
 - **How to comment:** the body's public comment instructions, from the agenda or the body's page.
 - **Who works on it:** local groups (`/api/topic-local-groups`, for example DeFlock groups for cameras).
 - **Who decides:** officials at their official contact only (`contact_official`).
+
+As built (step 2): the sections are read from `/api/topics/{slug}/status`, `/api/topics/{id}/meetings`,
+`/api/topics/{id}/decisions` (on-topic only), `/api/topics/{slug}/upcoming`, `/api/topics/{slug}/local-groups` and
+`/api/officials/contacts`. Places named in meetings (`place_meeting_mention`) are not served yet: serving them needs
+the "First L." rule on quoted passages and a per-place cap first. How to comment is a pointer to the next agenda until
+comment instructions are extracted.
 
 ### `get_service(place, service)`
 
