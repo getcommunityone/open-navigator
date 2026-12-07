@@ -1,0 +1,14 @@
+/* #2353: Add to calendar / Send to someone under an upcoming item. */
+.ma { margin-top: 6px; }
+.ma-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.ma-btn, .ma-opt {
+  appearance: none; display: inline-flex; align-items: center; min-height: 40px; padding: 6px 14px;
+  border: 1px solid var(--rule, #d6d3d1); border-radius: 999px; background: var(--paper, #fff); color: var(--ink, #1c1917);
+  font: inherit; font-size: 14px; font-weight: 600; text-decoration: none; cursor: pointer;
+}
+.ma-btn[aria-expanded='true'] { background: var(--ink, #1c1917); color: var(--paper, #fff); border-color: var(--ink, #1c1917); }
+.ma-btn:focus-visible, .ma-opt:focus-visible { outline: 2px solid var(--violet-ink, #5b21b6); outline-offset: 2px; }
+.ma-panel { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding: 10px; border: 1px solid var(--rule, #d6d3d1); border-radius: 12px; }
+.ma-note { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--ink-2, #57534e); }
+.ma-script { flex-basis: 100%; }
+.ma-script p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
