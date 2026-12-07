@@ -17,6 +17,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from navigator_mcp import __version__, tools
+from navigator_mcp import help as help_tools
 from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import PlaceResolver
 
@@ -29,6 +30,11 @@ account_id is our jurisdiction_id (it ends in the Census GEOID). Tools that take
 GEOID or an Open Publica government_id such as "tuscaloosa-alabama". Then use discover_meeting_vocabulary for the
 place's bodies (category_tag) and topics, list_recent_meetings or search_meeting_content for meetings, get_meeting for
 one meeting, and search_documents / read_document_pages for agendas and minutes.
+
+To help a person get help where they live (a shelter, food, health care, a women's shelter, a place that takes
+pets, benefits help), call find_help with their place and one need. It returns real listings with their source and
+date, plus 211 or 988, or says plainly that nothing is listed. Never invent a listing, and never file, pay or submit
+anything for the person.
 
 AI summaries and transcripts can contain errors: the government's official record is authoritative. Cite meetings by
 title and date with their page_url, and documents by URL and page."""
@@ -199,6 +205,17 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     ) -> dict[str, Any]:
         """Read a page range of an agenda or minutes PDF as markdown, one '## Page N' section per page."""
         return tools.read_document_pages(ctx, document_url, start_page, end_page)
+
+    @tool
+    def find_help(
+        place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the person's city or county")],
+        need: Annotated[str, Field(description="One of: " + ", ".join(help_tools.NEEDS))],
+        latitude: Annotated[float | None, Field(ge=-90, le=90, description="Optional; used for this call only to sort by distance, never stored")] = None,
+        longitude: Annotated[float | None, Field(ge=-180, le=180, description="Optional; with latitude")] = None,
+        limit: Annotated[int, Field(ge=1, le=20)] = 5,
+    ) -> dict[str, Any]:
+        """Places that help with one need near a person (shelter, food, health care, women, pets, benefits), with 211/988."""
+        return help_tools.find_help(ctx, place, need, latitude, longitude, limit)
 
     return mcp
 
