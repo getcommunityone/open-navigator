@@ -189,9 +189,9 @@ How the map chooses:
   (data-centers topic) or Cities (other topics), and one line says why: "No public comments took a side here yet, so
   the map shows …".
 - On data-centers maps, both state and national, a pill toggle lets the reader choose (#2245). It has a speech-bubble
-  icon for **Comments** and a map-pin icon for **Data center locations**, and the selected side is filled navy.
+  icon for **Comments** and a map-pin icon for **Data center locations**, and the selected side is filled in the Data explorer's slate green (`#354F52`, #2255).
   Comments is greyed out where no comment took a side.
-- Sites close together are drawn as one navy bubble with the count in white, in the style of the Data explorer's place
+- Sites close together are drawn as one slate-green bubble with the count in white, in the style of the Data explorer's place
   clusters (#2245). A site on its own keeps its status diamond, and hovering a bubble lists its sites by status.
   Clustering happens in map units (`clusterSites` in `siteMarkers.ts`): each site joins the nearest cluster within the
   radius, and clusters whose centres drift within the radius are merged, so bubbles never overlap.
