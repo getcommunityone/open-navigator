@@ -1,0 +1,57 @@
+version: 2
+
+# #2225: DeFlock's license plate reader (ALPR) cameras. Staging only; a served mart with
+# state_code / state / jurisdiction_id is a follow-up. Credit: © OpenStreetMap contributors, DeFlock (ODbL).
+
+models:
+  - name: stg_deflock_alpr_camera
+    description: >
+      License plate reader (ALPR) cameras, Flock Safety and other brands, mapped by DeFlock
+      (https://deflock.org/) on OpenStreetMap, one row per OSM element. Typed from
+      bronze.bronze_deflock_alpr_camera. ODbL: credit "© OpenStreetMap contributors" and DeFlock.
+    columns:
+      - name: camera_id
+        description: "osm_type/osm_id, e.g. node/41878496. Unique per row."
+        tests:
+          - unique
+          - not_null
+      - name: osm_type
+        description: "OpenStreetMap element type (node, way or relation)."
+      - name: osm_id
+        description: "OpenStreetMap element id."
+      - name: osm_url
+        description: "Link to the element on openstreetmap.org (the source record)."
+      - name: osm_version
+        description: "Version of the OSM element in DeFlock's file."
+      - name: osm_timestamp
+        description: "When the OSM element was last edited."
+      - name: longitude
+        description: "WGS 84 longitude."
+        tests:
+          - not_null
+      - name: latitude
+        description: "WGS 84 latitude."
+        tests:
+          - not_null
+      - name: brand
+        description: "Camera maker as tagged (e.g. Flock Safety, Motorola Solutions); null when untagged."
+      - name: operator
+        description: "Agency or business that runs the camera, as tagged; null when untagged."
+      - name: direction_degrees
+        description: "Facing direction in degrees (0 = north) when tagged as a single number."
+      - name: directions
+        description: "Several facing directions as DeFlock wrote them (e.g. '90;270')."
+      - name: direction_cardinal
+        description: "Facing direction as a compass word when tagged that way."
+      - name: mount_type
+        description: "How it is mounted (e.g. pole, street_light), as tagged."
+      - name: surveillance_zone
+        description: "OSM surveillance:zone (e.g. traffic, parking), as tagged."
+      - name: source_url
+        description: "The DeFlock file the row came from."
+      - name: is_listed
+        description: "True when the camera was in the newest load."
+      - name: first_seen_at
+        description: "First load that listed the camera."
+      - name: last_seen_at
+        description: "Latest load that listed the camera."
