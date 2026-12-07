@@ -4,12 +4,12 @@ import { droppedNote, planTopicScreens } from './topicStoryScreens'
 describe('planTopicScreens (#1224)', () => {
   it('keeps every screen while its data loads, Overview first and Recap last', () => {
     const { screens, dropped } = planTopicScreens({})
-    expect(screens.map((s) => s.id)).toEqual(['overview', 'moving', 'upcoming', 'conferences', 'nonprofits', 'outcomes', 'timeline', 'positions', 'bills', 'ballot', 'actions', 'companies', 'said', 'decided', 'next-steps', 'recap'])
+    expect(screens.map((s) => s.id)).toEqual(['overview', 'moving', 'upcoming', 'conferences', 'nonprofits', 'groups', 'outcomes', 'timeline', 'positions', 'bills', 'ballot', 'actions', 'companies', 'said', 'decided', 'next-steps', 'recap'])
     expect(dropped).toEqual([])
   })
   it('drops an empty screen with a reason and an absent one silently; a failed one stays', () => {
     const { screens, dropped } = planTopicScreens({ timeline: 'ready', positions: 'empty', bills: 'ready', ballot: 'ready', actions: 'empty', companies: 'absent', said: 'error', decided: 'empty' })
-    expect(screens.map((s) => s.id)).toEqual(['overview', 'moving', 'upcoming', 'conferences', 'nonprofits', 'outcomes', 'timeline', 'bills', 'ballot', 'said', 'next-steps', 'recap'])
+    expect(screens.map((s) => s.id)).toEqual(['overview', 'moving', 'upcoming', 'conferences', 'nonprofits', 'groups', 'outcomes', 'timeline', 'bills', 'ballot', 'said', 'next-steps', 'recap'])
     expect(dropped.map((d) => d.id)).toEqual(['positions', 'actions', 'decided'])
     expect(droppedNote(dropped, 'Ohio')).toBe(
       "Not in this story for Ohio: who spoke (the public's position isn't on record yet); votes by local bodies (none in the meetings read); decisions (none on record).",
@@ -19,6 +19,12 @@ describe('planTopicScreens (#1224)', () => {
     const { screens, dropped } = planTopicScreens({ conferences: 'empty' })
     expect(screens.map((s) => s.id)).not.toContain('conferences')
     expect(droppedNote(dropped, 'Ohio')).toBe('Not in this story for Ohio: conferences (none upcoming on this topic).')
+  })
+  it('keeps Local groups only where the story has them (#2235)', () => {
+    expect(planTopicScreens({ groups: 'ready' }).screens.map((s) => s.id)).toContain('groups')
+    const { screens, dropped } = planTopicScreens({ groups: 'absent' })
+    expect(screens.map((s) => s.id)).not.toContain('groups')
+    expect(dropped).toEqual([])
   })
   it("drops Where it's moving when nothing came up in the window (#2182)", () => {
     const { screens, dropped } = planTopicScreens({ moving: 'empty' })

@@ -55,3 +55,23 @@ models:
         description: "First load that listed the camera."
       - name: last_seen_at
         description: "Latest load that listed the camera."
+
+  - name: stg_deflock__group
+    description: >
+      Local groups organizing against Flock cameras, listed by DeFlock at https://deflock.org/groups (#2235),
+      newest batch only, one row per group (group_key = md5(lower(name) || '|' || state)). The groups are
+      independently run and are not affiliated with DeFlock.
+    columns:
+      - name: group_key
+        tests:
+          - unique
+          - not_null
+      - name: name
+        tests:
+          - not_null
+      - name: state
+        tests:
+          - not_null
+      - name: country
+        tests:
+          - not_null

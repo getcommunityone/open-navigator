@@ -1,0 +1,101 @@
+{{ config(materialized='table', tags=['marts', 'alpr_local_group']) }}
+
+/*
+    alpr_local_group (#2235): local groups organizing against Flock cameras, as listed by DeFlock at
+    https://deflock.org/groups. One row per group (PK group_id = md5('deflock|' || lower(name) || '|' || state)).
+    The groups are independently run and are not affiliated with DeFlock; every row credits DeFlock.
+
+    state_code: the 2-letter code when the heading is a US state name (matched to the state names in OUR
+    jurisdictions mart); null outside the US. state keeps the heading as shown ("Alabama", "Canada - Ontario").
+
+    jurisdiction_id (nullable): area + state_code matched to OUR jurisdictions mart. A city or town of that name
+    first (the most populous when several share a name); else a county when the area names one ("Jefferson County",
+    "Jefferson Co", or a bare name that matches a county). An area naming several places ("Chandler, Tempe, and
+    Mesa") stays null: it is not one place.
+
+    description is null until the groups' own pages are read (#2237); nothing is filled in here.
+*/
+
+with grp as (
+    select * from {{ ref('stg_deflock__group') }}
+),
+
+us_states as (
+    select distinct lower(state_name) as state_key, state_code
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type = 'state'
+      and state_name is not null
+),
+
+g as (
+    select
+        grp.*,
+        s.state_code,
+        -- one place only: no list separators
+        case when grp.area is not null and grp.area !~* '(,|;|/| and | & )' then grp.area end as one_area
+    from grp
+    left join us_states s
+        on grp.country = 'US'
+       and s.state_key = lower(grp.state)
+),
+
+keyed as (
+    select
+        g.*,
+        regexp_replace(lower(trim(g.one_area)), '\s+(county|co\.?|parish)$', '') as county_key,
+        g.one_area ~* '\s(county|co\.?|parish)$'                                  as says_county
+    from g
+),
+
+city as (
+    select
+        jurisdiction_id,
+        state_code,
+        {{ conference_city_key('name') }} as city_key,
+        row_number() over (
+            partition by state_code, {{ conference_city_key('name') }}
+            order by population desc nulls last, jurisdiction_id
+        ) as rn
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type in ('city', 'town')
+),
+
+county as (
+    select
+        jurisdiction_id,
+        state_code,
+        regexp_replace(lower(trim(name)), '\s+(county|parish)$', '') as county_key,
+        row_number() over (
+            partition by state_code, regexp_replace(lower(trim(name)), '\s+(county|parish)$', '')
+            order by population desc nulls last, jurisdiction_id
+        ) as rn
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type = 'county'
+)
+
+select
+    md5('deflock|' || lower(k.name) || '|' || k.state)::text   as group_id,
+    k.name::text                                               as name,
+    k.area::text                                               as area,
+    k.state_code::text                                         as state_code,
+    k.state::text                                              as state,
+    k.country::text                                            as country,
+    k.link_url::text                                           as website_url,
+    k.link_kind::text                                          as link_kind,
+    null::text                                                 as description,
+    coalesce(
+        case when not k.says_county then ci.jurisdiction_id end,
+        co.jurisdiction_id
+    )::text                                                    as jurisdiction_id,
+    k.source_url::text                                         as source_url,
+    'DeFlock'::text                                            as source_name,
+    k.fetched_at::timestamptz                                  as fetched_at
+from keyed k
+left join city ci
+    on ci.rn = 1
+   and ci.state_code = k.state_code
+   and ci.city_key = {{ conference_city_key('k.one_area') }}
+left join county co
+    on co.rn = 1
+   and co.state_code = k.state_code
+   and co.county_key = k.county_key

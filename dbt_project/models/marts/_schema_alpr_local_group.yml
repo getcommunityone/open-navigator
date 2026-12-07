@@ -1,0 +1,85 @@
+version: 2
+
+# #2235: local groups organizing against Flock cameras, from DeFlock's list (https://deflock.org/groups).
+# Built into gold, published to public (publish_public_serving's served list). Small, served whole.
+
+models:
+  - name: alpr_local_group
+    description: >
+      One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id =
+      md5('deflock|' || lower(name) || '|' || state)). The groups are independently run and are not affiliated
+      with DeFlock. state_code is the 2-letter code for a US state heading and null outside the US; state keeps
+      the heading as shown. jurisdiction_id comes from our own jurisdictions mart (area + state_code: a city or
+      town first, else a county) and is null when the area is missing, names several places or matches nothing.
+      description stays null until the groups' own pages are read (#2237). Every row credits source_name and
+      source_url.
+    config:
+      materialized: table
+      on_schema_change: fail
+      contract:
+        enforced: true
+    columns:
+      - name: group_id
+        description: "Primary key: md5('deflock|' || lower(name) || '|' || state)."
+        data_type: text
+        constraints:
+          - type: not_null
+          - type: primary_key
+        data_tests: [unique, not_null]
+      - name: name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: area
+        description: "City or area as DeFlock lists it; null when it lists none ('N/A')."
+        data_type: text
+      - name: state_code
+        description: "2-letter state code; null outside the US."
+        data_type: text
+      - name: state
+        description: "Full state name for a US group; for a group elsewhere, the region heading as shown (e.g. 'Canada - Ontario')."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: country
+        description: "'US', or the country part of the heading for a group elsewhere."
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: website_url
+        description: "The group's own link as DeFlock lists it (a website or a social page)."
+        data_type: text
+      - name: link_kind
+        description: "Where website_url points, by host."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['website', 'instagram', 'facebook', 'discord', 'linktree', 'x', 'bluesky', 'reddit']
+      - name: description
+        description: "The group's own one-line description; null until its page is read (#2237)."
+        data_type: text
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id; null when the area does not resolve to one place."
+        data_type: text
+        constraints:
+          - type: foreign_key
+            to: ref('jurisdictions')
+            to_columns: [jurisdiction_id]
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('jurisdictions')
+                field: jurisdiction_id
+              config:
+                severity: warn
+      - name: source_url
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: source_name
+        data_type: text
+        constraints:
+          - type: not_null
+      - name: fetched_at
+        data_type: timestamp with time zone
