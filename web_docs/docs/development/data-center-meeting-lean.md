@@ -189,7 +189,7 @@ How the map chooses:
   (data-centers topic) or Cities (other topics), and one line says why: "No public comments took a side here yet, so
   the map shows …".
 - On data-centers maps, both state and national, a pill toggle lets the reader choose (#2245). It has a speech-bubble
-  icon for **Comments** and a map-pin icon for **Data center locations**, and the selected side is filled navy.
+  icon for **Comments** and a map-pin icon for **Data center locations**, and the selected side is filled in the Data explorer's slate green (`#354F52`, #2255).
   Comments is greyed out where no comment took a side.
 - On the national map, the sites layer is drawn like the Data explorer's **Bubbles** view (#2253): each state is a plain
   light shape (the comment map's box grid is not drawn, because its grey boxes read as a hatch), and each state with at
@@ -197,7 +197,7 @@ How the map chooses:
   a circle gives the state's split by status. States with no mapped site get no circle, and sites the inventory gives no
   state for are left out (`stateSiteBubbles` in `siteMarkers.ts`). Hover and click on a state work as on the comment map.
 - On a state, the sites layer is a street map (#2279, `SiteLayerFrame` and `SiteStreetMap`), drilled in place like the
-  Data explorer's place map: sites close together are one round numbered bubble that splits as you zoom (clicking it
+  Data explorer's place map: sites close together are one round slate-green numbered bubble that splits as you zoom (clicking it
   zooms in), and each site is a round pin coloured by status, down to street level. A pin's popup gives the site's name,
   operator, status, city and street address when the inventory has one, and a link to its source page. The open pin is
   kept in the URL as `?site=<data_center_site_id>`, so Back, reload and a shared link land on it. Clicking the map never
