@@ -5,7 +5,7 @@ title: "feat(analytics): GA4 events for conversions, honour Do Not Track, no hit
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: 68a6ef686eaae4d2a7059aebe23bf3bb3db56f0f
+head_sha: 8e9debc05d81b57d97140c77b9d646456092014b
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2324 on `feat/2323-ga4-conversions`. Heuristic r
 
 ## Scope of Change
 
+- `pull_requests/pr-2324-review.md`
 - `web_app/index.html`
 - `web_app/src/components/home/HomeCandidateTopicCard.tsx`
 - `web_app/src/components/home/HomeDataStories.tsx`
@@ -34,7 +35,7 @@ Automated review (#648) for PR #2324 on `feat/2323-ga4-conversions`. Heuristic r
 
 ## CI Status
 
-See the PR checks on `68a6ef686eaa`.
+See the PR checks on `8e9debc05d81`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
