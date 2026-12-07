@@ -609,6 +609,10 @@ def chat_model_name() -> str:
     return DEFAULT_CHAT_MODEL
 
 
+#: What the chat reports missing when Claude has no credential (#916, #2221).
+CLAUDE_MISSING_SETTING = "ANTHROPIC_API_KEY (or ant auth login)"
+
+
 def chat_missing_setting() -> Optional[str]:
     """The name of the key variable the chat's provider needs and does not have, or None (#916).
 
@@ -621,7 +625,10 @@ def chat_missing_setting() -> Optional[str]:
             return None if (resolve_gemini_api_key() or "").strip() else "GEMINI_API_KEY"
         except Exception:  # noqa: BLE001 - the resolver raises when no key is configured
             return "GEMINI_API_KEY"
-    return None if (os.environ.get("ANTHROPIC_API_KEY") or "").strip() else "ANTHROPIC_API_KEY"
+    from llm.claude.text_client import claude_credentials_available
+
+    # A key, or an `ant auth login` profile the SDK signs in with (#2221).
+    return None if claude_credentials_available() else CLAUDE_MISSING_SETTING
 
 
 def _require_chat_configured() -> None:

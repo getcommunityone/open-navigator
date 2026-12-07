@@ -866,7 +866,7 @@ const COVERAGE = 'Counted from local meeting recordings and transcripts on recor
 
 /** A rate of meetings per 100,000 residents, one decimal ("9.4"). */
 const fmtRate = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const PER_100K = 'per 100,000'
+const RANKED_BY = 'Ranked by meetings per 100,000 residents:'
 const RATE_BASIS = 'Rates use Census ACS population.'
 
 function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
@@ -876,9 +876,7 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     .filter((s) => s.meetings >= STATE_GAP_MIN_MEETINGS && s.population != null && s.population > 0)
     .map((s) => ({ ...s, rate: (s.meetings / s.population!) * 100_000 }))
     .sort((a, b) => b.rate - a.rate || a.state_code.localeCompare(b.state_code))
-  type Ranked = (typeof states)[number]
   const name = (s: { state: string | null; state_code: string }) => s.state ?? s.state_code
-  const rateWord = (s: Ranked) => `${fmtRate(s.rate)} ${PER_100K}`
   const total = facts.meetings ?? 0
 
   // City scope: the place against the other places in its state (place populations are not in the facts yet).
@@ -904,21 +902,21 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     if (top.rate >= STATE_GAP_MIN_RATIO * next.rate) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} had the most for its size: ${fmtRate(top.rate)} ${PER_100K} residents.`],
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} had the most for its population.`],
         place: 'America',
-        basis: `Then ${name(next)}, ${rateWord(next)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${RANKED_BY} ${fmtRate(top.rate)} in ${name(top)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
     // A near tie names both, and only when they lead the third state clearly enough to be a pair.
     const third = states[2]
     if (!third || next.rate > third.rate) {
-      const rates = fmtRate(top.rate) === fmtRate(next.rate) ? `${fmtRate(top.rate)} ${PER_100K} residents each` : `${fmtRate(top.rate)} and ${fmtRate(next.rate)} ${PER_100K} residents`
+      const rates = fmtRate(top.rate) === fmtRate(next.rate) ? `${fmtRate(top.rate)} in each` : `${fmtRate(top.rate)} in ${name(top)}, ${fmtRate(next.rate)} in ${name(next)}`
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led for their size: ${rates}.`],
+        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led for their population.`],
         place: 'America',
-        basis: `${third ? `Then ${name(third)}, ${rateWord(third)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
+        basis: `${RANKED_BY} ${rates}. ${third ? `Then ${name(third)}, ${fmtRate(third.rate)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
@@ -929,15 +927,15 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
   const idx = states.findIndex((s) => s.state_code === scope.stateCode)
   if (idx < 0) return null
   const mine = states[idx]!
-  const lead = `${meetingsWord(mine.meetings)}, ${rateWord(mine)} residents`
+  const lead = meetingsWord(mine.meetings)
   if (idx === 0) {
     const next = states[1]
     if (next && mine.rate > next.rate) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${lead}, the most of any state.`],
+        template: [P, ` ${copy.verb} `, T, ` in ${lead}, more than any other state for its population.`],
         place: storyScopeLabel(scope),
-        basis: `Then ${name(next)}, ${rateWord(next)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
@@ -947,9 +945,9 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
   if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.rate > mine.rate && (!below || mine.rate > below.rate)) {
     return {
       kind: 'state_gap',
-      template: [P, ` ${copy.verb} `, T, ` in ${lead}, the ${ORDINALS[idx + 1]} most of any state.`],
+      template: [P, ` ${copy.verb} `, T, ` in ${lead}, the ${ORDINALS[idx + 1]} most of any state for its population.`],
       place: storyScopeLabel(scope),
-      basis: `Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${rateWord(s)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
+      basis: `${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmtRate(s.rate)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
       ai: false,
     }
   }

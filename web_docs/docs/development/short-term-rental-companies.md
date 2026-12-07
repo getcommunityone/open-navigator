@@ -69,3 +69,21 @@ Seattle, Mason County and Shoreline, Washington. `stg_curated_topic_source` type
 News titles are the headlines read from the article pages; official-page titles are factual descriptions. Items from
 the owner's pasted list that were mis-attributed or unverifiable are recorded in issue #2205 and not loaded. Add a row
 only for a page someone has opened and read.
+
+## Short-term rental alliances (#2204)
+
+`gold.str_alliance` lists the short-term rental host and owner alliances and associations found in our own
+nonprofit master (`mdm_organization`), one row per organization. We do not copy third-party alliance lists: Rent
+Responsibly's terms forbid crawlers, scrapers and reproduction, so this list is built only from IRS-registered
+nonprofits we already hold.
+
+- **Selection:** a name pattern (short-term rental, vacation rental, vacation home, home sharing, STR alliance or
+  association) minus the hand-reviewed false matches in the `str_alliance_exclusion` seed (senior home-sharing
+  programs, single rental LLCs, name fragments where STR means Street or Star). Each exclusion carries a reason.
+- **Scope:** `local`, `county`, `state`, `regional` or `national`, from the name.
+- **Jurisdiction:** state scope links to the state, county scope to the county named, local scope to the city named
+  (else the org's dominant city). Regional and national bodies have none. The column is null rather than guessed.
+- **Meetings:** `str_meeting_count` and `str_latest_meeting_date` count the recorded meetings on topic 100003
+  (Short-term rentals) attached to that jurisdiction.
+
+Gold only; the table is not in the public serving list.
