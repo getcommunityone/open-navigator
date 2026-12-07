@@ -46,7 +46,7 @@ schema:
     name: source
     logicalType: string
     physicalType: text
-    description: homelessshelterdirectory, hrsa, feedam or gov_open_data.
+    description: homelessshelterdirectory, hrsa, feedam, gov_open_data or womenshelters.
     required: true
     quality:
     - type: library
@@ -57,6 +57,7 @@ schema:
         - hrsa
         - feedam
         - gov_open_data
+        - womenshelters
       mustBe: 0
       dimension: conformity
       severity: error
@@ -205,10 +206,25 @@ schema:
     name: jurisdiction_id
     logicalType: string
     physicalType: text
-    description: The city when the site is inside one, else the county; null without coordinates.
+    description: The city when the site is inside one, else the county. Without coordinates, the city of that name in the state when only one has it; else null.
     relationships:
     - type: foreignKey
       to: jurisdictions.odcs.yaml#/schema/jurisdictions/properties/jurisdiction_id
+  - id: placed_by
+    name: placed_by
+    logicalType: string
+    physicalType: text
+    description: point (point-in-polygon), city_name (no coordinates; the only city of that name in the state), or null (not placed).
+    quality:
+    - type: library
+      metric: invalidValues
+      arguments:
+        validValues:
+        - point
+        - city_name
+      mustBe: 0
+      dimension: conformity
+      severity: error
   - id: source_url
     name: source_url
     logicalType: string

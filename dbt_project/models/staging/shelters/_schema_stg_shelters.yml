@@ -133,3 +133,35 @@ models:
         tests: [not_null]
       - name: last_seen_at
         description: "When the loader last read the feature."
+
+  - name: stg_womenshelters__listing
+    description: >
+      Women's shelters listed on WomenShelters.org, one row per listing_id (#2288). There is no street (the site shows
+      it only as an image, which we don't read) and no coordinates. Email and fax are the organization's own and are
+      not served by homeless_resource.
+    columns:
+      - name: listing_id
+        description: "The site's listing id."
+        tests: [unique, not_null]
+      - name: name
+        description: "The organization's name."
+      - name: city
+        description: "City, as listed."
+      - name: state_code
+        description: "2-letter state code."
+      - name: zip
+        description: "5-digit ZIP."
+      - name: phone
+        description: "Phone, as listed."
+      - name: website_url
+        description: "The organization's website."
+      - name: email
+        description: "The organization's listed email (bronze and staging only)."
+      - name: fax
+        description: "Fax, as listed (bronze and staging only)."
+      - name: description
+        description: "The listing's description and services text."
+      - name: source_url
+        description: "The listing page on WomenShelters.org."
+      - name: last_seen_at
+        description: "When the loader last read the listing."

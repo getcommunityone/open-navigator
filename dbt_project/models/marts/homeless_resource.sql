@@ -19,6 +19,8 @@
              food pantries, food banks, soup kitchens, fridges, emergency food, delivered meals,
              and SNAP/WIC/state benefit offices (tag benefits_help). School and summer meal
              sites and FQHCs are left out.
+      ws   : WomenShelters.org listings (stg_womenshelters__listing, #2288): no street, no coordinates;
+             placed by city name. Every row counts as a shelter that serves women.
       gov  : government open-data shelter layers, a city, county or state agency's own ArcGIS layer
              (stg_shelter_open_data__feature, layers in the shelter_open_data_layer seed, #2310).
              Every row counts as a shelter. A layer marked withhold_location (domestic violence)
@@ -35,7 +37,9 @@
       is_transitional_housing hsd transitional flag, or "transitional housing/living/program" in the text
     A tag that isn't shown is false, never guessed.
 
-    Placement: point-in-polygon on Census 1:500k boundaries (as alpr_camera). jurisdiction_id is
+    Placement: point-in-polygon on Census 1:500k boundaries (as alpr_camera). A row without
+    coordinates is placed in the city of its name in its state when exactly one city has that
+    name (placed_by = 'city_name'). jurisdiction_id is
     the city when the point is in one, else the county; null when the source gave no coordinates.
 
     Domestic violence shelters keep their location confidential for residents' safety. For a
@@ -155,6 +159,30 @@ gov as (
     where name is not null
 ),
 
+womenshelters as (
+    select
+        'ws:' || listing_id::text                          as resource_id,
+        'womenshelters'                                    as source,
+        listing_id::text                                   as source_record_id,
+        name,
+        'shelter'                                          as resource_type,
+        description,
+        null::text as address, city, state_code, zip, phone, website_url,
+        null::double precision as latitude, null::double precision as longitude,
+        false as flag_men, true as flag_women, false as flag_family, false as flag_youth,
+        false as flag_veterans, false as flag_domestic_violence, false as flag_transitional,
+        false as flag_emergency, false as flag_day_shelter, false as flag_food_bank,
+        false as flag_soup_kitchen, false as flag_bag_lunch, false as flag_medical,
+        false as flag_mental_health, false as flag_substance_use, false as flag_legal_aid,
+        source_url,
+        'WomenShelters.org'                                as attribution,
+        array[]::text[]                                    as extra_tags,
+        last_seen_at                                       as last_updated_at,
+        last_seen_at
+    from {{ ref('stg_womenshelters__listing') }}
+    where name is not null
+),
+
 unioned as (
     select * from hsd
     union all
@@ -163,6 +191,8 @@ unioned as (
     select * from feedam
     union all
     select * from gov
+    union all
+    select * from womenshelters
 ),
 
 tagged as (
@@ -175,7 +205,7 @@ tagged as (
 tags as (
     select
         t.*,
-        t.source = 'gov_open_data' or (t.source = 'homelessshelterdirectory' and (
+        t.source in ('gov_open_data', 'womenshelters') or (t.source = 'homelessshelterdirectory' and (
             t.resource_type = 'shelter'
             or t.flag_emergency or t.flag_day_shelter or t.flag_men or t.flag_women or t.flag_family
             or t.flag_domestic_violence or t.name ~* '\mshelter'
@@ -223,6 +253,15 @@ county_j as (
 
 place_j as (
     select geoid, jurisdiction_id from {{ ref('jurisdictions') }} where jurisdiction_type = 'city'
+),
+
+-- For a row without coordinates: the city of that name in its state, when exactly one city has it.
+city_name_j as (
+    select lower(name) as city_lc, state_code, min(jurisdiction_id) as jurisdiction_id, min(geoid) as geoid, min(name) as name
+    from {{ ref('jurisdictions') }}
+    where jurisdiction_type = 'city'
+    group by 1, 2
+    having count(*) = 1
 )
 
 select
@@ -269,10 +308,12 @@ select
     co.geoid::text                                             as county_geoid,
     co.name_lsad::text                                         as county_name,
     cj.jurisdiction_id::text                                   as county_jurisdiction_id,
-    pl.geoid::text                                             as place_geoid,
-    pl.name::text                                              as place_name,
-    pj.jurisdiction_id::text                                   as place_jurisdiction_id,
-    coalesce(pj.jurisdiction_id, cj.jurisdiction_id)::text     as jurisdiction_id,
+    coalesce(pl.geoid, cn.geoid)::text                         as place_geoid,
+    coalesce(pl.name, cn.name)::text                           as place_name,
+    coalesce(pj.jurisdiction_id, cn.jurisdiction_id)::text     as place_jurisdiction_id,
+    coalesce(pj.jurisdiction_id, cj.jurisdiction_id, cn.jurisdiction_id)::text as jurisdiction_id,
+    case when p.geom_pt is not null then 'point'
+         when cn.jurisdiction_id is not null then 'city_name' end::text as placed_by,
     p.source_url::text                                         as source_url,
     p.attribution::text                                        as attribution,
     p.last_updated_at::timestamptz                             as last_updated_at,
@@ -282,3 +323,5 @@ left join in_county as co on co.resource_id = p.resource_id
 left join county_j as cj on cj.geoid = co.geoid
 left join in_place as pl on pl.resource_id = p.resource_id
 left join place_j as pj on pj.geoid = pl.geoid
+left join city_name_j as cn
+    on p.geom_pt is null and cn.city_lc = lower(btrim(p.city)) and cn.state_code = p.state_code
