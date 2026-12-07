@@ -12,7 +12,10 @@ Tables (created on first run; PK and FK declared):
   and segment count (``--transcripts``; owner decision 2026-12-07 on #2186: we run our own analysis on them and use
   Open Publica's summaries to grade it). The timed segments go to the gzipped cache
   ``data/cache/openpublica/transcripts/<meeting_id>.json.gz`` that the API also reads (#2191). Only text, times and
-  "Speaker N" are kept: ``speaker_names`` and all metadata are dropped before anything is written (AGENTS.md privacy).
+  "Speaker N" are kept in that cache, so the API never serves a name. The whole response, ``speaker_names`` and
+  ``metadata`` included, is kept verbatim in bronze (``raw``, ``speaker_names``, ``metadata``; owner decision
+  2026-12-07, #2295): every piece of Open Publica information stays available there, and nothing served reads it.
+  ``--backfill-raw`` re-fetches stored transcripts that predate those columns.
   The run stops when C: has less than ``--min-free-gb`` free (WSL's disk image grows on C:).
 
 Requests are throttled to one per second, honour ``Retry-After``, and stop on a 403 (see ``client``).
@@ -52,6 +55,7 @@ from .client import (
     OpenPublicaBlocked,
     OpenPublicaClient,
     allowed_url,
+    reduce_transcript,
     youtube_video_id,
 )
 
@@ -115,6 +119,10 @@ DDL = (
     f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS status TEXT",
     f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS data_source TEXT DEFAULT 'Open Publica'",
     f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS fetched_at TIMESTAMPTZ DEFAULT NOW()",
+    # The whole API response, verbatim (#2295). Bronze only: nothing served selects these.
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS raw JSONB",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS speaker_names JSONB",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS metadata JSONB",
     f"""
     DO $fk$ BEGIN
         IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bronze_openpublica_transcript_meeting_fk') THEN
@@ -158,12 +166,15 @@ UPSERT_MEETING = text(
 
 UPSERT_TRANSCRIPT = text(
     f"""
-    INSERT INTO {TRANSCRIPT_TABLE} (meeting_id, transcript_text, segment_count, last_end_seconds, cache_file, status)
-    VALUES (:meeting_id, :transcript_text, :segment_count, :last_end_seconds, :cache_file, :status)
+    INSERT INTO {TRANSCRIPT_TABLE} (meeting_id, transcript_text, segment_count, last_end_seconds, cache_file, status,
+        raw, speaker_names, metadata)
+    VALUES (:meeting_id, :transcript_text, :segment_count, :last_end_seconds, :cache_file, :status,
+        CAST(:raw AS JSONB), CAST(:speaker_names AS JSONB), CAST(:metadata AS JSONB))
     ON CONFLICT (meeting_id) DO UPDATE SET
         transcript_text = EXCLUDED.transcript_text, segment_count = EXCLUDED.segment_count,
         last_end_seconds = EXCLUDED.last_end_seconds, cache_file = EXCLUDED.cache_file,
-        status = EXCLUDED.status, fetched_at = NOW()
+        status = EXCLUDED.status, raw = EXCLUDED.raw, speaker_names = EXCLUDED.speaker_names,
+        metadata = EXCLUDED.metadata, fetched_at = NOW()
     """
 )
 
@@ -333,7 +344,15 @@ def c_drive_free_gb() -> float | None:
         return None
 
 
-def transcript_record(meeting_id: str, reduced: dict[str, Any] | None, cache_file: str | None) -> dict[str, Any]:
+def _json_or_none(v: Any) -> str | None:
+    return None if v is None else json.dumps(_clean(v))
+
+
+def transcript_record(
+    meeting_id: str, reduced: dict[str, Any] | None, cache_file: str | None, raw: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """One bronze row: the served form's text and counts, plus the whole response in ``raw`` (only NUL characters
+    removed, which Postgres rejects)."""
     segs = (reduced or {}).get("segments") or []
     ends = [s["end"] for s in segs if isinstance(s.get("end"), (int, float))]
     return {
@@ -343,6 +362,9 @@ def transcript_record(meeting_id: str, reduced: dict[str, Any] | None, cache_fil
         "last_end_seconds": max(ends) if ends else None,
         "cache_file": cache_file,
         "status": "ok" if segs else "empty",
+        "raw": _json_or_none(raw),
+        "speaker_names": _json_or_none((raw or {}).get("speaker_names")),
+        "metadata": _json_or_none((raw or {}).get("metadata")),
     }
 
 
@@ -357,12 +379,17 @@ def write_cache(meeting_id: str, reduced: dict[str, Any]) -> str:
     return path.name
 
 
-def transcripts_to_fetch(engine: Engine, limit: int | None) -> list[tuple[str, str]]:
+def transcripts_to_fetch(engine: Engine, limit: int | None, backfill_raw: bool = False) -> list[tuple[str, str]]:
+    """Transcripts not yet stored, newest first. With ``backfill_raw``, those come first and then the stored ones
+    fetched before ``raw`` was kept (#2295), so one process does both at the polite rate."""
+    missing = "t.meeting_id IS NULL"
+    if backfill_raw:
+        missing = "(t.meeting_id IS NULL OR (t.raw IS NULL AND t.status IN ('ok', 'empty')))"
     sql = f"""
         SELECT m.meeting_id, m.transcript_url FROM {MEETING_TABLE} m
         LEFT JOIN {TRANSCRIPT_TABLE} t ON t.meeting_id = m.meeting_id
-        WHERE m.transcript_url IS NOT NULL AND t.meeting_id IS NULL
-        ORDER BY m.meeting_date DESC NULLS LAST, m.meeting_id
+        WHERE m.transcript_url IS NOT NULL AND {missing}
+        ORDER BY (t.meeting_id IS NOT NULL), m.meeting_date DESC NULLS LAST, m.meeting_id
     """
     if limit:
         sql += f" LIMIT {int(limit)}"
@@ -385,14 +412,15 @@ def load_transcripts(
             rec = transcript_record(mid, None, None) | {"status": "skipped_host"}
         else:
             try:
-                reduced = client.fetch_transcript(url)
+                raw = client.fetch_transcript_raw(url)
             except OpenPublicaBlocked as e:
                 logger.error("Stopping: {} (a 403 means stop, not retry)", e)
                 break
+            reduced = reduce_transcript(raw)
             if reduced and reduced["segments"]:
-                rec = transcript_record(mid, reduced, write_cache(mid, reduced))
+                rec = transcript_record(mid, reduced, write_cache(mid, reduced), raw)
             else:
-                rec = transcript_record(mid, None, None) | {"status": "missing" if reduced is None else "empty"}
+                rec = transcript_record(mid, None, None, raw) | {"status": "missing" if raw is None else "empty"}
         with engine.begin() as conn:
             conn.execute(UPSERT_TRANSCRIPT, rec)
         done += 1
@@ -409,6 +437,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--all", action="store_true", help="governments, then meetings")
     ap.add_argument("--transcripts", action="store_true", help="fetch transcripts not yet stored, newest first")
     ap.add_argument("--limit-transcripts", type=int, help="cap transcripts fetched this run")
+    ap.add_argument("--backfill-raw", action="store_true",
+                    help="with --transcripts: after new ones, re-fetch stored transcripts that have no raw response")
     ap.add_argument("--min-free-gb", type=float, default=15.0, help="stop when C: has less free space (GB)")
     ap.add_argument("--government-id", action="append", help="only these government ids (repeatable)")
     ap.add_argument("--refresh-older-than", type=int, metavar="DAYS", help="also re-pull governments loaded before")
@@ -440,7 +470,7 @@ def main(argv: list[str] | None = None) -> int:
                                             args.limit_governments)
             load_meetings(client, engine, gids, since=args.since)
         if args.transcripts and engine is not None:
-            todo = transcripts_to_fetch(engine, args.limit_transcripts)
+            todo = transcripts_to_fetch(engine, args.limit_transcripts, backfill_raw=args.backfill_raw)
             logger.info("{:,} transcripts to fetch", len(todo))
             load_transcripts(client, engine, todo, args.min_free_gb)
     return 0

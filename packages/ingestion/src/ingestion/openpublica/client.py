@@ -196,17 +196,23 @@ class OpenPublicaClient:
 
     # --- transcripts -------------------------------------------------------------------------------------------
 
-    def fetch_transcript(self, transcript_url: str) -> dict[str, Any] | None:
-        """One transcript, reduced to ``{text, segments:[{start, end, speaker, text}]}``; ``speaker_names`` dropped."""
+    def fetch_transcript_raw(self, transcript_url: str) -> dict[str, Any] | None:
+        """One transcript response exactly as Open Publica sends it (``text``, ``segments``, ``speaker_names``,
+        ``metadata``), or None. The loader keeps it whole in bronze (#2295) and serves only ``reduce_transcript``."""
         if not allowed_url(transcript_url):
             raise ValueError("not an Open Publica URL")
         raw = self.get_json(transcript_url)
-        return reduce_transcript(raw)
+        return raw if isinstance(raw, dict) else None
+
+    def fetch_transcript(self, transcript_url: str) -> dict[str, Any] | None:
+        """One transcript, reduced to ``{text, segments:[{start, end, speaker, text}]}``; ``speaker_names`` dropped."""
+        return reduce_transcript(self.fetch_transcript_raw(transcript_url))
 
 
 def reduce_transcript(raw: Any) -> dict[str, Any] | None:
-    """Keep only timed text and the diarizer's number as "Speaker N". ``speaker_names``, ``metadata`` and every
-    other key are dropped, so no name or identifying metadata is ever stored."""
+    """The served form: timed text and the diarizer's number as "Speaker N". ``speaker_names``, ``metadata`` and every
+    other key are left out, so the cache the API reads never carries a name. The whole response is kept in bronze
+    (``bronze_openpublica_transcript.raw``, #2295), never served."""
     if not isinstance(raw, dict):
         return None
     segments = []
