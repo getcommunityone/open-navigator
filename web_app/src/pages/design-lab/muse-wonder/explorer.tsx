@@ -277,8 +277,6 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
           </label>
         )}
       </div>
-      {!yearAdjusted && level === 'county' && <p className="mw-widened mb-3">The Census publishes city figures for 2009–2012 and 2022, so {effYear} is the latest year for towns.</p>}
-      {yearAdjusted && <p className="text-sm rounded-xl px-3 py-2 mb-3" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>City figures exist for 2009–2012 and 2022, so this shows {effYear} (the closest year to {requestedYear}).</p>}
       {state && <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1 text-sm mb-4">
         <button type="button" className="mw-table-link" onClick={() => setParam({ state: null, county: null, city: null })}>United States</button>
         {state && <><span aria-hidden="true">›</span><button type="button" className="mw-table-link" onClick={() => setParam({ county: null, city: null })}>{STATE_CODE_TO_NAME[state] ?? state}</button></>}
@@ -286,6 +284,28 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
         {state && countyParam && placeParam && <><span aria-hidden="true">›</span><span aria-current="page" className="font-semibold">{placeParam}</span></>}
       </nav>}
 
+            {detail && (
+              <section className="mw-census-detail mb-4" aria-live="polite" aria-label="Region detail">
+                <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
+                <h3 className="mw-display text-2xl font-bold mt-1">{readablePlace(detail.name).name}{readablePlace(detail.name).kind && <span className="mw-type-tag ml-2 text-sm font-normal" style={{ color: 'var(--mw-muted)' }}>{readablePlace(detail.name).kind}</span>}</h3>
+                <p className="mt-2"><span className="mw-display text-4xl font-bold">{fmtVal(metric, detail.value)}</span> <span style={{ color: 'var(--mw-muted)' }}>{metric.label}, {effYear}</span></p>
+                <ul className="text-sm mt-2 flex flex-col gap-1" style={{ paddingLeft: 18 }}>
+                  <li>Rank: <strong>{detail.value == null ? 'not ranked (no figure)' : `${ordinal(detailRank!)} of ${peers.filter((r) => r.value != null).length} ${peerLabel}`}</strong></li>
+                  <li>Compared with {parentName}: <strong>{parentValue == null || detail.value == null ? '—' : `${fmtVal(metric, detail.value - parentValue)} ${detail.value >= parentValue ? 'above' : 'below'} (${fmtVal(metric, parentValue)})`}</strong></li>
+                  <li>Change since {firstPt?.y ?? '—'}: <strong>{change == null ? '—' : `${change >= 0 ? '+' : ''}${fmtVal(metric, change)}`}</strong>{metric.format === 'currency' ? ' · not adjusted for inflation' : ''}</li>
+                </ul>
+                <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
+                <details className="mw-about mt-2"><summary>About this data</summary>
+                  <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. {usFigure ? 'The national figure adds up the 50 states and DC from these same tables.' : 'The national comparison is the middle state: a median can’t be added up from state medians.'}</p>
+                </details>
+                <p className="text-sm mt-2 flex flex-wrap gap-3">
+                  <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
+                  <Link className="mw-table-link" to={`${base('stories')}?${new URLSearchParams({ ...(state ? { state } : {}), ...(placeParam ? { city: placeParam } : {}) }).toString()}`}>Meetings in this place →</Link>
+                </p>
+              </section>
+            )}
+      {!yearAdjusted && level === 'county' && <p className="mw-census-foot">The Census publishes city figures for 2009–2012 and 2022, so {effYear} is the latest year for towns.</p>}
+      {yearAdjusted && <p className="mw-census-foot">City figures exist for 2009–2012 and 2022, so this shows {effYear} (the closest year to {requestedYear}).</p>}
       <div className="mw-census-grid">
         <div className="flex flex-col gap-4 min-w-0">
         {isPhone && !showMap ? (
@@ -319,30 +339,10 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
               })}
             </svg>
           ) : <div className="mw-skel" style={{ minHeight: 300 }} aria-label="Loading map shapes" />}
-          <p className="text-xs px-2 pb-1 flex flex-wrap gap-x-4 gap-y-1" style={{ color: 'var(--mw-muted)' }}><span><span style={{ color: colorFromT(0) }}>■</span> lower value</span><span style={{ color: colorFromT(1), fontWeight: 700 }}>■ darker blue = higher value (not a side)</span><span><span style={{ color: '#e7e5e4' }}>■</span> no figure on record</span></p>
+          <p className="mw-census-key"><span>Lower</span><span className="mw-census-ramp" aria-hidden="true" style={{ background: `linear-gradient(90deg, ${colorFromT(0)}, ${colorFromT(0.5)}, ${colorFromT(1)})` }} /><span>Higher</span></p>
           <p className="text-xs px-2" style={{ color: 'var(--mw-muted)' }}>{level === 'nation' ? 'Tap a state, or pick one above.' : level === 'state' ? 'Tap or click a county, or a row in the list.' : 'Tap a town in the list to see its value.'}</p>
         </div>
         )}
-            {detail && (
-              <section className="mw-census-detail" aria-live="polite" aria-label="Region detail">
-                <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
-                <h3 className="mw-display text-2xl font-bold mt-1">{readablePlace(detail.name).name}{readablePlace(detail.name).kind && <span className="mw-type-tag ml-2 text-sm font-normal" style={{ color: 'var(--mw-muted)' }}>{readablePlace(detail.name).kind}</span>}</h3>
-                <p className="mt-2"><span className="mw-display text-4xl font-bold">{fmtVal(metric, detail.value)}</span> <span style={{ color: 'var(--mw-muted)' }}>{metric.label}, {effYear}</span></p>
-                <ul className="text-sm mt-2 flex flex-col gap-1" style={{ paddingLeft: 18 }}>
-                  <li>Rank: <strong>{detail.value == null ? 'not ranked (no figure)' : `${ordinal(detailRank!)} of ${peers.filter((r) => r.value != null).length} ${peerLabel}`}</strong></li>
-                  <li>Compared with {parentName}: <strong>{parentValue == null || detail.value == null ? '—' : `${fmtVal(metric, detail.value - parentValue)} ${detail.value >= parentValue ? 'above' : 'below'} (${fmtVal(metric, parentValue)})`}</strong></li>
-                  <li>Change since {firstPt?.y ?? '—'}: <strong>{change == null ? '—' : `${change >= 0 ? '+' : ''}${fmtVal(metric, change)}`}</strong>{metric.format === 'currency' ? ' · not adjusted for inflation' : ''}</li>
-                </ul>
-                <div className="mt-3"><Sparkline data={detailSeries} metric={metric} /></div>
-                <details className="mw-about mt-2"><summary>About this data</summary>
-                  <p className="text-xs m-0" style={{ color: 'var(--mw-muted)' }}>U.S. Census Bureau, American Community Survey 5-year estimates, {effYear}{metric.table ? `, table ${metric.table}` : ''}. Shapes are Census {manifestQ.data!.vintage} boundaries. {usFigure ? 'The national figure adds up the 50 states and DC from these same tables.' : 'The national comparison is the middle state: a median can’t be added up from state medians.'}</p>
-                </details>
-                <p className="text-sm mt-2 flex flex-wrap gap-3">
-                  <Link className="mw-table-link" to={`/data-explorer/map/us/2024/${metric.slug}`}>Full data explorer →</Link>
-                  <Link className="mw-table-link" to={`${base('stories')}?${new URLSearchParams({ ...(state ? { state } : {}), ...(placeParam ? { city: placeParam } : {}) }).toString()}`}>Meetings in this place →</Link>
-                </p>
-              </section>
-            )}
         </div>
 
         <div className="flex flex-col gap-4">

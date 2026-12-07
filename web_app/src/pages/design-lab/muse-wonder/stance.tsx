@@ -127,6 +127,7 @@ function RankList({ title, rows, strip = false, footer }: { title: string; rows:
   )
 }
 
+const ordinalOf = (n: number) => `${n}${n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th'}`
 const TYPE_LABEL: Record<string, string> = { city: 'city', town: 'town', village: 'village', county: 'county', township: 'township', school_district: 'school district' }
 function StatePlaces({ topicId, state, city, concept }: { topicId: number; state: string; city: string | null; concept: string }) {
   const placesQ = useQuery({ queryKey: ['mw', 'places', topicId, state], queryFn: () => fetchTopicPlaces(topicId, state), staleTime: 5 * 60_000, retry: 1 })
@@ -142,17 +143,20 @@ function StatePlaces({ topicId, state, city, concept }: { topicId: number; state
   const sided = own ? own.speakers_against + own.speakers_for + own.speakers_neutral : 0
   const ownLine = city && (
     own ? (
-      <p className="mw-note mt-3 mb-0">
-        <strong>{city}</strong>: {own.meetings.toLocaleString('en-US')} {own.meetings === 1 ? 'meeting' : 'meetings'} on this.{' '}
+      <p className="mw-own-line mt-0 mb-3">
+        <strong>{city}</strong>: {own.meetings.toLocaleString('en-US')} {own.meetings === 1 ? 'meeting' : 'meetings'} on this, {ownIdx + 1 === 1 ? 'the most' : `${ordinalOf(ownIdx + 1)} most`} of {all.length} governments in {stateName}.{' '}
         {sided === 0 ? 'No one’s side was recorded at these meetings yet.' : `The public mostly opposed at ${own.speakers_against}, supported at ${own.speakers_for}, and was split or neutral at ${own.speakers_neutral}.`}
       </p>
-    ) : <p className="mw-note mt-3 mb-0">No {city} meetings on this yet.</p>
+    ) : <p className="mw-note mt-0 mb-3">No {city} meetings on this yet.</p>
   )
+  // #2116 round 19: the reader's own place leads; the state's top five follow.
   return (
+    <>
+    {ownLine}
     <RankList
       title={`Most meetings in ${stateName}`}
-      footer={ownLine}
       rows={picked.map(({ p, rank, gap }: { p: (typeof all)[number]; rank: number; gap?: boolean }) => ({ key: p.jurisdiction_id, rank, gapBefore: gap, type: p.jurisdiction_type ? (TYPE_LABEL[p.jurisdiction_type] ?? p.jurisdiction_type.replace(/_/g, ' ')) : null, name: p.jurisdiction_name!, n: p.meetings, current: isCity(p.jurisdiction_name!, p.jurisdiction_type), href: `${base(concept)}?state=${state}&city=${encodeURIComponent(p.jurisdiction_name!)}` }))}
     />
+    </>
   )
 }

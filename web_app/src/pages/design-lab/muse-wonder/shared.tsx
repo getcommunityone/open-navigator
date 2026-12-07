@@ -50,12 +50,14 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
         {open && (
           <nav id="mw-menu" aria-label="Main" className="mw-wrap mw-phone-only mw-menu-sheet">
             {MAIN_NAV.map((n) => <Link key={n.to} className="mw-navlink" to={n.to} onClick={() => setOpen(false)}>{n.label}</Link>)}
-            {SECTIONS.length > 0 && <p className="mw-eyebrow mt-2 mb-0">On this page</p>}
-            {SECTIONS.map(([id, l]) => <a key={id} className="mw-navlink" href={`#${id}`} onClick={() => setOpen(false)}>{l}</a>)}
           </nav>
         )}
         <div className="mw-phone-only mw-phone-scope"><ScopeBar state={state} city={city} label={label} onBroaden={setScope} /></div>
       </header>
+      {/* #2116 round 19: on a phone the page's sections stay one tap away (the header there scrolls away). */}
+      <nav aria-label="On this page" className="mw-phone-only mw-phone-sections">
+        {SECTIONS.map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
+      </nav>
       <main id="mw-main">{children}</main>
       <footer className="mt-10 border-t" style={{ borderColor: 'var(--mw-line)' }}>
         <div className="mw-wrap py-8 text-sm flex flex-col gap-2" style={{ color: 'var(--mw-muted)' }}>
@@ -77,17 +79,24 @@ function ScopeBar({ state, city, label, onBroaden, inline = false }: { state: st
     </>
   )
   if (inline) {
+    // #2116 round 19: one place control — the current place opens a menu (wider areas, or another place).
     return (
       <span className="mw-scope-row mw-scope-inline">
-        <span className="mw-scope-current" aria-live="polite"><span aria-hidden="true">📍</span> <span className="sr-only">Showing: </span>{label}</span>
-        <span className="mw-scope-actions">
-          {broaden}
-          {!editing ? (
-            <button type="button" className="mw-scope-link" onClick={() => setEditing(true)}>{state ? 'Change place' : 'Your place'}</button>
-          ) : (
-            <span className="mw-scope-search"><AddressSearch compact autoFocus onDone={() => setEditing(false)} /></span>
-          )}
-        </span>
+        {editing ? (
+          <span className="mw-scope-search"><AddressSearch compact autoFocus onDone={() => setEditing(false)} /></span>
+        ) : (
+          <span className="mw-place-menu">
+            <button type="button" className="mw-place-btn" aria-expanded={sheet} aria-controls="mw-place-list" onClick={() => setSheet(!sheet)}>
+              <span aria-hidden="true">📍</span> <span className="sr-only">Showing: </span>{label} <span aria-hidden="true" className="mw-caret">▾</span>
+            </button>
+            {sheet && (
+              <span id="mw-place-list" className="mw-place-list" role="group" aria-label="Change place">
+                {broaden}
+                <button type="button" className="mw-scope-link" onClick={() => { setSheet(false); setEditing(true) }}>{state ? 'Another place…' : 'Enter your town…'}</button>
+              </span>
+            )}
+          </span>
+        )}
       </span>
     )
   }
@@ -552,7 +561,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
   const rec = useCityRecord(state, city)
   const scope = city && state ? city : state ? (STATE_CODE_TO_NAME[state] ?? state) : null
   // Only a meeting in the reader's own scope counts as "your next meeting"; a widened one is never presented as theirs.
-  const next = up.level === 'own' ? up.items[0] : undefined
+  const next = scope && up.level === 'own' ? up.items[0] : undefined
   const bodiesQ = useBodies(city ? rec.place?.jurisdiction_id : null)
   const primary = (bodiesQ.data?.bodies ?? []).find((b) => b.is_primary) ?? bodiesQ.data?.bodies?.[0]
   // One row per person: a mayor can also be listed as a council member.
@@ -579,13 +588,12 @@ export function TakePart({ state, city }: { state: string | null; city: string |
       <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">See their meetings and votes</span>
     </Link>
   )
-  // National: the soonest meeting anywhere is a real thing to add or send; a scoped page uses only its own.
-  const meeting = scope ? next : up.items[0]
   return (
     <section aria-labelledby="mw-take-part" className="mw-take-part" id="mw-take-part-section">
       <h2 id="mw-take-part" className="mw-display mw-h2 m-0">{scope ? `Take part in ${scope}` : 'Take part where you live'}</h2>
       <div className="mw-action-grid mt-4">
-        {meeting && <NextMeetingAction item={meeting} scope={scope} />}
+        {/* A scoped page's own next meeting is its strongest action; the national list below already has the soonest. */}
+        {next && <NextMeetingAction item={next} scope={scope} />}
         {enterTown}
         {whoDecides}
         {follow}

@@ -70,19 +70,19 @@ export default function SearchConcept() {
           <button type="submit" className="mw-btn">Search the record</button>
         </form>
         <LiveLine state={state} city={city} />
+        {!state && (
+          <div className="mw-place-prompt">
+            {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
+              <button type="button" className="mw-btn mw-btn-ghost mw-town-btn" onClick={() => setPlaceOpen(true)}><span aria-hidden="true">📍</span> See your town</button>
+            )}
+          </div>
+        )}
         <nav aria-label="Popular searches" className="mw-pill-row mw-hero-chips">
           {['data center', 'Flock cameras', 'property tax', 'zoning', 'school budget', 'water fluoridation', 'short-term rentals'].map((t) => (
             <Link key={t} className="mw-pill" to={`?${(() => { const n = new URLSearchParams(sp); n.set('q', t); return n })()}`} onClick={() => setQ(t)}>{t}</Link>
           ))}
           <Link className="mw-pill mw-phone-only" to="/topics">All topics →</Link>
         </nav>
-        {!state && (
-          <div className="mw-place-prompt">
-            {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
-              <button type="button" className="mw-place-chip" onClick={() => setPlaceOpen(true)}><span aria-hidden="true">📍</span> See your town: enter a city or address</button>
-            )}
-          </div>
-        )}
       </section>
 
       {qParam && (
@@ -112,7 +112,7 @@ export default function SearchConcept() {
       )}
 
       <section className="mw-wrap mw-section" id="mw-stories">
-        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label === "National" ? "the United States" : label}. A card that uses a wider area says so. Follow adds a topic to your feed (free sign-in).`} />
+        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`What ${label === "National" ? "towns across the country" : label} said and decided, in their own words.`} />
         <StoriesGrid state={state} city={city} />
         <p className="mw-phone-only mw-swipe-hint">Swipe for all four topics →</p>
       </section>
@@ -123,7 +123,7 @@ export default function SearchConcept() {
       </section>
 
       <section className="mw-wrap mw-section" id="mw-where">
-        <SectionHead eyebrow={state ? 'Where it came up' : 'Where people stand'} title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
+        <SectionHead eyebrow={state ? 'Where it came up' : 'Where people stand'} title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this.' : 'Where the public mostly opposed, and where it mostly supported.'} />
         <TopicPills only={['data-centers', 'license-plate-readers']} value={mapTopic.id} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
         <div className="mw-card p-3 sm:p-5 mt-3">
           <Suspense fallback={loadingMap}><LabStanceMap topicId={mapTopic.topicId!} slug={mapTopic.id === 'license-plate-readers' ? 'license-plate-readers' : 'data-centers'} state={state} city={city} concept="search" /></Suspense>
@@ -135,7 +135,7 @@ export default function SearchConcept() {
       </section>
 
       <section className="mw-wrap mw-section" id="mw-facts">
-        <SectionHead eyebrow={state ? 'Facts about your place' : 'Facts by state'} title={state ? `How ${city ?? stateName} compares` : 'How the states compare'} note="U.S. Census Bureau, American Community Survey. Pick a measure and a year." />
+        <SectionHead eyebrow={state ? 'Facts about your place' : 'Facts by state'} title={state ? `How ${city ?? stateName} compares` : 'How the states compare'} note={state ? `Income, housing and more for ${city ?? stateName}, from the U.S. Census Bureau.` : 'Income, housing and more for every state, from the U.S. Census Bureau.'} />
         <Suspense fallback={<div className="mw-skel" style={{ minHeight: 360 }} aria-label="Loading the place explorer" />}><PlaceExplorer state={state} city={city} /></Suspense>
       </section>
 
