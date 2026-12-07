@@ -102,6 +102,30 @@ For a large `table` model:
 - **Incremental models** (`grant_opportunity`): dbt builds `indexes` only when the table is first created or
   full-refreshed. An index added to the config later appears only after `--full-refresh`.
 
+## Removing the old copy after a swap (#2345)
+
+After a swap commits, dbt removes `<model>__dbt_backup`. Nobody reads that table any more, but removing a table with
+foreign keys also locks each FK parent. While another build holds the parent, the removal waits. A contract-FK
+build holds SHARE ROW EXCLUSIVE on its parent for the whole build. Because Postgres queues every later lock behind a
+waiting one, every reader of the parent waits too. On 7 Dec 2026 that stalled `/api/topics` and the story pages for
+up to 2½ hours: `topic_place_ranking`'s removal queued behind `topic_transcript_link`'s 2½-hour build against
+`civicsearch_topic`.
+
+The project's `postgres__drop_relation` (`macros/drop_backup_no_wait.sql`) changes this for backups only:
+
+- Each attempt waits at most `backup_drop_lock_timeout` (5s), so readers are never queued longer than that.
+- On a busy lock it pauses 5s and retries, up to `backup_drop_max_attempts` (12, about 2 minutes).
+- If the lock is still busy, it renames the backup to `<model>__dbt_old_<timestamp>`. A rename locks only that
+  table, never its parents. The next swap then finds the name free, and the leftover is removed by a later run.
+- Each removal first tries, once and without waiting, to remove earlier `__dbt_old_` leftovers of the same model.
+
+Every other removal is dbt's own.
+
+| Measured (scratch schema, 7 Dec 2026) | Result |
+|---|---|
+| FK parent held in SHARE ROW EXCLUSIVE by another session, 2 attempts of 150ms | The backup was renamed aside; a reader polling the parent the whole time never waited over 1s |
+| Parent free, with an earlier `__dbt_old_` leftover | The backup and the leftover were both removed |
+
 ## Primary keys added in hooks (#941)
 
 Models whose key isn't a dbt contract constraint add it with `gold_pk_post_hook('<cols>')`. On a model whose contract
