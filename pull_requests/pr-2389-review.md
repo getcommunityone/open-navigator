@@ -4,50 +4,25 @@ branch: fix/2387-openpublica-nan-json
 title: "fix(openpublica): store NaN values in transcript responses as JSON null"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 2ea243d7639e9cc10beaf77ca0ffa23d297d8be5
+reviewer: claude-opus-5-5
+head_sha: 541ad82fd2ca53d30cce637b385a8fbf2eaf6ae5
 verdict: approve
 ---
 
-# PR Review: fix(openpublica): store NaN values in transcript responses as JSON null
+# PR Review: store NaN values in transcript responses as JSON null
 
 ## Summary
 
-Automated review (#648) for PR #2389 on `fix/2387-openpublica-nan-json`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+`_clean` maps non-finite floats to None, so a transcript response with `NaN` stores as JSON `null` instead of
+stopping the loader. All other values are untouched, in line with keeping the source whole in bronze.
 
-## Scope of Change
+## Scans
 
-- `packages/ingestion/src/ingestion/openpublica/load.py`
-- `packages/ingestion/tests/test_openpublica_pipeline.py`
+- Secrets, fabricated data, personal data, destructive changes: none.
 
-## CI Status
+## Checks
 
-See the PR checks on `2ea243d7639e`.
+- 27 tests pass (new: NaN/Infinity become null, finite numbers kept); ruff clean.
+- Live: transcript `698e6577ee063b974335e80a`, which stopped the download, is now stored.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No findings.
