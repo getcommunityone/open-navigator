@@ -228,6 +228,10 @@ Owner, 2026-12-07: the map should drill down like the Data explorer map, on the 
   (`pages/TopicStory.tsx`, every topic but data centers) drill the same way, and a click on a town's ring opens its
   county's list instead of narrowing the story. Choosing a state in a county map's picker moves the map, not the story.
   "United States" on a state story still widens the story, as on the home cards, because the map has no other way out.
+- #2337: any change of place or level clears `map_state`, so the map follows the place chosen. That covers a pick in the
+  header or the home title, National (header, phone toggle, home level), a story's place control and `/stories`.
+  `utils/headerPlace.ts` (`searchAfterPick`, `searchForNational`, `searchForScope`), `HomeV9` `setUrlNational`, and
+  `applyPlace` in `DataStories`, `DataStory` and `TopicStory`.
 - When the story already speaks for the state, there is no bar and no story link: the reader is already in that story.
 
 ## Limits
