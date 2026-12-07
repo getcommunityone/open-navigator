@@ -38,10 +38,10 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
-import { CLUSTER_KEY, drawableSites, siteCredit, siteKey, toMapSite } from '../stance/siteMarkers'
+import { CLUSTER_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
 import { layerNote, parseLayer, resolveLayer } from '../stance/mapLayer'
 import LayerSwitch from '../stance/LayerSwitch'
-import SiteMarks from '../stance/SiteMarks'
+import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -609,6 +609,20 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const choice = siteLayer && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : { layer: 'comments' as const, fellBack: false }
   const showSites = choice.layer === 'sites'
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
+  // #2253: the national sites map is the Data explorer's Bubbles view: plain states, one counted circle per state. The box
+  // grid is not drawn there (its grey boxes read as a hatch); the zoomed state keeps each site's mark.
+  const siteBubblesOn = showSites && !grid.zoomed
+  const featByCode = new Map(grid.feats.map((f) => [STATE_FIPS_TO_CODE[f.id], f] as const))
+  const siteBubbles = siteBubblesOn
+    ? stateSiteBubbles(
+        siteMarks.map((m) => m.site),
+        (code) => {
+          const f = featByCode.get(code)
+          return f ? featCentre(f) : null
+        },
+        grid.step,
+      )
+    : []
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
@@ -767,7 +781,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     const loaded = preloadStoryRoutes()
     onDrillStart?.(code)
     const svg = mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]')
-    drillThen(svg, { selector: `rect[data-state="${code}"]` }, () =>
+    drillThen(svg, { selector: `[data-state="${code}"]` }, () =>
       // The chunk is normally in by now. A transition keeps the zoomed map on screen until the route is ready, so the switch
       // never shows the route's "Loading Data story…" fallback (a slow network waits at most 1.5 s, then navigates anyway).
       // The promise holds the map at its zoomed frame until the route has swapped (drillThen restores it after).
@@ -831,7 +845,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
-  const { key: legend, reading: readingKey } = showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  const { key: legend, reading: readingKey } = siteBubblesOn ? { key: siteBubbles.length > 0 ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
   const layerLine = layerNote(choice)
 
   return (
@@ -890,7 +904,35 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             }}
           />
         )}
-        {!grid.zoomed && boxes.slice(0, drawn).map((b, i) => {
+        {/* #2253: in the national sites view each state is a plain light shape (the Data explorer's bubble base). */}
+        {siteBubblesOn &&
+          grid.feats.map((f) => {
+            const code = STATE_FIPS_TO_CODE[f.id]
+            const muted = !!shownCode && code !== shownCode
+            return (
+              <path
+                key={f.id}
+                d={featPath(f)}
+                data-state={code}
+                fill={code && code === shownCode ? '#e2e8f0' : '#f8fafc'}
+                opacity={muted ? 0.7 : 1}
+                style={{ cursor: touch || !code ? undefined : 'pointer' }}
+                onMouseEnter={
+                  touch || !code
+                    ? undefined
+                    : () => {
+                        const i = firstBox.get(code)
+                        if (i != null) boxEnter(i)
+                      }
+                }
+                onClick={() => {
+                  const i = code ? firstBox.get(code) : undefined
+                  if (i != null) boxPick(i)
+                }}
+              />
+            )
+          })}
+        {!grid.zoomed && !siteBubblesOn && boxes.slice(0, drawn).map((b, i) => {
           const active = !!shownCode && b.code === shownCode
           const muted = shownCode ? !active : !!highlight && b.code !== highlight
           const on = (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side
@@ -962,7 +1004,27 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           </g>
         )}
         {/* Data center sites (#2233, #2245): every mapped site on plain states; close ones in one numbered bubble. */}
-        {siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 0.7} near={5.2} />}
+        {siteBubblesOn ? (
+          <StateSiteBubbles
+            bubbles={siteBubbles}
+            unit={grid.step}
+            nameOf={stateName}
+            onEnter={
+              touch
+                ? undefined
+                : (code) => {
+                    const i = firstBox.get(code)
+                    if (i != null) boxEnter(i)
+                  }
+            }
+            onPick={(code) => {
+              const i = firstBox.get(code)
+              if (i != null) boxPick(i)
+            }}
+          />
+        ) : (
+          siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 0.7} near={5.2} />
+        )}
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (
           <g pointerEvents="none" data-pin={zoom.pin.name}>
