@@ -1971,6 +1971,43 @@ sources:
             description: "The site name this timeline row belongs to (Epoch's 'Data center' link)."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_deflock_alpr_camera
+        config:
+          # Freshness (context-engineering.md, principle 5): `dbt source freshness`
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 14, period: day}
+            error_after: {count: 45, period: day}
+        description: >
+          Automated license plate reader (ALPR) cameras, Flock Safety and other brands, as mapped by
+          DeFlock (https://deflock.org/) on OpenStreetMap (`surveillance:type=ALPR`), one row per OSM
+          element. Landed by `python -m ingestion.deflock.cameras` (#2225) from DeFlock's published
+          file https://data.dontgetflocked.com/cameras.geojson.gz. ODbL: credit "© OpenStreetMap
+          contributors" and DeFlock wherever it shows. first_seen_at is kept; last_seen_at moves to
+          each load that lists the camera, so a camera removed upstream stays with an older date.
+        columns:
+          - name: osm_type
+            description: "OpenStreetMap element type (node, way or relation); with osm_id, the primary key."
+          - name: osm_id
+            description: "OpenStreetMap element id; with osm_type, the primary key."
+          - name: osm_version
+            description: "Version of the OSM element in the file."
+          - name: osm_timestamp
+            description: "When the OSM element was last edited."
+          - name: longitude
+            description: "WGS 84 longitude of the camera (DeFlock's point; a way's is its centroid)."
+          - name: latitude
+            description: "WGS 84 latitude of the camera."
+          - name: source_url
+            description: "The DeFlock file the row came from."
+          - name: file_sha256
+            description: "SHA-256 of the file that last listed the camera."
+          - name: record
+            description: "The whole GeoJSON feature (properties: brand, operator, direction, directions, directionCardinal, mountType, surveillanceZone, ref, startDate)."
+          - name: first_seen_at
+            description: "First load that listed the camera."
+          - name: last_seen_at
+            description: "Latest load that listed the camera."
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at
