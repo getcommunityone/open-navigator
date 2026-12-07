@@ -22,6 +22,7 @@ create table topic_transcript_link (
 create table jurisdictions (
     jurisdiction_id text primary key,
     name text,
+    display_name text,
     state_code text not null,
     jurisdiction_type text not null,
     population int

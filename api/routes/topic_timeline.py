@@ -169,7 +169,7 @@ def build_scope(state: str | None, city: str | None) -> TimelineScope:
 #: ``population``), matched by the same whole-name rule as the filter (``place_name_sql``). A city or town wins over a
 #: county or school district that normalises to the same words; the largest population then the name breaks ties.
 CANONICAL_CITY_SQL = (
-    "SELECT j.name FROM jurisdictions j WHERE j.state_code = $1 AND j.name IS NOT NULL AND "
+    "SELECT COALESCE(j.display_name, j.name) FROM jurisdictions j WHERE j.state_code = $1 AND j.name IS NOT NULL AND "
     + place_name_sql("j.name", "$2")
     + " ORDER BY (j.jurisdiction_type IN ('city', 'town')) DESC, j.population DESC NULLS LAST, j.name LIMIT 1"
 )
@@ -178,7 +178,7 @@ CANONICAL_CITY_SQL = (
 async def resolve_canonical_city(conn: Any, scope: TimelineScope) -> TimelineScope:
     """At city scope, return ``scope`` with ``city`` set to the government's canonical name (#1354).
 
-    ``?city=tuscaloosa`` answers ``"Tuscaloosa"``. The match is the filter's own exact rule within the state, so the
+    ``?city=tuscaloosa`` answers ``"Tuscaloosa"`` (the row's ``display_name``, which the API uses for UI, else ``name``). The match is the filter's own exact rule within the state, so the
     name returned is the government the rows are filtered to. When no government matches, the name is NOT invented:
     ``scope`` comes back unchanged (``city`` echoes what was passed) and the endpoint returns no rows for it.
     Other scope levels are returned as they are, with no query.
