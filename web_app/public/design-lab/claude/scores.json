@@ -1,0 +1,80 @@
+{
+  "model": "claude",
+  "model_version": "Claude Opus 5.5 (Cursor reports the model as 'Auto')",
+  "started_at": "2026-12-06T12:50:04-06:00",
+  "finished_at": "2026-12-06T19:40:00-06:00",
+  "minutes": 410,
+  "tokens_or_cost": null,
+  "recommended": "map",
+  "final": {
+    "search": { "visual": 7, "usability": 7, "trust": 7, "discoverability": 6, "mobile": 7, "engagement": 6 },
+    "map": { "visual": 7, "usability": 6, "trust": 7, "discoverability": 8, "mobile": 6, "engagement": 7 },
+    "stories": { "visual": 6, "usability": 7, "trust": 6, "discoverability": 7, "mobile": 7, "engagement": 7 }
+  },
+  "rounds": [
+    {
+      "round": 1,
+      "reviewer": "Fresh generalPurpose sub-agent (f71ff8d4), screenshots only, no prior ratings",
+      "scores": {
+        "search": { "visual": 7, "usability": 6, "trust": 6, "discoverability": 6, "mobile": 6, "engagement": 6 },
+        "map": { "visual": 6, "usability": 5, "trust": 5, "discoverability": 6, "mobile": 5, "engagement": 5 },
+        "stories": { "visual": 7, "usability": 6, "trust": 5, "discoverability": 6, "mobile": 6, "engagement": 6 }
+      },
+      "top_findings": [
+        "Data-centers quote (all concepts) named a resident by first name only ('Noah') and carried a self-disclosed ethnicity and a caption error ('PA AD')",
+        "map-scoped and stories-scoped: data-center and Flock stories showed 'couldn't be loaded' and the scoped map was blank",
+        "search-scoped Local taxes: false match ('Delaney Property Group … tax incentive') counted as property tax; '1 local decision mention', 'all 1 records'",
+        "Healthcare quote matched the proper noun 'Healthcare Authority' and ended on a dangling 'with …'",
+        "Coming up listed the Pittsburgh Dec 10 meeting twice, once per topic",
+        "search-1440: every figure shown twice (answer lines and story cards)",
+        "Take part named an out-of-state meeting without saying so",
+        "Explorer city/county shots showed the state level while the city's county was still being found; chip and breadcrumbs disagreed",
+        "Topic pills changed between views (4, 6 or 8 pills); 'Facts about' heading flipped between state and city",
+        "768: hero touched the header; 390 story-first hero filled the first screen",
+        "Stance-map greys for meeting counts (reviewer asked for blue)"
+      ],
+      "changes": [
+        "Speakers shown only in 'First L.' form or unnamed; quotes with sensitive traits (ethnicity, religion, health, immigration, family, arrest) or caption errors are skipped",
+        "Root cause of the scoped failures: the live API caps quotes_per_state at 6 and the lab asked for 12 (HTTP 422); now 6",
+        "Decision counts keep only records that contain the exact phrase (fetch 100, filter); 'At least' shown when the API matched more than it returned; singular grammar fixed",
+        "Marks on part of a Title Case name are not matches; trailing connector words are trimmed before the closing ellipsis",
+        "Upcoming meetings merged by date, place and title, with every topic tag on one row",
+        "Search first: removed the duplicate story grid; each answer line links to its story",
+        "Take part says 'Nothing is scheduled in X yet. The nearest on record: …' when wider",
+        "Explorer shows 'Finding Tuscaloosa and its county…' instead of the wrong level; numbers view drops the second address box and scope bar (breadcrumbs carry scope)",
+        "Fixed set of four topic pills plus 'More topics'; Facts heading holds the city while it loads",
+        "State picker under every stance map; the Map concept shows the other three stories; .c1-wrap media rules no longer reset vertical padding; phone masthead tightened",
+        "Kept the stance greys: the brief fixes 'greys darker for more meetings' for the stance maps; blue is used for every non-stance scale"
+      ]
+    },
+    {
+      "round": 2,
+      "reviewer": "Fresh generalPurpose sub-agent (0f4c828c), screenshots only, no prior ratings",
+      "scores": {
+        "search": { "visual": 7, "usability": 7, "trust": 7, "discoverability": 6, "mobile": 7, "engagement": 6 },
+        "map": { "visual": 7, "usability": 6, "trust": 7, "discoverability": 8, "mobile": 6, "engagement": 7 },
+        "stories": { "visual": 6, "usability": 7, "trust": 6, "discoverability": 7, "mobile": 7, "engagement": 7 }
+      },
+      "top_findings": [
+        "stories-1440 lead map was an empty grey box (the production map's 200 ms fade caught mid-way)",
+        "Scoped headings name Tuscaloosa ('What Tuscaloosa is deciding', 'In Tuscaloosa, Alabama: what's on the record') while every count is for Alabama",
+        "Coming up says 'from across the country' for Tuscaloosa and lists only data centers and Flock cameras whatever the lead topic",
+        "Local-taxes quote highlights 'property' alone in 'assessed property values'",
+        "Flock lead quote reads as a transcription error; national healthcare quote ends mid-sentence",
+        "map-explorer-county: Year picker says 2024 while the city map and list show 2022 beside it",
+        "Legend bins share edges ('$79,964 to $95,166' and '$95,166 or more')",
+        "Empty left columns beside the long ranked list on explorer state, county and city at 1440",
+        "Duplicate pickers on phone (the production 'States that are small on this map' plus the lab state list); three calls to action on Map-first story cards",
+        "390: pill row clipped after 'Local taxes' with no scroll cue; '↑ National' and breadcrumbs wrap; measure name truncated",
+        "Rank wording differs between explorer and Facts card; 'neighbours' (British spelling, and wrong at national scope)",
+        "Search first gives little route to the map or the explorer"
+      ],
+      "changes": [
+        "Re-took stories-1440 and map-1440 with reduced motion so the fade finishes; no other changes: the owner asked to finish after this round, with further rounds on demand"
+      ]
+    }
+  ],
+  "axe": { "violations_desktop": 0, "violations_phone": 0 },
+  "checks": { "tsc": "pass", "lint": "pass", "build": "pass" },
+  "ceilings": "Stopped after 2 of 12 rounds at the owner's request ('finish', further rounds on demand), so no concept reached 9. The round 2 findings are listed and fixable. Outside the lab's control: the stance maps are production components reused unchanged by rule, so their hover wording, their own phone picker and their grey count scale stay. The second picker sits beside that one. A city with no meetings on a topic falls back to its state (the live #1285 rule), so a city page mostly shows state figures; the wording around that is round 2 finding 2. The two reviewers disagreed on the recommendation (round 1: search, round 2: map). Map is recommended because round 2 judged the fixed build and Map first is the only concept that carries both of the brief's views ('What's being decided' and 'Facts about my place')."
+}
