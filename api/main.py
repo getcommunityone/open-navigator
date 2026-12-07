@@ -1,5 +1,5 @@
 """
-FastAPI application for the CommunityOne Open Navigator system.
+FastAPI application for the CommunityOne Navigator system.
 
 Provides REST API endpoints for:
 - Initiating policy analysis workflows
@@ -56,7 +56,7 @@ logger.add(
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="Open Navigator API",
+    title="CommunityOne Navigator API",
     description="Multi-agent system for analyzing local government oral health policy discussions",
     version="1.0.0",
     docs_url=None,  # Disable default docs to use custom
@@ -652,7 +652,7 @@ async def root(request: Request):
     <!DOCTYPE html>
     <html>
         <head>
-            <title>Open Navigator API</title>
+            <title>CommunityOne Navigator API</title>
             <style>
                 body { 
                     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -716,7 +716,7 @@ async def root(request: Request):
             <div class="header">
                 <img src="/static/communityone_logo.svg" alt="CommunityOne Logo" class="logo">
                 <div>
-                    <h1>Open Navigator API</h1>
+                    <h1>CommunityOne Navigator API</h1>
                     <p class="tagline">CommunityOne: The open path to everything local</p>
                 </div>
             </div>
@@ -1150,7 +1150,7 @@ async def get_heatmap(
         # Generate map
         m = heatmap_generator.create_folium_map(
             opportunities,
-            title="Open Navigator - Advocacy Heatmap"
+            title="CommunityOne Navigator - Advocacy Heatmap"
         )
         
         # Return HTML
@@ -1664,7 +1664,7 @@ async def grade_decisions_batch(
 async def startup_event():
     """Initialize system on startup with data validation."""
     logger.info("="*80)
-    logger.info("🚀 STARTING Open Navigator API")
+    logger.info("🚀 STARTING CommunityOne Navigator API")
     logger.info("="*80)
     logger.info(f"Configuration: {settings.catalog_name}.{settings.schema_name}")
     logger.info(f"Log Level: {settings.log_level}")
@@ -1831,7 +1831,7 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cleanup on shutdown."""
-    logger.info("Shutting down CommunityOne Open Navigator API")
+    logger.info("Shutting down CommunityOne Navigator API")
 
 
 # ---------------------------------------------------------------------------

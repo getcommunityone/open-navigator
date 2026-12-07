@@ -20,7 +20,7 @@ export default function Developers() {
       <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl p-8 mb-8 text-white">
         <h2 className="text-3xl font-bold mb-4">Build the Future of Civic Engagement</h2>
         <p className="text-xl mb-6 text-primary-50">
-          Open Navigator is 100% open source. Join developers worldwide building tools for transparency, 
+          CommunityOne Navigator is 100% open source. Join developers worldwide building tools for transparency, 
           accountability, and community empowerment.
         </p>
         <div className="flex flex-wrap gap-4">

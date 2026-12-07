@@ -18,13 +18,13 @@ describe('composeShareCopy', () => {
       placeLabel: 'Alabama',
       facts: ['A data center came up in 91 meetings in Alabama.', 'Most meetings were against data centers: 6 of 8 where the public spoke.'],
     })
-    expect(c.title).toBe('Alabama is divided on data centers · Open Navigator')
+    expect(c.title).toBe('Alabama is divided on data centers · CommunityOne Navigator')
     expect(c.text).toBe('A data center came up in 91 meetings in Alabama. Most meetings were against data centers: 6 of 8 where the public spoke.')
   })
   it('falls back to topic plus place without a headline', () => {
-    expect(composeShareCopy({ headline: null, topic: 'data centers', placeLabel: 'National' }).title).toBe('Data centers in National · Open Navigator')
+    expect(composeShareCopy({ headline: null, topic: 'data centers', placeLabel: 'National' }).title).toBe('Data centers in National · CommunityOne Navigator')
     expect(composeShareCopy({ headline: '  ', topic: 'data centers', placeLabel: 'Tuscaloosa, Alabama' }).title).toBe(
-      'Data centers in Tuscaloosa, Alabama · Open Navigator',
+      'Data centers in Tuscaloosa, Alabama · CommunityOne Navigator',
     )
   })
   it('omits the text with no facts', () => {
@@ -48,14 +48,14 @@ describe('per-screen share copy', () => {
   it('a non-Overview screen uses its own heading and facts line', () => {
     const own = screenShareParts({ overview: false, heading: 'Where data centers came up in Alabama.', context: '12 sites counted from the record.' })
     const c = composeShareCopy({ ...base, ...own })
-    expect(c.title).toBe('Where data centers came up in Alabama · Open Navigator')
+    expect(c.title).toBe('Where data centers came up in Alabama · CommunityOne Navigator')
     expect(c.text).toBe('12 sites counted from the record.')
   })
   it('the Overview uses the caption title and basis', () => {
     const own = screenShareParts({ overview: true, heading: 'Where data centers came up in Alabama.', context: 'x.' })
     expect(own).toEqual({})
     const c = composeShareCopy({ ...base, ...own })
-    expect(c.title).toBe('Alabama is divided on data centers · Open Navigator')
+    expect(c.title).toBe('Alabama is divided on data centers · CommunityOne Navigator')
     expect(c.text).toBe('A data center came up in 91 meetings in Alabama.')
   })
   it('a screen with no usable heading falls back to the caption', () => {
@@ -63,7 +63,7 @@ describe('per-screen share copy', () => {
       expect(screenShareParts({ overview: false, heading })).toEqual({})
     }
     const c = composeShareCopy({ ...base, ...screenShareParts({ overview: false, heading: '' }) })
-    expect(c.title).toBe('Alabama is divided on data centers · Open Navigator')
+    expect(c.title).toBe('Alabama is divided on data centers · CommunityOne Navigator')
   })
   it('a heading without a usable facts line keeps the caption basis; questions are not facts', () => {
     const own = screenShareParts({ overview: false, heading: 'Who spoke up.', context: 'What next?' })

@@ -1,6 +1,6 @@
 /** The words a story's Share button and browser tab carry (#1938): the screen's headline plus the site, and a short factual line. */
 
-export const SHARE_SITE = 'Open Navigator'
+export const SHARE_SITE = 'CommunityOne Navigator'
 
 /** The place exactly as the active scope says it: "National", the state, or "City, State". */
 export function sharePlaceLabel(stateName: string | null | undefined, city?: string | null): string {

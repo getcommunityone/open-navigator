@@ -20,7 +20,7 @@ for (const [w, h] of [[360, 740], [412, 915], [1440, 900]]) {
   const mark = page.locator('[data-testid="header-home-link"]')
   ok((await mark.getAttribute('aria-label')) === 'CommunityOne Navigator home', 'the mark is named "CommunityOne Navigator home"')
   const text = (await mark.evaluate((el) => el.innerText)).trim()
-  ok(/C1|Open Navigator/.test(text), `and shows a visible label (${text.replace(/\n/g, ' / ')})`)
+  ok(/C1|CommunityOne/.test(text), `and shows a visible label (${text.replace(/\n/g, ' / ')})`)
   const fit = await page.evaluate(() => {
     const hd = document.querySelector('.site-header'), inner = document.querySelector('.sh-top')
     const t = document.querySelector('[data-testid="header-place-toggle"]')?.getBoundingClientRect()
