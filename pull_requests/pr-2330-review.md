@@ -5,7 +5,7 @@ title: "docs(rules): public-laws exception for reading codified local law and zo
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: 8e5cc65197b489fa191a69d0ec655463f0fdaa32
+head_sha: 565b51853e7bc81205e5a17d0cd446badc6042ad
 verdict: approve
 ---
 
@@ -19,12 +19,13 @@ Automated review (#648) for PR #2330 on `docs/2328-public-laws-exception`. Heuri
 ## Scope of Change
 
 - `AGENTS.md`
+- `pull_requests/pr-2330-review.md`
 - `web_docs/docs/development/code-publishers-and-zoning-sources.md`
 - `web_docs/docs/development/privacy-and-data-ethics.md`
 
 ## CI Status
 
-See the PR checks on `8e5cc65197b4`.
+See the PR checks on `565b51853e7b`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
