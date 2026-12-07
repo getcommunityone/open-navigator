@@ -1463,12 +1463,11 @@ export default function CensusDrilldownMapPage() {
             {view === 'zip' || view === 'place' ? (
               <div
                 className={
-                  // Touch: a small control row above the map, never over it (#1238).
+                  // A small control row above the map, never over it (#1238); on desktop too, where an overlay covered the
+                  // map's title (#2252).
                   phone
                     ? 'absolute left-2 top-2 z-10 flex flex-wrap items-center gap-1'
-                    : touchUi
-                    ? 'mb-2 flex flex-wrap items-center gap-1.5'
-                    : 'absolute left-3 top-3 z-10 flex flex-col gap-1'
+                    : 'mb-2 flex flex-wrap items-center gap-1.5'
                 }
               >
                 <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border border-slate-300 bg-white/95 px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm backdrop-blur hover:bg-white">

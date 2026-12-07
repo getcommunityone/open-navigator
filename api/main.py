@@ -1871,4 +1871,5 @@ if __name__ == "__main__":
         host="0.0.0.0",
         port=_port,
         workers=settings.api_workers,
+        timeout_worker_healthcheck=settings.api_worker_healthcheck_s,
     )

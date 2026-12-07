@@ -191,7 +191,12 @@ How the map chooses:
 - On data-centers maps, both state and national, a pill toggle lets the reader choose (#2245). It has a speech-bubble
   icon for **Comments** and a map-pin icon for **Data center locations**, and the selected side is filled navy.
   Comments is greyed out where no comment took a side.
-- Sites close together are drawn as one navy bubble with the count in white, in the style of the Data explorer's place
+- On the national map, the sites layer is drawn like the Data explorer's **Bubbles** view (#2253): each state is a plain
+  light shape (the comment map's box grid is not drawn, because its grey boxes read as a hatch), and each state with at
+  least one mapped site gets one teal circle near its centre, area scaled by its count, with the count in white. Hovering
+  a circle gives the state's split by status. States with no mapped site get no circle, and sites the inventory gives no
+  state for are left out (`stateSiteBubbles` in `siteMarkers.ts`). Hover and click on a state work as on the comment map.
+- On a zoomed state, sites close together are drawn as one navy bubble with the count in white, in the style of the Data explorer's place
   clusters (#2245). A site on its own keeps its status diamond, and hovering a bubble lists its sites by status.
   Clustering happens in map units (`clusterSites` in `siteMarkers.ts`): each site joins the nearest cluster within the
   radius, and clusters whose centres drift within the radius are merged, so bubbles never overlap.

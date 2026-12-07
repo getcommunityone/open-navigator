@@ -262,6 +262,11 @@ example poverty) the scale is flipped. The **Highlight** slider grays out every 
 how many cells remain highlighted. In the Dot map, a state's counties are scaled within that state, so county shades are not
 comparable with the national view. The Heatmap ranks each column on its own.
 
+The **choropleth maps** (Map view, the county and town drill-downs, and their legends) share one blue ramp,
+`colorFromT()` in `web_app/src/utils/censusMapTransforms.ts`. It runs from mid blue (lowest) to navy (highest) and gets
+strictly darker at every step, so a darker area always has a higher value (#2258). Light grey means no figure on record.
+Blue is only for Census values, never for a side someone took in a meeting.
+
 ## Things to know
 
 - **Share and Columns work only on counts** (population, housing units, labor force and similar). In Columns, a metric that is a
