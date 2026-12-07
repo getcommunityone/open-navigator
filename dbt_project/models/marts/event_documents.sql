@@ -94,6 +94,8 @@ Data flow:
   bronze_platform_meeting_caption -> stg_bronze_platform_meeting_caption
     -> event_documents (document_type 'transcript', transcript_source
        'granicus_vtt'/'granicus_srt', video_id '<platform>:<meeting_uid>'; #536)
+  bronze_openpublica_transcript -> stg_openpublica__transcript (+ meeting_openpublica)
+    -> event_documents (document_source 'openpublica', video_id 'openpublica:<meeting_id>'; #2284)
 
 Used by: api/routes/search_postgres.py (search_documents_pg).
 */
@@ -215,6 +217,34 @@ joined AS (
     FROM {{ ref('stg_bronze_platform_meeting_caption') }} c
     JOIN {{ ref('stg_bronze_platform_meeting') }} m ON m.platform_meeting_id = c.platform_meeting_id
     LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = m.jurisdiction_id
+
+    UNION ALL
+
+    -- Open Publica transcripts (#2284). video_id is 'openpublica:<meeting_id>' so it can never collide with a
+    -- YouTube id. A meeting whose YouTube recording we already transcribe, or that Open Publica's crosswalk marks as
+    -- in our archive, is left out, so no meeting counts twice. video_url is the meeting's openpublica.com page: their
+    -- terms ask every use to cite the meeting by title and date with a link. Timed segments stay in the cache.
+    SELECT
+        NULL::bigint                                        AS event_id,
+        'openpublica:' || o.meeting_id                      AS video_id,
+        t.transcript_text                                   AS raw_text,
+        NULL::jsonb                                         AS segments,
+        'en'::text                                          AS language,
+        TRUE                                                AS is_auto_generated,
+        'openpublica'::text                                 AS transcript_source,
+        t.fetched_at::timestamp                             AS created_at,
+        o.title                                             AS event_title,
+        o.meeting_date                                      AS event_date,
+        o.jurisdiction_name                                 AS jurisdiction_name,
+        o.jurisdiction_type                                 AS jurisdiction_type,
+        o.state_code,
+        o.state_name                                        AS state,
+        CASE WHEN o.jurisdiction_type <> 'county' THEN o.jurisdiction_name END AS city,
+        o.openpublica_url                                   AS video_url
+    FROM {{ ref('stg_openpublica__transcript') }} t
+    JOIN {{ ref('meeting_openpublica') }} o ON o.meeting_id = t.meeting_id
+    WHERE NOT coalesce(o.in_our_archive, FALSE)
+      AND NOT (o.video_id IS NOT NULL AND EXISTS (SELECT 1 FROM transcripts y WHERE y.video_id = o.video_id))
 )
 
 SELECT

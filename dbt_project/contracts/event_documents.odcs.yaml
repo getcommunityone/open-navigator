@@ -69,12 +69,12 @@ schema:
     name: document_source
     logicalType: string
     physicalType: text
-    description: Provenance of the document body (e.g. transcript source 'youtube').
+    description: Provenance of the document body (e.g. transcript source 'youtube', 'granicus_vtt', 'openpublica').
   - id: video_id
     name: video_id
     logicalType: string
     physicalType: text
-    description: YouTube video id the transcript was derived from.
+    description: YouTube video id the transcript was derived from; '<platform>:<meeting_uid>' for platform captions (#536) and 'openpublica:<meeting_id>' for Open Publica transcripts (#2284).
   - id: content
     name: content
     logicalType: string
