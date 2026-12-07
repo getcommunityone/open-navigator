@@ -533,3 +533,21 @@ def test_by_place_falls_back_to_caption_shape_over_http(get) -> None:
     assert body["by_place"] == [_place("j1", speakers_for=9, speakers_against=6, meetings=2)]
     (al,) = [s for s in body["by_state"] if s["state_code"] == "AL"]
     assert (al["speakers_for"], al["speakers_against"]) == (9, 6)
+
+
+class _NoPlaceConn(_Conn):
+    """A serving copy where the by_place match fails (say, a jurisdictions column is missing)."""
+
+    async def fetch(self, sql: str, *params: Any):
+        if "GROUP BY m.jurisdiction_id" in sql:
+            self.calls.append((sql, params))
+            raise asyncpg.exceptions.UndefinedColumnError("column j.population does not exist")
+        return await super().fetch(sql, *params)
+
+
+def test_by_place_failure_never_fails_the_totals(get) -> None:
+    resp = get(_NoPlaceConn(totals=[_totals()]), {"state": "AL"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["available"] is True and body["by_place"] == []
+    assert body["totals"]["speakers_against"] == 4

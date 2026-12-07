@@ -2684,9 +2684,13 @@ async def data_center_positions(
                         _t, _p, ungated_sql, _qp = build_position_queries(applied, limit, per_state, False)
                         quote_rows = await conn.fetch(ungated_sql, *quote_params)
                     state_rows = await conn.fetch(POSITION_BY_STATE_SQL)
-                    place_rows = (
-                        await conn.fetch(POSITION_BY_PLACE_SQL, applied.state_code) if applied.state_code else []
-                    )
+                    place_rows: list[Any] = []
+                    if applied.state_code:
+                        try:
+                            place_rows = await conn.fetch(POSITION_BY_PLACE_SQL, applied.state_code)
+                        except asyncpg.exceptions.PostgresError as e:
+                            # by_place (#2400) only adds colour to the drilled map: never fail the totals for it.
+                            logger.warning("data-centers: by_place unavailable ({}); empty", e)
                     state_lean = await _fetch_lean(conn, LEAN_BY_STATE_SQL)
                     lean_totals = await _fetch_lean_totals(conn)
                     scope_sql, scope_params = build_scope_lean_totals_query(applied)
@@ -2703,11 +2707,12 @@ async def data_center_positions(
                             _t, _p, ungated_cap_sql, _qp = build_caption_shape_queries(applied, limit, per_state, False)
                             cap_quote_rows = await conn.fetch(ungated_cap_sql, *cap_quote_params)
                         cap_state_rows = await conn.fetch(CAPTION_SHAPE_BY_STATE_SQL)
-                        cap_place_rows = (
-                            await conn.fetch(CAPTION_SHAPE_BY_PLACE_SQL, applied.state_code)
-                            if applied.state_code
-                            else []
-                        )
+                        cap_place_rows: list[Any] = []
+                        if applied.state_code:
+                            try:
+                                cap_place_rows = await conn.fetch(CAPTION_SHAPE_BY_PLACE_SQL, applied.state_code)
+                            except asyncpg.exceptions.PostgresError as e:
+                                logger.warning("data-centers: caption-shape by_place unavailable ({}); empty", e)
                     except asyncpg.exceptions.UndefinedTableError as e:
                         logger.warning(
                             "data-centers: data_center_comment unavailable for caption-shape fallback ({})", e
