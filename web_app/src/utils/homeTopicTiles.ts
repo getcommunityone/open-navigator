@@ -72,6 +72,7 @@ export const LIVE_TOPIC_DECOR: Record<string, { blurb: string; group?: string }>
   'parks-funding': { group: 'community', blurb: 'Park bonds and levies, playgrounds, splash pads and recreation centers, as councils weigh them.' },
   'animal-shelters': { group: 'community', blurb: 'Animal control, shelter contracts and spay and neuter programs, as councils weigh them.' },
   'homelessness-and-shelters': { group: 'community', blurb: 'Homeless shelters, encampments and warming centers, as councils weigh them.' },
+  'access-to-health-care': { group: 'community', blurb: 'Clinics and hospitals, dental and oral health, mental health and addiction treatment, as councils weigh them.' },
   'immigration-and-sanctuary': { group: 'community', blurb: 'Sanctuary policies, cooperation with ICE and migrant shelters, as councils debate them.' },
 }
 
