@@ -1381,6 +1381,14 @@ sources:
           - name: resource_kind
           - name: url
 
+      - name: bronze_suiteone_document_snapshot_20261206
+        description: >
+          Frozen copy of the Tuscaloosa SuiteOne rows of gold.event_meeting_document taken
+          2026-12-06 (2,626 documents, through 2026-06-16). Their bronze source rows were lost
+          in the 2026-11-30 drop and the SuiteOne portal is dead (#394, #442); Tuscaloosa moved
+          to CivicClerk in March 2026. event_meeting_document unions these rows back in whenever
+          stg_suiteone_meeting_documents does not produce the same document, so a rebuild cannot
+          lose them. Do not drop.
       - name: bronze_meeting_document_text
         description: >
           One row per scraped meeting-document PDF with EXTRACTED full text.
