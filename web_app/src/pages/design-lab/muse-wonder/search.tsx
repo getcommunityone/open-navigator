@@ -1,5 +1,5 @@
 // Concept A — Search first (#2116): ask a question, get an answer whose every claim links to its source.
-import { lazy, Suspense, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
@@ -57,6 +57,7 @@ export default function SearchConcept() {
   const submit = (e: React.FormEvent) => { e.preventDefault(); const n = new URLSearchParams(sp); if (q.trim()) n.set('q', q.trim()); else n.delete('q'); setSp(n, { preventScrollReset: true }) }
   const place = placePhrase(state, city)
   const [placeOpen, setPlaceOpen] = useState(false)
+  useEffect(() => { const on = () => setPlaceOpen(true); window.addEventListener('mw-open-place', on); return () => window.removeEventListener('mw-open-place', on) }, [])
   const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
   return (
     <LabShell concept="search">

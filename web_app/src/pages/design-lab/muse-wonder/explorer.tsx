@@ -41,7 +41,7 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
   const allYears = data.map((d) => d.y); const y0 = Number(allYears[0]); const y1 = Number(allYears[allYears.length - 1])
   // A true time axis: a ten-year gap is drawn ten years wide, as a dashed line, not one step.
   const x = (y: string) => 8 + ((Number(y) - y0) / Math.max(1, y1 - y0)) * 264
-  const yv = (v: number) => 52 - ((v - min) / span) * 40
+  const yv = (v: number) => 100 - ((v - min) / span) * 76
   const segs: string[] = []; let cur: string[] = []
   const gaps: Array<[number, number, number, number]> = []
   let prev: { y: string; v: number } | null = null
@@ -53,10 +53,12 @@ function Sparkline({ data, metric }: { data: Array<{ y: string; v: number | null
   const gapLabel = gaps.length ? (() => { const i = pts.findIndex((d, k) => k > 0 && Number(d.y) - Number(pts[k - 1]!.y) > 1); return `no figures ${Number(pts[i - 1]!.y) + 1}–${Number(pts[i]!.y) - 1}` })() : null
   return (
     <figure className="m-0">
-      <svg viewBox="0 0 280 64" width="100%" height="64" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)})`}>
+      <svg viewBox="0 0 280 120" width="100%" height="120" role="img" aria-label={`Trend from ${pts[0]!.y} (${fmtVal(metric, pts[0]!.v)}) to ${pts[pts.length - 1]!.y} (${fmtVal(metric, pts[pts.length - 1]!.v)})`}>
         {segs.map((s, i) => <polyline key={i} points={s} fill="none" stroke="#2563eb" strokeWidth="2.5" strokeLinejoin="round" />)}
-        {gaps.map(([ax, , bx], i) => { const mx = (ax + bx) / 2; return <g key={`g${i}`} stroke="#a8a29e" strokeWidth="1.5"><line x1={ax} y1={60} x2={mx - 4} y2={60} /><line x1={mx - 7} y1={64} x2={mx - 1} y2={56} /><line x1={mx + 1} y1={64} x2={mx + 7} y2={56} /><line x1={mx + 4} y1={60} x2={bx} y2={60} /></g> })}
-        {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="2.5" fill="#1d4ed8" />)}
+        {gaps.map(([ax, , bx], i) => { const mx = (ax + bx) / 2; return <g key={`g${i}`} stroke="#a8a29e" strokeWidth="1.5"><line x1={ax} y1={114} x2={mx - 4} y2={114} /><line x1={mx - 7} y1={118} x2={mx - 1} y2={110} /><line x1={mx + 1} y1={118} x2={mx + 7} y2={110} /><line x1={mx + 4} y1={114} x2={bx} y2={114} /></g> })}
+        {pts.map((d) => <circle key={d.y} cx={x(d.y)} cy={yv(d.v)} r="3.5" fill="#1d4ed8" />)}
+        <text x={x(pts[0]!.y)} y={yv(pts[0]!.v) - 8} fontSize="11" fill="#44403c">{fmtVal(metric, pts[0]!.v)}</text>
+        <text x={x(pts[pts.length - 1]!.y)} y={yv(pts[pts.length - 1]!.v) - 8} fontSize="11" textAnchor="end" fill="#44403c">{fmtVal(metric, pts[pts.length - 1]!.v)}</text>
       </svg>
       <figcaption className="text-xs flex justify-between gap-2" style={{ color: 'var(--mw-muted)' }}><span>{pts[0]!.y}: {fmtVal(metric, pts[0]!.v)}</span>{gapLabel && <span>// {gapLabel}, not joined</span>}<span>{pts[pts.length - 1]!.y}: {fmtVal(metric, pts[pts.length - 1]!.v)}</span></figcaption>
     </figure>

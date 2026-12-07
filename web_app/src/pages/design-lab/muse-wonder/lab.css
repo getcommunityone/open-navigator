@@ -161,3 +161,8 @@
 .lab-muse-wonder .mw-btn-sm { min-height: 44px; padding: 0 18px; margin-top: 6px; }
 .lab-muse-wonder .mw-side-bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; margin-top: 6px; }
 .lab-muse-wonder .mw-btn-ghost { background: #fff; color: var(--mw-teal-dark); }
+.lab-muse-wonder .mw-record-title { font-weight: 600; font-size: 15px; color: var(--mw-ink); }
+.lab-muse-wonder .mw-meeting { grid-template-columns: 56px minmax(0, 1fr); }
+.lab-muse-wonder .mw-meeting-links { grid-column: 2; flex-direction: row; flex-wrap: wrap; gap: 0 20px; align-items: center; }
+.lab-muse-wonder button.mw-action { font: inherit; cursor: pointer; }
+@media (min-width: 761px) { .lab-muse-wonder .mw-hero-chips { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 4px 0; } }

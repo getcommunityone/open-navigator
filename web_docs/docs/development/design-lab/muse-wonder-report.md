@@ -149,9 +149,32 @@ Changes made from it:
 - "Take part" leads with a Follow button when the town has nothing scheduled. On the national page it points to the single place input at the top instead of repeating it.
 - In the Census explorer, the "Pick a state" card is folded into the list header, the sparkline shows an axis break instead of joining across the gap, the town map caption is one line, and on phones the map sits behind "Show the map".
 
-### Round 7 — pending
+### Round 7 — get-to-9 pass 4 (blind Claude judge, per image)
 
-Waiting on the next blind Claude review, then the owner's four-judge check.
+| Image | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 desktop, national | 7 | 7 | 8 | 8 | 7 | 7 |
+| 2 desktop, Tuscaloosa | 6 | 7 | 8 | 8 | 7 | 7 |
+| 3 phone, national | 7 | 7 | 8 | 7 | 7 | 7 |
+| 4 phone, Tuscaloosa | 7 | 7 | 7 | 8 | 8 | 7 |
+
+Scores levelled off around 7. The findings that recur across rounds are now mostly outside this lab:
+
+- the production stance maps (#2247);
+- the Census colour ramp in `utils/censusMapTransforms`;
+- data that doesn't exist yet: no Tuscaloosa agendas after Jun 16, 2026, and no general (any-topic) upcoming meeting feed.
+
+Changes made from it:
+
+- A decision quote is shown under its record title, for context.
+- A featured spoken quote must be clean and at least 40 characters long. When the city has meetings but no quotable line, the card says so.
+- Every "Take part" card ends in a button. The national first card opens the place input at the top.
+- Desktop meeting actions sit under the place line. The hero chips wrap on desktop. The footer gap is trimmed.
+- The sparkline is taller and labels its first and last values.
+
+### Round 8 — pending
+
+Waiting on the next blind Claude review.
 
 ## Recommendation
 

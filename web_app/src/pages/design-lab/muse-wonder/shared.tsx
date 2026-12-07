@@ -53,7 +53,7 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
         <ScopeBar state={state} city={city} label={label} onBroaden={setScope} />
       </header>
       <main id="mw-main">{children}</main>
-      <footer className="mt-16 border-t" style={{ borderColor: 'var(--mw-line)' }}>
+      <footer className="mt-10 border-t" style={{ borderColor: 'var(--mw-line)' }}>
         <div className="mw-wrap py-8 text-sm flex flex-col gap-2" style={{ color: 'var(--mw-muted)' }}>
           <p className="m-0">Sources: local meeting recordings and transcripts, official meeting notices, and the U.S. Census Bureau American Community Survey. Private residents are named only as the record shows them (&ldquo;First L.&rdquo;).</p>
           <p className="m-0 mw-mono text-xs">Design lab concept · <a className="mw-table-link" href="https://github.com/getcommunityone/open-navigator/issues/2116">#2116</a> · other layouts: {CONCEPTS.filter((c) => c.id !== concept).map((c, k) => <span key={c.id}>{k ? ', ' : ''}<Link className="mw-table-link" to={withScope(base(c.id))}>{c.label}</Link></span>)}</p>
@@ -174,7 +174,7 @@ export function TopicPills({ value, onPick, only }: { value: string; onPick: (id
 }
 
 /* --------------------------------- story cards -------------------------------- */
-export interface StoryData { count: number | null; countLabel: string; quote: string; quotePlace: string; quoteDate: string | null; speaker: string | null; sourceUrl: string | null; sourceLabel: string; widened: boolean; quoteWidened?: boolean; kind: 'spoken' | 'record' }
+export interface StoryData { recordTitle?: string | null; count: number | null; countLabel: string; quote: string; quotePlace: string; quoteDate: string | null; speaker: string | null; sourceUrl: string | null; sourceLabel: string; widened: boolean; quoteWidened?: boolean; kind: 'spoken' | 'record' }
 
 function useStory(def: TopicDef, state: string | null, city: string | null) {
   const isSearch = 'search' in def && Boolean(def.search)
@@ -223,7 +223,7 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
       // Clean lines only when any exist: a garbled auto-transcript line is never the featured quote over a clean one.
       const strong = (items: Item[]) => {
         const ok = items.filter((m) => { const c = cleanSnippet(m.excerpt); return c && !isWeakMatch(c) })
-        const clean = ok.filter((m) => transcriptNoise(cleanSnippet(m.excerpt)) < 4)
+        const clean = ok.filter((m) => { const c = cleanSnippet(m.excerpt); return transcriptNoise(c) < 4 && c.replace(/<[^>]+>/g, '').length >= 40 })
         return clean.length ? clean : ok
       }
       const best = (items: Item[]) => (items.length ? items.reduce((a, b) => (quoteScore(cleanSnippet(b.excerpt)) > quoteScore(cleanSnippet(a.excerpt)) ? b : a)) : undefined)
@@ -271,6 +271,7 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
       quote: cleanSnippet(item?.description),
       quotePlace: [item?.metadata?.jurisdiction, item?.metadata?.state_code].filter(Boolean).join(', ') || (item?.subtitle ?? '').split(' • ').slice(-2, -1)[0] || '',
       quoteDate: item?.metadata?.meeting_date ?? (/\((\d{4}-\d{2}-\d{2})\)/.exec(item?.subtitle ?? '')?.[1] ?? null), speaker: null,
+      recordTitle: item?.title ?? null,
       sourceUrl: item?.url ?? null, sourceLabel: 'Open the record', widened, quoteWidened: widened, kind: 'record' as const, pending: false, error: false,
     }
   }, [isSearch, topicQ, factsQ, cityMeetingsQ, searchQ, stateSearchQ, state, city, def])
@@ -303,10 +304,11 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
         <>
           <p className="m-0"><span className="mw-display mw-num">{s.count.toLocaleString('en-US')}</span>{' '}<span className="mw-note">{label}</span></p>
           {(s.widened || s.quoteWidened) && city && (
-            <p className="mw-widened m-0">{s.widened && s.quoteWidened ? `Nothing in ${city} yet · showing ${stateName}` : s.widened ? `Count is for all of ${stateName}` : `Quote from ${s.quotePlace || `elsewhere in ${stateName}`}`}</p>
+            <p className="mw-widened m-0">{s.widened && s.quoteWidened ? `Nothing in ${city} yet · showing ${stateName}` : s.widened ? `Count is for all of ${stateName}` : `No quotable line from ${city}'s ${s.count === 1 ? 'meeting' : `${s.count} meetings`} · quote from ${s.quotePlace || `elsewhere in ${stateName}`}`}</p>
           )}
           {s.quote ? (
             <figure className="m-0">
+              {s.kind === 'record' && s.recordTitle && <p className="mw-record-title m-0 mb-1">{s.recordTitle}</p>}
               <blockquote className={`mw-quote m-0${more ? '' : ' mw-clamp3'}`}>{highlightSnippet(s.quote)}</blockquote>
               {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
               <figcaption className="mw-source">
@@ -470,18 +472,19 @@ export function TakePart({ state, city }: { state: string | null; city: string |
   let first: ReactNode
   if (!scope) {
     first = (
-      <a className="mw-action" href="#mw-main">
+      <button type="button" className="mw-action text-left" onClick={() => { window.dispatchEvent(new Event('mw-open-place')); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
         <span className="mw-eyebrow">Start with your place</span>
         <strong>See your town&apos;s meetings, votes and quotes</strong>
-        <span className="mw-note">Enter a city or address at the top ↑</span>
-      </a>
+        <span className="mw-btn mw-btn-sm self-start">Enter your town</span>
+      </button>
     )
   } else if (next) {
     first = (
       <a className="mw-action" href={next.source_url} target="_blank" rel="noreferrer">
         <span className="mw-eyebrow">Next meeting in {scope}</span>
         <strong>{stripTitleDate(next.title || next.body_name || 'Meeting')}, {humanDate(next.date)}</strong>
-        <span className="mw-note">{[next.jurisdiction_name, next.state_code].filter(Boolean).join(', ')} · open the official agenda ↗</span>
+        <span className="mw-note">{[next.jurisdiction_name, next.state_code].filter(Boolean).join(', ')}</span>
+        <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Open the agenda ↗</span>
       </a>
     )
   } else if (rec.latest && rec.meetingsHref) {
@@ -489,7 +492,8 @@ export function TakePart({ state, city }: { state: string | null; city: string |
       <a className="mw-action" href={rec.latest.url} target="_blank" rel="noreferrer">
         <span className="mw-eyebrow">{scope} meetings</span>
         <strong>Latest agenda on record: {rec.latest.body}, {humanDate(rec.latest.date)}</strong>
-        <span className="mw-note">Nothing on these topics is scheduled yet · open the agenda ↗</span>
+        <span className="mw-note">Nothing on these topics is scheduled yet.</span>
+        <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Open the agenda ↗</span>
       </a>
     )
   } else {
@@ -518,7 +522,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
         <a className="mw-action" href="#mw-facts">
           <span className="mw-eyebrow">How {scope ?? 'your state'} compares</span>
           <strong>Income, housing and more, from the Census</strong>
-          <span className="mw-note">Open the place explorer ↓</span>
+          <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Compare {scope ?? 'states'} ↑</span>
         </a>
       </div>
       {rec.meetingsHref && <p className="m-0 mt-3"><Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `Browse all ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings and agendas →` : `Browse ${city} meetings and agendas →`}</Link></p>}
