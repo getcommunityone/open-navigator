@@ -185,7 +185,8 @@ credits are gone, the stage stops at the first jurisdiction instead of trying ev
 |---|---|
 | `python -m llm.gemini.meeting_transcript_policy` | The key check raises `GeminiBillingExhausted` (`llm.gemini.genai_text_client`). `main` prints one line, `Gemini prepaid credits depleted (402); add credits in AI Studio`, and exits with code `4`. No traceback. |
 | `analyze_one` in `youtube_run_priority_states_last_n.sh` | On exit `4` it writes the stop file and prints `STOP: Gemini billing exhausted (402); skipping the remaining jurisdictions` once. Exit `1` still prints the "skipped" warning, and any other code "failed". |
-| `run_analyze` | Starts no new jurisdiction once the stop file exists, `PARALLEL` workers included (workers already running finish). It removes a stop file left by an earlier run before it starts. |
+| `run_analyze` | Starts no new jurisdiction once the stop file exists, `PARALLEL` workers included (workers already running finish). It removes a stop file left by an earlier run before it starts. It waits for a free slot by counting the workers still running (`jobs -rp`), not by assuming each `wait -n` freed one, so no more than `PARALLEL` run at once (#2369). |
+| `analyze_one`, before calling the interpreter | Returns without calling it when the stop file exists, so a worker whose start raced the stop makes no paid call (#2369). |
 | `each` | Captions go on for the remaining jurisdictions; their analysis and reports are skipped. |
 | Batch Job Status | The Billing banner (#765) matches both lines (`_BILLING_EXHAUSTED_RE` in `api/routes/batch_jobs.py`). |
 
@@ -194,7 +195,8 @@ The stop file is `$RUN_DIR/analyze_billing_stop` when `RUN_DIR` is set, else
 two processes, do not stop each other. Exit `4` covers the key check only: a 402 that first appears in the middle of a
 jurisdiction is still reported by that run's own error handling.
 
-Tests: `tests/test_analyze_billing_stop_773.py` runs the two shell functions with a stand-in interpreter;
+Tests: `tests/test_analyze_billing_stop_773.py` runs the two shell functions with a stand-in interpreter, including a
+`wait -n` that returns before any worker ends (the CI failure in #2369);
 `packages/llm/tests/test_billing_exhausted_exit_773.py` covers the exit code and the line.
 
 ## Update 2026-11-29 — Discover kept stopping with an empty log (#1569)
