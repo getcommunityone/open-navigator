@@ -7,6 +7,11 @@ import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
+import { fetchDataCenterSites } from '../../api/dataCenters'
+import type { MapSite } from './siteMarkers'
+
+/** The topic whose state map marks data center sites (#2212). */
+const DATA_CENTERS_SLUG = 'data-centers'
 
 interface Props {
   topicId: number
@@ -97,6 +102,26 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
+  // #2212: the data-centers topic marks the state's sites, so the map shows where data centers are even where public comment
+  // is too thin to colour it. The map draws without them while they load or if they fail.
+  const sites = useQuery({
+    queryKey: ['data-centers', 'sites', stateCode, 'map'],
+    queryFn: () => fetchDataCenterSites({ state: stateCode, limit: 500 }),
+    enabled: topicSlug === DATA_CENTERS_SLUG,
+    staleTime: 30 * 60_000,
+    retry: 1,
+    select: (d): MapSite[] =>
+      (d.items ?? []).map((x) => ({
+        id: x.data_center_site_id,
+        name: x.site_name ?? 'Data center site',
+        status: x.status ?? null,
+        latitude: x.latitude ?? null,
+        longitude: x.longitude ?? null,
+        operator: x.operator ?? null,
+        sourceName: x.source_name ?? null,
+        license: x.license ?? null,
+      })),
+  })
   if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
@@ -116,6 +141,7 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 ? positions : undefined}
+      sites={sites.data ?? null}
       positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
       compareControl={compareControl}
       readingNotes={readingNotes}

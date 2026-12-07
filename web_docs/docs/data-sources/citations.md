@@ -964,7 +964,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
 
 **In this section:**
 - Hearing trackers: [Data Center Fights](#data-center-fights) · [Siting Radar](#siting-radar) · [Pennsylvania Data Center Ordinance Tracker](#pennsylvania-data-center-ordinance-tracker) · [NC GovWatch](#nc-govwatch) · [Data Centers Atlas](#data-centers-atlas) · [GridWatch USA, The Docket](#gridwatch-usa-the-docket) · [GovMeet](#govmeet)
-- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
+- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Epoch AI](#epoch-ai-ai-data-centers) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
 
 Trackers and inventories of U.S. data center hearings and facilities. Some are civic projects, some are commercial peers.
 We checked each one's terms, license and robots.txt on **25 Nov 2026**; the evidence, with quotes, is in
@@ -1129,7 +1129,8 @@ Counts quoted below are what each source states about itself on that date, not f
 **What they do:** A facility registry built on the Compute Atlas survey, with the site's own joins, corrections and additions.
 
 - **Website:** https://suedatacenters.org/data-centers/data
-- **How we use them:** Importable. https://suedatacenters.org/data-centers.csv and `.json`. Records have no primary source URLs (only a `source_count`), so imported rows are marked as registry records, not verified facts.
+- **How we use them:** Imported into `public.data_center_site`. The sites are drawn on the data-centers topic's state map
+  ([#2212](https://github.com/getcommunityone/open-navigator/issues/2212)), credited under the map with the Compute Atlas base. Source files: https://suedatacenters.org/data-centers.csv and `.json`. Records have no primary source URLs (only a `source_count`), so imported rows are marked as registry records, not verified facts.
 - **License / use:** "The data is CC BY 4.0." Credit Compute Atlas for the base and SueDataCenters.org for the joins, corrections and additional records.
 
 ```bibtex
@@ -1138,6 +1139,26 @@ Counts quoted below are what each source states about itself on that date, not f
  title = {US Data Center Registry},
  url = {https://suedatacenters.org/data-centers/data},
  note = {CC BY 4.0; base data Compute Atlas (CC BY 4.0).}
+}
+```
+
+### Epoch AI: AI data centers
+
+**Organization:** Epoch AI
+**What they do:** A dataset of the largest AI data centers, with operator, users, power and construction status over time.
+
+- **Website:** https://epoch.ai/data/data-centers
+- **How we use them:** Imported into `public.data_center_site` (`source_name = 'Epoch AI'`). The sites are listed on the Data
+  Centers page and drawn as diamonds on the data-centers topic's state map
+  ([#2212](https://github.com/getcommunityone/open-navigator/issues/2212)), with the source credited under the map.
+- **License / use:** CC BY 4.0. Credit as: Epoch AI, "AI data centers". Published online at epoch.ai.
+
+```bibtex
+@misc{epoch_ai_data_centers,
+ author = {{Epoch AI}},
+ title = {AI data centers},
+ url = {https://epoch.ai/data/data-centers},
+ note = {CC BY 4.0.}
 }
 ```
 
@@ -1399,6 +1420,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - [Grants.gov](#grantsgov)
 - [State Symbols USA (reference)](#state-symbols-usa-reference)
 - [IRS Exempt Organizations Business Master File (EO-BMF)](#irs-exempt-organizations-business-master-file-eo-bmf)
+- [NCSL Statewide Ballot Measures Database](#ncsl-statewide-ballot-measures-database)
 - [Open States / Plural Policy](#open-states--plural-policy)
 - [LegiScan](#legiscan)
 
@@ -1410,6 +1432,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **License:** Public Domain (U.S. Government)
 - **Datasets:** Census Gazetteer, American Community Survey (ACS), Decennial Census
 - **Coverage:** All 50 states, 3,144 counties, 19,000+ incorporated places
+- **Story rankings:** ACS state population ranks the states on a topic story by meetings per 100,000 residents ([#2094](https://github.com/getcommunityone/open-navigator/issues/2094)). The headline gives the rank in words, and the note under it gives the rate ([#2214](https://github.com/getcommunityone/open-navigator/pull/2214)).
 
 ### Census of Governments (U.S. Census Bureau)
 
@@ -1626,6 +1649,26 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **ProPublica API** for detailed financial breakdowns and executive compensation
 
 ---
+
+### NCSL Statewide Ballot Measures Database
+
+**Organization:** National Conference of State Legislatures (NCSL)
+**What they do:** A database of statewide ballot measures, with titles, summaries, topics, election dates and results.
+
+- **Website:** https://www.ncsl.org/elections-and-campaigns/statewide-ballot-measures-database
+- **How we use them:** We use the database's public CSV export. The "Voters decided" story screen
+  ([#2178](https://github.com/getcommunityone/open-navigator/pull/2178)) lists each topic's statewide measures with
+  their results. Each measure links back to the database, because the export has no per-measure URL. Load and limits:
+  [Ballot measures data](../development/ballot-measures-data.md).
+- **License / use:** Public reference data. Cite NCSL and link to the database.
+
+```bibtex
+@misc{ncsl_ballot_measures,
+ author = {{National Conference of State Legislatures}},
+ title = {Statewide Ballot Measures Database},
+ url = {https://www.ncsl.org/elections-and-campaigns/statewide-ballot-measures-database}
+}
+```
 
 ### Open States / Plural Policy
 
