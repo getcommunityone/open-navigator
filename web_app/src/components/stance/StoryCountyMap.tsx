@@ -180,6 +180,8 @@ interface Props {
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
   /** Data center sites to mark (#2212): diamonds by status, keyed and credited. Absent on other topics. */
   sites?: readonly MapSite[] | null
+  /** #2393: the state's locations are still loading (the drilled map waits for them when the locations layer is chosen). */
+  sitesPending?: boolean
   /** The layer the reader asked for (`?layer=`, #2233); null: comments where a comment took a side, else sites, else cities. */
   layer?: MapLayer | null
   /** Switches between comments and data center locations; the switch shows only where there are sites. */
@@ -201,7 +203,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, layer: requestedLayer = null, onLayer, cameraLayer = false }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: requestedLayer = null, onLayer, cameraLayer = false }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -444,7 +446,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const hasSides = positionReading
     ? [...placed.fills.values()].some((f) => f === 'for' || f === 'against') || [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -721,7 +723,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
     shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: placeRows, reading: [] as LegendItem[] }
-  const note = layerNote(choice)
+  const note = layerNote(choice, stateName)
+
+  // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading data center locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
@@ -771,7 +776,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           chrome || compareControl || ((siteMarks.length > 0 || cameraLayer) && onLayer) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
