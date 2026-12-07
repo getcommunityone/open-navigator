@@ -23,6 +23,17 @@ export function countLabel(count: number): string {
   return count >= 10_000 ? `${Math.round(count / 1000)}k` : count.toLocaleString('en-US')
 }
 
+/**
+ * The box a server-clustered map asks for (#2308), as [west, south, east, north]: the view padded by half its size each way,
+ * so grid cells cut by the box edge stay off screen, and rounded to 2 decimals so small pans share a cache entry.
+ */
+export function paddedBbox(b: { west: number; south: number; east: number; north: number }): readonly [number, number, number, number] {
+  const dx = (b.east - b.west) / 2
+  const dy = (b.north - b.south) / 2
+  const r = (v: number, lo: number, hi: number) => Math.round(Math.max(lo, Math.min(hi, v)) * 100) / 100
+  return [r(b.west - dx, -180, 180), r(b.south - dy, -85, 85), r(b.east + dx, -180, 180), r(b.north + dy, -85, 85)]
+}
+
 /** [south, west, north, east] around the points, or null when there are none. */
 export function boxOf(points: readonly (readonly [number, number])[]): [number, number, number, number] | null {
   if (!points.length) return null
@@ -68,4 +79,46 @@ export function sitePopupHtml(s: SitePopupFields): string {
         : '') +
     `</div>`
   )
+}
+
+export interface ScreenCluster<T> {
+  /** Screen position in pixels. */
+  x: number
+  y: number
+  lat: number
+  lon: number
+  count: number
+  item: T
+}
+
+/**
+ * Merge server clusters whose bubbles would overlap on screen (#2308). Grid cells are fixed, so two neighbouring cells
+ * can each centre near their shared edge; the largest absorbs every cluster within `minPx`, summing counts and taking
+ * the count-weighted centre. A merged cluster keeps no `item` (it is no longer one camera). A few hundred clusters at most,
+ * so the quadratic pass is cheap.
+ */
+export function mergeClose<T>(clusters: readonly ScreenCluster<T>[], minPx: number): ScreenCluster<T | null>[] {
+  const order = [...clusters].sort((a, b) => b.count - a.count)
+  const used = new Array<boolean>(order.length).fill(false)
+  const out: ScreenCluster<T | null>[] = []
+  const r2 = minPx * minPx
+  for (let i = 0; i < order.length; i++) {
+    if (used[i]) continue
+    const a = order[i]!
+    let count = a.count, lat = a.lat * a.count, lon = a.lon * a.count, merged = false
+    for (let j = i + 1; j < order.length; j++) {
+      if (used[j]) continue
+      const b = order[j]!
+      const dx = a.x - b.x, dy = a.y - b.y
+      if (dx * dx + dy * dy < r2) {
+        used[j] = true
+        merged = true
+        count += b.count
+        lat += b.lat * b.count
+        lon += b.lon * b.count
+      }
+    }
+    out.push(merged ? { x: a.x, y: a.y, lat: lat / count, lon: lon / count, count, item: null } : a)
+  }
+  return out
 }

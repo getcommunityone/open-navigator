@@ -107,7 +107,7 @@ export default function MeetingChat() {
             </p>
             <div className="flex items-center gap-2">
             <a
-              href={contactMailto('Question about Open Navigator')}
+              href={contactMailto('Question about CommunityOne Navigator')}
               className="inline-flex items-center gap-1.5 min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold sm:min-h-0 sm:px-2.5 text-primary-600 shadow-sm hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-600"
             >
               <EnvelopeIcon className="h-4 w-4" aria-hidden="true" />

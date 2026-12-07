@@ -43,7 +43,7 @@ import {
 } from '../home/storyColors'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
-import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
+import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, RING_LABEL, SCHOOL_RING_LABEL, placeWords, ringRadiusSteps } from './countyMapWords'
 import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
 import CountyMeetings from './CountyMeetings'
 import { pickLabelSlots, type LabelBox } from './labelCollision'
@@ -129,8 +129,8 @@ interface Props {
   /** Called at the click, before the drill's zoom (#1564): the page can warm what the next view needs meanwhile. */
   onDrillStart?: (city: string | null) => void
   /**
-   * Story screens (#1707): a click, tap or Enter on a town's ring narrows the story to that town. A click on a county lists the
-   * places in it that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
+   * Story screens (#1707): a click on a county, or on a town's ring (#2332: no map click narrows the story by itself), lists the
+   * places in the county that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
    */
   onTown?: (city: string) => void
   /**
@@ -180,6 +180,8 @@ interface Props {
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
   /** Data center sites to mark (#2212): diamonds by status, keyed and credited. Absent on other topics. */
   sites?: readonly MapSite[] | null
+  /** #2393: the state's locations are still loading (the drilled map waits for them when the locations layer is chosen). */
+  sitesPending?: boolean
   /** The layer the reader asked for (`?layer=`, #2233); null: comments where a comment took a side, else sites, else cities. */
   layer?: MapLayer | null
   /** Switches between comments and data center locations; the switch shows only where there are sites. */
@@ -201,7 +203,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, layer: requestedLayer = null, onLayer, cameraLayer = false }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, sitesPending = false, layer: requestedLayer = null, onLayer, cameraLayer = false }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -444,7 +446,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const hasSides = positionReading
     ? [...placed.fills.values()].some((f) => f === 'for' || f === 'against') || [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer, sitesPending })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -721,7 +723,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
     shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: placeRows, reading: [] as LegendItem[] }
-  const note = layerNote(choice)
+  const note = layerNote(choice, stateName)
+
+  // #2393: the reader chose the locations layer; wait for the state's locations rather than flash comment squares.
+  if (choice.pending) return <MapSkeleton fit aspect={aspect} label={`Loading data center locations in ${stateName}`} />
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
@@ -768,11 +773,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer) && onLayer) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {(siteMarks.length > 0 || cameraLayer) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
+              {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
               {shown === 'comments' && compareControl}
+              {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
+              {!chrome && note && (
+                <p className="stance-note" data-layer-note={shown}>
+                  {note}
+                </p>
+              )}
               {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
                 United States
@@ -831,11 +842,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const ringMax = Math.max(0, ...rings.map((r) => r.place.meetings || 0))
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
-            // #2247: a ring's area grows with its meetings (square-root scale), so the map shows which towns had more.
-            const share = ringMax > 0 ? Math.sqrt(Math.max(0, g.place.meetings) / ringMax) : 0
-            const rad = grid.step * Math.max(mine ? 1 : 0.55, 0.55 + 0.9 * share)
+            // #2247, #2342: a ring's area grows with its meetings (square-root scale), so the map shows which towns had more.
+            const rad = grid.step * ringRadiusSteps(g.place.meetings || 0, ringMax, mine)
             const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
-            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
+            // #2332 (owner: no map click opens or narrows a story): a ring opens its county's place list; the list's buttons narrow.
+            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
               fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)), restrict)) : 'transparent') : 'transparent',
@@ -861,7 +872,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 ? {
                     tabIndex: 0,
                     role: 'button',
-                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Narrow the story to it'}.`,
+                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Show the places in its county'}.`,
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()

@@ -14,7 +14,8 @@ describe('one map layer at a time (#2233)', () => {
   it('honours the reader’s choice where it can be drawn', () => {
     expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: true })).toEqual({ layer: 'sites', fellBack: false })
     expect(resolveLayer({ requested: 'comments', hasSides: false, hasSites: true })).toEqual({ layer: 'sites', fellBack: true })
-    expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: false })).toEqual({ layer: 'comments', fellBack: false })
+    // #2393: no longer silent; the map says the locations are missing.
+    expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: false })).toEqual({ layer: 'comments', fellBack: false, missing: 'sites' })
   })
 
   it('reads ?layer= from the URL', () => {
@@ -38,3 +39,23 @@ describe('one map layer at a time (#2233)', () => {
     expect(layerNote({ layer: 'cameras', fellBack: true })).toBe('No public comments took a side here yet, so the map shows license plate reader cameras.')
   })
 })
+
+describe('a drilled state keeps the locations layer (#2393)', () => {
+  it('waits while the locations load instead of showing comments', () => {
+    expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: false, sitesPending: true })).toEqual({ layer: 'sites', fellBack: false, pending: true })
+  })
+  it('says so when none can be drawn, and shows comments only then', () => {
+    const c = resolveLayer({ requested: 'sites', hasSides: true, hasSites: false, sitesPending: false })
+    expect(c).toEqual({ layer: 'comments', fellBack: false, missing: 'sites' })
+    expect(layerNote(c, 'Washington')).toBe('No data center locations are mapped in Washington yet, so the map shows comments.')
+  })
+  it('names cities when no comment took a side either', () => {
+    const c = resolveLayer({ requested: 'sites', hasSides: false, hasSites: false })
+    expect(c.layer).toBe('cities')
+    expect(layerNote(c, 'Idaho')).toBe('No data center locations are mapped in Idaho yet, so the map shows the cities and towns with meetings.')
+  })
+  it('draws the locations once they are there', () => {
+    expect(resolveLayer({ requested: 'sites', hasSides: true, hasSites: true, sitesPending: false })).toEqual({ layer: 'sites', fellBack: false })
+  })
+})
+

@@ -1,5 +1,5 @@
 """
-FastAPI application for the CommunityOne Open Navigator system.
+FastAPI application for the CommunityOne Navigator system.
 
 Provides REST API endpoints for:
 - Initiating policy analysis workflows
@@ -56,7 +56,7 @@ logger.add(
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="Open Navigator API",
+    title="CommunityOne Navigator API",
     description="Multi-agent system for analyzing local government oral health policy discussions",
     version="1.0.0",
     docs_url=None,  # Disable default docs to use custom
@@ -119,6 +119,50 @@ setup_telemetry(app)
 # the caller's Origin, so "*" would trust every site on the internet.
 from api.origins import allowed_origins
 
+# Per-IP rate limits and IP blocklist (core_lib.http.ratelimit). nginx is the outer guard in production
+# (.huggingface/nginx.conf); this is the friendly per-route policy, and the only guard without nginx. Added
+# before CORS so CORS wraps it and a browser sees 429/403 with CORS headers, not a CORS error. Tune with
+# API_RATE_LIMIT_* / API_IP_* variables; docs: web_docs/docs/development/rate-limits.md.
+from core_lib.http.ratelimit import RateLimitConfig, RateLimitMiddleware, mask_ip, resolve_client_ip
+
+# Response cache (#2383): public JSON answers kept in memory for a few minutes, so repeat visits don't re-read Neon (its
+# Free plan suspends the database once the month's network transfer is used up, #2371). Added before the rate limiter,
+# so it is the innermost layer: limits still apply to cached answers, and CORS and gzip are worked out per request.
+# Only public data routes; never auth, addresses, geocode, search, chat, contact, batch jobs or admin. API_RESPONSE_CACHE_*.
+from core_lib.http.response_cache import ResponseCacheConfig, ResponseCacheMiddleware
+
+response_cache_config = ResponseCacheConfig.from_env(
+    "API",
+    prefixes=(
+        "/api/topics",
+        "/api/browse",
+        "/api/data-centers",
+        "/api/stance",
+        "/api/trending",
+        "/api/trends",
+        "/api/rankings",
+        "/api/news",
+        "/api/lenses",
+        "/api/money-flow",
+        "/api/short-term-rentals",
+    ),
+)
+app.add_middleware(ResponseCacheMiddleware, config=response_cache_config)
+
+rate_limit_config = RateLimitConfig.from_env(
+    "API",
+    default="120/minute burst 120",
+    rules={
+        "/api/search": "60/minute burst 30",
+        "/api/document/proxy": "30/minute burst 15",
+        "/api/chat/meetings": "20/minute burst 5",
+        "/api/contact/submit": "10/minute burst 3",
+    },
+    exempt=("/health", "/api/health", "/api/ready", "/api/spa-shell", "/static/", "/data/"),
+)
+app.add_middleware(RateLimitMiddleware, config=rate_limit_config, service="api")
+_LOG_IP = os.getenv("API_LOG_CLIENT_IP", "masked").strip().lower()  # masked (default) | full | off
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=list(allowed_origins()),
@@ -137,8 +181,12 @@ async def log_requests(request: Request, call_next):
     """Log all API requests with timing and response info"""
     start_time = time.time()
     
-    # Get client info
-    client_host = request.client.host if request.client else "unknown"
+    # The caller's real IP (behind nginx, from X-Forwarded-For sent by a trusted proxy), as the rate limiter sees it.
+    client_host = resolve_client_ip(request.scope, rate_limit_config.trusted_proxies)
+    if _LOG_IP == "masked":
+        client_host = mask_ip(client_host)
+    elif _LOG_IP == "off":
+        client_host = "-"
     
     # Log incoming request
     logger.info(f"➡️  {request.method} {request.url.path} - Client: {client_host}")
@@ -370,6 +418,8 @@ from api.routes import trending_terms as trending_terms_routes
 from api.routes import rankings as rankings_routes
 from api.routes import topic_policy as topic_policy_routes
 from api.routes import topic_upcoming as topic_upcoming_routes
+from api.routes import official_contacts as official_contacts_routes
+from api.routes import donations as donations_routes
 from api.routes import topic_ballot_measures as topic_ballot_measures_routes
 from api.routes import topic_moving as topic_moving_routes
 from api.routes import topic_conferences as topic_conferences_routes
@@ -448,6 +498,8 @@ app.include_router(rankings_routes.router)
 # State bills, local actions and public positions on a topic (#1274); prefix /api/topics baked in.
 app.include_router(topic_policy_routes.router)
 app.include_router(topic_upcoming_routes.router)
+app.include_router(official_contacts_routes.router)
+app.include_router(donations_routes.router)
 # Statewide ballot measures on a topic: how voters decided and what is on the ballot (#2105).
 app.include_router(topic_ballot_measures_routes.router)
 # Where a topic is moving: places active on it in the last weeks, from our own meetings (#2182).
@@ -499,6 +551,14 @@ app.include_router(data_center_site_points_routes.router, prefix="/api")
 from api.routes import alpr_camera_points as alpr_camera_points_routes
 
 app.include_router(alpr_camera_points_routes.router, prefix="/api")
+# Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
+from api.routes import homeless_resources as homeless_resources_routes
+
+app.include_router(homeless_resources_routes.router, prefix="/api")
+# How to use a public service (311, boat registration) where a person lives (#2357, help agent #2294)
+from api.routes import public_services as public_services_routes
+
+app.include_router(public_services_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes
@@ -622,7 +682,7 @@ async def root(request: Request):
     <!DOCTYPE html>
     <html>
         <head>
-            <title>Open Navigator API</title>
+            <title>CommunityOne Navigator API</title>
             <style>
                 body { 
                     font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -686,7 +746,7 @@ async def root(request: Request):
             <div class="header">
                 <img src="/static/communityone_logo.svg" alt="CommunityOne Logo" class="logo">
                 <div>
-                    <h1>Open Navigator API</h1>
+                    <h1>CommunityOne Navigator API</h1>
                     <p class="tagline">CommunityOne: The open path to everything local</p>
                 </div>
             </div>
@@ -1120,7 +1180,7 @@ async def get_heatmap(
         # Generate map
         m = heatmap_generator.create_folium_map(
             opportunities,
-            title="Open Navigator - Advocacy Heatmap"
+            title="CommunityOne Navigator - Advocacy Heatmap"
         )
         
         # Return HTML
@@ -1503,6 +1563,34 @@ async def api_health_check():
     }
 
 
+@app.get("/api/ready")
+async def api_ready_check():
+    """Readiness (#2378): 200 only when the serving database answers a query; 503 otherwise.
+
+    `/api/health` stays a liveness check that never touches the database, so a platform that restarts on a failed health
+    check doesn't recycle containers during a database outage. Uptime monitoring watches this route instead (#2371).
+    """
+    import asyncio
+    from datetime import UTC
+
+    from api.routes import search_postgres
+
+    timeout = float(os.getenv("READY_DB_TIMEOUT_SECONDS", "3") or 3)
+
+    async def _probe() -> None:
+        pool = await search_postgres.get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.fetchval("SELECT 1")
+
+    stamp = datetime.now(UTC).isoformat()
+    try:
+        await asyncio.wait_for(_probe(), timeout=timeout)
+    except Exception as e:  # noqa: BLE001 - any failure means not ready; the cause is logged, never served
+        logger.warning("readiness: serving database unavailable ({}: {})", type(e).__name__, e)
+        return JSONResponse(status_code=503, content={"status": "not_ready", "database": "unavailable", "timestamp": stamp})
+    return {"status": "ready", "database": "ok", "timestamp": stamp}
+
+
 @app.post("/admin/initialize")
 async def initialize_system():
     """Initialize Delta Lake tables and system components."""
@@ -1634,7 +1722,7 @@ async def grade_decisions_batch(
 async def startup_event():
     """Initialize system on startup with data validation."""
     logger.info("="*80)
-    logger.info("🚀 STARTING Open Navigator API")
+    logger.info("🚀 STARTING CommunityOne Navigator API")
     logger.info("="*80)
     logger.info(f"Configuration: {settings.catalog_name}.{settings.schema_name}")
     logger.info(f"Log Level: {settings.log_level}")
@@ -1801,7 +1889,7 @@ async def startup_event():
 @app.on_event("shutdown")
 async def shutdown_event():
     """Cleanup on shutdown."""
-    logger.info("Shutting down CommunityOne Open Navigator API")
+    logger.info("Shutting down CommunityOne Navigator API")
 
 
 # ---------------------------------------------------------------------------

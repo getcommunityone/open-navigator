@@ -46,11 +46,15 @@ our meeting. Each page then links to the other, and our meeting page shows the O
 **Transcripts.** All of them are downloaded (owner decision, 2026-12-07; #2186). We run our own analysis on them,
 and use Open Publica's summaries to grade and update ours. Running that analysis is paid, so it gets its own cost
 estimate and needs the owner's yes. Run `python -m ingestion.openpublica.load --transcripts [--limit-transcripts N]`.
-It fetches newest first and keeps only timed text with "Speaker N" labels; `speaker_names` and all metadata are dropped
-before anything is written. Output goes to two places:
+It fetches newest first. Bronze keeps every response whole (owner decision, 2026-12-07; #2295): `raw` holds it
+verbatim, and `speaker_names` and `metadata` (transcription model, diarization settings, source file) are also
+pulled into their own columns. The cache the API reads keeps only timed text with "Speaker N" labels.
+`--transcripts --backfill-raw` fetches the rest, then re-fetches transcripts stored before `raw` was kept, in one
+process at one request a second. Output goes to two places:
 
 - `bronze.bronze_openpublica_transcript`: one row per `meeting_id`, holding the plain text, segment count, last
-  timestamp and a status (`ok`, `empty`, `missing` or `skipped_host`).
+  timestamp and a status (`ok`, `empty`, `missing` or `skipped_host`), plus the whole response (`raw`, `speaker_names`,
+  `metadata`).
 - `data/cache/openpublica/transcripts/<meeting_id>.json.gz`: the timed segments, which the API serves.
 
 A reduced transcript is about 44 KB gzipped plus about 40 KB of text in Postgres, so all ~65k come to roughly 5.5 GB.
@@ -174,8 +178,9 @@ opening states a different date: 170 on the first build, 19 of them confirmed by
 - **Attribution.** Each meeting is cited by title and date, with a link to its Open Publica page (`openpublica_url`). A
   summary is labelled "AI summary by Open Publica — may contain errors; the official record is authoritative."
 - **Privacy** (AGENTS.md, "Privacy and data ethics").
-  - The transcripts' `speaker_names` map is dropped when a transcript is read, and is never stored or served. Speakers
-    appear as "Speaker N".
+  - The transcripts' `speaker_names` map is kept in bronze only (`bronze_openpublica_transcript.raw` and
+    `speaker_names`, #2295), so all of Open Publica's information is there. It is never served: the transcript cache
+    the API reads, and every served model, carry "Speaker N" only.
   - Summary and transcript text pass through serve-time name redaction (`api/privacy_redaction.py`, #1468). A private
     resident becomes "First L.", a home address becomes `[address]`, and at school boards private names are masked.
 - **Source forward.** Every served row keeps `meeting_id`, `openpublica_url`, and the government's own `source_url`.

@@ -16,8 +16,11 @@ Issue: [#2285](https://github.com/getcommunityone/open-navigator/issues/2285).
 
 | Source | What it gives | How we load it |
 |---|---|---|
-| [HomelessShelterDirectory.org](https://www.homelessshelterdirectory.org/) | About 14,600 shelters, food pantries and other services, with coordinates and the site's own service flags | `python -m ingestion.shelters.directory` |
+| [HomelessShelterDirectory.org](https://www.homelessshelterdirectory.org/) | About 14,200 shelters, food pantries and other services, with coordinates and the site's own service flags | `python -m ingestion.shelters.directory` |
 | [HRSA health center sites](https://data.hrsa.gov/) ("Health Center Service Delivery and Look-Alike Sites") | About 18,400 active community health center sites (FQHCs and look-alikes). They see anyone, on a sliding fee. | `python -m ingestion.shelters.hrsa` |
+| [Feed America](https://feedam.org) open food directory (HSDS 3.0, CC BY 4.0) | About 275,000 food-assistance listings, of which about 156,000 are kept. We keep food pantries, food banks, mobile pantries, soup kitchens, community fridges, emergency food, delivered meals, and SNAP, WIC and state benefit offices (tag `benefits_help`). School and summer meal sites and health centers (already from HRSA) are left out. | `python -m ingestion.shelters.hsds --source feedam` |
+| Government open-data shelter layers (listed in the `shelter_open_data_layer` seed) | About 870 shelters from 26 ArcGIS layers that city, county and state agencies publish themselves (for example Baltimore, Los Angeles County, Oregon and Georgia DCA). Each row credits its agency. A domestic violence shelter layer, or a row whose own categories say domestic violence services, has its location withheld. Rows with no name are left out. | `python -m ingestion.shelters.open_data` |
+| [womenshelters.org](https://www.womenshelters.org/) | About 1,450 women's shelters and domestic violence programs in all 50 states and DC. Every row is tagged `women` and `shelter`. Most are domestic violence programs, so their location is withheld. The site shows street addresses only as images, so no row has a street address. Rows are placed by city name (`placed_by = 'city_name'`). | `python -m ingestion.shelters.womenshelters` |
 
 HomelessShelterDirectory's city pages load their listings from the site's own JSON endpoint. The loader asks it for
 ten listing ids at a time, two seconds apart, identified as `open-navigator`. The site has no robots.txt and no
@@ -25,7 +28,25 @@ terms of use (checked 2026-12-07). A 403 or 429 stops the run. If a connection f
 once on the home line (`scrapers.net.direct`, #2014). Progress is saved, so a stopped run picks up where it left
 off. HRSA's file is public U.S. government data, downloaded once per run.
 
-Credit the source in the row's `attribution` column wherever a row is shown.
+womenshelters.org has no data feed, so its loader reads the public state, city and listing pages that its
+robots.txt allows, one page every two seconds, identified as `open-navigator`. A 403 or 429 stops the run, and
+progress is saved. It keeps only the organization's own listing fields. Visitors' questionnaire answers and comments
+are never read. Each street address is shown only as an image, which keeps it from being copied. We respect that, so
+the image is never read and `address` stays null. City, state, ZIP and phone are kept.
+
+Credit the source in the row's `attribution` column wherever a row is shown. Feed America asks for
+"Data from Feed America, feedam.org, EIN 92-1761881", linked to https://feedam.org.
+
+The Feed America loader reads any [Open Referral HSDS 3.0](https://docs.openreferral.org) feed, the format many
+211s use, so a 211 feed can be added as another `--source` once we have access (#2311). HSDS `contacts` (named
+staff) are never fetched.
+
+## Health centers on the site
+
+HRSA's sites (tag `health_care`) show under Health care in "Get help here" on each place page. Each one shows its
+source and as-of date (`last_updated_at`, served as `as_of`), and "Call to confirm hours", because hours and openings
+change. The call script starts "I'd like to book a visit" (see [Take action](../development/take-action.md)). The
+site never claims a visit is booked.
 
 ## Tags
 
@@ -33,7 +54,7 @@ A tag is set only when the source supports it. Otherwise it is false, never gues
 
 | Column / tag | Set when |
 |---|---|
-| `is_shelter` / `shelter` | The directory flags emergency, day, men's, women's, family or domestic violence shelter, or the name says "shelter" |
+| `is_shelter` / `shelter` | Every row from a government shelter layer; the directory lists it as a shelter, or flags emergency, day, men's, women's, family or domestic violence shelter, or the name says "shelter" |
 | `is_food_pantry` / `food_pantry` | The directory flags a food bank, soup kitchen or bag lunch, or its type is food bank, or the listing says "food pantry", "food bank" or "soup kitchen" |
 | `serves_women` / `women` | The directory's women's flag, or "women" in the name |
 | `allows_pets` / `pets_allowed` | The listing's own text says pets are allowed or welcome, that it's pet-friendly, or that it offers pet shelter or foster care. A "no pets" sentence turns the tag off. No source has a pets flag, so this tag misses places that take pets but don't say so. |
@@ -49,10 +70,11 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 
 ## What is left out, and why
 
-- **Personal data.** The directory's endpoint also returns a contact person's name, email addresses, scraped
-  phone numbers, and the submitter's user id, session and IP address. The loader keeps a fixed allowlist of
-  organization fields, and none of those reach the warehouse. A unit test checks this. User reviews and Q&A are
-  never fetched.
+- **Personal data.** The directory's endpoint also returns the submitter's user id, session and IP address, which
+  belong to the directory's own users. It also returns a `contacts` blob of phone numbers and emails scraped from
+  data-broker sites. The loader keeps neither, and a unit test checks this. It does keep the shelter's own listed
+  contact name, email and fax in bronze and staging, because staff acting in their role are public (#2299). The
+  gold table `homeless_resource` doesn't serve them. User reviews and Q&A are never fetched.
 - **Domestic violence shelter locations.** These shelters keep their location confidential to protect the people
   staying there. For a place the directory flags as a domestic violence shelter, or whose name or description says
   "domestic violence" or "domestic abuse", `address`, `latitude` and `longitude` are null and `location_withheld`
@@ -63,15 +85,51 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 - **HUD Find Shelter** (`hud.gov/findshelter`). It has no data of its own: the page runs a Google Places search in
   the browser with HUD's Google key. Copying it would copy Google's data under HUD's key, so we don't.
 - **petsofthehomeless.org**. It answers automated requests with a bot-check page, and we don't get around those.
-- **foodpantries.org, womenshelters.org, transitionalhousing.org, shelterlistings.org**. These are sister
-  directories with their own listings, reached through city pages. They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
+- **foodpantries.org, transitionalhousing.org, shelterlistings.org**. These are sister directories of
+  womenshelters.org (now loaded). They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
+
+## API
+
+`GET /api/homeless-resources` serves `public.homeless_resource` (#2289). It's the lookup the help agent (#2294)
+uses. Give exactly one place:
+
+| Parameter | What it does |
+|---|---|
+| `jurisdiction_id` | Places whose city, county or jurisdiction is this one |
+| `lat`, `lon`, `radius_miles` | Places within the radius (default 10, at most 100 miles), nearest first, with `distance_miles` |
+| `state` | Places in a state (2-letter code) |
+| `tag` | Narrows to a service: `shelter`, `food_pantry`, `women`, `pets_allowed`, `health_care`, `benefits_help` and the other `service_tags`. Repeat it to require several. |
+| `limit` | At most 200 (default 50) |
+
+Each item gives its `source`, `source_url` and the `attribution` to show with it.
+
+- **Domestic violence shelters:** they come back for a city, county or state search, with their phone, but never with
+  an address, coordinates or a distance.
+- **No results:** an empty answer says to call 211.
+- **Coordinates:** `lat` and `lon` are used for the query only. They are not stored, logged or put on a trace.
+
+Example: `/api/homeless-resources?lat=33.21&lon=-87.57&radius_miles=10&tag=food_pantry`.
+
+On the site, each place page has a "Get help here" section (#2314). It is one list and one clustered map layer
+for one kind of help at a time: Shelter, Food, Health care, Women or Pets allowed. The kind is in the URL
+(`?help=food_pantry`). Each row credits its source. A domestic violence shelter shows its phone and city only, with
+no pin. When nothing is listed, the section says to call 211.
+
+## Meetings that name a place
+
+`place_meeting_mention` links these places to the meetings of their own city or county that name them. Each link
+carries a quoted excerpt with the name highlighted, and domestic violence shelters are never linked (#2317). The
+method and its precision are in [Linking meetings to the places we map](../development/place-meeting-mention-design.md).
 
 ## Refresh
 
 ```bash
 python -m ingestion.shelters.directory      # resumes; about 75 minutes for a full sweep
 python -m ingestion.shelters.hrsa
-cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site homeless_resource
+python -m ingestion.shelters.hsds --source feedam   # about 30 minutes, one request a second
+python -m ingestion.shelters.open_data              # 26 layers, about a minute
+python -m ingestion.shelters.womenshelters          # resumes; about 4 hours at 2 s a page
+cd dbt_project && dbt build --select stg_shelter_directory__listing stg_hrsa__health_center_site stg_hsds__service_location stg_womenshelters__listing homeless_resource
 ```
 
 The table is built in `gold`. Serving it in `public` and showing it on a map is [#2289](https://github.com/getcommunityone/open-navigator/issues/2289).
