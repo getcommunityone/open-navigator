@@ -1,0 +1,19 @@
+version: 2
+
+seeds:
+  - name: str_alliance_exclusion
+    config:
+      column_types:
+        master_org_id: text
+        reason: text
+    description: >
+      Hand-reviewed false matches of the str_alliance name pattern (#2204): senior home-sharing programs, single rental
+      LLCs, name fragments where STR means Street or Star, a children's vacation home. One row per master_org_id with
+      the reason. A real alliance never goes here; a new false match is added with its reason.
+    columns:
+      - name: master_org_id
+        description: "The mdm_organization master_org_id to leave out of str_alliance."
+        tests: [unique, not_null]
+      - name: reason
+        description: "Why this organization is not a short-term rental alliance."
+        tests: [not_null]
