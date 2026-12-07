@@ -121,6 +121,21 @@ Close and reopen Claude Desktop. The MCP server will start automatically when yo
 
 ## Available Tools
 
+### Help near a person: `find_help`
+
+`find_help(place, need, latitude?, longitude?, limit?)` returns places that help with one need in or near a city or
+county. It is part of the [help agent tools](../development/help-agent-design.md) (#2294).
+
+- **`need`:** `shelter`, `food`, `health_care`, `women`, `pets_allowed` or `benefits`. Each item has its name, kind,
+  phone, website, city, source, source link and date.
+- **Hotlines:** every answer adds 211. `mental_health` and `addiction` put 988 first. Those two, `dental` and
+  `jobs` have no local listings yet and say so (`available: false`).
+- **Distance:** give `latitude` and `longitude` to sort by distance within 25 miles. They are used for that one call
+  only and never stored or echoed back.
+- **Domestic violence shelters:** they come back with their phone and city only, never an address or a distance.
+- **Read-only:** the tool never files, pays or submits anything.
+
+
 ### Jurisdiction Tools
 
 #### `search_jurisdictions`

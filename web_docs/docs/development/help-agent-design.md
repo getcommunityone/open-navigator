@@ -6,7 +6,7 @@ description: Design for the MCP tools that help a person get care, shelter, food
 # Help agent tools (MCP)
 
 **Issue:** [#2294](https://github.com/getcommunityone/open-navigator/issues/2294)
-**Status:** proposed design (2026-12-07), for the owner to approve before any tool code
+**Status:** approved by the owner (2026-12-07). `find_help` built (#2294, this page's build order step 1).
 **Builds on:** the MCP server ([#2281](https://github.com/getcommunityone/open-navigator/issues/2281), `packages/mcp-server`), rate limits ([#2280](https://github.com/getcommunityone/open-navigator/issues/2280))
 
 ## Problem
