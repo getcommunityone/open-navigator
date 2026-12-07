@@ -6,7 +6,8 @@
     The site's service flags ('1'/'0' strings) become booleans. description_text is the
     listing's description with the HTML tags and any email addresses taken out (a description
     may name a staff member's email; we keep the organization's phone and website only).
-    An update date that isn't a real date is null. Coordinates outside the U.S. range or
+    An update date that isn't a real date is null. contact_name, email and fax are the shelter's
+    own contact (staff in their role); they stay in staging and the gold mart doesn't serve them. Coordinates outside the U.S. range or
     at 0,0 are null, never guessed. Listings the site hasn't approved, or that redirect to
     another listing, are left out.
 */
@@ -28,6 +29,9 @@ typed as (
         case when upper(btrim(r ->> 'state')) ~ '^[A-Z]{2}$' then upper(btrim(r ->> 'state')) end as state_code,
         case when btrim(r ->> 'zip') ~ '^[0-9]{5}' then left(btrim(r ->> 'zip'), 5) end as zip,
         nullif(btrim(r ->> 'phone'), '')                                    as phone,
+        nullif(btrim(r ->> 'contact'), '')                                  as contact_name,
+        case when btrim(r ->> 'email') ~ '^[^@\s]+@[^@\s]+\.[A-Za-z]{2,}$' then lower(btrim(r ->> 'email')) end as email,
+        nullif(btrim(r ->> 'fax'), '')                                      as fax,
         case when btrim(r ->> 'website') ~* '^https?://' then btrim(r ->> 'website') end as website_url,
         case when btrim(r ->> 'latitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (r ->> 'latitude')::double precision end  as lat_raw,
         case when btrim(r ->> 'longitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (r ->> 'longitude')::double precision end as lon_raw,
@@ -75,6 +79,9 @@ select
     state_code,
     zip,
     phone,
+    contact_name,
+    email,
+    fax,
     website_url,
     case when lat_raw between 17 and 72 and lon_raw between -180 and -64 then lat_raw end as latitude,
     case when lat_raw between 17 and 72 and lon_raw between -180 and -64 then lon_raw end as longitude,

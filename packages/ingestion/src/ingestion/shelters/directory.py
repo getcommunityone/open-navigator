@@ -13,10 +13,11 @@ from id 1 up, slowly (``--delay`` seconds between requests), identified as ``ope
 site has no robots.txt and no terms of use (checked 2026-12-07). A 403 or 429 stops the run.
 Connection failures behind the VPN retry once on the home line (``scrapers.net.direct``, #2014).
 
-Privacy: the endpoint also returns a contact person's name, an email address, an enrichment
-blob of scraped phone numbers and emails, and the submitter's user id, session and IP address.
-None of that is stored. Only the organization fields in ``ALLOWED_FIELDS`` reach bronze
-(``sanitize``), and user-written reviews are never fetched.
+Privacy: only the fields in ``ALLOWED_FIELDS`` reach bronze (``sanitize``). They include the
+shelter's own contact (name, email, fax): staff acting in their role are public, and bronze
+keeps the full record while the gold mart doesn't serve them (#2299). Never stored: the
+submitter's user id, session and IP address (the directory's own users) and the ``contacts``
+enrichment blob scraped from data-broker sites. User-written reviews are never fetched.
 
 Each listing lands as raw JSONB keyed by ``listing_id``. ``first_seen_at`` is kept and
 ``last_seen_at`` moves to this run. dbt does all typing and tagging
@@ -48,8 +49,9 @@ DEFAULT_END = 25_000
 # Stop once this many ids in a row come back empty, past the highest id seen.
 EMPTY_RUN_STOP = 1_500
 
-# Organization facts and the site's own service flags. Everything else the endpoint returns
-# is left behind; PERSONAL_FIELDS are listed so a test can prove they never get through.
+# Organization facts, the site's own service flags and the shelter's own contact. Everything
+# else the endpoint returns is left behind; PERSONAL_FIELDS are listed so a test can prove
+# they never get through.
 ALLOWED_FIELDS: tuple[str, ...] = (
     "listing_id",
     "title",
@@ -99,15 +101,19 @@ ALLOWED_FIELDS: tuple[str, ...] = (
     "mentalhealth",
     "generalsupport",
     "emergency",
-)
-PERSONAL_FIELDS: tuple[str, ...] = (
+    # The shelter's own contact: staff acting in their role are public (AGENTS.md). Kept in
+    # bronze only; the gold mart doesn't serve them (#2299).
     "contact",
-    "contacts",
     "email",
+    "fax",
+)
+# Never stored: the directory's own users (user id, session, IP) and a third-party
+# enrichment blob scraped from data-broker sites that mixes in personal emails.
+PERSONAL_FIELDS: tuple[str, ...] = (
+    "contacts",
     "user_id",
     "session",
     "ip_address",
-    "fax",
 )
 
 

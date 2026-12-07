@@ -2053,8 +2053,9 @@ sources:
         description: >
           Homeless shelters, food pantries and other services listed on HomelessShelterDirectory.org, one row per
           listing id (#2285). Landed by `python -m ingestion.shelters.directory` from the site's own listings JSON
-          endpoint. Only organization fields are kept: the contact person's name, emails, the submitter's user id,
-          session and IP address are dropped by the loader and never stored. record is the listing as the site
+          endpoint. Organization fields and the shelter's own contact (name, email, fax; staff in their role) are kept;
+          the submitter's user id, session and IP address and the data-broker enrichment blob are dropped by the loader
+          and never stored (#2299). record is the listing as the site
           wrote it (service flags are '1'/'0' strings). first_seen_at is kept; last_seen_at moves to each run that
           returns the listing.
       - name: bronze_hrsa_health_center_site

@@ -40,6 +40,13 @@ def test_sanitize_drops_every_personal_field():
     assert out["womens"] == "1"
 
 
+def test_sanitize_keeps_the_shelters_own_contact():
+    out = d.sanitize(RAW)
+    assert out["contact"] == "Jane Doe"
+    assert out["email"] == "jane@example.com"
+    assert out["fax"] == "555-0100"
+
+
 def test_allowlist_and_personal_fields_do_not_overlap():
     assert not set(d.ALLOWED_FIELDS) & set(d.PERSONAL_FIELDS)
 
@@ -48,7 +55,7 @@ def test_parse_chunk_null_is_empty_and_rows_are_sanitized():
     assert d.parse_chunk("null") == []
     rows = d.parse_chunk(json.dumps([RAW, {"listing_id": "x"}]))
     assert len(rows) == 1
-    assert "email" not in rows[0]
+    assert "ip_address" not in rows[0]
 
 
 def test_parse_chunk_rejects_html():
@@ -67,7 +74,11 @@ def test_bronze_rows_store_only_sanitized_json():
     lid, url, record, *_ = rows[0]
     assert lid == 2110
     assert url.endswith("/shelter/al_example-shelter")
-    assert "jane" not in record.lower()
+    assert (
+        "10.0.0.1" not in record
+        and '"session"' not in record
+        and '"contacts"' not in record
+    )
 
 
 def test_hrsa_parse_and_key():
