@@ -115,6 +115,16 @@ outputPorts:
   contractId: open-navigator-public-jurisdiction_finance_category
   type: table
   description: 'Tidy/long companion to jurisdiction_finance: one row per (government x expenditure category) with amount (whole dollars) and share_pct of direct_expenditure.'
+- name: jurisdiction_meeting_source
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_meeting_source
+  type: table
+  description: 'One row per government''s current meeting source (#1824): the history rows with ended_at null.'
+- name: jurisdiction_meeting_source_history
+  version: 1.0.0
+  contractId: open-navigator-public-jurisdiction_meeting_source_history
+  type: table
+  description: One row per government, platform and URL where it has published meetings (#1824), with first_seen_at, last_ok_at, last_checked_at, last_status and, when the portal moved, ended_at and end_reason.
 - name: federal_award
   version: 1.0.0
   contractId: open-navigator-public-federal_award
