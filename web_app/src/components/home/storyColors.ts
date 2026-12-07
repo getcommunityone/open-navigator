@@ -82,7 +82,7 @@ export interface LeanCounts extends OfficialActionCounts {
 const count = (n: number | null | undefined) => Math.max(0, n || 0)
 
 /**
- * The hover line for an area's AI reading, or null when both counts are 0: "AI reading: the public mostly opposed in 3
+ * The hover line for an area's reading, or null when both counts are 0: "The public mostly opposed in 3
  * meetings; officials sided against the public in 1." Supported and mixed readings are never served, so never shown.
  */
 export function leanLine(l: LeanCounts | null | undefined): string | null {
