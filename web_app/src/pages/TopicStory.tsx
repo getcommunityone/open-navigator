@@ -80,6 +80,9 @@ import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
 import MovingPanel from '../components/stance/MovingPanel'
 import { useTopicConferences } from '../hooks/useTopicConferences'
 import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
+import LocalGroupsPanel from '../components/stance/LocalGroupsPanel'
+import { useTopicLocalGroups } from '../hooks/useTopicLocalGroups'
+import { LOCAL_GROUPS_TOPIC, localGroupsAvailability } from '../utils/topicLocalGroups'
 import { useTopicMoving } from '../hooks/useTopicMoving'
 import { movingAvailability, movingHeadline } from '../utils/topicMoving'
 import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
@@ -401,6 +404,10 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const moving = useTopicMoving(def.slug, stateCode)
   // Conferences (#2189): the same cache entry as the screen's panel.
   const conferences = useTopicConferences(def.slug, stateCode)
+  // Local groups against Flock cameras (#2235): only on the license plate reader story; the same cache entry as the panel.
+  const hasGroups = def.slug === LOCAL_GROUPS_TOPIC
+  const groupsCity = stateCode ? (city ?? cityAsked) : null
+  const localGroups = useTopicLocalGroups(def.slug, stateCode, groupsCity, hasGroups)
   // What's coming up (#1302): the same query (and cache entry) as the screen's panel.
   const upcoming = useTopicUpcoming(def.slug, stateCode, city)
   // Who's working on this (#1345): the same query (and cache entry) as the screen's panel.
@@ -421,6 +428,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     upcoming: upcomingAvailability(loadOf(upcoming), upcoming.data),
     conferences: conferencesAvailability(loadOf(conferences), conferences.data),
     nonprofits: nonprofitsAvailability(loadOf(nonprofits), nonprofits.data),
+    groups: localGroupsAvailability(def.slug, hasGroups ? loadOf(localGroups) : 'ready', localGroups.data),
     outcomes: outcomesAvailability(loadOf(outcomes), outcomes.data),
     timeline: avail(captionQ, () => meetingCount > 0),
     positions: positionsAvailability(loadOf(captionQ), counts),
@@ -659,6 +667,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               <ConferencesPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} />
             </Suspense>
           ),
+        }
+      case 'groups':
+        return {
+          headline: 'Local groups organizing against Flock cameras',
+          context: `Independent groups that organize against Flock cameras, listed by DeFlock. Each name links to the group's own page. The groups are not affiliated with DeFlock or with us.`,
+          right: <LocalGroupsPanel topic={def.slug} stateCode={stateCode} city={groupsCity} />,
         }
       case 'nonprofits':
         return {

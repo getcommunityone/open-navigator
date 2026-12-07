@@ -8,7 +8,7 @@
 ) }}
 /*
     License plate reader (ALPR) cameras placed in their state, county and city (#2229).
-    Grain: one row per camera (OSM element) inside a U.S. state or territory boundary.
+    Grain: one row per camera (OSM element) inside a U.S. county (or county equivalent).
 
     Source: DeFlock (https://deflock.org/), OpenStreetMap-derived, ODbL. Every row carries
     attribution and osm_url so the map can credit "© OpenStreetMap contributors · DeFlock"
@@ -18,8 +18,10 @@
     boundaries (stg_census_boundary). county_jurisdiction_id / place_jurisdiction_id are our
     jurisdictions with the same GEOID (county: 5 digits; city: the 7-digit place GEOID).
     jurisdiction_id is the city when the camera is inside one, else the county. A point on a
-    shared border takes the lowest GEOID, so each camera has one row. Cameras outside every
-    state polygon (offshore or outside the U.S.) are left out.
+    shared border takes the lowest GEOID, so each camera has one row. The state is the
+    county's (a county lies in one state), so there is no separate state-polygon join (state
+    outlines are slow to test). Cameras outside every county polygon (offshore or outside the
+    U.S.) are left out.
 */
 
 with cam as materialized (
@@ -29,15 +31,8 @@ with cam as materialized (
     from {{ ref('stg_deflock_alpr_camera') }}
 ),
 
-in_state as (
-    select distinct on (c.camera_id) c.camera_id, b.state_code
-    from cam as c
-    inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'state' and ST_Intersects(b.geom, c.pt)
-    order by c.camera_id, b.geoid
-),
-
 in_county as (
-    select distinct on (c.camera_id) c.camera_id, b.geoid, b.name_lsad
+    select distinct on (c.camera_id) c.camera_id, b.geoid, b.name_lsad, b.state_code
     from cam as c
     inner join {{ ref('stg_census_boundary') }} as b on b.layer = 'county' and ST_Intersects(b.geom, c.pt)
     order by c.camera_id, b.geoid
@@ -70,8 +65,8 @@ select
     c.direction_degrees::double precision                     as direction_degrees,
     c.mount_type::text                                        as mount_type,
     c.surveillance_zone::text                                 as surveillance_zone,
-    s.state_code::text                                        as state_code,
-    {{ state_code_to_name('s.state_code') }}::text            as state,
+    co.state_code::text                                       as state_code,
+    {{ state_code_to_name('co.state_code') }}::text           as state,
     co.geoid::text                                            as county_geoid,
     co.name_lsad::text                                        as county_name,
     cj.jurisdiction_id::text                                  as county_jurisdiction_id,
@@ -86,8 +81,7 @@ select
     'ODbL'::text                                              as license,
     '© OpenStreetMap contributors · DeFlock'::text            as attribution
 from cam as c
-inner join in_state as s on s.camera_id = c.camera_id
-left join in_county as co on co.camera_id = c.camera_id
+inner join in_county as co on co.camera_id = c.camera_id
 left join county_j as cj on cj.geoid = co.geoid
 left join in_place as pl on pl.camera_id = c.camera_id
 left join place_j as pj on pj.geoid = pl.geoid

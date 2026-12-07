@@ -288,6 +288,7 @@
   "indexablePrefixes": [
     "/decisions/",
     "/meetings/",
+    "/bodies/",
     "/organizations/",
     "/person/",
     "/bill/",

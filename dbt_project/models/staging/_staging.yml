@@ -2037,6 +2037,13 @@ sources:
             description: "First load that listed the camera."
           - name: last_seen_at
             description: "Latest load that listed the camera."
+      - name: bronze_deflock_group
+        description: >
+          Local groups organizing against Flock cameras, as listed at https://deflock.org/groups (#2235), one row
+          per group per batch. Landed by `python -m ingestion.deflock.groups` from a browser-saved copy of the
+          page (the list comes from a host whose robots.txt disallows fetching, so nothing is fetched).
+          scrape_batch_id is the saved file's sha256; staging reads the newest batch (max fetched_at) only.
+          The groups are independently run and are not affiliated with DeFlock.
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at

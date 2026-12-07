@@ -7,7 +7,7 @@ models:
   - name: alpr_camera
     description: >
       One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit
-      "© OpenStreetMap contributors · DeFlock"), inside a U.S. state or territory, with the state, county and
+      "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and
       city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them. jurisdiction_id is the city
       when the camera is inside one, else the county.
     config:
@@ -89,7 +89,7 @@ models:
         description: "OSM surveillance:zone (e.g. traffic), as tagged."
         data_type: text
       - name: state_code
-        description: "2-letter state code of the state polygon the camera is in."
+        description: "2-letter state code of the county the camera is in."
         data_type: text
         constraints:
           - type: not_null

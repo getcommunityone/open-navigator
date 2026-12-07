@@ -1,27 +1,60 @@
+import { Cctv, MapPin, MessageSquare } from 'lucide-react'
 import { LAYER_WORDS, type MapLayer, type PickableLayer } from './mapLayer'
 
+/** The selected option's fill: the same navy as the site clusters (#2245). */
+const NAVY = '#14305e'
+
 /**
- * "Show: Comments · Data center locations" (#2233): the one switch on a data-centers map. Comments is off where no public
- * comment took a side, so the reader never picks an empty map.
+ * "Comments | Data center locations" (#2233, #2245): the one switch on a data-centers map, a pill toggle with an icon on
+ * each side and the selected side filled navy. Comments is off where no public comment took a side, so the reader never
+ * picks an empty map.
  */
-export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sites' }: { layer: MapLayer; hasSides: boolean; onLayer: (l: PickableLayer) => void; /** The topic's locations layer (#2229): data center sites, or license plate reader cameras. */ locations?: 'sites' | 'cameras' }) {
+export default function LayerSwitch({ layer, hasSides, onLayer, locations = 'sites' }: { layer: MapLayer; hasSides: boolean; onLayer: (l: PickableLayer) => void; /** The topic's locations layer: data center sites, or license plate reader cameras (#2229). */ locations?: 'sites' | 'cameras' }) {
+  const options = [
+    { id: 'comments' as const, Icon: MessageSquare },
+    locations === 'cameras' ? { id: 'cameras' as const, Icon: Cctv } : { id: 'sites' as const, Icon: MapPin },
+  ]
   return (
-    <span className="stance-layer-switch" role="group" aria-label="Show on the map" data-layer-switch="" style={{ display: 'inline-flex', alignItems: 'baseline', gap: '0.6em', flexWrap: 'wrap' }}>
-      <span className="stance-layer-switch__label">Show:</span>
-      {(['comments', locations] as const).map((l) => {
-        const off = l === 'comments' && !hasSides
+    <span
+      role="group"
+      aria-label="Show on the map"
+      data-layer-switch=""
+      style={{ display: 'inline-flex', alignItems: 'stretch', maxWidth: '100%', boxSizing: 'border-box', padding: 3, gap: 2, borderRadius: 9999, background: '#eef1f5', border: '1px solid #c9d1dc' }}
+    >
+      {options.map(({ id, Icon }) => {
+        const on = layer === id
+        const off = id === 'comments' && !hasSides
         return (
           <button
-            key={l}
+            key={id}
             type="button"
-            className="folio-link-btn"
-            aria-pressed={layer === l}
+            aria-pressed={on}
             disabled={off}
             title={off ? 'No public comments took a side here yet' : undefined}
-            onClick={() => onLayer(l)}
-            style={{ fontWeight: layer === l ? 700 : 400, textDecoration: layer === l ? 'none' : undefined, opacity: off ? 0.45 : 1 }}
+            onClick={() => onLayer(id)}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              flex: '0 1 auto',
+              // Never narrower than its longest word, so a short label is never clipped; a long one wraps.
+              minWidth: 'min-content',
+              padding: '5px 12px',
+              borderRadius: 9999,
+              border: 0,
+              background: on ? NAVY : 'transparent',
+              color: on ? '#ffffff' : '#1f2937',
+              fontWeight: 700,
+              fontSize: '0.9rem',
+              lineHeight: 1.2,
+              cursor: off ? 'not-allowed' : on ? 'default' : 'pointer',
+              opacity: off ? 0.45 : 1,
+              // A narrow column (the state map's side panel) wraps the words inside the pill rather than cutting them off.
+              textAlign: 'left',
+            }}
           >
-            {LAYER_WORDS[l]}
+            <Icon aria-hidden="true" size={16} strokeWidth={2.2} style={{ flex: 'none' }} />
+            <span style={{ whiteSpace: 'normal' }}>{LAYER_WORDS[id]}</span>
           </button>
         )
       })}

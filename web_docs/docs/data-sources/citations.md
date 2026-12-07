@@ -662,6 +662,29 @@ These platforms present **multiple positions on the same issue side by side** â€
 
 ---
 
+## Surveillance camera and local group lists
+
+### DeFlock local groups
+
+**Organization:** DeFlock
+**What they do:** Maps automated license plate readers on OpenStreetMap and keeps a list of independent local groups organizing against Flock cameras.
+
+- **Website:** https://deflock.org/groups
+- **How we reference them:** Reference use. We list each group, link to its own page and credit DeFlock as the source. The groups are independently run and are not affiliated with DeFlock, and the page says so. Nothing is trained on it.
+- **robots.txt / terms (checked 6 Dec 2026):** deflock.org robots.txt gives `Allow: /` with `Content-Signal: search=yes, ai-train=no, use=reference`. The list itself is served by `cms.deflock.me`, whose robots.txt is `Disallow: /`, so we never fetch it. The owner saves the rendered page from a browser and we parse that file. The DeFlock code is MIT licensed.
+- **Pipeline and decisions:** [DeFlock local groups](../development/deflock-local-groups.md).
+
+```bibtex
+@misc{deflock_groups,
+ author = {{DeFlock}},
+ title = {DeFlock Groups},
+ url = {https://deflock.org/groups},
+ note = {Reference use (Content-Signal: search=yes, ai-train=no, use=reference). Listed and linked with credit; not used for training. Groups are independently run and not affiliated with DeFlock.}
+}
+```
+
+---
+
 ## Public meeting search and transcript services
 
 **In this section:**
