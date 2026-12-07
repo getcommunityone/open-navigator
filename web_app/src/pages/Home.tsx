@@ -2423,7 +2423,7 @@ export default function Home() {
               alt="CommunityOne Logo" 
               className="h-10 opacity-90"
             />
-            <span className="text-xl font-bold">Open Navigator</span>
+            <span className="text-xl font-bold">CommunityOne Navigator</span>
           </div>
           <p className="text-gray-400 mb-6">
             Making community impact accessible to everyone
