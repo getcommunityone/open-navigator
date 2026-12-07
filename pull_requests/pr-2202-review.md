@@ -1,53 +1,28 @@
 ---
 pr: 2202
+issue: 2201
 branch: perf/2201-topic-link-date-index
-title: "perf(topics): index topic_transcript_link on (topic_id, event_date)"
-author: jcbowyer
-reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 3db9607d1dd00a235aecdf8c313778025043a824
+reviewer: claude (agent /pr-review)
+reviewed_at: 2026-12-06
 verdict: approve
 ---
 
-# PR Review: perf(topics): index topic_transcript_link on (topic_id, event_date)
+# PR #2202 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #2202 on `perf/2201-topic-link-date-index`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `perf/2201-topic-link-date-index`, `Closes #2201`; the issue has all four parts.
+- **Scans:**
+  - No secrets, no personal data.
+  - No destructive change: one index is added, with no column, grain or contract change. The live index was built
+    `CONCURRENTLY`, so readers were never blocked.
+- **Correctness:**
+  - The dbt index entry lists the columns separately (`["topic_id", "event_date"]`), which gives a composite index.
+  - `dbt ls` parses the model with all three indexes.
+  - The live plan uses the new index for both the national and the state-filtered query.
+- **Verification:**
+  - `EXPLAIN ANALYZE`: 284 ms → 7 ms for homelessness and 1.6 s → 5.5 ms for traffic safety.
+  - The live endpoint now answers in 20–45 ms (it took about 2 s before).
+- **Docs:** a Performance note on `where-its-moving.md`.
 
-## Scope of Change
-
-- `dbt_project/models/marts/topic_transcript_link.sql`
-- `web_docs/docs/development/where-its-moving.md`
-
-## CI Status
-
-See the PR checks on `3db9607d1dd0`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
