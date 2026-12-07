@@ -29,7 +29,7 @@ describe('data center site markers (#2212)', () => {
   })
 
   it('credits every source and licence drawn', () => {
-    expect(siteCredit(drawableSites(sites))).toBe('Sites: Epoch AI; US Data Center Registry (SueDataCenters.org). CC BY 4.0.')
+    expect(siteCredit(drawableSites(sites))).toBe('Sites: Epoch AI; US Data Center Registry (SueDataCenters.org), base data Compute Atlas. CC BY 4.0.')
     expect(siteCredit([])).toBeNull()
   })
 

@@ -45,9 +45,10 @@ export function siteKey(sites: readonly MapSite[]): LegendItem[] {
   })
 }
 
-/** The sources and licences of the sites drawn, for the credit line (CC BY 4.0 asks for attribution). */
+/** The sources and licences of the sites drawn, for the credit line (CC BY 4.0 asks for attribution). The registry's terms
+ *  also ask to credit Compute Atlas for its base data (citations.md). */
 export function siteCredit(sites: readonly MapSite[]): string | null {
-  const names = [...new Set(sites.map((s) => s.sourceName).filter((n): n is string => !!n))].sort()
+  const names = [...new Set(sites.map((s) => s.sourceName).filter((n): n is string => !!n))].sort().map((n) => (/suedatacenters/i.test(n) ? `${n}, base data Compute Atlas` : n))
   if (names.length === 0) return null
   const lic = [...new Set(sites.map((s) => s.license).filter((l): l is string => !!l))].sort()
   return `Sites: ${names.join('; ')}.${lic.length ? ` ${lic.join('; ')}.` : ''}`
