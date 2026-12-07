@@ -1,3 +1,4 @@
+import HomeStoryCardBody from './HomeStoryCardBody'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -124,7 +125,9 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
       data-hero-kind="meetings"
       data-scope-level={city ? 'city' : stateCode ? 'state' : 'national'}
     >
-      <div className="home-story-text">
+      <HomeStoryCardBody
+        textKey={topic.slug}
+        head={<>
         <p className="font-mono-x home-story-eyebrow">Meetings · {topic.name}</p>
         <h1 id="home-story-dc" className="font-display home-story-headline">
           {none ? (
@@ -135,6 +138,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
             </>
           )}
         </h1>
+        </>}
+        rest={<>
         <p className="home-story-subhead">{subhead}</p>
         <p className="home-story-basis">
           Counted from local meeting recordings and transcripts that mention the topic.{heat}
@@ -145,7 +150,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
           </Link>
         </div>
         <HomeStoryDrill slotRef={setCardSlot} hint={stateCode ? 'Pick a county or a town on the map to open its meetings.' : 'Pick a state on the map to open its meetings.'} />
-      </div>
+        </>}
+        map={
       <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">
@@ -171,6 +177,8 @@ export default function HomeCandidateTopicCard({ topic, yoy, onPlaceApply, topic
           statesMap
         )}
       </div>
+        }
+      />
     </div>
   )
 }
