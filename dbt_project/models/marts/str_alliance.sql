@@ -83,7 +83,15 @@ city_named as (
     join {{ ref('jurisdictions') }} as j
       on j.jurisdiction_type = 'city'
      and j.state_code = s.state_code
-     and ' ' || lower(s.org_name) || ' ' like '% ' || lower(j.name) || ' %'
+     and (
+          ' ' || lower(s.org_name) || ' ' like '% ' || lower(j.name) || ' %'
+          -- Consolidated city-counties are named "Nashville-Davidson metropolitan government (balance)",
+          -- "Indianapolis city (balance)": match on the leading city name.
+          or (j.name ~* '\(balance\)$'
+              and ' ' || lower(s.org_name) || ' ' like '% '
+                  || substring(lower(j.name) from '^([a-z .'']+?)(?:-|/| city| county| unified| metropolitan| consolidated| \()')
+                  || ' %')
+         )
     where s.scope = 'local'
     order by s.master_org_id, length(j.name) desc, j.population desc nulls last
 ),
