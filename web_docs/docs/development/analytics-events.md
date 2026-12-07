@@ -54,8 +54,8 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 to count on-behalf actions by kind. Never add the two together.
 
 The meeting actions fire now: Add to calendar and Send to someone on every upcoming item (#2353, [Take action](./take-action.md)).
-Representatives and shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
-Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting` so far).
+Contact your officials fires `call_representative`, `email_representative` and `share_representative` (#2360). Shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
+Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting`, `representative`).
 
 The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 23 key events, under GA4's limit
 of 30 per property; a new kind of meeting adds two.
