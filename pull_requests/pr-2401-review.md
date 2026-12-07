@@ -5,7 +5,7 @@ title: "fix(maps): colour a drilled data-centers state from the national speaker
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: a5b437bb02ca7d935eaa5d289df3736a3f177dfc
+head_sha: 4de413d25e9f6cf7bd97d4f701079070fec729b6
 verdict: approve
 ---
 
@@ -19,6 +19,7 @@ Automated review (#648) for PR #2401 on `fix/2400-drill-state-colours`. Heuristi
 ## Scope of Change
 
 - `api/routes/data_centers.py`
+- `pull_requests/pr-2401-review.md`
 - `tests/test_api_data_center_positions.py`
 - `web_app/src/api/dataCenters.ts`
 - `web_app/src/components/home/StoryStatesMap.tsx`
@@ -31,7 +32,7 @@ Automated review (#648) for PR #2401 on `fix/2400-drill-state-colours`. Heuristi
 
 ## CI Status
 
-See the PR checks on `a5b437bb02ca`.
+See the PR checks on `4de413d25e9f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
