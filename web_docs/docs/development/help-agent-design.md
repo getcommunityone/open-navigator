@@ -121,6 +121,9 @@ me" would need its own issue and the owner's yes.
 
 ### Already built
 
+- `public_service_link` and `GET /api/public-services` (#2357). Coverage and sources are in
+  [Public service links](../data-sources/public-services.md).
+
 - `homeless_resource` (one row per resource site per source) and `GET /api/homeless-resources`. The contract is in
   [Homeless resources](../data-sources/homeless-resources.md).
 - `place_meeting_mention` (one row per place, meeting and passage; #2317).
