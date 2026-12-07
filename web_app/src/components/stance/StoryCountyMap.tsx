@@ -679,8 +679,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
     stanceMapKey.empty(),
   ]
-  // The grey ramp waits in "How to read this map" when sides are drawn (#1840, owner 2026-12-04). The v4 key keeps every entry.
-  const { key: legend, reading: readingKey } = positionReading ? { key: fullKey, reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
+  const { key: legend, reading: readingKey } = splitCountyKey(fullKey, Boolean(positionReading) || anySide)
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
