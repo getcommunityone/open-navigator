@@ -219,6 +219,48 @@ def test_load_transcripts_writes_cache_without_names(tmp_path, monkeypatch):
     with _gz.open(tmp_path / "m1.json.gz", "rt") as fh:
         cached = fh.read()
     assert "Pat" not in cached and "uploader" not in cached and "Speaker 0" in cached
+    # Bronze keeps the whole response verbatim (#2295); only the cache the API reads leaves names out.
+    assert json.loads(eng.rows[0]["raw"]) == raw
+    assert json.loads(eng.rows[0]["speaker_names"]) == {"0": "Pat Resident"}
+    assert json.loads(eng.rows[0]["metadata"]) == {"uploader": "x"}
+    assert eng.rows[1]["raw"] is None
+
+
+def test_transcript_record_keeps_raw_minus_nul_only():
+    import ingestion.openpublica.load as load_mod
+
+    raw = {"text": "a\x00b", "segments": [{"id": 7, "no_speech_prob": 0.2, "speaker": 1, "text": "ab"}],
+           "speaker_names": {"1": "Sam Person"}, "metadata": {"model": "whisper"}}
+    rec = load_mod.transcript_record("m", reduce_transcript(raw), "m.json.gz", raw)
+    stored = json.loads(rec["raw"])
+    assert stored["text"] == "ab" and stored["segments"][0]["no_speech_prob"] == 0.2
+    assert stored["speaker_names"] == {"1": "Sam Person"} and json.loads(rec["metadata"]) == {"model": "whisper"}
+
+
+def test_backfill_selects_stored_rows_without_raw_after_new_ones():
+    import ingestion.openpublica.load as load_mod
+
+    class _Conn:
+        sql = ""
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+        def execute(self, stmt):
+            _Conn.sql = str(stmt)
+            return []
+
+    class _E:
+        def connect(self):
+            return _Conn()
+
+    load_mod.transcripts_to_fetch(_E(), None)
+    assert "t.raw IS NULL" not in _Conn.sql
+    load_mod.transcripts_to_fetch(_E(), None, backfill_raw=True)
+    assert "t.raw IS NULL" in _Conn.sql and "ORDER BY (t.meeting_id IS NOT NULL)" in _Conn.sql
 
 
 def test_load_transcripts_stops_on_low_disk(tmp_path, monkeypatch):
