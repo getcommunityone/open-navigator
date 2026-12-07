@@ -157,6 +157,7 @@ export default function TopicCountyMap({
       layer={layer}
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}
+      locationsLayer={topicSlug === DATA_CENTERS_SLUG ? 'sites' : topicSlug === CAMERAS_SLUG ? 'cameras' : null}
       positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
       compareControl={compareControl}
       readingNotes={readingNotes}

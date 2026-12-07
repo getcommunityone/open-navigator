@@ -26,6 +26,15 @@ export interface LayerChoice {
   missing?: 'sites' | 'cameras'
 }
 
+/**
+ * #2405: a requested locations layer the topic doesn't have is no request at all. `?layer=sites` stays in the link when
+ * the reader moves from data centers to another topic, and must not bring a data center layer with it.
+ */
+export function ownLayer(requested: MapLayer | null, locations: 'sites' | 'cameras' | null): MapLayer | null {
+  if ((requested === 'sites' || requested === 'cameras') && requested !== locations) return null
+  return requested
+}
+
 export function resolveLayer(o: { requested: MapLayer | null; hasSides: boolean; hasSites: boolean; hasCameras?: boolean; sitesPending?: boolean }): LayerChoice {
   const plain: MapLayer = o.hasSites ? 'sites' : o.hasCameras ? 'cameras' : 'cities'
   if (o.requested === 'sites' && o.hasSites) return { layer: 'sites', fellBack: false }
