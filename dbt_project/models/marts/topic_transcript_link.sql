@@ -3,7 +3,8 @@
         materialized='table',
         indexes=[
           {'columns': ["topic_id, state_code"], 'type': 'btree'},
-          {'columns': ["video_id"], 'type': 'btree'}
+          {'columns': ["video_id"], 'type': 'btree'},
+          {'columns': ["topic_id", "event_date"], 'type': 'btree'}
         ],
         on_schema_change='fail',
         tags=['marts', 'civic', 'meeting-browse', 'topic', 'transcript', 'keyword-fts'],

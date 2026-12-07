@@ -43,3 +43,9 @@ repeated mentions say nothing about disagreement.
 - Passages pass through the same redaction as every other served passage (`api/privacy_redaction.py`):
   private speakers are shortened to "First L.".
 - An empty window drops the screen, and the story quality report says why.
+
+## Performance
+
+The query reads one topic's meetings from the last 45 days. `topic_transcript_link` is indexed on
+`(topic_id, event_date)` (#2201) for that read. Without the index, Postgres read every link row for
+the topic: 284 ms for homelessness and 1.6 s for traffic safety. With it, both run in under 10 ms.
