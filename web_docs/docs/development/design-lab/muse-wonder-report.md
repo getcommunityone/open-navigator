@@ -191,9 +191,22 @@ Changes made from it:
 - On a national page the Census explorer has no single-item breadcrumb. The towns-year note is a highlighted chip. The sparkline caption is one line.
 - "Newest Tuscaloosa agenda we have collected", so the date reads as our collection, not the city's.
 
-### Round 9 — pending
+### Round 9 — get-to-9 pass 6 (blind Claude judge, per image)
 
-Waiting on the next blind Claude review.
+| Image | Visual | Usability | Trust | Discoverability | Mobile | Engagement |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 desktop, national | 8 | 8 | 8 | 9 | 8 | 7 |
+| 2 desktop, Tuscaloosa | 7 | 8 | 8 | 8 | 8 | 8 |
+| 3 phone, national | 8 | 7 | 8 | 8 | 7 | 7 |
+| 4 phone, Tuscaloosa | 8 | 8 | 8 | 8 | 8 | 8 |
+
+The scores have levelled off at 8. Some findings now reverse earlier rounds: round 5 asked for the jump row and wrapped chips, and round 9 asks for them to go. What keeps recurring is outside this lab:
+
+- the production stance maps' key, pink class and phone tap targets (#2247);
+- the shared Census colour ramp;
+- agenda freshness: no Tuscaloosa agendas collected after Jun 16, 2026.
+
+Pending the owner's decision on the next step.
 
 ## Recommendation
 
