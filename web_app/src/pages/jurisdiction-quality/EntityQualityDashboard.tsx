@@ -2351,7 +2351,7 @@ export default function EntityQualityDashboard({
           </Link>
           <div className="jmq-logo">C1</div>
           <div className="min-w-0">
-            <div className="jmq-hdr-title">Open Navigator — Data Quality</div>
+            <div className="jmq-hdr-title">CommunityOne Navigator — Data Quality</div>
             <div className="font-mono text-[11px] text-[var(--jmq-text-muted)]">
               jurisdiction_mapping_quality.json · NACo / USCM / NCES / GSA / Wikidata · YouTube (int_events_channels)
             </div>

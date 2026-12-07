@@ -22,7 +22,7 @@ from config import settings
 
 # Initialize FastAPI app
 app = FastAPI(
-    title="Open Navigator",
+    title="CommunityOne Navigator",
     description="AI-powered advocacy opportunity finder",
     version="2.0.0",
     docs_url="/api/docs",
@@ -789,7 +789,7 @@ if static_dir.exists():
 @app.on_event("startup")
 async def startup_event():
     """Initialize system on startup."""
-    logger.info("Starting CommunityOne Open Navigator application...")
+    logger.info("Starting CommunityOne Navigator application...")
     
     # Initialize Delta Lake if not exists
     try:
