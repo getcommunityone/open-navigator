@@ -1,0 +1,113 @@
+---
+title: MCP server (Open Publica-compatible)
+description: The Open Navigator MCP server gives AI assistants our places, governing bodies, meetings, decisions, transcripts, agendas and minutes, with the same tool names and arguments as the Open Publica MCP server, reading only the public API.
+---
+
+# MCP server (Open Publica-compatible)
+
+`packages/mcp-server` (module `navigator_mcp`) is a read-only [Model Context Protocol](https://modelcontextprotocol.io)
+server. AI assistants (Claude, ChatGPT, Cursor, VS Code, Codex, Gemini CLI and others) use it to look up a place, its
+governing bodies, meetings, decisions, transcripts, agendas and minutes.
+
+**Plug and play with Open Publica.** Its 12 meeting tools have the same names, arguments and output keys as the Open
+Publica server ([`com.openpublica/civic-meetings`](https://www.openpublica.com/api-docs), v3.0.0), so a client can use
+either server, or both, unchanged. A contract test (`tests/fixtures/openpublica_tools_contract.json`, read from Open
+Publica's `tools/list`) fails if a name or argument drifts. Two more tools read agendas and minutes.
+
+**Public API only.** The server calls the public Open Navigator API (`OPEN_NAVIGATOR_API_BASE`, default
+`https://www.communityone.com`) and holds no database credentials, so it only ever serves public data.
+
+## Ids: our standard first
+
+A place is identified by our `jurisdiction_id`, `<name-slug>_<Census GEOID>` (`tuscaloosa_0177256`), so it ties to the
+Census standard. Results return it as `account_id` / `government` (Open Publica's key names) and as `jurisdiction_id`,
+with the `geoid` and a derived `openpublica_government_id` beside it. Every `government_id` argument accepts:
+
+| Form | Example |
+|---|---|
+| Our jurisdiction_id | `tuscaloosa_0177256` |
+| Census GEOID | `0177256` (place), `01125` (county) |
+| Open Publica government_id | `tuscaloosa-alabama`, `sacramento_county-california` |
+
+Bodies follow Open Publica where there is no competing standard: a meeting's body is `category` (its name) with
+`category_tag` = our `governing_body_id`, and `discover_meeting_vocabulary` lists a place's bodies as its categories.
+
+## Tools
+
+| Tool | What it does | Reads |
+|---|---|---|
+| `find_governments_by_name` | Places by name | `/api/search?types=jurisdictions` |
+| `find_governments_by_zip` | City and county for a ZIP | `/api/geocode/search` |
+| `find_local_governments` | City and county at a coordinate | `/api/geocode/reverse` |
+| `get_government_info` | Place profile and its bodies | `/api/jurisdictions/{id}/bodies` |
+| `get_government_stats` | Meetings by day, meetings per body | `/api/meetings`, bodies |
+| `discover_meeting_vocabulary` | Valid bodies (`category_tag`) and topics | bodies, `/api/topics` |
+| `get_coverage_overview` | Totals on file | `/api/stats` |
+| `list_recent_meetings` | A place's meetings, newest first, by body / topic / dates | `/api/meetings` |
+| `get_meeting` | One meeting: body, decisions, money items, documents, transcript | `/api/meeting/{id}` |
+| `search_meeting_transcript` | Words in one transcript, with a jump-to-time link | `/api/meeting/{video}/transcript` |
+| `search_meeting_content` | Meetings and agenda/minutes text by keyword | `/api/search` |
+| `search_meetings_semantic` | Same keyword search (no semantic index yet; the result says so) | `/api/search` |
+| `search_documents` | Agenda and minutes text, with excerpt and `document_url` | `/api/search?types=meeting_documents` |
+| `read_document_pages` | A page range of an agenda/minutes PDF as markdown, `## Page N` per page | `/api/document/proxy` |
+
+Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
+score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.
+
+## Run it
+
+```bash
+uv pip install -e packages/mcp-server
+python -m navigator_mcp.server                      # stdio (clients that launch the server)
+python -m navigator_mcp.server --transport http     # Streamable HTTP at http://127.0.0.1:8765/mcp
+```
+
+## Install in a client
+
+Hosted (once `https://www.communityone.com/mcp` is deployed; see "Not yet" below), clients add the URL:
+
+- **Claude Code:** `claude mcp add --transport http open-navigator https://www.communityone.com/mcp`
+- **Claude (web or desktop):** Settings → Connectors → Add custom connector → paste the URL.
+- **ChatGPT:** add a custom MCP server with the URL.
+- **Codex:** `codex mcp add open-navigator --url https://www.communityone.com/mcp`
+- **Most other clients** (Cursor `~/.cursor/mcp.json`, VS Code `.mcp.json`, JetBrains, Kiro, Junie):
+
+```json
+{ "mcpServers": { "open-navigator": { "type": "http", "url": "https://www.communityone.com/mcp" } } }
+```
+
+Locally, over stdio:
+
+```json
+{ "mcpServers": { "open-navigator": { "command": "python", "args": ["-m", "navigator_mcp.server"] } } }
+```
+
+Using both servers side by side:
+
+```json
+{ "mcpServers": {
+    "open-navigator": { "type": "http", "url": "https://www.communityone.com/mcp" },
+    "civic-meetings": { "type": "http", "url": "https://api.openpublica.com/mcp" } } }
+```
+
+## Registry
+
+`packages/mcp-server/server.json` is the entry for the [official MCP Registry](https://registry.modelcontextprotocol.io)
+as `com.communityone/open-navigator`; directories that list servers read their install steps from it. Publishing it
+needs the hosted URL live and the `communityone.com` domain verified with the registry's `mcp-publisher` tool; the owner
+decides when.
+
+## Rate limits
+
+The server waits at least 0.2 s between its own API calls and backs off on `429` (`Retry-After`) and `5xx`. Limits
+for callers of the hosted endpoint belong at the API edge, with the API's own rate limiting.
+
+## Not yet
+
+- **Hosted endpoint:** `https://www.communityone.com/mcp` is not deployed yet.
+- **API gaps found while building it** (follow-up issues): `/api/search` ignores `jurisdiction_id` for meetings and
+  documents (the server filters by `state` + `city`); `/api/bodies/{id}` answers 500 in production; the document
+  proxy answers 502 for the Legistar and dead SuiteOne PDFs tried, so `read_document_pages` reports the original
+  `document_url` instead; `/api/meetings` has no body or date filter, so `category_tag` matches the body's name in
+  meeting titles and dates are filtered after fetching.
+- **Semantic search:** no embedding index, so `search_meetings_semantic` runs the keyword search and says so.
