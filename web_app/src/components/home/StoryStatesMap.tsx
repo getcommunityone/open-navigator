@@ -274,7 +274,7 @@ const AI_LINE_WORD: Record<Stance, string> = {
 }
 
 /** The real speaker counts as one line ("3 spoke against · 1 asked a question"), or null with none on record. With
- *  `unit` 'meetings' the counts are meetings as the AI read them: "AI reading of 4 meetings: 3 mostly opposed · 1 mostly supported". */
+ *  `unit` 'meetings' the counts are meetings as they were read: "4 meetings: 3 mostly opposed · 1 mostly supported". */
 export function stanceLine(s: StanceCounts | undefined, unit: StanceUnit = 'speakers'): string | null {
   if (!s || speakersOf(s) === 0) return null
   const keys = STANCE_ORDER.filter((k) => stanceCount(s, k) > 0)
@@ -287,7 +287,7 @@ export function stanceLine(s: StanceCounts | undefined, unit: StanceUnit = 'spea
 }
 
 /**
- * A state's AI reading in the topic's words (#1200): "AI reading of 45 meetings where the public spoke: 30 against the
+ * A state's reading in the topic's words (#1200): "45 meetings where the public spoke: 30 against the
  * cameras · 6 for the cameras · both sides spoke at 9; in 180 more it didn't speak on it". Zero clauses are left out; null with no reading.
  */
 export function positionLine(s: StateStance | undefined, words: TopicPositions): string | null {
@@ -1014,7 +1014,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             ? split.length > 0
               ? `Broken down by a reading of ${plural(speakersTotal, 'meeting', 'meetings')} in ${plural(split.length, 'state', 'states')}; other states show meetings only.`
               : silentTotal > 0
-                ? `In the ${plural(silentTotal, 'meeting', 'meetings')} the AI read, the public didn't speak on it; states show meetings only.`
+                ? `In the ${plural(silentTotal, 'meeting', 'meetings')} read, the public didn't speak on it; states show meetings only.`
                 : 'These meetings have not been read yet; states show meetings only.'
             : split.length > 0
               ? `Broken down by ${plural(speakersTotal, 'speaker', 'speakers')} on record in ${plural(split.length, 'state', 'states')}; other states show meetings only.`

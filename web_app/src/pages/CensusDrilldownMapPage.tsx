@@ -60,24 +60,18 @@ import { useInflationToggle } from '../hooks/useInflationToggle'
 import { useCpiAnnual } from '../hooks/useCpiAnnual'
 import InflationToggle from '../components/InflationToggle'
 import { tracedFetch } from '../lib/api'
+import {
+  FIPS2_TO_USPS,
+  USPS_TO_FIPS2,
+  parseDrillParams,
+  applyDrillParams,
+  type DrillLevel,
+} from '../lib/censusDrillUrl'
 
 const STATES_ALBERS_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/states-albers-10m.json'
 const COUNTIES_ALBERS_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-albers-10m.json'
 // Unprojected (lng/lat) counties — for the Leaflet local-view county outline overlay.
 const COUNTIES_LL_TOPO = 'https://cdn.jsdelivr.net/npm/us-atlas@3/counties-10m.json'
-
-const FIPS2_TO_USPS: Record<string, string> = {
-  '01': 'AL', '02': 'AK', '04': 'AZ', '05': 'AR', '06': 'CA', '08': 'CO', '09': 'CT', '10': 'DE',
-  '11': 'DC', '12': 'FL', '13': 'GA', '15': 'HI', '16': 'ID', '17': 'IL', '18': 'IN', '19': 'IA',
-  '20': 'KS', '21': 'KY', '22': 'LA', '23': 'ME', '24': 'MD', '25': 'MA', '26': 'MI', '27': 'MN',
-  '28': 'MS', '29': 'MO', '30': 'MT', '31': 'NE', '32': 'NV', '33': 'NH', '34': 'NJ', '35': 'NM',
-  '36': 'NY', '37': 'NC', '38': 'ND', '39': 'OH', '40': 'OK', '41': 'OR', '42': 'PA', '44': 'RI',
-  '45': 'SC', '46': 'SD', '47': 'TN', '48': 'TX', '49': 'UT', '50': 'VT', '51': 'VA', '53': 'WA',
-  '54': 'WV', '55': 'WI', '56': 'WY', '72': 'PR',
-}
-const USPS_TO_FIPS2: Record<string, string> = Object.fromEntries(
-  Object.entries(FIPS2_TO_USPS).map(([f, u]) => [u, f]),
-)
 
 function fips2(raw) {
   if (raw == null) return ''
@@ -183,9 +177,11 @@ export default function CensusDrilldownMapPage() {
   const [searchParams, setSearchParams] = useSearchParams()
 
   // ── view state ────────────────────────────────────────────────────────────
-  const [view, setView] = useState<DrilldownView | 'local'>('nation')
-  const [selectedStateFips, setSelectedStateFips] = useState<string | null>(null)
-  const [selectedCountyGeoid, setSelectedCountyGeoid] = useState<string | null>(null)
+  // Drill state is carried in the URL (?state=&county=&level=, #1295) so reload / deep link / back restore the view.
+  const initialDrill = useMemo(() => parseDrillParams(searchParams), []) // eslint-disable-line react-hooks/exhaustive-deps
+  const [view, setView] = useState<DrilldownView | 'local'>(initialDrill.view)
+  const [selectedStateFips, setSelectedStateFips] = useState<string | null>(initialDrill.stateFips)
+  const [selectedCountyGeoid, setSelectedCountyGeoid] = useState<string | null>(initialDrill.countyGeoid)
   const [localPin, setLocalPin] = useState<{
     lat: number
     lng: number
@@ -903,6 +899,18 @@ export default function CensusDrilldownMapPage() {
     }, PLAY_INTERVAL_MS)
     return () => window.clearInterval(t)
   }, [playing, vintages, displayVintage, onVintageChange])
+
+  // Mirror drill state into the URL (replace, so it doesn't spam history). 'local' (address pin) has no level.
+  useEffect(() => {
+    const level: DrillLevel | null = view === 'place' || view === 'zip' || view === 'county' ? view : null
+    setSearchParams(
+      (prev) => {
+        const next = applyDrillParams(prev, { stateFips: selectedStateFips, countyGeoid: selectedCountyGeoid, level })
+        return next.toString() === prev.toString() ? prev : next
+      },
+      { replace: true },
+    )
+  }, [view, selectedStateFips, selectedCountyGeoid, setSearchParams])
 
   // ── navigation handlers ───────────────────────────────────────────────────
   const onPickState = useCallback((fips: string) => {

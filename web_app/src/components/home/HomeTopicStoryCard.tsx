@@ -1,3 +1,4 @@
+import HomeStoryCardBody from './HomeStoryCardBody'
 import { useMemo, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -147,7 +148,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   return (
     <div className="home-story-card" data-scope-level={scope.city ? 'city' : scope.stateCode ? 'state' : 'national'}>
       {/* Keyed text only: the map keeps its boxes and recolours in place when the topic changes (#1416). */}
-      <div className="home-story-text" key={def.slug}>
+      <HomeStoryCardBody
+        textKey={def.slug}
+        head={<>
         <p className="font-mono-x home-story-eyebrow">Data story · {def.title}</p>
         <h1
           id="home-story-dc"
@@ -157,6 +160,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
         >
           <HomeStoryTitle caption={caption} topic={topicNoun} scope={scope} onPlaceApply={onPlaceApply} topicControl={topicControl} />
         </h1>
+        </>}
+        rest={<>
         {/* A broader scope's title (#1222): the line under it names the place in scope (as its control); else the lede. */}
         <HomeStorySubhead
           caption={caption}
@@ -178,7 +183,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           </Link>
         </div>
         <HomeStoryDrill slotRef={setCardSlot} hint={scope.stateCode ? 'Pick a county or a town on the map to open its story.' : undefined} />
-      </div>
+        </>}
+        map={
       <div className="home-story-map">
         {states.isError ? (
           <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
@@ -208,6 +214,8 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           statesMap
         )}
       </div>
+        }
+      />
     </div>
   )
 }

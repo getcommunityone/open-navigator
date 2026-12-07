@@ -3,6 +3,7 @@
 import type { DataCenterPositionsResponse } from '../api/dataCenters'
 import { countClauses } from './clauses'
 import { speakerStateCount } from './dataStory'
+import type { Who } from './storyCaption'
 
 /** National totals of Jev's meeting readings (`positions.lean_totals`); AI readings of transcripts, not counted speakers. */
 export interface HeroLeanTotals {
@@ -62,7 +63,12 @@ export interface HeroPointsOptions {
   place?: HeroPlace | null
   /** #2077: which set the "stopped" count is from, said in its own sentence when the other points read the topic's readings. */
   stoppedSource?: string
+  /** #2103: whose readings the public-against counts are (Compare side); "the public" unless the readings combine or are the officials'. */
+  who?: Who
 }
+
+/** Who "mostly opposed" in point 1, named for the group whose counts are printed (#2103). */
+const OPPOSERS: Record<Who, string> = { public: 'the public', all: 'the public or officials', council: 'voting officials' }
 
 function speakerTotal(s: HeroSpeakerTotals | null | undefined): number {
   return num(s?.speakers_for) + num(s?.speakers_against) + num(s?.speakers_question) + num(s?.speakers_neutral)
@@ -91,6 +97,7 @@ export function heroPoints(
   const place = opts.place ?? null
   const inPlace = place ? ` in ${place.label}` : ''
   const nat = (line: string) => (place ? `Nationally: ${line}` : line)
+  const opposers = OPPOSERS[opts.who ?? 'public']
   const stoppedNote = opts.stoppedSource ? ` (${opts.stoppedSource})` : ''
 
   // 1. Short, so it doesn't repeat the basis line under the title word for word (#1134).
@@ -101,10 +108,10 @@ export function heroPoints(
   const nHand = handCountLine(speakers, num(opts.speakerStates) > 0 ? ` in ${plural(num(opts.speakerStates), 'state')}` : '')
   let line1: string | null = null
   let line1Nat = false
-  if (pAgainst > 0) line1 = `${plural(pAgainst, 'meeting')}${inPlace} where the public mostly opposed data centers.`
+  if (pAgainst > 0) line1 = `${plural(pAgainst, 'meeting')}${inPlace} where ${opposers} mostly opposed data centers.`
   else if (pHand) line1 = pHand
   else if (against > 0) {
-    line1 = nat(`${plural(against, 'meeting')}${states > 0 ? ` across ${plural(states, 'state')}` : ''} where the public mostly opposed data centers.`)
+    line1 = nat(`${plural(against, 'meeting')}${states > 0 ? ` across ${plural(states, 'state')}` : ''} where ${opposers} mostly opposed data centers.`)
     line1Nat = Boolean(place)
   } else if (nHand) {
     line1 = nat(nHand)
@@ -181,6 +188,7 @@ export function storyHeroPoints(
   return heroPoints(lean, national.totals, {
     speakerStates: speakerStateCount(national),
     place,
+    ...(read?.who ? { who: read.who } : {}),
     ...(read ? { stoppedSource: 'counted from recorded decisions, a different set from the map’s' } : {}),
   })
 }
@@ -193,6 +201,8 @@ export interface HeroReadCounts {
   disagreement_states?: number | null
 }
 export interface HeroRead {
+  /** Whose readings the counts are (#2103); absent means the public's. */
+  who?: Who
   national: HeroReadCounts | null
   place: HeroReadCounts | null
 }

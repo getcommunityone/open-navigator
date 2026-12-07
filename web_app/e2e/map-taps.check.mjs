@@ -480,6 +480,49 @@ async function home1690() {
   ok1690(!!m.coverage && m.coverage.top >= m.map.bottom - 1, `the coverage line is under the map (top ${Math.round(m.coverage?.top)}, map bottom ${Math.round(m.map.bottom)})`)
   await shot(page, 'phone-1690-first-screen')
 
+  // #1763: the document's order is the drawn order (WCAG 2.4.3): headline, map (and the small-state control), subhead/counts,
+  // Start, hint. Checked in the DOM and by pressing Tab from the headline's controls to the end of the card.
+  const dom = await page.evaluate((sel) => {
+    const card = document.querySelector('.home-story-card')
+    const pos = (el) => (el ? [...card.querySelectorAll('*')].indexOf(el) : -1)
+    return {
+      headline: pos(card.querySelector('#home-story-dc')),
+      map: pos(document.querySelector(sel)),
+      toggle: pos(card.querySelector('[data-testid="small-state-toggle"]')),
+      basis: pos(card.querySelector('.home-story-basis')),
+      start: pos(card.querySelector('.home-story-start')),
+      hint: pos(card.querySelector('.home-story-drill')),
+    }
+  }, sel)
+  const seq = [dom.headline, dom.map, dom.toggle, dom.basis, dom.start, dom.hint]
+  ok1690(seq.every((v) => v >= 0) && seq.every((v, i) => i === 0 || v > seq[i - 1]), `the document order is headline, map, small-state control, counts, Start, hint (${seq.join(' < ')})`)
+  await page.evaluate(() => document.querySelector('#home-story-dc')?.scrollIntoView())
+  await page.evaluate(() => {
+    const h = document.querySelector('#home-story-dc')
+    const probe = document.createElement('span')
+    probe.tabIndex = -1
+    probe.id = 'tab-probe-1763'
+    h.prepend(probe)
+    probe.focus()
+  })
+  const tabbed = []
+  for (let i = 0; i < 40; i++) {
+    await page.keyboard.press('Tab')
+    const hit = await page.evaluate(() => {
+      const a = document.activeElement
+      if (!a || !a.closest('.home-story-card')) return 'outside'
+      if (a.matches('[data-testid="small-state-toggle"]')) return 'toggle'
+      if (a.closest('.home-story-start')) return 'start'
+      if (a.closest('.home-story-map')) return 'map'
+      return 'head'
+    })
+    if (hit === 'outside') break
+    if (tabbed[tabbed.length - 1] !== hit) tabbed.push(hit)
+  }
+  await page.evaluate(() => document.getElementById('tab-probe-1763')?.remove())
+  const rank = { head: 0, map: 1, toggle: 2, start: 3 }
+  ok1690(tabbed.includes('start') && tabbed.every((t, i) => i === 0 || rank[t] >= rank[tabbed[i - 1]]), `Tab goes headline controls, map, small-state control, Start, without going back (${tabbed.join(' > ')})`)
+
   // The sticky Start control has a solid backdrop the card's width: no card text shows beside or behind it.
   const sticky = await page.evaluate(() => {
     const el = document.querySelector('.home-story-card .home-story-actions')

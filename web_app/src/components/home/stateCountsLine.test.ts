@@ -49,3 +49,12 @@ describe('cardCountsLine (#1691): the line a hover card opens with', () => {
     expect(cardCountsLine({ name: 'Testland', meetings: 0, subject: 'a data center' })).toBeNull()
   })
 })
+
+describe('no "AI reading" sentence text on the box map (#1236)', () => {
+  it('stanceLine and leanLine never say "AI reading"', () => {
+    const s = { speakers_against: 3, speakers_for: 1, speakers_question: 0, speakers_neutral: 0 }
+    expect(stanceLine(s, 'meetings')).not.toMatch(/AI read/i)
+    expect(stanceLine(s)).not.toMatch(/AI read/i)
+    expect(leanLine({ public_against_meetings: 3, disagreement_meetings: 1 } as Parameters<typeof leanLine>[0])).not.toMatch(/AI read/i)
+  })
+})

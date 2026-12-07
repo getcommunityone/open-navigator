@@ -153,6 +153,14 @@ Moving Fast, Watch Next) are views over that score.
   (and when a `>= $1B` attachment exceeds `2x` a summary figure, the closest summary-matching fiscal item is used).
   Gated-out or missing amounts stay `NULL` (rendered as `—` in the Money Moves lens rather than an implausible figure),
   enforced by the dbt test `assert_item_interestingness_money_plausible`.
+- **Cents keep their decimal point ([#2091](https://github.com/getcommunityone/open-navigator/issues/2091)):**
+  `bronze_financial_items_from_ai` parses `financial_items[].amount` with the `parse_money_amount` macro, which reads
+  comma or point thousands and a point or comma decimal (`$258,559.25`, `258,559,25` and `258.559,25` all give
+  `258559.25`). The old cast stripped every comma, so a decimal comma merged the cents into the dollars (100x too
+  large). Rows already appended to `event_financial_item` keep the old value, so `int_civic__item_signals` also
+  divides by 100 any amount that is exactly `100x` a dollar figure with non-zero cents in the decision's own headline
+  or statement. Both are guarded by `assert_parse_money_amount_known_answers`, and the plausibility test fails on any
+  served amount that is still exactly `100x` a stated cents figure.
 - The home page asks for `window=auto` until the reader picks a period. The API returns the narrowest window that has
   decisions for the place, and its chip is highlighted. A place whose newest analysed decision is months old, such as
   Alabama (newest 2026-06-10), opens on **Past year**, not an empty **Past month**

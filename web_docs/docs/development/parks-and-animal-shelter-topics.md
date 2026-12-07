@@ -73,5 +73,4 @@ occasional "parking bonds" (1 of 5 sampled), noted as residual noise.
 The home **Browse topics** strip builds its tiles from the topic catalog (#1133, `buildTiles` in
 `web_app/src/utils/homeTopicTiles.ts`), so a topic gets a live tile that opens `/stories/<query_id>` once it has
 linked meetings, and no tile before. Bike lanes uses the existing **Bike lanes** tile, which matches the `bike-lanes`
-slug. Parks funding and Animal shelters get a blurb and a `community` group in `LIVE_TOPIC_DECOR` and an icon in
-`HomeTopicStrip.tsx`. Grouped tiles sit together, as the [crime and safety topics](./crime-and-safety-topics.md) do.
+slug. Parks funding and Animal shelters get a blurb and a `community` group in `LIVE_TOPIC_DECOR`. Grouped tiles sit together, as the [crime and safety topics](./crime-and-safety-topics.md) do.
