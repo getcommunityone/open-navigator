@@ -48,7 +48,7 @@ allow-list, not the VPN. Remote Control runs Claude Code in WSL itself, so it ha
 The command file is [`.claude/commands/nightly-crawl.md`](https://github.com/getcommunityone/open-navigator/blob/main/.claude/commands/nightly-crawl.md):
 
 0. Preflight (clean tree, warehouse, proxy and cookies).
-1. Tuscaloosa agendas (SuiteOne).
+1. Tuscaloosa agendas (CivicClerk, the last 60 days, so amended agendas are re-read). The SuiteOne portal is dead since November 2026 (#442); the SuiteOne documents already collected stay (#2261).
 2. Epoch AI data center sites.
    - 2b. News items from GDELT's bulk files, picking up after the last file landed
      ([News and podcast linking](./news-podcast-linking-design.md)). A failure here is reported and the run goes on.
