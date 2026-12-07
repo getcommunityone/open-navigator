@@ -773,11 +773,17 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer) && onLayer) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer) || (!chrome && note) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
               {(siteMarks.length > 0 || cameraLayer || choice.missing) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
               {shown === 'comments' && compareControl}
+              {/* Off-chrome (home page) the side panel is hidden, so the layer note rides with the switch (#2393). */}
+              {!chrome && note && (
+                <p className="stance-note" data-layer-note={shown}>
+                  {note}
+                </p>
+              )}
               {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
                 United States
