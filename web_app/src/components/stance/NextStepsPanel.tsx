@@ -12,6 +12,7 @@ import './storyCharts.css'
 import './UpcomingPanel.css'
 import { track } from '../../lib/analytics'
 import AddToPhone from '../actions/AddToPhone'
+import AddToAssistant from '../actions/AddToAssistant'
 
 interface Props {
   topic: string
@@ -159,6 +160,8 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
       <div style={{ marginTop: 8 }}>
         <AddToPhone />
       </div>
+      {/* #2307: hidden until the hosted MCP address is set at build time. */}
+      <AddToAssistant />
     </div>
   )
 }

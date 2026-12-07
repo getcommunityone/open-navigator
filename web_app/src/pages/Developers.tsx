@@ -1,3 +1,5 @@
+import AddToAssistant from '../components/actions/AddToAssistant';
+import { mcpUrl } from '../utils/aiAssistant';
 import { CodeBracketIcon, RocketLaunchIcon, BookOpenIcon, CubeIcon, ServerIcon, CircleStackIcon } from '@heroicons/react/24/outline';
 
 export default function Developers() {
@@ -15,6 +17,15 @@ export default function Developers() {
           </div>
         </div>
       </div>
+
+      {/* #2307: the hosted MCP server, once the owner deploys it (VITE_MCP_URL). */}
+      {mcpUrl() && (
+        <div className="mb-8 rounded-xl border border-gray-200 bg-white p-6" data-developers-mcp="">
+          <h2 className="text-xl font-bold text-gray-900">Use it from your AI assistant</h2>
+          <p className="mt-1 text-gray-600">Our MCP server gives Claude, ChatGPT and other assistants the same public meetings, decisions, agendas and minutes this site shows.</p>
+          <AddToAssistant />
+        </div>
+      )}
 
       {/* Hero Section */}
       <div className="bg-gradient-to-r from-primary-600 to-primary-700 rounded-xl p-8 mb-8 text-white">
