@@ -77,6 +77,15 @@ python -m hosting.neon.sync_public_to_neon --target lakebase
   before the swap and re-created after it. Foreign keys come back `NOT VALID`: enforced for new rows, without a
   scan of the old ones.
 - **No size budget.** The 480 MB budget applies to Neon targets only; Lakebase has no 512 MB cap.
+- **What is copied.** Every `public` object is on one list in `sync_public_to_neon.py` (#2416):
+  - `CIVIC_SERVING`: copied to Neon and to Lakebase.
+  - `LAKEBASE_SERVING`: copied to Lakebase only. These tables are read by the API but too big for Neon (about
+    1.2 GB, for example `meeting_headline`, `meeting_openpublica`, `homeless_resource`, `public_service_link`).
+  - `RUNTIME_OWNED`: written by the running app (users, claims, alerts). Never copied, and kept out of backups by
+    the Makefile's `PII_EXCLUDE_TABLES`.
+  - `NON_SERVING` and `DEDICATED_LOADER`: never copied by this tool.
+
+  A dry run warns about any object on none of these lists. Classify it before publishing.
 
 A full publish copies every served table, so it costs the most time. The daily `--from-dbt-run` mode copies
 only what changed. A full dump and restore (as in the move above) is for a new database, not for routine
