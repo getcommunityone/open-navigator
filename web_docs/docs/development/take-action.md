@@ -6,7 +6,7 @@ sidebar_label: Take action
 
 # Take action
 
-The site's goal is the 23 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+The site's goal is the 24 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
 Every action has two versions: one the reader takes for themselves, and the same action sent to someone they're helping,
 such as a parent, a partner or a neighbour. This page defines each action, its wording and the event it fires.
 
@@ -107,6 +107,18 @@ At the end of "What you can do", next to Find your town:
 - Once the site runs as the installed app, the button is hidden.
 - Installing fires `add_to_home_screen` (the `appinstalled` event, #2323).
 - The app's name in the manifest (`vite-plugin-pwa`, `vite.config.ts`) is "CommunityOne Navigator".
+
+## Add to your AI assistant (#2307)
+
+At the end of "What you can do", after Add to your phone, and on the Developers page: the reader picks their app
+(Claude, ChatGPT, Claude Code, Codex, or Cursor, VS Code and others) and copies one line to connect the MCP server.
+The steps are built by `utils/aiAssistant.ts`.
+
+- **Hidden until live.** The button shows only when the build sets `VITE_MCP_URL` to an https address. Nothing sets
+  it until the owner deploys the hosted server.
+- Opening it fires `select_content` (`action_open`, `item_id=ai_assistant`). Copying fires `add_ai_assistant` with
+  the app as `method`.
+- Reader steps and the go-live checklist: [Add CommunityOne Navigator to your AI assistant](../integrations/mcp-server.md).
 
 ## Still to come under #2305
 
