@@ -9,6 +9,7 @@ description = "Open Navigator MCP server: CommunityOne's public meeting, body an
 requires-python = ">=3.11.5"
 dependencies = [
     "mcp>=2.3,<3",
+    "uvicorn>=0.30",
     "httpx>=0.27",
     "loguru>=0.7",
     "pymupdf>=1.24",  # read_document_pages: read page ranges of agenda/minutes PDFs

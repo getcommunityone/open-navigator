@@ -214,7 +214,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.transport == "stdio":
         server.run(transport="stdio")
     else:
-        server.run(transport="streamable-http", host=args.host, port=args.port, stateless_http=True)
+        import uvicorn
+
+        from navigator_mcp.http_app import build_http_app
+
+        # --proxy-headers off: the rate limiter reads X-Forwarded-For itself, only from MCP_TRUSTED_PROXIES.
+        uvicorn.run(build_http_app(server, host=args.host), host=args.host, port=args.port, proxy_headers=False)
     return 0
 
 

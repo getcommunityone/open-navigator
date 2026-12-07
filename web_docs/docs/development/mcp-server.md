@@ -99,8 +99,16 @@ decides when.
 
 ## Rate limits
 
-The server waits at least 0.2 s between its own API calls and backs off on `429` (`Retry-After`) and `5xx`. Limits
-for callers of the hosted endpoint belong at the API edge, with the API's own rate limiting.
+**Callers of the HTTP endpoint:** 60 requests a minute per IP, bursts of 30 (one tool call is one request).
+Over the limit the server answers `429` with `Retry-After`; a blocked IP gets `403`. Set with `MCP_*` variables,
+the same names the API uses with `API_*`: `MCP_RATE_LIMIT_DEFAULT`, `MCP_IP_BLOCKLIST`, `MCP_IP_BLOCKLIST_FILE`,
+`MCP_TRUSTED_PROXIES` and the rest (see the rate limits page in these docs). The limiter is `core_lib.http.ratelimit`;
+a copy of this package installed without core-lib runs unlimited and says so in its log, so put it behind a
+gateway that limits. stdio has no limits: it serves one local client.
+
+**The server's own API calls:** it waits at least 0.2 s between calls and backs off on `429` (`Retry-After`) and
+`5xx`. Hosted in the same container as the API, point it at `OPEN_NAVIGATOR_API_BASE=http://127.0.0.1:8000`:
+loopback callers are exempt from the API's limits, which would otherwise count every assistant as one IP.
 
 ## Not yet
 
