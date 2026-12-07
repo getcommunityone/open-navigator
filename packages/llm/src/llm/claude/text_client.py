@@ -1,14 +1,42 @@
 """One-shot text call to a Claude model through the official Anthropic SDK (#848).
 
-Used by the meeting chat (``api/routes/chat_meetings.py``). The SDK reads the key from
-``ANTHROPIC_API_KEY``; this module never reads, stores or logs it.
+Used by the meeting chat (``api/routes/chat_meetings.py``). The SDK finds the credential itself:
+``ANTHROPIC_API_KEY``, else ``ANTHROPIC_AUTH_TOKEN``, else the profile ``ant auth login`` stored
+(#2221). This module never reads, stores or logs a credential's value.
 """
 
 from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
+
+
+def _ant_config_dir() -> Path:
+    """Where ``ant auth login`` keeps its profiles: ``$ANTHROPIC_CONFIG_DIR``, else ``~/.config/anthropic``."""
+    configured = (os.environ.get("ANTHROPIC_CONFIG_DIR") or "").strip()
+    return Path(configured).expanduser() if configured else Path.home() / ".config" / "anthropic"
+
+
+def claude_credentials_available() -> bool:
+    """True when the Anthropic SDK has a credential to use (#2221): an API key or auth token in the
+    environment, or a credentials file for the active ``ant auth login`` profile (``$ANTHROPIC_PROFILE``,
+    else the name in ``active_config``, else ``default``). Checks only that the file exists; never
+    opens it. An expired sign-in still counts: the request then fails with ``AuthenticationError``.
+    """
+    for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        if (os.environ.get(name) or "").strip():
+            return True
+    base = _ant_config_dir()
+    profile = (os.environ.get("ANTHROPIC_PROFILE") or "").strip()
+    if not profile:
+        try:
+            profile = (base / "active_config").read_text(encoding="utf-8").strip()
+        except OSError:
+            profile = ""
+    return (base / "credentials" / f"{profile or 'default'}.json").is_file()
+
 
 #: The chat's default model. Change it with ``CHAT_MODEL``, not here.
 DEFAULT_CHAT_MODEL = "claude-haiku-5-5"
