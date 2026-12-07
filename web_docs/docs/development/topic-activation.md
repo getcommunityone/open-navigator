@@ -38,7 +38,8 @@ On December 7, 2026 the owner added a sixth (#2292):
   addiction treatment. It is a new curated topic (100144 in `curated_topics.csv`), matched on specific phrases such as
   "community health center", "oral health", "behavioral health" and "addiction treatment". Broad words that come up in
   other business ("treatment center" matches "water treatment center", "health insurance" matches staff benefits) are
-  left out.
+  left out. It is descriptive only for now (`DESCRIPTIVE_TOPICS` in `llm.typesafe.propositions`): the map shows where
+  it came up, with no for-or-against reading, until its own screening questions are written and a paid run is approved.
 
 The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
 auditing those first is safer than showing all of them.
