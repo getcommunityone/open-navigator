@@ -22,7 +22,8 @@ export interface MapSite {
   stateCode?: string | null
 }
 
-export const SITE_INK = '#1e293b'
+/** The Data explorer's slate green (#2255): the maps share one palette. */
+export const SITE_INK = '#354F52'
 
 /** A `/api/data-centers/site-points` item as a map site (#2233). */
 export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null }): MapSite {
@@ -31,7 +32,7 @@ export function toMapSite(p: { id: string; name: string; status: string; latitud
 
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
-  under_construction: { fill: '#64748b', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
+  under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
 }
 
@@ -75,8 +76,8 @@ export interface SiteCluster<T extends { site: { status: string | null } } = { s
   counts: Record<SiteStatus, number>
 }
 
-/** The cluster bubble's colour: the map toggle's navy, the same for every status (the hover lists them). */
-export const CLUSTER_FILL = '#14305e'
+/** The cluster bubble's colour: the explorer's slate green, the same for every status (the hover lists them). */
+export const CLUSTER_FILL = SITE_INK
 
 /**
  * Greedy clustering in map units: each site joins the first cluster whose centre is within `radius`, else starts one.
