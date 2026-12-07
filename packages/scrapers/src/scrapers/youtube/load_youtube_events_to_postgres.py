@@ -3099,13 +3099,14 @@ class YouTubeEventsLoader:
                     logger.info(f"    No new videos found (already up to date)")
                     continue
 
-                if self.title_regex is not None:
-                    videos, skipped_title = filter_videos_by_title(videos, self.title_regex)
+                title_regex = getattr(self, "title_regex", None)  # tests may build the loader without __init__
+                if title_regex is not None:
+                    videos, skipped_title = filter_videos_by_title(videos, title_regex)
                     if skipped_title:
                         logger.info(
                             "    Filtered out {} video(s) whose title does not match {!r}",
                             skipped_title,
-                            self.title_regex.pattern,
+                            title_regex.pattern,
                         )
                     if not videos:
                         logger.info("    No videos match the title filter")
