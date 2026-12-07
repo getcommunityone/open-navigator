@@ -6,12 +6,15 @@ import SiteHeader from './SiteHeader'
 import PageClose from './PageClose'
 import { showsPageClose } from '../lib/pageClose'
 import { PLACE_PICK_STATE } from '../hooks/usePlacePick'
+import { useStickyPlace } from '../hooks/useStickyPlace'
 
 export default function Layout() {
   // A place picked in the header rewrites ?state=&city=; most pages read their scope from the URL once, on mount, so the
   // page is remounted after that navigation commits and its label, query and results follow the new place together
   // (#1191, CLAUDE.md). Keyed on the pick marker in history state, so in-page URL changes never remount.
   const routerLocation = useLocation()
+  // #2426: Back to a page from before a header pick keeps the picked place.
+  useStickyPlace()
   const pickedAt = (routerLocation.state as Record<string, unknown> | null)?.[PLACE_PICK_STATE]
   const lastPick = useRef(pickedAt)
   const [placeKey, setPlaceKey] = useState(0)
