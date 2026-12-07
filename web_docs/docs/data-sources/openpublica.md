@@ -104,7 +104,10 @@ the transcript, to `claude-haiku-5-5` through the Message Batches API, with the 
 not in the source, names of private people, house numbers and children. House numbers are also stripped in code. Votes are kept only "as reported". An
 agenda-only summary becomes "on the agenda", never decisions. Results go to
 `bronze.bronze_openpublica_summary_rewrite` (PK `meeting_id`, `prompt_version`). Batches are tracked in
-`bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text.
+`bronze.bronze_openpublica_rewrite_batch`. A cut-off or refused answer is stored with that status and no text. The full
+run is several times the Batch API's 256 MB per-batch cap, so `submit` splits it into batches of about 200 MB (3
+for all 64,575 summaries) and records each batch's meeting ids; a meeting in a batch not yet collected is never sent
+again (#2286).
 
 Both runs are paid and need the owner's yes for each run (`AGENTS.md`, "GPU and paid compute"). Usage is logged
 through `llm.usage`, as stage `openpublica_jev_screen` or `openpublica_rewrite`.
