@@ -93,6 +93,20 @@ Lifecycle: [Development docs hygiene](web_docs/docs/development/development-docs
 - Everything in `CLAUDE.md`, "Branch & PR Workflow" still applies: never push to `main`, never force-push, required
   checks green before merge.
 
+## UX: simple first
+
+When you design or change anything a person sees, simplicity and usability come before completeness (owner, #2231).
+
+- **Answer one question.** Choose the simplest design that answers the reader's question. Add a control, colour or note
+  only when the reader needs it.
+- **One thing at a time.** Show one layer on a map and one measure on a chart. A topic map shows comment colours where
+  the public took sides. Where it didn't, the data-centers map shows data center locations and other topics show
+  cities. Never more than one of those three.
+- **No colour without data.** If a colour or layer carries little or no data (for example, no public comments), drop
+  it rather than explain it in the key.
+- **Plain words.** Say a rank as a rank ("the most of any state for its population"). Put the method, such as a rate
+  per 100,000, in a note.
+
 ## Privacy and data ethics
 
 Citizens' privacy comes first. Every agent follows these rules, the minimum the law requires and the standard we hold
