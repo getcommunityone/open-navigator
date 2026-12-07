@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { drillThen, isDrilling, easeOutCubic, groupFrame, readViewBox, viewBoxPath, widen, type ViewBox } from './heroZoom'
+import { drillThen, isDrilling, easeOutCubic, easeInOutCubic, frameOfBounds, groupFrame, readViewBox, smoothViewBoxPath, viewBoxPath, widen, HERO_ZOOM_MS, type ViewBox } from './heroZoom'
 
 describe('easeOutCubic', () => {
   it('runs 0 to 1 with a fast start, clamped', () => {
@@ -125,5 +125,38 @@ describe('drillThen (#2125)', () => {
     vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
+  })
+})
+
+describe('the smooth national -> state flight (#2402)', () => {
+  const nation: ViewBox = [-4, -4, 983, 618]
+  const state: ViewBox = [700, 400, 160, 180]
+  it('is one eased move of about 600 to 800 ms', () => {
+    expect(HERO_ZOOM_MS).toBeGreaterThanOrEqual(600)
+    expect(HERO_ZOOM_MS).toBeLessThanOrEqual(800)
+    expect(easeInOutCubic(0)).toBe(0)
+    expect(easeInOutCubic(1)).toBe(1)
+    expect(easeInOutCubic(0.5)).toBeCloseTo(0.5, 6)
+    expect(easeInOutCubic(0.1)).toBeLessThan(0.1)
+  })
+  it('starts at the old frame, lands on the new one and keeps its width between them', () => {
+    const at = smoothViewBoxPath(nation, state)
+    expect(at(0)).toEqual(nation)
+    expect(at(1)).toEqual(state)
+    for (const t of [0.2, 0.5, 0.8]) {
+      const [, , w, h] = at(t)
+      expect(w).toBeGreaterThan(0)
+      expect(h).toBeGreaterThan(0)
+      expect(Number.isFinite(w + h)).toBe(true)
+    }
+    expect(at(0.5)[2]).toBeLessThan(nation[2])
+    expect(at(0.5)[2]).toBeGreaterThan(state[2])
+  })
+})
+
+describe('frameOfBounds', () => {
+  it('pads the box and never goes under the minimum', () => {
+    expect(frameOfBounds([0, 0, 100, 50], 0.1, 10)).toEqual([-10, -5, 120, 60])
+    expect(frameOfBounds([10, 10, 12, 12], 0.1, 40)).toEqual([-9, -9, 40, 40])
   })
 })
