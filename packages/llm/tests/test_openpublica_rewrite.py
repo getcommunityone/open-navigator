@@ -98,10 +98,11 @@ def test_house_numbers_are_stripped_keeping_the_street() -> None:
 
 
 def test_numbers_that_are_not_house_numbers_stay() -> None:
-    for text in ("Approved 12 contracts", "(vote 5-2, as reported)", "$3 million for library materials", "Ordinance 9708 adopted"):
+    for text in ("Approved 12 contracts", "(vote 5-2, as reported)", "$3 million for library materials", "Ordinance 9708 adopted", "3 Court Street cases heard"):
         assert rw.strip_house_numbers(text) == (text, 0)
 
 
 def test_result_row_strips_house_numbers() -> None:
     row = rw.result_row(_result("succeeded", text="A variance at 1140 Ohio Street approved."), batch_id="b", version="v")
     assert row["summary_text"] == "A variance at Ohio Street approved."
+    assert row["house_numbers_removed"] == 1

@@ -67,22 +67,26 @@ CREATE TABLE IF NOT EXISTS {REWRITE_TABLE} (
     input_tokens    integer,
     output_tokens   integer,
     error           text,
+    house_numbers_removed integer,
     created_at      timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (meeting_id, prompt_version)
 );
+ALTER TABLE {REWRITE_TABLE} ADD COLUMN IF NOT EXISTS house_numbers_removed integer;
 """
 
 UPSERT_SQL = f"""
 INSERT INTO {REWRITE_TABLE} (
-    meeting_id, prompt_version, model, batch_id, status, summary_text, input_tokens, output_tokens, error, created_at
+    meeting_id, prompt_version, model, batch_id, status, summary_text, input_tokens, output_tokens, error,
+    house_numbers_removed, created_at
 ) VALUES (
     %(meeting_id)s, %(prompt_version)s, %(model)s, %(batch_id)s, %(status)s, %(summary_text)s, %(input_tokens)s,
-    %(output_tokens)s, %(error)s, %(created_at)s
+    %(output_tokens)s, %(error)s, %(house_numbers_removed)s, %(created_at)s
 )
 ON CONFLICT (meeting_id, prompt_version) DO UPDATE SET
     model = EXCLUDED.model, batch_id = EXCLUDED.batch_id, status = EXCLUDED.status,
     summary_text = EXCLUDED.summary_text, input_tokens = EXCLUDED.input_tokens,
-    output_tokens = EXCLUDED.output_tokens, error = EXCLUDED.error, created_at = EXCLUDED.created_at
+    output_tokens = EXCLUDED.output_tokens, error = EXCLUDED.error,
+    house_numbers_removed = EXCLUDED.house_numbers_removed, created_at = EXCLUDED.created_at
 """
 
 
@@ -91,8 +95,9 @@ _STREET_TYPES = (
     "Circle|Cir|Terrace|Ter|Trail|Trl|Pike|Square|Sq|Loop"
 )
 # A house number before a street name: "1800 Whipple Drive", "2602 Bayshore Blvd", "916/926 East 19th Street".
+# Two digits or more, so a count before a street-named thing stays ("3 Court Street cases").
 _HOUSE_NUMBER_RE = re.compile(
-    rf"\b\d{{1,6}}[A-Za-z]?(?:\s*[-/–&]\s*\d{{1,6}}[A-Za-z]?)*\s+"
+    rf"\b\d{{2,6}}[A-Za-z]?(?:\s*[-/–&]\s*\d{{1,6}}[A-Za-z]?)*\s+"
     rf"(?=(?:(?:North|South|East|West|N|S|E|W)\.?\s+)?(?:[A-Z0-9][\w'.-]*\s+){{1,4}}(?:{_STREET_TYPES})\b)"
 )
 
@@ -165,6 +170,7 @@ def result_row(result: Any, *, batch_id: str, version: str, model: str = MODEL) 
         "input_tokens": None,
         "output_tokens": None,
         "error": None,
+        "house_numbers_removed": None,
         "created_at": datetime.now(UTC),
     }
     if result.result.type == "succeeded":
@@ -186,6 +192,7 @@ def result_row(result: Any, *, batch_id: str, version: str, model: str = MODEL) 
                 logger.info("{}: removed {} house number(s)", result.custom_id, removed)
             row["status"] = "ok"
             row["summary_text"] = text
+            row["house_numbers_removed"] = removed
     elif result.result.type == "errored":
         err = getattr(result.result, "error", None)
         inner = getattr(err, "error", err)
@@ -262,9 +269,13 @@ def submit(args: argparse.Namespace) -> dict[str, Any]:
         import anthropic
 
         client = anthropic.Anthropic()
-        batch = client.messages.batches.create(requests=requests)
+        # Tables first: a batch that is paid for but has nowhere to be recorded can't be collected.
         with conn.cursor() as cur:
             cur.execute(CREATE_SQL)
+        conn.commit()
+        batch = client.messages.batches.create(requests=requests)
+        logger.info("Created batch {} ({:,} requests); recording it", batch.id, len(requests))
+        with conn.cursor() as cur:
             cur.execute(
                 f"INSERT INTO {BATCH_TABLE} (batch_id, prompt_version, model, request_count, processing_status) "
                 "VALUES (%s, %s, %s, %s, %s)",
@@ -286,6 +297,7 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
     summary: dict[str, Any] = {"batches": 0, "still_processing": 0, "rows": {}}
     try:
         with conn.cursor() as cur:
+            cur.execute(CREATE_SQL)
             cur.execute(f"SELECT batch_id, prompt_version, model FROM {BATCH_TABLE} WHERE collected_at IS NULL")
             pending = cur.fetchall()
         for batch_id, version, model in pending:
@@ -301,11 +313,19 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
                 logger.info("Batch {} is {} ({})", batch_id, batch.processing_status, batch.request_counts)
                 continue
             counts: dict[str, int] = {}
+            rows: list[dict[str, Any]] = []
             for result in client.messages.batches.results(batch_id):
                 row = result_row(result, batch_id=batch_id, version=version, model=model)
                 counts[row["status"]] = counts.get(row["status"], 0) + 1
+                rows.append(row)
                 with conn.cursor() as cur:
                     cur.execute(UPSERT_SQL, row)
+            with conn.cursor() as cur:
+                cur.execute(f"UPDATE {BATCH_TABLE} SET collected_at = now() WHERE batch_id = %s", [batch_id])
+            conn.commit()
+            # Usage only after the commit: a crash before it leaves the batch uncollected, and a re-run must not
+            # log the same tokens twice.
+            for row in rows:
                 if row["input_tokens"] is not None:
                     record_llm_call(
                         provider="anthropic",
@@ -317,9 +337,6 @@ def collect(args: argparse.Namespace) -> dict[str, Any]:
                         stage="openpublica_rewrite",
                         video_id=row["meeting_id"],
                     )
-            with conn.cursor() as cur:
-                cur.execute(f"UPDATE {BATCH_TABLE} SET collected_at = now() WHERE batch_id = %s", [batch_id])
-            conn.commit()
             summary["batches"] += 1
             for k, v in counts.items():
                 summary["rows"][k] = summary["rows"].get(k, 0) + v
