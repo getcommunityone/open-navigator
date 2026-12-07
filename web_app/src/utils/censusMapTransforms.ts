@@ -74,20 +74,17 @@ export function metricToDisplayT(
   }
 }
 
-/** Multi-stop ramp (readable light end → sky → blue → navy). Low end is darker
- *  than typical sequential blues so the floor of the scale still reads against
- *  the pale-blue map panel — otherwise the lowest-bucket places (e.g.
- *  Tuscaloosa city in a Tuscaloosa-County drill-down) fade into the
- *  background and look unfilled. */
-const CHORO_RGB_STOPS: { t: number; rgb: [number, number, number] }[] = [
-  { t: 0, rgb: [170, 184, 210] },
-  { t: 0.12, rgb: [176, 195, 224] },
-  { t: 0.28, rgb: [165, 198, 236] },
-  { t: 0.44, rgb: [125, 211, 252] },
-  { t: 0.58, rgb: [56, 189, 248] },
-  { t: 0.72, rgb: [59, 130, 246] },
-  { t: 0.86, rgb: [29, 78, 216] },
-  { t: 1, rgb: [23, 37, 84] },
+/** One-hue sequential blue ramp, light (low) to dark (high), with relative luminance falling at every step (#2258).
+ *  The old ramp went lavender → bright cyan → blue, so a middle value could look lighter than a low one. The low end
+ *  stays mid-blue rather than near white so the floor of the scale still reads against the pale-blue map panel
+ *  (e.g. Tuscaloosa city in a Tuscaloosa-County drill-down). */
+export const CHORO_RGB_STOPS: { t: number; rgb: [number, number, number] }[] = [
+  { t: 0, rgb: [163, 188, 221] },
+  { t: 0.2, rgb: [140, 178, 220] },
+  { t: 0.4, rgb: [103, 153, 211] },
+  { t: 0.6, rgb: [64, 122, 196] },
+  { t: 0.8, rgb: [32, 86, 170] },
+  { t: 1, rgb: [16, 45, 110] },
 ]
 
 function lerpChannel(a: number, b: number, u: number): number {
