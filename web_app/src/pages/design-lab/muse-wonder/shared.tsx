@@ -4,7 +4,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import api from '../../../lib/api'
-import { excerptAroundMark, highlightSnippet } from '../../../lib/highlight'
+import { highlightSnippet } from '../../../lib/highlight'
 import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts, fetchTopicPlaces } from '../../../api/topics'
 import { fetchTopicUpcoming, type UpcomingItem } from '../../../api/topicUpcoming'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
@@ -319,8 +319,8 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
           {s.quote ? (
             <figure className="m-0">
               {s.kind === 'record' && s.recordTitle && !titleRepeats && <p className="mw-record-title m-0 mb-1">{s.recordTitle}</p>}
-              <blockquote className="mw-quote m-0">{highlightSnippet(more || !isPhoneNow() ? s.quote : excerptAroundMark(s.quote, 120).replace(/…\s*…/g, '…'))}</blockquote>
-              {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Less' : 'More'}</button>}
+              <blockquote className="mw-quote m-0">{highlightSnippet(more || !isPhoneNow() ? s.quote : sentenceExcerpt(s.quote, 170))}</blockquote>
+              {s.quote.replace(/<[^>]+>/g, '').length > 130 && <button type="button" className="mw-more mw-phone-only" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Show less' : 'Read the full quote'}</button>}
               <figcaption className="mw-source">
                 {[s.speaker, s.quotePlace, when, s.kind === 'record' ? 'Decision record' : 'Meeting recording, auto-transcribed'].filter(Boolean).join(' · ')}
                 {s.sourceUrl && <> · <a className="mw-table-link" href={s.sourceUrl} target={s.sourceUrl.startsWith('http') ? '_blank' : undefined} rel="noreferrer">{s.kind === 'record' ? 'Open the record' : 'Watch the moment'}</a></>}
@@ -421,13 +421,30 @@ function useBodies(jurisdictionId: string | null | undefined) {
   })
 }
 
+/**
+ * #2116 round 16: the phone quote keeps whole sentences: the sentence holding the first highlight, plus the one before
+ * it while the result stays under `max` characters, so the excerpt reads on its own. Falls back to the whole quote.
+ */
+export function sentenceExcerpt(html: string, max: number): string {
+  const sentences = html.match(/[^.!?]+[.!?]+["”’)]*\s*|[^.!?]+$/g)
+  if (!sentences || sentences.length < 2) return html
+  const plain = (t: string) => t.replace(/<[^>]+>/g, '')
+  let i = sentences.findIndex((t) => /<mark/i.test(t))
+  if (i < 0) i = 0
+  let out = sentences[i]!.trim()
+  if (i > 0 && plain(sentences[i - 1]! + out).length <= max) out = `${sentences[i - 1]!.trim()} ${out}`
+  else if (i + 1 < sentences.length && plain(out + sentences[i + 1]!).length <= max) out = `${out} ${sentences[i + 1]!.trim()}`
+  const start = sentences.slice(0, i).join('').length > 0 && !out.startsWith(sentences[0]!.trim())
+  return `${start ? '… ' : ''}${out}`
+}
+
 function CityRecordLine({ state, city }: { state: string | null; city: string | null }) {
   const rec = useCityRecord(state, city)
   if (!city || !rec.meetingsHref) return null
   return (
     <p className="m-0 mt-2 text-[16px]">
-      {rec.latest && <>Newest {city} agenda we have collected: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
-      {rec.latest && (Date.now() - Date.parse(rec.latest.date)) / 864e5 > 90 && <span className="text-sm" style={{ color: 'var(--mw-muted)' }}>({Math.floor((Date.now() - Date.parse(rec.latest.date)) / (30.44 * 864e5))} months ago; newer agendas may be missing.) </span>}
+      {rec.latest && <>Newest {city} agenda document we hold: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
+      {rec.latest && (Date.now() - Date.parse(rec.latest.date)) / 864e5 > 90 && <span className="text-sm" style={{ color: 'var(--mw-muted)' }}>({Math.floor((Date.now() - Date.parse(rec.latest.date)) / (30.44 * 864e5))} months old; agendas for later meetings aren't collected yet.) </span>}
       <Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `All ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings →` : `All ${city} meetings →`}</Link>
     </p>
   )
@@ -504,7 +521,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
     first = (
       <button type="button" className="mw-action text-left" onClick={() => { window.dispatchEvent(new Event('mw-open-place')); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
         <span className="mw-eyebrow">Start with your place</span>
-        <strong>See your town&apos;s meetings, votes and quotes</strong>
+        <strong>Enter your town to see who decides there, when they last met, and what they voted on</strong>
         <span className="mw-btn mw-btn-sm self-start">Enter your town</span>
       </button>
     )
@@ -555,7 +572,7 @@ export function TakePart({ state, city }: { state: string | null; city: string |
         {primary && city ? (
           <Link className="mw-action" to={rec.meetingsHref ?? '#mw-upcoming'}>
             <span className="mw-eyebrow">Who decides in {city}</span>
-            <strong>{primary.body_name}{primary.member_count ? ` · ${primary.member_count} members` : ''}{primary.last_meeting_date ? `, last met ${humanDate(primary.last_meeting_date)}` : ''}</strong>
+            <strong>{primary.body_name}{primary.member_count ? ` · ${primary.member_count} members` : ''}{primary.last_meeting_date ? `, last meeting on record ${humanDate(primary.last_meeting_date)}` : ''}</strong>
             <span className="mw-note">{members.slice(0, 4).map((m) => `${m.member_name}${m.district ? ` (${m.district})` : m.role_title ? ` (${m.role_title})` : ''}`).join(' · ')}{members.length > 4 ? ` · and ${members.length - 4} more` : ''}</span>
             <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">See their meetings and votes</span>
           </Link>

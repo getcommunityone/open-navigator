@@ -74,6 +74,7 @@ export default function SearchConcept() {
           {['data center', 'Flock cameras', 'property tax', 'zoning', 'school budget', 'water fluoridation', 'short-term rentals'].map((t) => (
             <Link key={t} className="mw-pill" to={`?${(() => { const n = new URLSearchParams(sp); n.set('q', t); return n })()}`} onClick={() => setQ(t)}>{t}</Link>
           ))}
+          <Link className="mw-pill mw-phone-only" to="/topics">All topics →</Link>
         </nav>
         <nav aria-label="On this page" className="mw-jump">
           {[['mw-stories', 'Stories'], ['mw-where', 'Map'], ['mw-upcoming', 'Meetings'], ['mw-facts', 'Census'], ['mw-take-part', 'Take part']].map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
@@ -114,7 +115,7 @@ export default function SearchConcept() {
       )}
 
       <section className="mw-wrap mw-section" id="mw-stories">
-        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label}. A card that uses a wider area says so. Follow adds a topic to your feed (free sign-in).`} />
+        <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label === "National" ? "the United States" : label}. A card that uses a wider area says so. Follow adds a topic to your feed (free sign-in).`} />
         <StoriesGrid state={state} city={city} />
       </section>
 

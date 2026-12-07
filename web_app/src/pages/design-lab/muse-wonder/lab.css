@@ -173,5 +173,5 @@
 .lab-muse-wonder .mw-card-follow { font-size: 15px; align-self: flex-start; min-height: 44px; display: inline-flex; align-items: center; }
 .lab-muse-wonder .mw-chip-wide { display: inline-block; background: #fffbeb; border: 1px solid #fde68a; color: #78350f; border-radius: 8px; padding: 1px 8px; font-size: 13px; font-weight: 600; margin-right: 4px; }
 .lab-muse-wonder .mw-story-grid > * { height: 100%; }
-@media (max-width: 760px) { .lab-muse-wonder .mw-hero-chips { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 4px 0; justify-content: center; } .lab-muse-wonder .mw-hero-chips .mw-pill:nth-child(n+6) { display: none; } }
+@media (max-width: 760px) { .lab-muse-wonder .mw-hero-chips { flex-wrap: wrap; overflow: visible; -webkit-mask-image: none; mask-image: none; padding: 4px 0; justify-content: center; } .lab-muse-wonder .mw-hero-chips .mw-pill:nth-child(n+6):not(.mw-phone-only) { display: none; } }
 .lab-muse-wonder .mw-card-follow { margin-top: auto; }

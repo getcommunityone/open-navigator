@@ -57,3 +57,14 @@ describe('readablePlace', () => {
     expect(readablePlace('Alabama')).toEqual({ name: 'Alabama', kind: null })
   })
 })
+
+import { sentenceExcerpt } from './shared'
+describe('sentenceExcerpt (#2116 round 16)', () => {
+  it('keeps the sentence with the highlight and its neighbour, whole', () => {
+    const q = 'A girl went missing in South Carolina. She was taken to Arkansas, and they caught her with <mark>flock</mark> cameras. Then the vote came.'
+    expect(sentenceExcerpt(q, 170)).toBe('A girl went missing in South Carolina. She was taken to Arkansas, and they caught her with <mark>flock</mark> cameras.')
+  })
+  it('returns a one-sentence quote unchanged', () => {
+    expect(sentenceExcerpt('Only one <mark>line</mark>', 50)).toBe('Only one <mark>line</mark>')
+  })
+})

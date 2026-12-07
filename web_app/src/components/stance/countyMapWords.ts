@@ -32,8 +32,8 @@ export const OFFICIALS_ONLY_LABEL = 'Only officials’ position is known (see th
 export const RING_LABEL = 'Circle: a city or town with meetings (bigger = more meetings)'
 /** The square drawn on a school district that has meetings (#1707). */
 /** #2264: the national stance map's squares fill each state's shape; the colour bands are the real shares, not a count of squares. */
-export const STATE_GRID_CAPTION_SPEAKERS = "squares fill each state's shape; colour bands show the share of speakers on each side"
-export const STATE_GRID_CAPTION_MEETINGS = "squares fill each state's shape; colour bands show the share of meetings leaning each way"
+export const STATE_GRID_CAPTION_SPEAKERS = "each state is split left to right by the share of its speakers on each side; a square is part of the shape, not one meeting"
+export const STATE_GRID_CAPTION_MEETINGS = "each state is split left to right by the share of its meetings leaning each way; a square is part of the shape, not one meeting"
 
 export const SCHOOL_RING_LABEL = 'Square: a school district with meetings'
 
