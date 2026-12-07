@@ -82,6 +82,7 @@ import { optionLabel } from '../utils/storyQuestion'
 import { useStoryScope, type StoryScopeState } from '../hooks/useStoryScope'
 import { useTopicStories } from '../hooks/useTopicStories'
 import { foldPlacePossessive, placeWithPossessive, scopePlaceName, splitCaptionAtPlace, splitTextAtPlace } from '../utils/captionPlace'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
 
 /** How long a first answer stays on screen, locked, before the story moves on. */
@@ -409,6 +410,8 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
           else next.delete('city')
           // A place change always restarts on Overview (#1367); never keep the old place's ?screen=.
           next.set('screen', 'overview')
+          // #2332: a new story place resets the map's own drill, so the map follows the place chosen.
+          next.delete(MAP_STATE_PARAM)
           return next
         },
         { replace: true },

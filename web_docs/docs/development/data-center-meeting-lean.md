@@ -224,6 +224,10 @@ Owner, 2026-12-07: the map should drill down like the Data explorer map, on the 
   link is the only way from the map into a place's story. On a meetings-only topic, the link opens the state's meetings.
 - On the home cards, clicking a county shows what was said there; it no longer opens the story. On the story page, the
   county's list of towns still narrows the story, because it is an explicit list.
+- #2332 (owner, 2026-12-07, on #1252: "should not drill down to story at all from map"): the topic story pages
+  (`pages/TopicStory.tsx`, every topic but data centers) drill the same way, and a click on a town's ring opens its
+  county's list instead of narrowing the story. Choosing a state in a county map's picker moves the map, not the story.
+  "United States" on a state story still widens the story, as on the home cards, because the map has no other way out.
 - When the story already speaks for the state, there is no bar and no story link: the reader is already in that story.
 
 ## Limits

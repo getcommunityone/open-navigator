@@ -129,8 +129,8 @@ interface Props {
   /** Called at the click, before the drill's zoom (#1564): the page can warm what the next view needs meanwhile. */
   onDrillStart?: (city: string | null) => void
   /**
-   * Story screens (#1707): a click, tap or Enter on a town's ring narrows the story to that town. A click on a county lists the
-   * places in it that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
+   * Story screens (#1707): a click on a county, or on a town's ring (#2332: no map click narrows the story by itself), lists the
+   * places in the county that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
    */
   onTown?: (city: string) => void
   /**
@@ -835,7 +835,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const share = ringMax > 0 ? Math.sqrt(Math.max(0, g.place.meetings) / ringMax) : 0
             const rad = grid.step * Math.max(mine ? 1 : 0.55, 0.55 + 0.9 * share)
             const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
-            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
+            // #2332 (owner: no map click opens or narrows a story): a ring opens its county's place list; the list's buttons narrow.
+            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
               fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)), restrict)) : 'transparent') : 'transparent',
@@ -861,7 +862,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 ? {
                     tabIndex: 0,
                     role: 'button',
-                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Narrow the story to it'}.`,
+                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Show the places in its county'}.`,
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()

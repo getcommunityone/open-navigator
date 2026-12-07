@@ -296,7 +296,8 @@ export default function StoryScreenView(p: Props) {
                           positions={reading?.chosenQuestion ? questionPositions(topicPositions(p.topicSlug), reading.chosenQuestion) : topicPositions(p.topicSlug)}
                           passages={mapOnly ? undefined : mentions?.items}
                           labelledBy={`story-h-${screen.id}`}
-                          onPickState={(code) => (mapOnly ? mapDrill.open(code) : drill(code, () => p.onBroaden(code, null)))}
+                          // #2332: choosing a state moves the map, never the story. "United States" on a scoped story widens it, as on the home cards.
+                          onPickState={(code) => (code || mapOnly ? mapDrill.open(code) : drill(code, () => p.onBroaden(code, null)))}
                           onTown={mapOnly ? undefined : (city) => p.onBroaden(scope.stateCode ?? null, city)}
                           fallback={statesMap()}
                         />
