@@ -513,6 +513,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const statesMap = (
     <StoryStatesMap
       siteLayer={def.slug === 'data-centers'}
+      cameraLayer={def.slug === 'license-plate-readers'}
       byState={national.data?.states}
       quotes={quotes}
       highlight={stateCode}

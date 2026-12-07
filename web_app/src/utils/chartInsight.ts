@@ -127,7 +127,11 @@ function leanFinding(i: InsightInput): Insight | null {
   if (n / total < 0.5) return null
   const verb = side === 'against' ? 'opposed' : 'supported'
   const about = i.leanSubject ?? i.subject
-  let title = `The public mostly ${verb} ${about}: ${fmt(n)} of ${fmt(total)} ${noun}`
+  // #2275: "mostly" only for a clear majority (60% or more); a closer split says what it is, with the share.
+  const pct = Math.round((n / total) * 100)
+  let title = pct >= 60
+    ? `The public mostly ${verb} ${about}: ${fmt(n)} of ${fmt(total)} ${noun}`
+    : `More of the public ${side === 'against' ? 'opposed' : 'supported'} ${about} than ${side === 'against' ? 'supported' : 'opposed'} it: ${fmt(n)} of ${fmt(total)} ${noun} (${pct}%)`
   let support = `${fmt(n)} of ${fmt(total)} ${noun} ${side === 'against' ? 'were against' : 'were for'}.`
   const c = i.concern
   if (side === 'against' && c && c.count >= MIN_MEETINGS && c.of > 0 && c.count / c.of >= 0.3) {

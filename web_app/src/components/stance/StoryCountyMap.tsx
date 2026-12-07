@@ -60,9 +60,10 @@ import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { CLUSTER_KEY, drawableSites, siteCredit, siteKey, type MapSite } from './siteMarkers'
-import { layerNote, resolveLayer, type MapLayer } from './mapLayer'
+import { layerNote, resolveLayer, type MapLayer, type PickableLayer } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import SiteMarks from './SiteMarks'
+import CameraLayerFrame from './CameraLayerFrame'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -182,7 +183,9 @@ interface Props {
   /** The layer the reader asked for (`?layer=`, #2233); null: comments where a comment took a side, else sites, else cities. */
   layer?: MapLayer | null
   /** Switches between comments and data center locations; the switch shows only where there are sites. */
-  onLayer?: (layer: 'comments' | 'sites') => void
+  onLayer?: (layer: PickableLayer) => void
+  /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
+  cameraLayer?: boolean
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -198,7 +201,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, layer: requestedLayer = null, onLayer }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, layer: requestedLayer = null, onLayer, cameraLayer = false }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -439,7 +442,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const hasSides = positionReading
     ? [...placed.fills.values()].some((f) => f === 'for' || f === 'against') || [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
     : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
-  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0 })
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0, hasCameras: cameraLayer })
   const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
@@ -719,6 +722,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: shown === 'sites' ? [...siteRows, ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])] : placeRows, reading: [] as LegendItem[] }
   const note = layerNote(choice)
 
+  // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (shown === 'cameras')
+    return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations="cameras" /> : null} />
+
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
     // The layout follows the state's shape (#1309, owner 27 Nov 2026): a tall state in a wide column puts the title, key and
@@ -757,10 +764,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl || (siteMarks.length > 0 && onLayer) ? (
+          chrome || compareControl || ((siteMarks.length > 0 || cameraLayer) && onLayer) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {siteMarks.length > 0 && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} />}
+              {(siteMarks.length > 0 || cameraLayer) && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations={cameraLayer ? 'cameras' : 'sites'} />}
               {shown === 'comments' && compareControl}
               {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
@@ -817,9 +824,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             )
           })}
           {shown === 'cities' && rings.map((g) => {
+            const ringMax = Math.max(0, ...rings.map((r) => r.place.meetings || 0))
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
-            const rad = grid.step * (mine ? 1 : 0.7)
+            // #2247: a ring's area grows with its meetings (square-root scale), so the map shows which towns had more.
+            const share = ringMax > 0 ? Math.sqrt(Math.max(0, g.place.meetings) / ringMax) : 0
+            const rad = grid.step * Math.max(mine ? 1 : 0.55, 0.55 + 0.9 * share)
             const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
             const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
             const common = {

@@ -1,3 +1,4 @@
+import { STATE_GRID_CAPTION_MEETINGS, STATE_GRID_CAPTION_SPEAKERS } from '../stance/countyMapWords'
 import { sumStances } from '../../utils/boxSplit'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
@@ -38,10 +39,11 @@ import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
-import { CLUSTER_KEY, drawableSites, siteCredit, siteKey, toMapSite } from '../stance/siteMarkers'
-import { layerNote, parseLayer, resolveLayer } from '../stance/mapLayer'
+import { CLUSTER_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
+import { layerNote, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
+import CameraLayerFrame from '../stance/CameraLayerFrame'
 import LayerSwitch from '../stance/LayerSwitch'
-import SiteMarks from '../stance/SiteMarks'
+import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -143,6 +145,8 @@ interface Props {
   officialsTotal?: number | null
   /** The data-centers maps (#2233): a "Show: Comments · Data center locations" switch and every mapped site. */
   siteLayer?: boolean
+  /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
+  cameraLayer?: boolean
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
    *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
   stanceLoading?: boolean
@@ -389,7 +393,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -411,7 +415,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     retry: 1,
     select: (d) => drawableSites((d.items ?? []).map(toMapSite)),
   })
-  const onLayer = (l: 'comments' | 'sites') =>
+  const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -606,9 +610,23 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2233: the layer shown. Only the data-centers maps switch; other topics keep their comment map.
   const siteList = siteLayer ? sitePoints.data ?? [] : []
   const hasSides = (boxes ?? []).some((b) => b.side === 'for' || b.side === 'against') || (stance ?? []).some((s) => (s.public_against_meetings ?? 0) > 0)
-  const choice = siteLayer && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : { layer: 'comments' as const, fellBack: false }
+  const choice: LayerChoice = siteLayer && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : cameraLayer ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: false, hasCameras: true }) : { layer: 'comments', fellBack: false }
   const showSites = choice.layer === 'sites'
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
+  // #2253: the national sites map is the Data explorer's Bubbles view: plain states, one counted circle per state. The box
+  // grid is not drawn there (its grey boxes read as a hatch); the zoomed state keeps each site's mark.
+  const siteBubblesOn = showSites && !grid.zoomed
+  const featByCode = new Map(grid.feats.map((f) => [STATE_FIPS_TO_CODE[f.id], f] as const))
+  const siteBubbles = siteBubblesOn
+    ? stateSiteBubbles(
+        siteMarks.map((m) => m.site),
+        (code) => {
+          const f = featByCode.get(code)
+          return f ? featCentre(f) : null
+        },
+        grid.step,
+      )
+    : []
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
     if (showSites) return HOUSE_THEME.neutral
@@ -767,7 +785,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     const loaded = preloadStoryRoutes()
     onDrillStart?.(code)
     const svg = mapWrapRef.current?.querySelector<SVGSVGElement>('svg[data-national-grid]')
-    drillThen(svg, { selector: `rect[data-state="${code}"]` }, () =>
+    drillThen(svg, { selector: `[data-state="${code}"]` }, () =>
       // The chunk is normally in by now. A transition keeps the zoomed map on screen until the route is ready, so the switch
       // never shows the route's "Loading Data story…" fallback (a slow network waits at most 1.5 s, then navigates anyway).
       // The promise holds the map at its zoomed frame until the route has swapped (drillThen restores it after).
@@ -819,10 +837,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
-  const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption].filter(Boolean).join(' · ')
+  // #2247, #2264: say what the colour bands mean; a square is part of the state's shape, never one meeting.
+  const unitCaption = !positionReading && hasStance && split.length > 0 ? (byMeetings ? STATE_GRID_CAPTION_MEETINGS : STATE_GRID_CAPTION_SPEAKERS) : null
+  const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption, unitCaption].filter(Boolean).join(' · ')
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
-    ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
+    // #2275: no separate pink entry; those areas are drawn in the same red as Spoke against, and the note says why.
     hasStance
       ? stanceMapKey.meetingsRamp(words ? `${missingLegend(words)} (darker = more meetings)` : byMeetings ? 'Meetings, not read yet (darker = more meetings)' : undefined)
       : stanceMapKey.meetingsRamp(`Meetings where ${subject} came up (darker = more meetings)`),
@@ -831,8 +851,19 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
-  const { key: legend, reading: readingKey } = showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  const { key: legend, reading: readingKey } = siteBubblesOn ? { key: siteBubbles.length > 0 ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
   const layerLine = layerNote(choice)
+
+  // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (choice.layer === 'cameras') {
+    const camState = zoom?.stateCode ?? null
+    // A state's bubble opens that state on the camera layer (its own pins cluster there).
+    const openState = (code: string) => {
+      const u = href(code)
+      navigate(`${u}${u.includes('?') ? '&' : '?'}layer=cameras`, { state: DRILL_FROM_NATIONAL })
+    }
+    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} onPickState={openState} controls={<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />} />
+  }
 
   return (
     // The map, its lines and its card: leaving all of them (not moving between them) hides the card and stops its recording.
@@ -847,7 +878,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -890,7 +921,35 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             }}
           />
         )}
-        {!grid.zoomed && boxes.slice(0, drawn).map((b, i) => {
+        {/* #2253: in the national sites view each state is a plain light shape (the Data explorer's bubble base). */}
+        {siteBubblesOn &&
+          grid.feats.map((f) => {
+            const code = STATE_FIPS_TO_CODE[f.id]
+            const muted = !!shownCode && code !== shownCode
+            return (
+              <path
+                key={f.id}
+                d={featPath(f)}
+                data-state={code}
+                fill={code && code === shownCode ? '#e2e8f0' : '#f8fafc'}
+                opacity={muted ? 0.7 : 1}
+                style={{ cursor: touch || !code ? undefined : 'pointer' }}
+                onMouseEnter={
+                  touch || !code
+                    ? undefined
+                    : () => {
+                        const i = firstBox.get(code)
+                        if (i != null) boxEnter(i)
+                      }
+                }
+                onClick={() => {
+                  const i = code ? firstBox.get(code) : undefined
+                  if (i != null) boxPick(i)
+                }}
+              />
+            )
+          })}
+        {!grid.zoomed && !siteBubblesOn && boxes.slice(0, drawn).map((b, i) => {
           const active = !!shownCode && b.code === shownCode
           const muted = shownCode ? !active : !!highlight && b.code !== highlight
           const on = (meetings.get(b.code ?? '') ?? 0) > 0 || !!b.side
@@ -962,7 +1021,27 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
           </g>
         )}
         {/* Data center sites (#2233, #2245): every mapped site on plain states; close ones in one numbered bubble. */}
-        {siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 0.7} near={5.2} />}
+        {siteBubblesOn ? (
+          <StateSiteBubbles
+            bubbles={siteBubbles}
+            unit={grid.step}
+            nameOf={stateName}
+            onEnter={
+              touch
+                ? undefined
+                : (code) => {
+                    const i = firstBox.get(code)
+                    if (i != null) boxEnter(i)
+                  }
+            }
+            onPick={(code) => {
+              const i = firstBox.get(code)
+              if (i != null) boxPick(i)
+            }}
+          />
+        ) : (
+          siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 0.7} near={5.2} />
+        )}
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (
           <g pointerEvents="none" data-pin={zoom.pin.name}>
@@ -1024,7 +1103,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         ) : (
           <>
             {`${plural(withMeetings, 'state', 'states')} with at least one meeting where ${subject} came up. `}
-            {touch ? 'Tap a state to open its story.' : <strong className="font-semibold text-teal-800">Hover a state to hear what was said · click any state to drill down →</strong>}
+            {touch ? 'Tap a state to open its story, or open the data table below for every state.' : <strong className="font-semibold text-teal-800">Hover a state to hear what was said · click any state to drill down →</strong>}
           </>
         )}
       </p>
