@@ -114,6 +114,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
   const statesMap = (
     <StoryStatesMap
       siteLayer={def.slug === 'data-centers'}
+      cameraLayer={def.slug === 'license-plate-readers'}
       revealFullGrid
       phoneStateRow
       onDrillStart={(code) => prefetchStoryScope(qc, def.slug, code, null, def.topicId)}
