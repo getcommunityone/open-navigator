@@ -59,7 +59,7 @@ models:
   - name: stg_deflock__group
     description: >
       Local groups organizing against Flock cameras, listed by DeFlock at https://deflock.org/groups (#2235),
-      newest batch only, one row per group (group_key = md5(lower(name) || '|' || state)). The groups are
+      newest batch only, one row per group (group_key = md5(lower(name) || '|' || state || '|' || coalesce(link_url, ''))). The groups are
       independently run and are not affiliated with DeFlock.
     columns:
       - name: group_key

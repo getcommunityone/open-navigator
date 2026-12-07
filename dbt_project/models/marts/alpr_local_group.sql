@@ -2,7 +2,7 @@
 
 /*
     alpr_local_group (#2235): local groups organizing against Flock cameras, as listed by DeFlock at
-    https://deflock.org/groups. One row per group (PK group_id = md5('deflock|' || lower(name) || '|' || state)).
+    https://deflock.org/groups. One row per group (PK group_id = md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))).
     The groups are independently run and are not affiliated with DeFlock; every row credits DeFlock.
 
     state_code: the 2-letter code when the heading is a US state name (matched to the state names in OUR
@@ -74,7 +74,7 @@ county as (
 )
 
 select
-    md5('deflock|' || lower(k.name) || '|' || k.state)::text   as group_id,
+    md5('deflock|' || lower(k.name) || '|' || k.state || '|' || coalesce(k.link_url, ''))::text as group_id,
     k.name::text                                               as name,
     k.area::text                                               as area,
     k.state_code::text                                         as state_code,

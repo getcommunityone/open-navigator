@@ -7,7 +7,7 @@ models:
   - name: alpr_local_group
     description: >
       One row per local group listed by DeFlock as organizing against Flock cameras (PK group_id =
-      md5('deflock|' || lower(name) || '|' || state)). The groups are independently run and are not affiliated
+      md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))). The groups are independently run and are not affiliated
       with DeFlock. state_code is the 2-letter code for a US state heading and null outside the US; state keeps
       the heading as shown. jurisdiction_id comes from our own jurisdictions mart (area + state_code: a city or
       town first, else a county) and is null when the area is missing, names several places or matches nothing.
@@ -20,7 +20,7 @@ models:
         enforced: true
     columns:
       - name: group_id
-        description: "Primary key: md5('deflock|' || lower(name) || '|' || state)."
+        description: "Primary key: md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))."
         data_type: text
         constraints:
           - type: not_null

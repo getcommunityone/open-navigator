@@ -29,7 +29,7 @@ def test_us_group_fields():
     assert (a["state"], a["area"], a["country"]) == ("Alabama", "Exampleville", "US")
     assert a["link_url"] == "https://example.org/group-a"
     assert a["link_kind"] == "website"
-    assert a["group_key"] == groups.group_key("Example Group A", "Alabama")
+    assert a["group_key"] == groups.group_key("Example Group A", "Alabama", "https://example.org/group-a")
 
 
 def test_na_area_is_null_and_social_kind_detected():
@@ -78,3 +78,24 @@ def test_main_refuses_zero_groups(tmp_path):
 
 def test_main_dry_run_writes_nothing():
     assert groups.main(["--html", str(FIXTURE), "--dry-run"]) == 0
+
+
+def _item(name: str, href: str) -> str:
+    return (
+        '<div class="v-list-item"><div class="v-list-item-title">' + name + "</div>"
+        '<div class="v-list-item-subtitle">N/A</div><a href="' + href + '">Visit Website</a></div>'
+    )
+
+
+def test_same_name_in_one_state_with_different_links_keeps_both():
+    """DeFlock lists "DeFlock CT" twice under Connecticut, each with its own link (#2235)."""
+    html = (
+        "<h2>US</h2><h3>Connecticut</h3><div class='v-list'>"
+        + _item("Example Twin", "https://example.org/one")
+        + _item("Example Twin", "https://example.org/two")
+        + _item("Example Twin", "https://example.org/two")  # an exact repeat merges
+        + "</div>"
+    )
+    parsed = groups.parse_groups(html)
+    assert [g["link_url"] for g in parsed] == ["https://example.org/one", "https://example.org/two"]
+    assert len({g["group_key"] for g in parsed}) == 2

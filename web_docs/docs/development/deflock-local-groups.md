@@ -29,7 +29,7 @@ Issue #2235. The groups' own pages are read in a follow-up, #2237. Source entry:
    `bronze.bronze_deflock_group`; `scrape_batch_id` is the file's sha256, so loading the same file again updates the
    same rows. A file that yields no group is refused.
 3. dbt `stg_deflock__group` keeps the newest batch. The mart `alpr_local_group` (PK `group_id` =
-   `md5('deflock|' || lower(name) || '|' || state)`) adds `state_code` (US states only), `link_kind` by host and a
+   `md5('deflock|' || lower(name) || '|' || state || '|' || coalesce(link_url, ''))`) adds `state_code` (US states only), `link_kind` by host and a
    nullable `jurisdiction_id` (a city or town of the listed area first, else a county; an area naming several places
    stays null). It is published to `public` by `publish_public_serving`. `description` stays null until #2237.
 4. `GET /api/topics/license-plate-readers/local-groups?state=XX&city=...` serves it. Other topics answer

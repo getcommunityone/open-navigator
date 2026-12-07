@@ -100,9 +100,11 @@ def _area(value: str | None) -> str | None:
     return None if text is None or text.lower() in {"n/a", "na", "none", "-"} else text
 
 
-def group_key(name: str, state: str) -> str:
+def group_key(name: str, state: str, link_url: str | None = None) -> str:
+    """md5(lower(name)|state|link). The link is part of the key: DeFlock lists two "DeFlock CT" groups under
+    Connecticut, each with its own link, and both must survive (#2235). Only exact repeats merge."""
     return hashlib.md5(
-        f"{name.lower()}|{state}".encode(), usedforsecurity=False
+        f"{name.lower()}|{state}|{link_url or ''}".encode(), usedforsecurity=False
     ).hexdigest()
 
 
@@ -165,7 +167,7 @@ def parse_groups(html: str) -> list[dict]:
         subtitle = subtitle_of(item) if item is not None else None
         anchor = item.find("a", href=True) if item is not None else None
         url = _clean(anchor["href"]) if anchor else None
-        key = group_key(name, state)
+        key = group_key(name, state, url)
         if key in seen:
             continue
         seen.add(key)
