@@ -1,0 +1,77 @@
+- generic [ref=f39e2]:
+  - link "Skip to main content" [ref=f39e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f39e4]:
+    - banner [ref=f39e5]:
+      - generic [ref=f39e6]:
+        - link "Open Navigator home" [ref=f39e7] [cursor=pointer]:
+          - /url: /?state=VA
+          - generic [aria-hidden] [ref=f39e8]: C1
+          - generic [ref=f39e9]:
+            - generic [ref=f39e10]: Open Navigator
+            - generic [ref=f39e11]: by CommunityOne
+        - group "Place for this page" [ref=f39e13]:
+          - button "VA. Change town" [pressed] [ref=f39e14] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f39e15]: 📍
+            - generic [ref=f39e16]: VA
+            - generic [aria-hidden] [ref=f39e17]: ▾
+          - button "National" [ref=f39e18] [cursor=pointer]
+        - navigation "Main" [ref=f39e19]:
+          - link "Data Stories" [ref=f39e20] [cursor=pointer]:
+            - /url: /stories?state=VA
+          - link "How It Works" [ref=f39e21] [cursor=pointer]:
+            - /url: /?state=VA#how-it-works
+        - generic [ref=f39e22]:
+          - link "Search meetings and stories" [ref=f39e23] [cursor=pointer]:
+            - /url: /?state=VA#search
+          - link "Open search filters" [ref=f39e27] [cursor=pointer]:
+            - /url: /search?state=VA
+        - button "Register/Login" [ref=f39e31] [cursor=pointer]
+      - generic "Trending topics" [ref=f39e35]:
+        - generic [aria-hidden] [ref=f39e36]: ↗
+        - generic [ref=f39e38]:
+          - link "Data centers" [ref=f39e39] [cursor=pointer]:
+            - /url: /stories/data-centers?state=VA
+            - text: Data centers
+            - generic [aria-hidden] [ref=f39e40]: +
+          - link "Short-term rentals" [ref=f39e41] [cursor=pointer]:
+            - /url: /stories/short-term-rentals?state=VA
+            - text: Short-term rentals
+            - generic [aria-hidden] [ref=f39e42]: +
+    - generic [ref=f39e44]:
+      - main [ref=f39e45]:
+        - status [ref=f39e46]: Loading Data story…
+      - contentinfo [ref=f39e47]:
+        - generic [ref=f39e48]:
+          - generic [ref=f39e49]:
+            - navigation "Site" [ref=f39e50]:
+              - link "Chat & Contact" [ref=f39e51] [cursor=pointer]:
+                - /url: /chat
+              - link "About" [ref=f39e52] [cursor=pointer]:
+                - /url: /about
+              - link "Impact" [ref=f39e53] [cursor=pointer]:
+                - /url: /#impact
+              - link "Privacy Policy" [ref=f39e54] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/privacy-policy
+              - link "Terms of Service" [ref=f39e55] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/terms-of-service
+              - link "Data Provider Terms" [ref=f39e56] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/data-provider-terms
+            - navigation "CommunityOne on social media" [ref=f39e57]:
+              - link "Instagram" [ref=f39e58] [cursor=pointer]:
+                - /url: https://www.instagram.com/getcommunityone/
+              - link "Facebook" [ref=f39e61] [cursor=pointer]:
+                - /url: https://www.facebook.com/getcommunityone
+              - link "X (Twitter)" [ref=f39e64] [cursor=pointer]:
+                - /url: https://x.com/getcommunityone/
+              - link "LinkedIn" [ref=f39e67] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/getcommunityone
+              - link "YouTube" [ref=f39e70] [cursor=pointer]:
+                - /url: https://www.youtube.com/@getcommunityone
+              - link "Discord" [ref=f39e73] [cursor=pointer]:
+                - /url: https://discord.gg/uH6Dytek
+          - generic [ref=f39e76]:
+            - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+            - link "EIN 42-2467803" [ref=f39e77] [cursor=pointer]:
+              - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+            - text: · Tuscaloosa, Alabama

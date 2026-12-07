@@ -1,0 +1,74 @@
+- generic [ref=f12e2]:
+  - link "Skip to main content" [ref=f12e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f12e4]:
+    - banner [ref=f12e5]:
+      - generic [ref=f12e6]:
+        - link "Open Navigator home" [ref=f12e7] [cursor=pointer]:
+          - /url: /
+          - generic [aria-hidden] [ref=f12e8]: C1
+          - generic [ref=f12e9]:
+            - generic [ref=f12e10]: Open Navigator
+            - generic [ref=f12e11]: by CommunityOne
+        - group "Place for this page" [ref=f12e13]:
+          - button "Find your town" [ref=f12e14] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f12e15]: 📍
+        - navigation "Main" [ref=f12e17]:
+          - link "Data Stories" [ref=f12e18] [cursor=pointer]:
+            - /url: /stories
+          - link "How It Works" [ref=f12e19] [cursor=pointer]:
+            - /url: /#how-it-works
+        - generic [ref=f12e20]:
+          - link "Search meetings and stories" [ref=f12e21] [cursor=pointer]:
+            - /url: /#search
+          - link "Open search filters" [ref=f12e25] [cursor=pointer]:
+            - /url: /search
+        - button "Register/Login" [ref=f12e29] [cursor=pointer]
+      - generic "Trending topics" [ref=f12e33]:
+        - generic [aria-hidden] [ref=f12e34]: ↗
+        - generic [ref=f12e36]:
+          - link "Data centers" [ref=f12e37] [cursor=pointer]:
+            - /url: /stories/data-centers
+            - text: Data centers
+            - generic [aria-hidden] [ref=f12e38]: +
+          - link "Short-term rentals" [ref=f12e39] [cursor=pointer]:
+            - /url: /stories/short-term-rentals
+            - text: Short-term rentals
+            - generic [aria-hidden] [ref=f12e40]: +
+    - generic [ref=f12e42]:
+      - main [ref=f12e43]:
+        - status [ref=f12e44]: Loading Data story…
+      - contentinfo [ref=f12e45]:
+        - generic [ref=f12e46]:
+          - generic [ref=f12e47]:
+            - navigation "Site" [ref=f12e48]:
+              - link "Chat & Contact" [ref=f12e49] [cursor=pointer]:
+                - /url: /chat
+              - link "About" [ref=f12e50] [cursor=pointer]:
+                - /url: /about
+              - link "Impact" [ref=f12e51] [cursor=pointer]:
+                - /url: /#impact
+              - link "Privacy Policy" [ref=f12e52] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/privacy-policy
+              - link "Terms of Service" [ref=f12e53] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/terms-of-service
+              - link "Data Provider Terms" [ref=f12e54] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/data-provider-terms
+            - navigation "CommunityOne on social media" [ref=f12e55]:
+              - link "Instagram" [ref=f12e56] [cursor=pointer]:
+                - /url: https://www.instagram.com/getcommunityone/
+              - link "Facebook" [ref=f12e59] [cursor=pointer]:
+                - /url: https://www.facebook.com/getcommunityone
+              - link "X (Twitter)" [ref=f12e62] [cursor=pointer]:
+                - /url: https://x.com/getcommunityone/
+              - link "LinkedIn" [ref=f12e65] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/getcommunityone
+              - link "YouTube" [ref=f12e68] [cursor=pointer]:
+                - /url: https://www.youtube.com/@getcommunityone
+              - link "Discord" [ref=f12e71] [cursor=pointer]:
+                - /url: https://discord.gg/uH6Dytek
+          - generic [ref=f12e74]:
+            - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+            - link "EIN 42-2467803" [ref=f12e75] [cursor=pointer]:
+              - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+            - text: · Tuscaloosa, Alabama

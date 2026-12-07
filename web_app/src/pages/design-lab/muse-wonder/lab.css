@@ -1,0 +1,48 @@
+/* Muse Wonder design lab (#2116) — all styles scoped under .lab-muse-wonder. Stance hues are reserved: see shared.tsx. */
+.lab-muse-wonder {
+  --mw-paper: #fbf9f5;
+  --mw-card: #ffffff;
+  --mw-ink: #1c1917;
+  --mw-muted: #57534e;
+  --mw-line: #e7e0d4;
+  --mw-teal: #0f766e;
+  --mw-teal-dark: #115e59;
+  --mw-teal-soft: #ecfdf5;
+  --mw-amber: #b45309;
+  --mw-blue: #2563eb;
+  background: var(--mw-paper);
+  color: var(--mw-ink);
+  font-family: "Source Sans 3", system-ui, sans-serif;
+  min-height: 100vh;
+}
+.lab-muse-wonder * { box-sizing: border-box; }
+.lab-muse-wonder .mw-wrap { max-width: 1240px; margin: 0 auto; padding: 0 20px; }
+.lab-muse-wonder .mw-display { font-family: "Playfair Display", Georgia, serif; letter-spacing: -0.01em; }
+.lab-muse-wonder .mw-mono { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.lab-muse-wonder .mw-eyebrow { font-family: "IBM Plex Mono", monospace; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--mw-teal-dark); font-weight: 600; }
+.lab-muse-wonder .mw-card { background: var(--mw-card); border: 1px solid var(--mw-line); border-radius: 16px; box-shadow: 0 1px 2px rgba(28,25,23,.04), 0 8px 24px rgba(28,25,23,.04); }
+.lab-muse-wonder .mw-btn { display:inline-flex; align-items:center; gap:8px; background: var(--mw-teal); color:#fff; font-weight:700; border-radius:999px; padding:10px 18px; text-decoration:none; border:1px solid var(--mw-teal); min-height:44px; }
+.lab-muse-wonder .mw-btn:hover { background: var(--mw-teal-dark); }
+.lab-muse-wonder .mw-btn-ghost { background:#fff; color:var(--mw-teal-dark); border:1px solid #99d5cf; }
+.lab-muse-wonder .mw-btn-ghost:hover { background: var(--mw-teal-soft); }
+.lab-muse-wonder .mw-chip { display:inline-flex; align-items:center; gap:6px; border:1px solid #99d5cf; background:var(--mw-teal-soft); color:#134e4a; border-radius:999px; padding:4px 10px; font-size:13px; font-weight:600; }
+.lab-muse-wonder .mw-pill { flex:0 0 auto; border:1px solid var(--mw-line); background:#fff; border-radius:999px; padding:8px 14px; font-weight:600; font-size:14px; color:var(--mw-ink); cursor:pointer; min-height:40px; }
+.lab-muse-wonder .mw-pill[aria-pressed="true"] { background:var(--mw-ink); color:#fff; border-color:var(--mw-ink); }
+.lab-muse-wonder .mw-pill:focus-visible, .lab-muse-wonder a:focus-visible, .lab-muse-wonder button:focus-visible, .lab-muse-wonder input:focus-visible, .lab-muse-wonder select:focus-visible { outline:3px solid #f59e0b; outline-offset:2px; }
+.lab-muse-wonder mark { background:#fef08a; color:#1c1917; border-radius:3px; padding:0 2px; }
+.lab-muse-wonder .mw-quote { font-size:17px; line-height:1.55; }
+.lab-muse-wonder .mw-quote::before { content:"“"; color:var(--mw-teal); font-family:"Playfair Display",serif; font-size:28px; line-height:0; margin-right:2px; }
+.lab-muse-wonder .mw-skel { border-radius:12px; background:linear-gradient(100deg,#efe9dd 40%,#f7f2e7 50%,#efe9dd 60%); background-size:200% 100%; animation: mw-shimmer 1.4s infinite; min-height:96px; }
+@keyframes mw-shimmer { to { background-position:-200% 0; } }
+@media (prefers-reduced-motion: reduce) { .lab-muse-wonder .mw-skel { animation:none; } }
+.lab-muse-wonder .mw-rank-row { display:flex; justify-content:space-between; gap:12px; width:100%; text-align:left; padding:10px 12px; border-radius:10px; border:1px solid transparent; background:transparent; cursor:pointer; font:inherit; }
+.lab-muse-wonder .mw-rank-row:hover { background:#f5f0e6; }
+.lab-muse-wonder .mw-rank-row[aria-current="true"] { border-color:var(--mw-teal); background:var(--mw-teal-soft); }
+.lab-muse-wonder .mw-table-link { color:var(--mw-teal-dark); text-decoration:underline; text-underline-offset:3px; font-weight:600; }
+.lab-muse-wonder select, .lab-muse-wonder input[type="text"], .lab-muse-wonder input[type="search"] { font:inherit; }
+.lab-muse-wonder .mw-hero-grid { display:grid; grid-template-columns: minmax(0,1.05fr) minmax(0,.95fr); gap:28px; align-items:start; }
+@media (max-width: 860px) { .lab-muse-wonder .mw-hero-grid { grid-template-columns: 1fr; } .lab-muse-wonder .mw-wrap { padding:0 16px; } }
+.lab-muse-wonder .mw-story-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
+@media (max-width: 760px) { .lab-muse-wonder .mw-story-grid { grid-template-columns:1fr; } }
+.lab-muse-wonder .mw-navlink { padding:8px 10px; border-radius:999px; text-decoration:none; color:var(--mw-muted); font-weight:600; font-size:14px; }
+.lab-muse-wonder .mw-navlink[aria-current="page"] { background:var(--mw-ink); color:#fff; }
