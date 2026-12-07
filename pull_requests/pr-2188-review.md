@@ -1,69 +1,41 @@
 ---
 pr: 2188
+issue: 2181
 branch: feat/2181-cocalliance-conferences
-title: "feat(conferences): ingest CoC Alliance homelessness conferences daily and map them"
-author: jcbowyer
-reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: ed15d743db7bf80a29046eb4dfa635df3f691b64
-verdict: approve
+reviewer: claude (agent /pr-review)
+reviewed_at: 2026-12-06
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(conferences): ingest CoC Alliance homelessness conferences daily and map them
+# PR #2188 review
 
-## Summary
+Reviewed against `.claude/review-rubric.md`.
 
-Automated review (#648) for PR #2188 on `feat/2181-cocalliance-conferences`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+- **Issue and branch:** `feat/2181-cocalliance-conferences`, `Closes #2181`; the issue has all four parts.
+- **Scans:**
+  - No secrets, no personal data: the rows are organizations' public events.
+  - No warehouse deletes: new bronze table and new models only.
+  - The test fixture is a 3 KB excerpt, not the whole page.
+- **Scraping (AGENTS.md):**
+  - The job sends one request a day and identifies as `open-navigator`.
+  - It reads only the schema.org Event data.
+  - A 403, 429 or other non-200 ends the run without a retry.
+  - robots.txt (`Allow: /`, `use=reference`, `ai-train=no`) and the terms were checked and are recorded in `citations.md`.
+- **Code:**
+  - The module is in `packages/ingestion` and nothing goes under `scripts/`.
+  - The transforms are in dbt only.
+  - `conference` has a PK and a nullable FK to `jurisdictions`. `conference_topic_link` has a PK and FKs to both
+    tables.
+  - Geocoding uses our own jurisdictions only. The city-key macro handles "Boise City" and "(balance)" names, so 53 of
+    53 rows with a city are matched.
+  - ODCS contracts were regenerated.
+- **Verification:** dbt tests 21/21 and the parser tests pass. The live run loaded 54 rows. CI is green.
+- **Docs:** the citation entry and the pipeline page.
 
-## Scope of Change
+## Nits (not blocking)
 
-- `.claude/commands/nightly-crawl.md`
-- `dbt_project/contracts/conference.odcs.yaml`
-- `dbt_project/contracts/conference_topic_link.odcs.yaml`
-- `dbt_project/contracts/products/open-navigator-public-api.odps.yaml`
-- `dbt_project/macros/conference_city_key.sql`
-- `dbt_project/macros/publish_public_serving.sql`
-- `dbt_project/models/marts/_schema_conference.yml`
-- `dbt_project/models/marts/conference.sql`
-- `dbt_project/models/marts/conference_topic_link.sql`
-- `dbt_project/models/staging/_schema_stg_cocalliance.yml`
-- `dbt_project/models/staging/_staging.yml`
-- `dbt_project/models/staging/stg_cocalliance__conference.sql`
-- `packages/ingestion/src/ingestion/conferences/__init__.py`
-- `packages/ingestion/src/ingestion/conferences/cocalliance.py`
-- `packages/ingestion/tests/fixtures/conferences/cocalliance.html`
-- `packages/ingestion/tests/test_cocalliance_conferences.py`
-- `web_docs/docs/data-sources/citations.md`
-- `web_docs/docs/development/conferences-cocalliance.md`
+- 🔵 `scope` is derived from "national" in the name or organizer, or from DC. Regional events held in DC would read as
+  national. The rule is documented.
+- 🔵 The 74 "date not announced" conferences aren't in the Event data, so they are not loaded (noted in #2189's docs).
 
-## CI Status
-
-See the PR checks on `ed15d743db7b`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No blocking findings.
