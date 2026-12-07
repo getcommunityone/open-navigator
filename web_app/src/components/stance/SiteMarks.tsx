@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { CLUSTER_FILL, SITE_STYLE, clusterRadius, clusterSites, clusterTitle, siteTitle, type MapSite, type SiteStatus } from './siteMarkers'
+import { CLUSTER_FILL, SITE_STYLE, STATE_BUBBLE_FILL, clusterRadius, clusterSites, clusterTitle, siteTitle, stateBubbleTitle, type MapSite, type SiteStatus, type StateSiteBubble } from './siteMarkers'
 
 export interface SiteMark {
   site: MapSite & { status: SiteStatus }
@@ -45,6 +45,39 @@ export default function SiteMarks({ marks, unit, near }: { marks: readonly SiteM
           </g>
         )
       })}
+    </g>
+  )
+}
+
+/**
+ * The national sites map (#2253): one teal circle per state, sized by its count with the count in white, like the Data
+ * explorer's Bubbles view. `onEnter` / `onPick` take the state code, so hover and click act as on the state's shape.
+ */
+export function StateSiteBubbles({
+  bubbles,
+  unit,
+  nameOf,
+  onEnter,
+  onPick,
+}: {
+  bubbles: readonly StateSiteBubble[]
+  unit: number
+  nameOf: (code: string) => string
+  onEnter?: (code: string) => void
+  onPick?: (code: string) => void
+}) {
+  return (
+    <g data-sites-layer="" data-sites-by-state="">
+      {bubbles.map((b) => (
+        <g key={b.code} data-site-state={b.code} data-site-count={b.n} style={{ cursor: onPick ? 'pointer' : undefined }} onMouseEnter={onEnter ? () => onEnter(b.code) : undefined} onClick={onPick ? () => onPick(b.code) : undefined}>
+          <circle cx={b.x} cy={b.y} r={b.r} fill={STATE_BUBBLE_FILL} fillOpacity={0.9} stroke="#ffffff" strokeWidth={unit * 0.18}>
+            <title>{stateBubbleTitle(nameOf(b.code), b)}</title>
+          </circle>
+          <text x={b.x} y={b.y} textAnchor="middle" dominantBaseline="central" fill="#ffffff" pointerEvents="none" style={{ fontSize: Math.min(b.r * 0.95, unit * 2.2), fontWeight: 700, fontFamily: "'Source Sans 3', system-ui, sans-serif" }}>
+            {b.n.toLocaleString('en-US')}
+          </text>
+        </g>
+      ))}
     </g>
   )
 }
