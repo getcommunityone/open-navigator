@@ -9,6 +9,7 @@ import AnalysisProvenance, { type Provenance } from '../components/AnalysisProve
 import { parseTimestamp } from '../lib/timestamp'
 import { MeetingVideoProvider, EvidenceLink } from '../components/MeetingVideoContext'
 import { DocumentViewerProvider, useDocumentViewer } from '../components/DocumentViewerContext'
+import OpenPublicaPanel from '../components/OpenPublicaPanel'
 import {
   ArrowLeftIcon,
   BuildingLibraryIcon,
@@ -339,6 +340,9 @@ function MeetingDetailBody() {
             </div>
           </div>
         )}
+
+        {/* Open Publica's summary and transcript of the same recording (#2191). */}
+        <OpenPublicaPanel videoId={data.video_id} />
 
         {/* State bills its records name by number (#1072) */}
         <BillsMentioned endpoint={`/meeting/${data.event_meeting_id}/bills`} showEmpty />
