@@ -105,7 +105,7 @@ def test_truncated_file_is_refused_unless_forced() -> None:
 def test_dsn_never_reads_neon_urls(monkeypatch) -> None:
     from ingestion.deflock import cameras
 
-    monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://u:p@ep-prod.neon.tech/db")
+    monkeypatch.setenv("NEON_DATABASE_URL", "postgresql://ep-prod.neon.tech/db")
     monkeypatch.delenv("OPEN_NAVIGATOR_DATABASE_URL", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     with pytest.raises(RuntimeError):
