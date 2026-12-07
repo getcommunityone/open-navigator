@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -75,6 +75,14 @@ import LocalActionsTracker from '../components/stance/LocalActionsTracker'
 import PositionBreakdown from '../components/stance/PositionBreakdown'
 import { fetchTopicLegislation, fetchTopicLocalActions } from '../api/topicPolicy'
 import UpcomingPanel from '../components/stance/UpcomingPanel'
+import BallotMeasuresPanel from '../components/stance/BallotMeasuresPanel'
+import MovingPanel from '../components/stance/MovingPanel'
+import { useTopicConferences } from '../hooks/useTopicConferences'
+import { conferencesAvailability, conferencesHeadline } from '../utils/topicConferences'
+import { useTopicMoving } from '../hooks/useTopicMoving'
+import { movingAvailability, movingHeadline } from '../utils/topicMoving'
+import { useTopicBallotMeasures } from '../hooks/useTopicBallotMeasures'
+import { ballotAvailability, ballotHeadline } from '../utils/ballotMeasures'
 import NextStepsPanel from '../components/stance/NextStepsPanel'
 import NewsBlock from '../components/stance/NewsBlock'
 import NonprofitsPanel from '../components/stance/NonprofitsPanel'
@@ -94,6 +102,9 @@ import { HOUSE_STYLE } from '../utils/houseTheme'
 import ScreenBoxes from '../components/stance/ScreenBoxes'
 import UpcomingBoxes from '../components/stance/UpcomingBoxes'
 import { actionsBoxes, billsBoxes, decidedBoxes, nonprofitsBoxes, recapBoxes, saidBoxes } from '../utils/screenBoxes'
+
+// Lazy: the panel pulls in leaflet, which needs `window` at import and is only wanted on the Conferences screen.
+const ConferencesPanel = lazy(() => import('../components/stance/ConferencesPanel'))
 
 /**
  * A topic story (#1013): one curated topic's meetings, told from the transcript record. Since #1224 it is told screen by
@@ -383,6 +394,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
     retry: 1,
   })
 
+  // How voters decided (#2105): statewide ballot measures, tracked by state; the same cache entry as the screen's panel.
+  const ballot = useTopicBallotMeasures(def.slug, stateCode)
+  // Where it's moving (#2182): places active on it in the last weeks; the same cache entry as the screen's panel.
+  const moving = useTopicMoving(def.slug, stateCode)
+  // Conferences (#2189): the same cache entry as the screen's panel.
+  const conferences = useTopicConferences(def.slug, stateCode)
   // What's coming up (#1302): the same query (and cache entry) as the screen's panel.
   const upcoming = useTopicUpcoming(def.slug, stateCode, city)
   // Who's working on this (#1345): the same query (and cache entry) as the screen's panel.
@@ -399,12 +416,15 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const named = (companies.data ?? []).filter((c) => c.meetings + c.decisions > 0)
   const loadOf = (q: { isPending: boolean; isError: boolean }): LoadState => (q.isPending ? 'loading' : q.isError ? 'error' : 'ready')
   const availability: Partial<Record<TopicScreenId, ScreenAvailability>> = {
+    moving: movingAvailability(loadOf(moving), moving.data),
     upcoming: upcomingAvailability(loadOf(upcoming), upcoming.data),
+    conferences: conferencesAvailability(loadOf(conferences), conferences.data),
     nonprofits: nonprofitsAvailability(loadOf(nonprofits), nonprofits.data),
     outcomes: outcomesAvailability(loadOf(outcomes), outcomes.data),
     timeline: avail(captionQ, () => meetingCount > 0),
     positions: positionsAvailability(loadOf(captionQ), counts),
     bills: billsAvailability(loadOf(legislation), legislation.data, stateCode),
+    ballot: ballotAvailability(loadOf(ballot), ballot.data),
     actions: actionsAvailability(loadOf(localActions), localActions.data),
     companies: def.companiesPath ? avail(companies, () => named.length > 0) : 'absent',
     said: avail(meetings, () => total > 0),
@@ -603,6 +623,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
             </>
           ),
         }
+      case 'moving':
+        return {
+          headline: loadingOr(moving, 'places', () => movingHeadline(moving.data, topicWord, stateName ?? null)),
+          context: `The places where it came up at a meeting in the last weeks, strongest first: where a body acted on it, where the public spoke on both sides, then where it is on an agenda. Each links the meeting it rests on.${city && stateName ? ` Places are listed for the whole state, so this shows ${stateName}.` : ''}`,
+          right: <MovingPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} subject={subject} />,
+        }
       case 'upcoming':
         return {
           headline: loadingOr(upcoming, 'upcoming list', () => upcomingHeadline(upcoming.data, topicWord, label)),
@@ -617,6 +643,16 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
               subject={subject}
               basePath={`/stories/${def.slug}`}
             />
+          ),
+        }
+      case 'conferences':
+        return {
+          headline: loadingOr(conferences, 'conferences', () => conferencesHeadline(conferences.data, stateName ?? null)),
+          context: `National and state conferences on homelessness and housing, where people working on it meet. Each links its organizer; the list is read daily from CoC Alliance.${stateName ? ` National conferences are kept in a state's view.` : ''}`,
+          right: (
+            <Suspense fallback={<p className="sc-note" role="status">Loading conferences…</p>}>
+              <ConferencesPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} />
+            </Suspense>
           ),
         }
       case 'nonprofits':
@@ -733,6 +769,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
           right: <LegislationMap topic={def.slug} stateCode={stateCode ?? undefined} scopeLabel={stateLabel} subject={subject} />,
         }
       }
+      case 'ballot':
+        return {
+          headline: loadingOr(ballot, 'ballot measures', () => ballotHeadline(ballot.data, topicWord, stateName ?? null)),
+          context: `How voters decided statewide measures on it, from the NCSL Statewide Ballot Measures Database. A separate signal from the meetings: a few speakers and a whole electorate are not the same evidence, so the meeting map keeps its own colours.${city && stateName ? ` Ballot measures are statewide, so this shows ${stateName}.` : ''}`,
+          right: <BallotMeasuresPanel topic={def.slug} stateCode={stateCode} scopeLabel={stateLabel} subject={subject} />,
+        }
       case 'actions': {
         const A = localActions.data
         const w = actionLabels(def.slug)

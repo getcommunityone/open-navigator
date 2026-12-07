@@ -217,6 +217,7 @@ export default function StoryScreenView(p: Props) {
       record={recordFor(screen.id, scope)}
       kicker={screen.kicker ? `${screen.kicker} · source: ${contextSourceFor(screen.chart)}` : undefined}
       headline={text.headline}
+      headlineLoading={text.loading === true}
       context={summary ? '' : text.context}
       glance={summary}
       nextLabel={p.nextLabel}
@@ -253,6 +254,7 @@ export default function StoryScreenView(p: Props) {
               {(drill) =>
                 overviewMapLoading ? (
                   <MapSkeleton
+                    fit={Boolean(pending ? pending.stateCode : scope.stateCode)}
                     aspect={(pending ? pending.stateCode : scope.stateCode) ? stateAspect : NATIONAL_MAP_ASPECT}
                     label={`Loading the map of ${pending ? pending.label : storyScopeLabel(scope)}`}
                   />

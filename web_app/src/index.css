@@ -909,3 +909,9 @@ input.range-x:disabled::-moz-range-thumb { border-color: #d6d3d1; cursor: defaul
     scroll-behavior: auto !important;
   }
 }
+
+/* #2125: the drill zoom animates the map's viewBox, so strokes drawn in map units grew with it (the state outline and box
+   borders turned into thick black ribbons mid-zoom). While a zoom runs, keep every stroke at its on-screen width. */
+svg[data-hero-zoom] :is(path, rect, circle, line, polyline, polygon) {
+  vector-effect: non-scaling-stroke;
+}

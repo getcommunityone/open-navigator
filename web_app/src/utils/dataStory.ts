@@ -297,6 +297,8 @@ export interface ScreenText {
   empty: boolean
   /** The data could not be loaded (not the same as empty). */
   failed: boolean
+  /** The headline is only a place holder while the counts load (#2125): drawn as a skeleton of the final size, not as words. */
+  loading?: boolean
 }
 
 const noData = (scope: StoryScope): ScreenText => ({
@@ -908,7 +910,7 @@ function screenTextRaw(
     if (phase === 'pending') {
       return scope.stateName
         ? placeLoadingText(storyScopeLabel(scope))
-        : { headline: 'Data centers in the public record', context: 'Loading the records…', empty: false, failed: false }
+        : { headline: 'Data centers in the public record', context: 'Loading the records…', empty: false, failed: false, loading: true }
     }
     if (phase === 'failed') {
       return { headline: 'Data centers in the public record', context: 'The records could not be loaded right now.', empty: false, failed: true }

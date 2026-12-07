@@ -206,10 +206,12 @@ export function defaultMarker(ms: TimelineMilestone[]): number {
   return ms.length ? ms.length - 1 : -1
 }
 
-export const MILESTONE_ORDER: MilestoneKind[] = ['approved', 'denied', 'tabled', 'moratorium', 'bill_enacted']
+export const MILESTONE_ORDER: MilestoneKind[] = ['approved', 'denied', 'advanced', 'blocked', 'tabled', 'moratorium', 'bill_enacted']
 export const MILESTONE_LABELS: Record<MilestoneKind, string> = {
   approved: 'Approved',
   denied: 'Denied',
+  advanced: 'Advanced',
+  blocked: 'Blocked',
   tabled: 'Tabled or deferred',
   moratorium: 'Moratorium',
   bill_enacted: 'State bill enacted',

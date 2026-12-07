@@ -1,3 +1,4 @@
+import HomeStoryCardBody from './HomeStoryCardBody'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -286,7 +287,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     <StoryStatesMap
       revealFullGrid
       phoneStateRow
-      onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null)}
+      onDrillStart={(code) => prefetchStoryScope(qc, 'data-centers', code, null, topicId)}
       insightExtras={{ years: dcYears, ...dcHeatConcern }}
       byState={topicStates.data?.states}
       quotes={quotes}
@@ -320,13 +321,17 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           <HomeTopicStoryCard def={topicDef} scope={asked} query={q} onPlaceApply={applyPlace} topicControl={topicControl} />
         ) : (
         <div className="home-story-card" data-scope-level={scopeLevel} key="data-centers">
-          <div className="home-story-text">
+          <HomeStoryCardBody
+            textKey="data-centers"
+            head={<>
             <p className="font-mono-x home-story-eyebrow">Data story · {STORY.title}</p>
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
             <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
               <HomeStoryTitle caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} topicControl={topicControl} />
             </h1>
+            </>}
+            rest={<>
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
@@ -346,8 +351,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               slotRef={setCardSlot}
               hint={scope.stateCode ? 'Pick a county or a town on the map to open its story.' : undefined}
             />
-          </div>
-
+            </>}
+            map={
           <div className="home-story-map">
             {national.isError || topicStates.isError ? (
               <p className="text-sm text-stone-500">The map could not be loaded right now.</p>
@@ -378,6 +383,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
               statesMap
             )}
           </div>
+            }
+          />
         </div>
         )}
         </div>

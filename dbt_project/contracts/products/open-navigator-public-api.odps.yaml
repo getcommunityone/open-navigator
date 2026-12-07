@@ -545,6 +545,16 @@ outputPorts:
   contractId: open-navigator-public-organization_event
   type: table
   description: Upcoming events nonprofits publish on their own websites (schema.org Event or iCal), one row per event (#1347).
+- name: conference
+  version: 1.0.0
+  contractId: open-navigator-public-conference
+  type: table
+  description: One row per homelessness or housing conference edition listed by CoC Alliance (PK conference_id = md5('cocalliance|' || conference_name || '|' || start_date)).
+- name: conference_topic_link
+  version: 1.0.0
+  contractId: open-navigator-public-conference_topic_link
+  type: table
+  description: Conference to topic link (#2181).
 - name: company_grant
   version: 1.0.0
   contractId: open-navigator-public-company_grant
@@ -585,6 +595,11 @@ outputPorts:
   contractId: open-navigator-public-meeting_video_jurisdiction
   type: table
   description: 'One row per meeting video (video_id): the government its recording is attached to (event_youtube_with_jurisdiction), only when that government is in jurisdictions.'
+- name: meeting_openpublica
+  version: 1.0.0
+  contractId: open-navigator-public-meeting_openpublica
+  type: table
+  description: 'One row per Open Publica meeting: title, date, body, Open Publica''s AI summary and topics, links (Open Publica page, the government''s source recording, the archive copy, the transcript JSON), attached to our jurisdiction through openpublica_jurisdiction_crosswalk.'
 - name: proposition_meeting_reading
   version: 1.0.0
   contractId: open-navigator-public-proposition_meeting_reading

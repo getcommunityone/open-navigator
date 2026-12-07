@@ -11,7 +11,7 @@ export interface TimelineYear {
   share: number | null
 }
 
-export type MilestoneKind = 'approved' | 'denied' | 'tabled' | 'moratorium' | 'bill_enacted'
+export type MilestoneKind = 'approved' | 'denied' | 'advanced' | 'blocked' | 'tabled' | 'moratorium' | 'bill_enacted'
 
 export interface TimelineMilestone {
   date: string
@@ -65,6 +65,8 @@ export interface PeriodCompareResponse {
   min_recorded_meetings: number
   min_topic_meetings: number
   hidden_rows: number
+  /** False when the yearly counts of recorded meetings aren't loaded, so empty rows don't mean "no meetings" (#1202). */
+  coverage_available: boolean
   rows: PeriodRow[]
 }
 

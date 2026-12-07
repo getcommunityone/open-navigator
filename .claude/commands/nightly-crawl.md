@@ -62,6 +62,18 @@ Report the documents found and the texts extracted.
 Exit 3 means Epoch renamed a column: don't load, report the headers it printed (issue #249). Otherwise run it again
 without `--dry-run`.
 
+## 2c. Homelessness conferences (CoC Alliance, #2181)
+
+```bash
+.venv/bin/python -m ingestion.conferences.cocalliance
+```
+
+One request to https://cocalliance.org/conferences/ and no cost. It lands the page's schema.org events in
+`bronze.bronze_conference_cocalliance`; the `conference` and `conference_topic_link` marts are rebuilt by name
+(`dbt run --select stg_cocalliance__conference conference conference_topic_link`, no `+`). It exits 0 and skips
+cleanly on a 403, 429 or other non-200 (never retry); exit 1 means the page had no events (layout changed): report it.
+This step never stops the crawl.
+
 ## 2b. News items (GDELT bulk files)
 
 ```bash

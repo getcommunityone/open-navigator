@@ -97,10 +97,10 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
-  if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
+  if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
-  if (places.isError) return <MapSkeleton aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
+  if (places.isError) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} error onRetry={() => void places.refetch()} />
   const data = places.data
   if (!data || !data.available || data.by_place.length === 0) return <>{fallback}</>
   // The topic's words only where some meeting here was read; otherwise the map shows meetings only.

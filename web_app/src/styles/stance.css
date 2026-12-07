@@ -1102,6 +1102,46 @@ a.stance-dot {
 .stance-story .stance-lede {
   font-size: clamp(14px, 1.15vw, 17px);
 }
+/* #2125: while an Overview's counts load, its headline is a skeleton of the finished headline's height (two lines, three on a phone), and the
+   line under it keeps room, so the headline arriving rewraps and moves nothing. */
+.stance-story .stance-headline[data-loading] {
+  min-height: 2.24em;
+}
+.stance-headline-skel {
+  display: block;
+  height: 2.24em;
+  border-radius: 8px;
+  background:
+    linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
+    linear-gradient(#efedea, #efedea) 0 1.26em / 64% 0.84em no-repeat;
+  animation: stance-headline-skel 1.6s ease-in-out infinite;
+}
+@keyframes stance-headline-skel {
+  50% {
+    opacity: 0.55;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stance-headline-skel {
+    animation: none;
+  }
+}
+.stance-story .stance-head:has(.stance-headline[data-loading]) .stance-lede {
+  min-height: 2.9em;
+}
+@media (max-width: 700px) {
+  .stance-story .stance-headline[data-loading],
+  .stance-headline-skel {
+    min-height: 3.36em;
+    height: 3.36em;
+  }
+  .stance-headline-skel {
+    background:
+      linear-gradient(#efedea, #efedea) 0 0.14em / 92% 0.84em no-repeat,
+      linear-gradient(#efedea, #efedea) 0 1.26em / 78% 0.84em no-repeat,
+      linear-gradient(#efedea, #efedea) 0 2.38em / 52% 0.84em no-repeat;
+  }
+}
 .stance-game[data-mode='pinned'] .stance-hbars li {
   font-size: 14px;
 }
@@ -1147,6 +1187,11 @@ a.stance-dot {
   letter-spacing: -0.02em;
   line-height: 1.2;
   color: var(--ink);
+}
+/* #2125: a story's title is rewritten as its counts arrive (a short line, then the verdict on two), so it holds two lines from the
+   first frame and the bar under it never moves. */
+.stance-story .stance-sentence {
+  min-height: 2.4em;
 }
 .stance-sentence.stories-title {
   font-size: clamp(30px, 5vw, 64px);
@@ -3710,6 +3755,26 @@ html.stance-snap .stance-intro {
   width: 100%;
   height: auto;
 }
+.stance-map-fit .map-skeleton {
+  max-height: none;
+}
+/* #2125: on a story's Overview the map sits under the Question / Compare / place controls and the key, about 520px from the top
+   of the screen, so the 230px the rule above leaves for chrome let the map's foot run off the screen. */
+.stance-story .stance-map-fit {
+  --map-chrome: 520px;
+}
+/* #2125: on a wide screen the Overview's figure column is as tall as the screen allows from the first frame, so the controls, key
+   and map arriving fill it and the text column beside it (centred on it) does not move. */
+@media (min-width: 768px) {
+  .stance-story [data-screen='overview'] .stance-right {
+    min-height: calc(100svh - 254px);
+  }
+}
+@media (max-width: 767px) {
+  .stance-story .stance-map-fit {
+    --map-chrome: 330px;
+  }
+}
 @media (max-width: 767px) {
   /* Phones: the site header, the story bar and the bottom bar leave less room; the title and picker row get compact. */
   .stance-map-fit {
@@ -4073,9 +4138,9 @@ html.stance-snap .stance-intro {
     max-width: calc(max(280px, 100svh - 380px) * 1.6);
     margin-inline: auto;
   }
-  /* A wide state keeps the key above and the map below it: leave room for the key's line. */
+  /* A wide state keeps the key above and the map below it: leave room for the key and, on a story, the Question / Compare controls (#2125). */
   .stance-story .stance-map-layout[data-shape='wide'] .stance-map-fit {
-    --map-chrome: 340px;
+    --map-chrome: 520px;
   }
 }
 

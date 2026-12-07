@@ -20,6 +20,8 @@ interface Props {
   /** The line above the word ("For context · source: …"), when the screen has one. */
   kicker?: ReactNode
   headline: string
+  /** The headline is a place holder while the screen's counts load (#2125): a skeleton of its final height, the words for screen readers only. */
+  headlineLoading?: boolean
   context: ReactNode
   /** Under the headline and context, before the nav (a question, a broaden button, a statement). */
   children?: ReactNode
@@ -102,8 +104,15 @@ export default function StoryScreenFrame(props: Props) {
             <p className="stance-card-title">{p.eyebrow}</p>
           </div>
           <div className="stance-head">
-            <h2 className="stance-headline" id={`story-h-${p.id}`}>
-              <KineticText text={p.headline} />
+            <h2 className="stance-headline" id={`story-h-${p.id}`} data-loading={p.headlineLoading ? '' : undefined}>
+              {p.headlineLoading ? (
+                <>
+                  <span className="sr-only">{p.headline}</span>
+                  <span className="stance-headline-skel" aria-hidden="true" />
+                </>
+              ) : (
+                <KineticText text={p.headline} />
+              )}
             </h2>
             {!(p.figureFirst && phone) && <p className="stance-lede">{p.context}</p>}
           </div>

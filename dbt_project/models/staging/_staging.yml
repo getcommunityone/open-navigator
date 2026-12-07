@@ -885,6 +885,12 @@ sources:
           Upcoming events nonprofits publish on their own websites as schema.org Event markup or an iCal feed, one
           row per event_key (#1347). Landed by python -m ingestion.org_events.crawl.
 
+      - name: bronze_conference_cocalliance
+        description: >
+          Homelessness and housing conferences listed at cocalliance.org/conferences (#2181), one row per
+          schema.org Event JSON-LD object per scrape batch (raw_event jsonb). Landed by
+          python -m ingestion.conferences.cocalliance; staging reads the latest scrape_batch_id only.
+
       - name: bronze_grants_gt990_schedule_i
         description: >
           GivingTuesday 990 Schedule I Part II datamart (ScheduleIPart2Grants):
@@ -1561,6 +1567,31 @@ sources:
             description: "Service OBJECTID (primary key)."
           - name: funding_amount
             description: "Activity funding in dollars."
+      - name: bronze_openpublica_government
+        description: |
+          Open Publica tracked governments (#2190): one row per government_id, landed by
+          `python -m ingestion.openpublica.load --governments` (free public API, no key).
+        columns:
+          - name: government_id
+            description: "Open Publica government id, e.g. 'tuscaloosa-alabama' (primary key)."
+      - name: bronze_openpublica_meeting
+        description: |
+          Open Publica meetings (#2190): one row per meeting_id with AI summary, topics, source and
+          transcript links, landed by `python -m ingestion.openpublica.load --meetings`. Transcripts
+          themselves are not stored here; the API fetches one on first view.
+        columns:
+          - name: meeting_id
+            description: "Open Publica meeting id (primary key)."
+          - name: government_id
+            description: "FK to bronze_openpublica_government."
+      - name: bronze_openpublica_transcript
+        description: |
+          Open Publica transcripts (#2190): one row per meeting_id with plain text, segment count and status,
+          landed by `python -m ingestion.openpublica.load --transcripts`. Timed segments are in the gzipped cache
+          data/cache/openpublica/transcripts/. speaker_names and metadata are dropped before writing.
+        columns:
+          - name: meeting_id
+            description: "Primary key; FK to bronze_openpublica_meeting."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective

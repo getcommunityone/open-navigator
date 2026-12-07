@@ -23,5 +23,5 @@ export function placePhase({ settling, meetings }: PlacePhaseInput): PlacePhase 
 
 /** The headline of a place that is loading: its name and no figure. */
 export function placeLoadingText(place: string): ScreenText {
-  return { headline: `Loading ${place}…`, context: '', empty: false, failed: false }
+  return { headline: `Loading ${place}…`, context: '', empty: false, failed: false, loading: true }
 }

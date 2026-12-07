@@ -97,48 +97,6 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-map .stance-map-svg { max-height: min(56vh, 520px); width: auto; max-width: 100%; margin: 0 auto; }
 /* The map never pushes the card past one screen (#1176): capped by height, kept centred at its aspect ratio. */
 .v9 .home-story-map > svg, .v9 .home-story-map svg[role="img"] { max-height: min(60vh, 560px); width: auto; max-width: 100%; margin: 0 auto; }
-.v9 .home-topics { margin-top: 22px; border: 1px solid #e7e5e4; border-radius: 14px; background: #fff; }
-.v9 .home-topics-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 0; }
-.v9 .home-topics-head p { margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #44403c; font-weight: 600; border-bottom: 2px solid #0f766e; padding-bottom: 8px; }
-.v9 .home-topics-all { color: #1c1917; display: inline-flex; padding: 4px; }
-.v9 .home-topics-scroller { position: relative; }
-.v9 .home-topics-list { list-style: none; margin: 0; padding: 12px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 12px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.v9 .home-topics-list::-webkit-scrollbar { display: none; }
-.v9 .home-topics-list li { scroll-snap-align: start; }
-.v9 .home-topics-list li + li { border-left: 1px solid #e7e5e4; }
-.v9 .home-topics-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #e7e5e4; background: #fff; color: #1c1917; box-shadow: 0 2px 6px rgba(28,25,23,.12); display: grid; place-items: center; cursor: pointer; padding: 0; transition: opacity .15s; }
-.v9 .home-topics-arrow.is-prev { left: 6px; }
-.v9 .home-topics-arrow.is-next { right: 6px; }
-.v9 .home-topics-arrow:hover:not(:disabled) { background: #f0fdfa; border-color: #0f766e; color: #0f766e; }
-.v9 .home-topics-arrow:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
-.v9 .home-topics-arrow:disabled { opacity: 0; pointer-events: none; }
-.v9 .home-topics-arrow[hidden] { display: none; }
-.v9 .home-topics-dots { display: flex; justify-content: center; gap: 4px; padding: 0 12px 12px; }
-.v9 .home-topics-dot { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-.v9 .home-topics-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #d6d3d1; transition: background .15s, width .15s; }
-.v9 .home-topics-dot.is-on::before { background: #0f766e; width: 20px; border-radius: 999px; }
-.v9 .home-topics-dot:focus-visible { outline: 2px solid #0f766e; outline-offset: 1px; border-radius: 999px; }
-@media (max-width: 639px) { .v9 .home-topics-arrow { display: none; } }
-@media (prefers-reduced-motion: reduce) { .v9 .home-topics-list { scroll-behavior: auto; } .v9 .home-topics-arrow, .v9 .home-topics-dot::before { transition: none; } }
-.v9 .home-topic { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; text-decoration: none; color: inherit; border-radius: 10px; }
-.v9 .home-topic:hover { background: #fafaf9; }
-.v9 .home-topic:focus-visible { outline: 3px solid #0f766e; outline-offset: -3px; }
-.v9 .home-topics-all:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; border-radius: 6px; }
-.v9 button.home-topic { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
-.v9 .home-topic.is-on { background: #f0fdfa; box-shadow: inset 0 0 0 2px #0f766e; }
-.v9 .home-topic-on { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 12px; font-weight: 700; }
-.v9 .home-topic.is-soon { cursor: default; }
-.v9 .home-topic.is-soon:hover { background: none; }
-.v9 .home-topic-soon { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #f5f5f4; color: #57534e; font-size: 12px; font-weight: 600; }
-.v9 .home-topic-icon { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; }
-.v9 .home-topic-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.v9 .home-topic-title { font-weight: 700; font-size: 15.5px; color: #1c1917; }
-.v9 .home-topic-blurb { font-size: 13.5px; color: #57534e; line-height: 1.4; }
-.v9 .home-topic-caption { color: #292524; font-weight: 500; }
-.v9 .home-topic-go { font-size: 13.5px; font-weight: 700; color: #0f766e; margin-top: 2px; }
-.v9 button.home-topic.is-soon { cursor: pointer; }
-.v9 button.home-topic.is-soon:hover { background: #fafaf9; }
-.v9 .home-topic.is-picked { background: #fafaf9; box-shadow: inset 0 0 0 2px #a8a29e; }
 .v9 .home-topic-companies { border-top: 1px solid #e7e5e4; padding: 14px 18px 16px; }
 .v9 .home-topic-companies h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #44403c; font-weight: 600; }
 .v9 .home-topic-companies-note { margin: 8px 0 0; font-size: 13.5px; color: #57534e; }
@@ -163,10 +121,6 @@ html { scroll-behavior: smooth; }
 @media (max-width: 767px) {
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .v9 .home-story-card .home-story-text, .v9 .home-story-card[data-scope-level] .home-story-text { display: contents; }
-  .v9 .home-story-card .home-story-eyebrow, .v9 .home-story-card .home-story-headline { order: 0; }
-  .v9 .home-story-card .home-story-map { order: 1; }
-  .v9 .home-story-card .home-story-subhead, .v9 .home-story-card .home-story-basis, .v9 .home-story-card .home-story-coverage, .v9 .home-story-card .story-basis-more,
-  .v9 .home-story-card .home-story-actions, .v9 .home-story-card .map-card-slot { order: 2; }
   .v9 .home-story-card .home-story-headline { margin-bottom: 0; }
   /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
      take the same animation, and none with reduced motion (the card crossfades instead), as there. */

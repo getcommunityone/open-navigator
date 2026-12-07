@@ -1,0 +1,450 @@
+"""Load Open Publica governments and meetings into bronze (#2190, story #2186).
+
+Tables (created on first run; PK and FK declared):
+
+- ``bronze.bronze_openpublica_government``: one row per ``government_id``. ``meetings_fetched_at`` records when that
+  government's meetings were last fully loaded, so an interrupted ``--meetings`` run resumes where it stopped.
+- ``bronze.bronze_openpublica_meeting``: one row per ``meeting_id`` (FK ``government_id``). The record is kept
+  verbatim in ``raw``; frequently used fields are typed columns. ``video_id`` is parsed from a YouTube ``source_url``
+  so a meeting can be matched to our own recordings.
+
+- ``bronze.bronze_openpublica_transcript``: one row per ``meeting_id`` (FK meeting) with the transcript's plain text
+  and segment count (``--transcripts``; owner decision 2026-12-07 on #2186: we run our own analysis on them and use
+  Open Publica's summaries to grade it). The timed segments go to the gzipped cache
+  ``data/cache/openpublica/transcripts/<meeting_id>.json.gz`` that the API also reads (#2191). Only text, times and
+  "Speaker N" are kept: ``speaker_names`` and all metadata are dropped before anything is written (AGENTS.md privacy).
+  The run stops when C: has less than ``--min-free-gb`` free (WSL's disk image grows on C:).
+
+Requests are throttled to one per second, honour ``Retry-After``, and stop on a 403 (see ``client``).
+
+Usage (local warehouse only; the DSN comes from OPEN_NAVIGATOR_DATABASE_URL / DATABASE_URL):
+    python -m ingestion.openpublica.load --governments
+    python -m ingestion.openpublica.load --meetings                  # governments not yet loaded
+    python -m ingestion.openpublica.load --meetings --refresh-older-than 7   # re-pull governments older than 7 days
+    python -m ingestion.openpublica.load --meetings --since 2026-11-01       # only meetings on/after a date
+    python -m ingestion.openpublica.load --all --dry-run --limit-governments 2
+    python -m ingestion.openpublica.load --transcripts --limit-transcripts 200   # bounded slice, newest first
+    python -m ingestion.openpublica.load --transcripts                           # the rest (~18 h at 1 req/s)
+"""
+
+from __future__ import annotations
+
+import argparse
+import gzip
+import json
+import os
+import shutil
+import subprocess
+import sys
+from collections.abc import Iterable
+from datetime import UTC, date, datetime
+from pathlib import Path
+from typing import Any
+
+from loguru import logger
+from sqlalchemy import text
+from sqlalchemy.engine import Engine
+
+from ingestion.pgutil import get_engine
+
+from .client import (
+    DATA_SOURCE,
+    OpenPublicaBlocked,
+    OpenPublicaClient,
+    allowed_url,
+    youtube_video_id,
+)
+
+GOV_TABLE = "bronze.bronze_openpublica_government"
+MEETING_TABLE = "bronze.bronze_openpublica_meeting"
+TRANSCRIPT_TABLE = "bronze.bronze_openpublica_transcript"
+CACHE_DIR = Path(
+    os.environ.get("OPENPUBLICA_TRANSCRIPT_CACHE")
+    or Path(__file__).resolve().parents[5] / "data" / "cache" / "openpublica" / "transcripts"
+)
+
+DDL = (
+    "CREATE SCHEMA IF NOT EXISTS bronze",
+    f"""
+    CREATE TABLE IF NOT EXISTS {GOV_TABLE} (
+        government_id        TEXT PRIMARY KEY,
+        name                 TEXT,
+        city                 TEXT,
+        state                TEXT,
+        longitude            DOUBLE PRECISION,
+        latitude             DOUBLE PRECISION,
+        categories           JSONB,
+        topics               JSONB,
+        raw                  JSONB,
+        data_source          TEXT DEFAULT 'Open Publica',
+        meetings_fetched_at  TIMESTAMPTZ,
+        ingestion_date       TIMESTAMPTZ DEFAULT NOW()
+    )
+    """,
+    f"""
+    CREATE TABLE IF NOT EXISTS {MEETING_TABLE} (
+        meeting_id        TEXT PRIMARY KEY,
+        government_id     TEXT NOT NULL REFERENCES {GOV_TABLE}(government_id),
+        title             TEXT,
+        meeting_date      DATE,
+        epoch_timestamp   BIGINT,
+        duration_seconds  DOUBLE PRECISION,
+        category_name     TEXT,
+        category_tag      TEXT,
+        summary           TEXT,
+        topics            JSONB,
+        source_url        TEXT,
+        video_id          TEXT,
+        video_url         TEXT,
+        thumbnail_url     TEXT,
+        transcript_url    TEXT,
+        raw               JSONB,
+        data_source       TEXT DEFAULT 'Open Publica',
+        ingestion_date    TIMESTAMPTZ DEFAULT NOW()
+    )
+    """,
+    f"CREATE INDEX IF NOT EXISTS idx_bopm_government ON {MEETING_TABLE}(government_id)",
+    f"CREATE INDEX IF NOT EXISTS idx_bopm_video_id ON {MEETING_TABLE}(video_id) WHERE video_id IS NOT NULL",
+    f"CREATE INDEX IF NOT EXISTS idx_bopm_date ON {MEETING_TABLE}(meeting_date)",
+    f"CREATE TABLE IF NOT EXISTS {TRANSCRIPT_TABLE} (meeting_id TEXT PRIMARY KEY)",
+    # ADD COLUMN IF NOT EXISTS, so an older empty copy of the table is upgraded in place, never dropped.
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS transcript_text TEXT",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS segment_count INTEGER",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS last_end_seconds DOUBLE PRECISION",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS cache_file TEXT",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS status TEXT",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS data_source TEXT DEFAULT 'Open Publica'",
+    f"ALTER TABLE {TRANSCRIPT_TABLE} ADD COLUMN IF NOT EXISTS fetched_at TIMESTAMPTZ DEFAULT NOW()",
+    f"""
+    DO $fk$ BEGIN
+        IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'bronze_openpublica_transcript_meeting_fk') THEN
+            ALTER TABLE {TRANSCRIPT_TABLE} ADD CONSTRAINT bronze_openpublica_transcript_meeting_fk
+                FOREIGN KEY (meeting_id) REFERENCES {MEETING_TABLE}(meeting_id);
+        END IF;
+    END $fk$
+    """,
+)
+
+UPSERT_GOV = text(
+    f"""
+    INSERT INTO {GOV_TABLE} (government_id, name, city, state, longitude, latitude, categories, topics, raw)
+    VALUES (:government_id, :name, :city, :state, :longitude, :latitude,
+            CAST(:categories AS JSONB), CAST(:topics AS JSONB), CAST(:raw AS JSONB))
+    ON CONFLICT (government_id) DO UPDATE SET
+        name = EXCLUDED.name, city = EXCLUDED.city, state = EXCLUDED.state,
+        longitude = EXCLUDED.longitude, latitude = EXCLUDED.latitude,
+        categories = EXCLUDED.categories, topics = EXCLUDED.topics, raw = EXCLUDED.raw,
+        ingestion_date = NOW()
+    """
+)
+
+UPSERT_MEETING = text(
+    f"""
+    INSERT INTO {MEETING_TABLE} (meeting_id, government_id, title, meeting_date, epoch_timestamp, duration_seconds,
+        category_name, category_tag, summary, topics, source_url, video_id, video_url, thumbnail_url,
+        transcript_url, raw)
+    VALUES (:meeting_id, :government_id, :title, :meeting_date, :epoch_timestamp, :duration_seconds,
+        :category_name, :category_tag, :summary, CAST(:topics AS JSONB), :source_url, :video_id, :video_url,
+        :thumbnail_url, :transcript_url, CAST(:raw AS JSONB))
+    ON CONFLICT (meeting_id) DO UPDATE SET
+        government_id = EXCLUDED.government_id, title = EXCLUDED.title, meeting_date = EXCLUDED.meeting_date,
+        epoch_timestamp = EXCLUDED.epoch_timestamp, duration_seconds = EXCLUDED.duration_seconds,
+        category_name = EXCLUDED.category_name, category_tag = EXCLUDED.category_tag, summary = EXCLUDED.summary,
+        topics = EXCLUDED.topics, source_url = EXCLUDED.source_url, video_id = EXCLUDED.video_id,
+        video_url = EXCLUDED.video_url, thumbnail_url = EXCLUDED.thumbnail_url,
+        transcript_url = EXCLUDED.transcript_url, raw = EXCLUDED.raw, ingestion_date = NOW()
+    """
+)
+
+UPSERT_TRANSCRIPT = text(
+    f"""
+    INSERT INTO {TRANSCRIPT_TABLE} (meeting_id, transcript_text, segment_count, last_end_seconds, cache_file, status)
+    VALUES (:meeting_id, :transcript_text, :segment_count, :last_end_seconds, :cache_file, :status)
+    ON CONFLICT (meeting_id) DO UPDATE SET
+        transcript_text = EXCLUDED.transcript_text, segment_count = EXCLUDED.segment_count,
+        last_end_seconds = EXCLUDED.last_end_seconds, cache_file = EXCLUDED.cache_file,
+        status = EXCLUDED.status, fetched_at = NOW()
+    """
+)
+
+MARK_FETCHED = text(f"UPDATE {GOV_TABLE} SET meetings_fetched_at = NOW() WHERE government_id = :gid")
+
+
+def _clean(v: Any) -> Any:
+    """Drop NUL characters (Postgres text and JSONB reject them) from every string, recursively."""
+    if isinstance(v, str):
+        return v.replace("\x00", "")
+    if isinstance(v, list):
+        return [_clean(x) for x in v]
+    if isinstance(v, dict):
+        return {_clean(k): _clean(x) for k, x in v.items()}
+    return v
+
+
+def _s(v: Any) -> str | None:
+    if v is None:
+        return None
+    s = str(_clean(v)).strip()
+    return s or None
+
+
+def _num(v: Any) -> float | None:
+    try:
+        return None if v is None or v == "" else float(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def _date(v: Any, epoch: Any = None) -> date | None:
+    s = _s(v)
+    if s:
+        try:
+            return date.fromisoformat(s[:10])
+        except ValueError:
+            pass
+    if isinstance(epoch, (int, float)) and epoch > 0:
+        return datetime.fromtimestamp(epoch, tz=UTC).date()
+    return None
+
+
+def government_record(g: dict[str, Any]) -> dict[str, Any]:
+    g = _clean(g)
+    coords = ((g.get("location") or {}).get("coordinates") or [None, None]) + [None, None]
+    raw = dict(g)
+    raw.pop("imageUrl", None)
+    return {
+        "government_id": g["government_id"],
+        "name": _s(g.get("name")),
+        "city": _s(g.get("city")),
+        "state": _s(g.get("state")),
+        "longitude": _num(coords[0]),
+        "latitude": _num(coords[1]),
+        "categories": json.dumps(g.get("categories") or []),
+        "topics": json.dumps(g.get("topics") or []),
+        "raw": json.dumps(raw),
+    }
+
+
+def meeting_record(m: dict[str, Any], government_id: str | None = None) -> dict[str, Any] | None:
+    m = _clean(m)
+    mid = _s(m.get("meeting_id"))
+    gid = _s(m.get("government_id")) or government_id
+    if not mid or not gid:
+        return None
+    epoch = m.get("epoch_timestamp")
+    source_url = _s(m.get("source_url"))
+    return {
+        "meeting_id": mid,
+        "government_id": gid,
+        "title": _s(m.get("title")),
+        "meeting_date": _date(m.get("date"), epoch),
+        "epoch_timestamp": int(epoch) if isinstance(epoch, (int, float)) else None,
+        "duration_seconds": _num(m.get("duration_seconds")),
+        "category_name": _s(m.get("category_name")),
+        "category_tag": _s(m.get("category_tag")),
+        "summary": _s(m.get("summary")),
+        "topics": json.dumps(m.get("topics") or []),
+        "source_url": source_url,
+        "video_id": youtube_video_id(source_url) or youtube_video_id(_s(m.get("video_url"))),
+        "video_url": _s(m.get("video_url")),
+        "thumbnail_url": _s(m.get("thumbnail_url")),
+        "transcript_url": _s(m.get("transcript_url")),
+        "raw": json.dumps(m),
+    }
+
+
+def bootstrap(engine: Engine) -> None:
+    with engine.begin() as conn:
+        for stmt in DDL:
+            conn.execute(text(stmt))
+
+
+def load_governments(
+    client: OpenPublicaClient, engine: Engine | None, limit: int | None = None
+) -> int:
+    rows = []
+    for g in client.iter_governments():
+        if not g.get("government_id"):
+            continue
+        rows.append(government_record(g))
+        if limit and len(rows) >= limit:
+            break
+    if engine is not None and rows:
+        with engine.begin() as conn:
+            conn.execute(UPSERT_GOV, rows)
+    logger.success("{} governments from {} ({} requests)", len(rows), DATA_SOURCE, client.requests)
+    return len(rows)
+
+
+def governments_to_fetch(
+    engine: Engine, refresh_older_than_days: int | None, only: Iterable[str] | None, limit: int | None
+) -> list[str]:
+    where = ["meetings_fetched_at IS NULL"]
+    params: dict[str, Any] = {}
+    if refresh_older_than_days is not None:
+        where = ["(meetings_fetched_at IS NULL OR meetings_fetched_at < NOW() - make_interval(days => :d))"]
+        params["d"] = refresh_older_than_days
+    if only:
+        where = ["government_id = ANY(:only)"]
+        params["only"] = list(only)
+    sql = f"SELECT government_id FROM {GOV_TABLE} WHERE {' AND '.join(where)} ORDER BY government_id"
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    with engine.connect() as conn:
+        return [r[0] for r in conn.execute(text(sql), params)]
+
+
+def load_meetings(
+    client: OpenPublicaClient,
+    engine: Engine | None,
+    government_ids: list[str],
+    since: str | None = None,
+) -> int:
+    total = 0
+    for i, gid in enumerate(government_ids, 1):
+        batch = [r for r in (meeting_record(m, gid) for m in client.iter_meetings(gid, since)) if r]
+        if engine is not None:
+            with engine.begin() as conn:
+                if batch:
+                    conn.execute(UPSERT_MEETING, batch)
+                conn.execute(MARK_FETCHED, {"gid": gid})
+        total += len(batch)
+        logger.info("[{}/{}] {}: {} meetings (total {:,}, {} requests)", i, len(government_ids), gid,
+                    len(batch), total, client.requests)
+    logger.success("{:,} meetings from {} governments", total, len(government_ids))
+    return total
+
+
+def c_drive_free_gb() -> float | None:
+    """Free GB on Windows C: (where WSL's disk image grows); falls back to the cache filesystem."""
+    try:
+        out = subprocess.run(
+            ["powershell.exe", "-NoProfile", "-Command", "(Get-PSDrive C).Free"],
+            capture_output=True, text=True, timeout=20, check=False,
+        )
+        if out.returncode == 0 and out.stdout.strip().isdigit():
+            return int(out.stdout.strip()) / 1e9
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        return shutil.disk_usage(CACHE_DIR).free / 1e9
+    except OSError:
+        return None
+
+
+def transcript_record(meeting_id: str, reduced: dict[str, Any] | None, cache_file: str | None) -> dict[str, Any]:
+    segs = (reduced or {}).get("segments") or []
+    ends = [s["end"] for s in segs if isinstance(s.get("end"), (int, float))]
+    return {
+        "meeting_id": meeting_id,
+        "transcript_text": (reduced or {}).get("text") or None,
+        "segment_count": len(segs),
+        "last_end_seconds": max(ends) if ends else None,
+        "cache_file": cache_file,
+        "status": "ok" if segs else "empty",
+    }
+
+
+def write_cache(meeting_id: str, reduced: dict[str, Any]) -> str:
+    """The same gzipped ``{"segments": [...]}`` file the API reads (#2191)."""
+    CACHE_DIR.mkdir(parents=True, exist_ok=True)
+    path = CACHE_DIR / f"{meeting_id}.json.gz"
+    tmp = path.with_suffix(".tmp")
+    with gzip.open(tmp, "wt", encoding="utf-8") as fh:
+        json.dump({"segments": reduced["segments"]}, fh)
+    tmp.replace(path)
+    return path.name
+
+
+def transcripts_to_fetch(engine: Engine, limit: int | None) -> list[tuple[str, str]]:
+    sql = f"""
+        SELECT m.meeting_id, m.transcript_url FROM {MEETING_TABLE} m
+        LEFT JOIN {TRANSCRIPT_TABLE} t ON t.meeting_id = m.meeting_id
+        WHERE m.transcript_url IS NOT NULL AND t.meeting_id IS NULL
+        ORDER BY m.meeting_date DESC NULLS LAST, m.meeting_id
+    """
+    if limit:
+        sql += f" LIMIT {int(limit)}"
+    with engine.connect() as conn:
+        return [(r[0], r[1]) for r in conn.execute(text(sql))]
+
+
+def load_transcripts(
+    client: OpenPublicaClient, engine: Engine, todo: list[tuple[str, str]], min_free_gb: float,
+    free_gb=c_drive_free_gb,
+) -> int:
+    done = 0
+    for i, (mid, url) in enumerate(todo, 1):
+        if i == 1 or i % 250 == 0:
+            free = free_gb()
+            if free is not None and free < min_free_gb:
+                logger.warning("Stopping: {:.1f} GB free on C: (< {} GB)", free, min_free_gb)
+                break
+        if not allowed_url(url):
+            rec = transcript_record(mid, None, None) | {"status": "skipped_host"}
+        else:
+            try:
+                reduced = client.fetch_transcript(url)
+            except OpenPublicaBlocked as e:
+                logger.error("Stopping: {} (a 403 means stop, not retry)", e)
+                break
+            if reduced and reduced["segments"]:
+                rec = transcript_record(mid, reduced, write_cache(mid, reduced))
+            else:
+                rec = transcript_record(mid, None, None) | {"status": "missing" if reduced is None else "empty"}
+        with engine.begin() as conn:
+            conn.execute(UPSERT_TRANSCRIPT, rec)
+        done += 1
+        if i % 50 == 0:
+            logger.info("[{}/{}] transcripts ({} requests)", i, len(todo), client.requests)
+    logger.success("{:,} transcripts stored", done)
+    return done
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--governments", action="store_true", help="load the government list")
+    ap.add_argument("--meetings", action="store_true", help="load meetings for governments not yet loaded")
+    ap.add_argument("--all", action="store_true", help="governments, then meetings")
+    ap.add_argument("--transcripts", action="store_true", help="fetch transcripts not yet stored, newest first")
+    ap.add_argument("--limit-transcripts", type=int, help="cap transcripts fetched this run")
+    ap.add_argument("--min-free-gb", type=float, default=15.0, help="stop when C: has less free space (GB)")
+    ap.add_argument("--government-id", action="append", help="only these government ids (repeatable)")
+    ap.add_argument("--refresh-older-than", type=int, metavar="DAYS", help="also re-pull governments loaded before")
+    ap.add_argument("--since", help="only meetings on/after YYYY-MM-DD")
+    ap.add_argument("--limit-governments", type=int, help="cap governments processed (testing)")
+    ap.add_argument("--min-interval", type=float, default=1.0, help="seconds between requests (>= 1.0)")
+    ap.add_argument("--dry-run", action="store_true", help="fetch and count; write nothing")
+    args = ap.parse_args(argv)
+    if not (args.governments or args.meetings or args.all or args.transcripts):
+        ap.error("pick --governments, --meetings, --all or --transcripts")
+    if args.transcripts and args.dry_run:
+        ap.error("--transcripts has no dry run; use --limit-transcripts for a small slice")
+    if args.min_interval < 1.0:
+        ap.error("--min-interval below 1.0s is not allowed (Open Publica fair use)")
+
+    engine = None if args.dry_run else get_engine()
+    if engine is not None:
+        bootstrap(engine)
+    with OpenPublicaClient(min_interval=args.min_interval) as client:
+        if args.governments or args.all:
+            load_governments(client, engine, limit=args.limit_governments if args.dry_run else None)
+        if args.meetings or args.all:
+            if engine is None:
+                gids = args.government_id or [
+                    g["government_id"] for _, g in zip(range(args.limit_governments or 2), client.iter_governments())
+                ]
+            else:
+                gids = governments_to_fetch(engine, args.refresh_older_than, args.government_id,
+                                            args.limit_governments)
+            load_meetings(client, engine, gids, since=args.since)
+        if args.transcripts and engine is not None:
+            todo = transcripts_to_fetch(engine, args.limit_transcripts)
+            logger.info("{:,} transcripts to fetch", len(todo))
+            load_transcripts(client, engine, todo, args.min_free_gb)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
