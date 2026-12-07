@@ -85,3 +85,12 @@ export function unplacedSplitNote(split: UnplacedSplit, placeName?: string | nul
   const parts = [split.against > 0 ? `${split.against.toLocaleString('en-US')} against` : null, split.for > 0 ? `${split.for.toLocaleString('en-US')} for` : null].filter(Boolean)
   return `Across ${placeName || 'this state'}: ${parts.join(', ')}; not yet placed on towns.`
 }
+
+/**
+ * #2424: only the data-centers topic shows data center sites. The site query is disabled on other topics, but a disabled
+ * query still returns the data cached by a data-centers visit to the same state, which brought the option back.
+ */
+export function topicSites<T>(topicSlug: string | null | undefined, sites: T[] | null | undefined): T[] | null {
+  return topicSlug === 'data-centers' ? (sites ?? null) : null
+}
+
