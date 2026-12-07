@@ -119,6 +119,13 @@ export default function SearchConcept() {
         <StoriesGrid state={state} city={city} />
       </section>
 
+      {/* #2116 round 17: in a town, who decides is the richest real local content, so it comes straight after the stories. */}
+      {city && (
+        <section className="mw-wrap mw-section">
+          <TakePart state={state} city={city} />
+        </section>
+      )}
+
       <section className="mw-wrap mw-section" id="mw-where">
         <SectionHead eyebrow={state ? 'Where it came up' : 'Where people stand'} title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
         <TopicPills only={['data-centers', 'license-plate-readers']} value={mapTopic.id} onPick={(id) => { const n = new URLSearchParams(sp); n.set('topic', id); setSp(n, { preventScrollReset: true }) }} />
@@ -136,9 +143,11 @@ export default function SearchConcept() {
         <Suspense fallback={<div className="mw-skel" style={{ minHeight: 360 }} aria-label="Loading the place explorer" />}><PlaceExplorer state={state} city={city} /></Suspense>
       </section>
 
-      <section className="mw-wrap mw-section">
-        <TakePart state={state} city={city} />
-      </section>
+      {!city && (
+        <section className="mw-wrap mw-section">
+          <TakePart state={state} city={city} />
+        </section>
+      )}
     </LabShell>
   )
 }

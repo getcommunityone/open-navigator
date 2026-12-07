@@ -110,7 +110,7 @@
       },
       "top_findings": [
         "Scoped counts contradicted each other (city count beside a state-only figure)",
-        "\"increase of 2.\" — quote truncated at a decimal point",
+        "\"increase of 2.\" \u2014 quote truncated at a decimal point",
         "\"Delaney Property Group\" matched as a property-tax decision",
         "National Census choropleth uncoloured; negative income rendered \"$-14,388\"",
         "Explorer defaulted its detail panel to District of Columbia; county level drew no map",
@@ -160,7 +160,7 @@
         "Stories: \"More data stories\" heading sits over non-data-center stories; lead story is one quote beside a large empty map panel; section subhead overpromises city evidence where a card falls back to state data"
       ],
       "changes": [
-        "None after round 3 — the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
+        "None after round 3 \u2014 the owner asked to finish on demand, so round 3 is recorded as the final round and its findings are logged as the ceiling below instead of opening a fourth iteration"
       ]
     },
     {
@@ -605,6 +605,84 @@
         }
       },
       "note": "After #2275 (full red and green only; 'mostly' only at 60%+). Engagement drops to 7: there is no way to see how to speak at a meeting. We hold no public-comment links, so that is #2278, not a made-up link. Lab fixes after it: plain jump links, the follow link names the area a widened card shows, one primary action."
+    },
+    {
+      "round": 15,
+      "judge": "claude",
+      "date": "2026-12-07",
+      "scores": {
+        "1": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 7
+        },
+        "2": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "3": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 7
+        },
+        "4": {
+          "visual": 8,
+          "usability": 8,
+          "trust": 7,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        }
+      }
+    },
+    {
+      "round": 16,
+      "judge": "claude",
+      "date": "2026-12-07",
+      "scores": {
+        "1": {
+          "visual": 8,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 8
+        },
+        "2": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 8,
+          "mobile": 8,
+          "engagement": 6
+        },
+        "3": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 7,
+          "mobile": 7,
+          "engagement": 7
+        },
+        "4": {
+          "visual": 7,
+          "usability": 7,
+          "trust": 8,
+          "discoverability": 7,
+          "mobile": 7,
+          "engagement": 6
+        }
+      }
     }
   ],
   "axe": {
