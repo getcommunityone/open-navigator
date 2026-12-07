@@ -4,51 +4,27 @@ branch: docs/2313-privacy-served-not-bronze
 title: "docs(rules): personal data blocks a PR only when it is served, not when kept in bronze"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 6513f0f01de29e2583a7c429b7623a11bc9c8fcd
+reviewer: claude-opus-5-5
+head_sha: e5cfa9bc555082d6ca4187010faf72296a770528
 verdict: approve
 ---
 
-# PR Review: docs(rules): personal data blocks a PR only when it is served, not when kept in bronze
+# PR Review: personal data blocks a PR only when it is served, not when kept in bronze
 
 ## Summary
 
-Automated review (#648) for PR #2315 on `docs/2313-privacy-served-not-bronze`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Wording in `.claude/review-rubric.md`, `AGENTS.md` and the privacy page: private personal data blocks a PR when a
+served path (gold/public, the API, the site) exposes it; a source's records kept whole in bronze do not. Matches the
+owner's statement of 2026-12-07 on PR #2296.
 
-## Scope of Change
+## Scans
 
-- `.claude/review-rubric.md`
-- `AGENTS.md`
-- `web_docs/docs/development/privacy-and-data-ethics.md`
+- Secrets, fabricated data, personal data, destructive changes: none (text only).
 
-## CI Status
+## Checks
 
-See the PR checks on `6513f0f01de2`.
+- The users'-data rule and the enrichment, sensitive-trait, minors, scraping and contact rules are unchanged and
+  still apply in every layer.
+- Changes agent rules: **waits for the owner's "merge"**.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+No findings.
