@@ -29,9 +29,13 @@ This page documents all data sources, standards, and research contributions used
  <strong>ðŸ†š Comparative & Deliberative Analysis</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>AllSides, ProCon.org, iSideWith, OnTheIssues, Kialo, Ground News</span>
  </a>
+ <a href="#public-meeting-search-and-transcript-services" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00897B'}}>
+ <strong> Public meeting search &amp; transcript services</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>OpenPublica, SeeGov, Civic Sunlight, Alabama Record (OpenCity)</span>
+ </a>
  <a href="#proprietary-competitors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #E91E63'}}>
  <strong> Proprietary competitors</strong><br/>
- <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet</span>
+ <span style={{fontSize: '0.9em', color: '#666'}}>American Sentiment, ProphecyGov, GroundVue, USLege, Hamlet, GovWell, Curate, CivicTally</span>
  </a>
  <a href="#data-center-hearing-trackers-and-facility-inventories" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #795548'}}>
  <strong> Data center trackers &amp; inventories</strong><br/>
@@ -635,6 +639,98 @@ These platforms present **multiple positions on the same issue side by side** â€
 
 ---
 
+## Public meeting search and transcript services
+
+**In this section:**
+- [OpenPublica](#openpublica)
+- [SeeGov](#seegov)
+- [Civic Sunlight](#civic-sunlight)
+- [Alabama Record (OpenCity)](#alabama-record-opencity)
+
+These services transcribe, summarize and index local government meetings, the same records Open Navigator builds on. Council Data Project, the open-source member of this group, is listed under [Academic Research](#council-data-project-cdp). Each entry says whether we may use the data, based on the service's published terms, robots.txt and API docs as read on **December 6, 2026**. Where the terms forbid automated collection, we cite and link and never fetch (see `AGENTS.md`, "Privacy and data ethics").
+
+### OpenPublica
+
+**Organization:** Open Publica
+**What they do:** Free, no-account search across U.S. city, county and district meetings. Every meeting has a machine transcript (timed segments with speaker diarization), a structured AI summary, topic tags and a link back to the government's own recording. A free REST API and a read-only Model Context Protocol (MCP) server are also offered.
+
+- **Website:** https://www.openpublica.com/
+- **API docs:** https://www.openpublica.com/api-docs (base URL `https://api.openpublica.com/v1`, OpenAPI at `/v1/openapi.json`)
+- **MCP server:** `https://api.openpublica.com/mcp` (Streamable HTTP, no auth, 12 read-only tools)
+- **Coverage (self-reported, `/v1/stats` on 2026-12-06):** 757 governments, 50 states plus DC, about 65,200 meetings. The project calls these "stored-record estimates" that "do not establish completeness, searchability or freshness."
+- **Sources:** mostly Granicus, CivicClerk, YouTube, Cablecast and Swagit meeting archives. A meeting's `source_url` is often a YouTube watch URL, so it can be matched to our own `video_id`.
+- **Can we use the data?** Yes, within its terms. The API "is free and needs no key" and is "offered free for public-interest, research, and civic projects." robots.txt is `Allow: /` for every user agent. No license (CC or similar) is named. Rules: respect `Cache-Control`, keep requests bounded, back off on `429 Retry-After`, and "Reach out" before high-volume use. AI transcripts and summaries "may contain errors. The official record is authoritative."
+- **Attribution:** "Cite meetings by title and date, and link to the meeting's page on https://www.openpublica.com."
+- **Status:** Reference only; not loaded yet.
+
+**BibTeX:**
+```bibtex
+@misc{openpublica,
+ author = {{Open Publica}},
+ title = {Open Publica: Local Government Meeting Transcripts and Summaries},
+ url = {https://www.openpublica.com/},
+ note = {Free API (no key) and MCP server for U.S. local government meeting transcripts, AI summaries and topics. Cite meetings by title and date with a link to the meeting page. Accessed 2026-12-06.}
+}
+```
+
+### SeeGov
+
+**Organization:** See Gov (nonprofit, founded 2023)
+**What they do:** Tools for local newsrooms and civic creators. They break long meeting transcripts into "moments," summarize them, and help creators clip and share video highlights from the government's own meeting video. Newsroom partners include Illinois Times (Springfield, Illinois) and highlight coverage of Durham City Council.
+
+- **Website:** https://seegov-20240722.azurewebsites.net/about (newsroom page: https://seegov-20240722.azurewebsites.net/news-organizations)
+- **Background:** [Online News Association: Monitor local governments and share videos with SeeGov](https://www.journalists.org/news/monitor-local-governments-and-share-videos-with-seegov)
+- **Can we use the data?** No public API or data download found. The service is free for news organizations. Reference only: link and credit; don't scrape or redistribute.
+
+**BibTeX:**
+```bibtex
+@misc{seegov,
+ author = {{See Gov}},
+ title = {See Gov: Local Government Meeting Highlights for Newsrooms and Civic Creators},
+ url = {https://seegov-20240722.azurewebsites.net/about},
+ note = {Nonprofit newsroom tool for meeting transcripts and video highlights; friendly reference-only.}
+}
+```
+
+### Civic Sunlight
+
+**Organization:** Civic Sunlight
+**What they do:** AI-generated summaries and transcripts of town, city and state meetings, delivered as email newsletters and keyword or topic alerts. Newsrooms (Midcoast Villager in Maine, Chalkbeat) use the summary database for story leads.
+
+- **Website:** https://civicsunlight.ai/
+- **Background:** [Columbia Journalism Review on Civic Sunlight in Maine](https://www.cjr.org/analysis/ai-local-news-civic-sunlight-maine.php). The article also records published summary errors, a reminder to check AI summaries against the official record.
+- **Can we use the data?** No public API found, and we haven't reviewed its terms. Reference only: link and credit; don't scrape or redistribute.
+
+**BibTeX:**
+```bibtex
+@misc{civic_sunlight,
+ author = {{Civic Sunlight}},
+ title = {Civic Sunlight},
+ url = {https://civicsunlight.ai/},
+ note = {AI summaries and alerts for local government meetings; friendly reference-only.}
+}
+```
+
+### Alabama Record (OpenCity)
+
+**Organization:** OpenCityUSA LLC, which runs TheCityRecord.org and state sites such as Alabama Record
+**What they do:** City sites with searchable AI transcripts of public meetings, issue tracking, development-application follow-up and official profiles across Alabama cities (for example Trussville, Hoover, Decatur, Athens and Muscle Shoals).
+
+- **Website:** https://alabamarecord.org/ (network: https://thecityrecord.org/)
+- **Can we use the data?** No. Their terms forbid any attempt "to scrape, bulk-download, or reverse-engineer the Service beyond normal browser use." Their llms.txt forbids collecting, caching or reusing the content and allows only real-time answers to a single user's question. Statewide search and their MCP server need an OpenCity API key. **We never fetch** these sites. We link to them, and we take Alabama meetings from the governments' own records.
+
+**BibTeX:**
+```bibtex
+@misc{alabama_record,
+ author = {{OpenCityUSA LLC}},
+ title = {Alabama Record},
+ url = {https://alabamarecord.org/},
+ note = {Alabama city meeting transcripts and civic tracking; terms forbid scraping and bulk download; reference-only, never fetched by Open Navigator.}
+}
+```
+
+---
+
 ## Proprietary competitors
 
 **In this section:**
@@ -644,6 +740,8 @@ These platforms present **multiple positions on the same issue side by side** â€
 - [USLege](#uslege)
 - [Hamlet](#hamlet)
 - [GovWell](#govwell)
+- [Curate (FiscalNote)](#curate-fiscalnote)
+- [CivicTally / CivicMeeting](#civictally--civicmeeting)
 - [Citizen Portal](#citizen-portal)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category Open Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
@@ -778,6 +876,42 @@ These are **commercial peers** in local government data, meeting intelligence, l
  title = {Citizen Portal},
  url = {https://citizenportal.ai/},
  note = {Civic AI peer; friendly reference-only. Not fetched by Open Navigator.}
+}
+```
+
+### Curate (FiscalNote)
+
+**Organization:** FiscalNote
+**What they do:** Commercial local policy tracking for public-affairs, government-relations and local-government teams. Curate scans meeting minutes, agendas and planning documents from councils, commissions and school boards and tags them against a set of tracked topics. FiscalNote reports more than 12,000 municipalities, more than 4,000 school boards and hundreds of state boards (self-reported).
+
+- **Website:** https://fiscalnote.com/products/curate
+- **License / use:** Proprietary, paid product. **Reference-only**: link and credit; do not scrape or redistribute their data or UI.
+
+**BibTeX:**
+```bibtex
+@misc{fiscalnote_curate,
+ author = {{FiscalNote}},
+ title = {Curate: Local Policy Tracking},
+ url = {https://fiscalnote.com/products/curate},
+ note = {Local government minutes/agenda monitoring peer; friendly reference-only.}
+}
+```
+
+### CivicTally / CivicMeeting
+
+**Organization:** CivicTally
+**What they do:** CivicMeeting organizes local government meeting records so people can search them and jump to timestamped moments in the source video. Its sister product, CivicReport, handles resident-reported issues. CivicTally says coverage and freshness vary by community, and that a community's listing does not mean the municipality is a customer.
+
+- **Website:** https://civictally.com/ (product: https://civictally.com/products/civicmeeting)
+- **License / use:** Proprietary product. **Reference-only**: link and credit; do not scrape or redistribute their data or UI.
+
+**BibTeX:**
+```bibtex
+@misc{civictally_civicmeeting,
+ author = {{CivicTally}},
+ title = {CivicMeeting},
+ url = {https://civictally.com/products/civicmeeting},
+ note = {Timestamped local meeting record search peer; friendly reference-only.}
 }
 ```
 
@@ -1525,7 +1659,11 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 ### LegiScan
 
 **Organization:** LegiScan
-**What we use:** Comprehensive state legislative tracking with bill text, votes, people, and datasets for all 50 states.
+**What it offers:** Comprehensive state legislative tracking with bill text, votes, people, and datasets for all 50 states.
+
+:::note[Not loaded yet]
+Open Navigator does not load LegiScan data today, and no LegiScan API key is configured. Our state bills come from [Open States / Plural Policy](#open-states--plural-policy). The uses below are possible future uses, not current ones.
+:::
 
 - **Website:** https://legiscan.com/
 - **API Documentation:** https://legiscan.com/legiscan
@@ -1571,8 +1709,8 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 - **SQL dumps** available for subscribers
 - **RSS feeds** for bill monitoring
 
-**What We Use:**
-- Bill text and status for legislative tracking (see `scripts/legislative_tracker.py`)
+**How we could use it:**
+- Bill text and status for legislative tracking
 - Legislator contact information for advocacy features
 - Roll call votes for voting pattern analysis
 - Dataset downloads for bulk legislative analysis
@@ -1581,7 +1719,7 @@ python scripts/bulk_legislative_download.py --postgres --month 2026-04
 - **LegiScan:** More detailed bill tracking, commercial support, datasets for download
 - **Open States:** Free bulk PostgreSQL dumps, open source scrapers, community-driven
 
-Both are complementary - we use Open States for bulk data and LegiScan for detailed bill tracking and datasets.
+The two are complementary. We use Open States for bulk data today; LegiScan (free API key, 30,000 requests per month) would add detailed bill tracking and roll-call datasets.
 
 **License:**
 - API data: Terms of Service apply (https://legiscan.com/legiscan)
