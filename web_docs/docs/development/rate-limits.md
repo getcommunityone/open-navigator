@@ -21,7 +21,7 @@ Each limit is per client IP address.
 | `/api/contact/submit` | 10 a minute, bursts of 3 | as `/api/*` |
 | `/mcp` (when deployed) | set by the MCP server (`MCP_RATE_LIMIT_*`) | 5 a second |
 
-These are never limited: `/health`, `/api/health`, page loads, static files, and callers inside the container
+These are never limited: `/health`, `/api/health`, `/api/ready`, page loads, static files, and callers inside the container
 (loopback), such as the MCP server reading the API.
 
 ### What a client sees
