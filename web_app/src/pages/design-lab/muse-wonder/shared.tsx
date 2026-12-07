@@ -265,7 +265,11 @@ function useStory(def: TopicDef, state: string | null, city: string | null) {
     const usable0 = decisions.filter((d) => cleanSnippet(d.description) && !isWeakMatch(cleanSnippet(d.description)))
     const usable = usable0.filter((d) => !sameAsTitle(d)).length ? usable0.filter((d) => !sameAsTitle(d)) : usable0
     const namedOnly = usable.filter((d) => d.metadata?.jurisdiction)
-    const scored = (namedOnly.length ? namedOnly : usable).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) + fresh(d) + named(d) }))
+    // #2116 round 10: a topic with a defining phrase only shows a record that is about it (phrase in the title, or said
+    // twice in the text), never one that names it in passing. No such record → the card's honest "no clear quote" state.
+    const hits = (t: string) => (phrase ? (t.match(new RegExp(phrase.source, 'gi')) ?? []).length : 0)
+    const about = (d: (typeof decisions)[number]) => !phrase || phrase.test(d.title ?? '') || hits(plainOf(d)) >= 2
+    const scored = (namedOnly.length ? namedOnly : usable).filter(about).map((d) => ({ d, score: (phrase && phrase.test(plainOf(d)) ? 4 : 0) + quoteScore(cleanSnippet(d.description)) + fresh(d) + named(d) }))
     const item = (scored.length ? scored.reduce((a, b) => (b.score > a.score ? b : a)).d : undefined)
     return {
       count: data.total_results,
@@ -321,7 +325,7 @@ export function StoryCard({ def, state, city }: { def: TopicDef; state: string |
               </figcaption>
             </figure>
           ) : <p className="mw-note m-0">No clear, quotable line on record yet{city ? ` for ${city}` : ''}.{def.topicId && <> <Link className="mw-table-link" to={`/stories/${def.id}${state ? `?state=${state}${city ? `&city=${encodeURIComponent(city)}` : ''}` : ''}`}>See every meeting in the story</Link></>}</p>}
-          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link>
+          <Link className="mw-table-link mw-card-follow" to="/feed-setup">Follow {copy.title.toLowerCase()}{city ? ` in ${city}` : ''} →</Link> <span className="text-xs" style={{ color: 'var(--mw-muted)' }}>adds it to your feed · free sign-in</span>
         </>
       )}
     </article>
@@ -410,6 +414,7 @@ function CityRecordLine({ state, city }: { state: string | null; city: string | 
   return (
     <p className="m-0 mt-2 text-[16px]">
       {rec.latest && <>Newest {city} agenda we have collected: <a className="mw-table-link" href={rec.latest.url} target="_blank" rel="noreferrer">{rec.latest.body}, {humanDate(rec.latest.date)} ↗</a>. </>}
+      {rec.latest && (Date.now() - Date.parse(rec.latest.date)) / 864e5 > 90 && <strong>{Math.floor((Date.now() - Date.parse(rec.latest.date)) / (30.44 * 864e5))} months ago: we may be missing newer {city} agendas, so &ldquo;nothing scheduled&rdquo; may not mean nothing is planned. </strong>}
       <Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `All ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings →` : `All ${city} meetings →`}</Link>
     </p>
   )
@@ -431,7 +436,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
           {state && <button type="button" className="mw-table-link" onClick={() => setNational(true)}>Show national meetings</button>}
         </p>
         <CityRecordLine state={state} city={city} />
-        <Link className="mw-btn mw-btn-sm mt-3" to="/feed-setup">Alert me when {city ?? (stateName || 'my area')} schedules one</Link>
+        <Link className="mw-btn mw-btn-sm mt-3" to="/feed-setup">Add {city ?? (stateName || 'my area')} meetings to my feed</Link>
       </div>
     )
   }
