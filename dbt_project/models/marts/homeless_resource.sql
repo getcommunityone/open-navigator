@@ -28,6 +28,12 @@
 
     Placement: point-in-polygon on Census 1:500k boundaries (as alpr_camera). jurisdiction_id is
     the city when the point is in one, else the county; null when the source gave no coordinates.
+
+    Domestic violence shelters keep their location confidential for residents' safety. For a
+    row flagged domestic violence by the source, or with "domestic violence" in its name or
+    description, the street address, latitude and longitude are null (location_withheld = true).
+    The city, ZIP, county and jurisdiction are kept so the place can still be listed by area,
+    with its phone number.
 */
 
 with hsd as (
@@ -98,7 +104,8 @@ tags as (
             and not t.txt ~* '(\mno pets\M|\mpets? (are |is )?not (allowed|permitted|accepted)|\mdo(es)? not (accept|allow) pets)'
         )                                                                      as allows_pets,
         t.flag_medical                                                         as has_health_care,
-        (t.flag_transitional or t.txt ~* '\mtransitional (housing|living|program|shelter)')   as is_transitional_housing
+        (t.flag_transitional or t.txt ~* '\mtransitional (housing|living|program|shelter)')   as is_transitional_housing,
+        (t.flag_domestic_violence or t.txt ~* '\mdomestic (violence|abuse)')    as location_withheld
     from tagged as t
 ),
 
@@ -141,15 +148,16 @@ select
     p.name::text                                               as name,
     p.resource_type::text                                      as resource_type,
     p.description::text                                        as description,
-    p.address::text                                            as address,
+    case when p.location_withheld then null else p.address end::text as address,
     p.city::text                                               as city,
     p.state_code::text                                         as state_code,
     {{ state_code_to_name('p.state_code') }}::text             as state,
     p.zip::text                                                as zip,
     p.phone::text                                              as phone,
     p.website_url::text                                        as website_url,
-    p.latitude::double precision                               as latitude,
-    p.longitude::double precision                              as longitude,
+    case when p.location_withheld then null else p.latitude end::double precision  as latitude,
+    case when p.location_withheld then null else p.longitude end::double precision as longitude,
+    p.location_withheld::boolean                               as location_withheld,
     p.is_shelter::boolean                                      as is_shelter,
     p.is_food_pantry::boolean                                  as is_food_pantry,
     p.serves_women::boolean                                    as serves_women,
@@ -167,7 +175,7 @@ select
         case when p.flag_family then 'families' end,
         case when p.flag_youth then 'youth' end,
         case when p.flag_veterans then 'veterans' end,
-        case when p.flag_domestic_violence then 'domestic_violence' end,
+        case when p.flag_domestic_violence or p.location_withheld then 'domestic_violence' end,
         case when p.flag_day_shelter then 'day_shelter' end,
         case when p.flag_soup_kitchen then 'soup_kitchen' end,
         case when p.flag_mental_health then 'mental_health' end,

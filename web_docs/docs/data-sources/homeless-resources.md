@@ -53,6 +53,13 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
   phone numbers, and the submitter's user id, session and IP address. The loader keeps a fixed allowlist of
   organization fields, and none of those reach the warehouse. A unit test checks this. User reviews and Q&A are
   never fetched.
+- **Domestic violence shelter locations.** These shelters keep their location confidential to protect the people
+  staying there. For a place the directory flags as a domestic violence shelter, or whose name or description says
+  "domestic violence" or "domestic abuse", `address`, `latitude` and `longitude` are null and `location_withheld`
+  is true. The city, ZIP, county, jurisdiction and phone stay, so the shelter can still be found by area and reached
+  by phone. Its point is used only to place it in a county and city, and is never published.
+- **Emails in descriptions.** Any email address in a listing's description is removed in staging. We keep the
+  organization's phone and website.
 - **HUD Find Shelter** (`hud.gov/findshelter`). It has no data of its own: the page runs a Google Places search in
   the browser with HUD's Google key. Copying it would copy Google's data under HUD's key, so we don't.
 - **petsofthehomeless.org**. It answers automated requests with a bot-check page, and we don't get around those.

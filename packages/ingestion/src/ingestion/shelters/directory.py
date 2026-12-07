@@ -115,6 +115,10 @@ class StopFetching(RuntimeError):
     """The site said stop (403/429) or sent something that isn't the listing JSON."""
 
 
+class EmptyAnswer(ValueError):
+    """HTTP 200 with an empty body: one record in the chunk broke the site's JSON encoder."""
+
+
 def sanitize(record: dict) -> dict:
     """Only the allowlisted organization fields, as the site wrote them."""
     return {k: record[k] for k in ALLOWED_FIELDS if k in record}
@@ -122,6 +126,8 @@ def sanitize(record: dict) -> dict:
 
 def parse_chunk(text: str) -> list[dict]:
     """The listings in one endpoint answer; ``null`` (no such ids) is an empty list."""
+    if not text.strip():
+        raise EmptyAnswer("empty answer")
     try:
         data = json.loads(text)
     except json.JSONDecodeError as e:
@@ -215,6 +221,46 @@ def fetch_chunk(client, ids: list[int]) -> list[dict]:
     return parse_chunk(resp.text)
 
 
+def fetch_with_one_retry(client, ids: list[int], *, pause: float) -> list[dict]:
+    """One chunk; a network error is retried once after ``pause`` seconds. 403/429 is never retried."""
+    import httpx
+
+    try:
+        return fetch_chunk(client, ids)
+    except httpx.HTTPError as e:
+        logger.warning(
+            "ids {}..{}: {}; retrying once after {:.0f}s", ids[0], ids[-1], e, pause
+        )
+        time.sleep(pause)
+        return fetch_chunk(client, ids)
+
+
+def fetch_ids(client, ids: list[int], *, pause: float, delay: float) -> list[dict]:
+    """A chunk; when the site sends an empty answer, each id alone, skipping any that stay empty."""
+    try:
+        return fetch_with_one_retry(client, ids, pause=pause)
+    except EmptyAnswer:
+        pass
+    out: list[dict] = []
+    for one in ids:
+        time.sleep(delay)
+        try:
+            out.extend(fetch_with_one_retry(client, [one], pause=pause))
+        except EmptyAnswer:
+            logger.warning(
+                "listing id {}: the site sends an empty answer; skipped", one
+            )
+    return out
+
+
+def finish_progress(progress: dict, *, reached_end: bool, seen_at: datetime) -> dict:
+    """Progress after a run: back to id 1 only when the sweep reached the end of the directory."""
+    out = dict(progress)
+    if reached_end:
+        out.update(next_id=1, last_complete_run=seen_at.isoformat())
+    return out
+
+
 def main(argv: list[str] | None = None) -> int:
     from dotenv import load_dotenv
 
@@ -281,25 +327,21 @@ def main(argv: list[str] | None = None) -> int:
 
     total = 0
     empty_run = 0
+    reached_end = False
     try:
         with httpx.Client(
             timeout=60.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}
         ) as client:
             for ids in id_chunks(start, args.end):
                 try:
-                    listings = fetch_chunk(client, ids)
-                except StopFetching as e:
-                    logger.error(str(e))
-                    return 4
-                except httpx.HTTPError as e:
-                    logger.warning(
-                        "ids {}..{}: {}; retrying once after a pause",
-                        ids[0],
-                        ids[-1],
-                        e,
+                    listings = fetch_ids(
+                        client, ids, pause=max(30.0, args.delay * 10), delay=args.delay
                     )
-                    time.sleep(max(30.0, args.delay * 10))
-                    listings = fetch_chunk(client, ids)
+                except (StopFetching, httpx.HTTPError) as e:
+                    logger.error(
+                        "ids {}..{}: {}; stopping (progress saved)", ids[0], ids[-1], e
+                    )
+                    return 4
                 if listings:
                     total += len(listings)
                     max_seen = max(
@@ -318,7 +360,8 @@ def main(argv: list[str] | None = None) -> int:
                     max_seen_id=max_seen,
                     updated_at=datetime.now(UTC).isoformat(),
                 )
-                _save_progress(progress_path, progress)
+                if not args.dry_run:
+                    _save_progress(progress_path, progress)
                 if ids[0] % 1000 < CHUNK:
                     logger.info(
                         "id {:,}: {:,} listings so far this run (highest id {:,})",
@@ -332,14 +375,20 @@ def main(argv: list[str] | None = None) -> int:
                         empty_run,
                         max_seen,
                     )
+                    reached_end = True
                     break
                 time.sleep(args.delay)
+            else:
+                reached_end = args.end >= DEFAULT_END
     finally:
         if conn is not None:
             conn.close()
 
-    progress.update(next_id=1, last_complete_run=seen_at.isoformat())
-    _save_progress(progress_path, progress)
+    if not args.dry_run:
+        _save_progress(
+            progress_path,
+            finish_progress(progress, reached_end=reached_end, seen_at=seen_at),
+        )
     verb = (
         "Fetched (dry run, nothing written)" if args.dry_run else f"Loaded into {TABLE}"
     )

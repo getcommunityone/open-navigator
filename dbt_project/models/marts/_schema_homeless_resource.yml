@@ -86,9 +86,15 @@ models:
       - name: website_url
         data_type: text
       - name: latitude
+        description: "WGS 84 latitude; null when the source gave none or location_withheld."
         data_type: double precision
       - name: longitude
+        description: "WGS 84 longitude; null when the source gave none or location_withheld."
         data_type: double precision
+      - name: location_withheld
+        description: "True for domestic violence shelters: street address and coordinates are not published, for residents' safety."
+        data_type: boolean
+        constraints: [{type: not_null}]
       - name: is_shelter
         description: "Offers shelter (source flags: emergency, day, men's, women's, family or DV shelter; or 'shelter' in the name)."
         data_type: boolean

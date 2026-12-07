@@ -4,7 +4,9 @@
     Grain: one row per approved listing still in place (listing_id).
 
     The site's service flags ('1'/'0' strings) become booleans. description_text is the
-    listing's description with the HTML tags taken out. Coordinates outside the U.S. range or
+    listing's description with the HTML tags and any email addresses taken out (a description
+    may name a staff member's email; we keep the organization's phone and website only).
+    An update date that isn't a real date is null. Coordinates outside the U.S. range or
     at 0,0 are null, never guessed. Listings the site hasn't approved, or that redirect to
     another listing, are left out.
 */
@@ -29,7 +31,7 @@ typed as (
         case when btrim(r ->> 'website') ~* '^https?://' then btrim(r ->> 'website') end as website_url,
         case when btrim(r ->> 'latitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (r ->> 'latitude')::double precision end  as lat_raw,
         case when btrim(r ->> 'longitude') ~ '^-?[0-9]+(\.[0-9]+)?$' then (r ->> 'longitude')::double precision end as lon_raw,
-        case when (r ->> 'last_update') ~ '^(19|20)[0-9]{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])' then (r ->> 'last_update')::timestamp end as source_updated_at,
+        case when (r ->> 'last_update') ~ '^(19|20)[0-9]{2}-' and pg_input_is_valid(r ->> 'last_update', 'timestamp') then (r ->> 'last_update')::timestamp end as source_updated_at,
         coalesce(r ->> 'mens', '0') = '1'            as flag_men,
         coalesce(r ->> 'womens', '0') = '1'          as flag_women,
         coalesce(r ->> 'family', '0') = '1'          as flag_family,
@@ -61,10 +63,11 @@ select
     listing_id,
     name,
     listing_type,
-    btrim(regexp_replace(
-        replace(replace(replace(replace(
+    btrim(regexp_replace(regexp_replace(
+        replace(replace(replace(replace(replace(replace(
             regexp_replace(description_html, '<[^>]+>', ' ', 'g'),
-            '&nbsp;', ' '), '&amp;', '&'), '&#39;', ''''), '&quot;', '"'),
+            '&nbsp;', ' '), '&amp;', '&'), '&#39;', ''''), '&#039;', ''''), '&rsquo;', ''''), '&quot;', '"'),
+        '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '', 'g'),
         '\s+', ' ', 'g'))                                                   as description_text,
     address,
     city,

@@ -79,3 +79,30 @@ def test_hrsa_parse_and_key():
     assert h.site_key(rows[0]) == "BPS-1"
     with pytest.raises(h.FeedError):
         h.parse_rows(b"a,b\n1,2\n")
+
+
+def test_parse_chunk_empty_body_is_empty_answer():
+    with pytest.raises(d.EmptyAnswer):
+        d.parse_chunk("  ")
+
+
+def test_fetch_ids_falls_back_to_single_ids(monkeypatch):
+    def fake(client, ids, *, pause):
+        if len(ids) > 1 or ids == [3]:
+            raise d.EmptyAnswer("empty")
+        return [{"listing_id": str(ids[0])}]
+
+    monkeypatch.setattr(d, "fetch_with_one_retry", fake)
+    monkeypatch.setattr(d.time, "sleep", lambda s: None)
+    got = d.fetch_ids(None, [1, 2, 3], pause=0, delay=0)
+    assert [g["listing_id"] for g in got] == ["1", "2"]
+
+
+def test_finish_progress_resets_only_at_the_end():
+    now = datetime.now(UTC)
+    assert (
+        d.finish_progress({"next_id": 500}, reached_end=False, seen_at=now)["next_id"]
+        == 500
+    )
+    done = d.finish_progress({"next_id": 500}, reached_end=True, seen_at=now)
+    assert done["next_id"] == 1 and "last_complete_run" in done
