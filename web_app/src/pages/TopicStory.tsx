@@ -50,6 +50,8 @@ import { useTopicReading } from '../hooks/useTopicReading'
 import { topicStateQuotes } from '../utils/topicStateQuotes'
 import StoryStatesMap from '../components/home/StoryStatesMap'
 import TopicCountyMap from '../components/stance/TopicCountyMap'
+import MapDrillBar from '../components/stance/MapDrillBar'
+import { useMapDrill } from '../hooks/useMapDrill'
 import type { MapPassage } from '../components/stance/StoryDotMap'
 import { overviewLead } from '../utils/overviewLead'
 import TimelineChart from '../components/stance/TimelineChart'
@@ -509,9 +511,19 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
   const whereHeading = city && stateName ? `in ${city}, ${stateName}` : stateName ? `in ${stateName}` : 'across America'
   const decisionsSearch = `/search?types=decisions&topic_id=${def.topicId}&sort=date_desc${stateCode ? `&state=${stateCode}` : ''}${stateCode && city ? `&city=${encodeURIComponent(city)}` : ''}`
 
+  // The map drills on its own (#2332, as #2304 on the home cards): `map_state` is the state the map shows, the story keeps its
+  // scope, and that state's story is a separate link (MapDrillBar). No map click opens or narrows the story.
+  const mapDrill = useMapDrill()
+  const mapState = mapDrill.state ?? stateCode
+  const mapOnly = mapDrill.state != null && mapDrill.state !== stateCode
+  const storyHref = (code: string) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`
+  // "United States": a map drilled past the story steps back out; on a state story it widens the story, as on the home cards.
+  const mapToCountry = () => (stateCode && !mapOnly ? applyPlace(null, null) : mapDrill.open(null))
+
   // The national box map; at state scope, the outline kept when no meeting there can be placed on a county (#1349).
   const statesMap = (
     <StoryStatesMap
+      onMapState={mapDrill.open}
       siteLayer={def.slug === 'data-centers'}
       cameraLayer={def.slug === 'license-plate-readers'}
       byState={national.data?.states}
@@ -521,7 +533,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
       zoom={stateCode ? { stateCode } : null}
       // The count the page's own caption facts give for the scope (#1760), so the map's title and the basis line agree.
       officialsTotal={facts?.disagreement_meetings ?? null}
-      href={(code) => `/stories/${def.slug}?${carryReading(new URLSearchParams({ state: code, screen: 'overview' })).toString()}`}
+      href={storyHref}
       subject={subject}
       stance={stance}
       positionReading={positionReading}
@@ -598,9 +610,12 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 <p className="stance-nodata" role="status">
                   The map could not be loaded right now.
                 </p>
-              ) : stateCode ? (
+              ) : mapState ? (
                 // A chosen state (#1349): its counties with a ring for each town where the topic came up, like the Data
-                // Center Story. The state outline is kept only when none of its meetings can be placed.
+                // Center Story. The state outline is kept only when none of its meetings can be placed. #2332: also when only
+                // the map was drilled, with that state's story a link.
+                <>
+                {mapOnly && <MapDrillBar stateCode={mapState} onCountry={mapToCountry} storyHref={storyHref(mapState)} />}
                 <TopicCountyMap
                   topicId={def.topicId}
                   topicSlug={def.slug}
@@ -611,27 +626,29 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                   readingNotes={readingNotes}
                   proposition={propositionParam}
                   question={reading.propositionLabel}
-                  stateCode={stateCode}
-                  scopeCity={city ?? cityAsked}
-                  scopeLabel={stateLabel}
+                  stateCode={mapState}
+                  scopeCity={mapOnly ? null : (city ?? cityAsked)}
+                  scopeLabel={mapOnly ? (STATE_CODE_TO_NAME[mapState] ?? mapState) : stateLabel}
                   subject={topicWord}
                   positions={words}
-                  passages={mapPassages}
+                  passages={mapOnly ? undefined : mapPassages}
                   labelledBy="story-h-overview"
-                  onPickState={(code) => applyPlace(code, null)}
+                  onPickState={(code) => (code ? mapDrill.open(code) : mapToCountry())}
                   // #1978 (owner: "like data explorer"): a county click lists the county's meetings on the topic, as on the
                   // Data Center Story; its towns are buttons that open the town's story (pushed, so Back returns, as #1959 did).
-                  onTown={(c) => {
-                    const p = carryReading(new URLSearchParams({ state: stateCode, screen: 'overview' }))
+                  // #2332: only on the story's own state; a ring click opens the list, never the story.
+                  onTown={mapOnly ? undefined : (c) => {
+                    const p = carryReading(new URLSearchParams({ state: mapState, screen: 'overview' }))
                     if (c) p.set('city', c)
                     navigate(`/stories/${def.slug}?${p.toString()}`)
                   }}
                   fallback={statesMap}
                 />
+                </>
               ) : (
                 statesMap
               )}
-              {!stateCode && <p className="stance-note">Drawn by state: choose a state to narrow the story to it.</p>}
+              {!mapState && <p className="stance-note">Drawn by state: click a state to see its counties.</p>}
               <NewsBlock topic={def.slug} stateCode={stateCode} city={city} scopeLabel={label} />
             </>
           ),
