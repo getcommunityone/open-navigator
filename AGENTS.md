@@ -155,8 +155,10 @@ conflict, the rule wins: stop and ask the owner.
 - **Third-party sources.** Don't reference CareQuest (CareQuest Institute) or use its data, polls, charts or wording
   anywhere in the product, code, comments, docs, issues, PRs or commits. Build our own maps and charts from our meeting
   and bill data.
-- **Blocking in review.** A PR that adds private personal data, ties sensitive data to a person, names a minor,
-  scrapes against a site's terms or contacts people unasked is 🔴 Blocking (`.claude/review-rubric.md`).
+- **Blocking in review.** A PR that exposes private personal data in a served path (gold/public, the API, the site),
+  ties sensitive data to a person, names a minor, scrapes against a site's terms or contacts people unasked is 🔴
+  Blocking (`.claude/review-rubric.md`). Keeping a source's records whole in bronze, names included, is not: bronze
+  holds everything the source gives, and privacy is applied where data is served (owner, 2026-12-07, #2313).
 
 ## Context for models and agents
 
