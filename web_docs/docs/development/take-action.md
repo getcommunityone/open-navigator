@@ -6,7 +6,7 @@ sidebar_label: Take action
 
 # Take action
 
-The site's goal is the 23 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
+The site's goal is the 24 key events in [Site goal and conversion funnel](./site-goal-conversion-funnel.md) (#2346).
 Every action has two versions: one the reader takes for themselves, and the same action sent to someone they're helping,
 such as a parent, a partner or a neighbour. This page defines each action, its wording and the event it fires.
 
@@ -89,7 +89,10 @@ Each listing under "Get help here" on a place page (`homeless_resource`, #2314) 
 | Send to someone → Text it / Voice script / Copy / Share… | The name, number and where, for someone you're helping | `share_shelter` or `share_health_center` with `method`. Text also fires `send_text` with `content_type=shelter` or `health_center` |
 
 - **Call script:** what to confirm before going. For a shelter: room tonight, what to bring, a time to arrive by. For a
-  health center: new patients, no insurance or a sliding fee, what to bring to the first visit.
+  health center: "I'd like to book a visit", then new patients, no insurance or a sliding fee, what to bring to the
+  first visit (#2306).
+- **Health centers** show "Source: HRSA Data Warehouse, as of [date]. Call to confirm hours." The site never says a
+  visit is booked; the reader books it on the call.
 - **Text:** name, phone, address and city, website, and "Call first to check they can help". A domestic violence
   shelter's address is withheld by the record (`location_withheld`), so the text and voice script never include it.
 - Call appears only when the listing has a number to dial.
@@ -105,7 +108,18 @@ At the end of "What you can do", next to Find your town:
 - Installing fires `add_to_home_screen` (the `appinstalled` event, #2323).
 - The app's name in the manifest (`vite-plugin-pwa`, `vite.config.ts`) is "CommunityOne Navigator".
 
+## Add to your AI assistant (#2307)
+
+At the end of "What you can do", after Add to your phone, and on the Developers page: the reader picks their app
+(Claude, ChatGPT, Claude Code, Codex, or Cursor, VS Code and others) and copies one line to connect the MCP server.
+The steps are built by `utils/aiAssistant.ts`.
+
+- **Hidden until live.** The button shows only when the build sets `VITE_MCP_URL` to an https address. Nothing sets
+  it until the owner deploys the hosted server.
+- Opening it fires `select_content` (`action_open`, `item_id=ai_assistant`). Copying fires `add_ai_assistant` with
+  the app as `method`.
+- Reader steps and the go-live checklist: [Add CommunityOne Navigator to your AI assistant](../integrations/mcp-server.md).
+
 ## Still to come under #2305
 
-- **Health centers from HRSA's site file:** #2306. Until then, health centers come from the help listings above.
 - **Official contacts data:** #2363. The officials section shows contacts only where a phone or email is on record.

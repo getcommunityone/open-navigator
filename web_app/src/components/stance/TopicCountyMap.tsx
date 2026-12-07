@@ -153,6 +153,7 @@ export default function TopicCountyMap({
       subject={subject}
       positions={read && !v4 ? positions : undefined}
       sites={sites.data ?? null}
+      sitesPending={topicSlug === DATA_CENTERS_SLUG && sites.isPending}
       layer={layer}
       onLayer={onLayer}
       cameraLayer={topicSlug === CAMERAS_SLUG}

@@ -50,6 +50,23 @@ Bodies follow Open Publica where there is no competing standard: a meeting's bod
 | `search_meetings_semantic` | Same keyword search (no semantic index yet; the result says so) | `/api/search` |
 | `search_documents` | Agenda and minutes text, with excerpt and `document_url` | `/api/search?types=meeting_documents` |
 | `read_document_pages` | A page range of an agenda/minutes PDF as markdown, `## Page N` per page | `/api/document/proxy` |
+| `find_help` | Places that help with one need (shelter, food, health care, women, pets, benefits), with 211/988 | `/api/homeless-resources` |
+| `local_issue` | What a place said, decided and scheduled on one active topic; local groups; officials | `/api/topics/...`, `/api/officials/contacts` |
+
+### Help tools (#2294)
+
+The help tools follow the [help agent design](help-agent-design.md). They never file, pay or submit anything.
+
+- **`find_help(place, need, latitude?, longitude?, limit?)`:** each item has its name, kind, phone, website, city,
+  source, source link and date. Every answer adds 211; `mental_health` and `addiction` put 988 first and, like
+  `dental` and `jobs`, have no local listings yet (`available: false`). A point sorts by distance within 25 miles
+  and is used for that call only. Domestic violence shelters come back with phone and city only.
+- **`local_issue(place, topic, limit?)`:** `topic` is one of the active topics in
+  `dbt_project/seeds/topic_activation.csv`. Sections `said` (meetings, with the matched passage and a timed video
+  link), `decided` (on-topic decisions only), `next` (upcoming meetings and hearings, with the agenda link),
+  `groups` and `who_decides` (officials at official contact only). Each has `available`, `total` and `items`; a
+  failing section says so and the others still answer. Speakers' names are left out. To comment, the answer points
+  to the next agenda.
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.

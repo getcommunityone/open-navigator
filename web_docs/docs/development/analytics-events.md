@@ -50,6 +50,7 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 | `contact_shelter` | `share_shelter` | Calling or opening a shelter or housing resource, or sending it to someone. | `state_code`, `method` |
 | `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
 | `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
+| `add_ai_assistant` | — | Copying the steps to add the MCP server to an AI assistant (#2307). Shown only once the hosted address is live. | `method` (the app: `claude`, `chatgpt`, `claude_code`, `codex`, `other`) |
 | `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
 | `donation_completed` | n/a | A donation made through Every.org after an action (#2348). Sent by the server from Every.org's webhook, through the Measurement Protocol, on the session whose action prompted it. Needs `GA_MEASUREMENT_API_SECRET`. | `value`, `currency`, `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 
@@ -61,7 +62,7 @@ The meeting actions fire now: Add to calendar and Send to someone on every upcom
 Contact your officials fires `call_representative`, `email_representative` and `share_representative` (#2360). Shelters come with the rest of #2305, health centers with #2306, and conferences with their list.
 Funnel step 3 is `select_content` with `content_type=action_open` and `item_id` = the action family (`meeting`, `representative`).
 
-The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 24 key events (the 23 actions and `donation_completed`), under GA4's limit
+The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 25 key events (the 24 actions and `donation_completed`), under GA4's limit
 of 30 per property; a new kind of meeting adds two.
 
 ### Engagement (not conversions)
