@@ -833,7 +833,9 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
-  const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption].filter(Boolean).join(' · ')
+  // #2247: say what a square counts and what its colour means, so a speakers headline over a meetings grid isn't a puzzle.
+  const unitCaption = !positionReading && hasStance && split.length > 0 ? (byMeetings ? 'each square is a meeting; colour is the side most meetings leaned' : 'each square is a meeting; colour is the side most speakers took') : null
+  const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption, unitCaption].filter(Boolean).join(' · ')
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
@@ -1086,7 +1088,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         ) : (
           <>
             {`${plural(withMeetings, 'state', 'states')} with at least one meeting where ${subject} came up. `}
-            {touch ? 'Tap a state to open its story.' : <strong className="font-semibold text-teal-800">Hover a state to hear what was said · click any state to drill down →</strong>}
+            {touch ? 'Tap a state to open its story, or open the data table below for every state.' : <strong className="font-semibold text-teal-800">Hover a state to hear what was said · click any state to drill down →</strong>}
           </>
         )}
       </p>
