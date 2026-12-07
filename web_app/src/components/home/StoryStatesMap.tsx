@@ -40,7 +40,8 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { fetchDataCenterSitePoints } from '../../api/dataCenters'
 import { CLUSTER_KEY, STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
-import { layerNote, parseLayer, resolveLayer } from '../stance/mapLayer'
+import { layerNote, parseLayer, resolveLayer, type LayerChoice, type PickableLayer } from '../stance/mapLayer'
+import CameraLayerFrame from '../stance/CameraLayerFrame'
 import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
@@ -144,6 +145,8 @@ interface Props {
   officialsTotal?: number | null
   /** The data-centers maps (#2233): a "Show: Comments · Data center locations" switch and every mapped site. */
   siteLayer?: boolean
+  /** A license plate reader topic (#2229): the switch offers Camera locations, drawn as clustered pins. */
+  cameraLayer?: boolean
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
    *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
   stanceLoading?: boolean
@@ -390,7 +393,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false, cameraLayer = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -412,7 +415,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     retry: 1,
     select: (d) => drawableSites((d.items ?? []).map(toMapSite)),
   })
-  const onLayer = (l: 'comments' | 'sites') =>
+  const onLayer = (l: PickableLayer) =>
     setLayerParams(
       (prev) => {
         const next = new URLSearchParams(prev)
@@ -607,7 +610,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2233: the layer shown. Only the data-centers maps switch; other topics keep their comment map.
   const siteList = siteLayer ? sitePoints.data ?? [] : []
   const hasSides = (boxes ?? []).some((b) => b.side === 'for' || b.side === 'against') || (stance ?? []).some((s) => (s.public_against_meetings ?? 0) > 0)
-  const choice = siteLayer && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : { layer: 'comments' as const, fellBack: false }
+  const choice: LayerChoice = siteLayer && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : cameraLayer ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: false, hasCameras: true }) : { layer: 'comments', fellBack: false }
   const showSites = choice.layer === 'sites'
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   // #2253: the national sites map is the Data explorer's Bubbles view: plain states, one counted circle per state. The box
@@ -851,6 +854,17 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const { key: legend, reading: readingKey } = siteBubblesOn ? { key: siteBubbles.length > 0 ? [STATE_BUBBLE_KEY] : [], reading: [] as LegendItem[] } : showSites ? { key: [...siteKey(siteMarks.map((m) => m.site)), ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])], reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
   const layerLine = layerNote(choice)
 
+  // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
+  if (choice.layer === 'cameras') {
+    const camState = zoom?.stateCode ?? null
+    // A state's bubble opens that state on the camera layer (its own pins cluster there).
+    const openState = (code: string) => {
+      const u = href(code)
+      navigate(`${u}${u.includes('?') ? '&' : '?'}layer=cameras`, { state: DRILL_FROM_NATIONAL })
+    }
+    return <CameraLayerFrame stateCode={camState} scopeLabel={camState ? stateName(camState) : 'United States'} note={layerLine} onPickState={openState} controls={<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />} />
+  }
+
   return (
     // The map, its lines and its card: leaving all of them (not moving between them) hides the card and stops its recording.
     <div
@@ -864,7 +878,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : cameraLayer ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} locations="cameras" />}{compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
