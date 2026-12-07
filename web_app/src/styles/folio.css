@@ -63,6 +63,12 @@
 .folio [data-layer-switch] button {
   border-radius: 999px !important;
 }
+/* Map pins and numbered clusters are round, as on the Data explorer's maps (#2279); a square read as a sign, not a count. */
+.folio .map-pin-round,
+.folio .place-cluster-bubble > div,
+.folio .place-cluster-pin > span {
+  border-radius: 9999px !important;
+}
 .folio code {
   font-family: var(--font-mono);
   font-size: 12px;

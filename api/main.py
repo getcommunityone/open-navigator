@@ -499,6 +499,10 @@ app.include_router(data_center_site_points_routes.router, prefix="/api")
 from api.routes import alpr_camera_points as alpr_camera_points_routes
 
 app.include_router(alpr_camera_points_routes.router, prefix="/api")
+# Help near a place: shelters, food, health centers (#2289, for the help agent #2294)
+from api.routes import homeless_resources as homeless_resources_routes
+
+app.include_router(homeless_resources_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes

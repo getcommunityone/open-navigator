@@ -1,0 +1,83 @@
+---
+title: Analytics events and conversions
+sidebar_label: Analytics events
+description: The Google Analytics 4 events the site sends, their parameters, which are conversions, and what is never sent.
+---
+
+# Analytics events and conversions (#2323)
+
+The site reports what readers do to Google Analytics 4 (property `G-5EQV815915`), so the actions on the site can be
+measured as conversions. Every event goes through `track()` in `web_app/src/lib/analytics.ts`.
+
+## When GA loads
+
+`web_app/index.html` loads GA only when all of these hold:
+
+- the site is on a real host, not `localhost`, `127.0.0.1` or `*.local`, so local runs and tests never send hits;
+- the browser hasn't sent Do Not Track or Global Privacy Control (`navigator.globalPrivacyControl`).
+
+Google Signals and ad personalisation are off. To check events, add `?ga_debug=1` to any page, on any host, and watch
+**Admin → DebugView** in GA.
+
+## What is never sent
+
+`track()` accepts only the event names and parameter keys below. Each value is a short code: a topic slug, a two-letter
+state, or an action name. Values with spaces, `@`, `+` or seven or more digits are dropped, so no message text, phone
+number, email or address can go out by mistake (AGENTS.md, "Our users' data"). No URL on the site carries an address,
+phone number or email.
+
+## Events
+
+### Conversions (key events)
+
+One event name per action (owner, 2026-12-07). Each action the reader takes for themselves has an on-behalf version,
+because many readers act for a parent, a partner or a friend. The on-behalf events carry `method`: `text` (a prefilled
+text message), `voice_script` (a script to read or leave as a voicemail), `copy` or `native` (the device's share sheet).
+
+| For yourself | On behalf of someone | When | Parameters |
+| --- | --- | --- | --- |
+| `add_local_gov_meeting` | `share_local_gov_meeting` | A city, county or school board meeting (upcoming `kind=meeting`), added to a calendar or sent to someone with its date, place and how to speak. | `topic`, `state_code`, `method` |
+| `add_local_shelter_meeting` | `share_local_shelter_meeting` | A nonprofit event held by an organization in the served shelter and housing resources (#2285). | `topic`, `state_code`, `method` |
+| `add_public_hearing` | `share_public_hearing` | A public hearing (`kind=hearing`). | `topic`, `state_code`, `method` |
+| `add_comment_deadline` | `share_comment_deadline` | A public comment deadline (`kind=deadline`), as a calendar reminder. | `topic`, `state_code`, `method` |
+| `add_state_bill_action` | `share_state_bill_action` | A scheduled action on a state bill (`kind=bill_action`), such as a committee hearing. | `topic`, `state_code`, `method` |
+| `add_nonprofit_event` | `share_nonprofit_event` | Any other nonprofit event (`kind=event`). | `topic`, `state_code`, `method` |
+| `add_conference` | `share_conference` | A conference from the topic's conference list. | `topic`, `method` |
+| `call_representative`, `email_representative` | `share_representative` | Calling or emailing an elected official at their official contact, or sending someone the contact and a call script. | `topic`, `state_code`, `level`, `method` |
+| `contact_shelter` | `share_shelter` | Calling or opening a shelter or housing resource, or sending it to someone. | `state_code`, `method` |
+| `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
+| `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
+| `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
+
+`send_text` overlaps the `share_*` events: a text about a council meeting fires both `share_local_gov_meeting`
+(`method=text`) and `send_text` (`content_type=local_gov_meeting`). Use `send_text` to count texts across every action, and the `share_*` events
+to count on-behalf actions by kind. Never add the two together.
+
+The actions themselves (the buttons, scripts and texts) arrive with #2305 (meetings, representatives, shelters) and
+#2306 (health centers). The event names are fixed here first, so each lands with its tracking.
+
+The kind is picked by `meetingConversion(kind, isShelter)` in `analytics.ts`. In all, 23 key events, under GA4's limit
+of 30 per property; a new kind of meeting adds two.
+
+### Engagement (not conversions)
+
+| Event | When | Parameters |
+| --- | --- | --- |
+| `select_content` | Starting a story (`content_type=story_start`), opening a state's story from the map (`story_from_map`), or following a way in from "What you can do" (`meeting_source`, `government`, `nonprofit`). | `content_type`, `item_id`, `topic`, `state_code` |
+| `share` | Sharing a story through the share sheet, or copying its link. | `method`, `content_type` |
+| `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
+
+Page views come from GA's enhanced measurement ("Page changes based on browser history events"). It must stay on in
+**Admin → Data streams → Web → Enhanced measurement**, because the app changes pages without reloading.
+
+## Marking key events in GA (owner)
+
+In GA, go to **Admin → Events** and mark every event in the conversions table above as a key event. They appear in that list
+after their first hit from the live site. To report on them by action, register `content_type`, `topic`,
+`state_code`, `level` and `method` under **Admin → Custom definitions → Custom dimensions** (scope: Event).
+
+## Adding an event
+
+1. Add the name to `AnalyticsEvent`, and any new parameter key to `AnalyticsParams` and `KEYS`, in `analytics.ts`.
+2. Call `track()` where the reader acts, after the action succeeds (for example after the share sheet resolves).
+3. Add a row to the table above, and say whether it is a key event.

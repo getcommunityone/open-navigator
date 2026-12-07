@@ -1,4 +1,5 @@
-"""GET /api/alpr-cameras/points (#2229): every mapped license plate reader camera, as lean parallel arrays."""
+"""License plate reader camera routes: server-side clusters (#2308) and state counts (#2229)."""
+
 from __future__ import annotations
 
 import asyncio
@@ -43,51 +44,133 @@ class _Pool:
         return _Acquire(self.conn)
 
 
-def _get(monkeypatch, conn: _Conn, params: dict | None = None) -> httpx.Response:
+def _get(monkeypatch, conn: _Conn, params: dict) -> httpx.Response:
     async def pool():
         return _Pool(conn)
 
     monkeypatch.setattr(cp, "get_db_pool", pool)
+    cp._cache.clear()
     app = FastAPI()
     app.include_router(cp.router, prefix="/api")
 
     async def go():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
-            return await c.get("/api/alpr-cameras/points", params=params)
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
+            return await c.get("/api/alpr-cameras/clusters", params=params)
 
     return asyncio.run(go())
 
 
-def _row(camera_id: str, brand: str | None, operator: str | None, lat: float = 33.2098765, lon: float = -87.5691234):
-    return {"camera_id": camera_id, "latitude": lat, "longitude": lon, "brand": brand, "operator": operator}
+def _cell(n: int, lat: float = 33.2098765, lon: float = -87.5691234, **one):
+    return {
+        "n": n,
+        "lat": lat,
+        "lon": lon,
+        "id": one.get("id"),
+        "brand": one.get("brand"),
+        "operator": one.get("operator"),
+    }
 
 
-def test_points_are_parallel_arrays_with_shared_name_lists(monkeypatch) -> None:
+US = {"bbox": "-125,24,-66,50", "zoom": 4}
+
+
+def test_clusters_carry_counts_and_a_single_camera_its_tags(monkeypatch) -> None:
     rows = [
-        _row("node/1", "Flock Safety", "Tuscaloosa Police Department"),
-        _row("node/2", "Flock Safety", None),
-        _row("way/3", None, "Tuscaloosa Police Department"),
+        _cell(4219, 29.8, -95.4),
+        _cell(
+            1,
+            id="node/7",
+            brand="Flock Safety",
+            operator="Tuscaloosa Police Department",
+        ),
     ]
     conn = _Conn(rows=rows)
-    r = _get(monkeypatch, conn)
+    r = _get(monkeypatch, conn, US)
     assert r.status_code == 200
     b = r.json()
-    assert b["available"] is True and b["total"] == 3 and b["state_code"] is None
-    assert b["ids"] == ["node/1", "node/2", "way/3"]
-    assert b["brands"] == ["Flock Safety"] and b["brand"] == [0, 0, -1]
-    assert b["operators"] == ["Tuscaloosa Police Department"] and b["operator"] == [0, -1, 0]
-    assert b["lat"][0] == 33.20988 and b["lon"][0] == -87.56912
-    assert b["attribution"] == "© OpenStreetMap contributors · DeFlock" and b["license"] == "ODbL"
+    assert (
+        b["available"] is True
+        and b["total"] == 4220
+        and b["zoom"] == 4
+        and b["state_code"] is None
+    )
+    assert b["clusters"][0] == {
+        "lat": 29.8,
+        "lon": -95.4,
+        "count": 4219,
+        "id": None,
+        "brand": None,
+        "operator": None,
+    }
+    one = b["clusters"][1]
+    assert (
+        one["id"] == "node/7"
+        and one["brand"] == "Flock Safety"
+        and one["lat"] == 33.20988
+        and one["lon"] == -87.56912
+    )
+    assert (
+        b["attribution"] == "© OpenStreetMap contributors · DeFlock"
+        and b["license"] == "ODbL"
+    )
     sql, params = conn.calls[0]
-    assert params == (None,) and "is_listed" in sql
+    assert "is_listed" in sql and "GROUP BY" in sql
+    assert params == (-125.0, 24.0, -66.0, 50.0, cp.cell_degrees(4), None)
 
 
-def test_state_filter_and_unpublished(monkeypatch) -> None:
-    conn = _Conn(rows=[_row("node/1", None, None)])
-    body = _get(monkeypatch, conn, {"state": "al"}).json()
-    assert body["state_code"] == "AL" and conn.calls[0][1] == ("AL",)
-    r = _get(monkeypatch, _Conn(missing=True))
-    assert r.status_code == 200 and r.json()["available"] is False and r.json()["ids"] == []
+def test_cell_size_halves_with_each_zoom() -> None:
+    assert cp.cell_degrees(0) == 60 * 360 / 256
+    assert cp.cell_degrees(5) == cp.cell_degrees(4) / 2
+    # Street level: every camera on its own.
+    assert cp.cell_degrees(cp.INDIVIDUAL_ZOOM) == 1e-7
+
+
+def test_state_filter_cache_and_unpublished(monkeypatch) -> None:
+    conn = _Conn(rows=[_cell(3)])
+    body = _get(monkeypatch, conn, {**US, "state": "al"}).json()
+    assert body["state_code"] == "AL" and conn.calls[0][1][-1] == "AL"
+    r = _get(monkeypatch, _Conn(missing=True), US)
+    assert (
+        r.status_code == 200
+        and r.json()["available"] is False
+        and r.json()["clusters"] == []
+    )
+
+
+def test_the_same_view_is_served_from_cache(monkeypatch) -> None:
+    conn = _Conn(rows=[_cell(3)])
+
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(cp, "get_db_pool", pool)
+    cp._cache.clear()
+    app = FastAPI()
+    app.include_router(cp.router, prefix="/api")
+
+    async def go():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
+            a = await c.get("/api/alpr-cameras/clusters", params=US)
+            b = await c.get("/api/alpr-cameras/clusters", params=US)
+            return a, b
+
+    a, b = asyncio.run(go())
+    assert a.json() == b.json() and len(conn.calls) == 1
+
+
+def test_bad_bbox_and_zoom_are_rejected(monkeypatch) -> None:
+    assert _get(monkeypatch, _Conn(), {"bbox": "1,2,3", "zoom": 4}).status_code == 422
+    assert (
+        _get(monkeypatch, _Conn(), {"bbox": "10,0,5,1", "zoom": 4}).status_code == 422
+    )
+    assert (
+        _get(monkeypatch, _Conn(), {"bbox": "-125,24,-66,50", "zoom": 30}).status_code
+        == 422
+    )
 
 
 def _get_states(monkeypatch, conn: _Conn) -> httpx.Response:
@@ -99,7 +182,9 @@ def _get_states(monkeypatch, conn: _Conn) -> httpx.Response:
     app.include_router(cp.router, prefix="/api")
 
     async def go():
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://t"
+        ) as c:
             return await c.get("/api/alpr-cameras/states")
 
     return asyncio.run(go())
@@ -107,11 +192,41 @@ def _get_states(monkeypatch, conn: _Conn) -> httpx.Response:
 
 def test_state_counts_for_the_national_bubbles(monkeypatch) -> None:
     rows = [
-        {"state_code": "CA", "state": "California", "cameras": 22010, "latitude": 35.123456, "longitude": -119.98765},
-        {"state_code": "TX", "state": "Texas", "cameras": 17643, "latitude": 31.0, "longitude": -97.5},
+        {
+            "state_code": "CA",
+            "state": "California",
+            "cameras": 22010,
+            "latitude": 35.123456,
+            "longitude": -119.98765,
+            "west": -124.2,
+            "south": 32.5,
+            "east": -114.13,
+            "north": 41.99,
+        },
+        {
+            "state_code": "TX",
+            "state": "Texas",
+            "cameras": 17643,
+            "latitude": 31.0,
+            "longitude": -97.5,
+            "west": -106.6,
+            "south": 25.9,
+            "east": -93.5,
+            "north": 36.5,
+        },
     ]
     b = _get_states(monkeypatch, _Conn(rows=rows)).json()
     assert b["available"] is True and b["total"] == 39653
-    assert b["states"][0] == {"state_code": "CA", "state": "California", "cameras": 22010, "latitude": 35.1235, "longitude": -119.9877}
+    assert b["states"][0] == {
+        "state_code": "CA",
+        "state": "California",
+        "cameras": 22010,
+        "latitude": 35.1235,
+        "longitude": -119.9877,
+        "west": -124.2,
+        "south": 32.5,
+        "east": -114.13,
+        "north": 41.99,
+    }
     r = _get_states(monkeypatch, _Conn(missing=True))
     assert r.status_code == 200 and r.json()["available"] is False

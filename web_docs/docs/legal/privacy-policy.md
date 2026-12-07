@@ -172,7 +172,9 @@ We share information with trusted service providers who help us operate the Serv
 **Analytics & Monitoring:**
 - Error tracking services (to identify and fix bugs)
 - Performance monitoring (to optimize speed)
-- Usage analytics (to understand feature usage)
+- Usage analytics (to understand feature usage): Google Analytics 4. It receives the pages you view and coded events,
+  such as "shared a story" or "followed a link to a meeting", with the topic and state. It never receives what you type,
+  a phone number, an email or an address. Google Signals and ad personalisation are off.
 
 **All service providers:**
 - Are contractually obligated to protect your information
@@ -307,7 +309,7 @@ You have the right to request deletion of:
 You can opt out of:
 - **Email communications:** Unsubscribe link in all emails
 - **Cookies:** Browser settings (may affect functionality)
-- **Analytics:** Do Not Track (DNT) signals respected where possible
+- **Analytics:** if your browser sends Do Not Track or Global Privacy Control, Google Analytics is not loaded at all
 
 ### 10.4 California Privacy Rights (CCPA)
 

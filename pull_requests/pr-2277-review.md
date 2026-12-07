@@ -5,7 +5,7 @@ title: "fix(stories): stance maps use only full red and green; 'mostly' only at 
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: c32abcca6a9602a0ecb06ff2c51027ca488dc0f8
+head_sha: 4ec7c90df42e1b325576308717ff40dd75665402
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2277 on `fix/2275-stance-full-red-green`. Heuris
 
 ## Scope of Change
 
+- `pull_requests/pr-2277-review.md`
 - `web_app/src/components/home/StoryStatesMap.tsx`
 - `web_app/src/components/home/readingKey.test.ts`
 - `web_app/src/components/home/readingKey.ts`
@@ -29,7 +30,7 @@ Automated review (#648) for PR #2277 on `fix/2275-stance-full-red-green`. Heuris
 
 ## CI Status
 
-See the PR checks on `c32abcca6a96`.
+See the PR checks on `4ec7c90df42e`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 

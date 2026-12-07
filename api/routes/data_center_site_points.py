@@ -33,6 +33,10 @@ class SitePoint(BaseModel):
     state_code: str | None = None
     source_name: str | None = None
     license: str | None = None
+    # For the street map's pin popup (#2279): the place, the street address when the source gives one, the source page.
+    city: str | None = None
+    address: str | None = None
+    source_url: str | None = None
 
 
 class SitePoints(BaseModel):
@@ -44,7 +48,8 @@ class SitePoints(BaseModel):
 
 # $1 state (or null).
 _POINTS_SQL = """
-    SELECT data_center_site_id, site_name, status, latitude, longitude, operator, state_code, source_name, license
+    SELECT data_center_site_id, site_name, status, latitude, longitude, operator, state_code, source_name, license,
+           city, address, source_url
     FROM data_center_site
     WHERE latitude IS NOT NULL AND longitude IS NOT NULL
       AND status IN ('operating', 'under_construction', 'planned')
@@ -82,6 +87,9 @@ async def data_center_site_points(
                 state_code=r["state_code"],
                 source_name=r["source_name"],
                 license=r["license"],
+                city=r["city"],
+                address=r["address"],
+                source_url=r["source_url"],
             )
             for r in rows
         ]

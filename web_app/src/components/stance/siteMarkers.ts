@@ -20,18 +20,23 @@ export interface MapSite {
   license: string | null
   /** Two-letter state the site is in (#2253); null when the inventory doesn't say. */
   stateCode?: string | null
+  /** For the street map's popup (#2279); null when the inventory doesn't say. */
+  city?: string | null
+  address?: string | null
+  sourceUrl?: string | null
 }
 
-export const SITE_INK = '#1e293b'
+/** The Data explorer's slate green (#2255): the maps share one palette. */
+export const SITE_INK = '#354F52'
 
 /** A `/api/data-centers/site-points` item as a map site (#2233). */
-export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null }): MapSite {
-  return { id: p.id, name: p.name, status: p.status, latitude: p.latitude, longitude: p.longitude, operator: p.operator ?? null, stateCode: p.state_code ?? null, sourceName: p.source_name ?? null, license: p.license ?? null }
+export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; state_code?: string | null; source_name?: string | null; license?: string | null; city?: string | null; address?: string | null; source_url?: string | null }): MapSite {
+  return { id: p.id, name: p.name, status: p.status, latitude: p.latitude, longitude: p.longitude, operator: p.operator ?? null, stateCode: p.state_code ?? null, sourceName: p.source_name ?? null, license: p.license ?? null, city: p.city ?? null, address: p.address ?? null, sourceUrl: p.source_url ?? null }
 }
 
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
-  under_construction: { fill: '#64748b', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
+  under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
 }
 
@@ -75,8 +80,8 @@ export interface SiteCluster<T extends { site: { status: string | null } } = { s
   counts: Record<SiteStatus, number>
 }
 
-/** The cluster bubble's colour: the map toggle's navy, the same for every status (the hover lists them). */
-export const CLUSTER_FILL = '#14305e'
+/** The cluster bubble's colour: the explorer's slate green, the same for every status (the hover lists them). */
+export const CLUSTER_FILL = SITE_INK
 
 /**
  * Greedy clustering in map units: each site joins the first cluster whose centre is within `radius`, else starts one.

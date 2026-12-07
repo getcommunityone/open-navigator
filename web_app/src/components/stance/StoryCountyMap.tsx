@@ -59,11 +59,11 @@ import { drillThen } from '../../utils/heroZoom'
 import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
-import { CLUSTER_KEY, drawableSites, siteCredit, siteKey, type MapSite } from './siteMarkers'
+import { drawableSites, type MapSite } from './siteMarkers'
 import { layerNote, resolveLayer, type MapLayer, type PickableLayer } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
-import SiteMarks from './SiteMarks'
 import CameraLayerFrame from './CameraLayerFrame'
+import SiteLayerFrame from './SiteLayerFrame'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -129,8 +129,8 @@ interface Props {
   /** Called at the click, before the drill's zoom (#1564): the page can warm what the next view needs meanwhile. */
   onDrillStart?: (city: string | null) => void
   /**
-   * Story screens (#1707): a click, tap or Enter on a town's ring narrows the story to that town. A click on a county lists the
-   * places in it that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
+   * Story screens (#1707): a click on a county, or on a town's ring (#2332: no map click narrows the story by itself), lists the
+   * places in the county that have meetings (from the rows already loaded), each a button that calls this, or says there are none.
    */
   onTown?: (city: string) => void
   /**
@@ -280,6 +280,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       return pt && featAt(pt[0], pt[1], grid.feats) ? [{ site, x: pt[0], y: pt[1] }] : []
     })
   }, [grid, sites])
+  // One stable list for the street map (#2279): a new array each render would rebuild its pins and close an open popup.
+  const siteList = useMemo(() => siteMarks.map((m) => m.site), [siteMarks])
   // The grid's boxes mount a slice per frame, not all in one task (#1458).
   const drawn = useFlightProgressiveCount(grid?.dots.length ?? 0)
 
@@ -713,18 +715,20 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
     stanceMapKey.empty(),
   ]
-  const siteRows = siteKey(siteMarks.map((m) => m.site))
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
   // #2233: the key lists only the layer shown.
   const placeRows = fullKey.filter((i) => i.key === 'focus' || i.key === 'ring' || i.key === 'school')
   const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
   const { key: legend, reading: readingKey } =
-    shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: shown === 'sites' ? [...siteRows, ...(siteMarks.length > 1 ? [CLUSTER_KEY] : [])] : placeRows, reading: [] as LegendItem[] }
+    shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: placeRows, reading: [] as LegendItem[] }
   const note = layerNote(choice)
 
   // #2229: the camera layer is its own clustered pin map in the same frame, with the switch to go back to comments.
   if (shown === 'cameras')
     return <CameraLayerFrame stateCode={stateCode} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations="cameras" /> : null} />
+  // #2279: data center sites are a street map in the same frame, drilled in place (numbers split as you zoom, pins open).
+  if (shown === 'sites')
+    return <SiteLayerFrame sites={siteList} scopeLabel={stateName} note={note} controls={onLayer ? <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} locations="sites" /> : null} />
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -831,7 +835,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const share = ringMax > 0 ? Math.sqrt(Math.max(0, g.place.meetings) / ringMax) : 0
             const rad = grid.step * Math.max(mine ? 1 : 0.55, 0.55 + 0.9 * share)
             const stroke = mine ? '#0f172a' : (HOUSE_THEME.ramp[5] ?? 'currentColor')
-            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : onTown ? onTown(townName(g.place)) : clickCounty(g.county))
+            // #2332 (owner: no map click opens or narrows a story): a ring opens its county's place list; the list's buttons narrow.
+            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county))
             const common = {
               className: 'stance-map-place',
               fill: positionReading ? (fillOfPlace(g.place) ? (placeNotChecked(g.place) ? NOT_CHECKED.fill : readingColor(fillOfPlace(g.place)!, readingThin(compareReading(placeReading(g.place), compareMode, officialsOk)), restrict)) : 'transparent') : 'transparent',
@@ -857,7 +862,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 ? {
                     tabIndex: 0,
                     role: 'button',
-                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Narrow the story to it'}.`,
+                    'aria-label': `${ringLabel(g.place)}. ${onDrill ? 'Open its story' : 'Show the places in its county'}.`,
                     onKeyDown: (e: React.KeyboardEvent) => {
                       if (e.key === 'Enter' || e.key === ' ') {
                         e.preventDefault()
@@ -897,8 +902,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               ))}
             </g>
           )}
-          {/* Data center sites (#2212, #2245): diamonds, and numbered bubbles where sites are close, under the hovered outline. */}
-          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 1.25} near={3.6} />}
           {/* The hovered (tapped) county's outline, raised (#1277). */}
           {hoverFeat && (
             <path
@@ -975,8 +978,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         {hover
           ? readout(hover)
           : onDrill
-            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}${shown === 'cities' ? ' Circles mark cities and towns with meetings; squares mark school districts.' : shown === 'sites' ? ' Diamonds mark data center sites.' : ''}`
-            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.${shown === 'cities' ? ' Circles mark cities and towns with meetings; squares mark school districts.' : shown === 'sites' ? ' Diamonds mark data center sites.' : ''}`}
+            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}${shown === 'cities' ? ' Circles mark cities and towns with meetings; squares mark school districts.' : ''}`
+            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.${shown === 'cities' ? ' Circles mark cities and towns with meetings; squares mark school districts.' : ''}`}
       </p>
       {onTown && picked && byCounty.has(picked) === false && (
         <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
@@ -1037,11 +1040,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       {note && (
         <p className="stance-note" data-layer-note={shown}>
           {note}
-        </p>
-      )}
-      {shown === 'sites' && siteMarks.length > 0 && (
-        <p className="stance-note" data-site-credit="">
-          {siteCredit(siteMarks.map((m) => m.site))}
         </p>
       )}
       {unplacedAll > 0 && (

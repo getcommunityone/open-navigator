@@ -22,7 +22,7 @@ Search is not affected. Search still finds meetings that discuss an inactive top
 
 CivicSearch themes keep their own statuses (merged or retired). The flag only touches curated topics.
 
-## The five active topics
+## The active topics
 
 On December 6, 2026 the owner decided to publish five topics for the first release, while the maps are audited:
 
@@ -31,6 +31,19 @@ On December 6, 2026 the owner decided to publish five topics for the first relea
 - Short-term rentals (`short-term-rentals`)
 - Homelessness and shelters (`homelessness-and-shelters`)
 - Traffic safety (`traffic-safety`)
+
+On December 7, 2026 the owner added a sixth (#2292):
+
+- Access to health care (`access-to-health-care`): clinics and hospitals, dental and oral health, mental health and
+  addiction treatment. It is a new curated topic (100144 in `curated_topics.csv`), matched on specific phrases such as
+  "community health center", "oral health", "behavioral health" and "addiction treatment". Broad words that come up in
+  other business ("treatment center" matches "water treatment center", "health insurance" matches staff benefits) are
+  left out. It is descriptive only for now (`DESCRIPTIVE_TOPICS` in `llm.typesafe.propositions`): the map shows where
+  it came up, with no for-or-against reading, until its own screening questions are written and a paid run is approved.
+
+- Jobs and workforce (`jobs-and-workforce`, #2312): job training and apprenticeships, AI reskilling and upskilling,
+  job fairs and career centers, the jobs a project creates (data center jobs) and chambers of commerce. Topic 100145,
+  descriptive only like health care. "Jobs" and "employment" alone are left out: they match personnel items.
 
 The reason: most topic maps and stories rest on readings that are thin or not yet validated. Showing five and
 auditing those first is safer than showing all of them.
