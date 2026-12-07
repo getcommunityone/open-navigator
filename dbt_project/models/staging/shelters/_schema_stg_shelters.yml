@@ -76,3 +76,60 @@ models:
         description: "WGS 84 latitude; null when missing, 0,0 or out of range."
       - name: longitude
         description: "WGS 84 longitude; null when missing, 0,0 or out of range."
+
+  - name: stg_shelter_open_data__feature
+    description: >
+      Shelters from government open-data ArcGIS layers, one row per (layer_id, feature_id) (#2310). Name, address and
+      phone come from the property the shelter_open_data_layer seed names for each layer; city, ZIP and website from
+      the usual ArcGIS names. A polygon is placed at a point on its surface. withhold_location (a domestic violence
+      shelter layer) is carried from the seed; homeless_resource drops the address and coordinates for those rows.
+    tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [layer_id, feature_id]
+    columns:
+      - name: layer_id
+        description: "The layer, as in shelter_open_data_layer."
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('shelter_open_data_layer')
+                field: layer_id
+      - name: feature_id
+        description: "The layer's own id for the feature."
+        tests: [not_null]
+      - name: name
+        description: "The shelter's name. Null when the layer has no name field."
+      - name: address
+        description: "Street address as the publisher wrote it."
+      - name: city
+        description: "City, when the layer has a City field."
+      - name: state_code
+        description: "2-letter state code of the place the layer covers."
+        tests: [not_null]
+      - name: zip
+        description: "5-digit ZIP, when the layer has one."
+      - name: phone
+        description: "Phone, as the publisher wrote it."
+      - name: description
+        description: "The layer's own words about the place: description, categories, population served, notes."
+      - name: website_url
+        description: "The shelter's website, when the layer has one."
+      - name: latitude
+        description: "WGS84 latitude; null outside the U.S. box."
+      - name: longitude
+        description: "WGS84 longitude; null outside the U.S. box."
+      - name: publisher
+        description: "The agency that publishes the layer."
+      - name: jurisdiction_name
+        description: "The place the layer covers."
+      - name: layer_url
+        description: "The ArcGIS layer the feature came from."
+      - name: license_or_terms
+        description: "The layer's licence or use terms."
+      - name: withhold_location
+        description: "True for a domestic violence shelter layer."
+        tests: [not_null]
+      - name: last_seen_at
+        description: "When the loader last read the feature."

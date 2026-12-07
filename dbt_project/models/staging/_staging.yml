@@ -2081,6 +2081,17 @@ sources:
           U.S. food-assistance listings, CC BY 4.0, credit "Data from Feed America, feedam.org, EIN 92-1761881".
           resource is the HSDS resource (services, locations, addresses, phones, service_at_location, attributes,
           taxonomy_terms). HSDS contacts (named staff) are never fetched.
+      - name: bronze_shelter_open_data_feature
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 45, period: day}
+            error_after: {count: 120, period: day}
+        description: >
+          Shelter features from government open-data ArcGIS layers (city, county and state agencies' own published
+          layers), one row per (layer_id, feature_id) (#2310). Landed by `python -m ingestion.shelters.open_data` from
+          the layers listed in the `shelter_open_data_layer` seed. properties and geometry are the layer's GeoJSON as
+          published (WGS84); the field names differ by layer and the seed names which hold the name, address and phone.
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at
