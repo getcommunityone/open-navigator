@@ -149,38 +149,42 @@ source for votes where we have them.
 
 Estimated 2026-12-07 for #2242. Nothing has been run.
 
-The full tier makes two calls per meeting on `gemini-3.5-flash-lite` ($0.30 per million input tokens, $2.50 per
-million output, from `packages/llm/src/llm/usage/prices.yaml`; half that through the Batch API):
+**Owner decision, 2026-12-07:** no Gemini for this. Any rerun uses Claude Haiku 5.5 (`claude-haiku-5-5`), the light
+tier's default since #871, paid from the Anthropic credit. Rates from `packages/llm/src/llm/usage/prices.yaml`
+(read 2026-11-24): $0.10 per million input tokens and $0.50 per million output, half that through the Batch API.
+
+The full tier makes two calls per meeting:
 
 - **Part 1 (the analysis).** Input: the prompt (38,923 characters, about 9,700 tokens) plus the transcript. The 63
-  transcripts average 44,232 characters (about 11,000 tokens), and the longest is 168,427 (about 42,000). Output:
-  about 10,000 tokens measured on a four-item test meeting (`transcript-analysis-cost.md`); real meetings with 20
-  or more items will produce more, so we allow 10,000 to 25,000.
+  transcripts average 44,232 characters (about 11,000 tokens), and the longest is 168,427 (about 42,000), under the
+  100,000-token prompt guard. Output: about 10,000 tokens measured on a four-item test meeting
+  (`transcript-analysis-cost.md`); real meetings with 20 or more items will produce more, so we allow 10,000 to
+  25,000.
 - **Part 2 (the report).** Input: the Part 2 prompt (about 1,300 tokens) plus the Part 1 result. Output: about
   3,000 to 5,000 tokens.
 
-| | Per meeting | 63 meetings | All 78 |
+| On Claude Haiku 5.5 | Per meeting | 63 meetings | All 78 |
 |---|---|---|---|
 | Input tokens | 33,000 to 48,000 | about 2.1 to 3.0 million | about 2.6 to 3.7 million |
 | Output tokens | 13,000 to 30,000 | about 0.8 to 1.9 million | about 1.0 to 2.3 million |
-| Cost, interactive | $0.04 to $0.09 | **about $3 to $6** | about $3.50 to $7 |
-| Cost, Batch API | $0.02 to $0.05 | about $1.50 to $3 | about $2 to $3.50 |
+| Cost, interactive | $0.01 to $0.02 | **about $0.60 to $1.25** | about $0.80 to $1.55 |
+| Cost, Batch API | under $0.01 | about $0.30 to $0.65 | about $0.40 to $0.80 |
 
-A meeting that fails on Flash-Lite falls back to `gemini-3.8-flash`, which costs about 1.5 to 2.5 times as much.
-If every meeting fell back, the 63 would cost about $5 to $10 ($0.07 to $0.15 a meeting). These are estimates from lengths and published
-rates. The real cost is read from the usage log (`python -m llm.usage.report`) after the run. Before any run, probe
-the Gemini keys: on 2026-12-04 several were out of prepaid credit.
+The light tier uses a shorter prompt and returns less, so a light rerun costs less than this. These are estimates
+from lengths and published rates. The real cost is read from the usage log (`python -m llm.usage.report`) after a
+run.
 
 ## Next steps
 
 1. **Done:** checked 10 of the 78 meetings against the official minutes, above.
-2. **Paid, needs the owner's yes:** run our full analysis on the 63 light-analysed meetings and repeat this
-   comparison and the minutes check, to see whether the full tier closes the gap. The estimate is about $3 to $6.
-   Under the
+2. **Recommended: run nothing on these 78 for now.** Open Publica's summaries already show on the site for them, and
+   where votes matter the city's minutes are the better source than either model.
+3. **If wanted, paid, needs the owner's yes:** rerun these 63 meetings on Haiku (about $0.60 to $1.25 for the full
+   tier) and repeat the minutes check. Under the
    [GPU and paid compute](https://github.com/getcommunityone/open-navigator/blob/main/AGENTS.md#gpu-and-paid-compute)
    rule it starts only on the owner's yes for that run.
-3. **Paid, needs the owner's yes:** run our own analysis on Open Publica's transcripts for places we don't record,
-   graded against their summaries, as the owner decided on #2186. It also needs a cost estimate first.
+4. **Paid, needs the owner's yes:** run our own analysis on Open Publica's transcripts for places we don't record,
+   graded against their summaries, as the owner decided on #2186. It needs its own cost estimate first.
 
 ## Rerunning
 
