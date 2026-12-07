@@ -4,58 +4,39 @@ branch: feat/2271-meeting-date-confidence
 title: "feat(dbt): correct Open Publica meeting dates on evidence, with a confidence, and list our own date conflicts"
 author: jcbowyer
 reviewed_at: 2026-12-07
-reviewer: github-actions
-head_sha: 700ee42757673c043d7597109006cf80eff23f4a
-verdict: approve
+reviewer: claude-opus-5-5
+head_sha: 7132a8bba6d0b9c4bef93f831793dc88d6c5eea4
+verdict: approve-with-nits
 ---
 
-# PR Review: feat(dbt): correct Open Publica meeting dates on evidence, with a confidence, and list our own date conflicts
+# PR Review: feat(dbt): correct Open Publica meeting dates on evidence, with a confidence
 
 ## Summary
 
-Automated review (#648) for PR #2273 on `feat/2271-meeting-date-confidence`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+A macro reads the date a meeting states at call to order (figures or words) and the weekday said with it. Two
+intermediate tables hold it per transcript. `meeting_openpublica.meeting_date` now moves off Open Publica's date only
+on evidence (high or medium confidence, 1-3 days earlier), with `meeting_date_confidence`, `meeting_date_source`,
+`openpublica_meeting_date` and `spoken_meeting_date`. `meeting_date_review` (gold, not served) lists our own
+conflicts for a person; `event_meeting` is untouched.
 
-## Scope of Change
+## Scans
 
-- `dbt_project/contracts/meeting_openpublica.odcs.yaml`
-- `dbt_project/macros/spoken_meeting_date.sql`
-- `dbt_project/models/intermediate/meeting_date/_schema_int_meeting_spoken_date.yml`
-- `dbt_project/models/intermediate/meeting_date/int_event_meeting__spoken_date.sql`
-- `dbt_project/models/intermediate/meeting_date/int_openpublica_meeting__spoken_date.sql`
-- `dbt_project/models/marts/_schema_meeting_date_review.yml`
-- `dbt_project/models/marts/_schema_meeting_openpublica.yml`
-- `dbt_project/models/marts/meeting_date_review.sql`
-- `dbt_project/models/marts/meeting_openpublica.sql`
-- `web_docs/docs/data-sources/openpublica.md`
+- Secrets: none. Fabricated data: none; every date traces to a source column and the source is named per row.
+- Personal data: none added (dates and weekdays only). Destructive changes: none; `meeting_openpublica` keeps
+  65,231 rows, column names the API reads are unchanged.
 
-## CI Status
+## Checks
 
-See the PR checks on `700ee4275767`.
+- Transformations are in dbt (CLAUDE.md). PK and FK declared on `meeting_date_review`; contract enforced; ODCS
+  contract for `meeting_openpublica` regenerated.
+- `dbt ls --select meeting_openpublica+ meeting_date_review+`: no downstream models.
+- `dbt build` of the 4 models: PASS=33, ERROR=0. Required CI on this head.
+- The rule matches the owner's ask (2026-12-07, issue comment): no source wins by default; a caption date alone
+  never moves a date.
 
-## Scans (secrets, fabricated data, personal data, destructive data changes)
+## Nits
 
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
-
-## Findings
-
-### 🔴 Blocking (Critical)
-
-None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
-
-## Verdict
-
-**approve**
+- 🔵 `int_event_meeting__spoken_date` reads every transcript's opening on each build (486 s). Follow-up #2275 makes it
+  incremental.
+- 🔵 `spoken_weekday_for_match` builds a regex from the matched words; they are letters, digits and hyphens only, so
+  this is safe, but worth knowing if the pattern ever widens.
