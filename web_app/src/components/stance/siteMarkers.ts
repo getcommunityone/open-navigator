@@ -21,6 +21,11 @@ export interface MapSite {
 
 export const SITE_INK = '#1e293b'
 
+/** A `/api/data-centers/site-points` item as a map site (#2233). */
+export function toMapSite(p: { id: string; name: string; status: string; latitude: number; longitude: number; operator?: string | null; source_name?: string | null; license?: string | null }): MapSite {
+  return { id: p.id, name: p.name, status: p.status, latitude: p.latitude, longitude: p.longitude, operator: p.operator ?? null, sourceName: p.source_name ?? null, license: p.license ?? null }
+}
+
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
   under_construction: { fill: '#64748b', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },

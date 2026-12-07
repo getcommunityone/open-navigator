@@ -60,6 +60,8 @@ import { useFlightProgressiveCount } from './useProgressiveCount'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { SITE_STYLE, drawableSites, siteCredit, siteKey, siteTitle, type MapSite } from './siteMarkers'
+import { layerNote, resolveLayer, type MapLayer } from './mapLayer'
+import LayerSwitch from './LayerSwitch'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -176,6 +178,10 @@ interface Props {
   insightExtras?: Pick<InsightInput, 'years' | 'heatByYear' | 'concern'>
   /** Data center sites to mark (#2212): diamonds by status, keyed and credited. Absent on other topics. */
   sites?: readonly MapSite[] | null
+  /** The layer the reader asked for (`?layer=`, #2233); null: comments where a comment took a side, else sites, else cities. */
+  layer?: MapLayer | null
+  /** Switches between comments and data center locations; the switch shows only where there are sites. */
+  onLayer?: (layer: 'comments' | 'sites') => void
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
@@ -191,7 +197,7 @@ const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
  * city, town or school district is placed in the county its coordinates fall in, and drawn as a ring. United States broadens
  * back to the national map.
  */
-export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null }: Props) {
+export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel, byPlace, onPickState, labelledBy, passages, cardSlot = null, onDrill, onDrillStart, onTown, meetingsTopic, subject, positions, unplacedMeetings = 0, chrome = true, insightExtras, positionReading = null, compareControl = null, readingNotes = null, sites = null, layer: requestedLayer = null, onLayer }: Props) {
   // The card goes in the page's place for it: the home page's, else the story screen's text column (#1768).
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
@@ -428,10 +434,18 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
 
   const { byCounty, counts, stances, captions, leans, rings, unplaced, readings } = placed
   const max = Math.max(0, ...counts.values())
+  // #2233: one layer at a time. Comments only where some area is coloured for or against.
+  const hasSides = positionReading
+    ? [...placed.fills.values()].some((f) => f === 'for' || f === 'against') || [...placed.leans.values()].some((l) => l.public_against_meetings > 0)
+    : stances.size > 0 || captions.size > 0 || [...leans.values()].some((l) => l.public_against_meetings > 0)
+  const choice = resolveLayer({ requested: requestedLayer, hasSides, hasSites: siteMarks.length > 0 })
+  const shown = choice.layer
   // Home map colours (#1106): a side's colour, else grey by real meetings, else the empty colour.
   // #2134: a question whose action is itself a restriction draws for = red, against = teal.
   const restrict = restrictsTopic(positionReading?.proposition)
   const colorFor = (i: number, n: number | undefined): string => {
+    // #2233: the sites and cities layers draw plain counties; only the comments layer is coloured.
+    if (shown !== 'comments') return HOUSE_THEME.neutral
     const side = sides[i]
     const id = grid.dots[i]!.id
     // Four categories (#1835, owner 2026-12-04, "map is hard to read"): against, for, neutral, and meetings
@@ -665,7 +679,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     lean: speakersOf(leanSum) > 0 ? { unit: positions || positionReading ? 'meetings' : 'speakers', against: leanSum.speakers_against, for: leanSum.speakers_for, other: leanSum.speakers_neutral + leanSum.speakers_question } : undefined,
   }, { map: true })
   const title = insight.kind === 'none' ? `${subjectCap} meetings by county · ${stateName}` : insight.title
-  const caption = [questionCaption(positionReading?.question, restrict), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
+  const caption =
+    shown === 'sites'
+      ? `Data center sites from open inventories, by status · ${stateName}`
+      : shown === 'cities'
+        ? `Cities and towns with meetings on ${subjectWords} · ${stateName}`
+        : [questionCaption(positionReading?.question, restrict), `${subjectCap} meetings by county · ${stateName}`].filter(Boolean).join(' · ')
   // The key (#1409): every colour and shape drawn, from the same constants the dots use.
   const anySide = stances.size > 0 || captions.size > 0 || leanCounties > 0
   const sideWords = positions
@@ -692,7 +711,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   ]
   const siteRows = siteKey(siteMarks.map((m) => m.site))
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
-  const { key: legend, reading: readingKey } = splitCountyKey([...fullKey, ...siteRows], Boolean(positionReading) || anySide)
+  // #2233: the key lists only the layer shown.
+  const placeRows = fullKey.filter((i) => i.key === 'focus' || i.key === 'ring' || i.key === 'school')
+  const commentRows = fullKey.filter((i) => i.key !== 'ring' && i.key !== 'school')
+  const { key: legend, reading: readingKey } =
+    shown === 'comments' ? splitCountyKey(commentRows, Boolean(positionReading) || anySide) : { key: shown === 'sites' ? siteRows : placeRows, reading: [] as LegendItem[] }
+  const note = layerNote(choice)
 
   return (
     // Leaving the figure (map, lines and card), not moving between them, hides the card (#1277).
@@ -724,7 +748,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       <ChartFrame
         title={title}
         titleSupport={insight.support}
-        caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption}
+        caption={shown === 'comments' && insight.kind === 'none' && !positionReading?.question ? undefined : caption}
         legend={legend}
         className="stance-map-layout"
         headClassName="stance-map-head"
@@ -732,10 +756,11 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         legendClassName="stance-map-key"
         rootProps={{ 'data-shape': mapAspect(vbW, vbH) < TALL_ASPECT ? 'tall' : 'wide', 'data-chrome': chrome ? undefined : 'off' }}
         controls={
-          chrome || compareControl ? (
+          chrome || compareControl || (siteMarks.length > 0 && onLayer) ? (
             <>
               {/* Outside .stance-map-controls: a phone's overview hides those, and the Compare menu has to stay (#2038). */}
-              {compareControl}
+              {siteMarks.length > 0 && onLayer && <LayerSwitch layer={shown} hasSides={hasSides} onLayer={onLayer} />}
+              {shown === 'comments' && compareControl}
               {chrome && (<span className="stance-map-controls">
               <button type="button" className="folio-link-btn" onClick={() => onPickState(null)}>
                 United States
@@ -770,7 +795,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           {grid.dots.slice(0, drawn).map((d, i) => {
             const n = counts.get(d.id)
             const mine = !cityCounties || cityCounties.has(d.id)
-            const s = (n ? r : r * 0.55) * 1.85
+            const s = (n && shown === 'comments' ? r : r * 0.55) * 1.85
             return (
               <MapBox
                 key={i}
@@ -790,7 +815,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               />
             )
           })}
-          {rings.map((g) => {
+          {shown === 'cities' && rings.map((g) => {
             const school = isSchoolDistrict(g.place)
             const mine = isScopeCity(g.place)
             const rad = grid.step * (mine ? 1 : 0.7)
@@ -862,7 +887,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             </g>
           )}
           {/* Data center sites (#2212): diamonds over the counties, under the hovered outline. */}
-          {siteMarks.length > 0 && (
+          {shown === 'sites' && siteMarks.length > 0 && (
             <g data-sites-layer="">
               {siteMarks.map(({ site, x, y }) => {
                 const st = SITE_STYLE[site.status]
@@ -888,7 +913,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             />
           )}
           <g className="stance-map-labels" pointerEvents="none" aria-hidden="true">
-            {labels.map((l) => (
+            {labels.filter((l) => shown === 'cities' || !l.ring).map((l) => (
               <text
                 key={l.key}
                 x={l.x}
@@ -951,8 +976,8 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         {hover
           ? readout(hover)
           : onDrill
-            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'} Circles mark cities and towns with meetings; squares mark school districts.`
-            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}. Circles mark cities and towns with meetings; squares mark school districts.`}
+            ? `${touch ? 'Tap a county or a town to open its story.' : 'Hover a county to hear what was said; click it, or a town, to open its story.'}${shown === 'cities' ? ' Circles mark cities and towns with meetings; squares mark school districts.' : shown === 'sites' ? ' Diamonds mark data center sites.' : ''}`
+            : `${touch ? 'Tap' : 'Hover'} a county to see its count${touch ? '' : ' and hear what was said'}.${shown === 'cities' ? ' Circles mark cities and towns with meetings; squares mark school districts.' : shown === 'sites' ? ' Diamonds mark data center sites.' : ''}`}
       </p>
       {onTown && picked && byCounty.has(picked) === false && (
         <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
@@ -1010,7 +1035,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           Across {stateName}: {stateAreaLine}
         </p>
       )}
-      {siteMarks.length > 0 && (
+      {note && (
+        <p className="stance-note" data-layer-note={shown}>
+          {note}
+        </p>
+      )}
+      {shown === 'sites' && siteMarks.length > 0 && (
         <p className="stance-note" data-site-credit="">
           {siteCredit(siteMarks.map((m) => m.site))}
         </p>
