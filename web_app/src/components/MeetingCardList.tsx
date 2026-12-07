@@ -12,6 +12,8 @@ import HeadlineSummary, { pickHeadline } from './HeadlineSummary'
 import DecisionCardList from './DecisionCardList'
 import MeetingThumbnail from './MeetingThumbnail'
 import { inferThumbnailKind } from '../lib/youtubeThumbnail'
+import { Link } from 'react-router-dom'
+import { openPublicaMeetingPath } from '../api/openpublica'
 
 /**
  * MeetingCardList — a reusable, meeting-grain browser.
@@ -99,7 +101,15 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
           </div>
         )}
         <div className="min-w-0 flex-1">
-          <h3 className="font-semibold text-gray-900">{headline?.title || meeting.title || 'Untitled meeting'}</h3>
+          <h3 className="font-semibold text-gray-900">
+            {meeting.source === 'openpublica' && meeting.openpublica_meeting_id ? (
+              <Link to={openPublicaMeetingPath(meeting.openpublica_meeting_id)} className="hover:text-indigo-700">
+                {meeting.title || 'Untitled meeting'}
+              </Link>
+            ) : (
+              headline?.title || meeting.title || 'Untitled meeting'
+            )}
+          </h3>
           <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
             {placeLabel(meeting) && (
               <span className="inline-flex items-center gap-1">
@@ -108,6 +118,7 @@ function MeetingRow({ meeting }: { meeting: MeetingCard }) {
               </span>
             )}
             {date && <span>{date}</span>}
+            {meeting.source === 'openpublica' && <span className="text-teal-700">Summary &amp; transcript: Open Publica</span>}
           </div>
           <HeadlineSummary hasAnalysis={meeting.analyzed} headline={meeting} />
           {/* Real counts — 0 is honest, not hidden. */}
@@ -180,6 +191,7 @@ export default function MeetingCardList({
       q ?? null,
       sort,
       page,
+      Boolean(state || city),
     ],
     queryFn: () =>
       fetchMeetings({
@@ -190,6 +202,8 @@ export default function MeetingCardList({
         city,
         q,
         sort,
+        // Scoped lists also show Open Publica meetings for the place (#2191).
+        includeOpenpublica: Boolean(state || city),
         limit: PAGE_SIZE,
         offset: page * PAGE_SIZE,
       }),
@@ -272,7 +286,7 @@ export default function MeetingCardList({
         <>
           <div className={`space-y-3 transition-opacity ${isFetching ? 'opacity-60' : ''}`}>
             {meetings.map((m) => (
-              <MeetingRow key={m.meeting_id ?? `video-${m.video_id}`} meeting={m} />
+              <MeetingRow key={m.meeting_id ?? m.openpublica_meeting_id ?? `video-${m.video_id}`} meeting={m} />
             ))}
           </div>
 
