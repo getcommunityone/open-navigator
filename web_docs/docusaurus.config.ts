@@ -156,8 +156,8 @@ const config: Config = {
       respectPrefersColorScheme: false,
     },
     navbar: {
-      // Brand text is restyled in custom.css to match SiteHeader (Open Navigator / by CommunityOne).
-      title: 'Open Navigator',
+      // Brand text is restyled in custom.css to match SiteHeader (CommunityOne / Navigator, #2350).
+      title: 'CommunityOne',
       logo: {
         alt: 'CommunityOne',
         src: 'img/communityone_logo.svg',
