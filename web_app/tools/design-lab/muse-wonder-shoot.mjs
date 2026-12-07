@@ -32,7 +32,7 @@ for (const [name, path, w, h] of views) {
   }
   page.on('pageerror', (e) => errs.push(String(e)))
   await page.goto(base + path, { waitUntil: 'networkidle', timeout: 90000 }).catch(() => {})
-  await page.waitForFunction(() => document.querySelectorAll('svg rect[data-box], svg [data-box]').length > 200, null, { timeout: 30000 }).catch(() => errs.push('map boxes not drawn'))
+  await page.waitForFunction(() => document.querySelectorAll('svg rect[data-box], svg [data-box]').length > 40, null, { timeout: 30000 }).catch(() => errs.push('map boxes not drawn'))
   await page.waitForFunction(() => !document.querySelector('.mw-skel'), null, { timeout: 30000 }).catch(() => errs.push('skeleton still showing'))
   await page.waitForTimeout(1500)
   const sw = await page.evaluate(() => document.documentElement.scrollWidth)

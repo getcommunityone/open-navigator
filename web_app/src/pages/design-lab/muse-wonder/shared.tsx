@@ -9,18 +9,18 @@ import { fetchTopicStates, fetchTopicMeetings, fetchTopicCaptionFacts, fetchTopi
 import { fetchTopicUpcoming, type UpcomingItem } from '../../../api/topicUpcoming'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { base, TOPICS, STORY_DEFS, cleanSnippet, dateParts, humanDate, isWeakMatch, placePhrase, quoteScore, stripTitleDate, transcriptNoise, useLabScope, type TopicDef } from './data'
+import MeetingActions from '../../../components/actions/MeetingActions'
+import OfficialActions from '../../../components/actions/OfficialActions'
+import { fetchOfficialContacts } from '../../../api/officialContacts'
 import './lab.css'
 
 
 /* ---------------------------------- scope ---------------------------------- */
 /* ---------------------------------- shell ---------------------------------- */
-const CONCEPTS: Array<{ id: string; label: string; blurb: string }> = [
-  { id: 'search', label: 'Search first', blurb: 'Ask, get an answer with sources' },
-  { id: 'map', label: 'Map first', blurb: 'Explore by place' },
-  { id: 'stories', label: 'Story first', blurb: 'Read the story, then act' },
-]
-
 // Real routes only (App.tsx): topics, meetings and events, Census data, about.
+// The page's own sections, offered once, in the phone menu (#2116 round 18: no second link row).
+const SECTIONS: Array<[string, string]> = [['mw-stories', 'Stories'], ['mw-take-part', 'Take part'], ['mw-where', 'Map'], ['mw-upcoming', 'Meetings'], ['mw-facts', 'Census']]
+
 const MAIN_NAV: Array<{ to: string; label: string }> = [
   { to: '/browse-topics', label: 'Topics' },
   { to: '/events', label: 'Meetings' },
@@ -40,30 +40,33 @@ export function LabShell({ concept, children }: { concept: string; children: Rea
             <span aria-hidden="true" className="grid place-items-center rounded-full text-white font-bold" style={{ width: 36, height: 36, background: 'var(--mw-teal)' }}>C1</span>
             <span className="mw-display text-xl font-bold">CommunityOne</span>
           </Link>
-          <nav aria-label="Main" className="ml-auto hidden md:flex gap-1">
+          {/* #2116 round 18: one header row on desktop — the place sits beside the logo, then the site links. */}
+          <span className="mw-desktop-only mw-header-scope"><ScopeBar inline state={state} city={city} label={label} onBroaden={setScope} /></span>
+          <nav aria-label="Main" className="ml-auto mw-desktop-only gap-1">
             {MAIN_NAV.map((n) => <Link key={n.to} className="mw-navlink" to={n.to}>{n.label}</Link>)}
           </nav>
-          <button type="button" className="mw-pill ml-auto md:ml-2 md:hidden" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Close menu' : 'Menu'}</button>
+          <button type="button" className="mw-pill ml-auto mw-phone-only" aria-expanded={open} aria-controls="mw-menu" onClick={() => setOpen(!open)}>{open ? 'Close' : 'Menu'}</button>
         </div>
         {open && (
-          <nav aria-label="Concepts mobile" className="mw-wrap flex flex-col gap-1 pb-4 md:hidden">
+          <nav id="mw-menu" aria-label="Main" className="mw-wrap mw-phone-only mw-menu-sheet">
             {MAIN_NAV.map((n) => <Link key={n.to} className="mw-navlink" to={n.to} onClick={() => setOpen(false)}>{n.label}</Link>)}
+            {SECTIONS.length > 0 && <p className="mw-eyebrow mt-2 mb-0">On this page</p>}
+            {SECTIONS.map(([id, l]) => <a key={id} className="mw-navlink" href={`#${id}`} onClick={() => setOpen(false)}>{l}</a>)}
           </nav>
         )}
-        <ScopeBar state={state} city={city} label={label} onBroaden={setScope} />
+        <div className="mw-phone-only mw-phone-scope"><ScopeBar state={state} city={city} label={label} onBroaden={setScope} /></div>
       </header>
       <main id="mw-main">{children}</main>
       <footer className="mt-10 border-t" style={{ borderColor: 'var(--mw-line)' }}>
         <div className="mw-wrap py-8 text-sm flex flex-col gap-2" style={{ color: 'var(--mw-muted)' }}>
           <p className="m-0">Sources: local meeting recordings and transcripts, official meeting notices, and the U.S. Census Bureau American Community Survey. Private residents are named only as the record shows them (&ldquo;First L.&rdquo;).</p>
-          <p className="m-0 mw-mono text-xs">Design lab concept · <a className="mw-table-link" href="https://github.com/getcommunityone/open-navigator/issues/2116">#2116</a> · other layouts: {CONCEPTS.filter((c) => c.id !== concept).map((c, k) => <span key={c.id}>{k ? ', ' : ''}<Link className="mw-table-link" to={withScope(base(c.id))}>{c.label}</Link></span>)}</p>
         </div>
       </footer>
     </div>
   )
 }
 
-function ScopeBar({ state, city, label, onBroaden }: { state: string | null; city: string | null; label: string; onBroaden: (s: string | null, c: string | null) => void }) {
+function ScopeBar({ state, city, label, onBroaden, inline = false }: { state: string | null; city: string | null; label: string; onBroaden: (s: string | null, c: string | null) => void; inline?: boolean }) {
   const [sheet, setSheet] = useState(false)
   const [editing, setEditing] = useState(false)
   const stateName = state ? (STATE_CODE_TO_NAME[state] ?? state) : ''
@@ -73,6 +76,21 @@ function ScopeBar({ state, city, label, onBroaden }: { state: string | null; cit
       {state && <button type="button" className="mw-scope-link" onClick={() => { onBroaden(null, null); setSheet(false) }}>National</button>}
     </>
   )
+  if (inline) {
+    return (
+      <span className="mw-scope-row mw-scope-inline">
+        <span className="mw-scope-current" aria-live="polite"><span aria-hidden="true">📍</span> <span className="sr-only">Showing: </span>{label}</span>
+        <span className="mw-scope-actions">
+          {broaden}
+          {!editing ? (
+            <button type="button" className="mw-scope-link" onClick={() => setEditing(true)}>{state ? 'Change place' : 'Your place'}</button>
+          ) : (
+            <span className="mw-scope-search"><AddressSearch compact autoFocus onDone={() => setEditing(false)} /></span>
+          )}
+        </span>
+      </span>
+    )
+  }
   return (
     <div className="border-t" style={{ borderColor: 'var(--mw-line)', background: '#fff' }}>
       <div className="mw-wrap mw-scope-row">
@@ -361,15 +379,9 @@ async function fetchMergedUpcoming(state: string | null, city: string | null): P
   return [...byKey.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6)
 }
 
-/** A calendar file built only from the listed meeting's own date, time, title, place and link. */
-function icsHref(i: Upcoming, title: string): string {
-  const day = i.date.replace(/-/g, '')
-  const m = /^(\d{1,2}):(\d{2})\s*(AM|PM)$/i.exec((i.time ?? '').trim())
-  let when = `DTSTART;VALUE=DATE:${day}`
-  if (m) { let h = Number(m[1]) % 12; if (m[3]!.toUpperCase() === 'PM') h += 12; when = `DTSTART:${day}T${String(h).padStart(2, '0')}${m[2]}00` }
-  const esc = (t: string) => t.replace(/[\\;,]/g, (c) => `\\${c}`).replace(/\n/g, ' ')
-  const body = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//CommunityOne//Meetings//EN', 'BEGIN:VEVENT', `UID:${i.upcoming_id}@communityone`, when, `SUMMARY:${esc(title)}`, `LOCATION:${esc(i.location || [i.jurisdiction_name, i.state_code].filter(Boolean).join(', '))}`, `URL:${i.source_url}`, `DESCRIPTION:${esc(`Official agenda or notice: ${i.source_url}`)}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n')
-  return `data:text/calendar;charset=utf-8,${encodeURIComponent(body)}`
+/** The meeting's first topic as a slug and in words, for the action events and messages. */
+function topicOf(i: Upcoming): { slug: string; subject: string } {
+  return i.topicLabel.startsWith('Flock') ? { slug: 'license-plate-readers', subject: 'Flock cameras' } : { slug: 'data-centers', subject: 'data centers' }
 }
 
 /** Upcoming meetings for the scope; a city with none falls back to its state, labelled. National only on request. */
@@ -470,6 +482,8 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
       </div>
     )
   }
+  // #2116 round 18: two on a phone, three on a wider screen; the rest are one tap away.
+  const shownMeetings = isPhoneNow() ? 2 : 3
   const note = up.level === 'state' ? `None scheduled in ${city}. Showing ${stateName}.` : up.level === 'national' ? `None scheduled in ${city ? `${city} or ${stateName}` : stateName}. Showing the United States.` : null
   return (
     <div className="mw-card p-5">
@@ -478,7 +492,7 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
       {note && <p className="mw-widened mt-3 mb-0">{note}</p>}
       {up.level !== 'own' && <CityRecordLine state={state} city={city} />}
       <ul style={{ listStyle: 'none', padding: 0 }} className="m-0 mt-2">
-        {up.items.slice(0, showAll ? undefined : 3).map((i) => {
+        {up.items.slice(0, showAll ? undefined : shownMeetings).map((i) => {
           const d = dateParts(i.date)
           const title = stripTitleDate(i.title || i.body_name || 'Meeting')
           const rawLast = i.prior_meeting_date && i.matched_text ? cleanSnippet(i.matched_text) : ''
@@ -495,13 +509,40 @@ export function UpcomingMeetings({ state, city }: { state: string | null; city: 
               </span>
               <span className="mw-meeting-links">
                 <a className="mw-table-link mw-meeting-link" href={i.source_url} target="_blank" rel="noreferrer">{i.source_label || 'Official source'} ↗</a>
-                <a className="mw-table-link mw-meeting-link" href={icsHref(i, title)} download={`${title.replace(/[^\w]+/g, '-').toLowerCase()}.ics`}>Add to calendar</a>
+                {/* #2116 round 18: the site's own Take action buttons (#2353), each firing its key event. */}
+                <MeetingActions item={i} topic={topicOf(i).slug} subject={topicOf(i).subject} />
               </span>
             </li>
           )
         })}
       </ul>
-      {!showAll && up.items.length > 3 && <button type="button" className="mw-table-link mt-2" style={{ minHeight: 44 }} onClick={() => setShowAll(true)}>Show all {up.items.length} meetings</button>}
+      {!showAll && up.items.length > shownMeetings && <button type="button" className="mw-table-link mt-2" style={{ minHeight: 44 }} onClick={() => setShowAll(true)}>Show all {up.items.length} meetings</button>}
+    </div>
+  )
+}
+
+/** Contact your officials (#2360) inside Take part, shown only when the record holds an official phone or email. */
+function ContactOfficials({ state, city }: { state: string; city: string }) {
+  const q = useQuery({ queryKey: ['officials', 'contacts', state, city], queryFn: () => fetchOfficialContacts(state, city), staleTime: 30 * 60_000, retry: 1 })
+  if (!q.data?.available || !q.data.officials?.length) return null
+  return (
+    <div className="mw-action mw-action-wide">
+      <span className="mw-eyebrow">Contact {city}&apos;s officials</span>
+      <strong>Call or email them about data centers, with a short script to read</strong>
+      <OfficialActions topic="data-centers" stateCode={state} city={city} subject="data centers" />
+    </div>
+  )
+}
+
+/** The soonest meeting in scope as a Take action card: its official link plus Add to calendar and Send to someone. */
+function NextMeetingAction({ item, scope }: { item: Upcoming; scope: string | null }) {
+  const title = stripTitleDate(item.title || item.body_name || 'Meeting')
+  return (
+    <div className="mw-action">
+      <span className="mw-eyebrow">{scope ? `Next meeting in ${scope}` : 'Soonest meeting on these topics'}</span>
+      <strong>{title}, {humanDate(item.date)}</strong>
+      <span className="mw-note">{[item.jurisdiction_name, item.state_code].filter(Boolean).join(', ')}{item.time ? ` · ${item.time}` : ''} · <a className="mw-table-link" href={item.source_url} target="_blank" rel="noreferrer">{item.source_label || 'Official source'} ↗</a></span>
+      <MeetingActions item={item} topic={topicOf(item).slug} subject={topicOf(item).subject} />
     </div>
   )
 }
@@ -516,75 +557,40 @@ export function TakePart({ state, city }: { state: string | null; city: string |
   const primary = (bodiesQ.data?.bodies ?? []).find((b) => b.is_primary) ?? bodiesQ.data?.bodies?.[0]
   // One row per person: a mayor can also be listed as a council member.
   const members = [...new Map((primary?.members ?? []).filter((m) => m.is_current !== false).map((m) => [m.member_name, m])).values()]
-  let first: ReactNode
-  if (!scope) {
-    first = (
-      <button type="button" className="mw-action text-left" onClick={() => { window.dispatchEvent(new Event('mw-open-place')); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
-        <span className="mw-eyebrow">Start with your place</span>
-        <strong>Enter your town to see who decides there, when they last met, and what they voted on</strong>
-        <span className="mw-btn mw-btn-sm self-start">Enter your town</span>
-      </button>
-    )
-  } else if (next) {
-    first = (
-      <a className="mw-action" href={next.source_url} target="_blank" rel="noreferrer">
-        <span className="mw-eyebrow">Next meeting in {scope}</span>
-        <strong>{stripTitleDate(next.title || next.body_name || 'Meeting')}, {humanDate(next.date)}</strong>
-        <span className="mw-note">{[next.jurisdiction_name, next.state_code].filter(Boolean).join(', ')}</span>
-        <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Open the agenda ↗</span>
-      </a>
-    )
-  } else if (rec.latest && rec.meetingsHref && (Date.now() - Date.parse(rec.latest.date)) / 864e5 <= 90) {
-    first = (
-      <a className="mw-action" href={rec.latest.url} target="_blank" rel="noreferrer">
-        <span className="mw-eyebrow">{scope} meetings</span>
-        <strong>Latest agenda on record: {rec.latest.body}, {humanDate(rec.latest.date)}</strong>
-        <span className="mw-note">Nothing on these topics is scheduled yet.</span>
-        <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Open the agenda ↗</span>
-      </a>
-    )
-  } else if (primary && city) {
-    // #2116 round 15: a months-old agenda is not an action; the who-decides card already says when the council last met.
-    first = null
-  } else {
-    first = (
-      <a className="mw-action" href="#mw-upcoming">
-        <span className="mw-eyebrow">Meetings</span>
-        <strong>Nothing on these topics is scheduled in {scope} yet</strong>
-        <span className="mw-note">Jump to the meetings list</span>
-      </a>
-    )
-  }
-  const follow = (
-        <Link className="mw-action mw-action-primary" to="/feed-setup">
-          <span className="mw-eyebrow">Get updates</span>
-          <strong>Follow data centers, Flock cameras and more{scope ? ` in ${scope}` : ' near you'}</strong>
-          <span className="mw-btn mw-btn-sm self-start">Follow {scope ?? 'your area'}</span>
-        </Link>
+  const enterTown = !scope && (
+    <button type="button" className="mw-action text-left" onClick={() => { window.dispatchEvent(new Event('mw-open-place')); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>
+      <span className="mw-eyebrow">Start with your place</span>
+      <strong>See who decides in your town, when they meet, and how to reach them</strong>
+      <span className="mw-btn mw-btn-sm self-start">Enter your town</span>
+    </button>
   )
+  const follow = (
+    <Link className="mw-action mw-action-primary" to="/feed-setup">
+      <span className="mw-eyebrow">Get updates</span>
+      <strong>Follow data centers, Flock cameras and more{scope ? ` in ${scope}` : ' near you'}</strong>
+      <span className="mw-btn mw-btn-sm self-start">Follow {scope ?? 'your area'}</span>
+    </Link>
+  )
+  const whoDecides = primary && city && (
+    <Link className="mw-action" to={rec.meetingsHref ?? '#mw-upcoming'}>
+      <span className="mw-eyebrow">Who decides in {city}</span>
+      <strong>{primary.body_name}{primary.member_count ? ` · ${primary.member_count} members` : ''}{primary.last_meeting_date ? `, last met ${humanDate(primary.last_meeting_date)}` : ''}</strong>
+      <span className="mw-note">{members.slice(0, 4).map((m) => `${m.member_name}${m.district ? ` (${m.district})` : m.role_title ? ` (${m.role_title})` : ''}`).join(' · ')}{members.length > 4 ? ` · and ${members.length - 4} more` : ''}</span>
+      <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">See their meetings and votes</span>
+    </Link>
+  )
+  // National: the soonest meeting anywhere is a real thing to add or send; a scoped page uses only its own.
+  const meeting = scope ? next : up.items[0]
   return (
-    <section aria-labelledby="mw-take-part" className="mw-take-part">
+    <section aria-labelledby="mw-take-part" className="mw-take-part" id="mw-take-part-section">
       <h2 id="mw-take-part" className="mw-display mw-h2 m-0">{scope ? `Take part in ${scope}` : 'Take part where you live'}</h2>
       <div className="mw-action-grid mt-4">
-        {scope && !next && follow}
-        {first}
-        {(!scope || next) && follow}
-        {primary && city ? (
-          <Link className="mw-action" to={rec.meetingsHref ?? '#mw-upcoming'}>
-            <span className="mw-eyebrow">Who decides in {city}</span>
-            <strong>{primary.body_name}{primary.member_count ? ` · ${primary.member_count} members` : ''}{primary.last_meeting_date ? `, last meeting on record ${humanDate(primary.last_meeting_date)}` : ''}</strong>
-            <span className="mw-note">{members.slice(0, 4).map((m) => `${m.member_name}${m.district ? ` (${m.district})` : m.role_title ? ` (${m.role_title})` : ''}`).join(' · ')}{members.length > 4 ? ` · and ${members.length - 4} more` : ''}</span>
-            <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">See their meetings and votes</span>
-          </Link>
-        ) : null}
-        {(!primary || !city || !first) && (
-        <a className="mw-action" href="#mw-facts">
-          <span className="mw-eyebrow">How {scope ?? 'your state'} compares</span>
-          <strong>Income, housing and more, from the Census</strong>
-          <span className="mw-btn mw-btn-ghost mw-btn-sm self-start">Jump to {scope ? `${scope}'s` : 'the'} Census facts</span>
-        </a>
-        )}
+        {meeting && <NextMeetingAction item={meeting} scope={scope} />}
+        {enterTown}
+        {whoDecides}
+        {follow}
       </div>
+      {city && state && <div className="mt-4"><ContactOfficials state={state} city={city} /></div>}
       {rec.meetingsHref && <p className="m-0 mt-3"><Link className="mw-table-link" to={rec.meetingsHref}>{rec.meetingCount ? `Browse all ${rec.meetingCount.toLocaleString('en-US')} ${city} meetings and agendas →` : `Browse ${city} meetings and agendas →`}</Link></p>}
     </section>
   )

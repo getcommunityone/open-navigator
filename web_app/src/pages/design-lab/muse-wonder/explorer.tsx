@@ -230,7 +230,7 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
   const isPhone = typeof window !== 'undefined' && window.matchMedia?.('(max-width: 640px)').matches
   const [showAll, setShowAll] = useState(false)
   const [showMap, setShowMap] = useState(false)
-  const topN = isPhone ? 5 : 8
+  const topN = isPhone ? 5 : 10
   const detailOutside = Boolean(detail && !rows.slice(0, topN).some((r) => r.id === detail.id) && rows.some((r) => r.id === detail.id))
   const listRows = showAll ? rows : [...rows.slice(0, topN), ...(detailOutside ? [detail!] : [])]
 
@@ -253,20 +253,29 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
   }
 
   return (
-    <div>
-      <div className="flex flex-wrap gap-3 items-end mb-4">
-        <label className="flex flex-col gap-1 text-sm font-semibold flex-1 min-w-[220px]">Measure
+    <div className="mw-card mw-census">
+      {/* #2116 round 18: one card, one row of pickers (measure, year, place), map and ranking side by side. */}
+      <div className="mw-census-controls">
+        <label className="mw-census-field mw-census-measure">Measure
           <select className="border rounded-xl px-3 py-2 bg-white" style={{ borderColor: 'var(--mw-line)', minHeight: 44 }} value={metric.slug} onChange={(e) => setParam({ metric: e.target.value })} aria-label="Measure, grouped by theme">
             {groups.map((g) => (
               <optgroup key={g.id} label={g.title}>{g.metrics.map((m) => <option key={m.slug} value={m.slug}>{m.label}</option>)}</optgroup>
             ))}
           </select>
         </label>
-        <label className="flex flex-col gap-1 text-sm font-semibold">Year
+        <label className="mw-census-field">Year
           <select className="border rounded-xl px-3 py-2 bg-white" style={{ borderColor: 'var(--mw-line)', minHeight: 44 }} value={requestedYear} onChange={(e) => setParam({ year: e.target.value })} aria-label="Year">
             {(stateTrendsQ.data?.vintages ?? yearsAvail).map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </label>
+        {level === 'nation' && (
+          <label className="mw-census-field">State
+            <select className="border rounded-xl px-3 py-2 bg-white" style={{ borderColor: 'var(--mw-line)', minHeight: 44 }} value={state ?? ''} onChange={(e) => setParam({ state: e.target.value || null, county: null, city: null })} aria-label="Go to a state (map alternative)">
+              <option value="">All states</option>
+              {[...rows].sort((a, b) => a.name.localeCompare(b.name)).map((r) => <option key={r.id} value={STATE_FIPS_TO_CODE[r.id] ?? ''}>{r.name}</option>)}
+            </select>
+          </label>
+        )}
       </div>
       {!yearAdjusted && level === 'county' && <p className="mw-widened mb-3">The Census publishes city figures for 2009–2012 and 2022, so {effYear} is the latest year for towns.</p>}
       {yearAdjusted && <p className="text-sm rounded-xl px-3 py-2 mb-3" style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>City figures exist for 2009–2012 and 2022, so this shows {effYear} (the closest year to {requestedYear}).</p>}
@@ -277,12 +286,12 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
         {state && countyParam && placeParam && <><span aria-hidden="true">›</span><span aria-current="page" className="font-semibold">{placeParam}</span></>}
       </nav>}
 
-      <div className="mw-hero-grid">
+      <div className="mw-census-grid">
         <div className="flex flex-col gap-4 min-w-0">
         {isPhone && !showMap ? (
           <button type="button" className="mw-btn mw-btn-ghost self-start" onClick={() => setShowMap(true)}>Show the map</button>
         ) : (
-        <div className="mw-card p-3">
+        <div className="mw-census-map">
           {level === 'county' ? (
             <div className="p-2">
               <p className="font-semibold mb-1">{metric.label} — cities and towns in {countyParam}, {effYear}</p>
@@ -311,19 +320,11 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
             </svg>
           ) : <div className="mw-skel" style={{ minHeight: 300 }} aria-label="Loading map shapes" />}
           <p className="text-xs px-2 pb-1 flex flex-wrap gap-x-4 gap-y-1" style={{ color: 'var(--mw-muted)' }}><span><span style={{ color: colorFromT(0) }}>■</span> lower value</span><span style={{ color: colorFromT(1), fontWeight: 700 }}>■ darker blue = higher value (not a side)</span><span><span style={{ color: '#e7e5e4' }}>■</span> no figure on record</span></p>
-          <p className="text-xs px-2" style={{ color: 'var(--mw-muted)' }}>{level === 'nation' ? 'Tap or click a state, or use the picker below.' : level === 'state' ? 'Tap or click a county, or a row in the list.' : 'Tap a town in the list to see its value.'}</p>
-          {level === 'nation' && (
-            <label className="flex flex-col gap-1 text-sm font-semibold px-2 pb-2">Go to a state
-              <select className="border rounded-xl px-3 py-2 bg-white" style={{ borderColor: 'var(--mw-line)', minHeight: 44 }} value={state ?? ''} onChange={(e) => setParam({ state: e.target.value || null, county: null, city: null })} aria-label="Go to a state (map alternative)">
-                <option value="">Choose a state…</option>
-                {rows.map((r) => <option key={r.id} value={STATE_FIPS_TO_CODE[r.id] ?? ''}>{r.name}</option>)}
-              </select>
-            </label>
-          )}
+          <p className="text-xs px-2" style={{ color: 'var(--mw-muted)' }}>{level === 'nation' ? 'Tap a state, or pick one above.' : level === 'state' ? 'Tap or click a county, or a row in the list.' : 'Tap a town in the list to see its value.'}</p>
         </div>
         )}
             {detail && (
-              <section className="mw-card p-5" aria-live="polite" aria-label="Region detail">
+              <section className="mw-census-detail" aria-live="polite" aria-label="Region detail">
                 <p className="mw-eyebrow">{level === 'nation' ? 'United States' : levelName}</p>
                 <h3 className="mw-display text-2xl font-bold mt-1">{readablePlace(detail.name).name}{readablePlace(detail.name).kind && <span className="mw-type-tag ml-2 text-sm font-normal" style={{ color: 'var(--mw-muted)' }}>{readablePlace(detail.name).kind}</span>}</h3>
                 <p className="mt-2"><span className="mw-display text-4xl font-bold">{fmtVal(metric, detail.value)}</span> <span style={{ color: 'var(--mw-muted)' }}>{metric.label}, {effYear}</span></p>
@@ -345,12 +346,12 @@ export default function PlaceExplorer({ state }: { state: string | null; city?: 
         </div>
 
         <div className="flex flex-col gap-4">
-          <section className="mw-card p-4" aria-label={`Ranked list of ${levelName}`}>
+          <section className="mw-census-rank" aria-label={`Ranked list of ${levelName}`}>
             <h3 className="font-bold m-0 text-base">{metric.label} ranked — {levelName} ({effYear})</h3>
             {level === 'nation' && usFigure && <p className="text-sm mt-1 mb-0">United States: <strong className="mw-display text-lg">{fmtVal(metric, usFigure.value)}</strong> <span style={{ color: 'var(--mw-muted)' }}>({usFigure.method === 'sum' ? 'the 50 states and DC added up' : 'weighted by each state’s population'}; Puerto Rico not included). Tap a state or a row for its rank and trend.</span></p>}
             {level === 'nation' && !usFigure && parentValue != null && <p className="text-sm mt-1 mb-0">The middle of {rows.length} is <strong>{fmtVal(metric, parentValue)}</strong>. <span style={{ color: 'var(--mw-muted)' }}>A national median can&apos;t be added up from state medians, so we show the middle state instead.</span> Tap a state or a row for its rank and trend.</p>}
             <p className="text-xs mt-1" style={{ color: 'var(--mw-muted)' }}>{showAll ? `All ${rows.length}, highest first.` : `Top ${Math.min(topN, rows.length)}${detailOutside ? `, plus ${detail!.name}` : ''}.`}</p>
-            <div className="max-h-[420px] overflow-auto mt-2">
+            <div className={showAll ? 'max-h-[420px] overflow-auto mt-2' : 'mt-2'}>
               {listRows.map((r, i) => (
                 <div key={r.id}>{!showAll && i === topN && <div className="mw-rank-gap" aria-hidden="true">…</div>}<button type="button" className="mw-rank-row" aria-current={detail?.id === r.id} onClick={() => pickRow(r)}>
                   <span>{rows.indexOf(r) + 1}. {readablePlace(r.name).name}{readablePlace(r.name).kind && <span className="text-xs ml-1" style={{ color: 'var(--mw-muted)' }}>{readablePlace(r.name).kind}</span>}</span><strong>{fmtVal(metric, r.value)}</strong>

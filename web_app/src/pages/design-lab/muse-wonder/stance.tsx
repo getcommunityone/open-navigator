@@ -6,10 +6,10 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../../../components/stance/Map
 import { fetchDataCenterPositions } from '../../../api/dataCenters'
 import { STATE_CODE_TO_NAME } from '../../../utils/stateMapping'
 import { topicPositions } from '../../../utils/topicPositions'
-import StoryStatesMap, { type StateQuote } from '../../../components/home/StoryStatesMap'
+import { type StateQuote } from '../../../components/home/StoryStatesMap'
+import StanceChoropleth from './choropleth'
 import TopicCountyMap from '../../../components/stance/TopicCountyMap'
 import { stanceFromPublicLean } from '../../../utils/mapQuote'
-import { BOX_COLORS, MEETING_GREYS } from '../../../components/home/storyColors'
 import { base, cleanSnippet } from './data'
 import './lab.css'
 
@@ -60,9 +60,10 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
     return (stanceQ.data?.by_state ?? []).map((r) => ({ state_code: r.state_code, meetings: r.meetings, speakers_against: r.public_against_meetings, speakers_for: r.public_for_meetings, speakers_question: 0, speakers_neutral: r.no_side_meetings, silent_meetings: r.silent_meetings, public_against_meetings: r.public_against_meetings, disagreement_meetings: r.disagreement_meetings }))
   }, [slug, posQ.data, stanceQ.data])
   const href = (code: string) => `${base(concept)}?state=${encodeURIComponent(code)}`
-  const national = (
-    <StoryStatesMap revealFullGrid phoneStateRow siteLayer={slug === 'data-centers'} byState={statesQ.data?.states} quotes={quotes} stance={stance.length ? stance : undefined} stanceLoading={stanceQ.isLoading || posQ.isLoading} stanceUnit={slug === 'data-centers' ? 'speakers' : 'meetings'} positions={topicPositions(slug)} highlight={state} href={href} subject={slug === 'data-centers' ? 'a data center' : 'Flock cameras'} />
-  )
+  // #2116 round 18 (owner chose the redraw): one colour per state for one measure, not the waffle of squares.
+  const national = (stanceQ.isLoading || posQ.isLoading)
+    ? <MapSkeleton aspect={NATIONAL_MAP_ASPECT} label="Loading the map…" />
+    : <StanceChoropleth rows={stance} unit={slug === 'data-centers' ? 'speakers' : 'meetings'} subject={slug === 'data-centers' ? 'data centers' : 'Flock cameras'} href={href} highlight={state} quotes={quotes} />
   if (statesQ.isPending || !topoWarm) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} label="Loading the map…" />
   if (statesQ.isError) {
     return (
@@ -83,7 +84,6 @@ export default function LabStanceMap({ topicId, slug, state, city, concept }: { 
   }
   const side = (
     <div className="min-w-0">
-      <StateSide scopeCity={city} row={stance.find((r) => r.state_code === state)} state={state} unit={slug === 'data-centers' ? 'speakers' : 'meetings'} />
       <StatePlaces topicId={topicId} state={state} city={city} concept={concept} />
     </div>
   )
@@ -123,25 +123,6 @@ function RankList({ title, rows, strip = false, footer }: { title: string; rows:
         ))}
       </ol>
       {footer}
-    </div>
-  )
-}
-
-/** The state-wide side split, from the same rows the national map colours (labelled as state-wide, never as the city's). */
-function StateSide({ row, state, unit, scopeCity }: { scopeCity?: string | null; row?: { speakers_against: number; speakers_for: number; speakers_question?: number; speakers_neutral?: number }; state: string; unit: 'speakers' | 'meetings' }) {
-  const stateName = STATE_CODE_TO_NAME[state] ?? state
-  if (!row) return null
-  const total = row.speakers_against + row.speakers_for + (row.speakers_question ?? 0) + (row.speakers_neutral ?? 0)
-  if (!total) return <p className="mw-note mt-0 mb-3">No side recorded anywhere in {stateName} yet.</p>
-  const pct = (n: number) => `${(n / total) * 100}%`
-  return (
-    <div className="mb-4">
-      <p className="m-0 text-[15px]"><span className="mw-chip-wide" style={{ display: 'table', marginBottom: 4 }}>All of {stateName}{scopeCity ? `, not just ${scopeCity}` : ''}</span>{row.speakers_against} of {total} {unit} against, {row.speakers_for} for.</p>
-      <div className="mw-side-bar" role="img" aria-label={`${row.speakers_against} against, ${row.speakers_for} for, ${total - row.speakers_against - row.speakers_for} no side, of ${total} ${unit} in ${stateName}`}>
-        <span style={{ width: pct(row.speakers_against), background: BOX_COLORS.against }} />
-        <span style={{ width: pct(row.speakers_for), background: BOX_COLORS.for }} />
-        <span style={{ flex: 1, background: MEETING_GREYS[0] }} />
-      </div>
     </div>
   )
 }

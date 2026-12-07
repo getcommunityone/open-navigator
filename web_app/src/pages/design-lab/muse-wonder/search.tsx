@@ -76,9 +76,6 @@ export default function SearchConcept() {
           ))}
           <Link className="mw-pill mw-phone-only" to="/topics">All topics →</Link>
         </nav>
-        <nav aria-label="On this page" className="mw-jump">
-          {[['mw-stories', 'Stories'], ['mw-where', 'Map'], ['mw-upcoming', 'Meetings'], ['mw-facts', 'Census'], ['mw-take-part', 'Take part']].map(([id, l]) => <a key={id} href={`#${id}`}>{l}</a>)}
-        </nav>
         {!state && (
           <div className="mw-place-prompt">
             {placeOpen ? <AddressSearch compact autoFocus onDone={() => setPlaceOpen(false)} /> : (
@@ -117,14 +114,13 @@ export default function SearchConcept() {
       <section className="mw-wrap mw-section" id="mw-stories">
         <SectionHead eyebrow="Start with a story" title="Four topics towns are deciding" note={`Counts and quotes are for ${label === "National" ? "the United States" : label}. A card that uses a wider area says so. Follow adds a topic to your feed (free sign-in).`} />
         <StoriesGrid state={state} city={city} />
+        <p className="mw-phone-only mw-swipe-hint">Swipe for all four topics →</p>
       </section>
 
-      {/* #2116 round 17: in a town, who decides is the richest real local content, so it comes straight after the stories. */}
-      {city && (
-        <section className="mw-wrap mw-section">
-          <TakePart state={state} city={city} />
-        </section>
-      )}
+      {/* #2116 round 18: Take part (real actions: add a meeting, send it, contact officials, follow) right after the stories. */}
+      <section className="mw-wrap mw-section">
+        <TakePart state={state} city={city} />
+      </section>
 
       <section className="mw-wrap mw-section" id="mw-where">
         <SectionHead eyebrow={state ? 'Where it came up' : 'Where people stand'} title={state ? `${mapTopic.label} in ${stateName}: which places took it up` : `${mapTopic.label}: who spoke for and against`} note={state ? 'Each circle is a government with meetings on this. Pick one to narrow this page to it.' : 'Pick a state to narrow this page to it.'} />
@@ -143,11 +139,6 @@ export default function SearchConcept() {
         <Suspense fallback={<div className="mw-skel" style={{ minHeight: 360 }} aria-label="Loading the place explorer" />}><PlaceExplorer state={state} city={city} /></Suspense>
       </section>
 
-      {!city && (
-        <section className="mw-wrap mw-section">
-          <TakePart state={state} city={city} />
-        </section>
-      )}
     </LabShell>
   )
 }
