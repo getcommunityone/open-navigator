@@ -370,6 +370,7 @@ from api.routes import trending_terms as trending_terms_routes
 from api.routes import rankings as rankings_routes
 from api.routes import topic_policy as topic_policy_routes
 from api.routes import topic_upcoming as topic_upcoming_routes
+from api.routes import topic_ballot_measures as topic_ballot_measures_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
@@ -443,6 +444,8 @@ app.include_router(rankings_routes.router)
 # State bills, local actions and public positions on a topic (#1274); prefix /api/topics baked in.
 app.include_router(topic_policy_routes.router)
 app.include_router(topic_upcoming_routes.router)
+# Statewide ballot measures on a topic: how voters decided and what is on the ballot (#2105).
+app.include_router(topic_ballot_measures_routes.router)
 # The nonprofits tied to a topic, ranked by evidence (#1345).
 app.include_router(topic_organizations_routes.router)
 app.include_router(topic_outcomes_routes.router)
