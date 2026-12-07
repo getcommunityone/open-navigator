@@ -81,4 +81,11 @@ describe('Get help here (#2314)', () => {
   it('escapes what a popup shows', () => {
     expect(helpPopupHtml(row({ name: '<b>x</b>' }))).not.toContain('<b>x')
   })
+
+  it('each listing offers Call when it has a number, and Send to someone always (#2367)', () => {
+    const html = view({ available: true, total: 2, items: [row(), row({ resource_id: 'r2', name: 'No Phone', phone: null })], note: null })
+    expect(html.match(/data-help-actions=/g)?.length).toBe(2)
+    expect(html.match(/data-help-call=/g)?.length).toBe(1)
+    expect(html.match(/Send to someone/g)?.length).toBe(2)
+  })
 })

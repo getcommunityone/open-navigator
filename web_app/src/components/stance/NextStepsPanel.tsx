@@ -11,6 +11,7 @@ import { upcomingDate, upcomingKindLabel, upcomingPlace } from '../../utils/topi
 import './storyCharts.css'
 import './UpcomingPanel.css'
 import { track } from '../../lib/analytics'
+import AddToPhone from '../actions/AddToPhone'
 
 interface Props {
   topic: string
@@ -154,6 +155,10 @@ export default function NextStepsPanel({ topic, stateCode, city, scopeLabel, sub
       <button type="button" className="lm-chip" onClick={() => window.dispatchEvent(new Event(OPEN_FIND_TOWN_EVENT))}>
         📍 Find your town
       </button>
+      {/* #2367: the site on the reader's home screen, where the browser allows it. */}
+      <div style={{ marginTop: 8 }}>
+        <AddToPhone />
+      </div>
     </div>
   )
 }
