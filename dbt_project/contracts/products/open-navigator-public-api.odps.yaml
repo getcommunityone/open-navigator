@@ -365,6 +365,11 @@ outputPorts:
   contractId: open-navigator-public-alpr_camera
   type: table
   description: One row per license plate reader (ALPR) camera mapped by DeFlock on OpenStreetMap (ODbL; credit "© OpenStreetMap contributors · DeFlock"), inside a U.S. county or county equivalent, with the state, county and city it stands in (Census 1:500k boundaries) and our jurisdiction ids for them.
+- name: homeless_resource
+  version: 1.0.0
+  contractId: open-navigator-public-homeless_resource
+  type: table
+  description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
 - name: job_claim
   version: 1.0.0
   contractId: open-navigator-public-job_claim

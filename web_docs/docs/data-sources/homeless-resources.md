@@ -74,6 +74,28 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 - **foodpantries.org, womenshelters.org, transitionalhousing.org, shelterlistings.org**. These are sister
   directories with their own listings, reached through city pages. They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
 
+## API
+
+`GET /api/homeless-resources` serves `public.homeless_resource` (#2289). It's the lookup the help agent (#2294)
+uses. Give exactly one place:
+
+| Parameter | What it does |
+|---|---|
+| `jurisdiction_id` | Places whose city, county or jurisdiction is this one |
+| `lat`, `lon`, `radius_miles` | Places within the radius (default 10, at most 100 miles), nearest first, with `distance_miles` |
+| `state` | Places in a state (2-letter code) |
+| `tag` | Narrows to a service: `shelter`, `food_pantry`, `women`, `pets_allowed`, `health_care`, `benefits_help` and the other `service_tags`. Repeat it to require several. |
+| `limit` | At most 200 (default 50) |
+
+Each item gives its `source`, `source_url` and the `attribution` to show with it.
+
+- **Domestic violence shelters:** they come back for a city, county or state search, with their phone, but never with
+  an address, coordinates or a distance.
+- **No results:** an empty answer says to call 211.
+- **Coordinates:** `lat` and `lon` are used for the query only. They are not stored, logged or put on a trace.
+
+Example: `/api/homeless-resources?lat=33.21&lon=-87.57&radius_miles=10&tag=food_pantry`.
+
 ## Refresh
 
 ```bash
