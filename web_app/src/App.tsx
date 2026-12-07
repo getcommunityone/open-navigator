@@ -60,6 +60,7 @@ import BillDetail from './pages/BillDetail'
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
+import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import BodyDetail from './pages/BodyDetail'
 import MeetingDocuments from './pages/MeetingDocuments'
 import MeetingCompare from './pages/MeetingCompare'
@@ -340,6 +341,8 @@ function App() {
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
         <Route path="decisions/:id" element={<DecisionDetail />} />
         <Route path="meetings/:id" element={<MeetingDetail />} />
+        {/* Open Publica meetings: summary, transcript and links (#2191). */}
+        <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         <Route

@@ -23,15 +23,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
-from loguru import logger
-
 from core_lib.http import BaseAsyncClient, HttpClientConfig
 from core_lib.logging import setup_logging
-
+from loguru import logger
 
 CACHE_DIR = Path("data/cache/openstates")
 _BASE_URL = "https://data.openstates.org"
@@ -176,6 +174,75 @@ async def download(
     return written
 
 
+_USER_AGENT = "open-navigator (+https://www.communityone.com)"
+
+
+async def stream_to_file(
+    url: str,
+    out: Path,
+    *,
+    bound,
+    max_retries: int = 20,
+    transport: httpx.AsyncBaseTransport | None = None,
+    sleep=asyncio.sleep,
+) -> Path | None:
+    """Stream ``url`` to ``out`` through a ``.part`` file, resuming after a dropped connection (#2213).
+
+    The monthly PostgreSQL dump is about 11 GB. The old path held the whole body in memory and wrote it only at the
+    end, so a disconnect after 21 minutes lost everything. Here each chunk is written as it arrives, a dropped
+    connection is retried with an HTTP ``Range`` request from the bytes already on disk, and the file is renamed to
+    ``out`` only when it is complete. Returns ``out``, or ``None`` on a 404 or after ``max_retries`` failures.
+    """
+    part = out.with_name(out.name + ".part")
+    total: int | None = None
+    failures = 0
+    async with httpx.AsyncClient(
+        timeout=httpx.Timeout(60.0, read=300.0),
+        follow_redirects=True,
+        headers={"User-Agent": _USER_AGENT},
+        transport=transport,
+    ) as client:
+        while True:
+            have = part.stat().st_size if part.exists() else 0
+            if total is not None and have >= total:
+                break
+            headers = {"Range": f"bytes={have}-"} if have else {}
+            try:
+                async with client.stream("GET", url, headers=headers) as resp:
+                    if resp.status_code == 404:
+                        bound.warning(f"not found: {url}")
+                        return None
+                    if resp.status_code == 416 and have:
+                        break  # nothing left to send: the part file is complete
+                    resp.raise_for_status()
+                    resumed = have > 0 and resp.status_code == 206
+                    content_range = resp.headers.get("content-range", "")
+                    if "/" in content_range and content_range.rsplit("/", 1)[1].isdigit():
+                        total = int(content_range.rsplit("/", 1)[1])
+                    elif resp.headers.get("content-length", "").isdigit():
+                        length = int(resp.headers["content-length"])
+                        total = have + length if resumed else length
+                    with part.open("ab" if resumed else "wb") as fh:
+                        async for chunk in resp.aiter_bytes():  # each network chunk, as it arrives
+                            fh.write(chunk)
+                    if total is None or part.stat().st_size >= total:
+                        break
+            except httpx.TransportError as exc:
+                failures += 1
+                if failures > max_retries:
+                    bound.error(f"giving up on {url} after {failures} failures: {exc}")
+                    return None
+                wait = min(60, 5 * failures)
+                bound.warning(
+                    f"connection dropped at {part.stat().st_size if part.exists() else 0:,} bytes "
+                    f"({exc.__class__.__name__}); retry {failures}/{max_retries} in {wait}s"
+                )
+                await sleep(wait)
+    part.replace(out)
+    bound.info(f"downloaded {out.stat().st_size:,} bytes -> {out}")
+    return out
+
+
 async def download_postgres(
     *,
     month: str | None = None,
@@ -190,7 +257,7 @@ async def download_postgres(
     Returns:
         Paths to the cached dump files (schema, data) that succeeded.
     """
-    month = month or datetime.now(timezone.utc).strftime("%Y-%m")
+    month = month or datetime.now(UTC).strftime("%Y-%m")
     bound = logger.bind(source="openstates_bulk")
 
     pg_dir = CACHE_DIR / "postgres"
@@ -202,13 +269,15 @@ async def download_postgres(
     ]
 
     written: list[Path] = []
-    async with OpenstatesBulkClient() as client:
-        for url_path, out in targets:
-            path = await _fetch_one(
-                client, url_path=url_path, out=out, force=force, bound=bound
-            )
-            if path is not None:
-                written.append(path)
+    for url_path, out in targets:
+        if not force and _is_fresh(out):
+            bound.info(f"cache_hit {out}")
+            written.append(out)
+            continue
+        # Streamed and resumable (#2213): the data dump is ~11 GB.
+        path = await stream_to_file(_BASE_URL + url_path, out, bound=bound)
+        if path is not None:
+            written.append(path)
 
     bound.info(f"downloaded/reused {len(written)} postgres dump files -> {pg_dir}")
     return written

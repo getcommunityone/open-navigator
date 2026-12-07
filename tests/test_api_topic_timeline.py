@@ -25,6 +25,7 @@ class _Conn:
         self.fetch_map = fetch
         self.topic = topic
         self.existing = existing
+        self.canonical: str | None = None
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
@@ -41,6 +42,8 @@ class _Conn:
 
     async def fetchval(self, sql: str, *params: Any):
         self.calls.append((sql, params))
+        if sql == tt.CANONICAL_CITY_SQL:
+            return self.canonical
         return params[0] in self.existing
 
 
@@ -162,7 +165,7 @@ def test_other_topic_reads_topic_links_and_bills_when_present(monkeypatch) -> No
     )
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/timeline", {"state": "UT"}).json()
     assert body["years"] == [{"year": "2025", "meetings": 10, "passages": None, "all_recorded_meetings": 100, "share": 0.1}]
-    assert [(m["kind"], m["source"]) for m in body["milestones"]] == [("bill_enacted", "record"), ("denied", "ai_reading")]
+    assert [(m["kind"], m["source"]) for m in body["milestones"]] == [("bill_enacted", "record"), ("blocked", "ai_reading")]
     assert body["milestones"][0]["title"] == "HB 81 · Fluoride Amendments"
     assert body["milestones"][1]["url"] == "https://www.youtube.com/watch?v=f1"
     assert body["bills_available"] is True
@@ -306,8 +309,8 @@ def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -
     )
     body = _get(monkeypatch, conn, "/api/topics/water-fluoridation/timeline").json()
     assert [(m["kind"], m["place"], m["source"]) for m in body["milestones"]] == [
-        ("approved", "Ogden", "ai_reading"),
-        ("denied", "Lehi", "ai_reading"),
+        ("advanced", "Ogden", "ai_reading"),
+        ("blocked", "Lehi", "ai_reading"),
         ("tabled", "Provo", "ai_reading"),
     ]
     lean_sql = next(s for s, _ in conn.calls if "FROM topic_meeting_lean l" in s)
@@ -316,7 +319,7 @@ def test_other_topics_read_outcome_group_so_votes_reach_the_track(monkeypatch) -
 
 @pytest.mark.parametrize(
     ("group", "kind"),
-    [("advanced", "approved"), ("blocked", "denied"), ("tabled_or_deferred", "tabled"),
+    [("advanced", "advanced"), ("blocked", "blocked"), ("tabled_or_deferred", "tabled"),
      ("discussed_no_action", None), ("no_item", None)],
 )
 def test_every_outcome_group_in_the_model_maps_to_a_lane_or_to_none(group: str, kind: str | None) -> None:
@@ -361,6 +364,26 @@ def test_city_scope_matches_the_government_exactly_not_as_a_substring():
     assert params == ["AL", "tuscaloosa"]  # the normalized name, compared whole: no %...% wildcards
     assert "ILIKE" not in clauses[1]
     assert clauses[1] == "(" + place_name_sql("city", "$2") + " OR " + place_name_sql("jurisdiction_name", "$2") + ")"
+
+
+def test_timeline_scope_city_is_canonical_or_echoed(monkeypatch):
+    """#1354: the lookup's name is answered; with no government the passed name is echoed and the rows are empty."""
+    for canonical, passed, expected in (("Tuscaloosa", "tuscaloosa", "Tuscaloosa"), (None, "tusc", "tusc")):
+        conn = _Conn({}, DC_TOPIC, {"recorded_meeting_year"})
+        conn.canonical = canonical
+        r = _get(monkeypatch, conn, "/api/topics/data-centers/timeline", {"state": "al", "city": passed})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["scope"] == {"level": "city", "state_code": "AL", "state": "Alabama", "city": expected}
+        assert body["years"] == [] and body["total_meetings"] == 0
+        lookup = [c for c in conn.calls if c[0] == tt.CANONICAL_CITY_SQL]
+        assert len(lookup) == 1 and lookup[0][1] == ("AL", passed)
+
+
+def test_state_scope_makes_no_canonical_lookup(monkeypatch):
+    conn = _Conn({}, DC_TOPIC, {"recorded_meeting_year"})
+    _get(monkeypatch, conn, "/api/topics/data-centers/timeline", {"state": "al"})
+    assert not [c for c in conn.calls if c[0] == tt.CANONICAL_CITY_SQL]
 
 
 def test_milestones_and_dc_timeline_exclude_student_events() -> None:

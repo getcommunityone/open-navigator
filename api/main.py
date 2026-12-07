@@ -371,6 +371,8 @@ from api.routes import rankings as rankings_routes
 from api.routes import topic_policy as topic_policy_routes
 from api.routes import topic_upcoming as topic_upcoming_routes
 from api.routes import topic_ballot_measures as topic_ballot_measures_routes
+from api.routes import topic_moving as topic_moving_routes
+from api.routes import topic_conferences as topic_conferences_routes
 from api.routes import topic_organizations as topic_organizations_routes
 from api.routes import topic_outcomes as topic_outcomes_routes
 from api.routes import meeting_bill_links as meeting_bill_links_routes
@@ -383,6 +385,7 @@ from api.routes import benchmark as benchmark_routes
 from api.routes import browse as browse_routes
 from api.routes import decision_browse as decision_browse_routes
 from api.routes import meeting_browse as meeting_browse_routes
+from api.routes import openpublica_meetings as openpublica_meetings_routes
 from api.routes import feed as feed_routes
 from api.routes import alerts as alerts_routes
 from api.routes import data_centers as data_centers_routes
@@ -446,6 +449,10 @@ app.include_router(topic_policy_routes.router)
 app.include_router(topic_upcoming_routes.router)
 # Statewide ballot measures on a topic: how voters decided and what is on the ballot (#2105).
 app.include_router(topic_ballot_measures_routes.router)
+# Where a topic is moving: places active on it in the last weeks, from our own meetings (#2182).
+app.include_router(topic_moving_routes.router)
+# Conferences on a topic, for a map and a list (#2189), loaded from CoC Alliance (#2181).
+app.include_router(topic_conferences_routes.router)
 # The nonprofits tied to a topic, ranked by evidence (#1345).
 app.include_router(topic_organizations_routes.router)
 app.include_router(topic_outcomes_routes.router)
@@ -470,6 +477,8 @@ app.include_router(decision_browse_routes.router, prefix="/api")
 # Flat meeting-browse list. Router prefix is "/meetings"; add the shared "/api"
 # prefix (meeting-grain analogue of decision_browse_routes).
 app.include_router(meeting_browse_routes.router, prefix="/api")
+# Open Publica meetings for places we don't record (#2191). Router prefix "/openpublica/meetings".
+app.include_router(openpublica_meetings_routes.router, prefix="/api")
 app.include_router(alerts_routes.router, prefix="/api")
 app.include_router(feed_routes.router, prefix="/api")
 # Data-center job claims by phase (#246). Router prefix is "/data-centers".
@@ -481,6 +490,9 @@ from api.routes import data_center_sites_timeline as data_center_sites_timeline_
 from api.routes import recorded_coverage as recorded_coverage_routes
 
 app.include_router(data_center_sites_timeline_routes.router, prefix="/api")
+from api.routes import data_center_site_points as data_center_site_points_routes
+
+app.include_router(data_center_site_points_routes.router, prefix="/api")
 app.include_router(recorded_coverage_routes.router, prefix="/api")
 # Data-center job-application links (#248): public list + admin screen.
 from api.routes import application_links as application_links_routes

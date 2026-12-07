@@ -1,7 +1,7 @@
 import { sumStances } from '../../utils/boxSplit'
 import { memo, startTransition, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 // The state's story plays its drill-down transition on arrival, from the national layout (#1195).
 import { DRILL_FROM_NATIONAL } from '../stance/drillState'
 import { drillThen, isDrilling } from '../../utils/heroZoom'
@@ -37,6 +37,10 @@ import {
 import { STATE_FIPS_TO_CODE } from '../../utils/stateFips'
 import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
+import { fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { SITE_STYLE, drawableSites, siteCredit, siteKey, siteTitle, toMapSite } from '../stance/siteMarkers'
+import { layerNote, parseLayer, resolveLayer } from '../stance/mapLayer'
+import LayerSwitch from '../stance/LayerSwitch'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -136,6 +140,8 @@ interface Props {
    *  says one number. `null` while those facts load: nothing is stated. Left out: the page has no such facts, and the title
    *  uses the map's own rows. */
   officialsTotal?: number | null
+  /** The data-centers maps (#2233): a "Show: Comments · Data center locations" switch and every mapped site. */
+  siteLayer?: boolean
   /** True while the request for `stance` is on its way (#1801). The map then keeps its loading box: `stance` left out
    *  means "this story has no such counts", and a map drawn on that reading would change color when they arrive. */
   stanceLoading?: boolean
@@ -274,7 +280,7 @@ const AI_LINE_WORD: Record<Stance, string> = {
 }
 
 /** The real speaker counts as one line ("3 spoke against · 1 asked a question"), or null with none on record. With
- *  `unit` 'meetings' the counts are meetings as the AI read them: "AI reading of 4 meetings: 3 mostly opposed · 1 mostly supported". */
+ *  `unit` 'meetings' the counts are meetings as they were read: "4 meetings: 3 mostly opposed · 1 mostly supported". */
 export function stanceLine(s: StanceCounts | undefined, unit: StanceUnit = 'speakers'): string | null {
   if (!s || speakersOf(s) === 0) return null
   const keys = STANCE_ORDER.filter((k) => stanceCount(s, k) > 0)
@@ -287,7 +293,7 @@ export function stanceLine(s: StanceCounts | undefined, unit: StanceUnit = 'spea
 }
 
 /**
- * A state's AI reading in the topic's words (#1200): "AI reading of 45 meetings where the public spoke: 30 against the
+ * A state's reading in the topic's words (#1200): "45 meetings where the public spoke: 30 against the
  * cameras · 6 for the cameras · both sides spoke at 9; in 180 more it didn't speak on it". Zero clauses are left out; null with no reading.
  */
 export function positionLine(s: StateStance | undefined, words: TopicPositions): string | null {
@@ -382,7 +388,7 @@ const StateBox = memo(function StateBox(p: StateBoxProps) {
   )
 })
 
-export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal }: Props) {
+export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, stanceLoading = false, highlight, href, subject = 'a data center', stanceUnit = 'speakers', positions, positionReading = null, compareControl = null, readingNotes = null, strongVerbNote = null, cardSlot: cardSlotProp = null, zoom = null, insightExtras, phoneStateRow = false, officialsTotal, siteLayer = false }: Props) {
   // The home page's place for the card, else a story screen's (#1768).
   const cardSlot = useMapCardSlot(cardSlotProp)
   const byMeetings = stanceUnit === 'meetings'
@@ -393,6 +399,26 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const lineOf = (st: StateStance | undefined) => (st?.readingNote ? st.readingNote : words ? positionLine(st, words) : stanceLine(st, stanceUnit))
   const navigate = useNavigate()
   const location = useLocation()
+  // #2233: one layer at a time; the data-centers maps can show every mapped site instead of the comment colours.
+  const [layerParams, setLayerParams] = useSearchParams()
+  const requestedLayer = parseLayer(layerParams)
+  const sitePoints = useQuery({
+    queryKey: ['data-centers', 'site-points', 'all'],
+    queryFn: () => fetchDataCenterSitePoints(),
+    enabled: siteLayer,
+    staleTime: 30 * 60_000,
+    retry: 1,
+    select: (d) => drawableSites((d.items ?? []).map(toMapSite)),
+  })
+  const onLayer = (l: 'comments' | 'sites') =>
+    setLayerParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('layer', l)
+        return next
+      },
+      { replace: true },
+    )
   const mapWrapRef = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
@@ -576,8 +602,15 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     const f = st.readingFill!
     return f === 'for' || f === 'against' ? readingColor(f, st.readingThin === true, restrict) : BOX_COLORS[f]
   }
+  // #2233: the layer shown. Only the data-centers maps switch; other topics keep their comment map.
+  const siteList = siteLayer ? sitePoints.data ?? [] : []
+  const hasSides = (boxes ?? []).some((b) => b.side === 'for' || b.side === 'against') || (stance ?? []).some((s) => (s.public_against_meetings ?? 0) > 0)
+  const choice = siteLayer && siteList.length > 0 ? resolveLayer({ requested: requestedLayer, hasSides, hasSites: true }) : { layer: 'comments' as const, fellBack: false }
+  const showSites = choice.layer === 'sites'
+  const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const colorOf = (b: Box): string => {
     if (!b.code) return BOX_COLORS.none
+    if (showSites) return HOUSE_THEME.neutral
     if (b.notChecked) return NOT_CHECKED.fill
     if (b.side) return b.side === 'for' || b.side === 'against' ? readingColor(b.side, b.thin === true, restrict) : BOX_COLORS[b.side]
     const n = meetings.get(b.code) ?? 0
@@ -785,7 +818,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const title = insight.kind === 'none' ? `Meetings where ${subject} came up, by state` : insight.title
   const placeCaption = grid.zoomed && zoom ? `Meetings where ${subject} came up in ${stateName(zoom.stateCode)}` : `Meetings where ${subject} came up, by state · ${plural(withMeetings, 'state', 'states')} with at least one`
   // #2080: the question every colour is for or against, first.
-  const caption = [questionCaption(positionReading?.question, restrict), placeCaption].filter(Boolean).join(' · ')
+  const caption = showSites ? 'Data center sites from open inventories, by status' : [questionCaption(positionReading?.question, restrict), placeCaption].filter(Boolean).join(' · ')
   const fullKey: LegendItem[] = positionReading ? topicReadingKey({ notChecked: positionReading.notChecked, divergence: positionReading.divergence, neutral: positionReading.neutral, question: positionReading.question, restrict }) : [
     ...(hasStance && split.length > 0 ? stanceMapKey.stances(words ? { ...LEGEND_LABEL, against: words.against, for: words.for, neutral: words.split } : byMeetings ? AI_LEGEND_LABEL : LEGEND_LABEL) : []),
     ...(hasLean && leanStates.length > 0 ? [stanceMapKey.publicAgainst()] : []),
@@ -797,7 +830,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   // #2122 (owner, 2026-12-06): when the map draws sides, the grey 'no side known' scale leaves the key for
   // "How to read this map"; it stays in the key when it is the map's only colour scale.
   const anySide = Boolean(positionReading) || (hasStance && split.length > 0) || (hasLean && leanStates.length > 0)
-  const { key: legend, reading: readingKey } = splitCountyKey(fullKey, anySide)
+  const { key: legend, reading: readingKey } = showSites ? { key: siteKey(siteMarks.map((m) => m.site)), reading: [] as LegendItem[] } : splitCountyKey(fullKey, anySide)
+  const layerLine = layerNote(choice)
 
   return (
     // The map, its lines and its card: leaving all of them (not moving between them) hides the card and stops its recording.
@@ -812,7 +846,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       }}
       {...keyNav.stageProps}
     >
-      <ChartFrame title={title} titleSupport={insight.support} caption={insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={compareControl}>
+      <ChartFrame title={title} titleSupport={insight.support} caption={!showSites && insight.kind === 'none' && !positionReading?.question ? undefined : caption} legend={legend} controls={siteLayer && siteList.length > 0 ? (<>{<LayerSwitch layer={choice.layer} hasSides={hasSides} onLayer={onLayer} />}{!showSites && compareControl}</>) : compareControl}>
       <div style={{ position: 'relative' }}>
       {keyNav.sr}
       <svg
@@ -835,7 +869,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             d={featPath(grid.feats[0])}
             data-state={zoom.stateCode}
             data-active={shownCode ? '' : undefined}
-            fill={stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? zoomFill(stanceBy.get(zoom.stateCode)!) : shownCode ? '#e7e5e4' : '#f5f5f4'}
+            fill={showSites ? HOUSE_THEME.neutral : stanceBy.get(zoom.stateCode)?.readingNotChecked ? NOT_CHECKED.fill : stanceBy.get(zoom.stateCode)?.readingFill ? zoomFill(stanceBy.get(zoom.stateCode)!) : shownCode ? '#e7e5e4' : '#f5f5f4'}
             stroke="#57534e"
             strokeWidth={grid.step * 0.12}
             strokeLinejoin="round"
@@ -926,6 +960,20 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             </text>
           </g>
         )}
+        {/* Data center sites (#2233): every mapped site, a small diamond by status, on plain states. */}
+        {siteMarks.length > 0 && (
+          <g data-sites-layer="">
+            {siteMarks.map(({ site, x, y }) => {
+              const st = SITE_STYLE[site.status]
+              const h = grid.step * 0.6
+              return (
+                <path key={site.id} data-site={site.status} d={`M${x} ${y - h}L${x + h} ${y}L${x} ${y + h}L${x - h} ${y}Z`} fill={st.fill} stroke={st.stroke} strokeWidth={grid.step * 0.18} strokeLinejoin="round">
+                  <title>{siteTitle(site)}</title>
+                </path>
+              )
+            })}
+          </g>
+        )}
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (
           <g pointerEvents="none" data-pin={zoom.pin.name}>
@@ -995,6 +1043,8 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       {!cardSlot && cardShown}
       {/* Compact under the map (#1187) so the first screen keeps room for Browse topics: the method note sits with the
           data table. No "(AI reading)" in visible labels (owner, #1277): the method note below names the classifier. */}
+      {layerLine && <p className="stance-note" data-layer-note={choice.layer}>{layerLine}</p>}
+      {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
       <details className="mt-1 text-xs text-stone-700">
         <summary className="cursor-pointer text-stone-600">How to read this map · data table</summary>
         {readingKey.length > 0 && (
@@ -1014,7 +1064,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             ? split.length > 0
               ? `Broken down by a reading of ${plural(speakersTotal, 'meeting', 'meetings')} in ${plural(split.length, 'state', 'states')}; other states show meetings only.`
               : silentTotal > 0
-                ? `In the ${plural(silentTotal, 'meeting', 'meetings')} the AI read, the public didn't speak on it; states show meetings only.`
+                ? `In the ${plural(silentTotal, 'meeting', 'meetings')} read, the public didn't speak on it; states show meetings only.`
                 : 'These meetings have not been read yet; states show meetings only.'
             : split.length > 0
               ? `Broken down by ${plural(speakersTotal, 'speaker', 'speakers')} on record in ${plural(split.length, 'state', 'states')}; other states show meetings only.`

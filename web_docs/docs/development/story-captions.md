@@ -11,6 +11,15 @@ caption for every topic: lead with disagreement where it is high-volume, and oth
 differ. Only the data-center story had a conclusion ("America hates data centers."); the rest said "X talked about Y in N
 meetings." or showed a fixed blurb.
 
+## Decision (6 Dec 2026, #1165): one hand-count sentence
+
+[#1165](https://github.com/getcommunityone/open-navigator/issues/1165). "N speakers counted by hand in K states: A against
+and B for." is built in one place, `handCountSentence(speakers, where)` in `web_app/src/utils/clauses.ts`. The caption basis
+(`storyCaption.ts`) and the hero points (`heroPoints.ts`) call it; the old copies `speakerBasis` and `handCountLine` are
+gone. It returns null for no speakers, so no zero is ever stated. The "hates" meeting gate is `HATES_MIN_MEETINGS` alone
+(`storyConclusion` and its `minLeanMeetings` were already removed), and the dead `'scope'` screen kind is gone (the
+`?screen=scope` alias to the Overview stays for old links).
+
 ## Decision (6 Dec 2026, #2085): `side=all` captions name both the public and officials
 
 [#2085](https://github.com/getcommunityone/open-navigator/issues/2085). Under Compare **All comments** (`side=all` on v4
@@ -22,7 +31,22 @@ against, 33 split) when the public alone took a side in only 245.
 - When `facts.side === 'all'` on a v4 reading (`isAllSides(facts)` in `storyCaption.ts`), the caption basis, subhead,
   fallback, and `TopicStory` positions screen name both groups ("where the public or officials took a side", "neither
   took a side", "How the public and officials leaned").
-- `side=public`, `side=council`, and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+- `side=public` and v1 topics (which ignore `side` and always return public-only counts) are unchanged.
+
+## Decision (6 Dec 2026, #2103): `side=council` captions, hero points and the strong-verb note name voting officials
+
+[#2103](https://github.com/getcommunityone/open-navigator/issues/2103). Under `side=council` the API fills `public_*` with
+the voting officials' readings, so the captions stopped saying "the public". `whoOf(facts)` in `storyCaption.ts` gives
+`'public' | 'all' | 'council'` (council only on a v4 reading), and one table of words (`WHO`) feeds the basis, the
+subhead, the fallback line and `strongVerbNote(topicKey, who)`.
+
+- `council`: "138 of 245 where voting officials took a side", "In 8,336 no voting official took a side", "How voting
+  officials leaned on ...". Captions carry `council: true` (as `allSides: true` for `all`).
+- The story's own "fever pitch" subhead (written about public comment) is used only on the public side.
+- `heroPoints` point 1 reads "where the public mostly opposed", "where the public or officials mostly opposed" or "where
+  voting officials mostly opposed" from `HeroRead.who`; `DataStory` sets it from the caption facts.
+- Not yet changed: the `TopicStory` positions screen and `TopicPositionsBreakdown` still use the `allSides` boolean, so
+  they say "the public" under `council`.
 
 ## Decision (4 Dec 2026, #1774): a screen's headline says what there is first
 
@@ -315,8 +339,7 @@ Before and after, live data 26 Nov 2026 (data centers):
 
 `pickCaption(topic, facts, scope)` in `web_app/src/utils/storyCaption.ts` returns `{kind, template, place, basis, ai}`. The
 template keeps the place and topic as blanks, so one title serves the story header on `/stories/<topic>` (`DataStory.tsx`,
-`TopicStory.tsx`), the home story card (`HomeDataStories.tsx`) and each tile on the home **Browse topics** strip
-(`HomeTopicStrip.tsx`), all scoped to `?state=&city=`. `facts` comes from
+`TopicStory.tsx`), the home story card (`HomeDataStories.tsx`) and each tile on the `/stories` index, all scoped to `?state=&city=`. `facts` comes from
 `GET /api/topics/{topic}/caption-facts?state=&city=` (`api/routes/topic_caption_facts.py`). The picker ignores facts for
 any scope other than the one shown, so the scope label and the numbers always match.
 

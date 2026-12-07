@@ -44,7 +44,7 @@ when a topic count is larger than its denominator (never capped to 100%).
   last year on record. A year with neither topic meetings nor recorded meetings is absent. `passages` is null for topics
   other than data centers (their links are one row per meeting).
 - `milestones: [{date, kind, place, state_code, title, url, video_id, source}]`, oldest first. `kind` is `approved`,
-  `denied`, `tabled`, `moratorium` (an AI reading, `source: "ai_reading"`), or `bill_enacted` (from
+  `denied`, `advanced`, `blocked`, `tabled`, `moratorium` (an AI reading, `source: "ai_reading"`), or `bill_enacted` (from
   `topic_legislation_bill` with `status = 'enacted'`, `source: "record"`). `discussed_no_action`, `no_item` and
   `no_data_center_item` are never milestones. If the lean table's shape doesn't match, the line still draws and the
   milestones are left out. Where the AI reading comes from:
@@ -52,13 +52,13 @@ when a topic count is larger than its denominator (never capped to 100%).
   | Topic | Column | Value → `kind` |
   |---|---|---|
   | data centers | `data_center_meeting_lean.dc_outcome` | `approved` → `approved`, `denied` → `denied`, `tabled_or_deferred` → `tabled`, `moratorium` → `moratorium` |
-  | every other topic | `topic_meeting_lean.outcome_group` for the topic's `topic_id` | `advanced` → `approved`, `blocked` → `denied`, `tabled_or_deferred` → `tabled` |
+  | every other topic | `topic_meeting_lean.outcome_group` for the topic's `topic_id` | `advanced` → `advanced`, `blocked` → `blocked`, `tabled_or_deferred` → `tabled` |
 
   Other topics read `outcome_group`, not `outcome` (#1278). `outcome` keeps the topic question's own labels
   (`advanced` / `blocked` for most topics; `voted_to_keep_or_start` / `voted_to_end_fluoridation` for water
   fluoridation), and `outcome_group` rolls them up to the shared ones. Until #1278 the query filtered `outcome` on the
   data-center words, so only `tabled_or_deferred` matched and no vote reached the track. `outcome_group` has no
-  moratorium value, so only the data center track has that lane.
+  moratorium value, so only the data center track has that lane. `advanced` and `blocked` have their own lanes, labelled "Advanced" and "Blocked" (#1214): they mean the body moved the item forward or stopped it, not that a project was approved or denied, so only data centers use the "Approved" / "Denied" lanes.
 - The milestone queries read only columns in the lean models' contracts (`_schema_data_center_meeting_lean.yml`,
   `_schema_topic_meeting_lean.yml`); `tests/test_api_topic_timeline.py` checks this. Until #1207 they also read
   `excluded_no_item`, a column only the local warehouse had (planned in #1136, never in the model). On the production
@@ -68,6 +68,12 @@ when a topic count is larger than its denominator (never capped to 100%).
 - `undated_meetings`, `total_meetings`, `total_passages`, `coverage_available`, `bills_available`. A missing relation
   (`recorded_meeting_year`, a lean table, `topic_legislation_bill`) is checked with `to_regclass` and skipped, not a 500.
   `topic_legislation_bill` is gold-only today, so `bills_available` is false on the public serving path.
+
+**`scope.city` is the canonical name (#1354).** At city scope the response's `scope.city` is the government's name from
+`public.jurisdictions` (`display_name`, the column the API uses for UI, else `name`; matched on `name` within `state_code` by the same whole-name rule as the filter), so `?city=tuscaloosa`
+answers `"Tuscaloosa"`, not `"tuscaloosa"`. A city that is a prefix of its county still resolves to the city; no prefix
+guessing, so `?city=tusc` finds nothing. When no government matches, `scope.city` echoes what was passed and the rows are
+empty (no invented name). One small query per request, at city scope only. `GET /api/topics/yoy` does the same.
 
 ### `GET /api/topics/{topic}/period-compare?state=&from=&to=`
 

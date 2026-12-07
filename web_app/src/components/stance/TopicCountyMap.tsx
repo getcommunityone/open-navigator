@@ -1,4 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router-dom'
+import { parseLayer } from './mapLayer'
 import type { ReactNode } from 'react'
 import { fetchTopicDivergence, fetchTopicPlaces, type TopicCompare, type TopicNeutral, type TopicSide } from '../../api/topics'
 import type { TopicPositions } from '../../utils/topicPositions'
@@ -7,6 +9,11 @@ import MapSkeleton, { useStateAspect } from './MapSkeleton'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import type { MapPassage } from './StoryDotMap'
+import { fetchDataCenterSitePoints } from '../../api/dataCenters'
+import { toMapSite, type MapSite } from './siteMarkers'
+
+/** The topic whose state map marks data center sites (#2212). */
+const DATA_CENTERS_SLUG = 'data-centers'
 
 interface Props {
   topicId: number
@@ -97,6 +104,28 @@ export default function TopicCountyMap({
     staleTime: 5 * 60_000,
     retry: 1,
   })
+  // #2212: the data-centers topic marks the state's sites, so the map shows where data centers are even where public comment
+  // is too thin to colour it. The map draws without them while they load or if they fail.
+  // #2233: one layer at a time, the reader's choice carried in `?layer=` (replace, so Back leaves the page, not the layer).
+  const [params, setParams] = useSearchParams()
+  const layer = parseLayer(params)
+  const onLayer = (l: 'comments' | 'sites') =>
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('layer', l)
+        return next
+      },
+      { replace: true },
+    )
+  const sites = useQuery({
+    queryKey: ['data-centers', 'site-points', stateCode],
+    queryFn: () => fetchDataCenterSitePoints({ state: stateCode }),
+    enabled: topicSlug === DATA_CENTERS_SLUG,
+    staleTime: 30 * 60_000,
+    retry: 1,
+    select: (d): MapSite[] => (d.items ?? []).map(toMapSite),
+  })
   if (places.isPending || (compare === 'divergence' && divergence.isPending)) return <MapSkeleton fit aspect={aspect} label={`Loading the map of ${scopeLabel}`} />
   // A failed place request is an error with a retry, never the outline with "not mapped yet" (#1971):
   // that note would be false when the places exist and the request only timed out.
@@ -116,6 +145,9 @@ export default function TopicCountyMap({
       unplacedMeetings={data.unplaced_meetings}
       subject={subject}
       positions={read && !v4 ? positions : undefined}
+      sites={sites.data ?? null}
+      layer={layer}
+      onLayer={onLayer}
       positionReading={v4 ? { side, byCounty: data.by_county ?? [], stateArea: data.state_area ?? null, compare, neutral, divergence: divergence.data ?? null, question, proposition: data.proposition ?? proposition ?? null } : null}
       compareControl={compareControl}
       readingNotes={readingNotes}

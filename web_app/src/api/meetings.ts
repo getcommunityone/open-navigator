@@ -33,6 +33,10 @@ export interface MeetingCard extends HeadlineFields {
   evidence_label?: string | null
   /** The recording at the passage's moment; null when the transcript is untimed. */
   jump_url?: string | null
+  /** 'openpublica' for a meeting from Open Publica (#2191): link openPublicaMeetingPath(openpublica_meeting_id). */
+  source?: string | null
+  openpublica_meeting_id?: string | null
+  openpublica_url?: string | null
 }
 
 export interface MeetingListParams {
@@ -48,6 +52,8 @@ export interface MeetingListParams {
   /** Free-text filter over meeting title / jurisdiction. */
   q?: string
   sort?: MeetingSort
+  /** sort=recent without a content filter: also list Open Publica meetings for these places (#2191). */
+  includeOpenpublica?: boolean
   limit?: number
   offset?: number
 }
@@ -69,6 +75,7 @@ export async function fetchMeetings(params: MeetingListParams = {}): Promise<Mee
       city: params.city,
       q: params.q,
       sort: params.sort,
+      include_openpublica: params.includeOpenpublica || undefined,
       limit: params.limit,
       offset: params.offset,
     },

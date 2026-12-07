@@ -885,6 +885,12 @@ sources:
           Upcoming events nonprofits publish on their own websites as schema.org Event markup or an iCal feed, one
           row per event_key (#1347). Landed by python -m ingestion.org_events.crawl.
 
+      - name: bronze_conference_cocalliance
+        description: >
+          Homelessness and housing conferences listed at cocalliance.org/conferences (#2181), one row per
+          schema.org Event JSON-LD object per scrape batch (raw_event jsonb). Landed by
+          python -m ingestion.conferences.cocalliance; staging reads the latest scrape_batch_id only.
+
       - name: bronze_grants_gt990_schedule_i
         description: >
           GivingTuesday 990 Schedule I Part II datamart (ScheduleIPart2Grants):
@@ -1561,6 +1567,31 @@ sources:
             description: "Service OBJECTID (primary key)."
           - name: funding_amount
             description: "Activity funding in dollars."
+      - name: bronze_openpublica_government
+        description: |
+          Open Publica tracked governments (#2190): one row per government_id, landed by
+          `python -m ingestion.openpublica.load --governments` (free public API, no key).
+        columns:
+          - name: government_id
+            description: "Open Publica government id, e.g. 'tuscaloosa-alabama' (primary key)."
+      - name: bronze_openpublica_meeting
+        description: |
+          Open Publica meetings (#2190): one row per meeting_id with AI summary, topics, source and
+          transcript links, landed by `python -m ingestion.openpublica.load --meetings`. Transcripts
+          themselves are not stored here; the API fetches one on first view.
+        columns:
+          - name: meeting_id
+            description: "Open Publica meeting id (primary key)."
+          - name: government_id
+            description: "FK to bronze_openpublica_government."
+      - name: bronze_openpublica_transcript
+        description: |
+          Open Publica transcripts (#2190): one row per meeting_id with plain text, segment count and status,
+          landed by `python -m ingestion.openpublica.load --transcripts`. Timed segments are in the gzipped cache
+          data/cache/openpublica/transcripts/. speaker_names and metadata are dropped before writing.
+        columns:
+          - name: meeting_id
+            description: "Primary key; FK to bronze_openpublica_meeting."
       - name: bronze_grants_gov_opportunity
         description: |
           Grants.gov federal grant opportunities — one row per prospective
@@ -1940,6 +1971,43 @@ sources:
             description: "The site name this timeline row belongs to (Epoch's 'Data center' link)."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_deflock_alpr_camera
+        config:
+          # Freshness (context-engineering.md, principle 5): `dbt source freshness`
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 14, period: day}
+            error_after: {count: 45, period: day}
+        description: >
+          Automated license plate reader (ALPR) cameras, Flock Safety and other brands, as mapped by
+          DeFlock (https://deflock.org/) on OpenStreetMap (`surveillance:type=ALPR`), one row per OSM
+          element. Landed by `python -m ingestion.deflock.cameras` (#2225) from DeFlock's published
+          file https://data.dontgetflocked.com/cameras.geojson.gz. ODbL: credit "© OpenStreetMap
+          contributors" and DeFlock wherever it shows. first_seen_at is kept; last_seen_at moves to
+          each load that lists the camera, so a camera removed upstream stays with an older date.
+        columns:
+          - name: osm_type
+            description: "OpenStreetMap element type (node, way or relation); with osm_id, the primary key."
+          - name: osm_id
+            description: "OpenStreetMap element id; with osm_type, the primary key."
+          - name: osm_version
+            description: "Version of the OSM element in the file."
+          - name: osm_timestamp
+            description: "When the OSM element was last edited."
+          - name: longitude
+            description: "WGS 84 longitude of the camera (DeFlock's point; a way's is its centroid)."
+          - name: latitude
+            description: "WGS 84 latitude of the camera."
+          - name: source_url
+            description: "The DeFlock file the row came from."
+          - name: file_sha256
+            description: "SHA-256 of the file that last listed the camera."
+          - name: record
+            description: "The whole GeoJSON feature (properties: brand, operator, direction, directions, directionCardinal, mountType, surveillanceZone, ref, startDate)."
+          - name: first_seen_at
+            description: "First load that listed the camera."
+          - name: last_seen_at
+            description: "Latest load that listed the camera."
       - name: bronze_data_center_hearing_source
         config:
           loaded_at_field: fetched_at

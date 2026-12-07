@@ -209,3 +209,7 @@ backups/
 diagrams/youtube-api-audit/_build/drawio/
 diagrams/youtube-api-audit/_build/__pycache__/
 .superpowers/
+
+# Local screenshots: kept on Google Drive (open-navigator-screenshots), not in git/LFS
+.playwright-mcp/
+web_app/public/design-lab/muse-wonder/shots/

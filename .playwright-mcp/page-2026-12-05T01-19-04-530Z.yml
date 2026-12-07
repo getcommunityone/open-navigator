@@ -1,0 +1,40 @@
+- generic [ref=e2]:
+  - link "Skip to main content" [ref=e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=e5]:
+    - heading "404" [level=1] [ref=e7]
+    - heading "Page Not Found" [level=2] [ref=e11]
+    - paragraph [ref=e12]: Sorry, we couldn't find the page you're looking for. The page may have been moved, deleted, or never existed.
+    - generic [ref=e13]:
+      - heading "Try one of these popular pages:" [level=3] [ref=e14]
+      - generic [ref=e15]:
+        - link "Home Return to homepage" [ref=e16] [cursor=pointer]:
+          - /url: /
+          - generic [ref=e19]:
+            - generic [ref=e20]: Home
+            - generic [ref=e21]: Return to homepage
+        - link "Search Find what you need" [ref=e22] [cursor=pointer]:
+          - /url: /search
+          - generic [ref=e25]:
+            - generic [ref=e26]: Search
+            - generic [ref=e27]: Find what you need
+        - link "Take action Learn, decide, and act" [ref=e28] [cursor=pointer]:
+          - /url: /explore
+          - generic [ref=e31]:
+            - generic [ref=e32]: Take action
+            - generic [ref=e33]: Learn, decide, and act
+        - link "Dashboard View your data" [ref=e34] [cursor=pointer]:
+          - /url: /dashboard
+          - generic [ref=e37]:
+            - generic [ref=e38]: Dashboard
+            - generic [ref=e39]: View your data
+    - generic [ref=e40]:
+      - paragraph [ref=e41]:
+        - text: Need help? Check out our
+        - link "documentation" [ref=e42] [cursor=pointer]:
+          - /url: https://www.communityone.com/docs
+        - text: or
+        - link "contact support" [ref=e43] [cursor=pointer]:
+          - /url: /support
+        - text: .
+      - paragraph [ref=e44]: "Error Code: 404 • Page Not Found"

@@ -1,11 +1,12 @@
 {
   "site": {
     "name": "CommunityOne",
-    "alternateName": "Open Navigator",
+    "alternateName": ["Open Navigator", "CommunityOne Open Navigator"],
     "baseUrl": "https://www.communityone.com",
     "logo": "/communityone_logo_512.png",
     "titleSuffix": "CommunityOne",
-    "defaultTitle": "CommunityOne — Open Navigator | Civic data & policy tracking",
+    "defaultTitle": "CommunityOne Open Navigator | Local government decisions",
+    "homeHeading": "CommunityOne Open Navigator",
     "defaultDescription": "Follow what local governments decide: cities, counties and school districts across the U.S. Explore nonprofits and analyze meeting minutes with AI. The open path to everything local - policy tracking, advocacy, and civic engagement."
   },
   "routes": [

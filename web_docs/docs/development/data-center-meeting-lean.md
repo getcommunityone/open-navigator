@@ -169,6 +169,36 @@ speakers split with both sides substantial), then volume and the question. A pla
 "hates" never rest on the "supported" or "mixed" readings. On 26 Nov 2026 no Alabama scope reached a conclusion: the
 state had 6 confident public-against meetings (under 10) and no officials-sided meeting, and Tuscaloosa had none.
 
+## One map layer at a time (#2212, #2233)
+
+Few meetings carry a public side, so in most states the county map had little colour (Alabama: the public took a side in
+about 9 of 86 meetings). A topic map now shows **one layer only** (owner, December 6, 2026; AGENTS.md "UX: simple
+first"):
+
+- **Comments:** states or counties coloured for or against, where some area has a side.
+- **Data center locations:** on the data-centers topic only. Every site in `public.data_center_site` with coordinates
+  and a live status is drawn as a diamond: filled dark = operating, grey = under construction, outlined = planned. The
+  sites come from the US Data Center Registry, with base data from Compute Atlas, and from Epoch AI, all CC BY 4.0.
+  The map reads them from `GET /api/data-centers/site-points?state=`, which returns only what a marker needs and has no
+  limit, so the national map draws about 2,100 sites.
+- **Cities:** the city, town and school-district rings, over plain counties.
+
+How the map chooses:
+
+- It opens on Comments where any area is coloured for or against. Otherwise it opens on Data center locations
+  (data-centers topic) or Cities (other topics), and one line says why: "No public comments took a side here yet, so
+  the map shows …".
+- On data-centers maps, both state and national, a **Show: Comments · Data center locations** switch lets the reader
+  choose. Comments is greyed out where no comment took a side.
+- The choice is kept in the URL as `?layer=comments|sites|cities`.
+- The key, the caption and the hint describe only the layer shown. The Compare menu appears only on the Comments
+  layer.
+- Plain layers draw the states or counties in one neutral colour: no grey shading by meetings.
+- The national map for other topics is unchanged.
+
+Code: `web_app/src/components/stance/mapLayer.ts` (the choice), `LayerSwitch.tsx`, `siteMarkers.ts`, `StoryCountyMap.tsx`
+and `StoryStatesMap.tsx`; API `api/routes/data_center_site_points.py`.
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the

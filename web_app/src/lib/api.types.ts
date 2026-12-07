@@ -855,6 +855,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/data-centers/site-points": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Data Center Site Points */
+        get: operations["data_center_site_points_api_data_centers_site_points_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/data-centers/sites": {
         parameters: {
             query?: never;
@@ -4456,6 +4473,47 @@ export interface components {
             /** Stage */
             stage: string;
         };
+        /** SitePoint */
+        SitePoint: {
+            /** Id */
+            id: string;
+            /** Latitude */
+            latitude: number;
+            /** License */
+            license?: string | null;
+            /** Longitude */
+            longitude: number;
+            /** Name */
+            name: string;
+            /** Operator */
+            operator?: string | null;
+            /** Source Name */
+            source_name?: string | null;
+            /** State Code */
+            state_code?: string | null;
+            /** Status */
+            status: string;
+        };
+        /** SitePoints */
+        SitePoints: {
+            /**
+             * Available
+             * @default false
+             */
+            available: boolean;
+            /**
+             * Items
+             * @default []
+             */
+            items: components["schemas"]["SitePoint"][];
+            /** State Code */
+            state_code?: string | null;
+            /**
+             * Total
+             * @default 0
+             */
+            total: number;
+        };
         /** SitesTimelineResponse */
         SitesTimelineResponse: {
             /**
@@ -6561,6 +6619,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataCenterProjectsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    data_center_site_points_api_data_centers_site_points_get: {
+        parameters: {
+            query?: {
+                /** @description Optional 2-letter state code. */
+                state?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitePoints"];
                 };
             };
             /** @description Validation Error */

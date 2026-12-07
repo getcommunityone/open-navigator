@@ -1,0 +1,329 @@
+- generic [ref=f1e2]:
+  - link "Skip to main content" [ref=f1e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=f1e4]:
+    - banner [ref=f1e5]:
+      - generic [ref=f1e6]:
+        - link "Open Navigator home" [ref=f1e7] [cursor=pointer]:
+          - /url: /
+          - generic [aria-hidden] [ref=f1e8]: C1
+          - generic [ref=f1e9]:
+            - generic [ref=f1e10]: Open Navigator
+            - generic [ref=f1e11]: by CommunityOne
+        - group "Place for this page" [ref=f1e13]:
+          - button "Find your town" [ref=f1e14] [cursor=pointer]:
+            - generic [aria-hidden] [ref=f1e15]: 📍
+        - navigation "Main" [ref=f1e17]:
+          - link "Data Stories" [ref=f1e18] [cursor=pointer]:
+            - /url: /stories
+          - link "How It Works" [ref=f1e19] [cursor=pointer]:
+            - /url: /#how-it-works
+        - generic [ref=f1e20]:
+          - link "Search meetings and stories" [ref=f1e21] [cursor=pointer]:
+            - /url: /#search
+          - link "Open search filters" [ref=f1e25] [cursor=pointer]:
+            - /url: /search
+        - button "Register/Login" [ref=f1e29] [cursor=pointer]
+      - generic "Trending topics" [ref=f1e33]:
+        - generic [aria-hidden] [ref=f1e34]: ↗
+        - generic [ref=f1e36]:
+          - link "Data centers" [ref=f1e37] [cursor=pointer]:
+            - /url: /stories/data-centers
+            - text: Data centers
+            - generic [aria-hidden] [ref=f1e38]: +
+          - link "Property ownership" [ref=f1e234] [cursor=pointer]:
+            - /url: /search?q=Property+ownership
+            - text: Property ownership
+            - generic [aria-hidden] [ref=f1e235]: +
+          - link "Police matters" [ref=f1e236] [cursor=pointer]:
+            - /url: /search?q=Police+matters
+            - text: Police matters
+            - generic [aria-hidden] [ref=f1e237]: +
+          - link "Homelessness and shelters" [ref=f1e238] [cursor=pointer]:
+            - /url: /search?q=Homelessness+and+shelters
+            - text: Homelessness and shelters
+            - generic [aria-hidden] [ref=f1e239]: +
+          - link "Fire department" [ref=f1e240] [cursor=pointer]:
+            - /url: /search?q=Fire+department
+            - text: Fire department
+            - generic [aria-hidden] [ref=f1e241]: +
+          - link "Local taxation" [ref=f1e242] [cursor=pointer]:
+            - /url: /search?q=Local+taxation
+            - text: Local taxation
+            - generic [aria-hidden] [ref=f1e243]: +
+          - link "Traffic safety" [ref=f1e244] [cursor=pointer]:
+            - /url: /search?q=Traffic+safety
+            - text: Traffic safety
+            - generic [aria-hidden] [ref=f1e245]: +
+          - link "Education, schools, students" [ref=f1e246] [cursor=pointer]:
+            - /url: /search?q=Education%2C+schools%2C+students
+            - text: Education, schools, students
+            - generic [aria-hidden] [ref=f1e247]: +
+          - link "Budget discussions" [ref=f1e248] [cursor=pointer]:
+            - /url: /search?q=Budget+discussions
+            - text: Budget discussions
+            - generic [aria-hidden] [ref=f1e249]: +
+          - link "Parks funding" [ref=f1e250] [cursor=pointer]:
+            - /url: /search?q=Parks+funding
+            - text: Parks funding
+            - generic [aria-hidden] [ref=f1e251]: +
+          - link "Bike lanes" [ref=f1e252] [cursor=pointer]:
+            - /url: /search?q=Bike+lanes
+            - text: Bike lanes
+            - generic [aria-hidden] [ref=f1e253]: +
+          - link "Drugs and overdoses" [ref=f1e254] [cursor=pointer]:
+            - /url: /search?q=Drugs+and+overdoses
+            - text: Drugs and overdoses
+            - generic [aria-hidden] [ref=f1e255]: +
+          - link "Guns" [ref=f1e256] [cursor=pointer]:
+            - /url: /search?q=Guns
+            - text: Guns
+            - generic [aria-hidden] [ref=f1e257]: +
+          - link "Planning process" [ref=f1e258] [cursor=pointer]:
+            - /url: /search?q=Planning+process
+            - text: Planning process
+            - generic [aria-hidden] [ref=f1e259]: +
+        - button "More topics" [ref=f1e260] [cursor=pointer]
+    - generic [ref=f1e42]:
+      - main [ref=f1e43]:
+        - button "Close page" [ref=f1e45] [cursor=pointer]:
+          - generic [aria-hidden] [ref=f1e46]: ×
+          - generic [aria-hidden] [ref=f1e47]: Close
+        - generic [ref=f1e49]:
+          - generic [ref=f1e50]:
+            - heading "Data explorer" [level=1] [ref=f1e51]
+            - paragraph [ref=f1e52]: American Community Survey (ACS) 5-year estimates — map and scorecard — plus jurisdiction website mapping coverage (counties, cities, school districts) from directory seeds and dbt marts.
+            - navigation "Data explorer views" [ref=f1e53]:
+              - link "Map view" [ref=f1e54] [cursor=pointer]:
+                - /url: /data-explorer/map
+              - link "Analysis" [ref=f1e55] [cursor=pointer]:
+                - /url: /data-explorer/matrix
+              - link "Scorecard" [ref=f1e56] [cursor=pointer]:
+                - /url: /data-explorer/scorecard
+              - link "Data quality" [ref=f1e57] [cursor=pointer]:
+                - /url: /data-explorer/jurisdiction-quality
+              - link "Story quality" [ref=f1e58] [cursor=pointer]:
+                - /url: /data-explorer/story-quality
+          - generic [ref=f1e60]:
+            - dialog "Map display options" [ref=f1e263]:
+              - generic [ref=f1e264]:
+                - heading "Map display options" [level=2] [ref=f1e265]
+                - button "Close" [ref=f1e266] [cursor=pointer]
+              - generic [ref=f1e269]:
+                - generic [ref=f1e270]:
+                  - generic [ref=f1e271]: Year
+                  - group "ACS vintage" [ref=f1e273]:
+                    - button "2022" [ref=f1e274] [cursor=pointer]
+                  - paragraph [ref=f1e275]: "The selected year is the end year of the ACS 5-year period. Each estimate pools five consecutive years of responses, so it is labeled by the latest year in that window (not a single calendar year snapshot). Median household income in the past 12 months (inflation-adjusted dollars). Half of households earn more and half earn less; not comparable to per capita income. Ranking: higher values are treated as more favorable. The top bar list and winner use that order (largest first)."
+                - generic [ref=f1e276]:
+                  - generic [ref=f1e277]: Map view
+                  - generic [ref=f1e278]:
+                    - button "Filled map" [ref=f1e279] [cursor=pointer]
+                    - button "Bubbles" [ref=f1e280] [cursor=pointer]
+                - generic [ref=f1e281]:
+                  - generic [ref=f1e282]: Color spread
+                  - combobox [ref=f1e283]:
+                    - option "Linear" [selected]
+                    - option "Square root"
+                    - option "Logarithmic"
+                    - option "Exponential (t²)"
+                - generic [ref=f1e284]:
+                  - generic [ref=f1e285]: What numbers are on the map
+                  - combobox [ref=f1e286]:
+                    - option "ACS value" [selected]
+                    - option "% change vs prior year"
+                    - option "% vs national benchmark"
+                  - paragraph [ref=f1e287]: "Median household income in the past 12 months (inflation-adjusted dollars). Half of households earn more and half earn less; not comparable to per capita income. Ranking: higher values are treated as more favorable. The top bar list and winner use that order (largest first)."
+            - generic [ref=f1e61]:
+              - navigation "Drill-down breadcrumb" [ref=f1e63]:
+                - generic [ref=f1e64]: United States
+              - textbox "Search address" [ref=f1e71]:
+                - /placeholder: Search address, city, or place
+            - generic [ref=f1e72]:
+              - generic [ref=f1e73]:
+                - navigation "Map display options" [ref=f1e74]:
+                  - button "Reset map to nation view" [disabled] [ref=f1e75]:
+                    - generic [ref=f1e78]: Reset
+                  - 'button "Year: ACS end year and play through history" [active] [ref=f1e80] [cursor=pointer]':
+                    - generic [ref=f1e83]: Year
+                    - generic [ref=f1e84]: "2024"
+                  - 'button "View: Filled map vs bubbles" [ref=f1e85] [cursor=pointer]':
+                    - generic [ref=f1e88]: View
+                  - 'button "Color: How values stretch across colors" [ref=f1e89] [cursor=pointer]':
+                    - generic [ref=f1e92]: Color
+                  - 'button "Numbers: Raw, year-over-year, or vs national" [ref=f1e93] [cursor=pointer]':
+                    - generic [ref=f1e96]: Numbers
+                  - button "Hide metric list" [pressed] [ref=f1e98] [cursor=pointer]:
+                    - generic [ref=f1e101]: Hide
+                - generic [ref=f1e102]:
+                  - generic [ref=f1e103]:
+                    - generic [ref=f1e104]:
+                      - text: Metrics
+                      - 'button "Metric: more information" [ref=f1e106] [cursor=pointer]'
+                    - button "Collapse metric panel" [ref=f1e109] [cursor=pointer]
+                  - generic [ref=f1e112]:
+                    - generic [ref=f1e113]:
+                      - button "Economy" [expanded] [ref=f1e114] [cursor=pointer]
+                      - generic [ref=f1e119]:
+                        - generic [ref=f1e288]:
+                          - generic [ref=f1e289]: Income
+                          - list [ref=f1e290]:
+                            - listitem [ref=f1e291]:
+                              - button "Median household income" [ref=f1e292] [cursor=pointer]
+                            - listitem [ref=f1e293]:
+                              - button "Per capita income" [ref=f1e294] [cursor=pointer]
+                            - listitem [ref=f1e295]:
+                              - button "Gini index of income inequality" [ref=f1e296] [cursor=pointer]
+                        - generic [ref=f1e297]:
+                          - generic [ref=f1e298]: Housing
+                          - list [ref=f1e299]:
+                            - listitem [ref=f1e300]:
+                              - button "Median home value" [ref=f1e301] [cursor=pointer]
+                            - listitem [ref=f1e302]:
+                              - button "Median gross rent" [ref=f1e303] [cursor=pointer]
+                            - listitem [ref=f1e304]:
+                              - button "Median gross rent as % of household income" [ref=f1e305] [cursor=pointer]
+                            - listitem [ref=f1e306]:
+                              - button "Housing units" [ref=f1e307] [cursor=pointer]
+                        - generic [ref=f1e308]:
+                          - generic [ref=f1e309]: Jobs
+                          - list [ref=f1e310]:
+                            - listitem [ref=f1e311]:
+                              - button "Mean travel time to work (minutes)" [ref=f1e312] [cursor=pointer]
+                            - listitem [ref=f1e313]:
+                              - button "Civilian labor force" [ref=f1e314] [cursor=pointer]
+                            - listitem [ref=f1e315]:
+                              - button "Civilian employed (16+)" [ref=f1e316] [cursor=pointer]
+                            - listitem [ref=f1e317]:
+                              - button "Civilian unemployed (16+)" [ref=f1e318] [cursor=pointer]
+                        - generic [ref=f1e319]:
+                          - generic [ref=f1e320]: Poverty
+                          - list [ref=f1e321]:
+                            - listitem [ref=f1e322]:
+                              - button "Population with income below poverty level" [ref=f1e323] [cursor=pointer]
+                            - listitem [ref=f1e324]:
+                              - button "Population for poverty status" [ref=f1e325] [cursor=pointer]
+                    - button "People" [ref=f1e122] [cursor=pointer]
+                    - button "Health" [ref=f1e129] [cursor=pointer]
+                    - button "Crime" [ref=f1e136] [cursor=pointer]
+                    - button "Government" [ref=f1e143] [cursor=pointer]
+              - generic [ref=f1e149]:
+                - 'group "Median household income: every state · 2024" [ref=f1e326]':
+                  - generic [ref=f1e154]: Median household income, by state
+                  - img "Census drill-down map" [ref=f1e156]:
+                    - generic [ref=f1e327]:
+                      - generic [ref=f1e328] [cursor=pointer]
+                      - generic [ref=f1e329] [cursor=pointer]
+                      - generic [ref=f1e330] [cursor=pointer]
+                      - generic [ref=f1e331] [cursor=pointer]
+                      - generic [ref=f1e332] [cursor=pointer]
+                      - generic [ref=f1e333] [cursor=pointer]
+                      - generic [ref=f1e334] [cursor=pointer]
+                      - generic [ref=f1e335] [cursor=pointer]
+                      - generic [ref=f1e336] [cursor=pointer]
+                      - generic [ref=f1e337] [cursor=pointer]
+                      - generic [ref=f1e338] [cursor=pointer]
+                      - generic [ref=f1e339] [cursor=pointer]
+                      - generic [ref=f1e340] [cursor=pointer]
+                      - generic [ref=f1e341] [cursor=pointer]
+                      - generic [ref=f1e342] [cursor=pointer]
+                      - generic [ref=f1e343] [cursor=pointer]
+                      - generic [ref=f1e344] [cursor=pointer]
+                      - generic [ref=f1e345] [cursor=pointer]
+                      - generic [ref=f1e346] [cursor=pointer]
+                      - generic [ref=f1e347] [cursor=pointer]
+                      - generic [ref=f1e348] [cursor=pointer]
+                      - generic [ref=f1e349] [cursor=pointer]
+                      - generic [ref=f1e350] [cursor=pointer]
+                      - generic [ref=f1e351] [cursor=pointer]
+                      - generic [ref=f1e352] [cursor=pointer]
+                      - generic [ref=f1e353] [cursor=pointer]
+                      - generic [ref=f1e354] [cursor=pointer]
+                      - generic [ref=f1e355] [cursor=pointer]
+                      - generic [ref=f1e356] [cursor=pointer]
+                      - generic [ref=f1e357] [cursor=pointer]
+                      - generic [ref=f1e358] [cursor=pointer]
+                      - generic [ref=f1e359] [cursor=pointer]
+                      - generic [ref=f1e360] [cursor=pointer]
+                      - generic [ref=f1e361] [cursor=pointer]
+                      - generic [ref=f1e362] [cursor=pointer]
+                      - generic [ref=f1e363] [cursor=pointer]
+                      - generic [ref=f1e364] [cursor=pointer]
+                      - generic [ref=f1e365] [cursor=pointer]
+                      - generic [ref=f1e366] [cursor=pointer]
+                      - generic [ref=f1e367] [cursor=pointer]
+                      - generic [ref=f1e368] [cursor=pointer]
+                      - generic [ref=f1e369] [cursor=pointer]
+                      - generic [ref=f1e370] [cursor=pointer]
+                      - generic [ref=f1e371] [cursor=pointer]
+                      - generic [ref=f1e372] [cursor=pointer]
+                      - generic [ref=f1e373] [cursor=pointer]
+                      - generic [ref=f1e374] [cursor=pointer]
+                      - generic [ref=f1e375] [cursor=pointer]
+                      - generic [ref=f1e376] [cursor=pointer]
+                      - generic [ref=f1e377] [cursor=pointer]
+                      - generic [ref=f1e378] [cursor=pointer]
+                  - list "Legend" [ref=f1e160]:
+                    - listitem [ref=f1e161]:
+                      - generic [ref=f1e163]: Lower to higher Median household income
+                    - listitem [ref=f1e164]:
+                      - generic [ref=f1e166]: No data
+                - generic [ref=f1e167]:
+                  - generic [ref=f1e168]: NATION
+                  - generic [ref=f1e169]: 52 states · click any to drill in
+                - generic [ref=f1e170]:
+                  - generic [ref=f1e174]:
+                    - generic [ref=f1e175]: What the colors mean
+                    - 'button "What the colors mean: more information" [ref=f1e177] [cursor=pointer]'
+                  - generic [ref=f1e180]:
+                    - generic [ref=f1e181]: Lower income
+                    - generic [aria-hidden] [ref=f1e182]: ←→
+                    - generic [ref=f1e183]: Higher income
+                  - paragraph [ref=f1e184]: Darker colors = higher median household income on this scale.
+                  - img [ref=f1e185]:
+                    - generic [ref=f1e187]: $59.61K
+                    - generic [ref=f1e188]: $70.63K
+                    - generic [ref=f1e189]: $81.64K
+                    - generic [ref=f1e190]: $92.66K
+                    - generic [ref=f1e191]: $104K
+                  - button "How to read this legend" [ref=f1e193] [cursor=pointer]:
+                    - generic [aria-hidden] [ref=f1e195]: ▼
+              - complementary [ref=f1e196]:
+                - generic [ref=f1e199]:
+                  - generic [ref=f1e200]: Region details
+                  - generic [ref=f1e201]: Hover any state for details · click to zoom
+                  - generic [ref=f1e202]: Showing Median household income for 2024.
+      - contentinfo [ref=f1e203]:
+        - generic [ref=f1e204]:
+          - generic [ref=f1e205]:
+            - navigation "Site" [ref=f1e206]:
+              - link "Chat & Contact" [ref=f1e207] [cursor=pointer]:
+                - /url: /chat
+              - link "About" [ref=f1e208] [cursor=pointer]:
+                - /url: /about
+              - link "Impact" [ref=f1e209] [cursor=pointer]:
+                - /url: /#impact
+              - link "Privacy Policy" [ref=f1e210] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/privacy-policy
+              - link "Terms of Service" [ref=f1e211] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/terms-of-service
+              - link "Data Provider Terms" [ref=f1e212] [cursor=pointer]:
+                - /url: http://localhost:3000/docs/legal/data-provider-terms
+            - navigation "CommunityOne on social media" [ref=f1e213]:
+              - link "Instagram" [ref=f1e214] [cursor=pointer]:
+                - /url: https://www.instagram.com/getcommunityone/
+              - link "Facebook" [ref=f1e217] [cursor=pointer]:
+                - /url: https://www.facebook.com/getcommunityone
+              - link "X (Twitter)" [ref=f1e220] [cursor=pointer]:
+                - /url: https://x.com/getcommunityone/
+              - link "LinkedIn" [ref=f1e223] [cursor=pointer]:
+                - /url: https://www.linkedin.com/company/getcommunityone
+              - link "YouTube" [ref=f1e226] [cursor=pointer]:
+                - /url: https://www.youtube.com/@getcommunityone
+              - link "Discord" [ref=f1e229] [cursor=pointer]:
+                - /url: https://discord.gg/uH6Dytek
+          - generic [ref=f1e232]:
+            - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+            - link "EIN 42-2467803" [ref=f1e233] [cursor=pointer]:
+              - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+            - text: · Tuscaloosa, Alabama

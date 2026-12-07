@@ -639,6 +639,29 @@ These platforms present **multiple positions on the same issue side by side** �
 
 ---
 
+## Homelessness and housing conference lists
+
+### CoC Alliance
+
+**Organization:** CoC Alliance
+**What they do:** Keeps a public list of homelessness and housing conferences, with dates, venues and organizers.
+
+- **Website:** https://cocalliance.org/conferences/
+- **How we reference them:** Reference use. We list each conference, link to its organizer and credit CoC Alliance as the source on every row. We fetch the one page once a day, identified as `open-navigator`, and read only the schema.org `Event` data it publishes. Nothing is trained on it.
+- **robots.txt / terms (checked 6 Dec 2026):** robots.txt gives `User-agent: *` `Allow: /` with `Content-Signal: search=yes, ai-train=no, use=reference`. The terms (https://cocalliance.org/terms) forbid scraping only the CoC Finder dataset, which we never fetch.
+- **Pipeline:** [Conferences from CoC Alliance](../development/conferences-cocalliance.md).
+
+```bibtex
+@misc{cocalliance_conferences,
+ author = {{CoC Alliance}},
+ title = {Homelessness and Housing Conferences},
+ url = {https://cocalliance.org/conferences/},
+ note = {Reference use (Content-Signal: search=yes, ai-train=no, use=reference). Listed and linked with credit; not used for training.}
+}
+```
+
+---
+
 ## Public meeting search and transcript services
 
 **In this section:**
@@ -661,7 +684,7 @@ These services transcribe, summarize and index local government meetings, the sa
 - **Sources:** mostly Granicus, CivicClerk, YouTube, Cablecast and Swagit meeting archives. A meeting's `source_url` is often a YouTube watch URL, so it can be matched to our own `video_id`.
 - **Can we use the data?** Yes, within its terms. The API "is free and needs no key" and is "offered free for public-interest, research, and civic projects." robots.txt is `Allow: /` for every user agent. No license (CC or similar) is named. Rules: respect `Cache-Control`, keep requests bounded, back off on `429 Retry-After`, and "Reach out" before high-volume use. AI transcripts and summaries "may contain errors. The official record is authoritative."
 - **Attribution:** "Cite meetings by title and date, and link to the meeting's page on https://www.openpublica.com."
-- **Status:** Reference only; not loaded yet.
+- **Status:** Loaded. Meetings, summaries and links are in `public.meeting_openpublica`; transcripts are fetched on demand. See [Open Publica meetings](./openpublica.md) (#2186).
 
 **BibTeX:**
 ```bibtex
@@ -743,6 +766,7 @@ These services transcribe, summarize and index local government meetings, the sa
 - [Curate (FiscalNote)](#curate-fiscalnote)
 - [CivicTally / CivicMeeting](#civictally--civicmeeting)
 - [Citizen Portal](#citizen-portal)
+- [MyTownView](#mytownview)
 
 These are **commercial peers** in local government data, meeting intelligence, legislative AI, and resident-facing civic tools. We name them here with respect for the work they do and as **friendly reference** for the product category Open Navigator also serves. We **do not scrape, mirror, or redistribute** their content or data. When a site's terms forbid competitors' use, we also **never fetch** that host (see American Sentiment and ProphecyGov). Our own meeting stance and summaries come only from sources we are allowed to use (our transcripts and analyses).
 
@@ -879,6 +903,25 @@ These are **commercial peers** in local government data, meeting intelligence, l
 }
 ```
 
+### MyTownView
+
+**Organization:** MyTownView
+**What they do:** Commercial **local civic information** product (mytownview.com) for residents following their town.
+
+- **Website:** https://mytownview.com/
+- **How we reference them:** As a commercial peer in resident-facing local government information.
+- **License / use:** Proprietary product. **Reference-only**: link and credit; we do not scrape or redistribute their data or UI. The site answers automated requests with a bot check (403), so Open Navigator does not fetch it.
+
+**BibTeX:**
+```bibtex
+@misc{mytownview,
+ author = {{MyTownView}},
+ title = {MyTownView},
+ url = {https://mytownview.com/},
+ note = {Local civic information peer; friendly reference-only. Not fetched by Open Navigator.}
+}
+```
+
 ### Curate (FiscalNote)
 
 **Organization:** FiscalNote
@@ -921,7 +964,7 @@ These are **commercial peers** in local government data, meeting intelligence, l
 
 **In this section:**
 - Hearing trackers: [Data Center Fights](#data-center-fights) · [Siting Radar](#siting-radar) · [Pennsylvania Data Center Ordinance Tracker](#pennsylvania-data-center-ordinance-tracker) · [NC GovWatch](#nc-govwatch) · [Data Centers Atlas](#data-centers-atlas) · [GridWatch USA, The Docket](#gridwatch-usa-the-docket) · [GovMeet](#govmeet)
-- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
+- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Epoch AI](#epoch-ai-ai-data-centers) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
 
 Trackers and inventories of U.S. data center hearings and facilities. Some are civic projects, some are commercial peers.
 We checked each one's terms, license and robots.txt on **25 Nov 2026**; the evidence, with quotes, is in
@@ -1086,7 +1129,8 @@ Counts quoted below are what each source states about itself on that date, not f
 **What they do:** A facility registry built on the Compute Atlas survey, with the site's own joins, corrections and additions.
 
 - **Website:** https://suedatacenters.org/data-centers/data
-- **How we use them:** Importable. https://suedatacenters.org/data-centers.csv and `.json`. Records have no primary source URLs (only a `source_count`), so imported rows are marked as registry records, not verified facts.
+- **How we use them:** Imported into `public.data_center_site`. The sites are drawn on the data-centers topic's state map
+  ([#2212](https://github.com/getcommunityone/open-navigator/issues/2212)), credited under the map with the Compute Atlas base. Source files: https://suedatacenters.org/data-centers.csv and `.json`. Records have no primary source URLs (only a `source_count`), so imported rows are marked as registry records, not verified facts.
 - **License / use:** "The data is CC BY 4.0." Credit Compute Atlas for the base and SueDataCenters.org for the joins, corrections and additional records.
 
 ```bibtex
@@ -1095,6 +1139,26 @@ Counts quoted below are what each source states about itself on that date, not f
  title = {US Data Center Registry},
  url = {https://suedatacenters.org/data-centers/data},
  note = {CC BY 4.0; base data Compute Atlas (CC BY 4.0).}
+}
+```
+
+### Epoch AI: AI data centers
+
+**Organization:** Epoch AI
+**What they do:** A dataset of the largest AI data centers, with operator, users, power and construction status over time.
+
+- **Website:** https://epoch.ai/data/data-centers
+- **How we use them:** Imported into `public.data_center_site` (`source_name = 'Epoch AI'`). The sites are listed on the Data
+  Centers page and drawn as diamonds on the data-centers topic's state map
+  ([#2212](https://github.com/getcommunityone/open-navigator/issues/2212)), with the source credited under the map.
+- **License / use:** CC BY 4.0. Credit as: Epoch AI, "AI data centers". Published online at epoch.ai.
+
+```bibtex
+@misc{epoch_ai_data_centers,
+ author = {{Epoch AI}},
+ title = {AI data centers},
+ url = {https://epoch.ai/data/data-centers},
+ note = {CC BY 4.0.}
 }
 ```
 
@@ -1356,6 +1420,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - [Grants.gov](#grantsgov)
 - [State Symbols USA (reference)](#state-symbols-usa-reference)
 - [IRS Exempt Organizations Business Master File (EO-BMF)](#irs-exempt-organizations-business-master-file-eo-bmf)
+- [NCSL Statewide Ballot Measures Database](#ncsl-statewide-ballot-measures-database)
 - [Open States / Plural Policy](#open-states--plural-policy)
 - [LegiScan](#legiscan)
 
@@ -1367,6 +1432,7 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **License:** Public Domain (U.S. Government)
 - **Datasets:** Census Gazetteer, American Community Survey (ACS), Decennial Census
 - **Coverage:** All 50 states, 3,144 counties, 19,000+ incorporated places
+- **Story rankings:** ACS state population ranks the states on a topic story by meetings per 100,000 residents ([#2094](https://github.com/getcommunityone/open-navigator/issues/2094)). The headline gives the rank in words, and the note under it gives the rate ([#2214](https://github.com/getcommunityone/open-navigator/pull/2214)).
 
 ### Census of Governments (U.S. Census Bureau)
 
@@ -1583,6 +1649,26 @@ Municipalities and school boards often publish **official agendas, packets, and 
 - **ProPublica API** for detailed financial breakdowns and executive compensation
 
 ---
+
+### NCSL Statewide Ballot Measures Database
+
+**Organization:** National Conference of State Legislatures (NCSL)
+**What they do:** A database of statewide ballot measures, with titles, summaries, topics, election dates and results.
+
+- **Website:** https://www.ncsl.org/elections-and-campaigns/statewide-ballot-measures-database
+- **How we use them:** We use the database's public CSV export. The "Voters decided" story screen
+  ([#2178](https://github.com/getcommunityone/open-navigator/pull/2178)) lists each topic's statewide measures with
+  their results. Each measure links back to the database, because the export has no per-measure URL. Load and limits:
+  [Ballot measures data](../development/ballot-measures-data.md).
+- **License / use:** Public reference data. Cite NCSL and link to the database.
+
+```bibtex
+@misc{ncsl_ballot_measures,
+ author = {{National Conference of State Legislatures}},
+ title = {Statewide Ballot Measures Database},
+ url = {https://www.ncsl.org/elections-and-campaigns/statewide-ballot-measures-database}
+}
+```
 
 ### Open States / Plural Policy
 

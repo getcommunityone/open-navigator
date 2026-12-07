@@ -1,0 +1,54 @@
+version: 2
+
+seeds:
+  - name: curated_topic_source
+    config:
+      column_types:
+        url: text
+        title: text
+        outlet: text
+        published_date: date
+        kind: text
+        topic_slug: text
+        topic_id: integer
+        jurisdiction_id: text
+        added_on: date
+        note: text
+    description: >
+      Hand-verified news stories and official pages for a topic and a place (#2205). Today: 4 news stories and 7
+      official pages on short-term rentals in Washington places. Each row was opened and checked; items from the
+      owner's pasted list that were mis-attributed or unverifiable are recorded in issue #2205 and not loaded. News
+      titles are the article headlines read from the page; official-page titles are factual descriptions. Add only
+      pages someone has opened and read; never a guessed URL or headline.
+    columns:
+      - name: url
+        description: "Page address (PK)."
+        tests: [unique, not_null]
+      - name: title
+        description: "Headline (news) or a factual description (official page)."
+        tests: [not_null]
+      - name: outlet
+        description: "Publisher or the government that owns the page."
+        tests: [not_null]
+      - name: published_date
+        description: "Publication date for news; null for official pages."
+      - name: kind
+        description: "news | official."
+        tests:
+          - not_null
+          - accepted_values:
+              values: [news, official]
+      - name: topic_slug
+        description: "curated_topics slug."
+        tests: [not_null]
+      - name: topic_id
+        description: "curated_topics topic_id."
+        tests: [not_null]
+      - name: jurisdiction_id
+        description: "jurisdictions.jurisdiction_id the item is about."
+        tests: [not_null]
+      - name: added_on
+        description: "Date the item was verified and added."
+        tests: [not_null]
+      - name: note
+        description: "How it was verified, and anything a reader should know."
