@@ -5,7 +5,7 @@ title: "feat(scrapers): dated history of each government's meeting sources"
 author: jcbowyer
 reviewed_at: 2026-12-07
 reviewer: github-actions
-head_sha: 9351a65e1806c1306916a426836b1316574b41f2
+head_sha: 151caa5746ab2579e6388dcdb18da044e075b8ba
 verdict: approve
 ---
 
@@ -39,7 +39,7 @@ Automated review (#648) for PR #2270 on `feat/1824-dated-meeting-sources`. Heuri
 
 ## CI Status
 
-See the PR checks on `9351a65e1806`.
+See the PR checks on `151caa5746ab`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
