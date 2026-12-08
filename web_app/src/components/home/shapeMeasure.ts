@@ -5,9 +5,8 @@
  * imports), so the rule is tested without rendering a map.
  */
 import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../utils/boxSplit'
-import { meetingColor } from '../../lib/dotMatrix'
 import type { TopicAreaReading, TopicCompare, TopicNeutral } from '../../api/topics'
-import { BOX_COLORS, MEETING_GREYS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
+import { BOX_COLORS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
 import type { StateStance } from './StoryStatesMap'
 import {
   NOT_CHECKED,
@@ -97,11 +96,13 @@ export function stateSlotColours(i: StateColourInput, n = SLOTS): string[] {
   if (st?.readingNotChecked) return new Array<string>(n).fill(NOT_CHECKED.fill)
   const sides: Array<Stance | null> = st?.readingSquares ? bandSides(st.readingSquares, n) : st?.readingFill ? new Array<Stance | null>(n).fill(st.readingFill) : bandSides(st, n)
   const officials = !i.byMeetings && speakersOf(st) === 0 && (st?.public_against_meetings ?? 0) <= 0 ? officialBands(st, i.meetings, n) : []
-  const grey = meetingColor(i.meetings, i.maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)
+  // #2635: one grey, the key's "Unknown", for a state with meetings and no reading of its own. The darker-by-meetings ramp
+  // drew four greys that the key could not tell apart.
+  const grey = BOX_COLORS.meetings
   return sides.map((side, k) => {
     if (side) return side === 'for' || side === 'against' ? readingColor(side, st?.readingThin === true, i.restrict) : BOX_COLORS[side]
     if (i.meetings > 0 && i.hasStance && officials[k]) return OFFICIAL_COLORS[officials[k]!]
-    if (i.meetings > 0) return i.hasStance ? leanFill(st, grey) : meetingColor(i.meetings, i.maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)
+    if (i.meetings > 0) return i.hasStance ? leanFill(st, grey) : grey
     return BOX_COLORS.none
   })
 }
