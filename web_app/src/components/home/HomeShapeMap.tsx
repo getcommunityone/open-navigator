@@ -78,6 +78,8 @@ import type { PlaceCount } from '../stance/StoryCountyMap'
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
 /** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
 const CALLOUT_OVER_MAP_PX = 224 + 8 + 8
+/** #2594: half the width (map units) of the frame a clicked site is zoomed to. */
+const SITE_ZOOM_HALF = 12
 const BUBBLE_FILL = 'rgba(15, 118, 110, 0.62)'
 const fmt = (n: number) => n.toLocaleString('en-US')
 const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`
@@ -363,10 +365,14 @@ export default function HomeShapeMap(p: Props) {
   // width, its offset and a gap), so no county hides behind the card. In the column or on a phone the fit is unchanged.
   const calloutOverMap = Boolean(mapState) && !phone && !calloutInColumn
   const rightInset = calloutOverMap && drawnW > 0 ? CALLOUT_OVER_MAP_PX / drawnW : 0
+  // #2594: a site clicked on the drilled state's locations layer brings the camera in on it; another state or layer lets go.
+  const [focusSite, setFocusSite] = useState<[number, number] | null>(null)
+  useEffect(() => setFocusSite(null), [mapState, showSites])
   const target: ViewBox = useMemo(() => {
+    if (mapState && focusSite) return fitFrame([focusSite[0] - SITE_ZOOM_HALF, focusSite[1] - SITE_ZOOM_HALF, focusSite[0] + SITE_ZOOM_HALF, focusSite[1] + SITE_ZOOM_HALF], AR, 0, SITE_ZOOM_HALF * 2, rightInset)
     const f = mapState ? featByCode.get(mapState) : null
     return f ? fitFrame(f.bbox, AR, 0.14, 60, rightInset) : COUNTRY_FRAME
-  }, [mapState, featByCode, rightInset])
+  }, [mapState, featByCode, rightInset, focusSite])
   const svgReady = Boolean(statesTopo && byState != null)
   useFlyingFrame(svgRef, target, reduced, svgReady && !p.stanceLoading, { flyIn: p.flyIn, onSettled: p.onSettled })
 
@@ -766,7 +772,12 @@ export default function HomeShapeMap(p: Props) {
             )}
             {nationalPlain && <StateSiteBubbles bubbles={siteBubbles} unit={12} nameOf={stateName} onEnter={touch ? undefined : (c) => enter({ kind: 'state', id: c })} onPick={(c) => pick('state', c)} />}
             {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
-            {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
+            {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={(sites) => {
+                  siteCard.pick(sites)
+                  const s0 = sites[0]
+                  const pt = mapState && s0 && s0.longitude != null && s0.latitude != null ? albersPoint(s0.longitude, s0.latitude) : null
+                  if (pt) setFocusSite(pt)
+                }} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
             {/* The towns with meetings, only where nothing at all could be coloured (#2402). */}
             {showTowns && (
               <g data-towns="">

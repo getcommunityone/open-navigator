@@ -194,6 +194,15 @@ describe('screenText on a full fixture', () => {
     expect(t.context).not.toContain('By year')
   })
 
+  it('#2594: the meetings screen counts the meetings the map and caption count, not the wider mention set', () => {
+    const wide: StoryData = { ...full, 'meeting-mentions': { ...(full['meeting-mentions'] as object), counts: { passages: 253, meetings: 91, site_specific: 0 } } as never }
+    const screen = DATA_CENTER_STORY.find((s) => s.id === 'meetings')!
+    expect(screenText(screen, wide, ready, nat, null, { kind: 'x', text: 't', meetings: 89 }).headline).toContain('89 meetings')
+    expect(screenText(screen, wide, ready, nat, null, { kind: 'x', text: 't', meetings: 89 }).headline).not.toContain('91')
+    // No caption count: the mention set's own count, as before.
+    expect(screenText(screen, wide, ready, nat).headline).toContain('91 meetings')
+  })
+
   it('says the sites screen shows the state when a city is chosen', () => {
     const t = screenText(DATA_CENTER_STORY.find((s) => s.id === 'sites')!, full, ready, tus)
     expect(t.headline).toContain('in Alabama')
