@@ -10,7 +10,9 @@ import { STATE_CODE_TO_NAME } from '../../utils/stateMapping'
 import { HOUSE_THEME } from '../../utils/houseTheme'
 import { restrictsTopic } from '../../utils/propositionColor'
 import { sumStances, speakersOf } from '../../utils/boxSplit'
-import { countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { bubbleKeyCounts, countBubbleRadiusPx } from '../../utils/censusMapTransforms'
+import { placeTownLabels } from '../stance/townLabels'
+import { MAP_MIN_LABEL_PX, labelUnits } from '../../utils/mapFit'
 import { nudgeBubbles } from '../../utils/bubbleNudge'
 import { excerptAroundMark } from '../../lib/highlight'
 import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
@@ -152,6 +154,20 @@ export default function HomeShapeMap(p: Props) {
       { replace: true },
     )
   const svgRef = useRef<SVGSVGElement>(null)
+  // #2436: the map's drawn width in pixels, so bubble sizes, counts and names are set in real pixels (as on the story map).
+  const [drawnW, setDrawnW] = useState(0)
+  // The svg appears only once the shapes are ready, so the width is read after every render (a state change only when it moved).
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- guarded: sets state only when the width moved
+  useEffect(() => {
+    const w = svgRef.current?.getBoundingClientRect().width ?? 0
+    if (Math.abs(w - drawnW) > 1) setDrawnW(w)
+  })
+  useEffect(() => {
+    const onResize = () => setDrawnW(svgRef.current?.getBoundingClientRect().width ?? 0)
+    window.addEventListener('resize', onResize)
+    return () => window.removeEventListener('resize', onResize)
+  }, [])
+  const [ringHover, setRingHover] = useState<string | null>(null)
   const [hover, setHover] = useState<Hover | null>(null)
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keepCard = () => {
@@ -472,7 +488,7 @@ export default function HomeShapeMap(p: Props) {
   const missingSites = choice.missing === 'sites' ? layerNote(choice, mapState ? stateName(mapState) : null) : null
 
   const frameW = target[2]
-  const unit = frameW / 640
+  const bunit = frameW / Math.max(240, drawnW || 640)
   const ringMax = Math.max(0, ...placed.rings.map((g) => g.place.meetings || 0))
   // #2411: the town bubbles, pulled apart a few pixels where a cluster (Birmingham and Hoover, Seattle) would hide the smaller
   // ones. Sizes are the real counts'; only places move, and a bubble that moved far keeps a leader line to its true place.
@@ -480,13 +496,21 @@ export default function HomeShapeMap(p: Props) {
     if (!showTowns) return []
     const moved = nudgeBubbles(
       placed.rings.map((g) => ({ id: g.place.jurisdiction_id, x: g.x, y: g.y, r: countBubbleRadiusPx(g.place.meetings || 0, ringMax) })),
-      { scale: unit },
+      { scale: bunit },
     )
     const byId = new Map(moved.map((m) => [m.id, m]))
     return [...placed.rings]
       .sort((a, b) => (b.place.meetings || 0) - (a.place.meetings || 0) || (a.place.jurisdiction_id < b.place.jurisdiction_id ? -1 : 1))
       .map((g) => ({ ...g, at: byId.get(g.place.jurisdiction_id)! }))
   })()
+  // Town names (#2436), placed clear of one another and of the bubbles, from the nudged places.
+  const labelSize = labelUnits(bunit * 12, frameW, drawnW, Math.max(12, MAP_MIN_LABEL_PX))
+  const townLabels = showTowns
+    ? placeTownLabels(
+        bubbles.map((g) => ({ id: g.place.jurisdiction_id, x: g.at.x, y: g.at.y, r: g.at.r * bunit + bunit * 1.2, text: townName(g.place), meetings: g.place.meetings || 0 })),
+        { size: labelSize, frame: [target[0], target[1], target[0] + target[2], target[1] + target[3]] },
+      )
+    : []
   const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.5) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
   const countiesOn = Boolean(mapState) && mode !== 'loading'
 
@@ -595,8 +619,8 @@ export default function HomeShapeMap(p: Props) {
                 <g pointerEvents="none" data-leaders="">
                   {bubbles.filter((g) => g.at.leader).map((g) => (
                     <g key={g.place.jurisdiction_id} data-leader={g.place.jurisdiction_id}>
-                      <line x1={g.at.ox} y1={g.at.oy} x2={g.at.x} y2={g.at.y} stroke="#0f172a" strokeOpacity={0.55} strokeWidth={unit} />
-                      <circle cx={g.at.ox} cy={g.at.oy} r={1.6 * unit} fill="#0f172a" fillOpacity={0.7} stroke="#ffffff" strokeWidth={0.6 * unit} />
+                      <line x1={g.at.ox} y1={g.at.oy} x2={g.at.x} y2={g.at.y} stroke="#0f172a" strokeOpacity={0.55} strokeWidth={bunit} />
+                      <circle cx={g.at.ox} cy={g.at.oy} r={1.6 * bunit} fill="#0f172a" fillOpacity={0.7} stroke="#ffffff" strokeWidth={0.6 * bunit} />
                     </g>
                   ))}
                 </g>
@@ -607,16 +631,48 @@ export default function HomeShapeMap(p: Props) {
                     className="stance-map-place"
                     cx={g.at.x}
                     cy={g.at.y}
-                    r={g.at.r * unit}
+                    r={g.at.r * bunit}
+                    tabIndex={0}
+                    role="img"
+                    aria-label={`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}
+                    onFocus={() => setRingHover(g.place.jurisdiction_id)}
+                    onBlur={() => setRingHover(null)}
+                    onMouseLeave={() => setRingHover(null)}
                     fill={BUBBLE_FILL}
                     stroke="#ffffff"
-                    strokeWidth={unit}
+                    strokeWidth={bunit}
                     data-meetings={g.place.meetings || 0}
-                    onMouseEnter={() => enter({ kind: 'county', id: g.county })}
+                    onMouseEnter={() => {
+                      enter({ kind: 'county', id: g.county })
+                      setRingHover(g.place.jurisdiction_id)
+                    }}
                   >
                     <title>{`${townName(g.place) || g.place.jurisdiction_name}: ${plural(g.place.meetings || 0, 'meeting', 'meetings')}`}</title>
                   </circle>
                 ))}
+                {/* The count inside the larger bubbles, as the story map has it (#2409). */}
+                <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
+                  {bubbles.filter((g) => g.at.r >= 13).map((g) => (
+                    <text key={g.place.jurisdiction_id} x={g.at.x} y={g.at.y} textAnchor="middle" dominantBaseline="central" style={{ fontSize: bunit * Math.min(14, Math.max(11, g.at.r * 0.7)), fontWeight: 700, fill: '#ffffff', fontFamily: 'inherit' }}>
+                      {fmt(g.place.meetings || 0)}
+                    </text>
+                  ))}
+                </g>
+                <g pointerEvents="none" aria-hidden="true" data-town-labels="">
+                  {townLabels.filter((l) => l.id !== ringHover).map((l) => (
+                    <text key={l.id} x={l.x} y={l.y} textAnchor={l.anchor} dominantBaseline="central" style={{ fontSize: labelSize, fontWeight: 600, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
+                      {l.text}
+                    </text>
+                  ))}
+                </g>
+                {ringHover && (() => {
+                  const g = bubbles.find((x) => x.place.jurisdiction_id === ringHover)
+                  return g ? (
+                    <text x={g.at.x} y={g.at.y - g.at.r * bunit - labelSize * 0.9} textAnchor="middle" dominantBaseline="central" pointerEvents="none" aria-hidden="true" data-bubble-hint="" style={{ fontSize: labelSize, fontWeight: 700, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
+                      {townName(g.place) || g.place.jurisdiction_name} · {plural(g.place.meetings || 0, 'meeting', 'meetings')}
+                    </text>
+                  ) : null
+                })()}
               </g>
             )}
             {/* The reader's own town (#2433): its county outlined, its town ringed, over whatever the map shows. */}
@@ -626,9 +682,9 @@ export default function HomeShapeMap(p: Props) {
                 <path d={featPath(featOfCounty(mine.county)!)} fill="none" stroke="#0f172a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-scope-county="" />
                 {mine.town && (
                   <g data-scope-town="">
-                    <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * unit} fill="none" stroke="#ffffff" strokeWidth={3.2 * unit} />
-                    <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * unit} fill="none" stroke="#0f172a" strokeWidth={1.6 * unit} />
-                    <circle cx={mine.town.x} cy={mine.town.y} r={1.3 * unit} fill="#0f172a" />
+                    <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * bunit} fill="none" stroke="#ffffff" strokeWidth={3.2 * bunit} />
+                    <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * bunit} fill="none" stroke="#0f172a" strokeWidth={1.6 * bunit} />
+                    <circle cx={mine.town.x} cy={mine.town.y} r={1.3 * bunit} fill="#0f172a" />
                   </g>
                 )}
               </g>
@@ -657,6 +713,21 @@ export default function HomeShapeMap(p: Props) {
           )}
         </div>
       </ChartFrame>
+      {/* The size key (#2402, #2436): what a bubble's size means, with real counts from this state's governments. */}
+      {showTowns && ringMax > 0 && (
+        <div className="stance-bubble-key" data-bubble-key="" aria-label="Bubble size: meetings">
+          <span className="stance-bubble-key-title">Bubble size = meetings</span>
+          {bubbleKeyCounts(ringMax).map((n) => {
+            const d = countBubbleRadiusPx(n, ringMax) * 2
+            return (
+              <span key={n} className="stance-bubble-key-item">
+                <span aria-hidden="true" style={{ width: d, height: d, borderRadius: '50%', background: BUBBLE_FILL, display: 'inline-block' }} />
+                {fmt(n)}
+              </span>
+            )
+          })}
+        </div>
+      )}
       {cardSlotPortal(slot, cardShown)}
       <p className="mt-1 min-h-[2.1rem] text-xs leading-snug text-stone-600" aria-live="off">
         {mapState ? (
