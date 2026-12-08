@@ -130,6 +130,20 @@ Progress log: `data/cache/parcels/al/_batch_run.log` — manifest: `data/cache/p
 
 ~37 AL counties have public Esri parcel endpoints; **33 counties** have no entry in OpenAddresses/manual overrides (listed in the log at start).
 
+## Boundaries, small maps, licences and gaps (#2612)
+
+Geometry is now in scope for **small areas** (around chosen sites), processed locally. Full guide:
+[Parcel boundaries and small parcel maps](../../../../../web_docs/docs/development/parcel-boundaries-and-tiles.md).
+
+| Module | Does |
+|--------|------|
+| `python -m scrapers.parcels.geometry` | Boundaries near a point (`--around`) or many sites (`--points-csv`), WGS84 GeoJSON + `.source.json` licence sidecar; stops on 403/429 |
+| `python -m scrapers.parcels.tiles` | GeoJSON → PMTiles with tippecanoe; `--public` keeps `parcel_id`, `situs_address`, `acreage` and needs `republish_allowed: yes` |
+| `python -m scrapers.parcels.sources` | Statewide parcel layers by state (`seeds/state_parcel_sources.csv`); `--county-only` for states without one |
+| `python -m scrapers.parcels.gaps --state AL` | Counties with no known parcel endpoint, for records requests |
+
+County seeds and the batch manifest carry `license_status`, `license_url`, `republish_allowed` (default `unknown`).
+
 ## Not in scope
 
-- Geometry download, paid nationwide Regrid/Esri layers
+- Whole-state geometry in Neon or Databricks; paid nationwide Regrid/Esri layers

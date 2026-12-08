@@ -3,6 +3,9 @@
     "county": "Tuscaloosa",
     "geoid": "01125",
     "esri_endpoint": "https://services.arcgis.com/AWzSDaKZ41uuVges/ArcGIS/rest/services/Parcels/FeatureServer/0",
-    "note": "Not in OpenAddresses parcels layer; county tax assessor ArcGIS Online."
+    "note": "Not in OpenAddresses parcels layer; county tax assessor ArcGIS Online.",
+    "license_status": "unknown",
+    "license_url": "",
+    "republish_allowed": "unknown"
   }
 ]
