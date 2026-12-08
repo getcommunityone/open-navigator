@@ -404,3 +404,25 @@ export function fitFrame(b: [number, number, number, number], aspect: number, pa
   else h = w / aspect
   return [(b[0] + b[2]) / 2 - w / 2, (b[1] + b[3]) / 2 - h / 2, w, h]
 }
+
+/** One side's line in the drilled callout (#2515): the public's or the officials' meetings for and against. */
+export interface SideRow {
+  who: 'Public' | 'Officials'
+  /** False when no meeting here has been read for this side: the card says "not read yet", never 0. */
+  read: boolean
+  against: number
+  for: number
+}
+
+/**
+ * #2515 (owner, 8 Dec 2026: "some idea of public for/against and officials for/against with color in the call out"): both
+ * sides for one area, from the state's two `places` answers (side=public and side=council), each its own real counts.
+ */
+export function sideRows(publicArea?: TopicAreaReading | null, officialsArea?: TopicAreaReading | null): SideRow[] {
+  const row = (who: SideRow['who'], a?: TopicAreaReading | null): SideRow =>
+    a && a.meetings_read > 0 ? { who, read: true, against: a.against_meetings, for: a.for_meetings } : { who, read: false, against: 0, for: 0 }
+  return [row('Public', publicArea), row('Officials', officialsArea)]
+}
+
+/** The swatch colours of the callout's side rows: the map's own against and for colours. */
+export const SIDE_ROW_COLORS = { against: readingColor('against'), for: readingColor('for') } as const
