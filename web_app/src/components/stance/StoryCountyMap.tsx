@@ -61,6 +61,7 @@ import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, t
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
 import SiteMarks from './SiteMarks'
+import SiteCard, { useSiteCard } from './SiteCard'
 import { MAP_MIN_COUNTY_PX, MAP_MIN_LABEL_PX, TALL_ASPECT, labelUnits, mapAspect } from '../../utils/mapFit'
 
 /** Meetings for one government in the scoped state (meeting-mentions `counts.by_place`, #1039). */
@@ -218,6 +219,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const slot = useMapCardSlot(cardSlot)
   const what = subject ?? 'a data center'
   const [hover, setHover] = useState<string | null>(null)
+  const siteCard = useSiteCard()
   // The map's drawn width (#1309): it is capped by the screen's height, so its labels are sized from what is really drawn.
   const { ref: fitRef, width: drawnWidth } = useChartWidth<HTMLDivElement>(0)
   // A county or town drill (#1552): the map zooms straight into the county, then the page opens it.
@@ -683,7 +685,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   ) : null
   // One card in the slot at a time: the pager while a county is picked; hovering another county that has a passage shows that
   // county's hover card instead, and the pager comes back when the pointer leaves (the hover returns to the pick).
-  const slotCard = pager && !(cardShown && hover !== picked) ? pager : cardShown
+  const siteCardNode = siteCard.sites && (
+    <div className="map-hover-wrap" onMouseEnter={() => { keepCard(); setOver(true) }} onMouseLeave={leaveMap}>
+      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+    </div>
+  )
+  const slotCard = siteCardNode ? siteCardNode : pager && !(cardShown && hover !== picked) ? pager : cardShown
   const slotted = slot ? (slotCard ? createPortal(slotCard, slot) : null) : slotCard
 
   // Room around the state for its neighbours' outlines (#2402).
@@ -1036,7 +1043,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             )
           })}
           {/* #2454: the state's data center sites on its county shapes, about 7 screen pixels a mark. */}
-          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={unit * 7} near={3} />}
+          {shown === 'sites' && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={unit * 7} near={3} />}
           {/* The count inside the larger bubbles (#2402); every bubble shows its count on hover or focus (the hint below). */}
           {shown === 'cities' && (
             <g pointerEvents="none" aria-hidden="true" data-bubble-counts="">
