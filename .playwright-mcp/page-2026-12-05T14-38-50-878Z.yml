@@ -1,0 +1,221 @@
+- generic [ref=e2]:
+  - link "Skip to main content" [ref=e3] [cursor=pointer]:
+    - /url: "#main-content"
+  - generic [ref=e4]:
+    - banner [ref=e5]:
+      - generic [ref=e6]:
+        - link "Open Navigator home" [ref=e7] [cursor=pointer]:
+          - /url: /
+          - generic [aria-hidden] [ref=e8]: C1
+          - generic [ref=e9]:
+            - generic [ref=e10]: Open Navigator
+            - generic [ref=e11]: by CommunityOne
+        - group "Place for this page" [ref=e13]:
+          - button "Find your town" [ref=e14] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e15]: 📍
+        - navigation "Main" [ref=e17]:
+          - link "Data Stories" [ref=e18] [cursor=pointer]:
+            - /url: /stories
+          - link "How It Works" [ref=e19] [cursor=pointer]:
+            - /url: /#how-it-works
+        - generic [ref=e20]:
+          - link "Search meetings and stories" [ref=e21] [cursor=pointer]:
+            - /url: /?topic=flock-license-plate-readers#search
+          - link "Open search filters" [ref=e25] [cursor=pointer]:
+            - /url: /search
+        - button "Register/Login" [ref=e29] [cursor=pointer]
+      - generic "Trending topics" [ref=e33]:
+        - generic [aria-hidden] [ref=e34]: ↗
+        - link "Data centers" [ref=e37] [cursor=pointer]:
+          - /url: /
+    - main [ref=e39]:
+      - region "Data stories" [ref=e40]
+      - generic [ref=e44]:
+        - generic [ref=e45]:
+          - heading "Search your community" [level=2] [ref=e46]
+          - button [ref=e47] [cursor=pointer]:
+            - generic [aria-hidden] [ref=e48]: 📍
+            - generic [ref=e49]:
+              - strong [ref=e50]: Find your town
+              - text: · see what its meetings said and decided
+            - generic [aria-hidden] [ref=e51]: →
+          - generic [ref=e53]:
+            - button "All, search category" [ref=e54] [cursor=pointer]:
+              - text: All
+              - generic [aria-hidden] [ref=e55]: ▾
+            - textbox "Search topics, people, organizations, or causes" [ref=e56]
+            - button "the U.S., location level" [ref=e57] [cursor=pointer]:
+              - text: 📍 the U.S.
+              - generic [aria-hidden] [ref=e58]: ▾
+            - button "Search" [ref=e59] [cursor=pointer]: 🔍
+          - generic [ref=e60]:
+            - generic [ref=e62]:
+              - button "Browse questions" [ref=e63] [cursor=pointer]
+              - button "Show top questions" [ref=e65] [cursor=pointer]: ▾
+            - generic [ref=e67]:
+              - button "Browse topics" [ref=e68] [cursor=pointer]
+              - button "Show top topics" [ref=e70] [cursor=pointer]: ▾
+            - generic [ref=e72]:
+              - button "Browse causes" [ref=e73] [cursor=pointer]
+              - button "Show top causes" [ref=e75] [cursor=pointer]: ▾
+            - generic [ref=e77]:
+              - button "Browse places" [ref=e78] [cursor=pointer]
+              - button "Show top places" [ref=e80] [cursor=pointer]: ▾
+        - generic [ref=e82]:
+          - generic [ref=e83]: 💵
+          - generic [ref=e84]:
+            - generic [ref=e85]: How much of your money is on the line?
+            - generic [ref=e86]: See what you pay in local taxes, where it goes, and what it means for your grandkids. About 90 seconds.
+          - button "Show me my money →" [ref=e87] [cursor=pointer]
+        - generic [ref=e88]:
+          - generic [ref=e89]:
+            - generic [ref=e90]: 🔥
+            - generic [ref=e91]:
+              - heading "Contested" [level=2] [ref=e92]
+              - generic [ref=e93]: Split votes and heated debate among officials or residents · 📍 the U.S.
+            - generic [ref=e94]:
+              - button "Past month" [ref=e95] [cursor=pointer]
+              - button "Past 3 months" [ref=e96] [cursor=pointer]
+              - button "Past year" [ref=e97] [cursor=pointer]
+              - button "All time" [ref=e98] [cursor=pointer]
+          - status [ref=e100]:
+            - generic [ref=e101]: Loading Contested…
+        - generic [ref=e102]:
+          - generic [ref=e103]:
+            - generic [ref=e104]: 🤨
+            - generic [ref=e105]:
+              - heading "Raised Eyebrows" [level=2] [ref=e106]
+              - generic [ref=e107]: Unusual patterns — sole-source contracts, reversals, late additions. Manual human review recommended. · 📍 the U.S.
+          - status [ref=e109]:
+            - generic [ref=e110]: Loading Raised Eyebrows…
+        - generic [ref=e112]:
+          - generic [ref=e113]: 💵
+          - generic [ref=e114]: Money Moves · loading…
+      - generic [ref=e116]:
+        - generic [ref=e117]:
+          - heading "How it works" [level=2] [ref=e118]
+          - paragraph [ref=e119]: Take real action on local issues — starting with your personal impact. Choose a cause, make a plan, find help when someone needs direct support, track the decisions that matter, and build on open data.
+        - generic [ref=e120]:
+          - generic [ref=e121]: Step 0 · Why should I care? Personal Impact
+          - paragraph [ref=e122]: Local decisions shape your taxes, schools, safety, and your family's future — whether you engage or not. Doing nothing is a choice too, with real consequences for you and your children.
+          - generic [ref=e123]:
+            - button "💵 Try the cost estimator" [ref=e124] [cursor=pointer]
+            - button "📈 View income mobility trends" [ref=e125] [cursor=pointer]
+          - paragraph [ref=e126]: Scoped to your community once you confirm where home is.
+        - generic [ref=e127]:
+          - button "📍 Choose a cause, topic, place or question School Quality Property Taxes Local Schools Traffic & Roads Why are my taxes rising?" [ref=e128] [cursor=pointer]:
+            - generic [ref=e129]: 📍
+            - generic [ref=e130]: Choose a cause, topic, place or question
+            - list [ref=e131]:
+              - listitem [ref=e132]:
+                - generic [aria-hidden] [ref=e133]: ✓
+                - generic [ref=e134]: School Quality
+              - listitem [ref=e135]:
+                - generic [aria-hidden] [ref=e136]: ✓
+                - generic [ref=e137]: Property Taxes
+              - listitem [ref=e138]:
+                - generic [aria-hidden] [ref=e139]: ✓
+                - generic [ref=e140]: Local Schools
+              - listitem [ref=e141]:
+                - generic [aria-hidden] [ref=e142]: ✓
+                - generic [ref=e143]: Traffic & Roads
+              - listitem [ref=e144]:
+                - generic [aria-hidden] [ref=e145]: →
+                - generic [ref=e146]: Why are my taxes rising?
+          - button "💚 Find help & allies Find Allies on Issues Neighborhood Groups Advocacy Support Local Networks Family Resources" [ref=e147] [cursor=pointer]:
+            - generic [ref=e148]: 💚
+            - generic [ref=e149]: Find help & allies
+            - list [ref=e150]:
+              - listitem [ref=e151]:
+                - generic [aria-hidden] [ref=e152]: ✓
+                - generic [ref=e153]: Find Allies on Issues
+              - listitem [ref=e154]:
+                - generic [aria-hidden] [ref=e155]: ✓
+                - generic [ref=e156]: Neighborhood Groups
+              - listitem [ref=e157]:
+                - generic [aria-hidden] [ref=e158]: ✓
+                - generic [ref=e159]: Advocacy Support
+              - listitem [ref=e160]:
+                - generic [aria-hidden] [ref=e161]: ✓
+                - generic [ref=e162]: Local Networks
+              - listitem [ref=e163]:
+                - generic [aria-hidden] [ref=e164]: →
+                - generic [ref=e165]: Family Resources
+          - button "📊 Track decisions School Board Votes Neighborhood Changes Public Safety New Developments Near Me" [ref=e166] [cursor=pointer]:
+            - generic [ref=e167]: 📊
+            - generic [ref=e168]: Track decisions
+            - list [ref=e169]:
+              - listitem [ref=e170]:
+                - generic [aria-hidden] [ref=e171]: ✓
+                - generic [ref=e172]: School Board Votes
+              - listitem [ref=e173]:
+                - generic [aria-hidden] [ref=e174]: ✓
+                - generic [ref=e175]: Neighborhood Changes
+              - listitem [ref=e176]:
+                - generic [aria-hidden] [ref=e177]: ✓
+                - generic [ref=e178]: Public Safety
+              - listitem [ref=e179]:
+                - generic [aria-hidden] [ref=e180]: ✓
+                - generic [ref=e181]: New Developments Near Me
+          - button "🧩 Build with data Local Trends Impact Maps Easy Tools" [ref=e182] [cursor=pointer]:
+            - generic [ref=e183]: 🧩
+            - generic [ref=e184]: Build with data
+            - list [ref=e185]:
+              - listitem [ref=e186]:
+                - generic [aria-hidden] [ref=e187]: ✓
+                - generic [ref=e188]: Local Trends
+              - listitem [ref=e189]:
+                - generic [aria-hidden] [ref=e190]: ✓
+                - generic [ref=e191]: Impact Maps
+              - listitem [ref=e192]:
+                - generic [aria-hidden] [ref=e193]: →
+                - generic [ref=e194]: Easy Tools
+        - generic [ref=e195]: Ready to act? Show up at meetings · Write letters · Change the process
+      - generic [ref=e197]:
+        - generic [ref=e198]:
+          - heading "Our Impact" [level=2] [ref=e199]
+          - paragraph [ref=e200]: One platform connecting residents, leaders, and funders to what's really happening on the ground.
+          - button "📄 View Our Strategic Plan" [ref=e201] [cursor=pointer]
+        - generic [ref=e202]:
+          - heading "Our Mission" [level=3] [ref=e203]
+          - paragraph [ref=e204]: "CommunityOne: One Map for Every Community"
+          - paragraph [ref=e205]: Every person deserves to find the help they need and have a voice in the decisions that shape their lives. But public resources are scattered, gaps go unseen, and communities are left navigating alone.
+          - paragraph [ref=e206]: CommunityOne changes that. One platform connects residents, leaders, and funders to what's really happening on the ground — so no community has to fight just to be seen.
+          - button "Start Exploring →" [ref=e207] [cursor=pointer]
+      - region "Every local decision, in one place." [ref=e208]:
+        - heading "Every local decision, in one place." [level=2] [ref=e209]
+        - paragraph [ref=e210]: Search the meetings, votes, spending, and debates shaping your community.Free, forever.
+    - contentinfo [ref=e211]:
+      - generic [ref=e212]:
+        - generic [ref=e213]:
+          - navigation "Site" [ref=e214]:
+            - link "Chat & Contact" [ref=e215] [cursor=pointer]:
+              - /url: /chat
+            - link "About" [ref=e216] [cursor=pointer]:
+              - /url: /about
+            - link "Impact" [ref=e217] [cursor=pointer]:
+              - /url: /#impact
+            - link "Privacy Policy" [ref=e218] [cursor=pointer]:
+              - /url: http://localhost:3000/docs/legal/privacy-policy
+            - link "Terms of Service" [ref=e219] [cursor=pointer]:
+              - /url: http://localhost:3000/docs/legal/terms-of-service
+            - link "Data Provider Terms" [ref=e220] [cursor=pointer]:
+              - /url: http://localhost:3000/docs/legal/data-provider-terms
+          - navigation "CommunityOne on social media" [ref=e221]:
+            - link "Instagram" [ref=e222] [cursor=pointer]:
+              - /url: https://www.instagram.com/getcommunityone/
+            - link "Facebook" [ref=e225] [cursor=pointer]:
+              - /url: https://www.facebook.com/getcommunityone
+            - link "X (Twitter)" [ref=e228] [cursor=pointer]:
+              - /url: https://x.com/getcommunityone/
+            - link "LinkedIn" [ref=e231] [cursor=pointer]:
+              - /url: https://www.linkedin.com/company/getcommunityone
+            - link "YouTube" [ref=e234] [cursor=pointer]:
+              - /url: https://www.youtube.com/@getcommunityone
+            - link "Discord" [ref=e237] [cursor=pointer]:
+              - /url: https://discord.gg/uH6Dytek
+        - generic [ref=e240]:
+          - text: CommunityOne Navigator · a 501(c)(3) nonprofit ·
+          - link "EIN 42-2467803" [ref=e241] [cursor=pointer]:
+            - /url: https://projects.propublica.org/nonprofits/organizations/422467803
+          - text: · Tuscaloosa, Alabama

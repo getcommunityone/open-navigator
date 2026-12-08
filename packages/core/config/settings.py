@@ -86,6 +86,9 @@ class Settings(BaseSettings):
     api_host: str = Field("0.0.0.0", description="API host")
     api_port: int = Field(8001, description="API port")
     api_workers: int = Field(4, description="Number of API workers")
+    # #2250: uvicorn kills a worker that misses its ping within this many seconds (uvicorn's default is 5). Under load a
+    # busy worker misses 5 s, dies mid-request and restarts, so every request times out; 60 s rides out the load.
+    api_worker_healthcheck_s: int = Field(60, description="Seconds a worker may miss uvicorn's health ping before it is restarted")
     
     # Vector Database
     qdrant_host: str = Field("localhost", description="Qdrant host")

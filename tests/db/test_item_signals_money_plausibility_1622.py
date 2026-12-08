@@ -28,6 +28,32 @@ MART_SQL = REPO_ROOT / "dbt_project/models/marts/item_interestingness.sql"
 TEST_SQL = REPO_ROOT / "dbt_project/tests/assert_item_interestingness_money_plausible.sql"
 
 
+# #2091: (event_decision_id, analysis_id, jurisdiction, state, headline, decision_statement) of the six
+# decisions found in the audit, the amount stored for each (100x), and the figure their own text states.
+CENTS_2091 = [
+    ("d15_federal_way_cdbg", 15, "Federal Way", "WA",
+     "CDBG-CV Funds Allocated for Festival Street Conversion Equipment",
+     "Allocated $258,559.25 in CDBG-CV funds for festival street conversion equipment."),
+    ("d16_platteville_street", 16, "Platteville city", "WI",
+     "Street Maintenance Contract Awarded",
+     "Awarded the street maintenance contract for $103,263.05."),
+    ("d17_winfield_pickleball", 17, "Winfield", "AL",
+     "Pickleball Court Fencing Approved",
+     "Approved pickleball court fencing at a cost of $21,725.04."),
+    ("d18_lauderdale_coliseum", 18, "Lauderdale County", "AL",
+     "Coliseum Floor Repair Change Order Approved",
+     "Approved a $12,798.40 change order for the coliseum floor repair."),
+    ("d19_quincy_sewer", 19, "Quincy", "MA",
+     "FY27 Sewer Rates Approved at $732.19 per unit",
+     "Approved FY27 sewer rates."),
+    ("d20_vader_insurance", 20, "Vader city", "WA",
+     "Approve Special Event Insurance for Mayday Festival",
+     "Approved special event insurance of $460.35 for the Mayday Festival."),
+]
+CENTS_2091_STORED = [25_855_925, 10_326_305, 2_172_504, 1_279_840, 73_219, 46_035]
+CENTS_2091_EXPECTED = [Decimal(v) for v in ("258559.25", "103263.05", "21725.04", "12798.40", "732.19", "460.35")]
+
+
 def _render(path: Path) -> str:
     env = jinja2.Environment()
     ctx = {
@@ -43,6 +69,7 @@ def _render(path: Path) -> str:
     ctx["civic_outcome_polarity"] = macro_mod.civic_outcome_polarity
     ctx["civic_max_stated_dollar"] = macro_mod.civic_max_stated_dollar
     ctx["civic_is_plausible_billion_decision"] = macro_mod.civic_is_plausible_billion_decision
+    ctx["civic_cents_inflated_amount"] = macro_mod.civic_cents_inflated_amount
     return env.from_string(path.read_text(encoding="utf-8")).render(**ctx)
 
 
@@ -195,6 +222,12 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                  "Approved $100-200 million bond package.",
                  '["FIN001"]'),
             ]
+            # #2091: the six decisions whose cents lost their decimal point upstream (amount stored 100x the
+            # "$x.cc" figure in their own text). The guard serves the stated figure.
+            decisions += [
+                (eid, aid, jur, st, hl, stmt, '["FIN001"]')
+                for eid, aid, jur, st, hl, stmt in CENTS_2091
+            ]
             for eid, aid, jur, st, hl, stmt, refs in decisions:
                 cur.execute(
                     """
@@ -239,6 +272,10 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                 (13, "FIN002", 500_000, "grant", "Unrelated district grant"),
                 (14, "FIN001", 200_000_000, "bond_issuance", "Regional water bond package"),
             ]
+            fin_items += [
+                (aid, "FIN001", inflated, "dollars", "Amount with cents parsed without its decimal point")
+                for (_eid, aid, *_rest), inflated in zip(CENTS_2091, CENTS_2091_STORED)
+            ]
             for aid, fid, amt, atype, desc in fin_items:
                 cur.execute(
                     "INSERT INTO tmp_event_financial_item VALUES (%s, %s, %s, %s, %s)",
@@ -269,6 +306,9 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
             # $100-200 million parses as $200M (not $100), so the real $200M bond survives.
             assert got["d14_range_million"][0] == Decimal(200000000)
 
+            for (eid, *_rest), expected in zip(CENTS_2091, CENTS_2091_EXPECTED):
+                assert got[eid][0] == expected, eid
+
             # Real dbt singular test passes cleanly (0 failing rows) on the gated output.
             cur.execute(plausibility_test_sql)
             assert cur.fetchall() == []
@@ -285,6 +325,9 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                 UPDATE tmp_item_interestingness
                 SET net_dollar_impact = 20000000000
                 WHERE event_decision_id = 'd1_opioid';
+                UPDATE tmp_item_interestingness
+                SET net_dollar_impact = 25855925
+                WHERE event_decision_id = 'd15_federal_way_cdbg';
                 """
             )
             cur.execute(plausibility_test_sql)
@@ -293,6 +336,7 @@ def test_money_plausibility_gate_and_dbt_test(seeded_db: str) -> None:
                 "d3_stillwater": "exceeds_10x_title_amount",
                 "d2_budget_13b": "exceeds_2x_summary_billion_amount",
                 "d1_opioid": "implausible_billion_plus",
+                "d15_federal_way_cdbg": "exactly_100x_stated_cents_amount",
             }
     finally:
         conn.close()

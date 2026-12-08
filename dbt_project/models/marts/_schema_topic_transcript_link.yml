@@ -15,7 +15,7 @@ models:
       ts_headline passage marking the matched words. Powers the topic meeting
       tiles on Browse Topics. Keyword signal (NOT an AI theme), NO LLM.
     config:
-      materialized: table
+      materialized: incremental
       on_schema_change: fail
       tags: ['marts', 'civic', 'meeting-browse', 'topic', 'transcript']
       contract:

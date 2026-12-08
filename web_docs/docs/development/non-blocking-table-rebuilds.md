@@ -63,8 +63,12 @@ For a large `table` model:
   - It records the rename timeout (10s) as a transaction-local setting.
 
   The project's **`postgres__rename_relation`** (same file) applies that timeout immediately before each `ALTER TABLE …
-  RENAME`. A swap that can't get its lock then rolls back fast (the old table keeps serving) instead of queuing every
-  reader. The timeout covers only the renames, not the build. A model with contract foreign keys creates its tmp table
+  RENAME`. Each attempt to get the swap's locks waits at most 10s, so readers are never queued longer than that.
+  Since #2345 an attempt that times out no longer rolls the finished build back. It is a rolled-back subtransaction,
+  so it holds no lock while it waits. The macro pauses 5s to let queued readers through, then tries again, up to
+  `swap_guard_max_attempts` (120 by default, about 30 minutes). Only then does the build roll back, with the old
+  table still serving. A long reader therefore delays a swap instead of discarding hours of build. The timeout
+  covers only the renames, not the build. A model with contract foreign keys creates its tmp table
   with `references <parent>`, which waits for sibling models building against the same parent. A timeout over the whole
   build would fail them for nothing, as review of #938 pointed out. Outside a guarded transaction the setting is empty,
   and the override is exactly dbt's own rename.
@@ -97,6 +101,30 @@ For a large `table` model:
   (generated name) as present instead of building a duplicate. Only valid, non-partial indexes count.
 - **Incremental models** (`grant_opportunity`): dbt builds `indexes` only when the table is first created or
   full-refreshed. An index added to the config later appears only after `--full-refresh`.
+
+## Removing the old copy after a swap (#2345)
+
+After a swap commits, dbt removes `<model>__dbt_backup`. Nobody reads that table any more, but removing a table with
+foreign keys also locks each FK parent. While another build holds the parent, the removal waits. A contract-FK
+build holds SHARE ROW EXCLUSIVE on its parent for the whole build. Because Postgres queues every later lock behind a
+waiting one, every reader of the parent waits too. On 7 Dec 2026 that stalled `/api/topics` and the story pages for
+up to 2½ hours: `topic_place_ranking`'s removal queued behind `topic_transcript_link`'s 2½-hour build against
+`civicsearch_topic`.
+
+The project's `postgres__drop_relation` (`macros/drop_backup_no_wait.sql`) changes this for backups only:
+
+- Each attempt waits at most `backup_drop_lock_timeout` (5s), so readers are never queued longer than that.
+- On a busy lock it pauses 5s and retries, up to `backup_drop_max_attempts` (12, about 2 minutes).
+- If the lock is still busy, it renames the backup to `<model>__dbt_old_<timestamp>`. A rename locks only that
+  table, never its parents. The next swap then finds the name free, and the leftover is removed by a later run.
+- Each removal first tries, once and without waiting, to remove earlier `__dbt_old_` leftovers of the same model.
+
+Every other removal is dbt's own.
+
+| Measured (scratch schema, 7 Dec 2026) | Result |
+|---|---|
+| FK parent held in SHARE ROW EXCLUSIVE by another session, 2 attempts of 150ms | The backup was renamed aside; a reader polling the parent the whole time never waited over 1s |
+| Parent free, with an earlier `__dbt_old_` leftover | The backup and the leftover were both removed |
 
 ## Primary keys added in hooks (#941)
 
@@ -172,8 +200,9 @@ dependent views **inside the swap transaction itself**, automatically covering e
 2. **Deadlock-free pre-locking:** Before renaming `<model>`, the macro runs `CREATE OR REPLACE VIEW` on the captured
    views **outermost-first** (`dep_depth DESC`), acquiring `AccessExclusiveLock` in the exact same order concurrent
    readers acquire `AccessShareLock` (`view → base table`). This eliminates AB-BA deadlocks between a waiting swap and
-   arriving view readers. When `swap_guard()` set `swap_guard.lock_timeout`, `lock_not_available` propagates so the swap
-   still rolls back fast if a reader holds a view open.
+   arriving view readers. Since #2345 this pre-lock runs inside the rename's retry loop, together with the rename: if
+   a reader holds a view or the table open, the attempt times out after `swap_guard.lock_timeout`, releases
+   everything, pauses and retries (see above).
 3. **After Rename #2 (`<model>__dbt_tmp → <model>`), before `COMMIT`:** `rebind_dependent_views_sql` replays
    `CREATE OR REPLACE VIEW` **innermost-first** (`dep_depth ASC`) against the newly swapped `<model>`. Because
    `CREATE OR REPLACE VIEW` updates `pg_depend` in place **without changing the view's OID**, grants, owners, comments,
@@ -196,3 +225,4 @@ dependent views **inside the swap transaction itself**, automatically covering e
 | 4 consecutive swaps in a scratch schema (`tests/test_dbt_preserve_views_940.py`) with direct, transitive, diamond, and `security_barrier=true` views + additive column + concurrent reader | 0 errors; all 4 views survived `DROP TABLE … __dbt_backup CASCADE` with `reloptions` preserved |
 | Breaking column drop in the scratch schema | Build succeeded; compatible `v_public` survived; only incompatible views dropped via `CASCADE` |
 | Blocked view reader with `swap_guard.lock_timeout = 150ms` | Swap raised `LockNotAvailable` and rolled back cleanly; old table and view stayed intact |
+| #2345: reader holds the view for 1.5s, `lock_timeout = 150ms`, up to 20 attempts | The swap waited, retried, and went through once the reader finished; the view now reads the new table. With a reader that never lets go and 2 attempts, the swap rolled back with the old table intact (7 Dec 2026) |

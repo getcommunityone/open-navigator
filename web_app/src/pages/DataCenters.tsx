@@ -313,7 +313,7 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
         </div>
       ) : (
         <>
-          <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-700">
+          <h3 className="mb-2 text-sm font-semibold text-gray-700">
             Coming up{data?.counts ? ` (${data.counts.upcoming})` : ''}
           </h3>
           {upcoming.length === 0 ? (
@@ -329,7 +329,7 @@ function AgendaSection({ rawState, cityName, scopeLabel }: { rawState?: string; 
           )}
           {past.length > 0 && (
             <>
-              <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-gray-700">
+              <h3 className="mb-2 text-sm font-semibold text-gray-700">
                 Earlier meetings{data?.counts ? ` (${data.counts.past})` : ''}
               </h3>
               <ul className="space-y-3">

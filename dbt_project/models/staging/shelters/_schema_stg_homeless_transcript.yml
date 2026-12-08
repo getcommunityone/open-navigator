@@ -1,0 +1,18 @@
+version: 2
+
+models:
+  - name: stg_event_youtube_transcript__homeless
+    description: >
+      Meeting transcripts that talk about homelessness (#2317), one row per video_id: bronze transcripts matching
+      'homeless | unhoused | unsheltered | encampment' through the table's GIN index. These are the source for
+      place_meeting_mention.
+    columns:
+      - name: video_id
+        description: "YouTube video id."
+        tests: [not_null, unique]
+      - name: raw_text
+        description: "The transcript text."
+      - name: segments
+        description: "Timed caption cues (JSON array), or null."
+      - name: caption_text_timed
+        description: "Caption text with {HH:MM:SS} markers, or null."

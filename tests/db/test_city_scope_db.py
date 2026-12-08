@@ -12,7 +12,7 @@ from typing import Any
 import asyncpg
 import pytest
 
-from api.routes import data_centers, topic_caption_facts, topic_companies, topics
+from api.routes import data_centers, topic_caption_facts, topic_companies, topic_timeline, topics
 
 pytestmark = pytest.mark.db
 
@@ -86,3 +86,31 @@ def test_topic_companies_state_scope_counts_everything(seeded_db):
     by_key = {r["company_key"]: r for r in query(seeded_db, sql, *params)}
     assert (by_key["syn-co-a"]["meetings"], by_key["syn-co-a"]["decisions"]) == (2, 1)
     assert by_key["syn-co-b"]["meetings"] == 1
+
+
+def canonical(dsn: str, state: str, city: str) -> str | None:
+    async def go() -> str | None:
+        conn = await asyncpg.connect(dsn)
+        try:
+            return (await topic_timeline.resolve_canonical_city(conn, topic_timeline.build_scope(state, city))).city
+        finally:
+            await conn.close()
+
+    return asyncio.run(go())
+
+
+@pytest.mark.parametrize("city", ["tuscaloosa", "TUSCALOOSA", "City of Tuscaloosa", " Tuscaloosa  city "])
+def test_scope_city_is_the_canonical_name(seeded_db, city):
+    """#1354: any form of the name answers the government's stored name, not the county that shares its prefix."""
+    assert canonical(seeded_db, "AL", city) == "Tuscaloosa"
+
+
+def test_scope_city_for_a_county_or_district_stays_its_own(seeded_db):
+    assert canonical(seeded_db, "AL", "tuscaloosa county") == "Tuscaloosa County"
+    assert canonical(seeded_db, "AL", "tuscaloosa city school district") == "Tuscaloosa City School District"
+
+
+def test_scope_city_with_no_government_is_echoed(seeded_db):
+    assert canonical(seeded_db, "AL", "tusc") == "tusc"  # no prefix guessing
+    assert canonical(seeded_db, "AL", "Atlantis") == "Atlantis"
+    assert canonical(seeded_db, "GA", "tuscaloosa") == "Tuscaloosa"  # the state limits the lookup

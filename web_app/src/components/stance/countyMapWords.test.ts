@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COMMENT_KEY, COMMENT_NOTE, COVERAGE_NOTE, OFFICIALS_ONLY_LABEL, READING_NOTE, RING_LABEL, commentsLine, officialsLine, placeWords } from './countyMapWords'
+import { COMMENT_KEY, COMMENT_NOTE, COVERAGE_NOTE, OFFICIALS_ONLY_LABEL, READING_NOTE, RING_LABEL, ringRadiusSteps, STATE_GRID_CAPTION_MEETINGS, STATE_GRID_CAPTION_SPEAKERS, commentsLine, officialsLine, placeWords } from './countyMapWords'
 import { MEETINGS_NO_STANCE_LABEL, NO_MEETINGS_LABEL, NO_RECORDINGS_LABEL, QUIET_LABEL, PUBLIC_AGAINST_LABEL } from '../home/StoryStatesMap'
 
 // Our own terms for how the data is made. A reader's key, hover line and note never use them (#1769).
@@ -14,7 +14,7 @@ describe('the state map key in a reader’s words (#1769)', () => {
 
   it('names the officials-only color and the circle', () => {
     expect(OFFICIALS_ONLY_LABEL).toBe('Only officials’ position is known (see the table)')
-    expect(RING_LABEL).toBe('Circle: a city or town with meetings')
+    expect(RING_LABEL).toBe('Circle: a city or town with meetings (bigger = more meetings)')
   })
 
   it('names the entries every map shares', () => {
@@ -100,5 +100,26 @@ describe('placeWords: one place’s part of the hover line', () => {
 
   it('uses none of our own terms', () => {
     expect(placeWords({ caption_comments: 9, caption_for_cues: 2, caption_against_cues: 3, official_for_meetings: 1 })).not.toMatch(OUR_TERMS)
+  })
+})
+
+describe('state grid caption (#2264)', () => {
+  it('never says a square is a meeting', () => {
+    for (const c of [STATE_GRID_CAPTION_SPEAKERS, STATE_GRID_CAPTION_MEETINGS]) {
+      expect(c).not.toMatch(/each square is/i)
+      expect(c).toMatch(/share/)
+    }
+  })
+})
+
+describe('ringRadiusSteps (#2342)', () => {
+  it('makes the busiest town clearly bigger: area follows the count', () => {
+    expect(ringRadiusSteps(9, 9, false)).toBeCloseTo(2.4)
+    expect(ringRadiusSteps(9, 9, false)).toBeGreaterThanOrEqual(2 * ringRadiusSteps(1, 9, false))
+    expect(ringRadiusSteps(0, 9, false)).toBe(0.5)
+  })
+  it('keeps the page own town at least one step wide', () => {
+    expect(ringRadiusSteps(0, 9, true)).toBe(1)
+    expect(ringRadiusSteps(9, 9, true)).toBeCloseTo(2.4)
   })
 })

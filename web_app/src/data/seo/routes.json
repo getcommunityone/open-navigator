@@ -1,11 +1,12 @@
 {
   "site": {
     "name": "CommunityOne",
-    "alternateName": "Open Navigator",
+    "alternateName": ["CommunityOne Navigator", "Open Navigator"],
     "baseUrl": "https://www.communityone.com",
     "logo": "/communityone_logo_512.png",
     "titleSuffix": "CommunityOne",
-    "defaultTitle": "CommunityOne — Open Navigator | Civic data & policy tracking",
+    "defaultTitle": "CommunityOne Navigator | Local government decisions",
+    "homeHeading": "CommunityOne Navigator",
     "defaultDescription": "Follow what local governments decide: cities, counties and school districts across the U.S. Explore nonprofits and analyze meeting minutes with AI. The open path to everything local - policy tracking, advocacy, and civic engagement."
   },
   "routes": [
@@ -132,7 +133,7 @@
     {
       "path": "/developers",
       "title": "Developers",
-      "description": "The Open Navigator API and data for developers: endpoints, datasets and how to build on them.",
+      "description": "The CommunityOne Navigator API and data for developers: endpoints, datasets and how to build on them.",
       "sitemap": true,
       "changefreq": "monthly",
       "priority": "0.4"
@@ -140,7 +141,7 @@
     {
       "path": "/opensource",
       "title": "Open source",
-      "description": "Open Navigator is open source under Apache 2.0: the code, the data pipeline and how to contribute.",
+      "description": "CommunityOne Navigator is open source under Apache 2.0: the code, the data pipeline and how to contribute.",
       "sitemap": true,
       "changefreq": "monthly",
       "priority": "0.4"
@@ -204,7 +205,7 @@
     {
       "path": "/hackathons",
       "title": "Hackathons",
-      "description": "Hackathons built on Open Navigator data.",
+      "description": "Hackathons built on CommunityOne Navigator data.",
       "sitemap": false
     },
     {
@@ -287,6 +288,7 @@
   "indexablePrefixes": [
     "/decisions/",
     "/meetings/",
+    "/bodies/",
     "/organizations/",
     "/person/",
     "/bill/",

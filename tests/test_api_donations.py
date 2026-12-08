@@ -1,0 +1,160 @@
+"""Donations through Every.org (#2348): config, the partner webhook, no donor data stored, the GA report."""
+from __future__ import annotations
+
+import asyncio
+import uuid
+from decimal import Decimal
+from typing import Any
+
+import httpx
+import pytest
+from fastapi import FastAPI
+
+from api.routes import donations
+
+PID = str(uuid.uuid4())
+
+
+def _payload(**kw: Any) -> dict[str, Any]:
+    body = {
+        "chargeId": "ch_1",
+        "partnerDonationId": PID,
+        "partnerMetadata": {"action": "add_public_hearing", "topic": "data-centers", "state_code": "ga", "recipient": "communityone", "ga_client_id": "123.456"},
+        "firstName": "Jane", "lastName": "Doe", "email": "jane@example.org",
+        "address": {"streetAddress": "123 Main St", "city": "Savannah", "state": "Georgia", "postalCode": "31401", "country": "US"},
+        "publicTestimony": "hello", "privateNote": "private",
+        "toNonprofit": {"slug": "communityone", "ein": "12-3456789", "name": "CommunityOne"},
+        "amount": "25.00", "netAmount": "24.10", "currency": "usd", "frequency": "Monthly",
+        "donationDate": "2026-12-07T15:00:00.000Z",
+    }
+    body.update(kw)
+    return body
+
+
+class _Conn:
+    def __init__(self, status: str = "INSERT 0 1"):
+        self.status = status
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def execute(self, sql: str, *params: Any) -> str:
+        self.calls.append((sql, params))
+        return self.status if sql is donations.INSERT_SQL else "CREATE TABLE"
+
+
+class _Acquire:
+    def __init__(self, conn):
+        self.conn = conn
+
+    async def __aenter__(self):
+        return self.conn
+
+    async def __aexit__(self, *a):
+        return False
+
+
+class _Pool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _Acquire(self.conn)
+
+
+def _call(monkeypatch, method: str, path: str, conn: _Conn | None = None, **kw) -> httpx.Response:
+    async def pool():
+        return _Pool(conn or _Conn())
+
+    monkeypatch.setattr(donations, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(donations.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.request(method, path, **kw)
+
+    return asyncio.run(go())
+
+
+@pytest.fixture(autouse=True)
+def _env(monkeypatch):
+    for k in ("EVERYORG_COMMUNITYONE_SLUG", "EVERYORG_WEBHOOK_TOKEN", "EVERYORG_WEBHOOK_SECRET", "GA_MEASUREMENT_API_SECRET"):
+        monkeypatch.delenv(k, raising=False)
+
+
+def test_config_is_off_until_the_slug_is_set(monkeypatch) -> None:
+    assert _call(monkeypatch, "GET", "/api/donations/config").json() == {"enabled": False, "communityone_slug": None, "webhook_token": None}
+    monkeypatch.setenv("EVERYORG_COMMUNITYONE_SLUG", "communityone")
+    monkeypatch.setenv("EVERYORG_WEBHOOK_TOKEN", "tok")
+    assert _call(monkeypatch, "GET", "/api/donations/config").json() == {"enabled": True, "communityone_slug": "communityone", "webhook_token": "tok"}
+
+
+def test_webhook_refuses_without_the_secret(monkeypatch) -> None:
+    assert _call(monkeypatch, "POST", "/api/donations/everyorg-webhook", json=_payload()).status_code == 503
+    monkeypatch.setenv("EVERYORG_WEBHOOK_SECRET", "s3cret")
+    assert _call(monkeypatch, "POST", "/api/donations/everyorg-webhook", json=_payload()).status_code == 401
+    assert _call(monkeypatch, "POST", "/api/donations/everyorg-webhook?secret=wrong", json=_payload()).status_code == 401
+
+
+def test_webhook_stores_one_row_with_no_donor_fields(monkeypatch) -> None:
+    monkeypatch.setenv("EVERYORG_WEBHOOK_SECRET", "s3cret")
+    monkeypatch.setenv("EVERYORG_COMMUNITYONE_SLUG", "communityone")
+    conn = _Conn()
+    r = _call(monkeypatch, "POST", "/api/donations/everyorg-webhook?secret=s3cret", conn=conn, json=_payload())
+    assert r.status_code == 200
+    assert r.json() == {"stored": True, "reported": False}
+    sql, params = conn.calls[-1]
+    assert sql is donations.INSERT_SQL
+    assert params[0] == "ch_1"
+    assert str(params[1]) == PID
+    assert params[2:7] == ("add_public_hearing", "data-centers", "GA", "communityone", "123456789")
+    assert params[7] == Decimal("25.00") and params[8] == "USD" and params[9] == "monthly"
+    stored = " ".join(str(p) for p in params)
+    for donor in ("Jane", "Doe", "jane@example.org", "Main St", "31401", "hello", "private", "123.456"):
+        assert donor not in stored
+    assert not any(c in donations.CREATE_SQL for c in ("email", "first_name", "last_name", "address"))
+
+
+def test_unknown_metadata_is_dropped_and_recipient_follows_everyorg(monkeypatch) -> None:
+    row = donations.donation_row(
+        _payload(partnerMetadata={"action": "drop table", "topic": "Hi there", "state_code": "Georgia", "ga_client_id": "x"},
+                 toNonprofit={"slug": "givedirectly", "ein": None, "name": "GiveDirectly"}),
+        "communityone",
+    )
+    assert (row.action, row.topic, row.state_code, row.ga_client_id) == (None, None, None, None)
+    assert row.recipient_kind == "nonprofit" and row.recipient_ein is None
+
+
+def test_bad_bodies_are_rejected(monkeypatch) -> None:
+    monkeypatch.setenv("EVERYORG_WEBHOOK_SECRET", "s3cret")
+    url = "/api/donations/everyorg-webhook?secret=s3cret"
+    assert _call(monkeypatch, "POST", url, json=_payload(chargeId="")).status_code == 422
+    assert _call(monkeypatch, "POST", url, json=_payload(amount="lots")).status_code == 422
+    assert _call(monkeypatch, "POST", url, json=[1, 2]).status_code == 400
+
+
+def test_a_repeat_is_stored_once_and_not_reported_again(monkeypatch) -> None:
+    monkeypatch.setenv("EVERYORG_WEBHOOK_SECRET", "s3cret")
+    monkeypatch.setenv("GA_MEASUREMENT_API_SECRET", "ga")
+    sent: list[Any] = []
+
+    async def fake(row):
+        sent.append(row)
+        return True
+
+    monkeypatch.setattr(donations, "report_to_ga", fake)
+    r = _call(monkeypatch, "POST", "/api/donations/everyorg-webhook?secret=s3cret", conn=_Conn("INSERT 0 0"), json=_payload())
+    assert r.json() == {"stored": False, "reported": False}
+    assert sent == []
+
+
+def test_ga_event_ties_the_donation_to_the_action() -> None:
+    row = donations.donation_row(_payload(), "communityone")
+    assert donations.ga_event(row) == {
+        "client_id": "123.456",
+        "events": [{"name": "donation_completed", "params": {
+            "value": 25.0, "currency": "USD", "method": "communityone",
+            "content_type": "add_public_hearing", "topic": "data-centers", "state_code": "GA",
+        }}],
+    }
+    no_client = donations.donation_row(_payload(partnerMetadata={}), None)
+    assert donations.ga_event(no_client) is None

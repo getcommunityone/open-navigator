@@ -20,15 +20,23 @@ PATH = "/api/topics/{}/meetings-by-place"
 
 
 class _Conn:
-    def __init__(self, rows=None, error: Exception | None = None, pages=None):
+    def __init__(self, rows=None, error: Exception | None = None, pages=None, speakers=None, speaker_error: Exception | None = None):
         self.rows = rows or []
         self.error = error
         self.pages = pages or []
+        self.speakers = speakers or []
+        self.speaker_error = speaker_error
         self.calls: list[tuple[str, tuple[Any, ...]]] = []
+        self.speaker_calls: list[tuple[str, tuple[Any, ...]]] = []
 
     async def fetch(self, sql: str, *params: Any):
         if "FROM event_meeting" in sql:
             return self.pages
+        if "FROM meeting_passage_speaker" in sql:
+            self.speaker_calls.append((sql, params))
+            if self.speaker_error:
+                raise self.speaker_error
+            return self.speakers
         self.calls.append((sql, params))
         if self.error:
             raise self.error
@@ -75,7 +83,7 @@ def get(monkeypatch):
 
 def _row(vid: str, **kw: Any) -> dict[str, Any]:
     base = dict(
-        video_id=vid, video_url=f"https://www.youtube.com/watch?v={vid}", meeting_title="Council meeting",
+        passage_id=f"p_{vid}", video_id=vid, video_url=f"https://www.youtube.com/watch?v={vid}", meeting_title="Council meeting",
         meeting_date=date(2026, 5, 7), jurisdiction_id="town_1", jurisdiction_name="Townsville",
         start_seconds=120.9, evidence="a <mark>data</mark> <mark>center</mark> on Main Street", total_meetings=2,
     )
@@ -163,3 +171,73 @@ def test_private_names_in_the_snippet_are_shortened(get, monkeypatch):
     r = get(_Conn([_row("v1", evidence="said Jane Doe about the <mark>data center</mark>", total_meetings=1)]), "data-centers",
             {"state": "VA", "jurisdiction_ids": "town_1"})
     assert "Jane D." in r.json()["items"][0]["snippet"] and "Jane Doe" not in r.json()["items"][0]["snippet"]
+
+
+def test_items_carry_youtube_id_and_start_seconds(get):
+    conn = _Conn([
+        _row("abcdefghijk"),
+        _row("v2", video_url="https://example.gov/video/42", start_seconds=None),
+    ])
+    body = get(conn, "data-centers", {"state": "VA", "jurisdiction_ids": "town_1"}).json()
+    first, second = body["items"]
+    assert first["youtube_id"] == "abcdefghijk" and first["start_seconds"] == 120
+    assert second["youtube_id"] is None and second["start_seconds"] is None
+
+
+@pytest.mark.parametrize(
+    ("url", "video_id", "expected"),
+    [
+        ("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30s", "row_id", "dQw4w9WgXcQ"),
+        ("https://youtu.be/dQw4w9WgXcQ?t=5", None, "dQw4w9WgXcQ"),
+        ("https://m.youtube.com/live/dQw4w9WgXcQ", None, "dQw4w9WgXcQ"),
+        ("https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=9", None, "dQw4w9WgXcQ"),
+        ("https://www.youtube.com/shorts/dQw4w9WgXcQ", None, "dQw4w9WgXcQ"),
+        # A YouTube URL whose path names no id: the row's own 11-character id.
+        ("https://www.youtube.com/channel/UCxyz", "dQw4w9WgXcQ", "dQw4w9WgXcQ"),
+        ("https://www.youtube.com/watch?v=short", "nope", None),
+        # Not YouTube: never an id, even when the row's id looks like one.
+        ("https://granicus.example.gov/player/clip/123", "dQw4w9WgXcQ", None),
+        ("https://notyoutube.com/watch?v=dQw4w9WgXcQ", None, None),
+        (None, "dQw4w9WgXcQ", None),
+    ],
+)
+def test_youtube_id_from_url(url, video_id, expected):
+    assert topics.youtube_id_from_url(url, video_id) == expected
+
+
+def test_shape_place_meeting_keeps_existing_fields():
+    m = topics.shape_place_meeting(_row("dQw4w9WgXcQ", start_seconds=7.6), {})
+    assert m.meeting_id == "dQw4w9WgXcQ" and m.jurisdiction_name == "Townsville" and m.meeting_title == "Council meeting"
+    assert m.url == "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=7s"
+    assert m.youtube_id == "dQw4w9WgXcQ" and m.start_seconds == 7
+
+
+def test_items_name_the_speaker_only_where_the_record_does(get):
+    speakers = [
+        {"passage_id": "p_v1", "speaker_kind": "resident", "speaker_display_name": "Jane Doe", "speaker_role": "Resident"},
+        {"passage_id": "p_v2", "speaker_kind": "official", "speaker_display_name": "Pat Mayor Smith", "speaker_role": "Mayor"},
+    ]
+    conn = _Conn([_row("v1"), _row("v2"), _row("v3")], speakers=speakers)
+    items = get(conn, "data-centers", {"state": "VA", "jurisdiction_ids": "town_1"}).json()["items"]
+    assert (items[0]["speaker_label"], items[0]["speaker_role"]) == ("Jane D.", "Resident")
+    assert (items[1]["speaker_label"], items[1]["speaker_role"]) == ("Pat Mayor Smith", "Mayor")
+    assert items[2]["speaker_label"] is None and items[2]["speaker_role"] is None
+    sql, params = conn.speaker_calls[0]
+    assert "s.data_center_meeting_mention_id = ANY" in sql and "attribution_tier" in sql
+    assert params == (["p_v1", "p_v2", "p_v3"],)
+
+
+def test_curated_topic_speakers_are_keyed_by_the_link(get):
+    conn = _Conn([_row("v1", total_meetings=1)], speakers=[
+        {"passage_id": "p_v1", "speaker_kind": "resident", "speaker_display_name": "Sam", "speaker_role": None},
+    ])
+    items = get(conn, "100018", {"state": "VA", "jurisdiction_ids": "town_1"}).json()["items"]
+    assert items[0]["speaker_label"] == "Sam" and items[0]["speaker_role"] is None
+    assert "s.topic_transcript_link_id = ANY" in conn.speaker_calls[0][0]
+    assert "l.topic_transcript_link_id AS passage_id" in conn.calls[0][0]
+
+
+def test_missing_speaker_table_still_serves_the_meetings(get):
+    conn = _Conn([_row("v1", total_meetings=1)], speaker_error=asyncpg.exceptions.UndefinedTableError("no speakers"))
+    r = get(conn, "data-centers", {"state": "VA", "jurisdiction_ids": "town_1"})
+    assert r.status_code == 200 and r.json()["items"][0]["speaker_label"] is None

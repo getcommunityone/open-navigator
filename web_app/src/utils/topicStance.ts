@@ -4,7 +4,7 @@
 
 import type { TopicCompare, TopicDivergence, TopicNeutral, TopicSide, TopicStanceMap } from '../api/topics'
 import type { StateStance } from '../components/home/StoryStatesMap'
-import { compareReading, divergenceNote, divergentAreas, readingLine, readingThin, shownFill, stateReading } from '../components/home/readingKey'
+import { compareReading, divergenceNote, divergentAreas, readingLine, readingSquareCounts, readingThin, shownFill, stateReading } from '../components/home/readingKey'
 
 /**
  * The map's `stance` prop for a topic story.
@@ -70,6 +70,7 @@ function v4StanceForMap(
       disagreement_meetings: 0,
       readingFill: fill,
       readingThin: readingThin(r),
+      readingSquares: readingSquareCounts(r, compare?.neutral ?? 'exclude'),
       readingNote: [readingLine(r, side), divergenceNote(divergent.get(s.state_code))].filter(Boolean).join(' '),
       readingDivergent: divergent.has(s.state_code),
       readingNotChecked: r.publishReason === 'not_validated',

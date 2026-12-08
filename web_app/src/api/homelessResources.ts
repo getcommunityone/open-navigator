@@ -1,0 +1,77 @@
+import api from '../lib/api'
+
+/**
+ * Local help listings for a place (#2314): `GET /api/homeless-resources` (#2289). Typed here by hand, mirroring the
+ * route's `Resource` / `Resources` models, because `lib/api.types.ts` is generated from a running API (`npm run gen:api`).
+ */
+export interface HelpResource {
+  resource_id: string
+  name: string
+  resource_type: string | null
+  service_tags: string[]
+  address: string | null
+  city: string | null
+  state_code: string | null
+  zip: string | null
+  phone: string | null
+  website_url: string | null
+  latitude: number | null
+  longitude: number | null
+  /** A domestic violence shelter: phone and city only, never a pin or an address. */
+  location_withheld: boolean
+  distance_miles: number | null
+  jurisdiction_id: string | null
+  source: string
+  source_url: string
+  attribution: string
+  as_of: string | null
+}
+
+export interface HelpResources {
+  available: boolean
+  total: number
+  items: HelpResource[]
+  note: string | null
+}
+
+/** The one-at-a-time filter choices, in display order. `tag` is the API's `service_tags` value and the `?help=` value. */
+export const HELP_TAGS = [
+  { tag: 'shelter', label: 'Shelter' },
+  { tag: 'food_pantry', label: 'Food' },
+  { tag: 'health_care', label: 'Health care' },
+  { tag: 'women', label: 'Women' },
+  { tag: 'pets_allowed', label: 'Pets allowed' },
+] as const
+
+export type HelpTag = (typeof HELP_TAGS)[number]['tag']
+export const DEFAULT_HELP_TAG: HelpTag = 'shelter'
+export const HELP_LIMIT = 200
+
+/** The `?help=` value as a known tag; anything else (missing, misspelled) is the default. */
+export function parseHelpTag(value: string | null | undefined): HelpTag {
+  return HELP_TAGS.find((t) => t.tag === value)?.tag ?? DEFAULT_HELP_TAG
+}
+
+export function helpTagLabel(tag: HelpTag): string {
+  return HELP_TAGS.find((t) => t.tag === tag)!.label
+}
+
+/** The request's query string parameters: the place and the one active tag. */
+export function helpParams(jurisdictionId: string, tag: HelpTag) {
+  return { jurisdiction_id: jurisdictionId, tag, limit: HELP_LIMIT }
+}
+
+export async function fetchHelpResources(jurisdictionId: string, tag: HelpTag): Promise<HelpResources> {
+  const res = await api.get<HelpResources>('/homeless-resources', { params: helpParams(jurisdictionId, tag) })
+  return res.data
+}
+
+/** Rows that may be drawn as a pin: located, and not withheld. A withheld row never has a pin, whatever its coordinates. */
+export function pinnable(r: HelpResource): r is HelpResource & { latitude: number; longitude: number } {
+  return !r.location_withheld && typeof r.latitude === 'number' && typeof r.longitude === 'number'
+}
+
+/** A web address that is safe to link: http(s) only. */
+export function safeUrl(u: string | null | undefined): string | null {
+  return u && /^https?:\/\//i.test(u) ? u : null
+}

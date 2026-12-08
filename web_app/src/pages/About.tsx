@@ -42,7 +42,7 @@ export default function About() {
           what local governments decide.
         </p>
         <p className="mt-3 leading-relaxed">
-          Open Navigator, our open-source app, follows the cities, counties and school districts across the
+          CommunityOne Navigator, our open-source app, follows the cities, counties and school districts across the
           U.S.: what their meetings discussed, what they decided, and the nonprofits working in each community. The
           code is public under the Apache 2.0 license.
         </p>

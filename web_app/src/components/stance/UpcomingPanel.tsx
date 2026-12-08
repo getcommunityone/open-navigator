@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
+import MeetingActions from '../actions/MeetingActions'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import {
   broaderHref,
@@ -135,6 +136,7 @@ export default function UpcomingPanel({ topic, stateCode, city, scopeLabel, subj
                         : `Take part: ${i.source_label.toLowerCase()}`}{' '}
                     →
                   </a>
+                  <MeetingActions item={i} topic={topic} subject={subject} />
                 </div>
               </li>
             ))}

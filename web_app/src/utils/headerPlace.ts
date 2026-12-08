@@ -1,6 +1,7 @@
 // The header's place control (#1191): which place it names, and the address a pick writes. Pure, so it is tested.
 // The place in the address (?state=&city=) wins over the saved location, as on the home page (CLAUDE.md: scope via URL).
 import { STATE_CODES } from '../lib/usStates'
+import { MAP_STATE_PARAM } from './mapDrill'
 
 export interface HeaderPlace {
   stateCode: string
@@ -94,11 +95,14 @@ export function searchForNational(pathname: string, search: URLSearchParams, has
   if (isHomePath(pathname)) {
     if (!hasTown || next.get('scope') === 'national') return null
     next.set('scope', 'national')
+    // #2337: a place change resets the map's own drill (#2304), so the map follows the place.
+    next.delete(MAP_STATE_PARAM)
     return next
   }
   if (!next.has('state') && !next.has('city')) return null
   next.delete('state')
   next.delete('city')
+  next.delete(MAP_STATE_PARAM)
   // The page is remounted on this change (Layout); its fresh mount reads `?screen=`, so a stale mid-story screen must not travel.
   if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')
   return next
@@ -125,6 +129,7 @@ export function searchAfterPick(pathname: string, search: URLSearchParams, loc: 
     if (c) next.set('city', c)
   }
   next.delete('page')
+  next.delete(MAP_STATE_PARAM)
   if (isStoryPath(pathname) && next.has('screen')) next.set('screen', 'overview')
   return next
 }
@@ -166,6 +171,7 @@ export function phonePlaceState(pathname: string, search: URLSearchParams, saved
  */
 export function searchForScope(pathname: string, search: URLSearchParams, target: 'place' | 'national', saved: Saved): URLSearchParams {
   const next = new URLSearchParams(search)
+  next.delete(MAP_STATE_PARAM)
   const home = (pathname.replace(/\/+$/, '') || '/') === '/'
   if (isScopeAwarePath(pathname)) {
     next.delete('state')

@@ -169,6 +169,71 @@ speakers split with both sides substantial), then volume and the question. A pla
 "hates" never rest on the "supported" or "mixed" readings. On 26 Nov 2026 no Alabama scope reached a conclusion: the
 state had 6 confident public-against meetings (under 10) and no officials-sided meeting, and Tuscaloosa had none.
 
+## One map layer at a time (#2212, #2233)
+
+Few meetings carry a public side, so in most states the county map had little colour (Alabama: the public took a side in
+about 9 of 86 meetings). A topic map now shows **one layer only** (owner, December 6, 2026; AGENTS.md "UX: simple
+first"):
+
+- **Comments:** states or counties coloured for or against, where some area has a side.
+- **Data center locations:** on the data-centers topic only. Every site in `public.data_center_site` with coordinates
+  and a live status is drawn as a diamond: filled dark = operating, grey = under construction, outlined = planned. The
+  sites come from the US Data Center Registry, with base data from Compute Atlas, and from Epoch AI, all CC BY 4.0.
+  The map reads them from `GET /api/data-centers/site-points?state=`, which returns only what a marker needs and has no
+  limit, so the national map draws about 2,100 sites.
+- **Cities:** the city, town and school-district rings, over plain counties.
+
+How the map chooses:
+
+- It opens on Comments where any area is coloured for or against. Otherwise it opens on Data center locations
+  (data-centers topic) or Cities (other topics), and one line says why: "No public comments took a side here yet, so
+  the map shows …".
+- On data-centers maps, both state and national, a pill toggle lets the reader choose (#2245). It has a speech-bubble
+  icon for **Comments** and a map-pin icon for **Data center locations**, and the selected side is filled in the Data explorer's slate green (`#354F52`, #2255).
+  Comments is greyed out where no comment took a side.
+- On the national map, the sites layer is drawn like the Data explorer's **Bubbles** view (#2253): each state is a plain
+  light shape (the comment map's box grid is not drawn, because its grey boxes read as a hatch), and each state with at
+  least one mapped site gets one teal circle near its centre, area scaled by its count, with the count in white. Hovering
+  a circle gives the state's split by status. States with no mapped site get no circle, and sites the inventory gives no
+  state for are left out (`stateSiteBubbles` in `siteMarkers.ts`). Hover and click on a state work as on the comment map.
+- On a state, the sites layer is a street map (#2279, `SiteLayerFrame` and `SiteStreetMap`), drilled in place like the
+  Data explorer's place map: sites close together are one round slate-green numbered bubble that splits as you zoom (clicking it
+  zooms in), and each site is a round pin coloured by status, down to street level. A pin's popup gives the site's name,
+  operator, status, city and street address when the inventory has one, and a link to its source page. The open pin is
+  kept in the URL as `?site=<data_center_site_id>`, so Back, reload and a shared link land on it. Clicking the map never
+  leaves the page; the story's own drill-down stays a link. The map opens fitted to the state and can't be zoomed out
+  more than one step past that, nor panned past the country.
+- The choice is kept in the URL as `?layer=comments|sites|cities`.
+- The key, the caption and the hint describe only the layer shown. The Compare menu appears only on the Comments
+  layer.
+- Plain layers draw the states or counties in one neutral colour: no grey shading by meetings.
+- The national map for other topics is unchanged.
+
+Code: `web_app/src/components/stance/mapLayer.ts` (the choice), `LayerSwitch.tsx`, `siteMarkers.ts`, `StoryCountyMap.tsx`
+and `StoryStatesMap.tsx`; API `api/routes/data_center_site_points.py`.
+
+## The map drills on its own; the story is a link (#2304)
+
+Owner, 2026-12-07: the map should drill down like the Data explorer map, on the same page, and should not open the story.
+
+- Clicking a state on a national story map (the home cards and the story Overview) zooms the map into that state and
+  shows its counties in place. The story keeps the place it speaks for.
+- The map's own state is in the URL as `map_state` (`utils/mapDrill.ts`, `hooks/useMapDrill.ts`), apart from the story's
+  `state` and `city`. It is a history push, so Back steps the map back out.
+- Over a drilled map, `MapDrillBar` shows "United States › Alabama" and a plain link, "Read Alabama's story →". That
+  link is the only way from the map into a place's story. On a meetings-only topic, the link opens the state's meetings.
+- On the home cards, clicking a county shows what was said there; it no longer opens the story. On the story page, the
+  county's list of towns still narrows the story, because it is an explicit list.
+- #2332 (owner, 2026-12-07, on #1252: "should not drill down to story at all from map"): the topic story pages
+  (`pages/TopicStory.tsx`, every topic but data centers) drill the same way, and a click on a town's ring opens its
+  county's list instead of narrowing the story. Choosing a state in a county map's picker moves the map, not the story.
+  "United States" on a state story still widens the story, as on the home cards, because the map has no other way out.
+- #2337: any change of place or level clears `map_state`, so the map follows the place chosen. That covers a pick in the
+  header or the home title, National (header, phone toggle, home level), a story's place control and `/stories`.
+  `utils/headerPlace.ts` (`searchAfterPick`, `searchForNational`, `searchForScope`), `HomeV9` `setUrlNational`, and
+  `applyPlace` in `DataStories`, `DataStory` and `TopicStory`.
+- When the story already speaks for the state, there is no bar and no story link: the reader is already in that story.
+
 ## Limits
 
 - It is a classifier's reading of a transcript. A meeting can be misread; the hover line says "AI reading" and the

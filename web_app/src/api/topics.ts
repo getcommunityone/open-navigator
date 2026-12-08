@@ -499,6 +499,15 @@ export interface CaptionStateCount {
   state: string | null
   meetings: number
   population: number | null
+  /**
+   * #2464: meetings on the topic and all recorded meetings in the state, this calendar year (to date) and last
+   * (topic_meeting_year over recorded_meeting_year, as /api/topics/yoy). Null where the year isn't on record or the read
+   * failed; absent on older servers. No trend is stated without both years.
+   */
+  meetings_this_year?: number | null
+  meetings_last_year?: number | null
+  recorded_this_year?: number | null
+  recorded_last_year?: number | null
 }
 
 /** The real counts behind a topic caption for one scope (#1125). Null means not on record, never zero. */
@@ -510,6 +519,9 @@ export interface TopicCaptionFacts {
   /** Meetings per state for the whole country, largest first (never narrowed by the scope). */
   states: CaptionStateCount[]
   top_state: string | null
+  /** #2464: the calendar years the states' *_this_year / *_last_year counts are for, as strings; null when unread. */
+  this_year?: string | null
+  last_year?: string | null
   ratio_to_next: number | null
   /** City scope: the place name the city matched, and meetings per place in the state. */
   place: string | null
@@ -662,6 +674,14 @@ export interface TopicPlaceMeeting {
   url?: string | null
   /** Verbatim matched passage, matched words in <mark> (render with highlightSnippet). */
   snippet?: string | null
+  /** The recording's YouTube id when its URL is YouTube's (#2450); null otherwise (then no thumbnail is shown). */
+  youtube_id?: string | null
+  /** Seconds into the recording where the passage starts, when known. */
+  start_seconds?: number | null
+  /** Who said the passage, where the record names them (#2450): "First L." for anyone but an official; null otherwise. */
+  speaker_label?: string | null
+  /** The speaker's recorded role; null without a speaker. */
+  speaker_role?: string | null
 }
 
 export interface TopicPlaceMeetings {

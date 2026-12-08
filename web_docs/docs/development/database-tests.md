@@ -35,6 +35,14 @@ On Ubuntu: `sudo apt-get install postgresql`. No service has to be running, and 
 The fixture never reads `DATABASE_URL` or `TEST_DATABASE_URL`. It connects only to the cluster it created, so a `db`
 test cannot read or change a real database.
 
+## Tests that reach the network
+
+The default run (`python -m pytest`) never opens a connection to a website. A test that has to fetch a live page is
+marked `@pytest.mark.live` and runs only with `RUN_LIVE_TESTS=1` (root `conftest.py`). A test of URL or HTML logic
+stubs every fetch; `tests/test_jurisdiction_pilot_county_no_mayor.py` adds a `no_network` fixture that fails the test on
+any outbound connection, which is how #2174 found a county test still fetching the county's site through two unstubbed
+helpers. Copy that fixture into any test module whose code would otherwise go to the network.
+
 ## The seed
 
 `tests/db/seed.sql` is small and **synthetic**. Place names are real, so the awkward forms are realistic; every video,

@@ -1,0 +1,162 @@
+version: 2
+
+# #2285: shelters, food pantries, women's shelters, transitional housing and health care sites with service tags.
+# Built into gold; serving it in public (and a map layer) is a follow-up.
+
+models:
+  - name: homeless_resource
+    description: >
+      One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and
+      other services) and HRSA health center sites (FQHCs and look-alikes). Each row has service tags taken from
+      the source's own flags, or from the listing's own words where no flag exists (pets). Placed in its county and
+      city by point-in-polygon on Census boundaries when the source gave coordinates. Credit the source named in
+      attribution wherever it shows.
+    config:
+      materialized: table
+      contract:
+        enforced: true
+      tags: ['marts', 'shelters']
+    data_tests:
+      - dbt_utils.recency:
+          arguments:
+            datepart: day
+            field: last_seen_at
+            interval: 45
+          config:
+            severity: warn
+            tags: ['freshness']
+    constraints:
+      - type: primary_key
+        columns: [resource_id]
+      - type: foreign_key
+        columns: [jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [county_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+      - type: foreign_key
+        columns: [place_jurisdiction_id]
+        to: ref('jurisdictions')
+        to_columns: [jurisdiction_id]
+    columns:
+      - name: resource_id
+        description: "Primary key: 'hsd:<listing_id>' or 'hrsa:<BPHC assigned number>'."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests: [unique, not_null]
+      - name: source
+        description: "homelessshelterdirectory, hrsa, feedam, gov_open_data or womenshelters."
+        data_type: text
+        constraints: [{type: not_null}]
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['homelessshelterdirectory', 'hrsa', 'feedam', 'gov_open_data', 'womenshelters']
+      - name: source_record_id
+        description: "The record's id at its source."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: name
+        description: "Name as the source wrote it."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: resource_type
+        description: "The source's type (shelter, foodbank, ... ; health_center for HRSA)."
+        data_type: text
+      - name: description
+        description: "The listing's description (HTML removed); for HRSA, health center type, organization and setting."
+        data_type: text
+      - name: address
+        data_type: text
+      - name: city
+        data_type: text
+      - name: state_code
+        description: "2-letter state code."
+        data_type: text
+      - name: state
+        description: "State full name."
+        data_type: text
+      - name: zip
+        data_type: text
+      - name: phone
+        description: "The organization's public phone number."
+        data_type: text
+      - name: website_url
+        data_type: text
+      - name: latitude
+        description: "WGS 84 latitude; null when the source gave none or location_withheld."
+        data_type: double precision
+      - name: longitude
+        description: "WGS 84 longitude; null when the source gave none or location_withheld."
+        data_type: double precision
+      - name: location_withheld
+        description: "True for domestic violence shelters: street address and coordinates are not published, for residents' safety."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: is_shelter
+        description: "Offers shelter (source flags: emergency, day, men's, women's, family or DV shelter; or 'shelter' in the name)."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: is_food_pantry
+        description: "Food pantry, food bank, soup kitchen or bag lunch (source flags or type, or those words in the listing)."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: serves_women
+        description: "Serves women (source women's flag, or women in the name)."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: allows_pets
+        description: "The listing's own text says pets are allowed/welcome, pet-friendly, or offers pet shelter or foster care; no source has a pets flag."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: has_health_care
+        description: "Health care on site: every HRSA health center, and listings with the source's medical flag."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: is_transitional_housing
+        description: "Transitional housing (source flag, or the phrase in the listing)."
+        data_type: boolean
+        constraints: [{type: not_null}]
+      - name: service_tags
+        description: "Every tag that applies, e.g. {shelter,women,pets_allowed}. Filter with service_tags @> array['women']."
+        data_type: text[]
+        constraints: [{type: not_null}]
+      - name: county_geoid
+        data_type: text
+      - name: county_name
+        data_type: text
+      - name: county_jurisdiction_id
+        data_type: text
+      - name: place_geoid
+        data_type: text
+      - name: place_name
+        data_type: text
+      - name: place_jurisdiction_id
+        data_type: text
+      - name: jurisdiction_id
+        description: "The city when the site is inside one, else the county. Without coordinates, the city of that name in the state when only one has it; else null."
+        data_type: text
+      - name: placed_by
+        description: "point (point-in-polygon), city_name (no coordinates; the only city of that name in the state), or null (not placed)."
+        data_type: text
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['point', 'city_name']
+      - name: source_url
+        description: "The record at its source (the listing page, or HRSA's download)."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: attribution
+        description: "Who to credit wherever the row shows."
+        data_type: text
+        constraints: [{type: not_null}]
+      - name: last_updated_at
+        description: "When the source last updated the record (HSD last_update), else when we last loaded it."
+        data_type: timestamptz
+      - name: last_seen_at
+        description: "When our loader last saw the record."
+        data_type: timestamptz
+        constraints: [{type: not_null}]

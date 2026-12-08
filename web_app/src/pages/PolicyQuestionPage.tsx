@@ -141,7 +141,7 @@ export default function PolicyQuestionPage() {
       <div className="max-w-5xl mx-auto px-4 space-y-6">
         <BackLink />
         <div>
-          <p className="text-xs uppercase tracking-wide text-indigo-600 font-semibold">
+          <p className="text-xs text-indigo-600 font-semibold">
             This question keeps coming up
           </p>
           <h1 className="text-2xl font-bold text-gray-900 mt-1">{q.canonical_text}</h1>

@@ -1,0 +1,17 @@
+/* #2182: where a topic is moving. A ranked list of places; the status is a word, not a map colour. */
+.mv-list { list-style: none; margin: 8px 0 0; padding: 0; border-top: 1px solid var(--rule); }
+.mv-item { padding: 12px 0; border-bottom: 1px solid var(--rule); }
+.mv-head { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.mv-place { font-size: 15.5px; font-weight: 600; color: var(--ink); }
+.mv-tag { display: inline-block; font-family: var(--font-mono); font-size: 10.5px;letter-spacing: 0.01em;
+  padding: 1px 6px; border: 1px solid var(--rule); color: var(--ink); background: var(--paper-raised); }
+.mv-tag--acted, .mv-tag--active_debate { border-color: var(--violet-ink); color: var(--violet-ink); }
+.mv-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.mv-basis { margin: 4px 0 0; font-size: 13px; color: var(--ink); }
+.mv-quote { margin: 4px 0 0; padding-left: 10px; border-left: 2px solid var(--violet); font-size: 13.5px; line-height: 1.45;
+  color: var(--ink-2); font-style: italic; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical; overflow: hidden; }
+.mv-go { display: inline-block; margin-top: 6px; font-size: 13.5px; font-weight: 600; color: var(--violet-ink); min-height: 24px; }
+.mv-go-btn { appearance: none; border: 0; background: none; padding: 0; font-family: inherit; cursor: pointer; text-align: left; }
+.mv-go-btn:hover { text-decoration: underline; }
+.mv-go-btn:focus-visible { outline: 2px solid var(--violet-ink); outline-offset: 2px; }

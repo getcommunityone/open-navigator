@@ -1,0 +1,70 @@
+version: 2
+
+seeds:
+  - name: shelter_open_data_layer
+    config:
+      column_types:
+        layer_id: text
+        publisher: text
+        jurisdiction_name: text
+        state_code: text
+        format: text
+        layer_url: text
+        feature_count: integer
+        geometry_type: text
+        name_field: text
+        address_field: text
+        phone_field: text
+        license_or_terms: text
+        item_modified: date
+        checked_date: date
+        withhold_location: boolean
+        notes: text
+    description: >
+      Government open-data layers of homeless shelters, one row per layer (#2310): a city, county or state agency's
+      own published ArcGIS layer, found by searching ArcGIS Online and checked by hand on checked_date. It names the
+      layer's name, address and phone fields, because each publisher names them differently. A layer of domestic
+      violence shelters has withhold_location = true, and the served mart then drops its address and coordinates.
+      `python -m ingestion.shelters.open_data` reads this list. A new layer is added here, with its terms.
+    columns:
+      - name: layer_id
+        description: "Our id for the layer (lowercase, hyphenated)."
+        tests: [unique, not_null]
+      - name: publisher
+        description: "The agency that publishes the layer."
+        tests: [not_null]
+      - name: jurisdiction_name
+        description: "The place the layer covers, as its publisher names it."
+      - name: state_code
+        description: "2-letter state code of the place the layer covers."
+        tests: [not_null]
+      - name: format
+        description: "How the layer is read. Today always arcgis."
+        tests:
+          - accepted_values:
+              arguments:
+                values: ['arcgis']
+      - name: layer_url
+        description: "The ArcGIS FeatureServer or MapServer layer URL (no /query)."
+        tests: [unique, not_null]
+      - name: feature_count
+        description: "Features in the layer when it was checked."
+      - name: geometry_type
+        description: "Point or Polygon. A polygon is placed at a point on its surface."
+      - name: name_field
+        description: "The property holding the shelter's name. Empty when the layer has none; those rows aren't served."
+      - name: address_field
+        description: "The property holding the street address, if any."
+      - name: phone_field
+        description: "The property holding the phone number, if any."
+      - name: license_or_terms
+        description: "The layer's licence or use terms, as published ('not stated' when it gives none)."
+      - name: item_modified
+        description: "When the publisher last changed the layer, as ArcGIS reported it."
+      - name: checked_date
+        description: "When we last checked the layer by hand."
+      - name: withhold_location
+        description: "True for a domestic violence shelter layer: address and coordinates are never served."
+        tests: [not_null]
+      - name: notes
+        description: "Anything a maintainer should know about the layer."

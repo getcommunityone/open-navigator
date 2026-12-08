@@ -1,0 +1,428 @@
+/**
+ * #2420: the one measure behind the home page's data-centers shape map, at both levels. A state's national colour and its
+ * counties' colours after the drill are computed here from the same readings (`readingKey`'s `areaMeasure`), so a state
+ * the national map coloured can never turn into "no public comments took a side" on the way in. Pure (no component
+ * imports), so the rule is tested without rendering a map.
+ */
+import { bandSides, speakersOf, type Stance, type StanceCounts } from '../../utils/boxSplit'
+import { meetingColor } from '../../lib/dotMatrix'
+import type { TopicAreaReading, TopicCompare, TopicNeutral } from '../../api/topics'
+import { BOX_COLORS, MEETING_GREYS, OFFICIAL_COLORS, leanFill, officialBands } from './storyColors'
+import type { StateStance } from './StoryStatesMap'
+import {
+  NOT_CHECKED,
+  areaReading,
+  compareReading,
+  placeReading,
+  readingColor,
+  readingSquareCounts,
+  readingThin,
+  shownFill,
+  sumReadings,
+  type AreaReading,
+  type PlaceReadingFields,
+  type ReadingFill,
+} from './readingKey'
+
+/** How many slices an area's fill is cut into when it splits by side (left to right), as the waffle's squares were. */
+export const SLOTS = 40
+
+const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** The empty colour of a county with no meetings. */
+export const COUNTY_LIGHT = '#f8fafc'
+
+/**
+ * #2449 (owner, 8 Dec 2026: "green if for and red if against and gray if neither"): the one grey of a county with meetings
+ * where neither side leads (no side, neutral, mixed, no reading, thin). The same grey as the key's "Neither".
+ */
+export const NEITHER_COLOR = BOX_COLORS.meetings
+
+/**
+ * A county's whole fill on the state maps' Comments view: for or against where it has its own reading, else the one grey,
+ * the same as the key's "Unknown" (#2468, owner 8 Dec 2026). Meetings no longer change it: a county without a reading is grey.
+ */
+export function countyShade(side: Stance | null | undefined, _meetings: number, restrict: boolean): string {
+  if (side === 'for' || side === 'against') return readingColor(side, false, restrict)
+  return NEITHER_COLOR
+}
+
+/** What a drilled state shows, from what its places returned. Officials never fall to town bubbles: counties stay shaded. */
+export type DrilledMode = 'loading' | 'counties' | 'state' | 'cities'
+export function drilledMode(o: { ready: boolean; countiesHaveSides: boolean; nationalSide: boolean; compare: TopicCompare }): DrilledMode {
+  if (!o.ready) return 'loading'
+  if (o.countiesHaveSides || o.compare === 'officials') return 'counties'
+  return o.nationalSide ? 'state' : 'cities'
+}
+
+/** Whether a state map keeps its Comments layer when no county has a side yet (Voting officials: shaded counties, not towns). */
+export const keepsCountyShading = (compare: TopicCompare | null | undefined): boolean => compare === 'officials'
+
+/** A state-level colour as one of the three: its for / against colour in full, the light base if empty, else the one grey. */
+export function threeColour(colour: string, restrict: boolean): string {
+  if (colour === COUNTY_LIGHT || colour === BOX_COLORS.none) return COUNTY_LIGHT
+  if (colour === readingColor('for', false, restrict) || colour === readingColor('for', true, restrict) || colour === BOX_COLORS.for) return readingColor('for', false, restrict)
+  if (colour === readingColor('against', false, restrict) || colour === readingColor('against', true, restrict) || colour === BOX_COLORS.against) return readingColor('against', false, restrict)
+  return NEITHER_COLOR
+}
+
+export interface StateColourInput {
+  st?: StateStance
+  meetings: number
+  maxMeetings: number
+  /** True when the page has stance rows at all (`stance` was served). */
+  hasStance: boolean
+  /** The unit is meetings (a topic reading), not counted speakers. */
+  byMeetings: boolean
+  /** A restrict question draws for = red, against = teal (#2134). */
+  restrict: boolean
+}
+
+/**
+ * A state's fill as `n` left-to-right slices: the colours the waffle's squares had, band for band, so the shape map shows
+ * the same measure. A v4 reading is one colour (or its for/against shares); a speaker split is banded by its counts; a
+ * state with meetings and no side is grey by meetings (or tinted by what officials did).
+ */
+export function stateSlotColours(i: StateColourInput, n = SLOTS): string[] {
+  const { st } = i
+  if (st?.readingNotChecked) return new Array<string>(n).fill(NOT_CHECKED.fill)
+  const sides: Array<Stance | null> = st?.readingSquares ? bandSides(st.readingSquares, n) : st?.readingFill ? new Array<Stance | null>(n).fill(st.readingFill) : bandSides(st, n)
+  const officials = !i.byMeetings && speakersOf(st) === 0 && (st?.public_against_meetings ?? 0) <= 0 ? officialBands(st, i.meetings, n) : []
+  const grey = meetingColor(i.meetings, i.maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)
+  return sides.map((side, k) => {
+    if (side) return side === 'for' || side === 'against' ? readingColor(side, st?.readingThin === true, i.restrict) : BOX_COLORS[side]
+    if (i.meetings > 0 && i.hasStance && officials[k]) return OFFICIAL_COLORS[officials[k]!]
+    if (i.meetings > 0) return i.hasStance ? leanFill(st, grey) : meetingColor(i.meetings, i.maxMeetings, MEETING_GREYS, BOX_COLORS.meetings)
+    return BOX_COLORS.none
+  })
+}
+
+/** Runs of equal colours as gradient stops with hard edges, or the one colour when the whole area is it. */
+export function fillStops(colours: readonly string[]): { flat: string } | { stops: { offset: number; colour: string }[] } {
+  const first = colours[0] ?? BOX_COLORS.none
+  if (colours.every((c) => c === first) || colours.some((c) => c.startsWith('url('))) return { flat: first }
+  const stops: { offset: number; colour: string }[] = []
+  colours.forEach((c, k) => {
+    if (stops.length && stops[stops.length - 1]!.colour === c) return
+    stops.push({ offset: k / colours.length, colour: c })
+  })
+  // A hard edge: each run ends where the next begins.
+  return { stops }
+}
+
+/** One area's measure, from one reading (the same function for a state and a county). */
+export interface AreaMeasure {
+  fill: ReadingFill | null
+  thin: boolean
+  notChecked: boolean
+  /** The shares its fill splits by (publishable areas with enough meetings), else null: one colour. */
+  squares: StanceCounts | null
+  /** Meetings where the public took a side: for + against, only where a side is shown. */
+  sided: number
+  for: number
+  against: number
+  reading: AreaReading
+}
+
+export function areaMeasure(reading: AreaReading, neutral: TopicNeutral = 'exclude'): AreaMeasure {
+  const fill = shownFill(reading, neutral)
+  const sidedFill = fill === 'for' || fill === 'against'
+  return {
+    fill,
+    thin: readingThin(reading),
+    notChecked: reading.publishReason === 'not_validated',
+    squares: readingSquareCounts(reading, neutral),
+    sided: sidedFill ? reading.for + reading.against : 0,
+    for: reading.for,
+    against: reading.against,
+    reading,
+  }
+}
+
+/** The county measures of a state: the API's area row where it has one, else the sum of the governments placed in it. */
+export function countyMeasures(o: {
+  byCounty: readonly TopicAreaReading[] | null | undefined
+  placesByCounty: ReadonlyMap<string, readonly PlaceReadingFields[]>
+  compare: TopicCompare
+  officialsValidated: boolean
+  neutral: TopicNeutral
+}): Map<string, AreaMeasure> {
+  const api = new Map((o.byCounty ?? []).map((a) => [a.area_id, a]))
+  const ids = new Set<string>([...api.keys(), ...o.placesByCounty.keys()])
+  const out = new Map<string, AreaMeasure>()
+  for (const id of ids) {
+    const row = api.get(id)
+    const r = compareReading(row ? areaReading(row) : sumReadings((o.placesByCounty.get(id) ?? []).map(placeReading)), o.compare, o.officialsValidated)
+    if (r.read > 0) out.set(id, areaMeasure(r, o.neutral))
+  }
+  return out
+}
+
+/** A state's headline number from its national row: speakers or meetings that took a side (for + against). */
+export const stateSided = (st: StateStance | undefined): number => Math.max(0, st?.speakers_for ?? 0) + Math.max(0, st?.speakers_against ?? 0)
+
+export interface Rank {
+  rank: number
+  total: number
+}
+
+/** Rank by value, largest first; ties share a rank. Only values above zero are ranked; the rest get null, never a last place. */
+export function rankOf(values: ReadonlyMap<string, number>, id: string): Rank | null {
+  const v = values.get(id) ?? 0
+  if (v <= 0) return null
+  let above = 0
+  let total = 0
+  for (const x of values.values()) {
+    if (x <= 0) continue
+    total += 1
+    if (x > v) above += 1
+  }
+  return { rank: above + 1, total }
+}
+
+/** The values of every ranked area, largest first, as 0..1 bar heights, and where `id` sits among them (a tiny strip). */
+export function rankStrip(values: ReadonlyMap<string, number>, id: string): { bars: number[]; at: number } | null {
+  const ranked = [...values].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  if (ranked.length < 2) return null
+  const max = ranked[0]![1]
+  return { bars: ranked.map(([, v]) => v / max), at: ranked.findIndex(([k]) => k === id) }
+}
+
+export interface CalloutInput {
+  name: string
+  /** The place's own counts, or null when it has no reading. */
+  sided: number
+  against: number
+  for: number
+  rank: Rank | null
+  /** "states" or "counties": what the rank is among. */
+  among: 'states' | 'counties'
+  unit: 'meetings' | 'speakers'
+  /** The area's own hover sentence, shown when it has no side to count. */
+  line?: string | null
+}
+
+export interface Callout {
+  title: string
+  /** The headline number, or an em dash where no side is shown. Never a made-up figure. */
+  value: string
+  label: string
+  split: string | null
+  rank: string | null
+  line: string | null
+}
+
+/** The callout card's words from real counts (Data Explorer style: name, big value, rank). */
+export function calloutFor(c: CalloutInput): Callout {
+  const noun = c.unit === 'meetings' ? 'meetings' : 'speakers'
+  const has = c.sided > 0
+  const parts = [c.against > 0 ? `${fmt(c.against)} against` : null, c.for > 0 ? `${fmt(c.for)} for` : null].filter(Boolean)
+  // #2499: when every one that took a side went the same way, the count is said once: "meetings where the public took a side, all against".
+  const oneWay = has && parts.length === 1 && (c.against === c.sided || c.for === c.sided) ? (c.against > 0 ? 'all against' : 'all for') : null
+  const took = c.unit === 'meetings' ? `${noun} where the public took a side` : `${noun} who took a side`
+  return {
+    title: c.name,
+    value: has ? fmt(c.sided) : '—',
+    label: has ? (oneWay ? `${took}, ${oneWay}` : took) : 'no side on record',
+    split: has && !oneWay && parts.length ? parts.join(' · ') : null,
+    rank: has && c.rank ? `#${c.rank.rank} of ${c.rank.total} ${c.among}` : null,
+    line: has ? null : c.line ?? null,
+  }
+}
+
+/**
+ * The note on a drilled state whose readings can't be placed on any county but which the national map coloured:
+ * "Across Alabama: 6 meetings read for the public's position: mostly against in 6; not yet placed on counties." Null with no
+ * reading to state. Never the "no public comments took a side" words.
+ */
+export function acrossStateNote(name: string, o: { line?: string | null; against: number; for: number }): string | null {
+  const parts = [o.against > 0 ? `${fmt(o.against)} against` : null, o.for > 0 ? `${fmt(o.for)} for` : null].filter(Boolean)
+  const said = o.line ? o.line.replace(/\.$/, '') : parts.join(', ')
+  return said ? `Across ${name}: ${said}; not yet placed on counties.` : null
+}
+
+/**
+ * An area's fill as `n` slices (a county on the comments layer), in the three colours only (#2449): for, against, and the one
+ * grey for every other reading (neutral, mixed, none, not checked). The area has a reading, so it is never null.
+ */
+export function areaSlotColours(m: AreaMeasure, restrict: boolean, n = SLOTS): string[] {
+  if (m.notChecked) return new Array<string>(n).fill(NEITHER_COLOR)
+  if (m.squares) return bandSides(m.squares, n).map((s) => (s === 'for' || s === 'against' ? readingColor(s, false, restrict) : NEITHER_COLOR))
+  if (m.fill === 'for' || m.fill === 'against') return new Array<string>(n).fill(readingColor(m.fill, false, restrict))
+  return new Array<string>(n).fill(NEITHER_COLOR)
+}
+
+/** The three-colour fill of a county from slices (a speaker split or a reading): for or against by share, else the grey. */
+export function countySolid(colours: readonly string[], restrict: boolean): string {
+  const f = readingColor('for', false, restrict)
+  const a = readingColor('against', false, restrict)
+  const nf = colours.filter((c) => c === f).length
+  const na = colours.filter((c) => c === a).length
+  if (nf === 0 && na === 0) return NEITHER_COLOR
+  if (na === 0) return f
+  if (nf === 0) return a
+  const share = na / (na + nf)
+  if (share >= LEAN_SHARE) return a
+  if (1 - share >= LEAN_SHARE) return f
+  return NEITHER_COLOR
+}
+
+/** A speaker split (a v1 topic's county, from its governments' counted speakers) as `n` slices, or null with no speakers. */
+export function countsSlotColours(c: StanceCounts, n = SLOTS): string[] | null {
+  if (speakersOf(c) <= 0) return null
+  return bandSides(c, n).map((s) => (s === 'for' || s === 'against' ? BOX_COLORS[s] : NEITHER_COLOR))
+}
+
+/** Share of the sided readings one side needs to colour an area as "leaned" and "mostly" (the waffle's own thresholds). */
+export const LEAN_SHARE = 0.6
+export const MOSTLY_SHARE = 0.8
+
+export type LeanBand = 'mostly against' | 'leaned against' | 'split' | 'leaned for' | 'mostly for'
+
+/** Where the public stood, in words, from the real counts of the readings that took a side. Null with none. */
+export function leanBand(against: number, forN: number): LeanBand | null {
+  const n = against + forN
+  if (n <= 0) return null
+  const a = against / n
+  if (a >= MOSTLY_SHARE) return 'mostly against'
+  if (a >= LEAN_SHARE) return 'leaned against'
+  if (1 - a >= MOSTLY_SHARE) return 'mostly for'
+  if (1 - a >= LEAN_SHARE) return 'leaned for'
+  return 'split'
+}
+
+/** "Georgia leaned against: 18 against, 4 for." (#2431). Null where no reading took a side. */
+export function leanLine(name: string, against: number, forN: number): string | null {
+  const band = leanBand(against, forN)
+  if (!band) return null
+  const parts = [against > 0 ? `${fmt(against)} against` : null, forN > 0 ? `${fmt(forN)} for` : null].filter(Boolean)
+  return `${name} ${band}: ${parts.join(', ')}.`
+}
+
+/**
+ * #2431 (owner review, "No colour without data"): an area's colour on the shape map is one solid fill, never a left-to-right
+ * split (a split across a state read as county data). From the area's slices: where only one side is drawn, that side's colour;
+ * where both are, the side with at least `LEAN_SHARE` of the sided slices, else the neutral split colour; where none is, the
+ * commonest colour (grey by meetings, or the not-checked hatch).
+ */
+export function solidColour(colours: readonly string[], restrict: boolean): string {
+  const against = new Set([readingColor('against', false, restrict), readingColor('against', true, restrict), BOX_COLORS.against])
+  const forSet = new Set([readingColor('for', false, restrict), readingColor('for', true, restrict), BOX_COLORS.for])
+  const mode = (list: readonly string[]): string => {
+    const n = new Map<string, number>()
+    for (const c of list) n.set(c, (n.get(c) ?? 0) + 1)
+    return [...n].sort((x, y) => y[1] - x[1])[0]?.[0] ?? BOX_COLORS.none
+  }
+  const a = colours.filter((c) => against.has(c))
+  const f = colours.filter((c) => forSet.has(c))
+  if (a.length === 0 && f.length === 0) return mode(colours)
+  if (f.length === 0) return mode(a)
+  if (a.length === 0) return mode(f)
+  const share = a.length / (a.length + f.length)
+  if (share >= LEAN_SHARE) return mode(a)
+  if (1 - share >= LEAN_SHARE) return mode(f)
+  return BOX_COLORS.neutral
+}
+
+export type StateLean = 'for' | 'against' | 'neither' | 'none'
+
+/**
+ * #2458: which way a state leans, from the same counts the national waffle draws its squares from (a v4 reading's
+ * `readingSquares`, else its one `readingFill`, else the speaker counts), so the national map and the drilled map agree.
+ * For against against only: with "Exclude neutral" ticked, neutral and no-side readings never win; unticked, a neutral band
+ * larger than the sided ones reads as neither. Where both sides are drawn, `LEAN_SHARE` of the sided counts decides, else
+ * neither. A state with no meetings is `none`. Never a 40-slot mode, so rounding cannot flip it.
+ */
+export function stateLean(st: StateStance | undefined, o: { neutral?: TopicNeutral; restrict?: boolean; meetings?: number } = {}): StateLean {
+  const meetings = o.meetings ?? st?.meetings ?? 0
+  if (!st) return meetings > 0 ? 'neither' : 'none'
+  if (st.readingNotChecked) return meetings > 0 ? 'neither' : 'none'
+  const c: StanceCounts | null | undefined = st.readingSquares ?? (st.readingFill === 'for' || st.readingFill === 'against' ? { speakers_for: st.readingFill === 'for' ? 1 : 0, speakers_against: st.readingFill === 'against' ? 1 : 0, speakers_question: 0, speakers_neutral: 0 } : st.readingFill === 'neutral' ? null : st)
+  const f = Math.max(0, c?.speakers_for ?? 0)
+  const a = Math.max(0, c?.speakers_against ?? 0)
+  const n = o.neutral === 'include' ? Math.max(0, c?.speakers_neutral ?? 0) : 0
+  if (f + a === 0 || n > f + a) return meetings > 0 || speakersOf(st) > 0 ? 'neither' : 'none'
+  if (a === 0) return 'for'
+  if (f === 0) return 'against'
+  const share = a / (a + f)
+  if (share >= LEAN_SHARE) return 'against'
+  if (1 - share >= LEAN_SHARE) return 'for'
+  return 'neither'
+}
+
+/** A lean as one of the three colours (#2449): its side in full, the one grey for neither, the light base for none. */
+export function leanColour(lean: StateLean, restrict: boolean): string {
+  if (lean === 'for' || lean === 'against') return readingColor(lean, false, restrict)
+  return lean === 'neither' ? NEITHER_COLOR : COUNTY_LIGHT
+}
+
+/** One county's fill on the drilled state's Comments view, and whose reading it is. */
+export interface CountyFill {
+  /** One solid colour. */
+  colour: string
+  /** True when the county's own readings reach the rule; false when it shows its state's national colour. */
+  own: boolean
+  /** True for a county with no meetings: the light base, not its state's colour. */
+  blank?: boolean
+}
+
+/**
+ * #2468 (owner, 8 Dec 2026, reversing #2441): a county whose readings reach the rule takes its own for / against / grey; every
+ * other county, with meetings or without, is the one grey of the key's "Unknown", at full opacity. The state's overall lean is
+ * never painted on a county. `meetings` only marks
+ * `blank` (no meetings) so the note and the card can still tell the two apart. Pure; the ids are the state's county feature ids.
+ */
+export function countyFills(ids: readonly string[], own: ReadonlyMap<string, readonly string[]>, restrict = false, meetings?: ReadonlyMap<string, number>): Map<string, CountyFill> {
+  const out = new Map<string, CountyFill>()
+  for (const id of ids) {
+    const c = own.get(id)
+    if (c) out.set(id, { colour: countySolid(c, restrict), own: true })
+    else if (meetings && (meetings.get(id) ?? 0) <= 0) out.set(id, { colour: NEITHER_COLOR, own: false, blank: true })
+    else out.set(id, { colour: NEITHER_COLOR, own: false })
+  }
+  return out
+}
+
+/**
+ * How many counties carry their own reading: "6 of 67 counties have a reading of their own; the other 61 are grey, Unknown."
+ * Null when there is nothing to say (no counties, or all of them carry their own).
+ */
+export function countySourceNote(_stateName: string, fills: ReadonlyMap<string, CountyFill>): string | null {
+  const total = fills.size
+  const own = [...fills.values()].filter((f) => f.own).length
+  if (total === 0 || own === total) return null
+  if (own === 0) return 'No county has a reading of its own yet; every county is grey, Unknown.'
+  return `${fmt(own)} of ${fmt(total)} counties have a reading of their own; the other ${fmt(total - own)} are grey, Unknown.`
+}
+
+
+/** A viewBox of exactly `aspect` (width over height) around a bounding box, grown by `pad` each side, never under `minW` wide. */
+export function fitFrame(b: [number, number, number, number], aspect: number, pad = 0.14, minW = 60): [number, number, number, number] {
+  let w = Math.max(minW, (b[2] - b[0]) * (1 + pad * 2))
+  let h = Math.max(minW / aspect, (b[3] - b[1]) * (1 + pad * 2))
+  if (w / h < aspect) w = h * aspect
+  else h = w / aspect
+  return [(b[0] + b[2]) / 2 - w / 2, (b[1] + b[3]) / 2 - h / 2, w, h]
+}
+
+/** One side's line in the drilled callout (#2515): the public's or the officials' meetings for and against. */
+export interface SideRow {
+  who: 'Public' | 'Officials'
+  /** False when no meeting here has been read for this side: the card says "not read yet", never 0. */
+  read: boolean
+  against: number
+  for: number
+}
+
+/**
+ * #2515 (owner, 8 Dec 2026: "some idea of public for/against and officials for/against with color in the call out"): both
+ * sides for one area, from the state's two `places` answers (side=public and side=council), each its own real counts.
+ */
+export function sideRows(publicArea?: TopicAreaReading | null, officialsArea?: TopicAreaReading | null): SideRow[] {
+  const row = (who: SideRow['who'], a?: TopicAreaReading | null): SideRow =>
+    a && a.meetings_read > 0 ? { who, read: true, against: a.against_meetings, for: a.for_meetings } : { who, read: false, against: 0, for: 0 }
+  return [row('Public', publicArea), row('Officials', officialsArea)]
+}
+
+/** The swatch colours of the callout's side rows: the map's own against and for colours. */
+export const SIDE_ROW_COLORS = { against: readingColor('against'), for: readingColor('for') } as const

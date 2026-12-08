@@ -63,7 +63,8 @@ export const QUESTION_COLOR = tint(BOX_COLORS.neutral, 0.45)
  * #1117: an area with no counted speakers where Jev (an AI classifier) read the public as mostly opposed in at least one
  * meeting: a lighter tint of the Spoke against colour, so it reads as related to, but not the same as, counted speakers.
  */
-export const PUBLIC_AGAINST_COLOR = tint(BOX_COLORS.against, 0.45)
+// #2275 (owner, 7 Dec 2026): "I prefer red and green, the milder variations seem confusing": full red, no pink.
+export const PUBLIC_AGAINST_COLOR = BOX_COLORS.against
 /** #1117: the outline around an area where Jev read officials as siding against the public. */
 export const DISAGREEMENT_STROKE = '#1c1917'
 // Only the data center maps draw this tint (the speaker maps).
@@ -82,7 +83,7 @@ export interface LeanCounts extends OfficialActionCounts {
 const count = (n: number | null | undefined) => Math.max(0, n || 0)
 
 /**
- * The hover line for an area's AI reading, or null when both counts are 0: "AI reading: the public mostly opposed in 3
+ * The hover line for an area's reading, or null when both counts are 0: "The public mostly opposed in 3
  * meetings; officials sided against the public in 1." Supported and mixed readings are never served, so never shown.
  */
 export function leanLine(l: LeanCounts | null | undefined): string | null {
@@ -121,8 +122,9 @@ export interface OfficialActionCounts {
 }
 export type OfficialSide = 'official_against' | 'official_for'
 export const OFFICIAL_COLORS: Record<OfficialSide, string> = {
-  official_against: tint(BOX_COLORS.against, 0.7),
-  official_for: tint(BOX_COLORS.for, 0.6),
+  // #2275: full red and green, no lighter tints.
+  official_against: BOX_COLORS.against,
+  official_for: BOX_COLORS.for,
 }
 export const OFFICIAL_ACTION_NOTE_LABEL = 'Where the public didn’t comment'
 
@@ -187,3 +189,6 @@ export function officialBands(l: OfficialActionCounts | null | undefined, meetin
   while (out.length < boxes) out.push(null)
   return out
 }
+
+/** The map card's rank mark (#2491): neutral ink, never a side colour, so a rank can't read as for or against. */
+export const RANK_INK = '#292524'

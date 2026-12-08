@@ -21,6 +21,13 @@ describe('resolveStoryScope', () => {
     expect(r.level).toBe('state')
     expect(r.reason).toBe("Testville has no meetings on data centers, too few to call. Its county isn't on record, so this shows Alabama (70 meetings).")
   })
+  it('hero line: only the shown state\'s own count, said once (#2499)', () => {
+    const r = resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 2, county: 'unavailable', stateMeetings: 89 })
+    expect(r.heroLine).toBe('Alabama had 89 meetings on data centers.')
+    expect(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 5, stateMeetings: 70 }).heroLine).toBeNull()
+    expect(resolveStoryScope({ ...base, stateMeetings: 4 }).heroLine).toBeNull()
+    expect(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: 2, county: { name: 'Test County', meetings: 7 }, stateMeetings: 70 }).heroLine).toBeNull()
+  })
   it('keeps the city while its count is unknown', () => {
     expect(resolveStoryScope({ ...base, city: 'Testville', cityMeetings: null }).level).toBe('city')
   })

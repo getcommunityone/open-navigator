@@ -103,7 +103,7 @@ export default function Analytics() {
           <div className="bg-white rounded-lg shadow-sm p-6 border-l-4" style={{ borderColor: '#354F52' }}>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-gray-600 uppercase tracking-wide">
+                <p className="text-sm font-medium text-gray-600">
                   Local Governments
                 </p>
                 <p className="mt-2 text-3xl font-bold" style={{ color: '#354F52' }}>

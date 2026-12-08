@@ -22,6 +22,7 @@ import functools
 import json
 import re
 from typing import Any, Dict, List, Literal, Optional
+from urllib.parse import parse_qs, urlsplit
 
 import asyncpg
 from core_lib.text import normalize_place_name, place_name_sql
@@ -2114,6 +2115,16 @@ class TopicPlaceMeeting(BaseModel):
     snippet: Optional[str] = Field(
         None, description="Verbatim matched passage, matched words wrapped in <mark>; null when the source has none."
     )
+    youtube_id: Optional[str] = Field(
+        None, description="The recording's 11-character YouTube id when video_url is a YouTube URL (#2450); else null."
+    )
+    start_seconds: Optional[int] = Field(None, description="Seconds into the recording where the passage starts; null when unknown.")
+    speaker_label: Optional[str] = Field(
+        None,
+        description='Who said the passage, from meeting_passage_speaker (#2450): "First L." for anyone but an official, '
+        "an official's name as recorded; null when the record names no one.",
+    )
+    speaker_role: Optional[str] = Field(None, description="The speaker's role as recorded; null without a speaker.")
 
 
 class TopicPlaceMeetings(BaseModel):
@@ -2128,7 +2139,7 @@ class TopicPlaceMeetings(BaseModel):
 # One row per meeting (its first passage is the snippet), newest first. state_code is the story's state.
 _DC_PLACE_MEETINGS_SQL = """
     WITH first_passage AS (
-        SELECT DISTINCT ON (m.video_id) m.video_id, m.video_url, m.meeting_title, m.meeting_date, m.jurisdiction_id,
+        SELECT DISTINCT ON (m.video_id) m.data_center_meeting_mention_id AS passage_id, m.video_id, m.video_url, m.meeting_title, m.meeting_date, m.jurisdiction_id,
                m.jurisdiction_name, m.start_seconds::float8 AS start_seconds, m.evidence
         FROM data_center_meeting_mention m
         WHERE m.state_code = $1 AND m.jurisdiction_id = ANY($2::text[])
@@ -2146,8 +2157,8 @@ _DC_PLACE_MEETINGS_SQL = """
 # government name (a name two of the topic's governments share in the state is left out rather than guessed).
 _TOPIC_PLACE_MEETINGS_SQL = """
     WITH hits AS (
-        SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
-               v.jurisdiction_id, j.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+        SELECT l.topic_transcript_link_id AS passage_id, l.video_id, l.video_url, l.event_title AS meeting_title,
+               l.event_date AS meeting_date, v.jurisdiction_id, j.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
         FROM topic_transcript_link l
         JOIN meeting_video_jurisdiction v ON v.video_id = l.video_id
         LEFT JOIN LATERAL (
@@ -2175,8 +2186,8 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
                 AND lower(btrim(q.jurisdiction_name)) = lower(btrim(p.jurisdiction_name))
           )
     ), hits AS (
-        SELECT l.video_id, l.video_url, l.event_title AS meeting_title, l.event_date AS meeting_date,
-               i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
+        SELECT l.topic_transcript_link_id AS passage_id, l.video_id, l.video_url, l.event_title AS meeting_title,
+               l.event_date AS meeting_date, i.jurisdiction_id, i.jurisdiction_name, NULL::float8 AS start_seconds, l.evidence_passage AS evidence
         FROM topic_transcript_link l
         JOIN ids i ON i.name_key = lower(btrim(l.jurisdiction_name))
         WHERE l.topic_id = $1 AND l.state_code = $2 AND """ + not_student_event("l") + """
@@ -2188,7 +2199,67 @@ _TOPIC_PLACE_MEETINGS_NAME_SQL = """
 """
 
 
-def shape_place_meeting(r: Any, meeting_urls: dict[str, str]) -> TopicPlaceMeeting:
+_YOUTUBE_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+_YOUTUBE_HOSTS = frozenset({"youtube.com", "m.youtube.com", "music.youtube.com", "youtube-nocookie.com", "youtu.be"})
+
+
+def youtube_id_from_url(url: Optional[str], video_id: Optional[str] = None) -> Optional[str]:
+    """The YouTube id of a recording (#2450): parsed from a YouTube ``url`` (watch?v=, youtu.be/, /embed/, /live/,
+    /shorts/, /v/), else ``video_id`` when it is 11 characters and the URL is YouTube's. None for any other host."""
+    if not url:
+        return None
+    try:
+        parts = urlsplit(url.strip())
+    except ValueError:
+        return None
+    host = (parts.hostname or "").lower().removeprefix("www.")
+    if host not in _YOUTUBE_HOSTS:
+        return None
+    segs = [s for s in parts.path.split("/") if s]
+    found: Optional[str] = None
+    if host == "youtu.be":
+        found = segs[0] if segs else None
+    elif segs and segs[0] == "watch":
+        found = (parse_qs(parts.query).get("v") or [None])[0]
+    elif len(segs) >= 2 and segs[0] in {"embed", "live", "shorts", "v"}:
+        found = segs[1]
+    if found and _YOUTUBE_ID.fullmatch(found):
+        return found
+    return video_id if video_id and _YOUTUBE_ID.fullmatch(video_id) else None
+
+
+# Who said each listed passage (#2450): the same self-introduction attribution the story maps' hover cards use (#1231).
+_DC_PASSAGE_SPEAKER_SQL = f"""
+    SELECT s.data_center_meeting_mention_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    FROM meeting_passage_speaker s
+    WHERE s.data_center_meeting_mention_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+      {TIER_FILTER}
+"""
+_TOPIC_PASSAGE_SPEAKER_SQL = f"""
+    SELECT s.topic_transcript_link_id AS passage_id, s.speaker_kind, s.speaker_display_name, s.speaker_role
+    FROM meeting_passage_speaker s
+    WHERE s.topic_transcript_link_id = ANY($1::text[]) AND s.speaker_display_name IS NOT NULL
+      {TIER_FILTER}
+"""
+
+
+async def place_meeting_speakers(conn: Any, rows: List[Any], is_dc: bool) -> dict[str, dict[str, Any]]:
+    """passage_id -> its meeting_passage_speaker row, where the record names one. A serving copy without the table
+    (or a column) gives no speakers, and the meetings are still served."""
+    ids = [str(r["passage_id"]) for r in rows if r.get("passage_id")]
+    if not ids:
+        return {}
+    try:
+        found = await fetch_tier_aware(
+            conn, _DC_PASSAGE_SPEAKER_SQL if is_dc else _TOPIC_PASSAGE_SPEAKER_SQL, ids, what="topic meetings by place"
+        )
+    except asyncpg.exceptions.PostgresError as e:
+        logger.warning("topic meetings by place: meeting_passage_speaker unavailable ({}); speakers null", e)
+        return {}
+    return {str(r["passage_id"]): dict(r) for r in found}
+
+
+def shape_place_meeting(r: Any, meeting_urls: dict[str, str], speaker: Optional[Any] = None) -> TopicPlaceMeeting:
     video_id = str(r["video_id"])
     page = meeting_urls.get(video_id)
     secs = r.get("start_seconds")
@@ -2199,6 +2270,8 @@ def shape_place_meeting(r: Any, meeting_urls: dict[str, str]) -> TopicPlaceMeeti
         if url and secs is not None and "youtu" in url:
             url = f"{url}{'&' if '?' in url else '?'}t={int(secs)}s"
     date_ = r.get("meeting_date")
+    # A resident's name is cut to "First L." here whatever the table holds; officials keep name and role (#1231).
+    name, role = speaker_fields(speaker)
     return TopicPlaceMeeting(
         meeting_id=video_id,
         jurisdiction_id=r.get("jurisdiction_id"),
@@ -2207,6 +2280,10 @@ def shape_place_meeting(r: Any, meeting_urls: dict[str, str]) -> TopicPlaceMeeti
         meeting_title=r.get("meeting_title"),
         url=url,
         snippet=(r.get("evidence") or None),
+        youtube_id=youtube_id_from_url(r.get("video_url"), video_id),
+        start_seconds=int(secs) if secs is not None else None,
+        speaker_label=name,
+        speaker_role=role,
     )
 
 
@@ -2248,6 +2325,7 @@ async def topic_meetings_by_place(
                     logger.warning("topic meetings by place: source mart unavailable ({})", e)
                     return TopicPlaceMeetings(topic=key, state_code=state_code, available=False)
                 urls = await said_meeting_urls(conn, [str(r["video_id"]) for r in rows])
+                speakers = await place_meeting_speakers(conn, rows, is_dc)
         except Exception as exc:  # noqa: BLE001
             logger.exception("topic meetings by place failed")
             span.record_exception(exc)
@@ -2257,7 +2335,7 @@ async def topic_meetings_by_place(
         return await redact_response(
             TopicPlaceMeetings(
                 topic=key, state_code=state_code, available=True, total=total,
-                items=[shape_place_meeting(r, urls) for r in rows],
+                items=[shape_place_meeting(r, urls, speakers.get(str(r.get("passage_id")))) for r in rows],
             ),
             SNIPPET_FIELDS | {"snippet", "meeting_title"},
             state_code=state_code,

@@ -75,7 +75,7 @@ export default function HeroStateSilhouetteBadge({
               </div>
             )}
           </div>
-          <p className="mb-0.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#84A98C]">{state}</p>
+          <p className="mb-0.5 text-[11px] font-semibold text-[#84A98C]">{state}</p>
           <p className="text-sm font-medium text-[#354F52]">{label}</p>
         </div>
       </div>

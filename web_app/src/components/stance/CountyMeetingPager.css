@@ -1,0 +1,99 @@
+/* The picked county's meetings, one per page (#2450): in the story's card slot beside the map, or under the map's side
+   notes where there is no slot (a phone). */
+.county-pager {
+  position: relative;
+  margin: 8px 0 0;
+  padding: 10px 12px 8px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--paper-raised, #fff);
+  max-width: 640px;
+}
+.county-pager:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+.stance-card-slot .county-pager {
+  margin: 0;
+  max-height: min(480px, 62svh);
+  overflow-y: auto;
+  box-shadow: 0 16px 36px rgba(28, 25, 23, 0.18);
+}
+.county-pager-summary {
+  margin: 0 36px 8px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.county-pager-card {
+  margin: 0;
+}
+.county-pager-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 8px;
+}
+.county-pager-pos {
+  min-width: 5em;
+  text-align: center;
+  font-size: 14px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.county-pager-btn {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.county-pager-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.county-pager-btn:focus-visible,
+.county-pager-close:focus-visible {
+  outline: 2px solid #0f766e;
+  outline-offset: 2px;
+}
+.county-pager .county-pager-close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.county-pager-place {
+  margin: 0 36px 2px 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.county-pager-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+  text-align: center;
+}
+.county-pager .qcard.qcard--lead .qcard-quote {
+  -webkit-line-clamp: 6;
+  line-clamp: 6;
+}

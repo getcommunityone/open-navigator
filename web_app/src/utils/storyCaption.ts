@@ -19,8 +19,15 @@
 //      Alabama talked about data centers in 2 meetings. …") and the subhead starts with the place.
 //   b. disagreement ("[Place] is divided on [topic]."): officials sided against the public at volume, or
 //      counted speakers split for and against.
+//   r. state_rising (#2464): where the topic is rising, as a share of recorded meetings (the topicsYoy rule), from both
+//      years' real counts: nationally the fastest-rising state with a clear lead ("In the last year [America]'s
+//      fastest-rising state on [T] is Texas: up 2.4 times on last year.", #2513), for a state its own rise ("[Ohio] is talking about [T] more and more: up
+//      80% on last year.").
 //   c. state_gap: the place leads the other states by meetings per 100,000 residents (Census ACS population, #2094; a state
 //      needs STATE_GAP_MIN_MEETINGS and a population on record), or the places in its state by meetings; a near tie names both.
+//      Conclusion first (#2464): "[America]'s most talkative state on [T] is South Dakota.", "[Ohio] talks about [T] more
+//      than any other state." state_least: a state that talks about it less than any other state. A title never says
+//      "population" or "per 100,000": the method is in the basis.
 //   d. volume: the place's meeting count.
 //   e. question: the topic's question.
 // Then the recorded record checks the result (#1289, utils/stanceEvidence): a stance headline whose side is the opposite of
@@ -29,7 +36,7 @@
 // `insufficient`) with the facts in its basis.
 // No caption or basis line ever states a zero ("0 spoke for"): a zero clause is left out (owner rule).
 import type { TopicCaptionFacts } from '../api/topics'
-import { countClauses } from './clauses'
+import { countClauses, handCountSentence } from './clauses'
 import { STORIES, storyScopeLabel, type StoryScope, type StoryTitlePart } from './dataStory'
 import { belowStanceMinimum, evidenceFacts, recordedEvidence, stanceSide, voteMajoritySide, voteSide, voteSideClause } from './stanceEvidence'
 import { GENERIC_POSITIONS, hasTopicPositions, positionVerdict, topicPositions, type PositionCounts, type TopicPositions } from './topicPositions'
@@ -59,10 +66,10 @@ export function isStrongLean(v: { kind: string; count?: number; of?: number }): 
 }
 
 /** The sentence that says when a title uses "hates" / "loves", for the method note under a map; null for a topic without them (#1711). */
-export function strongVerbNote(topicKey: string | null | undefined): string | null {
+export function strongVerbNote(topicKey: string | null | undefined, who: Who = 'public'): string | null {
   const c = topicKey ? CAPTION_COPY[topicKey] : undefined
   if (!c?.hates) return null
-  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when the public spoke in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, it reads "is divided on".`
+  return `The title says "${c.hates}" or "${c.loves ?? 'loves'}" only when ${WHO[who].tookSide} in at least ${STRONG_MIN_MEETINGS} meetings, at least ${Math.round(STRONG_MIN_SHARE * 100)}% of them leaned that way, and no more recorded decisions went the other way than went that way. A smaller majority reads "mostly opposes" or "mostly supports". Where more recorded decisions went the other way, it reads "is divided on".`
 }
 
 /** True when the title uses the topic's strong verb ("America hates data centers.", "Texas loves data centers."). */
@@ -85,6 +92,17 @@ export const STATE_GAP_MIN_MEETINGS = 50
 export const STATE_RANK_MAX = 3
 /** (c) City scope: meetings the place needs before it is ranked among its state's places. */
 export const PLACE_GAP_MIN_MEETINGS = 10
+/**
+ * (c2, #2464) "less than any other state": at least this many states listed, every one with a population, so the claim
+ * holds against every state (a state not listed has no meetings on the topic).
+ */
+export const LEAST_MIN_STATES = 50
+/** (r, #2464) Rising: this year's share of recorded meetings at least this many times last year's (1.5 = up 50%). */
+export const RISING_MIN_GROWTH = 1.5
+/** (r) Rising: meetings on the topic last year before a state's rise is measured (a rise from a handful is noise). */
+export const RISING_MIN_LAST_YEAR_MEETINGS = 10
+/** (r) National: the fastest state's growth over the next state's before it is named the fastest. */
+export const RISING_MIN_LEAD = 1.25
 
 // --- per-topic copy ------------------------------------------------------------------------------------------------
 
@@ -238,7 +256,9 @@ export type CaptionKind =
   | 'disagreement'
   | 'sentiment'
   | 'wider_sentiment'
+  | 'state_rising'
   | 'state_gap'
+  | 'state_least'
   | 'volume'
   | 'question'
   | 'insufficient'
@@ -258,6 +278,8 @@ export interface Caption {
   verdict?: 'against' | 'for' | 'split'
   /** True when the counts combine the public's and officials' readings (v4 `side=all`, #2085). */
   allSides?: boolean
+  /** True when the counts are the voting officials' alone (v4 `side=council`, #2103). */
+  council?: boolean
 }
 
 /** True when `facts.public_*` combine the public's and officials' readings (v4 `side=all`, #2085). */
@@ -265,16 +287,56 @@ export function isAllSides(facts: Pick<TopicCaptionFacts, 'side' | 'reading'> | 
   return facts?.side === 'all' && facts.reading !== 'v1'
 }
 
+/** Whose readings `facts.public_*` count (#2103): the public (the default and every v1 topic), both, or the voting officials only. */
+export type Who = 'public' | 'all' | 'council'
+
+export function whoOf(facts: Pick<TopicCaptionFacts, 'side' | 'reading'> | null | undefined): Who {
+  if (!facts || facts.reading === 'v1') return 'public'
+  return facts.side === 'all' ? 'all' : facts.side === 'council' ? 'council' : 'public'
+}
+
+/** Which group a caption speaks for. */
+const captionWho = (c: Pick<Caption, 'allSides' | 'council'>): Who => (c.allSides ? 'all' : c.council ? 'council' : 'public')
+
+/** The Caption flags for a group: `allSides` (both) or `council` (voting officials only); nothing for the public. */
+const whoTag = (who: Who): { allSides?: true; council?: true } => (who === 'all' ? { allSides: true } : who === 'council' ? { council: true } : {})
+
+/** The words for each group, so a title, basis and subhead name the group whose counts they print (web_app/CLAUDE.md, scope label). */
+const WHO: Record<Who, {
+  actor: string; mixedActor: string; be: string; opposed: string; poss: string
+  tookSide: string; whereTook: string; takingSide: string; noneFound: (topic: string) => string
+  silent: (n: string) => string; noneTook: string; noneIn: string
+}> = {
+  public: {
+    actor: 'the public', mixedActor: 'the public', be: 'was', opposed: 'the public mostly opposed', poss: "the public's",
+    tookSide: 'the public spoke', whereTook: 'where it spoke', takingSide: 'the public speaking',
+    noneFound: (t) => `no public comment on ${t}`,
+    silent: (n) => `In ${n} it didn't speak on it.`, noneTook: "the public didn't speak on", noneIn: 'the public spoke on it in none',
+  },
+  all: {
+    actor: 'the public or officials', mixedActor: 'the public and officials', be: 'were', opposed: 'the public or officials mostly opposed', poss: "the public's or officials'",
+    tookSide: 'the public or officials took a side', whereTook: 'where either took a side', takingSide: 'the public or officials taking a side',
+    noneFound: (t) => `neither the public nor officials taking a side on ${t}`,
+    silent: (n) => `In ${n} neither took a side.`, noneTook: 'neither the public nor officials took a side on', noneIn: 'neither the public nor officials took a side in any',
+  },
+  council: {
+    actor: 'voting officials', mixedActor: 'voting officials', be: 'were', opposed: 'voting officials mostly opposed', poss: "voting officials'",
+    tookSide: 'voting officials took a side', whereTook: 'where voting officials took a side', takingSide: 'voting officials taking a side',
+    noneFound: (t) => `no voting official taking a side on ${t}`,
+    silent: (n) => `In ${n} no voting official took a side.`, noneTook: 'no voting official took a side on', noneIn: 'no voting official took a side in any',
+  },
+}
+
 /**
  * The majority clause for a topic story's Positions headline (#2085): keeps singular "the public mostly was against …"
  * when `allSides` is false, and plural "the public and officials were mostly against …" / "mostly favored …" when true.
  */
-export function positionsMajorityClause(verb: string, topic: string, allSides = false): string {
+export function positionsMajorityClause(verb: string, topic: string, who: Who | boolean = 'public'): string {
   const clean = verb.replace(/^mostly /, '').replace(/ it$/, ` ${topic}`)
-  if (allSides) {
-    return clean.startsWith('were ')
-      ? `the public and officials were mostly ${clean.slice(5)}`
-      : `the public and officials mostly ${clean}`
+  const w: Who = who === true ? 'all' : who === false ? 'public' : who
+  if (w !== 'public') {
+    const a = WHO[w].mixedActor
+    return clean.startsWith('were ') ? `${a} were mostly ${clean.slice(5)}` : `${a} mostly ${clean}`
   }
   return `the public mostly ${clean.replace(/^were /, 'was ')}`
 }
@@ -288,9 +350,8 @@ const opposedObject = (copy: CaptionCopy): StoryTitlePart[] => copy.opposed ?? [
 const fillTopic = (parts: StoryTitlePart[], topic: string) =>
   parts.map((p) => (typeof p === 'string' ? p : p.blank === 'topic' ? topic : '')).join('')
 /** "In 283 meetings across 32 states, the public mostly opposed data centers." (no "AI reading" in visible copy, #1222: the map legend discloses it) */
-const opposedBasis = (against: number, where: string, object: string, allSides = false) =>
-  `In ${meetingsWord(against)} ${where}, ${allSides ? 'the public or officials mostly opposed' : PUBLIC_OPPOSED} ${object}.`
-const ORDINALS = ['', '', '2nd', '3rd', '4th', '5th']
+const opposedBasis = (against: number, where: string, object: string, who: Who = 'public') =>
+  `In ${meetingsWord(against)} ${where}, ${who === 'public' ? PUBLIC_OPPOSED : WHO[who].opposed} ${object}.`
 /** The facts answer the scope asked for (never a stale scope's numbers under the new label). */
 function factsMatchScope(facts: TopicCaptionFacts, scope: StoryScope): boolean {
   const want = scope.stateCode ?? null
@@ -302,22 +363,12 @@ function factsMatchScope(facts: TopicCaptionFacts, scope: StoryScope): boolean {
 type Speakers = NonNullable<TopicCaptionFacts['speakers']>
 
 /**
- * "29 speakers counted by hand in 4 states: 18 against and 3 for." (#1134): hand counts always name their scope (they
- * exist in few states, so "nationwide" would overstate them), larger side first, zero sides left out. Questions and no-side
- * speakers are not in the basis.
+ * The scope phrase of a hand count (#1134): hand counts exist in few states, so nationally they name how many ("in 4
+ * states") rather than "nationwide". The sentence itself is `handCountSentence` (utils/clauses), shared with the hero points.
  */
-function speakerBasis(sp: Speakers, where: string, national: boolean): string {
-  const total = sp.for + sp.against + sp.question + sp.neutral
+function handCountWhere(sp: Speakers, where: string, national: boolean): string {
   const states = sp.states ?? 0
-  const scope = national ? (states > 0 ? ` in ${fmt(states)} ${states === 1 ? 'state' : 'states'}` : '') : ` ${where}`
-  const sides = countClauses(
-    [
-      { n: sp.against, text: (n) => `${fmt(n)} against` },
-      { n: sp.for, text: (n) => `${fmt(n)} for` },
-    ],
-    { leadLarger: true },
-  )
-  return `${fmt(total)} ${total === 1 ? 'speaker' : 'speakers'} counted by hand${scope}${sides ? `: ${sides}` : ''}.`
+  return national ? (states > 0 ? ` in ${fmt(states)} ${states === 1 ? 'state' : 'states'}` : '') : ` ${where}`
 }
 
 /**
@@ -349,7 +400,7 @@ const NOT_ENOUGH_TEMPLATE: StoryTitlePart[] = ['Not enough recorded activity on 
  * it covers, so it never reads as contradicting the hand count: "A reading of all 71 meeting transcripts found the public
  * speaking on data centers in 8 (6 against and 2 split)." No zero is stated as a count.
  */
-function readingLine(c: PositionCounts, topic: string, words: TopicPositions, allSides = false): string {
+function readingLine(c: PositionCounts, topic: string, words: TopicPositions, who: Who = 'public'): string {
   const spoke = c.against + c.for + c.split
   const all = c.meetings != null && c.meetings <= c.read ? 'all ' : ''
   const of = `A reading of ${all}${fmt(c.read)} meeting ${c.read === 1 ? 'transcript' : 'transcripts'}`
@@ -361,13 +412,11 @@ function readingLine(c: PositionCounts, topic: string, words: TopicPositions, al
     ],
     { leadLarger: true },
   )
-  const main = allSides
-    ? spoke > 0
-      ? `${of} found the public or officials taking a side on ${topic} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`
-      : `${of} found neither the public nor officials taking a side on ${topic}.`
-    : spoke > 0
-      ? `${of} found the public speaking on ${topic} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`
-      : `${of} found no public comment on ${topic}.`
+  const w = WHO[who]
+  const main =
+    spoke > 0
+      ? `${of} found ${w.takingSide} on ${topic} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`
+      : `${of} found ${w.noneFound(topic)}.`
   const unread = c.meetings != null ? c.meetings - c.read : 0
   return unread > 0 ? `${main} ${meetingsWord(unread)} not read yet.` : main
 }
@@ -383,7 +432,7 @@ function checkAgainstRecord(c: Caption, topicKey: string, facts: TopicCaptionFac
   const place = national ? 'America' : storyScopeLabel(scope)
   if (belowStanceMinimum(e, topicKey)) {
     const own = positionCounts(facts, facts.meetings)
-    const reading = own ? readingLine(own, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), words ?? topicPositions(topicKey), isAllSides(facts)) : ''
+    const reading = own ? readingLine(own, CAPTION_COPY[topicKey]?.topic ?? topicKey.replace(/-/g, ' '), words ?? topicPositions(topicKey), whoOf(facts)) : ''
     return { kind: 'insufficient', template: NOT_ENOUGH_TEMPLATE, place, basis: [evidenceFacts(e), reading].filter(Boolean).join(' '), ai: Boolean(reading) }
   }
   // One rule for every level (#1781, owner 2026-12-04). A title without a strong verb gives way to "divided" when two
@@ -433,8 +482,8 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
   const sp = facts.speakers
   const dis = facts.disagreement_meetings ?? 0
   const words = chosen ?? topicPositions(topicKey)
-  const allSides = isAllSides(facts)
-  const sideTag = allSides ? { allSides: true as const } : {}
+  const who = whoOf(facts)
+  const sideTag = whoTag(who)
 
   // (p) The place's conclusion from the AI reading, in the topic's words (#1200).
   const own = positionCounts(facts, facts.meetings)
@@ -451,7 +500,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
         kind: 'position',
         template: positionTemplate(plain, words, v2, null),
         place,
-        basis: `${positionClaim(plain, words, v2, null, allSides)} ${positionBasis(own, words, where, dis, facts.lean_meetings, copy.topic, allSides)}`,
+        basis: `${positionClaim(plain, words, v2, null, who)} ${positionBasis(own, words, where, dis, facts.lean_meetings, copy.topic, who)}`,
         ai: true,
         verdict: v2.kind === 'majority' ? v2.side : 'split',
         ...sideTag,
@@ -464,7 +513,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
         template: positionTemplate(copy, words, v, null),
         place,
         // The title is the short conclusion (#1222); its count ("283 of 341 meetings where it spoke") leads the basis.
-        basis: `${positionClaim(copy, words, v, null, allSides)} ${positionBasis(own, words, where2, dis, facts.lean_meetings, copy.topic, allSides)}`,
+        basis: `${positionClaim(copy, words, v, null, who)} ${positionBasis(own, words, where2, dis, facts.lean_meetings, copy.topic, who)}`,
         ai: true,
         verdict: v.kind === 'majority' ? v.side : 'split',
         ...sideTag,
@@ -479,7 +528,7 @@ function pickFromReading(topicKey: string, facts: TopicCaptionFacts | null | und
   // Below the floor (or no reading): the rules below keep today's title; the line under it says how many meetings have a
   // reading so far (#1200).
   // An older API without the split and silent counts gets no note (it can't tell none from not sent).
-  const readingNote = hasTopicPositions(topicKey) && hasPositions && facts.lean_meetings != null ? readingSoFar(own, facts.meetings ?? null, copy.topic, where, facts.lean_meetings, allSides) : null
+  const readingNote = hasTopicPositions(topicKey) && hasPositions && facts.lean_meetings != null ? readingSoFar(own, facts.meetings ?? null, copy.topic, where, facts.lean_meetings, who) : null
   const withNote = (c: Caption): Caption =>
     readingNote && c.kind !== 'question' && !c.ai ? { ...c, basis: [c.basis, readingNote].filter(Boolean).join(' ') } : c
   const legacy = pickLegacy(copy, topicKey, facts, scope, { national, level, label, place, where, sp, dis, question, widerFn })
@@ -526,9 +575,9 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
       // Nationally the basis names how many states the meetings span (#1134): "In 283 meetings across 32 states, …".
       const leanStates = facts.public_against_states ?? 0
       const leanWhere = national && leanStates > 1 ? `across ${fmt(leanStates)} states` : where
-      const allSides = isAllSides(facts)
-      const lean = leanPasses ? opposedBasis(against, leanWhere, fillTopic(object, copy.topic), allSides) : ''
-      const counted = speakersPass && sp ? speakerBasis(sp, where, national) : ''
+      const who = whoOf(facts)
+      const lean = leanPasses ? opposedBasis(against, leanWhere, fillTopic(object, copy.topic), who) : ''
+      const counted = speakersPass && sp ? (handCountSentence(sp, handCountWhere(sp, where, national)) ?? '') : ''
       return {
         kind: 'sentiment',
         // The count is in the basis (#1222): the title is the conclusion only.
@@ -537,7 +586,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
         place,
         basis: [lean, counted].filter(Boolean).join(' '),
         ai: leanPasses,
-        ...(allSides ? { allSides: true as const } : {}),
+        ...whoTag(who),
       }
     }
   }
@@ -558,7 +607,7 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
     const lo = Math.min(sp.for, sp.against)
     const hi = Math.max(sp.for, sp.against)
     if (lo >= SPLIT_MIN_SPEAKERS_PER_SIDE && lo / (lo + hi) >= SPLIT_MIN_MINORITY_SHARE) {
-      return { kind: 'disagreement', template: [P, ' is divided on ', T, '.'], place, basis: speakerBasis(sp, where, national), ai: false }
+      return { kind: 'disagreement', template: [P, ' is divided on ', T, '.'], place, basis: handCountSentence(sp, handCountWhere(sp, where, national)), ai: false }
     }
   }
 
@@ -567,7 +616,11 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   const wider = widerFn ? widerFn() : stanceVerb ? widerSentiment(copy, facts, label, level, scope.stateName ?? null) : null
   if (wider) return wider
 
-  // (c) Volume with state differences.
+  // (r) Where the topic is rising (#2464), compared as a share of recorded meetings.
+  const rising = stateRising(copy, facts, scope)
+  if (rising) return rising
+
+  // (c) The most (or, for a state, the least) per capita.
   const gap = stateGap(copy, facts, scope)
   if (gap) return gap
 
@@ -633,7 +686,9 @@ function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, 
   if (own) {
     // `{T}` is the topic control's place in the sentence (#1290): "[America] mostly wants [water fluoridation] ended."
     const [before, after = ''] = own.split('{T}')
-    return own.includes('{T}') ? [name, ` ${before}`, T, `${after}.`] : [name, ` ${own}.`]
+    if (own.includes('{T}')) return [name, ` ${before}`, T, `${after}.`]
+    // #2134: a title that names the action itself ("’s meetings mostly backed adding shelter and services") joins the place with no space.
+    return [name, own.startsWith('\u2019s ') ? `${own}.` : ` ${own}.`]
   }
   return [name, v.side === 'against' ? ' mostly opposes ' : ' mostly supports ', T, '.']
 }
@@ -643,27 +698,22 @@ function positionTemplate(copy: CaptionCopy, words: TopicPositions, v: Verdict, 
  * scope's own ("The public was against data centers in 283 of 341 meetings where it spoke."); a name: a broader scope's
  * ("Across America, the public was against …").
  */
-function positionClaim(copy: CaptionCopy, words: TopicPositions, v: Verdict, name: string | null, allSides = false): string {
+function positionClaim(copy: CaptionCopy, words: TopicPositions, v: Verdict, name: string | null, who: Who = 'public'): string {
   const lead = name ? `Across ${name}, ` : ''
   const cap = (t: string) => (name ? t : t.charAt(0).toUpperCase() + t.slice(1))
+  const w = WHO[who]
   if (v.kind === 'split') {
-    return allSides
-      ? `${lead}${cap('the public and officials were mixed on ')}${copy.topic} in the ${meetingsWord(v.of)} where either took a side.`
-      : `${lead}${cap('the public was mixed on ')}${copy.topic} in the ${meetingsWord(v.of)} where it spoke.`
+    return `${lead}${cap(`${w.mixedActor} ${w.be} mixed on `)}${copy.topic} in the ${meetingsWord(v.of)} ${w.whereTook}.`
   }
   if (v.side === 'against' && copy.hates) {
-    return allSides
-      ? `${lead}${cap('the public or officials were against ')}${copy.topic} in ${fmt(v.count)} of ${meetingsWord(v.of)} where either took a side.`
-      : `${lead}${cap('the public was against ')}${copy.topic} in ${fmt(v.count)} of ${meetingsWord(v.of)} where it spoke.`
+    return `${lead}${cap(`${w.actor} ${w.be} against `)}${copy.topic} in ${fmt(v.count)} of ${meetingsWord(v.of)} ${w.whereTook}.`
   }
   if (words === GENERIC_POSITIONS) {
     const side = v.side === 'against' ? 'mostly opposed' : 'mostly supported'
-    return allSides
-      ? `${lead}${cap(`the public or officials ${side} `)}${copy.topic} in ${fmt(v.count)} of ${meetingsWord(v.of)} where either took a side.`
-      : `${lead}${cap(`the public ${side} `)}${copy.topic} in ${fmt(v.count)} of ${meetingsWord(v.of)} where it spoke.`
+    return `${lead}${cap(`${w.actor} ${side} `)}${copy.topic} in ${fmt(v.count)} of ${meetingsWord(v.of)} ${w.whereTook}.`
   }
   const verb = v.side === 'against' ? words.againstVerb : words.forVerb
-  return `${lead}${cap('most meetings ')}${verb}: ${fmt(v.count)} of ${fmt(v.of)} ${allSides ? 'where the public or officials took a side' : 'where the public spoke'}.`
+  return `${lead}${cap('most meetings ')}${verb}: ${fmt(v.count)} of ${fmt(v.of)} where ${w.tookSide}.`
 }
 
 /** The place's own meeting count, leading its facts when the title is a broader scope's (#1222). */
@@ -685,21 +735,21 @@ function countWord(label: string, side: 'for' | 'against', plain: boolean): stri
   return label.toLowerCase()
 }
 
-function positionBasis(c: PositionCounts, words: TopicPositions, where: string, disagreement = 0, leanMeetings?: number | null, topic?: string, allSides = false): string {
+function positionBasis(c: PositionCounts, words: TopicPositions, where: string, disagreement = 0, leanMeetings?: number | null, topic?: string, who: Who = 'public'): string {
   const spoke = c.against + c.for + c.split
   const sides = countClauses(
     [
-      { n: c.against, text: (n) => `${fmt(n)} ${countWord(words.against, 'against', words === GENERIC_POSITIONS && allSides)}` },
-      { n: c.for, text: (n) => `${fmt(n)} ${countWord(words.for, 'for', words === GENERIC_POSITIONS && allSides)}` },
+      { n: c.against, text: (n) => `${fmt(n)} ${countWord(words.against, 'against', words === GENERIC_POSITIONS && who !== 'public')}` },
+      { n: c.for, text: (n) => `${fmt(n)} ${countWord(words.for, 'for', words === GENERIC_POSITIONS && who !== 'public')}` },
       { n: c.split, text: (n) => `both sides spoke at ${fmt(n)}` },
     ],
     { leadLarger: true },
   )
   // "Read" is a different count from "where it came up" (#1705): when the two differ, say both, in the scope's own numbers.
   const readOf = c.meetings != null && c.meetings > c.read ? `Of ${meetingsWord(c.read)} read so far (of ${fmt(c.meetings)} where it came up) ${where}` : `Of ${meetingsWord(c.read)} read ${where}`
-  const whoSpoke = allSides ? 'the public or officials took a side' : 'the public spoke'
+  const whoSpoke = WHO[who].tookSide
   const parts = [`${readOf}, ${whoSpoke}${topic ? ` on ${topic}` : ''} in ${fmt(spoke)}${sides ? ` (${sides})` : ''}.`]
-  if (c.silent > 0) parts.push(allSides ? `In ${fmt(c.silent)} neither took a side.` : `In ${fmt(c.silent)} it didn't speak on it.`)
+  if (c.silent > 0) parts.push(WHO[who].silent(fmt(c.silent)))
   // Readings in labels outside the question's choices (#1204) were read, but count in none of the four.
   const lean = Math.max(c.read, leanMeetings ?? c.read)
   if (lean > c.read) parts.push(`${meetingsWord(lean - c.read)} more have a reading in labels this page can't show yet.`)
@@ -710,27 +760,23 @@ function positionBasis(c: PositionCounts, words: TopicPositions, where: string, 
 }
 
 /** How far the reading has got, for the line under a title that has no conclusion yet (#1200). Empty with nothing to say. */
-function readingSoFar(c: PositionCounts | null, meetings: number | null, topic: string, where: string, leanMeetings: number | null, allSides = false): string {
+function readingSoFar(c: PositionCounts | null, meetings: number | null, topic: string, where: string, leanMeetings: number | null, who: Who = 'public'): string {
   // Readings whose label is outside the question's choices (#1204) are counted in none of the four; say so, never hide them.
   const unusable = Math.max(0, (leanMeetings ?? 0) - (c?.read ?? 0))
   const tail = unusable > 0 ? ` ${meetingsWord(unusable)} more have a reading in labels this page can't show yet.` : ''
   if (!c) {
     return meetings && !unusable
-      ? `No meeting ${where} has a reading of ${allSides ? "the public's or officials'" : "the public's"} position in these counts yet.`
+      ? `No meeting ${where} has a reading of ${WHO[who].poss} position in these counts yet.`
       : tail.trim()
   }
   const spoke = c.against + c.for + c.split
   const of = meetings != null && meetings >= c.read ? ` of ${fmt(meetings)}` : ''
   const verb = c.read === 1 && !of ? 'has' : 'have'
   const head = `${fmt(c.read)}${of} ${c.read === 1 && !of ? 'meeting' : 'meetings'} ${verb} a reading so far`
-  if (allSides) {
-    return spoke > 0
-      ? `${head}; the public or officials took a side on ${topic} in ${fmt(spoke)}, too few for a conclusion.${tail}`
-      : `${head}; in ${c.read === 1 ? 'it' : 'all of them'} neither the public nor officials took a side on ${topic}.${tail}`
-  }
+  const w = WHO[who]
   return spoke > 0
-    ? `${head}; the public spoke on ${topic} in ${fmt(spoke)}, too few for a conclusion.${tail}`
-    : `${head}; in ${c.read === 1 ? 'it' : 'all of them'} the public didn't speak on ${topic}.${tail}`
+    ? `${head}; ${w.tookSide} on ${topic} in ${fmt(spoke)}, too few for a conclusion.${tail}`
+    : `${head}; in ${c.read === 1 ? 'it' : 'all of them'} ${w.noneTook} ${topic}.${tail}`
 }
 
 /**
@@ -755,19 +801,15 @@ function widerPosition(
     if (!name) continue
     const m = facts.meetings
     const spoke = own ? own.against + own.for + own.split : 0
-    const allSides = isAllSides(facts)
+    const who = whoOf(facts)
     // The place's own reading as it is; never a zero (owner rule), and nothing when its read failed (null).
     const ownLine = !own
       ? facts.lean_meetings === 0
         ? 'None has been read yet.'
         : ''
       : spoke === 0
-        ? allSides
-          ? `Of its ${meetingsWord(own.read)} read, neither the public nor officials took a side in any.`
-          : `Of its ${meetingsWord(own.read)} read, the public spoke on it in none.`
-        : allSides
-          ? `Of its ${meetingsWord(own.read)} read, the public or officials took a side in ${fmt(spoke)}, under the ${fmt(HATES_MIN_MEETINGS[level])} a conclusion of its own needs.`
-          : `Of its ${meetingsWord(own.read)} read, the public spoke in ${fmt(spoke)}, under the ${fmt(HATES_MIN_MEETINGS[level])} a conclusion of its own needs.`
+        ? `Of its ${meetingsWord(own.read)} read, ${WHO[who].noneIn}.`
+        : `Of its ${meetingsWord(own.read)} read, ${WHO[who].tookSide} in ${fmt(spoke)}, under the ${fmt(HATES_MIN_MEETINGS[level])} a conclusion of its own needs.`
     // #1807: the broader scope's recorded votes come with it, so the town runs the same record check the scope's own page
     // does and shows exactly its title, strong verb or "is divided on" included. An older server sends no `votes` key:
     // then the check cannot be run and the title stays without a strong verb, as before.
@@ -779,7 +821,7 @@ function widerPosition(
     const votes = sideOf(e)
     const claim = v.kind === 'majority' ? v.side : null
     const divided = hasVotes && votes != null && claim != null && votes !== claim
-    const basis = [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name, allSides), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic, allSides)]
+    const basis = [placeCount(copy, label, m), ownLine, positionClaim(copy, words, v, name, who), positionBasis(c, words, w.level === 'national' ? 'nationwide' : `in ${name}`, 0, w.lean_meetings, copy.topic, who)]
     if (divided) basis.push(voteSideClause(e, copy.topic, sideOf))
     return {
       kind: 'wider_position',
@@ -790,7 +832,7 @@ function widerPosition(
       basis: basis.filter(Boolean).join(' '),
       ai: true,
       verdict: divided ? 'split' : v.kind === 'majority' ? v.side : 'split',
-      ...(allSides ? { allSides: true as const } : {}),
+      ...whoTag(who),
     }
   }
   return null
@@ -809,8 +851,8 @@ function widerSentiment(
   stateName: string | null,
 ): Caption | null {
   const object = opposedObject(copy)
-  const allSides = isAllSides(facts)
-  const whoOpposed = allSides ? 'the public or officials mostly opposed' : 'a public mostly opposed'
+  const who = whoOf(facts)
+  const whoOpposed = who === 'public' ? 'a public mostly opposed' : WHO[who].opposed
   // What the place's own reading is, stated truly (never "too few" for a place with many readings that aren't against).
   const ownRead = facts.lean_meetings ?? 0
   const ownAgainst = facts.public_against_meetings ?? 0
@@ -835,9 +877,9 @@ function widerSentiment(
       template: [`${name} mostly opposes `, ...object, '.'],
       place: label,
       widerPlace: name,
-      basis: [placeCount(copy, label, m), own, opposedBasis(against, leanWhere, fillTopic(object, copy.topic), allSides)].filter(Boolean).join(' '),
+      basis: [placeCount(copy, label, m), own, opposedBasis(against, leanWhere, fillTopic(object, copy.topic), who)].filter(Boolean).join(' '),
       ai: true,
-      ...(allSides ? { allSides: true as const } : {}),
+      ...whoTag(who),
     }
   }
   return null
@@ -847,19 +889,21 @@ const COVERAGE = 'Counted from local meeting recordings and transcripts on recor
 
 /** A rate of meetings per 100,000 residents, one decimal ("9.4"). */
 const fmtRate = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })
-const PER_100K = 'per 100,000'
+const RANKED_BY = 'Ranked by meetings per 100,000 residents:'
 const RATE_BASIS = 'Rates use Census ACS population.'
+
+const RANK_WORDS = ['', '', 'second', 'third']
 
 function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
   // States are ranked by meetings per 100,000 residents (#2094), never by raw count: the biggest states would always lead.
   // A state needs STATE_GAP_MIN_MEETINGS and a population on record; one without a population is left out, never estimated.
+  // #2464: the title is the conclusion ("Ohio talks about pickleball more than any other state."); the method (the rate
+  // per 100,000 and the Census population) stays in the basis, never in the title.
   const states = facts.states
     .filter((s) => s.meetings >= STATE_GAP_MIN_MEETINGS && s.population != null && s.population > 0)
     .map((s) => ({ ...s, rate: (s.meetings / s.population!) * 100_000 }))
     .sort((a, b) => b.rate - a.rate || a.state_code.localeCompare(b.state_code))
-  type Ranked = (typeof states)[number]
   const name = (s: { state: string | null; state_code: string }) => s.state ?? s.state_code
-  const rateWord = (s: Ranked) => `${fmtRate(s.rate)} ${PER_100K}`
   const total = facts.meetings ?? 0
 
   // City scope: the place against the other places in its state (place populations are not in the facts yet).
@@ -870,9 +914,9 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     if (!mine || mine.meetings < PLACE_GAP_MIN_MEETINGS || !next || mine.meetings <= next.meetings) return null
     return {
       kind: 'state_gap',
-      template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(mine.meetings)}, more than any other place in ${scope.stateName}.`],
+      template: [P, ' talks about ', T, ` more than any other place in ${scope.stateName}.`],
       place: storyScopeLabel(scope),
-      basis: `Then ${next.name}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
+      basis: `${storyScopeLabel(scope)} ${copy.verb} ${copy.topic} in ${meetingsWord(mine.meetings)}. Then ${next.name}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
       ai: false,
     }
   }
@@ -882,24 +926,25 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     // scope selector) reads America, never the top state (#1935, CLAUDE.md scope label rule).
     const [top, next] = states
     if (!top || !next || total <= 0) return null
+    const counted = `America ${copy.verb} ${copy.topic} in ${meetingsWord(total)}.`
     if (top.rate >= STATE_GAP_MIN_RATIO * next.rate) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} had the most for its size: ${fmtRate(top.rate)} ${PER_100K} residents.`],
+        template: [P, '\u2019s most talkative state on ', T, ` is ${name(top)}.`],
         place: 'America',
-        basis: `Then ${name(next)}, ${rateWord(next)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${fmtRate(top.rate)} in ${name(top)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
     // A near tie names both, and only when they lead the third state clearly enough to be a pair.
     const third = states[2]
     if (!third || next.rate > third.rate) {
-      const rates = fmtRate(top.rate) === fmtRate(next.rate) ? `${fmtRate(top.rate)} ${PER_100K} residents each` : `${fmtRate(top.rate)} and ${fmtRate(next.rate)} ${PER_100K} residents`
+      const rates = fmtRate(top.rate) === fmtRate(next.rate) ? `${fmtRate(top.rate)} in each` : `${fmtRate(top.rate)} in ${name(top)}, ${fmtRate(next.rate)} in ${name(next)}`
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led for their size: ${rates}.`],
+        template: [P, '\u2019s most talkative states on ', T, ` are ${name(top)} and ${name(next)}.`],
         place: 'America',
-        basis: `${third ? `Then ${name(third)}, ${rateWord(third)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${rates}. ${third ? `Then ${name(third)}, ${fmtRate(third.rate)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
@@ -908,33 +953,133 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
 
   // State scope: the state's rank among the states by rate.
   const idx = states.findIndex((s) => s.state_code === scope.stateCode)
-  if (idx < 0) return null
-  const mine = states[idx]!
-  const lead = `${meetingsWord(mine.meetings)}, ${rateWord(mine)} residents`
-  if (idx === 0) {
-    const next = states[1]
-    if (next && mine.rate > next.rate) {
+  if (idx >= 0) {
+    const mine = states[idx]!
+    const counted = `${name(mine)} ${copy.verb} ${copy.topic} in ${meetingsWord(mine.meetings)}.`
+    if (idx === 0) {
+      const next = states[1]
+      if (next && mine.rate > next.rate) {
+        return {
+          kind: 'state_gap',
+          template: [P, ' talks about ', T, ' more than any other state.'],
+          place: storyScopeLabel(scope),
+          basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+          ai: false,
+        }
+      }
+    }
+    // Ranked 2nd or 3rd, and strictly ahead of the state below (a tie has no rank to state).
+    const below = states[idx + 1]
+    if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.rate > mine.rate && (!below || mine.rate > below.rate)) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${lead}, the most of any state.`],
+        template: [P, ' talks about ', T, ` the ${RANK_WORDS[idx + 1]} most of any state.`],
         place: storyScopeLabel(scope),
-        basis: `Then ${name(next)}, ${rateWord(next)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmtRate(s.rate)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
   }
-  // Ranked 2nd or 3rd, and strictly ahead of the state below (a tie has no rank to state).
-  const below = states[idx + 1]
-  if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.rate > mine.rate && (!below || mine.rate > below.rate)) {
+  return stateLeast(copy, facts, scope)
+}
+
+/**
+ * #2464 (state scope): the state talks about the topic less than any other state, by meetings per 100,000 residents. "Less
+ * than any other" must hold against every state, not only the ranked ones, so it is said only when every listed state has a
+ * population on record and at least LEAST_MIN_STATES are listed (a state missing from the list has no meetings on the
+ * topic, so it would be lower still), and the state itself has STATE_GAP_MIN_MEETINGS (its rate is no fluke of a few).
+ */
+function stateLeast(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
+  if (!scope.stateCode || scope.city) return null
+  const listed = facts.states.filter((s) => s.meetings > 0)
+  if (listed.length < LEAST_MIN_STATES || listed.some((s) => s.population == null || s.population <= 0)) return null
+  const ranked = listed
+    .map((s) => ({ ...s, rate: (s.meetings / s.population!) * 100_000 }))
+    .sort((a, b) => a.rate - b.rate || a.state_code.localeCompare(b.state_code))
+  const [last, above] = ranked
+  if (!last || !above || last.state_code !== scope.stateCode || last.meetings < STATE_GAP_MIN_MEETINGS || !(last.rate < above.rate)) return null
+  const name = (s: { state: string | null; state_code: string }) => s.state ?? s.state_code
+  return {
+    kind: 'state_least',
+    template: [P, ' talks about ', T, ' less than any other state.'],
+    place: storyScopeLabel(scope),
+    basis: `${name(last)} ${copy.verb} ${copy.topic} in ${meetingsWord(last.meetings)}. ${RANKED_BY} ${fmtRate(last.rate)} in ${name(last)}, the lowest of ${fmt(ranked.length)} states. Next lowest: ${name(above)}, ${fmtRate(above.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+    ai: false,
+  }
+}
+
+interface Rise {
+  state_code: string
+  state: string | null
+  m1: number
+  r1: number
+  m0: number
+  r0: number
+  /** This year's share of recorded meetings over last year's (2.4 = up 2.4 times). */
+  growth: number
+}
+
+/** A state's rise, or null without both years' real counts and the floors (#2464: no trend without both years). */
+function riseOf(s: TopicCaptionFacts['states'][number]): Rise | null {
+  const m1 = s.meetings_this_year
+  const m0 = s.meetings_last_year
+  const r1 = s.recorded_this_year
+  const r0 = s.recorded_last_year
+  if (m1 == null || m0 == null || r1 == null || r0 == null || r1 <= 0 || r0 <= 0) return null
+  // A share over 100% is a broken join, never a value to state.
+  if (m1 > r1 || m0 > r0) return null
+  if (m1 < STATE_GAP_MIN_MEETINGS || m0 < RISING_MIN_LAST_YEAR_MEETINGS) return null
+  return { state_code: s.state_code, state: s.state, m1, r1, m0, r0, growth: m1 / r1 / (m0 / r0) }
+}
+
+/** "up 80%", "up 2.4 times" (from twice last year's share). */
+function riseLabel(g: number): string {
+  if (g >= 2) return `up ${(Math.round(g * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 })} times`
+  return `up ${Math.round((g - 1) * 100)}%`
+}
+
+const fmtShare = (m: number, r: number) => `${((m / r) * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+const SHARE_NOTE = "Compared as a share of each state's recorded meetings, so more recordings don't count as growth."
+
+/**
+ * #2464: where the topic is rising, compared as a share of recorded meetings (the topicsYoy rule), so a growing recordings
+ * base never fakes growth. National: the fastest-rising state, only with a clear lead over the next. State: the state's own
+ * rise. City: none (the counts are the state's, and a city never borrows its state's title).
+ */
+function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
+  if (scope.city) return null
+  const y1 = facts.this_year ? `${facts.this_year} so far` : 'this year so far'
+  const y0 = facts.last_year ?? 'last year'
+  const name = (s: Rise) => s.state ?? s.state_code
+  const detail = (s: Rise) =>
+    `${name(s)}'s meetings on ${copy.topic} were ${fmtShare(s.m1, s.r1)} of its recorded meetings in ${y1} (${fmt(s.m1)} of ${fmt(s.r1)}), up from ${fmtShare(s.m0, s.r0)} in ${y0} (${fmt(s.m0)} of ${fmt(s.r0)}).`
+  if (!scope.stateCode) {
+    const rises = facts.states
+      .map(riseOf)
+      .filter((r): r is Rise => r != null)
+      .sort((a, b) => b.growth - a.growth || a.state_code.localeCompare(b.state_code))
+    const [top, next] = rises
+    if (!top || !next || top.growth < RISING_MIN_GROWTH || top.growth < RISING_MIN_LEAD * next.growth) return null
+    const then = next.growth > 1 ? `Next fastest: ${name(next)}, ${riseLabel(next.growth)}.` : ''
     return {
-      kind: 'state_gap',
-      template: [P, ` ${copy.verb} `, T, ` in ${lead}, the ${ORDINALS[idx + 1]} most of any state.`],
-      place: storyScopeLabel(scope),
-      basis: `Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${rateWord(s)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
+      kind: 'state_rising',
+      // Owner, #2513: the title says the period first ("In the last year America’s ▾ fastest-rising state on …").
+      template: ['In the last year ', P, '\u2019s fastest-rising state on ', T, ` is ${name(top)}: ${riseLabel(top.growth)} on last year.`],
+      place: 'America',
+      basis: [detail(top), then, SHARE_NOTE, COVERAGE].filter(Boolean).join(' '),
       ai: false,
     }
   }
-  return null
+  const own = facts.states.find((s) => s.state_code === scope.stateCode)
+  const mine = own ? riseOf(own) : null
+  if (!mine || mine.growth < RISING_MIN_GROWTH) return null
+  return {
+    kind: 'state_rising',
+    template: [P, ' is talking about ', T, ` more and more: ${riseLabel(mine.growth)} on last year.`],
+    place: storyScopeLabel(scope),
+    basis: [detail(mine), SHARE_NOTE, COVERAGE].join(' '),
+    ai: false,
+  }
 }
 
 /** The caption as one plain sentence (for a tile, an aria-label or a test): the blanks filled in. */
@@ -974,32 +1119,30 @@ export function captionSubhead(caption: Caption, topicKey: string, scope: StoryS
     case 'position':
       // The national "hates" conclusion keeps the story's own subhead (data centers); otherwise a plain line on the method.
       // Only under a title that says "hates" (#1781): "mostly opposes" does not earn the story's own line.
-      if (national && caption.verdict === 'against' && hasStrongVerb(caption, topicKey) && STORIES[topicKey]?.speakerBasis?.strongAgainstSubhead) {
+      if (national && captionWho(caption) === 'public' && caption.verdict === 'against' && hasStrongVerb(caption, topicKey) && STORIES[topicKey]?.speakerBasis?.strongAgainstSubhead) {
         return STORIES[topicKey]!.speakerBasis!.strongAgainstSubhead
       }
-      return caption.allSides
-        ? `How the public and officials leaned on ${topic} at local meetings${where}, read from each meeting's transcript.`
-        : `How the public leaned on ${topic} at local meetings${where}, read from each meeting's transcript.`
+      return `How ${WHO[captionWho(caption)].mixedActor} leaned on ${topic} at local meetings${where}, read from each meeting's transcript.`
     case 'wider_position':
     case 'wider_sentiment':
       // The title is the broader scope's (#1222): the line under it starts with the place in scope, which the home page
       // draws as its place control, and says why the title is the broader one. No number (the basis has them).
       // Plain words (owner, #1285): "Tuscaloosa hasn't had enough public comment on data centers to call. Showing America."
-      return caption.allSides
-        ? `${storyScopeLabel(scope)} hasn't had enough meetings where the public or officials took a side on ${topic} to call. Showing ${caption.widerPlace ?? 'the whole country'}.`
-        : `${storyScopeLabel(scope)} hasn't had enough public comment on ${topic} to call. Showing ${caption.widerPlace ?? 'the whole country'}.`
+      return captionWho(caption) === 'public'
+        ? `${storyScopeLabel(scope)} hasn't had enough public comment on ${topic} to call. Showing ${caption.widerPlace ?? 'the whole country'}.`
+        : `${storyScopeLabel(scope)} hasn't had enough meetings where ${WHO[captionWho(caption)].tookSide} on ${topic} to call. Showing ${caption.widerPlace ?? 'the whole country'}.`
     case 'sentiment':
       // This title reads "mostly opposes" (#1711), so the story's own line, written for "hates", does not stand under it
       // (#1781).
-      return caption.allSides
-        ? `At local meetings${where || ' across the country'}, the public or officials have mostly spoken against ${topic}.`
-        : `At local meetings${where || ' across the country'}, the public has mostly spoken against ${topic}.`
+      return `At local meetings${where || ' across the country'}, ${WHO[captionWho(caption)].actor} ${captionWho(caption) === 'public' ? 'has' : 'have'} mostly spoken against ${topic}.`
     case 'disagreement':
       return `At local meetings${where || ' across the country'}, the public and officials don't always land on the same side of ${topic}.`
     case 'insufficient':
       // Starts with the place, which the story draws as its place control (#1234). No number: the basis has them.
       return `${national ? 'The country' : storyScopeLabel(scope)} has fewer than 3 decisions with a recorded vote and fewer than 5 public speakers on ${topic}, so this page draws no conclusion about which way it leans.`
+    case 'state_rising':
     case 'state_gap':
+    case 'state_least':
     case 'volume':
       return `Where ${topic} came up at local meetings${where}, in the words said there.`
     default:

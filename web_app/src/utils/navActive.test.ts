@@ -5,6 +5,7 @@ describe('activeNavKey', () => {
   it('lights the home section in view, and nothing between sections', () => {
     expect(activeNavKey('/', 'data-stories')).toBe('stories')
     expect(activeNavKey('/', 'search')).toBe('search')
+    expect(activeNavKey('/', 'places')).toBe('places')
     expect(activeNavKey('/', 'how-it-works')).toBe('how')
     expect(activeNavKey('/', 'impact')).toBe('home')
     expect(activeNavKey('/', '')).toBe('home')

@@ -1,0 +1,5 @@
+# IPs and CIDRs refused with 403 by nginx and by the API (one per line; '#' starts a comment).
+# Add an entry with the date and the reason, e.g.:
+#   198.51.100.0/24   # 2026-12-07 scraper ignoring 429s
+# nginx reads it at container start (start.sh); the API re-reads it within 30 s of a change.
+# For a block that must apply without a rebuild, set API_IP_BLOCKLIST in the Space's variables.

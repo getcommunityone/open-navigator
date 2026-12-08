@@ -60,6 +60,7 @@ import BillDetail from './pages/BillDetail'
 import GrantDetail from './pages/GrantDetail'
 import DecisionDetail from './pages/DecisionDetail'
 import MeetingDetail from './pages/MeetingDetail'
+import OpenPublicaMeeting from './pages/OpenPublicaMeeting'
 import BodyDetail from './pages/BodyDetail'
 import MeetingDocuments from './pages/MeetingDocuments'
 import MeetingCompare from './pages/MeetingCompare'
@@ -179,6 +180,8 @@ const BrowseAllTopics = lazy(() => import('./pages/BrowseAllTopics'))
 const WhereTownsStand = lazy(() => import('./pages/WhereTownsStand'))
 const OrganizationPage = lazy(() => import('./pages/OrganizationPage'))
 const DataStories = lazy(() => import('./pages/DataStories'))
+const DesignLabCompare = lazy(() => import('./pages/design-lab/DesignLabCompare'))
+const DesignLabRoute = lazy(() => import('./pages/design-lab/DesignLabRoute'))
 
 /**
  * The Data Center Challenge is retired (#981): its statements are asked in the story itself. `/challenge`,
@@ -338,6 +341,8 @@ function App() {
         <Route path="efile990/:objectId" element={<Efile990Viewer />} />
         <Route path="decisions/:id" element={<DecisionDetail />} />
         <Route path="meetings/:id" element={<MeetingDetail />} />
+        {/* Open Publica meetings: summary, transcript and links (#2191). */}
+        <Route path="meetings/openpublica/:meetingId" element={<OpenPublicaMeeting />} />
         <Route path="bodies/:bodyId" element={<BodyDetail />} />
         <Route path="jurisdiction/:jurisdictionId/meetings" element={<MeetingDocuments />} />
         <Route
@@ -369,6 +374,8 @@ function App() {
       </Route>
       
       {/* 404 Page - Catch all unmatched routes */}
+        <Route path="/design-lab" element={<DesignLabCompare />} />
+        <Route path="/design-lab/:model/:concept" element={<DesignLabRoute />} />
       <Route path="*" element={<NotFound />} />
       </Routes>
       </BoxFlightProvider>

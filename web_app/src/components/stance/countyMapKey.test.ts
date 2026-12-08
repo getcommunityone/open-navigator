@@ -13,9 +13,16 @@ const items: LegendItem[] = [
 describe('splitCountyKey (#1840, owner 2026-12-04)', () => {
   it('moves the grey meetings ramp into "How to read this map" when sides are drawn', () => {
     const { key, reading } = splitCountyKey(items, true)
-    expect(key.map((i) => i.key)).toEqual(['against', 'for', 'neutral', 'empty'])
-    expect(reading.map((i) => i.key)).toEqual(['meetings'])
+    expect(key.map((i) => i.key)).toEqual(['against', 'for', 'neutral'])
+    expect(reading.map((i) => i.key)).toEqual(['meetings', 'empty'])
     expect(reading[0]!.shape).toBe('ramp')
+  })
+
+  it('moves the national map\'s "didn\'t come up" row too, and keeps the no-recordings box (#2207)', () => {
+    const national: LegendItem[] = [...items.slice(0, 4), { key: 'quiet', label: 'We record meetings here; this didn’t come up' }, { key: 'no-recordings', label: 'No recordings', shape: 'box' }]
+    const { key, reading } = splitCountyKey(national, true)
+    expect(key.map((i) => i.key)).toEqual(['against', 'for', 'neutral', 'no-recordings'])
+    expect(reading.map((i) => i.key)).toEqual(['meetings', 'quiet'])
   })
 
   it('keeps the ramp in the key when it is the only colour scale on the map', () => {

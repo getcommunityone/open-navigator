@@ -25,8 +25,8 @@ describe('tint', () => {
 })
 
 describe('public-against colour', () => {
-  it('is a lighter tint, distinct from Spoke against and the meeting grey', () => {
-    expect(PUBLIC_AGAINST_COLOR).not.toBe(BOX_COLORS.against)
+  it('is the full Spoke against red, never a pink tint, and not the meeting grey (#2275)', () => {
+    expect(PUBLIC_AGAINST_COLOR).toBe(BOX_COLORS.against)
     expect(PUBLIC_AGAINST_COLOR).not.toBe(BOX_COLORS.meetings)
   })
 })
@@ -69,9 +69,9 @@ describe("officials' action (#1136)", () => {
     expect(officialBands({}, 10, 4)).toEqual([null, null, null, null])
     expect(officialBands({ official_action_for_meetings: 5 }, 3, 2)).toEqual(['official_for', 'official_for'])
   })
-  it('uses tints lighter than the counted-speaker colours and names the action in the hover line', () => {
-    expect(OFFICIAL_COLORS.official_for).not.toBe(BOX_COLORS.for)
-    expect(OFFICIAL_COLORS.official_against).not.toBe(PUBLIC_AGAINST_COLOR)
+  it('uses the full side colours (#2275) and names the action in the hover line', () => {
+    expect(OFFICIAL_COLORS.official_for).toBe(BOX_COLORS.for)
+    expect(OFFICIAL_COLORS.official_against).toBe(BOX_COLORS.against)
     expect(hasOfficialAction({ official_action_against_meetings: 1 })).toBe(true)
     expect(hasOfficialAction({})).toBe(false)
     expect(leanLine({ official_action_for_meetings: 1, official_action_against_meetings: 2 })).toBe(

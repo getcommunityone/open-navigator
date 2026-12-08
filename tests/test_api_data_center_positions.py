@@ -26,7 +26,11 @@ class _Conn:
     def __init__(
         self, totals=None, quotes=None, by_state=None, error: Exception | None = None,
         lean=None, lean_error: Exception | None = None, lean_totals=None,
+        by_place=None, caption_by_place=None, caption_by_state=None,
     ):
+        self.by_place = by_place or []
+        self.caption_by_place = caption_by_place or []
+        self.caption_by_state = caption_by_state or []
         self.lean_totals = lean_totals or []
         self.lean = lean or []
         self.lean_error = lean_error
@@ -44,6 +48,10 @@ class _Conn:
             if self.lean_error:
                 raise self.lean_error
             return self.lean_totals if "AS stopped_meetings" in sql else self.lean
+        if "GROUP BY m.jurisdiction_id" in sql:  # #2400 by_place
+            return self.caption_by_place if "FROM data_center_comment" in sql else self.by_place
+        if "GROUP BY c.state_code" in sql:
+            return self.caption_by_state
         if "GROUP BY p.state_code" in sql:
             return self.by_state
         return self.totals if "FROM data_center_meeting_position" in sql else self.quotes
@@ -379,3 +387,167 @@ def test_lean_totals_count_only_meetings_in_a_state() -> None:
     sql, params = build_scope_lean_totals_query(JobClaimScope(level="state", state_code="GA"))
     assert "l.state_code IS NOT NULL AND l.state_code = $1" in sql and params == ["GA"]
     assert sql.count("FROM data_center_meeting_lean l WHERE") == 1
+
+
+class _NoVideoKindConn(_Conn):
+    """A serving copy without meeting_video_kind: any query that names it fails, as Postgres would."""
+
+    async def fetch(self, sql: str, *params: Any):
+        if "meeting_video_kind" in sql:
+            self.calls.append((sql, params))
+            raise asyncpg.exceptions.UndefinedTableError('relation "meeting_video_kind" does not exist')
+        return await super().fetch(sql, *params)
+
+
+def test_quotes_fall_back_to_ungated_without_meeting_video_kind(get) -> None:
+    """#1246: the gate is skipped, not the quotes, on a serving copy that hasn't published meeting_video_kind."""
+    conn = _NoVideoKindConn(totals=[_totals()], quotes=[_quote("against")])
+    resp = get(conn, {"state": "AL"})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert body["available"] is True
+    assert [q["quote"] for q in body["quotes"]["against"]] == ["It will drain our wells."]
+    gated = [s for s, _ in conn.calls if "meeting_video_kind" in s]
+    assert gated and all("k.is_public_meeting IS NOT FALSE" in s for s in gated)
+
+
+def test_quotes_sql_gates_on_real_public_meetings() -> None:
+    scope = data_centers.JobClaimScope(level="national", state_code=None, state=None, city=None)
+    for per_state in (0, 3):
+        _t, _p, quotes_sql, _qp = data_centers.build_position_queries(scope, 3, per_state)
+        assert "LEFT JOIN meeting_video_kind k ON k.video_id = p.video_id" in quotes_sql
+        assert "k.is_public_meeting IS NOT FALSE" in quotes_sql
+        _t, _p, cap_sql, _qp = data_centers.build_caption_shape_queries(scope, 3, per_state)
+        assert "LEFT JOIN meeting_video_kind k ON k.video_id = c.video_id" in cap_sql
+
+
+# --- #2400: by_place, the drilled state's speakers per government ------------------------------------------------
+
+
+def _place(jid: str, **kw) -> dict[str, Any]:
+    base = dict(
+        jurisdiction_id=jid, jurisdiction_name=f"Place {jid}", speakers_for=0, speakers_against=0,
+        speakers_question=0, speakers_neutral=0, meetings=1,
+    )
+    base.update(kw)
+    return base
+
+
+def test_by_place_sql_groups_the_same_rows_by_government() -> None:
+    sql = data_centers.POSITION_BY_PLACE_SQL
+    assert "FROM data_center_meeting_position p WHERE p.state_code = $1" in sql
+    assert "GROUP BY p.jurisdiction_name" in sql and "GROUP BY m.jurisdiction_id" in sql
+    # The mart has no government id: the name is matched to jurisdictions like GET /api/topics/{id}/places.
+    assert "FROM jurisdictions j WHERE j.state_code = $1" in sql
+    assert "b.norm_name = j.norm_name" in sql
+    assert "(j.jurisdiction_type = 'county' AND j.geoid IS NOT NULL)" in sql
+    assert "$2" not in sql
+    cap = data_centers.CAPTION_SHAPE_BY_PLACE_SQL
+    assert "FROM data_center_comment c WHERE c.state_code = $1" in cap
+    assert "c.stance_shape IN ('clear_for', 'clear_against')" in cap
+    assert "count(DISTINCT c.meeting_speaker_id) FILTER (WHERE c.stance_shape = 'clear_against')" in cap
+
+
+def test_by_place_sql_name_rule_matches_topic_places() -> None:
+    # The ids must line up with the places rows the front end merges into, so the name rule is the same.
+    from api.routes import topics
+
+    for frag in (
+        "'^(city|town|village|borough)\\s+of\\s+', '', 'i'",
+        "'\\s+(city|town|village|borough|municipality)$', '', 'i'",
+        "~ '\\m(county|parish)\\M'",
+    ):
+        assert frag in data_centers.POSITION_BY_PLACE_SQL
+        assert frag in topics._TOPIC_PLACES_YOY_SQL
+
+
+def test_by_place_is_only_filled_for_a_state(get) -> None:
+    conn = _Conn(totals=[_totals()], by_place=[_place("j1", speakers_for=2)])
+    assert get(conn).json()["by_place"] == []
+    assert not any("GROUP BY m.jurisdiction_id" in s for s, _ in conn.calls)
+
+
+def test_by_place_serves_analysed_counts_bound_to_the_state(get) -> None:
+    rows = [_place("j1", speakers_against=6, speakers_question=1, meetings=2), _place("j2", speakers_for=9)]
+    conn = _Conn(
+        totals=[_totals()],
+        by_state=[_state("AL", speakers_against=6, speakers_for=9, speakers_question=1, meetings=3)],
+        by_place=rows,
+        caption_by_place=[_place("j3", speakers_for=50)],
+    )
+    resp = get(conn, {"state": "Alabama"})
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["by_place"] == rows
+    place_calls = [(s, p) for s, p in conn.calls if "GROUP BY m.jurisdiction_id" in s]
+    assert place_calls and all(p == ("AL",) for _, p in place_calls)
+
+
+def test_by_place_adds_up_to_by_state() -> None:
+    """Done-when (#2400): the places' sums equal the state's by_state counts, on either path."""
+    state_rows = [_state("AL", speakers_against=6, speakers_for=9, meetings=4)]
+    place_rows = [_place("j1", speakers_against=4, speakers_for=1), _place("j2", speakers_against=2, speakers_for=8)]
+    places = data_centers.pick_position_places("AL", state_rows, place_rows, [])
+    (st,), _src = data_centers.merge_caption_speakers_by_state(data_centers.merge_lean_by_state(state_rows, {}), [])
+    for k in ("speakers_for", "speakers_against", "speakers_question", "speakers_neutral"):
+        assert sum(getattr(p, k) for p in places) == getattr(st, k)
+    # Caption path: no analysed speaker in the state, so both levels take caption shape.
+    state_rows = [_state("AL", meetings=3)]
+    cap_state = [{"state_code": "AL", "speakers_for": 9, "speakers_against": 6, "meetings": 3}]
+    cap_place = [_place("j1", speakers_against=6, speakers_for=2), _place("j2", speakers_for=7)]
+    places = data_centers.pick_position_places("AL", state_rows, [_place("j1")], cap_place)
+    (st,), src = data_centers.merge_caption_speakers_by_state(
+        data_centers.merge_lean_by_state(state_rows, {}), cap_state
+    )
+    assert src == "caption_shape"
+    assert sum(p.speakers_for for p in places) == st.speakers_for == 9
+    assert sum(p.speakers_against for p in places) == st.speakers_against == 6
+
+
+def test_by_place_takes_caption_shape_only_when_the_state_has_no_analysed_speaker() -> None:
+    cap = [_place("j9", speakers_for=3)]
+    analysed = [_place("j1", speakers_neutral=1)]
+    # The state has an analysed (neutral) speaker: keep analysis, as merge_caption_speakers_by_state does.
+    got = data_centers.pick_position_places("AL", [_state("AL", speakers_neutral=1)], analysed, cap)
+    assert [p.jurisdiction_id for p in got] == ["j1"]
+    # Another state's speakers don't count for this one.
+    got = data_centers.pick_position_places("AL", [_state("TX", speakers_for=5)], analysed, cap)
+    assert [p.jurisdiction_id for p in got] == ["j9"]
+    # Caption rows with no side don't replace the analysed rows.
+    got = data_centers.pick_position_places("AL", [], analysed, [_place("j9")])
+    assert [p.jurisdiction_id for p in got] == ["j1"]
+
+
+def test_by_place_drops_rows_without_a_government() -> None:
+    got = data_centers.pick_position_places("AL", [], [_place("", speakers_for=1), _place("j1", speakers_for=1)], [])
+    assert [p.jurisdiction_id for p in got] == ["j1"]
+
+
+def test_by_place_falls_back_to_caption_shape_over_http(get) -> None:
+    conn = _Conn(
+        totals=[_totals(speakers_for=0, speakers_against=0, speakers_question=0, speakers_neutral=0)],
+        by_state=[_state("AL", meetings=2)],
+        caption_by_state=[{"state_code": "AL", "speakers_for": 9, "speakers_against": 6, "meetings": 2}],
+        caption_by_place=[_place("j1", speakers_for=9, speakers_against=6, meetings=2)],
+    )
+    body = get(conn, {"state": "AL"}).json()
+    assert body["by_place"] == [_place("j1", speakers_for=9, speakers_against=6, meetings=2)]
+    (al,) = [s for s in body["by_state"] if s["state_code"] == "AL"]
+    assert (al["speakers_for"], al["speakers_against"]) == (9, 6)
+
+
+class _NoPlaceConn(_Conn):
+    """A serving copy where the by_place match fails (say, a jurisdictions column is missing)."""
+
+    async def fetch(self, sql: str, *params: Any):
+        if "GROUP BY m.jurisdiction_id" in sql:
+            self.calls.append((sql, params))
+            raise asyncpg.exceptions.UndefinedColumnError("column j.population does not exist")
+        return await super().fetch(sql, *params)
+
+
+def test_by_place_failure_never_fails_the_totals(get) -> None:
+    resp = get(_NoPlaceConn(totals=[_totals()]), {"state": "AL"})
+    assert resp.status_code == 200, resp.text
+    body = resp.json()
+    assert body["available"] is True and body["by_place"] == []
+    assert body["totals"]["speakers_against"] == 4

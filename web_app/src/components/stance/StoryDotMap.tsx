@@ -16,7 +16,7 @@ import { mapMeetingTotals, pickInsight } from '../../utils/chartInsight'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import QuoteCard, { type RelatedBillView } from './QuoteCard'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
-import { resolveVideoId, startFromUrl } from './quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { pickZoneIndex } from '../../utils/mapQuote'
@@ -292,14 +292,14 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
         <QuoteCard
           className="map-hover-card"
           compact
+          speakerFirst
           counts={cardLine}
           inlineVideo={inlineVideo}
           place={passage ? [passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ') : ''}
           date={passage?.meeting_date}
-          quote={passage ? excerptAroundMark(passage.evidence ?? '') : ''}
+          quote={passage ? excerptAroundMark(passage.evidence ?? '', MAP_CARD_EXCERPT_CHARS) : ''}
           meeting={passage?.meeting_title}
           stanceNote={passage ? dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action) : null}
-          relatedBills={passage?.related_bills ?? null}
           videoId={passage ? resolveVideoId(passage.video_id, passage.jump_url, passage.video_url) : null}
           startSeconds={passage ? passage.start_seconds ?? startFromUrl(passage.jump_url) : null}
           url={passage ? passage.jump_url ?? passage.video_url : null}
@@ -445,10 +445,8 @@ export default function StoryDotMap({ byState, totalMeetings, stance, scopeState
       </div>
       </ChartFrame>
       {/* Not a live region: it changes on every pointer move. Keyboard and screen readers use the select and the table.
-          While the state's card shows (#1691) the card opens with this same sentence, and the card is drawn beside the map in
-          the screen's text column (#1768), so this line is kept in the document and taken out of sight: it is never printed
-          twice. */}
-      <p className={`stance-map-readout${carded && cardLine ? ' is-carded' : ''}`}>
+          The card opens with only "<State> · N meetings" (#2450), so this full sentence stays in sight under the map. */}
+      <p className="stance-map-readout">
         {touch
           ? 'Tap a state to open its story, or choose one.'
           : hover

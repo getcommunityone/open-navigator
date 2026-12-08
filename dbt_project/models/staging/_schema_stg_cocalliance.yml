@@ -1,0 +1,12 @@
+version: 2
+
+models:
+  - name: stg_cocalliance__conference
+    description: >
+      CoC Alliance conference list (#2181), latest scrape batch only, one row per conference edition. Location
+      parsed into venue_name, city and a 2-letter state_code (null when the page gives no city or state yet).
+    columns:
+      - name: conference_name
+        data_tests: [not_null]
+      - name: start_date
+        data_tests: [not_null]

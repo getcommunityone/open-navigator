@@ -14,13 +14,20 @@ This page gives the reasons.
 
 | Who | Examples | What we may hold and show |
 |---|---|---|
-| Public roles | elected officials, appointed board members, staff acting in their role | Name, office, official email and phone, official photo and biography, votes, statements at meetings, terms of office. Each item comes with its source |
+| Public roles | elected officials, appointed board members, staff acting in their role | Name, office, official email and phone, official photo and biography, votes, statements at meetings, terms of office. Each item comes with its source. Email and phone are served for current officials only, and never a personal mailbox such as a Gmail or Yahoo address (#2363) |
 | Organizations | companies, nonprofits, churches and schools as institutions, developers | Names, public filings (990s, registrations), mentions in meetings and decisions, grants |
 | Private residents | people who spoke at public comment, applicants named in a case | Only what the record says. Names are shortened to "First L." in served data. Nothing is added from elsewhere |
 | Our users | people who sign in | Their sign-in identity and what they choose to save. See "Our users' data" below |
 
 A public meeting is a public record, but that doesn't make a resident a public figure. Someone who spoke for three
 minutes about a rezoning is shown with the quote and where it was said, and nothing more.
+
+**Bronze keeps the source whole; privacy applies where data is served** (owner, 2026-12-07,
+[#2313](https://github.com/getcommunityone/open-navigator/issues/2313)). Bronze holds everything a source gives us,
+names included: Open Publica's `speaker_names`, for example, are kept in `bronze_openpublica_transcript`
+([#2296](https://github.com/getcommunityone/open-navigator/pull/2296)). The rules on this page govern what leaves
+bronze for gold/public serving models, the API and the site. Enriching a private person from other sources, tying
+sensitive traits to them, and naming minors stay off limits in every layer.
 
 ## Names and addresses in quoted meeting text
 
@@ -81,6 +88,16 @@ finances and precise home location are never tied to an identifiable private per
   links a person to a condition. Counts with no one identifiable, such as "12 speakers raised water quality", are fine.
 - **Religion, schools, family.** A church or school may appear as an organization. We never record that a private
   person attends one.
+- **Quotes on sensitive topics (#1135).** On Drugs and overdoses, Domestic violence, Homelessness and shelters,
+  Immigration and sanctuary, and Homeless encampments, a topic tile's evidence quote is dropped when a speaker talks
+  about their own status in the first person: "I am homeless", "I'm undocumented", "I'm in recovery", "my husband beat
+  me". The tile then shows no quote. A quote about policy ("fund forty more beds at the homeless shelter") is kept.
+  The rule is in dbt (`topic_transcript_link`, macros in `dbt_project/macros/sensitive_topic_evidence.sql`) and reads
+  the quote and up to 400 characters either side of the first mention, because the highlight can cut the first words of
+  a sentence. A dbt test (`assert_topic_transcript_link_no_first_person_status`) fails if a served quote still matches.
+  **Limits:** it is a word rule, not a reader. It misses status said without the first person ("as a homeless man")
+  and in words it doesn't list, so it narrows the risk rather than removing it. A resident can still ask to hide or
+  remove a quote (see Correction and removal).
 
 ## Minors and students
 
@@ -133,6 +150,15 @@ We collect public information the way a careful person would, only faster:
   read like a government YouTube channel (`AGENTS.md`). A vendor robots.txt that lets in only named search
   engines does not stop that read. We still identify as `open-navigator`, and a 403 or 429 still means stop or
   back off. American Sentiment, ProphecyGov and other hosts whose terms forbid competitors' use stay unfetched.
+- **Public laws (#2328).** Enacted law is public: a government's codified code, ordinances, resolutions and
+  official zoning map. The text of law can't be copyrighted in the US (*Georgia v. Public.Resource.Org*, 2020, the
+  government edicts doctrine; *Veeck v. SBCCI*, 5th Cir. 2002, for model codes enacted as local law). We read it
+  politely from the government's site or a code publisher's, even where the publisher's terms are silent or
+  restrictive. We identify as `open-navigator`, send one request at a time per host at least 2 seconds apart, fetch
+  only the chapters a feature needs, keep the URL and date, take the law's text and not the publisher's annotations,
+  and never train a model on it. A bot check, CAPTCHA, login, 403 or 429 still means stop; we never pass a bot check.
+  What each publisher's robots.txt and front door said on 7 Dec 2026 is in
+  [Code publishers and zoning sources](./code-publishers-and-zoning-sources.md).
 - **Keep the source.** Every scraped record keeps its URL and the date fetched.
 
 ## AI tagging and extraction

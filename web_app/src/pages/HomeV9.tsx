@@ -41,6 +41,7 @@ import { highlightSnippet } from '../lib/highlight'
 import { useTopicStories } from '../hooks/useTopicStories'
 import HomeDataStories from '../components/home/HomeDataStories'
 import { STATE_CODES } from '../lib/usStates'
+import { stateName } from '../utils/routeMeta'
 import { HOME_CARD_QUERY, cardState, fetchWidening, widenedNote } from '../utils/homeWindow'
 import { lensRuleLine } from '../utils/lensRule'
 import {
@@ -50,6 +51,7 @@ import {
   countForCategory,
   type SearchCategory,
 } from '../lib/searchCategories'
+import { MAP_STATE_PARAM } from '../utils/mapDrill'
 
 // The brand teal, the same as the data stories' primary action and Tailwind's primary-600 (#975).
 const TEAL = '#0f766e'
@@ -81,10 +83,12 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-card { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr); gap: 28px; align-items: start; }
 /* Tall state maps (e.g. Alabama, #1498): give the map more width, stretch the text column so Start sits at the map foot. */
 .v9 .home-story-card[data-scope-level="state"] { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr); align-items: stretch; gap: 20px 32px; }
-.v9 .home-story-card[data-scope-level="state"] .home-story-text { display: flex; flex-direction: column; min-height: 100%; }
-.v9 .home-story-card[data-scope-level="state"] .home-story-actions { margin-top: auto; }
 .v9 .home-story-card[data-scope-level="state"] .home-story-map .stance-map-svg { max-height: min(68vh, 640px); }
-.v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: #0f766e; font-weight: 600; }
+/* #2503: the map card holds all its rows (the last one is no longer cut mid-row) by tightening their padding. */
+.v9 .home-story-map [data-callout] .home-kpi-row { padding: 2px 0; }
+.v9 .home-story-stepup { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13px; line-height: 1.35; font-weight: 600; color: #9a3412; }
+.v9 .home-story-stepup-btn { font-size: 13px; font-weight: 600; color: #0f766e; text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 28px; }
+.v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
 /* Sized so a three-line title, the subhead and both buttons fit one laptop screen (#1176). */
 .v9 .home-story-headline { font-size: clamp(28px, 3.2vw, 46px); font-weight: 800; line-height: 1.08; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
 .v9 .home-story-headline.is-long { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.12; }
@@ -103,50 +107,8 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-map .stance-map-svg { max-height: min(56vh, 520px); width: auto; max-width: 100%; margin: 0 auto; }
 /* The map never pushes the card past one screen (#1176): capped by height, kept centred at its aspect ratio. */
 .v9 .home-story-map > svg, .v9 .home-story-map svg[role="img"] { max-height: min(60vh, 560px); width: auto; max-width: 100%; margin: 0 auto; }
-.v9 .home-topics { margin-top: 22px; border: 1px solid #e7e5e4; border-radius: 14px; background: #fff; }
-.v9 .home-topics-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 18px 0; }
-.v9 .home-topics-head p { margin: 0; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: #44403c; font-weight: 600; border-bottom: 2px solid #0f766e; padding-bottom: 8px; }
-.v9 .home-topics-all { color: #1c1917; display: inline-flex; padding: 4px; }
-.v9 .home-topics-scroller { position: relative; }
-.v9 .home-topics-list { list-style: none; margin: 0; padding: 12px; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 1fr); gap: 0; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 12px; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-.v9 .home-topics-list::-webkit-scrollbar { display: none; }
-.v9 .home-topics-list li { scroll-snap-align: start; }
-.v9 .home-topics-list li + li { border-left: 1px solid #e7e5e4; }
-.v9 .home-topics-arrow { position: absolute; top: 50%; transform: translateY(-50%); z-index: 2; width: 38px; height: 38px; border-radius: 50%; border: 1px solid #e7e5e4; background: #fff; color: #1c1917; box-shadow: 0 2px 6px rgba(28,25,23,.12); display: grid; place-items: center; cursor: pointer; padding: 0; transition: opacity .15s; }
-.v9 .home-topics-arrow.is-prev { left: 6px; }
-.v9 .home-topics-arrow.is-next { right: 6px; }
-.v9 .home-topics-arrow:hover:not(:disabled) { background: #f0fdfa; border-color: #0f766e; color: #0f766e; }
-.v9 .home-topics-arrow:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; }
-.v9 .home-topics-arrow:disabled { opacity: 0; pointer-events: none; }
-.v9 .home-topics-arrow[hidden] { display: none; }
-.v9 .home-topics-dots { display: flex; justify-content: center; gap: 4px; padding: 0 12px 12px; }
-.v9 .home-topics-dot { width: 24px; height: 24px; padding: 0; border: 0; background: none; cursor: pointer; display: grid; place-items: center; }
-.v9 .home-topics-dot::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: #d6d3d1; transition: background .15s, width .15s; }
-.v9 .home-topics-dot.is-on::before { background: #0f766e; width: 20px; border-radius: 999px; }
-.v9 .home-topics-dot:focus-visible { outline: 2px solid #0f766e; outline-offset: 1px; border-radius: 999px; }
-@media (max-width: 639px) { .v9 .home-topics-arrow { display: none; } }
-@media (prefers-reduced-motion: reduce) { .v9 .home-topics-list { scroll-behavior: auto; } .v9 .home-topics-arrow, .v9 .home-topics-dot::before { transition: none; } }
-.v9 .home-topic { display: flex; gap: 12px; align-items: flex-start; padding: 10px 14px; text-decoration: none; color: inherit; border-radius: 10px; }
-.v9 .home-topic:hover { background: #fafaf9; }
-.v9 .home-topic:focus-visible { outline: 3px solid #0f766e; outline-offset: -3px; }
-.v9 .home-topics-all:focus-visible { outline: 2px solid #0f766e; outline-offset: 2px; border-radius: 6px; }
-.v9 button.home-topic { width: 100%; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
-.v9 .home-topic.is-on { background: #f0fdfa; box-shadow: inset 0 0 0 2px #0f766e; }
-.v9 .home-topic-on { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #0f766e; color: #fff; font-size: 12px; font-weight: 700; }
-.v9 .home-topic.is-soon { cursor: default; }
-.v9 .home-topic.is-soon:hover { background: none; }
-.v9 .home-topic-soon { display: inline-block; align-self: flex-start; margin-top: 6px; padding: 2px 8px; border-radius: 999px; background: #f5f5f4; color: #57534e; font-size: 12px; font-weight: 600; }
-.v9 .home-topic-icon { flex: none; width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; }
-.v9 .home-topic-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.v9 .home-topic-title { font-weight: 700; font-size: 15.5px; color: #1c1917; }
-.v9 .home-topic-blurb { font-size: 13.5px; color: #57534e; line-height: 1.4; }
-.v9 .home-topic-caption { color: #292524; font-weight: 500; }
-.v9 .home-topic-go { font-size: 13.5px; font-weight: 700; color: #0f766e; margin-top: 2px; }
-.v9 button.home-topic.is-soon { cursor: pointer; }
-.v9 button.home-topic.is-soon:hover { background: #fafaf9; }
-.v9 .home-topic.is-picked { background: #fafaf9; box-shadow: inset 0 0 0 2px #a8a29e; }
 .v9 .home-topic-companies { border-top: 1px solid #e7e5e4; padding: 14px 18px 16px; }
-.v9 .home-topic-companies h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #44403c; font-weight: 600; }
+.v9 .home-topic-companies h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.01em; color: #44403c; font-weight: 600; }
 .v9 .home-topic-companies-note { margin: 8px 0 0; font-size: 13.5px; color: #57534e; }
 .v9 .home-topic-companies-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .v9 .home-topic-company { border: 1px solid #e7e5e4; border-radius: 12px; padding: 12px 14px; min-width: 0; }
@@ -169,17 +131,25 @@ html { scroll-behavior: smooth; }
 @media (max-width: 767px) {
   .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
   .v9 .home-story-card .home-story-text, .v9 .home-story-card[data-scope-level] .home-story-text { display: contents; }
-  .v9 .home-story-card .home-story-eyebrow, .v9 .home-story-card .home-story-headline { order: 0; }
-  .v9 .home-story-card .home-story-map { order: 1; }
-  .v9 .home-story-card .home-story-subhead, .v9 .home-story-card .home-story-basis, .v9 .home-story-card .home-story-coverage, .v9 .home-story-card .story-basis-more,
-  .v9 .home-story-card .home-story-actions, .v9 .home-story-card .map-card-slot { order: 2; }
   .v9 .home-story-card .home-story-headline { margin-bottom: 0; }
+  /* #2497: phone hero spacing, re-layout only: the map sits higher without losing a line. */
+  .v9 .home-stories { padding-top: 12px; }
+  .v9 .home-story-card, .v9 .home-story-card[data-scope-level] { gap: 6px; }
+  .v9 .home-story-card .home-story-stepup { margin-bottom: 0; }
+  .v9 .home-story-card .home-story-headline { margin-top: 0; line-height: 1.08; }
+  /* #2499: the same 12px under the headline on every phone view: with the Back button it is already 12px, without it (the national view) the map title sat 6px under the headline. */
+  .v9 .home-story-card:not(:has(.map-drill-bar)) > .home-story-map { margin-top: 6px; }
+  .v9 .home-story-card .home-map-bar { min-height: 0; }
   /* The text fade on a topic switch (#1416, story-actions.css) is on .home-story-text, which draws nothing here: its children
      take the same animation, and none with reduced motion (the card crossfades instead), as there. */
   .v9 .home-story-card .home-story-text > * { animation: home-card-in 180ms ease-out; }
   /* The sticky Start sits over the paragraph as it scrolls: a solid backdrop the card's full width (the page's white), no
      fade, so no text shows beside or through it. The control inside keeps its own size. */
   .v9 .home-story-card .home-story-actions { width: 100%; box-sizing: border-box; margin-top: 0; padding-top: 12px; background: #fff; }
+  /* #2471: Start sits right under the map (order), not stuck over it: it never covers map content as the page scrolls. */
+  .v9 .home-story-card > .home-story-map { order: 1; }
+  .v9 .home-story-card .home-story-text.is-rest > * { order: 3; }
+  .v9 .home-story-card .home-story-text.is-rest > .home-story-actions { order: 2; position: static; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .v9 .home-story-card .home-story-text > * { animation: none; }
@@ -524,6 +494,8 @@ export default function HomeV9() {
           const n = new URLSearchParams(prev)
           if (on) n.set('scope', 'national')
           else n.delete('scope')
+          // #2337: a level change resets the map's own drill (#2304), so the map follows the scope.
+          n.delete(MAP_STATE_PARAM)
           return n
         },
         { replace: false, preventScrollReset: true },
@@ -1148,8 +1120,7 @@ export default function HomeV9() {
                     padding: '6px 10px 8px',
                     fontSize: 11,
                     fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
+                    letterSpacing: '0.01em',
                     color: '#78716c',
                   }}
                 >
@@ -1259,7 +1230,7 @@ export default function HomeV9() {
                 }}
               >
                 <div
-                  style={{ padding: '6px 10px 8px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#78716c' }}
+                  style={{ padding: '6px 10px 8px', fontSize: 11, fontWeight: 700, letterSpacing: '0.01em', color: '#78716c' }}
                 >
                   Show results for
                 </div>
@@ -1378,7 +1349,7 @@ export default function HomeV9() {
                           </span>
                         )}
                       </span>
-                      <span className="font-mono-x" style={{ fontSize: 10, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#78716c', flexShrink: 0 }}>
+                      <span className="font-mono-x" style={{ fontSize: 10, letterSpacing: '0.01em', color: '#78716c', flexShrink: 0 }}>
                         {s.type}
                       </span>
                     </button>
@@ -1423,7 +1394,7 @@ export default function HomeV9() {
             if (trending.length === 0) return null
             return (
               <div className="v9-trending" style={{ maxWidth: 760, margin: '14px auto 0', textAlign: 'left' }}>
-                <div className="font-mono-x" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#c2410c', marginBottom: 8 }}>
+                <div className="font-mono-x" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#c2410c', marginBottom: 8 }}>
                   <span aria-hidden="true">🔥 </span>Trending questions · {stateCode ? stateCode : 'Nationwide'}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -1605,7 +1576,7 @@ export default function HomeV9() {
                           style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, fontSize: 11, fontWeight: 600, background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 999, padding: '1px 8px', color: '#57534e' }}
                         >
                           {b.count.toLocaleString('en-US')}
-                          <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#78716c', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#78716c', letterSpacing: '0.01em' }}>
                             meetings
                           </span>
                         </span>
@@ -1661,7 +1632,7 @@ export default function HomeV9() {
                           overflow: 'hidden',
                         }}
                       >
-                        <div className="font-mono-x" style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: b.key === 'questions' ? '#c2410c' : '#78716c', padding: '11px 16px 7px' }}>
+                        <div className="font-mono-x" style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.01em', color: b.key === 'questions' ? '#c2410c' : '#78716c', padding: '11px 16px 7px' }}>
                           {b.header}
                         </div>
                         {b.items.map((it) => (
@@ -1704,7 +1675,7 @@ export default function HomeV9() {
                               style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'baseline', gap: 3, fontSize: 11, fontWeight: 600, color: '#78716c' }}
                             >
                               {it.transcripts.toLocaleString('en-US')}
-                              <span style={{ fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>tx</span>
+                              <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.01em' }}>tx</span>
                             </span>
                           </button>
                         ))}
@@ -1747,6 +1718,10 @@ export default function HomeV9() {
             signal for the user rather than a pair of dead-end empty states.
             The shared time-window selector moves into that fallback header so
             Money Moves below always keeps its control. ── */}
+        <section id="places" style={{ scrollMarginTop: 'calc(var(--site-header-h, 104px) + 8px)' }}>
+        <h2 className="font-display" style={{ fontSize: 26, fontWeight: 700, margin: '30px 0 0', color: '#1c1917' }} data-testid="places-heading">
+          {national || !stateCode ? 'National' : city ? `${city}, ${stateCode}` : (stateName(stateCode) ?? stateCode)}
+        </h2>
         {(() => {
           const contestedLens = lensById['contested']
           const flagsLens = lensById['flags']
@@ -1823,7 +1798,7 @@ export default function HomeV9() {
                         )}
                         <div style={{ padding: '14px 16px' }}>
                           {!analyzed && (
-                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
+                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
                               {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
                             </span>
                           )}
@@ -1842,7 +1817,7 @@ export default function HomeV9() {
                           {!analyzed && !light && m.evidence && (
                             <div style={{ marginTop: 8 }}>
                               {m.evidence_label && (
-                                <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#5f6b66' }}>
+                                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#5f6b66' }}>
                                   Mentions · {m.evidence_label}
                                 </div>
                               )}
@@ -1977,6 +1952,7 @@ export default function HomeV9() {
             </>
           )
         })()}
+        </section>
 
         {/* ── Money Moves — compact one-line summary (REAL /api/money-flow
             headline figure) that drills down into the full tabbed Sankey in a

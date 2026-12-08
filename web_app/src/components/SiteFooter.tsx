@@ -5,6 +5,7 @@
 import type { MouseEvent, ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { docsUrl } from '../utils/docsLinks'
+import { EXPLORE_LINKS } from './footerLinks'
 
 const MUTED = '#78716c'
 const ICON = '#57534e'
@@ -132,6 +133,27 @@ export default function SiteFooter() {
           gap: 16,
         }}
       >
+        {/* The main sections as plain links on every page (#2192): crawlers read them when choosing Sitelinks. */}
+        <nav
+          aria-label="Explore CommunityOne"
+          data-testid="footer-explore"
+          style={{ display: 'flex', flexWrap: 'wrap', gap: '8px 16px' }}
+        >
+          {EXPLORE_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              to={item.href}
+              style={{
+                fontSize: 13,
+                fontWeight: 600,
+                color: ICON,
+                textDecoration: 'none',
+              }}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
         <div
           style={{
             display: 'flex',

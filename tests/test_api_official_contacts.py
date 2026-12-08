@@ -1,0 +1,206 @@
+"""GET /api/officials/contacts (#2360): a place's current local officials with an official phone or email."""
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import asyncpg
+import httpx
+from fastapi import FastAPI
+
+from api.routes import official_contacts
+
+
+class _Conn:
+    def __init__(self, rows=None, missing=False):
+        self.rows = rows or []
+        self.missing = missing
+        self.calls: list[tuple[str, tuple[Any, ...]]] = []
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if self.missing:
+            raise asyncpg.exceptions.UndefinedTableError("missing")
+        return self.rows
+
+
+class _Acquire:
+    def __init__(self, conn):
+        self.conn = conn
+
+    async def __aenter__(self):
+        return self.conn
+
+    async def __aexit__(self, *a):
+        return False
+
+
+class _Pool:
+    def __init__(self, conn):
+        self.conn = conn
+
+    def acquire(self):
+        return _Acquire(self.conn)
+
+
+def _get(monkeypatch, conn: _Conn, params: dict, path: str = "/api/officials/contacts") -> httpx.Response:
+    async def pool():
+        return _Pool(conn)
+
+    monkeypatch.setattr(official_contacts, "get_db_pool", pool)
+    app = FastAPI()
+    app.include_router(official_contacts.router)
+
+    async def go():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://t") as c:
+            return await c.get(path, params=params)
+
+    return asyncio.run(go())
+
+
+def _row(**kw) -> dict[str, Any]:
+    base = {
+        "id": "ocd-person/1", "full_name": "Pat Example", "title": "Mayor", "district": None,
+        "phone": "205-555-0100", "email": None, "website_url": "https://example.gov", "email_source_url": None,
+        "jurisdiction": "Tuscaloosa Government", "state_code": "AL",
+    }
+    base.update(kw)
+    return base
+
+
+def test_shapes_officials_and_passes_scope(monkeypatch) -> None:
+    conn = _Conn(rows=[_row(), _row(id="ocd-person/2", full_name="Lee Sample", title="Council Member", district="3",
+                                    phone=None, email="council3@example.gov")])
+    r = _get(monkeypatch, conn, {"state": "al", "city": " Tuscaloosa ", "limit": 5})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state_code"] == "AL" and body["city"] == "Tuscaloosa" and body["available"] is True
+    assert [o["name"] for o in body["officials"]] == ["Pat Example", "Lee Sample"]
+    mayor, member = body["officials"]
+    assert mayor == {
+        "official_id": "ocd-person/1", "name": "Pat Example", "office": "Mayor", "level": "local", "district": None,
+        "phone": "205-555-0100", "email": None, "contact_url": "https://example.gov", "source_url": None,
+        "jurisdiction": "Tuscaloosa Government", "state_code": "AL",
+    }
+    assert member["email"] == "council3@example.gov" and member["phone"] is None and member["district"] == "3"
+    sql, params = conn.calls[0]
+    assert sql is official_contacts._SQL
+    assert params == ("AL", "Tuscaloosa", 5)
+
+
+def test_sql_serves_only_current_local_officials_with_a_contact() -> None:
+    sql = official_contacts._SQL
+    assert "FROM contact_official" in sql
+    assert "office IN ('government', 'executive')" in sql
+    assert "is_current IS NOT FALSE" in sql
+    assert "phone), '') IS NOT NULL OR nullif(trim(email)" in sql
+
+
+def test_blank_fields_are_null_and_duplicate_names_collapse(monkeypatch) -> None:
+    conn = _Conn(rows=[_row(phone="  ", email="mayor@example.gov", title=" "), _row(id="ocd-person/9", full_name="pat example")])
+    officials = _get(monkeypatch, conn, {"state": "AL", "city": "Tuscaloosa"}).json()["officials"]
+    assert len(officials) == 1
+    assert officials[0]["phone"] is None and officials[0]["office"] is None
+
+
+def test_missing_table_is_unavailable_not_an_error(monkeypatch) -> None:
+    r = _get(monkeypatch, _Conn(missing=True), {"state": "AL", "city": "Tuscaloosa"})
+    assert r.status_code == 200
+    assert r.json() == {"state_code": "AL", "city": "Tuscaloosa", "available": False, "officials": []}
+
+
+def test_bad_state_is_rejected(monkeypatch) -> None:
+    assert _get(monkeypatch, _Conn(), {"state": "Alabama", "city": "Tuscaloosa"}).status_code == 400
+    assert _get(monkeypatch, _Conn(), {"state": "AL"}).status_code == 422
+
+
+def test_every_column_the_route_selects_is_in_the_public_projection() -> None:
+    """#2429: the route reads public.contact_official, a PII-light projection with its own column list. A column the
+    route selects but the projection leaves out answers 500 in every published database (the fake pool here can't see
+    it), so check the route's SELECT against the projection in publish_public_serving.sql."""
+    import re
+    from pathlib import Path
+
+    from models import odcs
+
+    macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/publish_public_serving.sql").read_text(encoding="utf-8")
+    served = set(odcs.projections(macro)["contact_official"]["columns"])
+    selected = re.search(r"SELECT\s+(.*?)\s+FROM\s+contact_official", official_contacts._SQL, re.DOTALL | re.IGNORECASE)
+    assert selected
+    columns = {c.strip() for c in selected.group(1).split(",")}
+    assert columns - served == set(), f"selected but not in the public projection: {sorted(columns - served)}"
+
+
+def test_public_view_serves_current_officials_official_contacts_only() -> None:
+    """#2363 (owner, 2026-12-07): the public contact_official view serves current officials' email and phone, from
+    OpenStates, the government's own pages or the curated override, but never a former official's, and never a
+    personal mailbox (free-mail domains). person_government stays redacted (the profile claim reads its hash)."""
+    from pathlib import Path
+
+    from models import odcs
+
+    macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/publish_public_serving.sql").read_text(encoding="utf-8")
+    proj = odcs.projections(macro)
+    assert "email" not in proj["contact_official"]["redacted"]
+    assert "phone" not in proj["contact_official"]["redacted"]
+    assert {"email", "phone"} <= set(proj["person_government"]["redacted"])
+    import re
+
+    sql = re.search(r"'contact_official':\s*\n\s*'select .*?from gold\.contact_official'", macro, re.DOTALL).group(0)
+    assert "is_current is not false" in sql
+    for domain in ("gmail", "yahoo", "hotmail", "aol", "outlook", "icloud"):
+        assert domain in sql, domain
+
+
+def _county_row(**kw) -> dict[str, Any]:
+    return _row(id="civicpatch:anderson-tx-county-commissioner-chapin", full_name="Jane Chapin",
+                title="County Commissioner", district="Precinct 1", phone="903-555-0100",
+                website_url="http://www.co.anderson.tx.us/", jurisdiction="County of Anderson", state_code="TX", **kw)
+
+
+def test_county_contacts_match_by_name_with_or_without_the_word_county(monkeypatch) -> None:
+    conn = _Conn(rows=[_county_row()])
+    r = _get(monkeypatch, conn, {"state": "tx", "county": "Anderson County"}, "/api/officials/county-contacts")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["state_code"] == "TX" and body["county"] == "Anderson County" and body["available"] is True
+    assert body["officials"][0]["name"] == "Jane Chapin" and body["officials"][0]["district"] == "Precinct 1"
+    assert body["officials"][0]["jurisdiction"] == "County of Anderson"
+    sql, params = conn.calls[0]
+    assert sql is official_contacts._COUNTY_SQL
+    assert params == ("TX", "Anderson", 10)  # "County" stripped before matching
+    _get(monkeypatch, conn, {"state": "TX", "county": "anderson"}, "/api/officials/county-contacts")
+    assert conn.calls[1][1] == ("TX", "anderson", 10)
+
+
+def test_county_sql_serves_only_current_county_officers_with_a_contact_and_is_projected() -> None:
+    import re
+    from pathlib import Path
+
+    from models import odcs
+
+    sql = official_contacts._COUNTY_SQL
+    assert "office = 'county'" in sql and "is_current IS NOT FALSE" in sql
+    assert "phone), '') IS NOT NULL OR nullif(trim(email)" in sql
+    macro = (Path(__file__).resolve().parents[1] / "dbt_project/macros/publish_public_serving.sql").read_text(encoding="utf-8")
+    served = set(odcs.projections(macro)["contact_official"]["columns"])
+    selected = re.search(r"SELECT\s+(.*?)\s+FROM\s+contact_official", sql, re.DOTALL | re.IGNORECASE)
+    assert {c.strip() for c in selected.group(1).split(",")} - served == set()
+
+
+def test_county_contacts_unavailable_and_bad_input(monkeypatch) -> None:
+    path = "/api/officials/county-contacts"
+    r = _get(monkeypatch, _Conn(missing=True), {"state": "TX", "county": "Anderson"}, path)
+    assert r.json() == {"state_code": "TX", "county": "Anderson", "available": False, "officials": []}
+    assert _get(monkeypatch, _Conn(), {"state": "Texas", "county": "Anderson"}, path).status_code == 400
+    assert _get(monkeypatch, _Conn(), {"state": "TX"}, path).status_code == 422
+
+
+def test_county_key_strips_only_a_trailing_county_or_parish():
+    from api.routes.official_contacts import _county_key
+
+    assert _county_key("Anderson County") == "Anderson"
+    assert _county_key("  St.  Tammany   Parish ") == "St. Tammany"
+    assert _county_key("County") == "County"
+    assert _county_key("Anderson") == "Anderson"
+    assert _county_key("x" + " " * 5000 + "y county") == "x y"

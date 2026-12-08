@@ -1,0 +1,82 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline'
+import { fetchOpenPublicaByVideo, openPublicaMeetingPath } from '../api/openpublica'
+import OpenPublicaSummary from './OpenPublicaSummary'
+import OpenPublicaTranscript from './OpenPublicaTranscript'
+
+/**
+ * On one of our meeting pages: Open Publica's summary and transcript of the same recording (#2191; owner,
+ * 2026-12-06: "it has transcripts and analysis we can use"). Renders nothing when Open Publica doesn't have it.
+ * Clearly labelled as Open Publica's AI text, with their citation link.
+ */
+export default function OpenPublicaPanel({ videoId }: { videoId: string | null | undefined }) {
+  const [openSummary, setOpenSummary] = useState(false)
+  const [showTranscript, setShowTranscript] = useState(false)
+  const { data } = useQuery({
+    queryKey: ['openpublica-by-video', videoId],
+    queryFn: () => fetchOpenPublicaByVideo(videoId as string),
+    enabled: Boolean(videoId),
+    staleTime: 10 * 60 * 1000,
+    retry: false,
+  })
+  if (!data) return null
+
+  return (
+    <section className="mb-6 rounded-lg border border-teal-200 bg-white p-5">
+      <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-lg font-semibold text-gray-900">Also from Open Publica</h2>
+        <div className="flex flex-wrap gap-3 text-sm">
+          <Link to={openPublicaMeetingPath(data.meeting_id)} className="text-teal-700 hover:underline">
+            Their meeting page here
+          </Link>
+          <a
+            href={data.openpublica_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 text-teal-700 hover:underline"
+          >
+            openpublica.com
+            <ArrowTopRightOnSquareIcon className="h-3.5 w-3.5" />
+          </a>
+        </div>
+      </div>
+      {data.summary && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setOpenSummary((v) => !v)}
+            className="text-sm font-medium text-gray-700 hover:text-gray-900"
+            aria-expanded={openSummary}
+          >
+            {openSummary ? '▾' : '▸'} AI summary by Open Publica
+          </button>
+          {openSummary ? (
+            <div className="mt-2">
+              <OpenPublicaSummary markdown={data.summary} />
+            </div>
+          ) : (
+            data.summary_preview && <p className="mt-1 line-clamp-2 text-sm text-gray-600">{data.summary_preview}</p>
+          )}
+        </div>
+      )}
+      {data.transcript_available && (
+        <div className="mt-4">
+          {showTranscript ? (
+            <OpenPublicaTranscript meetingId={data.meeting_id} videoId={data.video_id} />
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowTranscript(true)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
+            >
+              Show Open Publica’s transcript
+            </button>
+          )}
+        </div>
+      )}
+      <p className="mt-3 text-xs text-gray-500">{data.attribution}</p>
+    </section>
+  )
+}

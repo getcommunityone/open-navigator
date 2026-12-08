@@ -3,7 +3,7 @@
 // story (no segment, not reached by Next). Those rows are listed on the story quality report, not on the Overview.
 // Overview and the closing Recap always stay.
 
-export type TopicScreenId = 'overview' | 'upcoming' | 'nonprofits' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
+export type TopicScreenId = 'overview' | 'moving' | 'upcoming' | 'conferences' | 'nonprofits' | 'groups' | 'outcomes' | 'timeline' | 'positions' | 'bills' | 'ballot' | 'actions' | 'companies' | 'said' | 'decided' | 'next-steps' | 'recap'
 
 export interface TopicScreen {
   id: TopicScreenId
@@ -13,17 +13,28 @@ export interface TopicScreen {
 
 export const TOPIC_STORY_SCREENS: TopicScreen[] = [
   { id: 'overview', eyebrow: 'Overview' },
+  // Where it's moving (#2182): the places active on it in the last weeks, strongest status first. An empty window is left
+  // out.
+  { id: 'moving', eyebrow: "Where it's moving" },
   // What's coming up (#1302): second, because what a reader can still act on is where the story has most impact.
   // An empty scope is left out (#1509) and listed on the quality report.
   { id: 'upcoming', eyebrow: 'Coming up' },
+  // Conferences (#2189): homelessness and housing conferences on a map and a list. Left out when there is none.
+  { id: 'conferences', eyebrow: 'Conferences' },
   // Who's working on this (#1345): the nonprofits in the place tied to the topic. An empty scope is left out (#1509).
   { id: 'nonprofits', eyebrow: 'Nonprofits' },
+  // Local groups (#2235): independent groups organizing against Flock cameras, from DeFlock's list. Only the license plate
+  // reader story has it ('absent' elsewhere, with no note); left out when that list is not published.
+  { id: 'groups', eyebrow: 'Local groups' },
   // What happened next (#1314): the chain from the meetings to what followed. Nothing followed, or only the clear
   // outcome, is left out (#1509).
   { id: 'outcomes', eyebrow: 'What happened' },
   { id: 'timeline', eyebrow: 'Over time' },
   { id: 'positions', eyebrow: 'Who spoke' },
   { id: 'bills', eyebrow: 'State bills' },
+  // How voters decided (#2105): statewide ballot measures on the topic, a separate signal from the meetings. An empty
+  // scope is left out.
+  { id: 'ballot', eyebrow: 'Voters decided' },
   { id: 'actions', eyebrow: 'Votes' },
   { id: 'companies', eyebrow: 'Companies' },
   { id: 'said', eyebrow: 'What was said' },
@@ -43,12 +54,16 @@ export type ScreenAvailability = 'loading' | 'error' | 'ready' | 'empty' | 'unif
 /** Why an empty screen is not in the story. */
 const EMPTY_WHY: Record<TopicScreenId, string> = {
   overview: '',
+  moving: 'where it is moving (no meeting on it in the last weeks)',
+  conferences: 'conferences (none upcoming on this topic)',
   upcoming: 'what is coming up (nothing on the calendar, and no open state bill)',
   nonprofits: 'nonprofits (none tied to this topic on record)',
+  groups: 'local groups (none listed)',
   outcomes: 'what happened next (nothing followed the meetings on record)',
   timeline: 'meetings over time (no meetings on record)',
   positions: "who spoke (the public's position isn't on record yet)",
   bills: 'state bills (none found in our copy of OpenStates)',
+  ballot: 'statewide ballot measures (none tied to this topic in the NCSL database)',
   actions: 'votes by local bodies (none in the meetings read)',
   companies: 'companies named (none named in the meetings)',
   said: 'what was said (no quoted passages)',
@@ -60,12 +75,16 @@ const EMPTY_WHY: Record<TopicScreenId, string> = {
 /** Why an all-green screen is not in the story. */
 const UNIFORM_WHY: Record<TopicScreenId, string> = {
   overview: '',
+  moving: '',
   upcoming: '',
+  conferences: '',
   nonprofits: '',
+  groups: '',
   outcomes: 'what happened next (all green: only the clear outcome is on record)',
   timeline: '',
   positions: 'who spoke (all green: every meeting read had the public for it)',
   bills: 'state bills (all green: every one on record was enacted)',
+  ballot: '',
   actions: 'votes (all green: every one on record advanced it)',
   companies: '',
   said: '',

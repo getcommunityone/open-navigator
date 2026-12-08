@@ -81,6 +81,11 @@ class MeetingCard(HeadlineFields):
     evidence_label: Optional[str] = None
     # The recording at the passage's moment (YouTube t=); null when untimed.
     jump_url: Optional[str] = None
+    # "openpublica" for a meeting from Open Publica (#2191): it links to
+    # /meetings/openpublica/{openpublica_meeting_id} and credits openpublica_url.
+    source: Optional[str] = None
+    openpublica_meeting_id: Optional[str] = None
+    openpublica_url: Optional[str] = None
 
 
 class MeetingListPagination(BaseModel):
@@ -244,7 +249,8 @@ def _scope_filters(
 
 
 def _recent_union_sql(
-    state_code: Optional[str], city: Optional[str], q: Optional[str]
+    state_code: Optional[str], city: Optional[str], q: Optional[str],
+    include_openpublica: bool = False,
 ) -> tuple[str, str, List[Any]]:
     """
     (count_sql, list_sql, params) for sort=recent with no content filter: analyzed
@@ -272,7 +278,9 @@ def _recent_union_sql(
             NULL::text AS video_url,
             NULL::text AS evidence,
             NULL::text AS evidence_label,
-            NULL::numeric AS evidence_start_seconds
+            NULL::numeric AS evidence_start_seconds,
+            NULL::text AS op_meeting_id,
+            NULL::text AS op_url
         FROM meeting_browse mb
         WHERE {mb_where}
         UNION ALL
@@ -291,9 +299,48 @@ def _recent_union_sql(
             r.video_url,
             r.evidence,
             r.evidence_label,
-            r.evidence_start_seconds
+            r.evidence_start_seconds,
+            NULL::text AS op_meeting_id,
+            NULL::text AS op_url
         FROM recent_transcribed_meeting r
         WHERE {r_where}
+    """
+    if include_openpublica:
+        # Open Publica meetings for our places (#2191): never one we analysed or
+        # already list as transcribed (same recording), never a future date.
+        o_clauses, _ = _scope_filters("o", state_code, city, q)
+        o_where = " AND ".join(
+            o_clauses
+            + [
+                "o.jurisdiction_id IS NOT NULL",
+                "NOT o.in_our_archive",
+                "o.meeting_date <= current_date",
+                "(o.video_id IS NULL OR NOT EXISTS (SELECT 1 FROM recent_transcribed_meeting r2 "
+                "WHERE r2.video_id = o.video_id))",
+            ]
+        )
+        union += f"""
+        UNION ALL
+        SELECT
+            FALSE AS analyzed,
+            NULL::bigint AS event_meeting_id,
+            o.title AS meeting_title,
+            o.jurisdiction_name,
+            o.city,
+            o.state_code,
+            o.state_name AS state,
+            o.meeting_date,
+            0 AS decision_count,
+            0 AS question_count,
+            o.video_id,
+            o.source_url AS video_url,
+            NULL::text AS evidence,
+            NULL::text AS evidence_label,
+            NULL::numeric AS evidence_start_seconds,
+            o.meeting_id AS op_meeting_id,
+            o.openpublica_url AS op_url
+        FROM (SELECT m.*, m.title AS meeting_title, m.jurisdiction_name AS city FROM meeting_openpublica m) o
+        WHERE {o_where}
     """
     count_sql = f"SELECT COUNT(*) FROM ({union}) cards"
     n = len(params)
@@ -302,12 +349,14 @@ def _recent_union_sql(
         FROM (
             SELECT * FROM ({union}) cards
             ORDER BY cards.meeting_date DESC NULLS LAST, cards.analyzed DESC,
-                     cards.event_meeting_id DESC NULLS LAST, cards.video_id
+                     cards.event_meeting_id DESC NULLS LAST, cards.video_id,
+                     cards.op_meeting_id
             LIMIT ${n + 1} OFFSET ${n + 2}
         ) page
         {headline_join("page.video_id")}
         ORDER BY page.meeting_date DESC NULLS LAST, page.analyzed DESC,
-                 page.event_meeting_id DESC NULLS LAST, page.video_id
+                 page.event_meeting_id DESC NULLS LAST, page.video_id,
+                 page.op_meeting_id
     """
     return count_sql, list_sql, params
 
@@ -329,6 +378,7 @@ def _build_card(row: Any) -> MeetingCard:
         # Not yet analyzed: no meeting page and no counts exist — never invent them.
         video_url = row["video_url"]
         start = row["evidence_start_seconds"]
+        op_id = row["op_meeting_id"] if "op_meeting_id" in keys else None
         evidence = row["evidence"]
         return MeetingCard(
             meeting_id=None,
@@ -351,6 +401,9 @@ def _build_card(row: Any) -> MeetingCard:
                 if evidence and start is not None
                 else None
             ),
+            source="openpublica" if op_id else None,
+            openpublica_meeting_id=op_id,
+            openpublica_url=row["op_url"] if op_id else None,
             **headline_fields(row),
         )
     decision_count = int(row["decision_count"] or 0)
@@ -397,6 +450,10 @@ async def list_meetings(
     sort: str = Query(
         "recent",
         description="recent | interesting | decisions (default recent).",
+    ),
+    include_openpublica: bool = Query(
+        False, description="sort=recent without a content filter: also list Open Publica "
+                           "meetings for our places (#2191), source='openpublica'.",
     ),
     limit: int = Query(24, ge=1, le=100, description="Page size (1..100)."),
     offset: int = Query(0, ge=0, description="Pagination offset."),
@@ -451,7 +508,7 @@ async def list_meetings(
                     rows = None
                     if include_unanalyzed:
                         u_count, u_list, u_params = _recent_union_sql(
-                            state_code, city, q
+                            state_code, city, q, include_openpublica
                         )
                         try:
                             total = int(await conn.fetchval(u_count, *u_params) or 0)

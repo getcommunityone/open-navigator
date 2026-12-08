@@ -239,3 +239,33 @@ describe('QuoteCard counts line (#1691)', () => {
     expect(renderToStaticMarkup(<QuoteCard compact place="T" quote="q" counts="  " />)).not.toContain('qcard-counts')
   })
 })
+
+// Test-only wording: nothing here is served by the app.
+describe('QuoteCard speaker first (#2450, the map quote cards)', () => {
+  it('leads with the name and role, then the quote, and does not repeat the name under it', () => {
+    const html = renderToStaticMarkup(
+      <QuoteCard compact speakerFirst place="Testville, AL" date="2026-05-07" quote="the <mark>shelter</mark> words" meeting="City Council" speakerName="Test P." role="Resident" counts="Testville · 5 meetings" />,
+    )
+    expect(html).toContain('qcard--lead')
+    expect(html.indexOf('qcard-lead-name')).toBeLessThan(html.indexOf('<blockquote'))
+    expect(html.match(/Test P\./g)).toHaveLength(1)
+    expect(html).toContain('City Council · Testville, AL · May 7, 2026')
+    expect(html).toContain('Testville · 5 meetings')
+  })
+  it('says the record names no one, in one small line, and still gives place and date', () => {
+    const html = renderToStaticMarkup(<QuoteCard compact speakerFirst place="Testville, AL" date="2026-05-07" quote="words" meeting="Council" />)
+    expect(html).toContain('Speaker not named in the record')
+    expect(html).toContain('Council · Testville, AL · May 7, 2026')
+    expect(html).not.toContain('qcard-lead-name')
+  })
+  it('a counts-only card has no speaker line', () => {
+    const html = renderToStaticMarkup(<QuoteCard compact speakerFirst place="" quote="" counts="Testville · 5 meetings" />)
+    expect(html).not.toContain('qcard-lead')
+    expect(html).not.toContain('Speaker not named')
+  })
+  it('sets no label in all caps (#2456)', () => {
+    const css = readFileSync(new URL('./QuoteCard.css', import.meta.url), 'utf8') + readFileSync(new URL('./CountyMeetingPager.css', import.meta.url), 'utf8')
+    expect(css).not.toMatch(/text-transform:\s*uppercase/)
+    expect(css).not.toMatch(/letter-spacing/)
+  })
+})

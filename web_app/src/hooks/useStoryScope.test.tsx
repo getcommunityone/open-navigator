@@ -51,11 +51,16 @@ describe('useStoryScope settled (#1564)', () => {
     prefetchStoryScope(qc, 'data-centers', 'FL', 'Tallahassee')
     expect(spy.mock.calls.map(([o]) => o.queryKey)).toEqual([
       ['caption-facts', 'data-centers', 'FL', 'Tallahassee'],
-      ['story-scope', 'place-coords', 'FL'],
       ['us-atlas-counties-albers'],
+      ['stance', 'chart', 'meeting-mentions', 'FL', 'Tallahassee'],
+      ['story-scope', 'place-coords', 'FL'],
     ])
     spy.mockClear()
     prefetchStoryScope(qc, 'data-centers', 'FL', null)
-    expect(spy.mock.calls.map(([o]) => o.queryKey)).toEqual([['caption-facts', 'data-centers', 'FL', '']])
+    expect(spy.mock.calls.map(([o]) => o.queryKey)).toEqual([
+      ['caption-facts', 'data-centers', 'FL', ''],
+      ['us-atlas-counties-albers'],
+      ['stance', 'chart', 'meeting-mentions', 'FL', ''],
+    ])
   })
 })

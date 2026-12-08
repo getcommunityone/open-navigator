@@ -19,6 +19,11 @@
   the WHOLE OR down to a parallel seq scan (~3.5s reading ~3.3GB over ~120k
   transcripts). The trigram index lets the planner BitmapOr the two index scans
   (~56ms), preserving title recall AND speed.
+  INCREMENTAL (#1496): new and re-fetched transcripts are merged by video_id (delete+insert), so a night with a
+  few thousand new transcripts no longer rewrites ~10 GB of text and three GIN indexes. Membership and metadata come
+  from int_event_documents__source (a view, no text); event_documents_sync() removes rows that left it, refreshes
+  changed metadata and event_id, and restores the FK to `event` if an event rebuild dropped it. A full rebuild
+  (weekly, or after a change to the exclusion rules) is the safety net.
   ANALYZE runs last so the downstream link models built in the same dbt run
   (int_question_transcript_link__evidence, the keyword links) are planned with
   statistics on the fresh table rather than before autovacuum gets to it (#533).
@@ -28,9 +33,11 @@
 #}
 {{
   config(
-    materialized='table',
-    tags=['marts', 'events', 'documents', 'transcripts', 'production'],
-    unique_key='event_document_id',
+    materialized='incremental',
+    incremental_strategy='delete+insert',
+    unique_key='video_id',
+    on_schema_change='fail',
+    tags=['marts', 'events', 'documents', 'transcripts', 'production', 'incremental'],
     indexes=(
       [
         {'columns': ['event_id'], 'type': 'btree'},
@@ -49,6 +56,7 @@
     pre_hook=["{{ swap_guard() }}"],
     post_hook=(
       ["{{ swap_guard_check() }}"]
+      + (["{{ event_documents_sync() }}"] if target.name != 'neon' else [])
       + ([{'sql': "ANALYZE {{ this }}", 'transaction': false}] if target.name != 'neon' else [])
     )
   )
@@ -94,131 +102,31 @@ Data flow:
   bronze_platform_meeting_caption -> stg_bronze_platform_meeting_caption
     -> event_documents (document_type 'transcript', transcript_source
        'granicus_vtt'/'granicus_srt', video_id '<platform>:<meeting_uid>'; #536)
+  bronze_openpublica_transcript -> stg_openpublica__transcript (+ meeting_openpublica)
+    -> event_documents (document_source 'openpublica', video_id 'openpublica:<meeting_id>'; #2284)
 
 Used by: api/routes/search_postgres.py (search_documents_pg).
 */
 
-WITH transcripts AS (
-    SELECT
-        event_id,
-        video_id,
-        raw_text,
-        segments,
-        language,
-        is_auto_generated,
-        transcript_source,
-        created_at
-    FROM {{ ref('events_text_search') }}
-    WHERE raw_text IS NOT NULL
-),
-
--- ── Exclusions (#533) ───────────────────────────────────────────────────────
--- Every transcript with caption text reaches this model (the staging view tests
--- the text, not the has_transcript flag). Two groups are then dropped on purpose:
---
--- 1. Junk gate. Videos on channels positively classified as junk / non-government
---    (bronze_youtube_channel_classification, the gate in
---    event_youtube_with_jurisdiction). A video that IS in the bronze catalog but
---    NOT in that view was removed by the gate (the view is otherwise one row per
---    bronze row). Gameplay, vlogs, music videos, land-sale ads: not meetings.
---    Videos with no catalog row at all are kept (unscored, never dropped).
-junk_gated_videos AS (
-    SELECT b.video_id
-    FROM {{ source('bronze', 'bronze_event_youtube') }} b
-    WHERE NOT EXISTS (
-        SELECT 1
-        FROM {{ ref('event_youtube_with_jurisdiction') }} w
-        WHERE w.video_id = b.video_id
+WITH src AS (
+    SELECT *
+    FROM {{ ref('int_event_documents__source') }} j
+{% if is_incremental() and not var('full_run', false) %}
+    -- New transcripts, and transcripts fetched again since the last build. Metadata-only changes and removals are
+    -- applied by the post-hooks, without touching the text.
+    WHERE j.video_id IN (
+        SELECT m.video_id
+        FROM {{ ref('int_event_documents__meta') }} m
+        WHERE NOT EXISTS (SELECT 1 FROM {{ this }} t WHERE t.video_id = m.video_id)
+           OR m.created_at::timestamp > (SELECT coalesce(max(created_at), '1900-01-01'::timestamp) FROM {{ this }})
     )
-),
-
--- 2. Outside the US. CivicSearch also indexes Canadian municipal meetings
---    (Toronto, Ottawa, Halifax, ...). They have no US jurisdiction to resolve to
---    (the jurisdiction model is US-only), so they would show up in national search
---    and topic / question counts with no place. Identified by the CivicSearch
---    location ending in a Canadian province or territory; on 2026-11-17 these were
---    exactly the 696 CivicSearch transcripts with no resolved jurisdiction.
-non_us_videos AS (
-    SELECT DISTINCT c.vid_id AS video_id
-    FROM {{ ref('stg_civicsearch__event') }} c
-    WHERE c.location ~ '{{ canadian_location_regex() }}'
-),
-
--- One row per video_id with junk-gated, jurisdiction-resolved metadata. Used to
--- backfill the denormalized fields for orphan transcripts (no golden event).
-youtube AS (
-    SELECT
-        video_id,
-        title              AS event_title,
-        event_date,
-        jurisdiction_name,
-        jurisdiction_type,
-        state_code,
-        state,
-        city,
-        video_url
-    FROM {{ ref('event_youtube_with_jurisdiction') }}
-),
-
--- LEFT JOIN to the current event build: validates event_id for the FK (only a
--- real golden event_id survives; otherwise NULL) and denormalizes the fields
--- search needs. Orphan transcripts (no golden event) are kept and searchable,
--- with their location/title COALESCE-backfilled from the YouTube metadata so
--- they don't render blank or get dropped by a state/city filter. The golden
--- event value wins when present; YouTube is the fallback.
-joined AS (
-    SELECT
-        e.event_id,
-        t.video_id,
-        t.raw_text,
-        t.segments,
-        t.language,
-        t.is_auto_generated,
-        t.transcript_source,
-        t.created_at,
-        COALESCE(e.event_title,       y.event_title)              AS event_title,
-        COALESCE(e.event_date,        y.event_date)               AS event_date,
-        COALESCE(e.jurisdiction_name, y.jurisdiction_name)        AS jurisdiction_name,
-        COALESCE(e.jurisdiction_type, y.jurisdiction_type)        AS jurisdiction_type,
-        COALESCE(e.state_code,        y.state_code)               AS state_code,
-        COALESCE(e.state,             y.state)                    AS state,
-        COALESCE(e.city,              y.city::text)               AS city,
-        COALESCE(e.video_url,         y.video_url)                AS video_url
-    FROM transcripts t
-    LEFT JOIN {{ ref('event') }} e ON e.event_id = t.event_id
-    LEFT JOIN youtube y ON y.video_id = t.video_id
-    WHERE NOT EXISTS (SELECT 1 FROM junk_gated_videos j WHERE j.video_id = t.video_id)
-      AND NOT EXISTS (SELECT 1 FROM non_us_videos n WHERE n.video_id = t.video_id)
-
-    UNION ALL
-
-    -- Caption text served by a meeting platform (Granicus, #536). video_id is
-    -- '<platform>:<meeting_uid>' so it can never collide with a YouTube id; there is
-    -- no golden event yet, so event_id is NULL like the YouTube orphans.
-    SELECT
-        NULL::bigint                                        AS event_id,
-        c.platform || ':' || c.meeting_uid                  AS video_id,
-        c.raw_text,
-        c.segments,
-        c.language,
-        FALSE                                               AS is_auto_generated,
-        c.caption_source                                    AS transcript_source,
-        c.fetched_at::timestamp                             AS created_at,
-        m.title                                             AS event_title,
-        m.meeting_date                                      AS event_date,
-        j.name::text                                        AS jurisdiction_name,
-        j.jurisdiction_type                                 AS jurisdiction_type,
-        m.state_code,
-        m.state,
-        CASE WHEN j.jurisdiction_type <> 'county' THEN j.name::text END AS city,
-        m.video_url
-    FROM {{ ref('stg_bronze_platform_meeting_caption') }} c
-    JOIN {{ ref('stg_bronze_platform_meeting') }} m ON m.platform_meeting_id = c.platform_meeting_id
-    LEFT JOIN {{ ref('int_jurisdictions') }} j ON j.jurisdiction_id = m.jurisdiction_id
+{% endif %}
 )
 
 SELECT
-    ROW_NUMBER() OVER (ORDER BY created_at DESC, video_id) AS event_document_id,
+    -- Stable across builds (#1496): a 60-bit hash of video_id, so incremental rows keep their id. Rows built before
+    -- #1496 keep their old ROW_NUMBER() ids until the next full rebuild; consumers only join on the id within a build.
+    ('x' || substr(md5(video_id), 1, 15))::bit(60)::bigint   AS event_document_id,
     event_id,
     'transcript'::text                                     AS document_type,
     transcript_source                                      AS document_source,
@@ -271,5 +179,4 @@ SELECT
     city,
     video_url,
     created_at::timestamp                                  AS created_at
-FROM joined
-ORDER BY event_document_id
+FROM src

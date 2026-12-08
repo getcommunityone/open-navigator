@@ -1,15 +1,22 @@
 {{
     config(
-        materialized='table',
+        materialized='incremental',
+        incremental_strategy='delete+insert',
+        unique_key='topic_transcript_link_id',
+        post_hook=["{{ topic_link_sync() }}"],
         indexes=[
           {'columns': ["topic_id, state_code"], 'type': 'btree'},
-          {'columns': ["video_id"], 'type': 'btree'}
+          {'columns': ["video_id"], 'type': 'btree'},
+          {'columns': ["topic_id", "event_date"], 'type': 'btree'}
         ],
         on_schema_change='fail',
-        tags=['marts', 'civic', 'meeting-browse', 'topic', 'transcript', 'keyword-fts'],
+        tags=['marts', 'civic', 'meeting-browse', 'topic', 'transcript', 'keyword-fts', 'incremental'],
         contract={'enforced': true}
     )
 }}
+{#- #2510: quotes are cut only for links new to this table or re-scanned by the latest int_transcript_keyword_topic run.
+    --vars '{full_run: true}' cuts them all again, without a table swap. -#}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
 
 /*
 public.topic_transcript_link — curated TOPIC <-> meeting transcript links, each
@@ -44,6 +51,11 @@ FK   : topic_id -> civicsearch_topic (enforced).
 
 SOURCE : int_transcript_keyword_topic, civicsearch_topic, event_documents.
 TARGET : public.topic_transcript_link (served via publish_public_serving).
+
+INCREMENTAL (#2510): an incremental run cuts quotes only for links new to this table or re-scanned by the latest
+int_transcript_keyword_topic run (its _scanned_at); topic_link_sync() removes links that left and refreshes place and
+hit counts. Run this model after int_transcript_keyword_topic in the same nightly build; if a run is skipped, use
+--vars '{full_run: true}' to cut every quote again.
 
 PERF (#2050): an index on video_id. The served meeting_comment view filters on video_id IN (SELECT video_id FROM
 topic_transcript_link); without it the topic meetings list rescanned all ~556k rows per comment (30-60 s a page).
@@ -94,6 +106,13 @@ link as (
     from {{ ref('int_transcript_keyword_topic') }} l
     join curated_topic t
         on t.topic_id = l.topic_id::integer
+    {% if not full_scan %}
+    where not exists (
+            select 1 from {{ this }} x
+            where x.topic_id = l.topic_id::integer and x.video_id = l.video_id
+          )
+       or l._scanned_at >= (select max(_scanned_at) from {{ ref('int_transcript_keyword_topic') }})
+    {% endif %}
 ),
 
 -- Same canonical transcript the link model matched: longest per video_id.
@@ -118,6 +137,7 @@ doc as (
 -- First locate the first keyword mention (cheap regex scan) and run ts_headline on a 3,000-char
 -- window around it; only fall back to ts_headline over the full transcript when that window
 -- returns no <mark> highlight (#1495).
+, passage as (
 select
     md5(l.topic_id::text || '|' || l.video_id)::text as topic_transcript_link_id,
     l.topic_id::integer                              as topic_id,
@@ -141,7 +161,10 @@ select
             ) f
             where f.hl like '%<mark>%'
         )
-    end::text                                        as evidence_passage
+    end::text                                        as evidence_passage,
+    -- The words around the first mention (#1135): the highlight can cut "I'm" off the front of a quote, so the
+    -- sensitive-topic screen reads this too. Never served.
+    case when p.pos > 0 then substr(d.content, greatest(1, p.pos - 400), 800) end as screen_context
 from link l
 join doc d
     on d.video_id = l.video_id
@@ -160,3 +183,21 @@ cross join lateral (
         )), '')
     end as window_hl
 ) h
+)
+
+-- Sensitive topics (#1135): a passage where a speaker talks about their own status (housing, immigration, health or
+-- addiction, being a victim) is not served; the tile then shows no quote. Rule and limits: macros/sensitive_topic_evidence.sql.
+select
+    p.topic_transcript_link_id,
+    p.topic_id,
+    p.video_id,
+    p.event_title,
+    p.event_date,
+    p.state_code,
+    p.state,
+    p.city,
+    p.jurisdiction_name,
+    p.video_url,
+    p.n_keyword_hits,
+    ({{ screen_first_person_status('p.evidence_passage', 'p.topic_id', 'p.screen_context') }})::text as evidence_passage
+from passage p

@@ -1,0 +1,12 @@
+id: ocd-person/3485680c-8c5a-53fd-9269-e432748867f4
+name: Jane Chapin
+contact:
+  phone: 903-555-0100
+  profile_url: https://www.co.anderson.tx.us/commissioners
+candidacies:
+- contest_id: x
+verification:
+  status: machine-extracted
+  pipeline: import_tx_2024_county_officers
+sources:
+- url: https://results.texas-election.com/reports

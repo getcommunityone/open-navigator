@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handCountLine, heroPoints, plural, splitHeroPoints, storyHeroPoints } from './heroPoints'
+import { heroPoints, plural, splitHeroPoints, storyHeroPoints } from './heroPoints'
 
 // Test-only counts: nothing here is served by the app.
 const lean = {
@@ -73,20 +73,6 @@ describe('heroPoints', () => {
   })
 })
 
-describe('handCountLine never states a zero side (#1134)', () => {
-  it('drops zero for, zero against, and leads with the larger side', () => {
-    expect(handCountLine({ speakers_for: 0, speakers_against: 11, speakers_question: 1 }, ' in Arizona')).toBe(
-      '12 speakers counted by hand in Arizona: 11 against.',
-    )
-    expect(handCountLine({ speakers_for: 4, speakers_against: 0 }, '')).toBe('4 speakers counted by hand: 4 for.')
-    expect(handCountLine({ speakers_for: 2, speakers_against: 1, speakers_question: 0 }, '')).toBe('3 speakers counted by hand: 2 for and 1 against.')
-  })
-  it('says only the count when no one took a side, and nothing when all are zero', () => {
-    expect(handCountLine({ speakers_question: 2, speakers_neutral: 1 }, '')).toBe('3 speakers counted by hand.')
-    expect(handCountLine({ speakers_for: 0, speakers_against: 0, speakers_question: 0, speakers_neutral: 0 }, '')).toBeNull()
-  })
-})
-
 describe('plural', () => {
   it('formats counts', () => {
     expect(plural(0, 'meeting')).toBe('0 meetings')
@@ -150,5 +136,23 @@ describe('storyHeroPoints reads the topic\'s readings for the map\'s meetings (#
 
   it('keeps the older counts when no reading is given', () => {
     expect(storyHeroPoints(positions, null, null)[0]!.line).toContain('1,234 meetings')
+  })
+})
+
+describe('heroPoints names the group whose readings it counts (#2103)', () => {
+  const positions = { available: true, totals: speakers, lean_totals: lean, scope_lean_totals: null, by_state: [] } as never
+  const read = (who?: 'public' | 'all' | 'council') => ({ who, national: { public_against_meetings: 55, public_against_states: 9 }, place: null })
+
+  it('says the public for the public side, and by default', () => {
+    expect(storyHeroPoints(positions, null, null, read('public'))[0]!.line).toBe('55 meetings across 9 states where the public mostly opposed data centers.')
+    expect(heroPoints({ public_against_meetings: 4 }, null)[0]!.line).toBe('4 meetings where the public mostly opposed data centers.')
+  })
+  it('says the public or officials under side=all', () => {
+    expect(storyHeroPoints(positions, null, null, read('all'))[0]!.line).toBe('55 meetings across 9 states where the public or officials mostly opposed data centers.')
+  })
+  it('says voting officials under side=council, for a place and nationally', () => {
+    expect(storyHeroPoints(positions, null, null, read('council'))[0]!.line).toBe('55 meetings across 9 states where voting officials mostly opposed data centers.')
+    const p = heroPoints({ public_against_meetings: 9 }, null, { who: 'council', place: { label: 'Texas', lean: { public_against_meetings: 3 } } })
+    expect(p[0]!.line).toBe('3 meetings in Texas where voting officials mostly opposed data centers.')
   })
 })
