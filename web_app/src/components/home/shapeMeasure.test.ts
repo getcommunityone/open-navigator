@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { TopicAreaReading, TopicStanceMap } from '../../api/topics'
 import { topicStanceForMap } from '../../utils/topicStance'
+import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, countyFillOpacity, INHERITED_OPACITY, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, drilledMode, keepsCountyShading } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, countyFillOpacity, INHERITED_OPACITY, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, keepsCountyShading } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -227,5 +228,49 @@ describe('Voting officials stay on shaded counties (#2449)', () => {
     const fills = countyFills(['a', 'b'], new Map(), NEITHER_COLOR, false, new Map([['a', 2]]))
     expect(fills.get('a')!.colour).toBe(NEITHER_COLOR)
     expect(fills.get('b')!.colour).toBe(COUNTY_LIGHT)
+  })
+})
+
+describe('a state leans the same way on the national and the drilled map (#2458)', () => {
+  const v4 = (f: number, a: number, split: number, neutral: 'exclude' | 'include') =>
+    topicStanceForMap(
+      { topic_id: 1, reading: 'v4', available: true, by_state: [{ state_code: 'WI', state: 'Wisconsin', meetings: 200, lean_meetings: f + a + split, public_for_meetings: f, public_against_meetings: a, no_side_meetings: split, silent_meetings: 0, disagreement_meetings: 0, publishable: true }] } as TopicStanceMap,
+      'public',
+      { compare: 'all', neutral },
+    )![0]!
+  const nationalFor = (st: ReturnType<typeof v4>) => (st.readingSquares ? bandSides(st.readingSquares, 40) : st.readingFill ? new Array(40).fill(st.readingFill) : bandSides(st, 40)).filter((x) => x === 'for').length
+  const drilled = (st: ReturnType<typeof v4>, restrict = false) => solidColour(stateSlotColours({ st, meetings: 200, maxMeetings: 200, hasStance: true, byMeetings: true, restrict }), restrict)
+  const forC = readingColor('for', false, false)
+
+  it('reproduces the owner report: squares read for, the 40-slot mode of a 22 for / 18 against state is plum', () => {
+    const st = v4(22, 18, 0, 'exclude')
+    expect(nationalFor(st)).toBeGreaterThan(20)
+    expect(drilled(st)).toBe(BOX_COLORS.neutral)
+    expect(stateLean(st, { neutral: 'exclude' })).toBe('neither')
+  })
+
+  it('a Wisconsin-like state (a few for, many no side, none against) reads for with neutral excluded, drilled in the for colour', () => {
+    const st = v4(3, 0, 2, 'exclude')
+    expect(stateLean(st, { neutral: 'exclude' })).toBe('for')
+    expect(leanColour(stateLean(st, { neutral: 'exclude' }), false)).toBe(forC)
+    const sp = { state_code: 'WI', meetings: 200, speakers_for: 3, speakers_against: 0, speakers_neutral: 100, speakers_question: 0 }
+    expect(stateLean(sp, { neutral: 'exclude' })).toBe('for')
+    expect(stateLean(sp, { neutral: 'include' })).toBe('neither')
+  })
+
+  it('neutral never wins while excluded; a mixed state is neither; no meetings is none', () => {
+    expect(stateLean(v4(12, 0, 60, 'exclude'), { neutral: 'exclude' })).toBe('neither')
+    expect(stateLean(v4(20, 20, 0, 'exclude'), { neutral: 'exclude' })).toBe('neither')
+    expect(stateLean(v4(10, 30, 0, 'exclude'), { neutral: 'exclude' })).toBe('against')
+    expect(stateLean(undefined, { meetings: 0 })).toBe('none')
+    expect(stateLean(undefined, { meetings: 5 })).toBe('neither')
+  })
+
+  it('keeps the national polarity: a restrict question draws for red and against teal, from the same lean', () => {
+    expect(leanColour('for', true)).toBe(readingColor('for', false, true))
+    expect(leanColour('against', true)).toBe(readingColor('against', false, true))
+    expect(leanColour('for', true)).not.toBe(leanColour('for', false))
+    expect(leanColour('neither', true)).toBe(NEITHER_COLOR)
+    expect(leanColour('none', false)).toBe(COUNTY_LIGHT)
   })
 })

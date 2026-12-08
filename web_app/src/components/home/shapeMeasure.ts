@@ -318,6 +318,38 @@ export function solidColour(colours: readonly string[], restrict: boolean): stri
   return BOX_COLORS.neutral
 }
 
+export type StateLean = 'for' | 'against' | 'neither' | 'none'
+
+/**
+ * #2458: which way a state leans, from the same counts the national waffle draws its squares from (a v4 reading's
+ * `readingSquares`, else its one `readingFill`, else the speaker counts), so the national map and the drilled map agree.
+ * For against against only: with "Exclude neutral" ticked, neutral and no-side readings never win; unticked, a neutral band
+ * larger than the sided ones reads as neither. Where both sides are drawn, `LEAN_SHARE` of the sided counts decides, else
+ * neither. A state with no meetings is `none`. Never a 40-slot mode, so rounding cannot flip it.
+ */
+export function stateLean(st: StateStance | undefined, o: { neutral?: TopicNeutral; restrict?: boolean; meetings?: number } = {}): StateLean {
+  const meetings = o.meetings ?? st?.meetings ?? 0
+  if (!st) return meetings > 0 ? 'neither' : 'none'
+  if (st.readingNotChecked) return meetings > 0 ? 'neither' : 'none'
+  const c: StanceCounts | null | undefined = st.readingSquares ?? (st.readingFill === 'for' || st.readingFill === 'against' ? { speakers_for: st.readingFill === 'for' ? 1 : 0, speakers_against: st.readingFill === 'against' ? 1 : 0, speakers_question: 0, speakers_neutral: 0 } : st.readingFill === 'neutral' ? null : st)
+  const f = Math.max(0, c?.speakers_for ?? 0)
+  const a = Math.max(0, c?.speakers_against ?? 0)
+  const n = o.neutral === 'include' ? Math.max(0, c?.speakers_neutral ?? 0) : 0
+  if (f + a === 0 || n > f + a) return meetings > 0 || speakersOf(st) > 0 ? 'neither' : 'none'
+  if (a === 0) return 'for'
+  if (f === 0) return 'against'
+  const share = a / (a + f)
+  if (share >= LEAN_SHARE) return 'against'
+  if (1 - share >= LEAN_SHARE) return 'for'
+  return 'neither'
+}
+
+/** A lean as one of the three colours (#2449): its side in full, the one grey for neither, the light base for none. */
+export function leanColour(lean: StateLean, restrict: boolean): string {
+  if (lean === 'for' || lean === 'against') return readingColor(lean, false, restrict)
+  return lean === 'neither' ? NEITHER_COLOR : COUNTY_LIGHT
+}
+
 /** One county's fill on the drilled state's Comments view, and whose reading it is. */
 export interface CountyFill {
   /** One solid colour. */
