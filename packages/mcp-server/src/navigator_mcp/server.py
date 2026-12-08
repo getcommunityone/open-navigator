@@ -283,14 +283,17 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     def get_script(
         role: Annotated[str, Field(description="One of: " + ", ".join(scripts.ROLES))],
         channel: Annotated[str | None, Field(description="A channel the role supports (see list_script_roles)")] = None,
-        place: Annotated[str | None, Field(description="jurisdiction_id, Census GEOID or Open Publica id; needed for resident_to_official, optional for family_member")] = None,
+        place: Annotated[str | None, Field(description="jurisdiction_id, Census GEOID or Open Publica id; needed for resident_to_official, optional for family_member (treatment nearby) and helping_someone_homeless (shelters nearby)")] = None,
         topic: Annotated[str | None, Field(description="For resident_to_official: one of " + ", ".join(help_tools.ACTIVE_TOPICS))] = None,
         need: Annotated[str | None, Field(description="For family_member: one of " + ", ".join(actions.FAMILY_NEEDS))] = None,
         official: Annotated[str | None, Field(description="For resident_to_official: optional name or office")] = None,
     ) -> dict[str, Any]:
-        """A standard script for a role: a resident contacting an official (call, text, email), or a family member
+        """A standard script for a role: a resident contacting an official (call, text, email); a family member
         starting a conversation with a loved one about mental health or substance use (SAMHSA's guide, with helplines
-        and nearby treatment). Placeholders are left for what only the person can say; nothing is sent or stored."""
+        and nearby treatment); someone seeking support for themselves; a worker helping someone who is homeless
+        (Homeless Training); a family member supporting a loved one in prison (Prison Fellowship, NRCCFI); or talking
+        with family who disagree about a local issue (Braver Angels). Placeholders are left for what only the person
+        can say; nothing is sent or stored."""
         if role == "resident_to_official" and not (place and topic):
             raise tools.ToolError("resident_to_official needs a place and a topic.")
         try:

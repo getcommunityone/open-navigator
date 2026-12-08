@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-SCRIPTS_VERSION = "1.1.0"
+SCRIPTS_VERSION = "1.2.0"
 
 NAME = "[your name]"
 WHERE_YOU_LIVE = "[your street or neighborhood]"
@@ -148,6 +148,110 @@ ROLES["self_seeking_support"] = {
 }
 
 
+# Outside training resources the owner chose (#2540). We link to each and describe its guidance in our own words; we
+# don't copy their materials. Checked 8 Dec 2026.
+HOMELESS_TRAINING = {
+    "name": "Homeless Training",
+    "url": "https://homelesstraining.com/",
+    "what": "Trauma-informed de-escalation training for library and nonprofit workers, including a free introductory "
+            "online course: how trauma affects the brain, ready-to-use scripts, and tone of voice when someone is "
+            "overwhelmed, intoxicated or having delusions.",
+}
+PRISON_FELLOWSHIP = {
+    "name": "Prison Fellowship: support for friends and family of prisoners",
+    "url": "https://www.prisonfellowship.org/resources/support-friends-family-of-prisoners/",
+    "what": "Family crisis support and training: realistic boundaries, handling guilt and anger, and staying a "
+            "non-judgmental companion through calls, letters and video visits.",
+}
+NRCCFI = {
+    "name": "National Resource Center on Children and Families of the Incarcerated (NRCCFI), Rutgers University–Camden",
+    "url": "https://nrccfi.camden.rutgers.edu/",
+    "what": "Caregiver guides and training on talking with children honestly, in words that fit their age, when a "
+            "parent or family member is incarcerated.",
+}
+BRAVER_ANGELS = {
+    "name": "Braver Angels eCourses",
+    "url": "https://braverangels.org/what-we-do/take-an-ecourse/",
+    "what": "Free online courses of about 40 minutes, \"Families & Politics\" and \"Skills for Bridging the Divide\": "
+            "spotting polarizing traps, speaking in \"I\" statements rather than attacking the other person's "
+            "sources, and finding shared local values before disagreeing.",
+}
+
+ROLES["helping_someone_homeless"] = {
+    "label": "A library, nonprofit or front-desk worker helping someone who is homeless",
+    "channels": ("conversation",),
+    "needs": (),
+    "source": {"title": "Homeless Training", "publisher": "Homeless Training", "url": HOMELESS_TRAINING["url"]},
+    # Homeless Training's approach, in our words (#2540).
+    "steps": [
+        {"step": "Slow down and lower your voice", "how": "A calm, low, unhurried tone does more than the words you choose."},
+        {"step": "Remember what trauma does", "how": "Someone who is overwhelmed, intoxicated or having delusions may not take in long explanations. Keep sentences short and simple."},
+        {"step": "Say plainly what you can do", "how": "Tell them what help is here and where else to go, such as a shelter or food pantry nearby, with directions."},
+        {"step": "Keep everyone safe", "how": "If anyone is in danger, call 911. For a mental health or substance use crisis, call or text 988."},
+        {"step": "Learn the skills", "how": "Homeless Training's free introductory course covers this approach, with scripts you can use."},
+    ],
+    "templates": {
+        "conversation": "Hi, I'm " + NAME + ". I work here. Is there anything I can help you find today?",
+    },
+    "learn_more": [HOMELESS_TRAINING],
+    "helplines": [HELPLINES_FAMILY[2], CRISIS_TEXT_LINE],
+}
+
+ROLES["family_of_incarcerated"] = {
+    "label": "A family member supporting a loved one in jail or prison",
+    "channels": ("conversation", "text"),
+    "needs": (),
+    "source": {"title": "Support for friends and family of prisoners", "publisher": "Prison Fellowship",
+               "url": PRISON_FELLOWSHIP["url"]},
+    # Prison Fellowship's and NRCCFI's guidance, in our words (#2540).
+    "steps": [
+        {"step": "Stay in touch the ways the facility allows", "how": "Phone calls, letters and video visits. Be company without judging.",
+         "source": "Prison Fellowship"},
+        {"step": "Set boundaries you can keep", "how": "Be realistic about the time, calls and money you can give, and say so.",
+         "source": "Prison Fellowship"},
+        {"step": "Expect hard feelings", "how": "Guilt and anger are common, for you and for them. Find support for yourself too.",
+         "source": "Prison Fellowship"},
+        {"step": "Tell children the truth", "how": "Explain where their family member is honestly, in words that fit their age.",
+         "source": "NRCCFI"},
+    ],
+    "templates": {
+        "conversation": "I'm glad to hear your voice. How are you holding up? I can [call / write / visit] on [day].",
+        "text": "Thinking of you today. I'll [call / write / visit] on [day]. I'm here.",
+    },
+    "learn_more": [PRISON_FELLOWSHIP, NRCCFI],
+    "helplines": [HELPLINES_FAMILY[2], CRISIS_TEXT_LINE],
+}
+
+ROLES["talking_politics_with_family"] = {
+    "label": "Talking with family or neighbors who disagree about a local issue, such as data centers or license-plate cameras",
+    "channels": ("conversation", "text"),
+    "needs": (),
+    "source": {"title": "Braver Angels eCourses", "publisher": "Braver Angels", "url": BRAVER_ANGELS["url"]},
+    # Braver Angels' approach, in our words (#2540).
+    "steps": [
+        {"step": "Start with what you share", "how": "Name the local things you both care about, such as your town, its water, its schools or its safety, before you disagree."},
+        {"step": "Speak for yourself", "how": "Use \"I\" statements (\"I worry about…\") instead of attacking where they get their news."},
+        {"step": "Watch for the traps", "how": "When it turns into us against them, step back to the question in front of your town."},
+        {"step": "Bring it back to the local decision", "how": "What the council or county will decide, and when it meets. Open Navigator's local_issue tool gives both."},
+        {"step": "Learn the skills", "how": "Braver Angels' free eCourses, \"Families & Politics\" and \"Skills for Bridging the Divide\", take about 40 minutes each."},
+    ],
+    "templates": {
+        "conversation": "I know we see [the issue] differently. I'd like to hear why it matters to you, and tell you why it matters to me.",
+        "text": "I know we see [the issue] differently. Could we talk about it over coffee this week? I want to hear your side.",
+    },
+    "learn_more": [BRAVER_ANGELS],
+}
+
+GUIDE_CREDITS = {
+    "helping_someone_homeless": "Steps follow Homeless Training's approach, in our words (homelesstraining.com).",
+    "family_of_incarcerated": (
+        "Steps follow Prison Fellowship's family resources and NRCCFI's caregiver guidance, in our words "
+        "(prisonfellowship.org, nrccfi.camden.rutgers.edu)."
+    ),
+    "talking_politics_with_family": "Steps follow Braver Angels' eCourses, in our words (braverangels.org).",
+}
+
+
 def roles() -> list[dict[str, Any]]:
     """Every role with its label, channels and source."""
     return [
@@ -200,6 +304,19 @@ def family_member_guide() -> dict[str, Any]:
     }
 
 
+def role_guide(role: str) -> dict[str, Any]:
+    """A role from GUIDE_CREDITS (#2540): steps, opening lines, learn-more links, helplines and credit."""
+    r = ROLES[role]
+    return {
+        "steps": [dict(x) for x in r["steps"]],
+        "templates": dict(r["templates"]),
+        "learn_more": [dict(x) for x in r["learn_more"]],
+        "helplines": [dict(h) for h in r.get("helplines", [])],
+        "source": dict(r["source"]),
+        "credit": GUIDE_CREDITS[role],
+    }
+
+
 def to_markdown() -> str:
     """Every role's templates, rendered with sample values, as the docs page script-templates.md (#2530)."""
     sample = render_resident("Tuscaloosa", "Traffic safety", "Walt Maddox, Mayor", "Walt Maddox",
@@ -237,8 +354,12 @@ def to_markdown() -> str:
             lines.append("")
         if r.get("what_to_say"):
             lines += ["### What to say (quoted from SAMHSA)", ""] + [f"- \"{q}\"" for q in r["what_to_say"]] + [""]
+        if key in GUIDE_CREDITS and r["templates"].get("conversation"):
+            lines += ["### Opening line", "", "```text", r["templates"]["conversation"], "```", ""]
         if key != "resident_to_official" and r.get("templates", {}).get("text"):
             lines += ["### Text", "", "```text", r["templates"]["text"], "```", ""]
+        if r.get("learn_more"):
+            lines += ["### Learn more", ""] + [f"- **[{x['name']}]({x['url']})**: {x['what']}" for x in r["learn_more"]] + [""]
         if r.get("helplines"):
             lines += ["### Helplines", ""]
             for h in r["helplines"]:
