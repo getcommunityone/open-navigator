@@ -128,6 +128,8 @@ interface Props {
   onSettled?: () => void
   /** #2433: the city the page is scoped to; with it, its county is outlined and its town marked on the drilled state. */
   scopeCity?: string | null
+  /** #2544: the drilled state is the page's own place, so the numbers card may sit in the text column under Start. */
+  calloutInSlot?: boolean
   /** The what-happens-next rows (#2484), drawn in the drilled state's right-hand place card. */
   kpis?: ReactNode
   highlight?: string | null
@@ -553,7 +555,9 @@ export default function HomeShapeMap(p: Props) {
 
   // #2518: on a wide screen the card sits in the text column under Start (never over the map's east edge); on a phone it
   // follows the key under the map; with no column to hold it (a page without the slot) it stays over the map as before.
-  const calloutInColumn = !phone && Boolean(slot)
+  // #2544: only on the page's own place; after a drill from the national map the column holds the hover quote card (with its
+  // video), so the numbers card stays over the map's right edge.
+  const calloutInColumn = !phone && Boolean(slot) && Boolean(p.calloutInSlot)
   const calloutClass = calloutInColumn
     ? 'mt-3 rounded-lg border border-stone-200 bg-white p-3 shadow-sm'
     : 'mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto'
@@ -791,7 +795,7 @@ export default function HomeShapeMap(p: Props) {
               </g>
             )}
           </svg>
-          {!phone && !slot && calloutNode}
+          {!phone && !calloutInColumn && calloutNode}
         </div>
       </ChartFrame>
       {phone && calloutNode}
