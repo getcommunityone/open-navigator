@@ -3,7 +3,8 @@
 Seeds are the 50 ``local-governments`` links in ``bronze.bronze_usagov_directory_link`` (#2519, read-only
 SELECT). States are crawled in parallel; within one host there is exactly one request in flight and at least
 2 seconds between requests (AGENTS.md "Scraping"). robots.txt is honoured (and its Crawl-delay if longer), the
-User-Agent is ``open-navigator``, and a host stops on 403/429 or a bot-check page. No headless browser.
+User-Agent is ``open-navigator``, and a host stops on 403/429 or a bot-check page. No headless browser. A 403 over the
+VPN gets one retry from the home line (owner rule, 2026-12-08); a 403 or 429 there stops the host.
 
 Pages are cached at ``data/cache/state_directories/<ST>/<sha1-of-url>.html`` with an ``index.jsonl``
 (url, status, fetched_at, depth). Re-runs resume: cached pages are re-read from disk, not re-fetched.
@@ -118,11 +119,65 @@ class Fetcher:
         self.throttle = throttle or HostThrottle()
         self._robots: dict[str, RobotFileParser | None] = {}
         self.blocked: dict[str, str] = {}
+        # Owner rule (2026-12-08): a civic site that answers 403 over the VPN gets ONE retry from the home line, since
+        # the 403 is often a block on data-center addresses. A host that then works stays on the home line; a 403 or 429
+        # there means stop. Never for Google/YouTube/Gemini hosts (scrapers.net.direct.EXCLUDED_HOST_SUFFIXES).
+        self.direct_hosts: set[str] = set()
+        self._direct_client: httpx.Client | None = None
+        self._direct_tried: set[str] = set()
+
+    def _direct(self) -> httpx.Client | None:
+        if self._direct_client is None:
+            from scrapers.net.direct import direct_interface, direct_transport
+
+            iface = direct_interface()
+            if not iface:
+                return None
+            self._direct_client = httpx.Client(
+                transport=direct_transport(iface),
+                headers=dict(self.client.headers),
+                timeout=self.client.timeout,
+                follow_redirects=True,
+            )
+        return self._direct_client
 
     async def _get(self, url: str) -> httpx.Response:
         host = host_of(url)
         await self.throttle.slot(host)
+        if host in self.direct_hosts:
+            dc = self._direct()
+            if dc is not None:
+                return await asyncio.to_thread(dc.get, url)
         return await self.client.get(url)
+
+    async def _retry_off_vpn(self, url: str, resp: httpx.Response) -> httpx.Response:
+        """One home-line retry for a 403 on a civic host; returns the response to act on."""
+        from scrapers.net.direct import is_excluded_host
+
+        host = host_of(url)
+        if (
+            resp.status_code != 403
+            or host in self._direct_tried
+            or is_excluded_host(url)
+            or self._direct() is None
+        ):
+            return resp
+        self._direct_tried.add(host)
+        self.direct_hosts.add(host)
+        try:
+            retry = await self._get(url)
+        except httpx.HTTPError:
+            self.direct_hosts.discard(host)
+            return resp
+        if retry.status_code in BLOCK_STATUSES:
+            self.direct_hosts.discard(host)
+        else:
+            logger.info(
+                "{}: 403 over the VPN, {} from the home line; using the home line for this host",
+                host,
+                retry.status_code,
+            )
+        return retry
 
     async def _robots_for(self, url: str) -> RobotFileParser | None:
         parts = urlsplit(url)
@@ -132,6 +187,7 @@ class Fetcher:
         rp: RobotFileParser | None = None
         try:
             resp = await self._get(f"{key}/robots.txt")
+            resp = await self._retry_off_vpn(f"{key}/robots.txt", resp)
             if resp.status_code in BLOCK_STATUSES:
                 self.blocked[host_of(url)] = f"robots.txt {resp.status_code}"
             elif resp.status_code == 200:
@@ -160,6 +216,7 @@ class Fetcher:
                 resp = await self._get(url)
             except httpx.HTTPError as exc:
                 return "error", f"{type(exc).__name__}"
+            resp = await self._retry_off_vpn(url, resp)
             if resp.status_code in BLOCK_STATUSES:
                 self.blocked[host] = str(resp.status_code)
                 return "blocked", str(resp.status_code)
