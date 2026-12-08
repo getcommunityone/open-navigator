@@ -5,7 +5,7 @@ title: "feat(mcp): keep guidance out of forwardable scripts; separate, toggleabl
 author: jcbowyer
 reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: c45b6e2e22b1e7f8bf4eb02f063d386cb340472e
+head_sha: 207194fa987fb017aca71dda856bc39aee4d69be
 verdict: approve
 ---
 
@@ -19,8 +19,11 @@ Automated review (#648) for PR #2576 on `feat/2573-guidance-panel`. Heuristic ru
 ## Scope of Change
 
 - `packages/mcp-server/src/navigator_mcp/actions.py`
+- `packages/mcp-server/src/navigator_mcp/help.py`
 - `packages/mcp-server/src/navigator_mcp/scripts.py`
 - `packages/mcp-server/src/navigator_mcp/server.py`
+- `packages/mcp-server/tests/test_help.py`
+- `packages/mcp-server/tests/test_local_issue.py`
 - `packages/mcp-server/tests/test_scripts.py`
 - `pull_requests/pr-2576-review.md`
 - `web_docs/docs/development/mcp-server.md`
@@ -28,7 +31,7 @@ Automated review (#648) for PR #2576 on `feat/2573-guidance-panel`. Heuristic ru
 
 ## CI Status
 
-See the PR checks on `c45b6e2e22b1`.
+See the PR checks on `207194fa987f`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
