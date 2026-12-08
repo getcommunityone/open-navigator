@@ -42,6 +42,7 @@ describe('the map subtitle names the question (#2080)', () => {
   it('says what teal and red mean for that question', async () => {
     const { questionCaption } = await import('../home/readingKey')
     expect(questionCaption('clear or close a specific encampment')).toBe('Teal = for, red = against: Clear or close a specific encampment')
+    expect(questionCaption('clear or close a specific encampment', true)).toBe('Teal = against, red = for: Clear or close a specific encampment (teal is always the side that protects residents)')
     expect(questionCaption(null)).toBeNull()
   })
 })
