@@ -5,7 +5,7 @@ title: "fix(meetings): keep the archived Tuscaloosa SuiteOne documents through e
 author: jcbowyer
 reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: f85d0c5385f713c74c71536f46610cacc83fd339
+head_sha: 03b1e5bf6f45a4593de9ee7366e8641ad79c1833
 verdict: approve
 ---
 
@@ -18,6 +18,7 @@ Automated review (#648) for PR #2269 on `fix/2268-keep-suiteone-archive`. Heuris
 
 ## Scope of Change
 
+- `dbt_project/contracts/event_meeting_document.odcs.yaml`
 - `dbt_project/models/marts/_schema_event_meeting_document.yml`
 - `dbt_project/models/marts/event_meeting_document.sql`
 - `dbt_project/models/staging/_staging.yml`
@@ -26,7 +27,7 @@ Automated review (#648) for PR #2269 on `fix/2268-keep-suiteone-archive`. Heuris
 
 ## CI Status
 
-See the PR checks on `f85d0c5385f7`.
+See the PR checks on `03b1e5bf6f45`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
