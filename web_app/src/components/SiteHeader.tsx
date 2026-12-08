@@ -73,6 +73,10 @@ const HEADER_CSS = `
 .site-header .sh-navlink:hover { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active { color: ${TEAL_DARK}; }
 .site-header .sh-navlink.active::after { width: 100%; }
+/* #2603: the Search icon is underlined like the section links while the search section is in view (or on /search). */
+.site-header .sh-search-control { position: relative; }
+.site-header .sh-search-control::after { content: ''; position: absolute; left: 6px; right: 6px; bottom: -4px; height: 3px; width: 0; margin: 0 auto; background: ${TEAL}; transition: width .2s ease; }
+.site-header .sh-search-control[aria-current="page"]::after { width: calc(100% - 12px); }
 .site-header .sh-search-controls { display: flex; align-items: center; gap: 4px; flex: none; }
 .site-header .sh-search-control { display: grid; place-items: center; width: 40px; height: 40px; border: 0; border-radius: 8px; background: transparent; color: #57534e; cursor: pointer; }
 .site-header .sh-search-control:hover { background: ${TEAL_TINT}; color: ${TEAL_DARK}; }
