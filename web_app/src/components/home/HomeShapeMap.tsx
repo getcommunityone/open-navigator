@@ -24,7 +24,8 @@ import { usePrefersReducedMotion } from '../../hooks/usePrefersReducedMotion'
 import { useMapKeyboard } from '../../hooks/useMapKeyboard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { COUNTRY_FRAME, type ViewBox } from '../../utils/heroZoom'
-import { dataCenterQuoteNote, type TopicPositions } from '../../utils/topicPositions'
+import { quoteStanceNote, type TopicPositions } from '../../utils/topicPositions'
+import { countyPlaceNames, loadCountyPassage } from './countyPassage'
 import ChartFrame, { type LegendItem } from '../chart/ChartFrame'
 import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
@@ -39,7 +40,6 @@ import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
 import { mergePositionPlaces, stateHasRecord } from '../stance/positionPlaces'
 import { STATE_BUBBLE_KEY, drawableSites, featCentre, siteCredit, siteKey, stateSiteBubbles, toMapSite } from '../stance/siteMarkers'
-import type { MapPassage } from '../stance/StoryDotMap'
 import { townName } from '../stance/countyPlaces'
 import { scopeMark } from './scopeMark'
 import { useSearchParams } from 'react-router-dom'
@@ -95,8 +95,9 @@ export function warmStateMap(qc: QueryClient, o: { topicId: number; side: TopicS
   void qc.prefetchQuery(countiesTopoQuery)
   void qc.prefetchQuery(statePlacesQuery(o.topicId, code, o.side, o.proposition))
 }
+/** #2593: how long the pointer rests on a county before its passage is asked for. */
+const COUNTY_PASSAGE_DEBOUNCE_MS = 150
 const countyName = (n: string) => (/county|parish|borough|city/i.test(n) ? n : `${n} County`)
-const norm = (s?: string | null) => (s ?? '').trim().toLowerCase()
 
 interface Props {
   topicId: number
@@ -108,7 +109,6 @@ interface Props {
   stance?: StateStance[] | null
   stanceLoading?: boolean
   quotes?: Map<string, StateQuote[]>
-  passages?: MapPassage[] | null
   subject: string
   positions?: TopicPositions
   positionReading?: { notChecked: boolean; divergence?: TopicNeutral | null; neutral?: TopicNeutral; question?: string | null; proposition?: string | null; colourWords?: ColourWords | null } | null
@@ -155,7 +155,7 @@ interface Hover {
  * colour as one shape and the note says so; the towns view shows only when nothing at all can be coloured.
  */
 export default function HomeShapeMap(p: Props) {
-  const { topicId, mapState, onMapState, subject, stance, byState, quotes, passages } = p
+  const { topicId, mapState, onMapState, subject, stance, byState, quotes } = p
   const slot = useMapCardSlot(p.cardSlot ?? null)
   const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const reduced = usePrefersReducedMotion()
@@ -471,9 +471,29 @@ export default function HomeShapeMap(p: Props) {
   const strip = shown ? (shown.kind === 'county' ? rankStrip(countySided, shown.id) : rankStrip(stateSidedBy, shown.id)) : null
 
   // The hover card in the page's slot: a real passage for the state (national) or for the county (drilled).
-  const hoverCode = hover?.kind === 'state' ? hover.id : null
+  // #2606: on a drilled map a neighbouring state shows no quote card; the column keeps its default until a county is hovered.
+  const hoverCode = hover?.kind === 'state' && !mapState ? hover.id : null
   const stateQuote = !touch && hoverCode ? quotes?.get(hoverCode)?.[0] : undefined
-  const countyPassage = !touch && hover?.kind === 'county' ? (passages ?? []).find((m) => m.evidence && (placed.byCounty.get(hover.id) ?? []).some((pl) => norm(pl.jurisdiction_name) === norm(m.jurisdiction_name))) : undefined
+  // #2593: the hovered county's own best passage, fetched for that county (its places' top meetings on this reading), after
+  // a short pause so a sweep across the map asks only for the county the pointer rests on; cached per county and reading.
+  const hoverCounty = !touch && hover?.kind === 'county' ? hover.id : null
+  const [passageCounty, setPassageCounty] = useState<string | null>(null)
+  useEffect(() => {
+    if (!hoverCounty) {
+      setPassageCounty(null)
+      return
+    }
+    const t = setTimeout(() => setPassageCounty(hoverCounty), COUNTY_PASSAGE_DEBOUNCE_MS)
+    return () => clearTimeout(t)
+  }, [hoverCounty])
+  const passageNames = passageCounty ? countyPlaceNames(placed.byCounty.get(passageCounty) ?? []) : []
+  const countyPassageQ = useQuery({
+    queryKey: ['topic-story', topicId, 'county-passage', shownState ?? '', passageCounty ?? '', p.side, p.proposition ?? '', passageNames.join('|')],
+    queryFn: () => loadCountyPassage(topicId, shownState ?? '', passageNames, { side: p.side, proposition: p.proposition }),
+    enabled: Boolean(shownState && passageCounty && passageNames.length),
+    staleTime: 5 * 60_000,
+  })
+  const countyPassage = hoverCounty && passageCounty === hoverCounty ? countyPassageQ.data ?? null : null
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
   const card = stateQuote ? (
@@ -485,7 +505,7 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact speakerFirst inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
+    <QuoteCard className="map-hover-card" compact speakerFirst inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name ?? countyPassage.city, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.date} quote={excerptAroundMark(countyPassage.excerpt ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.title} stanceNote={quoteStanceNote(p.topicSlug, subject, countyPassage.public_stance)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.video_url)} startSeconds={startFromUrl(countyPassage.video_url)} url={countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
   ) : null
   const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>

@@ -268,15 +268,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     }
     return out
   }, [national.data, speakers.data, stateCode, scope.city, scope.stateCode])
-  // At state (or city) scope the hero draws the story Overview's own state map (#1307): the state's counties with its
-  // meeting towns, in the stance colours, from the same meeting-mentions place counts.
-  const statePlaces = useQuery({
-    queryKey: ['home', 'story-map', 'meeting-mentions', 'state', scope.stateCode ?? ''],
-    queryFn: () => fetchDataCenterMeetingMentions({ state: scope.stateCode, limit: 200 }),
-    enabled: Boolean(scope.stateCode),
-    staleTime: 5 * 60_000,
-    retry: 1,
-  })
   // The map drills on its own (#2304): `map_state` is the state the map shows; the story keeps its scope, and its state's
   // story is a separate link (MapDrillBar). A click on a county shows what was said there; it never opens the story.
   const dcYears = useInsightYears('data-centers', scope.stateCode ?? undefined)
@@ -386,7 +377,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,
-                  passages: mapOnly || !mapState ? undefined : statePlaces.data?.items,
                   stance: stance && stance.length > 0 ? stance : undefined,
                   stanceLoading: stanceQ.isLoading,
                   subject: dcTopic,
