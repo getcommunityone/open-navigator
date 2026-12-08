@@ -43,6 +43,11 @@ jurisdictions_name_normalized AS (
         jurisdiction_id,
         state_code,
         jurisdiction_type,
+        -- #2577: cities and towns share one pool. GSA labels New England towns "City", and a
+        -- town's same-name census-designated place (funcstat S, no government) used to win.
+        CASE WHEN jurisdiction_type IN ('municipality', 'township') THEN 'local'
+             ELSE jurisdiction_type END                     AS pool_type,
+        COALESCE(funcstat IN ('A', 'B', 'C'), FALSE)        AS is_government,
         area_sq_miles,
         {{ normalize_jurisdiction_label_for_match('name') }} AS name_norm
     FROM {{ ref('int_jurisdictions') }}
@@ -125,6 +130,12 @@ jurisdiction_match AS (
         ROW_NUMBER() OVER (
             PARTITION BY c.domain_name
             ORDER BY
+                -- exact name matches first, then a real government over a statistical place,
+                -- then the GSA label's own type (City -> municipality, Township -> township)
+                CASE WHEN j.name_norm IN (c.organization_normalized, c.agency_normalized, c.city_normalized)
+                     THEN 0 ELSE 1 END,
+                j.is_government DESC,
+                (j.jurisdiction_type = dtm.jur_type) DESC,
                 CASE
                     WHEN j.name_norm = c.organization_normalized
                          AND c.organization_normalized IS NOT NULL THEN 0
@@ -152,7 +163,8 @@ jurisdiction_match AS (
     JOIN domain_type_map dtm
         ON UPPER(TRIM(c.domain_type)) = UPPER(dtm.gsa_domain_type)
     JOIN jurisdictions_name_normalized j
-        ON j.jurisdiction_type = dtm.jur_type
+        ON j.pool_type = CASE WHEN dtm.jur_type IN ('municipality', 'township') THEN 'local'
+                              ELSE dtm.jur_type END
        AND j.state_code = c.state_code
     WHERE j.name_norm IS NOT NULL
       AND (
@@ -302,6 +314,7 @@ league_ranked AS (
             ORDER BY (COALESCE(j_bronze.jurisdiction_id, jg.jurisdiction_id, j.jurisdiction_id) IS NOT NULL) DESC,
                      j_bronze.jurisdiction_id IS NOT NULL DESC,
                      jg.jurisdiction_id IS NOT NULL DESC,
+                     COALESCE(j.funcstat IN ('A', 'B', 'C'), FALSE) DESC,
                      j.area_sq_miles DESC NULLS LAST
         ) AS match_rank
     FROM league_base l
@@ -311,13 +324,13 @@ league_ranked AS (
     LEFT JOIN {{ ref('int_jurisdictions') }} jg
         ON j_bronze.jurisdiction_id IS NULL
        AND l.bronze_census_geoid IS NOT NULL
-       AND jg.jurisdiction_type = 'municipality'
+       AND jg.jurisdiction_type IN ('municipality', 'township')
        AND jg.state_code = l.state_code
        AND jg.geoid = l.bronze_census_geoid
     LEFT JOIN {{ ref('int_jurisdictions') }} j
         ON j_bronze.jurisdiction_id IS NULL
        AND jg.jurisdiction_id IS NULL
-       AND j.jurisdiction_type = 'municipality'
+       AND j.jurisdiction_type IN ('municipality', 'township')
        AND j.state_code = l.state_code
        AND l.name_normalized IS NOT NULL
        AND (
@@ -426,9 +439,10 @@ naco_base AS (
         UPPER(TRIM(n.state_code))                         AS state_code,
         LPAD(TRIM(n.fips_code), 5, '0')                   AS county_geoid,
         TRIM(n.website)                                   AS raw_website,
-        n.ingestion_date,
+        n.source_ingested_at                              AS ingestion_date,
         j.jurisdiction_id
-    FROM {{ source('bronze', 'bronze_jurisdictions_counties_naco') }} n
+    -- #2577: bronze keeps only raw_json since the 2026-12-02 reload; staging derives fips/website.
+    FROM {{ ref('stg_naco__county') }} n
     LEFT JOIN {{ ref('int_jurisdictions') }} j
         ON j.jurisdiction_type = 'county'
        AND j.state_code = UPPER(TRIM(n.state_code))
@@ -631,14 +645,17 @@ gsa_domain_compact_hint AS (
         j.jurisdiction_id,
         ROW_NUMBER() OVER (
             PARTITION BY c.domain_name
-            ORDER BY j.area_sq_miles DESC NULLS LAST
+            ORDER BY j.is_government DESC,
+                     (j.jurisdiction_type = dtm.jur_type) DESC,
+                     j.area_sq_miles DESC NULLS LAST
         ) AS match_rank
     FROM gsa_cleaned c
     INNER JOIN domain_type_map dtm
         ON UPPER(TRIM(c.domain_type)) = UPPER(dtm.gsa_domain_type)
     INNER JOIN jurisdictions_name_normalized j
         ON j.state_code = c.state_code
-       AND j.jurisdiction_type = dtm.jur_type
+       AND j.pool_type = CASE WHEN dtm.jur_type IN ('municipality', 'township') THEN 'local'
+                              ELSE dtm.jur_type END
        AND j.name_norm IS NOT NULL
     CROSS JOIN LATERAL (
         SELECT
@@ -984,6 +1001,31 @@ combined AS (
     SELECT * FROM override_rows
 ),
 
+-- #2577: a URL that still lands on a census-designated place (funcstat S, no government) moves to
+-- the single active town or township of the same name nearby (Lexington CDP -> town of Lexington).
+cdp_to_town AS (
+    SELECT p.jurisdiction_id AS cdp_id, MIN(t.jurisdiction_id) AS town_id
+    FROM {{ ref('int_jurisdictions') }} p
+    JOIN {{ ref('int_jurisdictions') }} t
+        ON t.state_code = p.state_code
+       AND t.jurisdiction_type = 'township'
+       AND t.funcstat = 'A'
+       AND {{ normalize_jurisdiction_label_for_match('t.name') }}
+           = {{ normalize_jurisdiction_label_for_match('p.name') }}
+       AND ABS(p.latitude - t.latitude) < 0.2
+       AND ABS(p.longitude - t.longitude) < 0.25
+    WHERE p.jurisdiction_type = 'municipality'
+      AND p.funcstat = 'S'
+    GROUP BY p.jurisdiction_id
+    HAVING COUNT(*) = 1
+),
+
+jurisdiction_kind AS (
+    SELECT jurisdiction_id, jurisdiction_type
+    FROM {{ ref('int_jurisdictions') }}
+    WHERE jurisdiction_type = 'township'
+),
+
 -- Human-curated hostnames to exclude (wrong GSA rows, parked domains, etc.). See seed CSV.
 domain_denylist AS (
     SELECT lower(btrim(domain)) AS domain
@@ -998,16 +1040,19 @@ SELECT
     c.domain_name,
     c.website_url,
     c.domain_type,
-    c.jurisdiction_category,
+    CASE WHEN jk.jurisdiction_id IS NOT NULL THEN 'township'
+         ELSE c.jurisdiction_category END                   AS jurisdiction_category,
     c.organization_name,
     c.agency,
     c.city,
     c.state_code,
     c.state,
-    c.jurisdiction_id,
+    COALESCE(ct.town_id, c.jurisdiction_id)                 AS jurisdiction_id,
     c.ingestion_date,
     c.transformed_at
 FROM combined c
+LEFT JOIN cdp_to_town ct ON ct.cdp_id = c.jurisdiction_id
+LEFT JOIN jurisdiction_kind jk ON jk.jurisdiction_id = COALESCE(ct.town_id, c.jurisdiction_id)
 WHERE NOT EXISTS (
     SELECT 1
     FROM domain_denylist d
