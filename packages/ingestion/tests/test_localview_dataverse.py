@@ -82,3 +82,63 @@ def test_stream_reader_feeds_tarfile_streaming_mode():
 def test_member_text_unzips_gz_members():
     assert lv.member_text("UCx__v.txt.gz", gzip.compress(b"hello council")) == "hello council"
     assert lv.member_text("UCx__v.txt", b"plain") == "plain"
+
+
+def test_pick_place_uses_localviews_best_guess_for_multi_place_meetings():
+    assert lv.pick_place("41059; 4175650", "41059", "Umatilla County; Umatilla city") == ("41059", "Umatilla County")
+    assert lv.pick_place("41059; 4175650", "4175650", "Umatilla County; Umatilla city") == ("4175650", "Umatilla city")
+    assert lv.pick_place("41059; 4175650", "", "Umatilla County; Umatilla city") == ("41059", "Umatilla County")
+    assert lv.pick_place("1703012", "", "Aurora city") == ("1703012", "Aurora city")
+    assert lv.pick_place("", "", "") == (None, None)
+    r = lv.meta_row({**ROW, "st_fips": "41059; 4175650", "predicted_st_fips": "4175650",
+                     "place_names": "Umatilla County; Umatilla city", "multiple_cities": 1})
+    assert r["st_fips"] == "4175650" and r["state_code"] == "OR" and r["jurisdiction_name"] == "Umatilla"
+
+
+class _FlakyResponse:
+    def __init__(self, chunks, status=200):
+        self.chunks, self.status_code = chunks, status
+
+    def raise_for_status(self):
+        pass
+
+    def iter_bytes(self, _n):
+        for c in self.chunks:
+            if c is None:
+                raise lv.httpx.RemoteProtocolError("peer closed connection")
+            yield c
+
+
+class _FlakyClient:
+    """First request drops after two chunks; the Range request returns the rest."""
+
+    def __init__(self, data):
+        self.data, self.ranges = data, []
+
+    def stream(self, _method, _url, headers=None):
+        import contextlib
+
+        rng = (headers or {}).get("Range")
+        self.ranges.append(rng)
+        if rng is None:
+            resp = _FlakyResponse([self.data[:300], self.data[300:600], None])
+        else:
+            start = int(rng.split("=")[1].rstrip("-"))
+            resp = _FlakyResponse([self.data[start:]], status=206)
+        return contextlib.nullcontext(resp)
+
+
+def test_resumable_download_reconnects_with_range_and_tar_reads_through():
+    body = ("public comment period " * 40).encode()
+    raw = io.BytesIO()
+    with tarfile.open(fileobj=raw, mode="w") as tar:
+        info = tarfile.TarInfo("UCx__vid9.txt.gz")
+        gz = gzip.compress(body)
+        info.size = len(gz)
+        tar.addfile(info, io.BytesIO(gz))
+    client = _FlakyClient(raw.getvalue())
+    src = lv._ResumableDownload(client, "https://example.test/f", sleep=lambda _s: None)
+    with tarfile.open(fileobj=src, mode="r|") as tar:
+        got = [lv.member_text(m.name, tar.extractfile(m).read()) for m in tar]
+    assert got == [body.decode()]
+    assert client.ranges == [None, "bytes=600-"] and src.retries == 1

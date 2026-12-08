@@ -30,6 +30,7 @@ import gzip
 import hashlib
 import re
 import tarfile
+import time
 from collections.abc import Iterable, Iterator
 from datetime import UTC, datetime
 from pathlib import Path
@@ -116,9 +117,8 @@ def meta_row(r: dict[str, Any], now: datetime | None = None) -> dict[str, Any] |
     vid = (r.get("id") or "").strip()
     if not vid:
         return None
-    st_fips = (r.get("st_fips") or r.get("predicted_st_fips") or "").strip() or None
+    st_fips, place = pick_place(r.get("st_fips"), r.get("predicted_st_fips"), r.get("place_names"))
     state_code = STATE_FIPS.get(st_fips[:2]) if st_fips else None
-    place = (r.get("place_names") or "").strip() or None
     place_short = _PLACE_SUFFIX.sub("", place) if place else None
     gov = (r.get("government_type") or "").strip() or None
     meeting = _ts(r.get("meeting_date"))
@@ -149,6 +149,19 @@ def meta_row(r: dict[str, Any], now: datetime | None = None) -> dict[str, Any] |
         "meeting_date_raw": str(r.get("meeting_date")) if not _blank(r.get("meeting_date")) else None,
         "channel_id": (r.get("channel_id") or "").strip() or None,
     }
+
+
+def pick_place(st_fips: Any, predicted: Any, place_names: Any) -> tuple[str | None, str | None]:
+    """One place for a meeting. LocalView lists several for a multi-place video ("41059; 4175650" with
+    "Umatilla County; Umatilla city") and gives its best guess in ``predicted_st_fips``: use that one, with the place
+    name in the same position; otherwise the first."""
+    fips = [f.strip() for f in str(st_fips or "").split(";") if f.strip()]
+    names = [n.strip() for n in str(place_names or "").split(";") if n.strip()]
+    guess = str(predicted or "").strip()
+    if not fips:
+        return (guess or None), (names[0] if names else None)
+    i = fips.index(guess) if guess in fips else 0
+    return fips[i], (names[i] if i < len(names) else (names[0] if names else None))
 
 
 def transcript_name(member: str) -> tuple[str, str] | None:
@@ -297,10 +310,13 @@ class _StreamReader:
     def __init__(self, it: Iterator[bytes]) -> None:
         self._it, self._buf = it, b""
 
+    def _next_chunk(self) -> bytes:
+        return next(self._it)
+
     def read(self, n: int = -1) -> bytes:
         while n < 0 or len(self._buf) < n:
             try:
-                self._buf += next(self._it)
+                self._buf += self._next_chunk()
             except StopIteration:
                 break
         if n < 0:
@@ -308,6 +324,52 @@ class _StreamReader:
         else:
             out, self._buf = self._buf[:n], self._buf[n:]
         return out
+
+
+class _ResumableDownload(_StreamReader):
+    """A Dataverse file as one byte stream that survives dropped connections: on a transport error it reopens the
+    download with an HTTP Range request from the byte it had reached (Dataverse redirects to S3, which honours Range),
+    up to ``max_retries`` times, waiting longer each time. tarfile never sees the break."""
+
+    def __init__(self, client: httpx.Client, url: str, max_retries: int = 40, sleep=time.sleep) -> None:
+        self._client, self._url, self._max, self._sleep = client, url, max_retries, sleep
+        self.pos, self.retries = 0, 0
+        self._cm = None
+        super().__init__(iter(()))
+        self._open()
+
+    def _open(self) -> None:
+        headers = {"Range": f"bytes={self.pos}-"} if self.pos else {}
+        self._cm = self._client.stream("GET", self._url, headers=headers)
+        resp = self._cm.__enter__()
+        resp.raise_for_status()
+        if self.pos and resp.status_code != 206:
+            raise RuntimeError(f"server ignored Range from byte {self.pos} (HTTP {resp.status_code})")
+        self._it = resp.iter_bytes(1 << 20)
+
+    def close(self) -> None:
+        if self._cm is not None:
+            self._cm.__exit__(None, None, None)
+            self._cm = None
+
+    def _next_chunk(self) -> bytes:
+        while True:
+            try:
+                chunk = next(self._it)
+                self.pos += len(chunk)
+                return chunk
+            except StopIteration:
+                raise
+            except httpx.TransportError as e:
+                self.retries += 1
+                self.close()
+                if self.retries > self._max:
+                    raise
+                wait = min(120, 5 * self.retries)
+                logger.warning("Dataverse stream dropped at byte {:,} ({}); resuming in {} s (retry {}/{})",
+                               self.pos, type(e).__name__, wait, self.retries, self._max)
+                self._sleep(wait)
+                self._open()
 
 
 def load_transcripts(
@@ -329,9 +391,9 @@ def load_transcripts(
     for part in parts:
         info = files[f"transcripts_localview_part{part}.tar"]
         logger.info("part {}: streaming {:.2f} GB from Dataverse", part, (info["size"] or 0) / 1e9)
-        with client.stream("GET", f"{API}/access/datafile/{info['id']}") as r:
-            r.raise_for_status()
-            with tarfile.open(fileobj=_StreamReader(r.iter_bytes(1 << 20)), mode="r|") as tar:
+        src = _ResumableDownload(client, f"{API}/access/datafile/{info['id']}")
+        try:
+            with tarfile.open(fileobj=src, mode="r|") as tar:
                 for member in tar:
                     names = transcript_name(member.name) if member.isfile() else None
                     if not names:
@@ -363,8 +425,10 @@ def load_transcripts(
                     if limit and stats["loaded"] >= limit:
                         flush()
                         return stats
+        finally:
+            src.close()
         flush()
-        logger.success("part {} done: {}", part, stats)
+        logger.success("part {} done ({} reconnects): {}", part, src.retries, stats)
     return stats
 
 
