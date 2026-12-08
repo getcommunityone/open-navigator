@@ -24,6 +24,7 @@ import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
 import HomeStoryMap from './HomeStoryMap'
+import { HomeKpiRows } from './HomeOutcomesScroller'
 import { useInsightYears } from '../chart/useInsightYears'
 import { useInsightHeatConcern } from '../chart/useInsightHeatConcern'
 import MapDrillBar from '../stance/MapDrillBar'
@@ -357,6 +358,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 }}
                 shape={{
                   topicSlug: 'data-centers',
+                  // #2484: the what-happens-next rows in the drilled state's place card.
+                  kpis: mapState ? <HomeKpiRows topic={story} subject={dcTopic} stateCode={mapState} city={scope.stateCode === mapState ? asked.city ?? null : null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory /> : undefined,
                   // #2468: the county of the city in the URL is marked even when the story steps up to the state.
                   scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
                   siteLayer: true,

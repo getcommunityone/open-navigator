@@ -1,6 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { fetchTopicCaptionFacts } from '../../api/topics'
+import { fetchAlprCameraStates } from '../../api/alprCameras'
+import { fetchDataCenterSites } from '../../api/dataCenters'
+import { useNews } from '../../hooks/useNews'
+import { fetchTopicBallotMeasures } from '../../api/topicBallotMeasures'
+import { ballotCardLine, newsCardLine, locationKind, locationCardLine } from '../../utils/homeSignals'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
 import { stepScreen } from '../../utils/topicOutcomes'
@@ -27,11 +32,12 @@ const fmt = (n: number) => n.toLocaleString('en-US')
 
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
- * meetings on record, what local bodies did (#1314) and the state bills still open. Each card is one real number and one line, and opens that screen of
+ * meetings on record, what local bodies did (#1314), the state bills still open, then statewide ballot measures, news and (for
+ * cameras and data centers) listed locations (#2484). Each card is one real number and one line, and opens that screen of
  * the story at the same place (?state=&city= read from the home page, never changed here). Below the hero map, above
  * Browse topics; a sideways scroll on a phone.
  */
-export default function HomeOutcomesScroller({ topic, subject, stateCode, city, label, dataCenterStory }: Props) {
+function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterStory }: Props) {
   const upcoming = useTopicUpcoming(topic, stateCode, city)
   const facts = useQuery({
     queryKey: ['caption-facts', topic, stateCode ?? '', city ?? ''],
@@ -42,6 +48,31 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
   // What local bodies did (#1314), from the chain's counts.
   const outcomes = useTopicOutcomes(topic, stateCode, city)
   const acted = outcomes.data?.steps.actions
+  // News, statewide ballot measures and locations (#2484): each its own read, each with its own loading and error.
+  const news = useNews(topic, stateCode, dataCenterStory ? city : null, 5)
+  const ballot = useQuery({
+    // The same cache entry as the story screen's panel (useTopicBallotMeasures).
+    queryKey: ['topic-ballot-measures', topic, stateCode ?? ''],
+    queryFn: () => fetchTopicBallotMeasures(topic, stateCode, 20),
+    staleTime: 10 * 60_000,
+    enabled: !!stateCode,
+    ...HOME_CARD_QUERY,
+  })
+  const kind = locationKind(topic)
+  const cameras = useQuery({
+    queryKey: ['alpr-camera-states'],
+    queryFn: fetchAlprCameraStates,
+    staleTime: 10 * 60_000,
+    enabled: kind === 'cameras',
+    ...HOME_CARD_QUERY,
+  })
+  const sites = useQuery({
+    queryKey: ['data-center-sites-count', stateCode ?? ''],
+    queryFn: () => fetchDataCenterSites({ state: stateCode ?? undefined, limit: 1 }),
+    staleTime: 10 * 60_000,
+    enabled: kind === 'sites',
+    ...HOME_CARD_QUERY,
+  })
   const u = upcoming.data
   const meetings = facts.data?.meetings ?? null
   const bills = u?.pending_bills.total ?? null
@@ -96,19 +127,65 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
       // The Data Center Story lists open bills on its Coming up screen; topic stories have a State bills map.
       screen: dataCenterStory ? 'upcoming' : 'bills',
     },
+    {
+      key: 'ballot',
+      eyebrow: 'Ballot measures',
+      value: !stateCode || ballot.isPending || ballot.isError || !ballot.data?.available ? null : ballot.data.total,
+      line: !stateCode
+        ? 'Statewide measures are by state. Pick a state to see them.'
+        : ballot.isPending
+          ? 'Loading…'
+          : ballot.isError
+            ? 'Could not be loaded right now. Try again below.'
+            : ballotCardLine(ballot.data, subject, label),
+      // Topic stories have a ballot screen; the Data Center Story opens at its overview.
+      screen: dataCenterStory ? 'overview' : 'ballot',
+    },
+    {
+      key: 'news',
+      eyebrow: 'News',
+      value: news.isPending || news.isError ? null : news.data.total,
+      line: news.isPending ? 'Loading…' : news.isError ? 'Could not be loaded right now. Try again below.' : newsCardLine(news.data, subject, label),
+      screen: 'overview',
+    },
   ]
 
-  const failed = upcoming.isError || facts.isError || outcomes.isError
+  if (kind) {
+    const q = kind === 'cameras' ? cameras : sites
+    const eyebrow = kind === 'cameras' ? 'Cameras' : 'Data center sites'
+    let value: number | null = null
+    let line = ''
+    if (q.isPending) line = 'Loading…'
+    else if (q.isError) line = 'Could not be loaded right now. Try again below.'
+    else {
+      const r = kind === 'cameras' ? locationCardLine('cameras', cameras.data, stateCode, city, label) : locationCardLine('sites', sites.data, stateCode, city, label)
+      value = r.value
+      line = r.line
+    }
+    cards.push({ key: 'locations', eyebrow, value, line, screen: 'overview' })
+  }
+
+  const failed = upcoming.isError || facts.isError || outcomes.isError || (!!stateCode && ballot.isError) || news.isError || (kind === 'cameras' && cameras.isError) || (kind === 'sites' && sites.isError)
   const retryFailed = () => {
     if (upcoming.isError) void upcoming.refetch()
     if (facts.isError) void facts.refetch()
     if (outcomes.isError) void outcomes.refetch()
+    if (stateCode && ballot.isError) void ballot.refetch()
+    if (news.isError) void news.refetch()
+    if (kind === 'cameras' && cameras.isError) void cameras.refetch()
+    if (kind === 'sites' && sites.isError) void sites.refetch()
   }
 
+  return { cards, failed, retryFailed, scope }
+}
+
+export default function HomeOutcomesScroller(props: Props) {
+  const { topic } = props
+  const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
   return (
     <section className="home-outcomes" aria-labelledby="home-outcomes-h">
       <p id="home-outcomes-h" className="home-outcomes-h">
-        What happens next · <span className="home-outcomes-scope">{label}</span>
+        What happens next · <span className="home-outcomes-scope">{props.label}</span>
       </p>
       <ol className="home-outcomes-list">
         {cards.map((c) => (
@@ -135,5 +212,32 @@ export default function HomeOutcomesScroller({ topic, subject, stateCode, city, 
         </p>
       )}
     </section>
+  )
+}
+
+/**
+ * The same cards as compact rows (a big number and a short label each), for the drilled map's right-hand place card
+ * (#2484, owner: the strip under the map is much harder to see than the card on the right). Same reads, same loading,
+ * empty and error words as the strip; each row opens its screen of the story at the same place.
+ */
+export function HomeKpiRows(props: Props) {
+  const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
+  return (
+    <div className="home-kpi-rows" data-home-kpis="" aria-label={`What happens next, ${props.label}`}>
+      {cards.map((c) => (
+        <Link key={c.key} to={outcomeCardHref(props.topic, scope, c.screen)} className="home-kpi-row">
+          <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '—' : fmt(c.value)}</span>
+          <span className="home-kpi-text">
+            <span className="home-kpi-eyebrow">{c.eyebrow}</span>
+            <span className="home-kpi-line" title={c.line}>{c.line}</span>
+          </span>
+        </Link>
+      ))}
+      {failed && (
+        <button type="button" className="home-kpi-retry" onClick={retryFailed}>
+          Some could not be loaded. Try again
+        </button>
+      )}
+    </div>
   )
 }
