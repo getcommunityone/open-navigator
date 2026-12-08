@@ -48,3 +48,9 @@
 .home-outcomes.is-column .home-outcome-line { display: block; -webkit-line-clamp: unset; overflow: visible; }
 /* #2611: as the right-hand column of the wide numbers card, the rows start at the top with no rule above them. */
 [data-callout-columns] .home-kpi-rows { margin-top: 0; padding-top: 0; border-top: 0; }
+/* #2594: the locations row is a button (it switches the map's layer); a row with 0 or "—" is plain text, not a link. */
+.home-kpi-btn { width: 100%; background: none; border-left: 0; border-right: 0; border-top: 0; font: inherit; text-align: left; cursor: pointer; }
+.home-outcome-btn { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+.home-kpi-row.is-plain .home-kpi-eyebrow, .home-outcome.is-plain .home-outcome-eyebrow { color: #57534e; }
+.home-kpi-row.is-plain:hover .home-kpi-eyebrow { text-decoration: none; }
+.home-outcome.is-plain:hover { border-color: #e7e5e4; background: #fff; }

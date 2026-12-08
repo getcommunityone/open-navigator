@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { fetchTopicCaptionFacts } from '../../api/topics'
 import { fetchAlprCameraStates } from '../../api/alprCameras'
 import { fetchDataCenterSites } from '../../api/dataCenters'
@@ -8,9 +8,8 @@ import { fetchTopicBallotMeasures } from '../../api/topicBallotMeasures'
 import { ballotCardLine, newsCardLine, locationKind, locationCardLine } from '../../utils/homeSignals'
 import { useTopicUpcoming } from '../../hooks/useTopicUpcoming'
 import { useTopicOutcomes } from '../../hooks/useTopicOutcomes'
-import { stepScreen } from '../../utils/topicOutcomes'
 import { upcomingCardLine } from '../../utils/topicUpcoming'
-import { outcomeCardHref, type OutcomeCard } from '../../utils/homeOutcomes'
+import { outcomeCardHref, rowIsLink, type OutcomeCard } from '../../utils/homeOutcomes'
 import { HOME_CARD_QUERY } from '../../utils/homeWindow'
 import './HomeOutcomesScroller.css'
 
@@ -33,6 +32,20 @@ interface Props {
 }
 
 const fmt = (n: number) => n.toLocaleString('en-US')
+
+/** #2594: the locations row turns on the home map's own locations layer (`?layer=sites` or `cameras`, which the map reads). */
+function useShowLocations() {
+  const [, setSp] = useSearchParams()
+  return (kind: 'sites' | 'cameras' = 'sites') =>
+    setSp(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.set('layer', kind)
+        return next
+      },
+      { replace: true },
+    )
+}
 
 /**
  * The home page's strip from the story to what happens next (#1302): Coming up first (where a reader can still act), then
@@ -102,7 +115,7 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
           : (meetings ?? 0) === 0
             ? `No recorded meetings on ${subject} yet.`
             : `${meetings === 1 ? 'Meeting' : 'Meetings'} where ${subject} came up.`,
-      screen: dataCenterStory ? 'meetings' : 'timeline',
+      screen: 'meetings',
     },
     {
       key: 'votes',
@@ -115,7 +128,7 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
           : acted.count === 0
             ? 'No recorded votes or delays yet.'
             : `Meetings where a council or board acted on ${subject}.`,
-      screen: dataCenterStory ? 'outcomes' : (stepScreen('actions', false) ?? 'outcomes'),
+      screen: 'votes',
     },
     {
       key: 'bills',
@@ -128,8 +141,7 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
           : (bills ?? 0) === 0
             ? `No open state bill${stateCode ? ` in ${u?.state ?? stateCode}` : ''} yet.`
             : `Still open in the legislature${stateCode ? ` (${u?.state ?? stateCode})` : ''}.`,
-      // The Data Center Story lists open bills on its Coming up screen; topic stories have a State bills map.
-      screen: dataCenterStory ? 'upcoming' : 'bills',
+      screen: 'bills',
     },
     {
       key: 'ballot',
@@ -142,15 +154,14 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
           : ballot.isError
             ? 'Could not be loaded right now. Try again below.'
             : ballotCardLine(ballot.data, subject, label),
-      // Topic stories have a ballot screen; the Data Center Story opens at its overview.
-      screen: dataCenterStory ? 'overview' : 'ballot',
+      screen: 'ballot',
     },
     {
       key: 'news',
       eyebrow: 'News',
       value: news.isPending || news.isError ? null : news.data.total,
       line: news.isPending ? 'Loading…' : news.isError ? 'Could not be loaded right now. Try again below.' : newsCardLine(news.data, subject, label),
-      screen: 'overview',
+      screen: 'news',
     },
   ]
 
@@ -166,7 +177,7 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
       value = r.value
       line = r.line
     }
-    cards.push({ key: 'locations', eyebrow, value, line, screen: 'overview' })
+    cards.push({ key: 'locations', eyebrow, value, line, screen: 'locations' })
   }
 
   // Nationally the map title already prints the meeting count ("… came up in 2,493 meetings nationwide", #2518), and in a
@@ -193,26 +204,41 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
 export default function HomeOutcomesScroller(props: Props) {
   const { topic } = props
   const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
+  const showLocations = useShowLocations()
   return (
     <section className={`home-outcomes${props.column ? ' is-column' : ''}`} aria-labelledby="home-outcomes-h">
       <p id="home-outcomes-h" className="home-outcomes-h">
         What happens next · <span className="home-outcomes-scope">{props.label}</span>
       </p>
       <ol className="home-outcomes-list">
-        {cards.map((c) => (
-          <li key={c.key}>
-            <Link
-              to={outcomeCardHref(topic, scope, c.screen)}
-              className={`home-outcome${c.lead ? ' is-lead' : ''}`}
-            >
+        {cards.map((c) => {
+          const body = (
+            <>
               <span className="home-outcome-eyebrow">{c.eyebrow}</span>
               <span className="home-outcome-num" aria-busy={c.value == null || undefined}>
                 {c.value == null ? '—' : fmt(c.value)}
               </span>
               <span className="home-outcome-line">{c.line}</span>
-            </Link>
-          </li>
-        ))}
+            </>
+          )
+          const cls = `home-outcome${c.lead ? ' is-lead' : ''}`
+          const href = rowIsLink(c) ? outcomeCardHref(topic, scope, c.screen) : null
+          return (
+            <li key={c.key}>
+              {rowIsLink(c) && c.screen === 'locations' ? (
+                <button type="button" className={`${cls} home-outcome-btn`} onClick={() => showLocations(locationKind(topic) === 'cameras' ? 'cameras' : 'sites')}>
+                  {body}
+                </button>
+              ) : href ? (
+                <Link to={href} className={cls}>
+                  {body}
+                </Link>
+              ) : (
+                <div className={`${cls} is-plain`}>{body}</div>
+              )}
+            </li>
+          )
+        })}
       </ol>
       {failed && (
         <p className="home-outcomes-h" role="alert">
@@ -233,16 +259,36 @@ export default function HomeOutcomesScroller(props: Props) {
  */
 export function HomeKpiRows(props: Props) {
   const { cards, failed, retryFailed, scope } = useHomeKpiCards(props)
+  const showLocations = useShowLocations()
   return (
     <div className="home-kpi-rows" data-home-kpis="" aria-label={`What happens next, ${props.label}`}>
-      {cards.map((c) => (
-        <Link key={c.key} to={outcomeCardHref(props.topic, scope, c.screen)} className="home-kpi-row" title={c.line}>
-          <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '—' : fmt(c.value)}</span>
-          <span className="home-kpi-text">
-            <span className="home-kpi-eyebrow">{c.eyebrow}</span>
-          </span>
-        </Link>
-      ))}
+      {cards.map((c) => {
+        const body = (
+          <>
+            <span className="home-kpi-num" aria-busy={c.value == null || undefined}>{c.value == null ? '—' : fmt(c.value)}</span>
+            <span className="home-kpi-text">
+              <span className="home-kpi-eyebrow">{c.eyebrow}</span>
+            </span>
+          </>
+        )
+        const href = rowIsLink(c) ? outcomeCardHref(props.topic, scope, c.screen) : null
+        // #2594: the sites row switches the map beside it to its locations layer (no page change); a 0 or "—" row is plain text.
+        if (rowIsLink(c) && c.screen === 'locations')
+          return (
+            <button key={c.key} type="button" className="home-kpi-row home-kpi-btn" title={c.line} onClick={() => showLocations(locationKind(props.topic) === 'cameras' ? 'cameras' : 'sites')}>
+              {body}
+            </button>
+          )
+        return href ? (
+          <Link key={c.key} to={href} className="home-kpi-row" title={c.line}>
+            {body}
+          </Link>
+        ) : (
+          <div key={c.key} className="home-kpi-row is-plain" title={c.line}>
+            {body}
+          </div>
+        )
+      })}
       {failed && (
         <button type="button" className="home-kpi-retry" onClick={retryFailed}>
           Some could not be loaded. Try again
