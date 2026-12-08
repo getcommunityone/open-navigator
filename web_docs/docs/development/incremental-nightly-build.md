@@ -77,6 +77,24 @@ rewritten only when an md5 fingerprint of its text differs from the stored one. 
 every transcript it re-reads; on 8 December 2026 that made 15,816 unchanged transcripts look new and cost 40+ minutes
 of rewriting and re-indexing. An unchanged row keeps its `created_at`, so the topic links don't re-scan it either.
 
+## Quote start times (#2547)
+
+`topic_transcript_link.start_seconds` is the second in the recording where the topic first comes up. It is the start of
+the first timed caption that holds one of the topic's keywords; a phrase split across two captions is found by joining
+each caption with the next. The map card, the topic meeting lists and the story pages start the video there. Only
+transcripts with timed captions have it: YouTube-fetched and Granicus transcripts (about 51,000). LocalView and Open
+Publica transcripts have no timings in `event_documents`, so their quotes play from the start; nothing is guessed.
+
+**Switch-over:** the column is part of the served contract (`on_schema_change: fail`). Before the next incremental run,
+add it and fill it for links already in the table (new links get it from the model):
+
+```sql
+alter table gold.topic_transcript_link add column if not exists start_seconds numeric;
+-- then backfill links whose transcript has timed captions (run once; see the model for the matching rule)
+```
+
+The backfill uses the same rule as the model, with `kw_regex` built from the topic's curated keywords.
+
 ## Rules for every incremental model
 
 - **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number

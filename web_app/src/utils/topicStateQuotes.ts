@@ -24,6 +24,8 @@ export function topicStateQuotes(newest: TopicStates['newest'] | null | undefine
       stanceNote: quoteStanceNote(slug, topicWord, m.public_stance),
       url: m.video_url ?? null,
       videoId: m.video_id ?? null,
+      // Where the topic first comes up in the recording (#2547), from timed captions; null without timings.
+      startSeconds: m.start_seconds ?? null,
       // Named only where the speaker introduced themselves on the record (#1231).
       speakerName: m.speaker_display_name ?? null,
       role: m.speaker_display_name ? (m.speaker_role ?? null) : null,

@@ -126,7 +126,8 @@ doc as (
         d.state,
         d.city,
         d.jurisdiction_name,
-        d.video_url
+        d.video_url,
+        d.segments
     from {{ ref('event_documents') }} d
     where d.document_type = 'transcript'
       and d.video_id in (select video_id from link)
@@ -152,6 +153,7 @@ select
     l.jurisdiction_name::text                        as jurisdiction_name,
     d.video_url::text                                as video_url,
     l.n_phrase_hits::integer                         as n_keyword_hits,
+    st.start_seconds::numeric                        as start_seconds,
     case
         when h.window_hl like '%<mark>%' then h.window_hl
         else (
@@ -183,6 +185,25 @@ cross join lateral (
         )), '')
     end as window_hl
 ) h
+-- #2547: where in the recording the topic first comes up, from the timed captions (YouTube / Granicus transcripts
+-- carry them; LocalView and Open Publica text does not). A phrase split across two captions is found by joining each
+-- caption with the next, used only when no single caption holds a keyword. Null without timings: the card then plays from the start, never a guess.
+cross join lateral (
+    -- The first caption that holds a keyword by itself; only when none does, the first pair it spans.
+    select coalesce(
+        min(c.cue_start) filter (where c.own_text ~* q.kw_regex),
+        min(c.cue_start) filter (where c.pair_text ~* q.kw_regex)
+    ) as start_seconds
+    from (
+        select
+            (e.value->>'start')::numeric as cue_start,
+            coalesce(e.value->>'text', '') as own_text,
+            coalesce(e.value->>'text', '') || ' ' || coalesce(lead(e.value->>'text') over (order by e.ordinality), '') as pair_text
+        from jsonb_array_elements(
+            case when jsonb_typeof(d.segments) = 'array' then d.segments else '[]'::jsonb end
+        ) with ordinality as e(value, ordinality)
+    ) c
+) st
 )
 
 -- Sensitive topics (#1135): a passage where a speaker talks about their own status (housing, immigration, health or
@@ -199,5 +220,6 @@ select
     p.jurisdiction_name,
     p.video_url,
     p.n_keyword_hits,
-    ({{ screen_first_person_status('p.evidence_passage', 'p.topic_id', 'p.screen_context') }})::text as evidence_passage
+    ({{ screen_first_person_status('p.evidence_passage', 'p.topic_id', 'p.screen_context') }})::text as evidence_passage,
+    p.start_seconds
 from passage p

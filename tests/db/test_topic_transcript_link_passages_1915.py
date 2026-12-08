@@ -79,7 +79,8 @@ def test_topic_transcript_link_does_not_double_stem_passages(seeded_db: str) -> 
                     state text,
                     city text,
                     jurisdiction_name text,
-                    video_url text
+                    video_url text,
+                    segments jsonb
                 );
                 INSERT INTO tmp_event_documents VALUES
                     ('v_biz', 'transcript',

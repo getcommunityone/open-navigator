@@ -4,6 +4,7 @@ import type { TopicDecision, TopicMeeting } from '../../api/topics'
 import { hasQuoteText, highlightSnippet } from '../../lib/highlight'
 import { commentersLine, decisionPeopleLines, positionChips, speakerLine } from '../../utils/saidCards'
 import { pickDisplay } from '../../utils/displayFit'
+import { momentUrl } from '../../utils/trendingTerms'
 
 const fmtDate = (d?: string | null) => {
   if (!d) return null
@@ -32,7 +33,9 @@ function AnyLink({ href, className, children, label }: { href: string; className
 export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
   const date = fmtDate(m.date)
   const linkText = [m.title ?? 'Meeting', date].filter(Boolean).join(' · ')
-  const primary = m.video_url ?? m.meeting_url ?? null
+  // #2547: at the quoted moment when the captions are timed.
+  const watch = momentUrl(m.video_url ?? null, m.start_seconds ?? null)
+  const primary = watch ?? m.meeting_url ?? null
   const chips = positionChips(slug, m)
   const who = speakerLine(m)
   const others = commentersLine(m, who ? 'Also spoke on it' : 'Spoke on it at this meeting')
@@ -61,8 +64,8 @@ export function SaidQuoteCard({ m, slug }: { m: TopicMeeting; slug: string }) {
         </ul>
       )}
       <p className="topic-story-card-links">
-        {m.video_url && (
-          <a href={m.video_url} target="_blank" rel="noopener noreferrer">
+        {watch && (
+          <a href={watch} target="_blank" rel="noopener noreferrer">
             Watch the meeting ↗
           </a>
         )}
