@@ -73,8 +73,8 @@ Two site-wide UX rules — **scope label must match the active filter** and **sh
 
 ### Every map and chart has a takeaway title and a colour legend
 Draw every map and chart inside `ChartFrame` (`web_app/src/components/chart/ChartFrame.tsx`), whose `title` and `legend`
-props are required. The title says what the real data shows for the scope (a description goes in the caption), and the
-legend names every colour and shape drawn, from the same palette constants the visual uses. Rule and tests:
+props are required. The title says what the real data shows for the scope (a description goes in the caption; when a figure is
+missing, the title falls back to a plain description and nothing is made up), and the legend names every colour and shape drawn, from the same palette constants the visual uses. Rule and tests:
 `web_docs/docs/development/chart-title-and-legend-rule.md` (owner, #1409).
 
 ## Git Commit Standards (MANDATORY)
