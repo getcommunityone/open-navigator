@@ -83,7 +83,7 @@ describe('pickCaption (p) position, in the topic words (#1200)', () => {
   it('too few: keeps the count title and says how many meetings have a reading so far', () => {
     const c = pickCaption('guns', facts({ against: 0, for: 1, split: 0, silent: 19 }), nat)
     expect(c.kind).toBe('state_gap')
-    expect(captionText(c, 'gun control')).toBe('America took up gun control in 700 meetings. California and North Carolina led for their population.')
+    expect(captionText(c, 'gun control')).toBe('America’s most talkative states on gun control are California and North Carolina.')
     expect(c.basis).toMatch(/20 of 700 meetings have a reading so far; the public spoke on gun control in 1, too few for a conclusion\.$/)
   })
 
