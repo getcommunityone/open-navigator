@@ -27,7 +27,7 @@ import SiteLayerFrame from '../stance/SiteLayerFrame'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import QuoteCard from '../stance/QuoteCard'
-import { resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -433,7 +433,7 @@ export default function HomeShapeMap(p: Props) {
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
   const card = stateQuote ? (
-    <QuoteCard className="map-hover-card" compact counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={excerptAroundMark(stateQuote.text)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} relatedBills={stateQuote.relatedBills ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
+    <QuoteCard className="map-hover-card" compact speakerFirst counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
       {hoverCode && !mapState ? (
         <button type="button" className="map-hover-open folio-link-btn" onClick={() => drill(hoverCode)}>
           {keyNav.keyed ? `Press Enter to see ${stateName(hoverCode)}'s counties` : `Click ${stateName(hoverCode)} to see its counties`} <span aria-hidden="true">→</span>
@@ -441,7 +441,7 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '')} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} relatedBills={countyPassage.related_bills ?? null} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
+    <QuoteCard className="map-hover-card" compact speakerFirst inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
   ) : null
   const cardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>

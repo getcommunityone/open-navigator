@@ -662,6 +662,14 @@ export interface TopicPlaceMeeting {
   url?: string | null
   /** Verbatim matched passage, matched words in <mark> (render with highlightSnippet). */
   snippet?: string | null
+  /** The recording's YouTube id when its URL is YouTube's (#2450); null otherwise (then no thumbnail is shown). */
+  youtube_id?: string | null
+  /** Seconds into the recording where the passage starts, when known. */
+  start_seconds?: number | null
+  /** Who said the passage, where the record names them (#2450): "First L." for anyone but an official; null otherwise. */
+  speaker_label?: string | null
+  /** The speaker's recorded role; null without a speaker. */
+  speaker_role?: string | null
 }
 
 export interface TopicPlaceMeetings {

@@ -75,3 +75,6 @@ export function positionChipColors(side: Stance): { background: string; color: s
   const background = stanceGroupColor(POSITION_CHIP_LABEL[side])!
   return { background, color: labelOn(background) }
 }
+
+/** How much of the passage a map quote card shows (#2450): enough to get the gist in about five lines at reading size. */
+export const MAP_CARD_EXCERPT_CHARS = 280

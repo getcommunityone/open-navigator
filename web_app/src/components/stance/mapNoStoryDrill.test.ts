@@ -17,7 +17,8 @@ describe('no story map click opens or narrows a story (#2332)', () => {
     const ring = county.match(/const open = \(\) => \(([^\n]*)\)\n/)
     expect(ring).not.toBeNull()
     expect(ring![1]).not.toMatch(/onTown\(/)
-    expect(ring![1]).toMatch(/clickCounty\(g\.county\)/)
+    // #2450: the ring also narrows the county's meeting pager to that town; it still never calls onTown.
+    expect(ring![1]).toMatch(/clickCounty\(g\.county(, g\.place\.jurisdiction_id)?\)/)
     expect(county).toMatch(/'Show the places in its county'/)
     expect(county).not.toMatch(/Narrow the story to it/)
   })

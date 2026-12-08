@@ -44,11 +44,11 @@ import {
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard from './QuoteCard'
 import { COMMENT_NOTE, COVERAGE_NOTE, READING_NOTE, SCHOOL_RING_LABEL, placeWords } from './countyMapWords'
-import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName } from './countyPlaces'
-import CountyMeetings from './CountyMeetings'
+import { countyPlaceIds, isSchoolDistrict, placesInCounty, ringLabel, townName, type CountySides } from './countyPlaces'
+import CountyMeetingPager from './CountyMeetingPager'
 import { pickLabelSlots, type LabelBox } from './labelCollision'
 import { dataCenterQuoteNote } from '../../utils/topicPositions'
-import { resolveVideoId, startFromUrl } from './quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from './quoteCardUtils'
 import type { MapPassage } from './StoryDotMap'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -246,6 +246,16 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   const pinned = useRef<string | null>(null)
   // The county a click or Enter chose (#1707), whose places are listed under the map; a ring hovered or focused names itself.
   const [picked, setPicked] = useState<string | null>(null)
+  // #2450: the town (jurisdiction_id) whose bubble was clicked, when narrower than the county; and how many times the same
+  // place was clicked again, each of which moves its meeting card on one video.
+  const [pickedPlace, setPickedPlace] = useState<string | null>(null)
+  const [advance, setAdvance] = useState(0)
+  const pickPlace = (county: string, placeId: string | null) => {
+    if (county === picked && placeId === pickedPlace) return setAdvance((n) => n + 1)
+    setPicked(county)
+    setPickedPlace(placeId)
+    setAdvance(0)
+  }
   const [ringHover, setRingHover] = useState<string | null>(null)
   // Whether the pointer is on the map or its card (#2068). The rest of the map dims around the county shown only while it is:
   // a county kept open by a click keeps its card and outline once the pointer leaves, but never leaves the map faded.
@@ -439,7 +449,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     onActivate: !onDrill
       ? (id) => {
           if (!touch && keepOpen) pinCounty(id)
-          if (onTown) setPicked(id)
+          if (onTown) pickPlace(id, null)
           setHover(id)
         }
       : (id) => {
@@ -571,10 +581,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
   // The town a county drills to: its town with the most meetings on record (a county government is not a town).
   const countyTown = (id: string) =>
     [...(byCounty.get(id) ?? [])].filter((p) => p.jurisdiction_type !== 'county').sort((a, b) => b.meetings - a.meetings)[0]
-  const clickCounty = (id: string) => {
+  const clickCounty = (id: string, placeId: string | null = null) => {
     if (!onDrill) {
       if (!touch && keepOpen) pinCounty(id)
-      if (onTown) setPicked(id)
+      if (onTown) pickPlace(id, placeId)
       return setHover(id)
     }
     const t = countyTown(id)
@@ -590,13 +600,13 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         <QuoteCard
           className="map-hover-card"
           compact
+          speakerFirst
           inlineVideo={inlineVideo}
           place={[passage.jurisdiction_name, passage.state_code].filter(Boolean).join(', ')}
           date={passage.meeting_date}
-          quote={excerptAroundMark(passage.evidence ?? '')}
+          quote={excerptAroundMark(passage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)}
           meeting={passage.meeting_title}
           stanceNote={dataCenterQuoteNote(passage.ai_public_lean, passage.ai_official_action)}
-          relatedBills={passage.related_bills ?? null}
           videoId={resolveVideoId(passage.video_id, passage.jump_url, passage.video_url)}
           startSeconds={passage.start_seconds ?? startFromUrl(passage.jump_url)}
           url={passage.jump_url ?? passage.video_url}
@@ -634,6 +644,52 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )}
     </div>
   )
+  // #2450: the picked county's meetings, one video card per page, in the card slot (else beside the map). The summary's sides
+  // come only from the county's published v4 reading (the counts the map colours by); otherwise it gives the meeting count.
+  const pickedReading = picked && positionReading && !pickedPlace ? readings.get(picked) : undefined
+  const pickedSides: CountySides | null =
+    pickedReading && pickedReading.publishable && pickedReading.publishReason !== 'not_validated'
+      ? { against: pickedReading.against, for: pickedReading.for }
+      : null
+  const closePager = () => {
+    setPicked(null)
+    setPickedPlace(null)
+    closeCard()
+  }
+  // A town's bubble narrows the pager to that town's meetings; a county click shows the whole county's.
+  const pickedTown = picked && pickedPlace ? (byCounty.get(picked) ?? []).find((p) => p.jurisdiction_id === pickedPlace) : undefined
+  const pager = onTown && picked && meetingsTopic != null && byCounty.has(picked) ? (
+    <div
+      className="map-hover-wrap county-pager-wrap"
+      data-county-pager=""
+      // StoryClose leaves Escape to the pager while focus is inside it: Escape closes the pager, not the story.
+      data-map-keys=""
+      data-map-active=""
+      onMouseEnter={() => {
+        keepCard()
+        setOver(true)
+      }}
+      onMouseLeave={leaveMap}
+    >
+      <CountyMeetingPager
+        key={`${picked}|${pickedTown?.jurisdiction_id ?? ''}`}
+        topic={meetingsTopic}
+        stateCode={stateCode}
+        countyName={countyLabel(picked)}
+        placeName={pickedTown ? pickedTown.jurisdiction_name ?? townName(pickedTown) : null}
+        placeIds={pickedTown ? [pickedTown.jurisdiction_id] : countyPlaceIds(byCounty.get(picked))}
+        subject={(subject ?? 'data centers').toLowerCase()}
+        sides={pickedSides}
+        onClose={closePager}
+        advance={advance}
+        againVerb={touch ? 'tap' : 'click'}
+      />
+    </div>
+  ) : null
+  // One card in the slot at a time: the pager while a county is picked; hovering another county that has a passage shows that
+  // county's hover card instead, and the pager comes back when the pointer leaves (the hover returns to the pick).
+  const slotCard = pager && !(cardShown && hover !== picked) ? pager : cardShown
+  const slotted = slot ? (slotCard ? createPortal(slotCard, slot) : null) : slotCard
 
   // Room around the state for its neighbours' outlines (#2402).
   const pad = Math.max(4, Math.max(bx1 - bx0, by1 - by0) * 0.04)
@@ -802,7 +858,12 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
         if (slot && tabBetweenMapAndCard(e, svgRef.current)) return
         // Escape unpins here; the map's own key handler (useMapKeyboard) then hides the card, clears what it announced and
         // stops the key. The story's Escape (StoryClose) has already stood aside: it runs first and sees the map is active.
-        if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
+        if (e.key === 'Escape' && (e.target as Element).closest?.('[data-county-pager]')) {
+          // Focus is in the county's meeting pager (#2450): Escape closes it and lets the county go.
+          e.preventDefault()
+          e.stopPropagation()
+          closePager()
+        } else if (e.key === 'Escape' && (e.target as Element).closest?.('.map-hover-wrap')) {
           // Focus is inside the card itself (#1768): Escape closes it like its Close button, and the story stays open.
           e.preventDefault()
           e.stopPropagation()
@@ -916,7 +977,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             const rad = bubbleR(g.place)
             const stroke = mine ? '#0f172a' : '#ffffff'
             // #2332 (owner: no map click opens or narrows a story): a ring opens its county's place list; the list's buttons narrow.
-            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county))
+            const open = () => (onDrill ? drillTo(g.county, townName(g.place)) : clickCounty(g.county, g.place.jurisdiction_id))
             const common = {
               className: 'stance-map-place',
               fill: BUBBLE_FILL,
@@ -1094,26 +1155,13 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       )}
       {onTown && picked && byCounty.has(picked) && (() => {
         const { towns, governments } = placesInCounty(byCounty.get(picked))
-        const meetingsEl = meetingsTopic != null ? (
-          <CountyMeetings
-            key={picked}
-            topic={meetingsTopic}
-            stateCode={stateCode}
-            countyName={countyLabel(picked)}
-            placeIds={countyPlaceIds(byCounty.get(picked))}
-            subject={(subject ?? 'data centers').toLowerCase()}
-          />
-        ) : null
         if (!towns.length && !governments.length) return <p className="stance-note" data-testid="county-places" role="status">No meetings on record in {countyLabel(picked)}.</p>
         // Only the county government on record: one line, no list of one (the hover line already gives the count).
         if (!towns.length) {
           return (
-            <>
-              <p className="stance-note" data-testid="county-places" role="status">
-                All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
-              </p>
-              {meetingsEl}
-            </>
+            <p className="stance-note" data-testid="county-places" role="status">
+              All of {countyLabel(picked)}&rsquo;s meetings on record are the county government&rsquo;s; no town in it has any yet.
+            </p>
           )
         }
         return (
@@ -1136,7 +1184,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                 </li>
               ))}
             </ul>
-            {meetingsEl}
           </div>
         )
       })()}
@@ -1157,7 +1204,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
             : `${plural(unplacedAll)} couldn't be placed on the map${unplacedHere > 0 ? ` (including ${unplaced.map((p) => p.jurisdiction_name ?? p.jurisdiction_id).join(', ')})` : ''} and ${unplacedAll === 1 ? 'is' : 'are'} not shaded.`}
         </p>
       )}
-      {slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown}
+      {slotted}
       <details className="stance-map-table">
         {/* The notes and the table wait here (#1835), so the map itself stays clean. */}
         <summary>How to read this map · data table</summary>
@@ -1239,7 +1286,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
       </div>
       ) : (
         // Home hero (#1374): no side panel; the hover card still goes in the text column under Start.
-        slot ? (cardShown ? createPortal(cardShown, slot) : null) : cardShown
+        slotted
       )}
       </ChartFrame>
     </figure>

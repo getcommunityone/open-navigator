@@ -14,7 +14,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard, { type RelatedBillView } from '../stance/QuoteCard'
-import { resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import {
   BOX_COLORS,
   DISAGREEMENT_LABEL,
@@ -763,18 +763,18 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         <QuoteCard
           className="map-hover-card"
           compact
+          speakerFirst
           counts={cardCounts}
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
-          quote={excerptAroundMark(quote.text)}
+          quote={excerptAroundMark(quote.text, MAP_CARD_EXCERPT_CHARS)}
           side={quote.side}
           speakerName={quote.speakerName}
           role={quote.role}
           item={quote.item}
           meeting={quote.meeting}
           stanceNote={quote.stanceNote ?? null}
-          relatedBills={quote.relatedBills ?? null}
           videoId={resolveVideoId(quote.videoId, quote.url)}
           startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
           url={quote.url}

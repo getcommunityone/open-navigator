@@ -78,6 +78,9 @@ export interface QuoteCardProps {
    *  tighter text, the quote clamped, no AI summary or analysis link (the card lets the mouse through to the map, so it
    *  holds nothing to click but the recording). */
   compact?: boolean
+  /** Speaker first (#2450, the map quote cards): the speaker's name large above a big quote mark and the passage at reading
+   *  size, or "Speaker not named in the record" in one small line when the record has no name. Never a guessed name. */
+  speakerFirst?: boolean
   /** `card`: with the recording image; `header`: no image (the meeting video popup, which plays the video itself). */
   variant?: 'card' | 'header'
   className?: string
@@ -145,6 +148,7 @@ export default function QuoteCard({
   relatedBills,
   inlineVideo,
   compact = false,
+  speakerFirst = false,
   variant = 'card',
   className,
   style,
@@ -162,6 +166,8 @@ export default function QuoteCard({
   const line = item ? `On: ${item}` : null
   // Name, place and date as one line (#1675); the compact map card puts the meeting's title first, after the name.
   const placeLine = [compact ? meeting : null, place, when, from].filter(Boolean).join(' · ')
+  // Speaker first (#2450): the line under the quote is where and when (the full card adds the meeting); the name leads.
+  const leadPlace = compact ? placeLine : [where, meeting].filter(Boolean).join(' · ')
   const showImage = variant === 'card' && Boolean(videoId)
   const label = playLabel(startSeconds)
   const summaryShown = compact ? null : aiSummary(summary)
@@ -190,7 +196,7 @@ export default function QuoteCard({
   ) : null
 
   return (
-    <figure className={`qcard qcard--${variant}${compact ? ' qcard--compact' : ''}${className ? ` ${className}` : ''}`} style={style}>
+    <figure className={`qcard qcard--${variant}${compact ? ' qcard--compact' : ''}${speakerFirst ? ' qcard--lead' : ''}${className ? ` ${className}` : ''}`} style={style}>
       <div className={`qcard-in${showImage ? ' has-media' : ''}`}>
         {showImage &&
           (embed ? (
@@ -228,8 +234,20 @@ export default function QuoteCard({
               {counts.trim()}
             </p>
           )}
-          {!compact && !hasSpeaker && <p className="qcard-where">{where}</p>}
-          {!compact && !hasSpeaker && <p className="qcard-meeting">{meeting ? `In the meeting · ${meeting}` : 'In the meeting'}</p>}
+          {speakerFirst && quote.trim() && (
+            name ? (
+              <p className="qcard-lead" data-lead="">
+                <span className="qcard-lead-name">{name}</span>
+                {role?.trim() && <span className="qcard-lead-role">{` · ${role.trim()}`}</span>}
+              </p>
+            ) : (
+              <p className="qcard-lead qcard-lead--none" data-lead="none">
+                Speaker not named in the record
+              </p>
+            )
+          )}
+          {!speakerFirst && !compact && !hasSpeaker && <p className="qcard-where">{where}</p>}
+          {!speakerFirst && !compact && !hasSpeaker && <p className="qcard-meeting">{meeting ? `In the meeting · ${meeting}` : 'In the meeting'}</p>}
           {!compact && stanceNote && <p className="qcard-stance">{stanceNote}</p>}
           {quote.trim() && (
             <blockquote className="qcard-quote">
@@ -241,6 +259,9 @@ export default function QuoteCard({
                 ”
               </span>
             </blockquote>
+          )}
+          {speakerFirst && !hasSpeaker && quote.trim() && leadPlace && (
+            <p className="qcard-where qcard-attrib">{leadPlace}</p>
           )}
           {hasSpeaker && (
             <figcaption className="qcard-speaker">
@@ -256,12 +277,18 @@ export default function QuoteCard({
                   </span>
                 )}
               </span>
-              {(name || placeLine) && (
-                <p className="qcard-where qcard-attrib">
-                  {name && <span className="qcard-name">{name}</span>}
-                  {name && placeLine ? ' · ' : ''}
-                  {placeLine}
-                </p>
+              {speakerFirst ? (
+                leadPlace && (
+                  <p className="qcard-where qcard-attrib">{leadPlace}</p>
+                )
+              ) : (
+                (name || placeLine) && (
+                  <p className="qcard-where qcard-attrib">
+                    {name && <span className="qcard-name">{name}</span>}
+                    {name && placeLine ? ' · ' : ''}
+                    {placeLine}
+                  </p>
+                )
               )}
               {line && <span className="qcard-line">{line}</span>}
             </figcaption>
