@@ -4,53 +4,33 @@ branch: fix/2141-thin-side-light
 title: "fix(maps): a small sample shows its side in a lighter colour, not grey (#2141)"
 author: jcbowyer
 reviewed_at: 2026-12-08
-reviewer: github-actions
-head_sha: ef53902277317f23254b65d5f479ef7d51749c69
+reviewer: claude (coordinator review, replaces the heuristic bot file)
+head_sha: 187636350
 verdict: approve
 ---
 
-# PR Review: fix(maps): a small sample shows its side in a lighter colour, not grey (#2141)
+# PR Review: #2529 lighter colour for small samples (#2141)
 
-## Summary
+## Scans
+- **Secrets:** none.
+- **Fabricated data:** none. A colour is drawn only from real counts, and only where every meeting that took a side took the same one.
+- **Personal data:** none. These are area aggregates.
+- **Destructive changes:** none.
 
-Automated review (#648) for PR #2529 on `fix/2141-thin-side-light`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
-
-## Scope of Change
-
-- `web_app/src/components/home/readingKey.test.ts`
-- `web_app/src/components/home/readingKey.ts`
-- `web_app/src/components/home/shapeMeasure.test.ts`
-- `web_app/src/components/home/shapeMeasure.ts`
-- `web_docs/docs/guides/data-stories.md`
-
-## CI Status
-
-See the PR checks on `ef5390227731`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+## Verified
+- Implements the owner's decision (2026-12-08, dated on #2141). Below the floor, `below_floor` gets a light side. `not_validated` and other reasons stay neutral (hatched or grey). A mixed few stays neutral.
+- The light colour survives `areaSlotColours`, `countySolid` and `threeColour`. Before this, those collapsed light to full colour, which would have contradicted the key.
+- Both keys add one "Lighter" row. This is the only new key entry, and it is drawn only by real thin areas.
+- The docs note says it reverses #2275 for small samples.
+- 1,852 web tests pass. A visual check on /?map_state=AL shows 3 counties light red. Required CI is green.
 
 ## Findings
-
-### 🔴 Blocking (Critical)
-
+### 🔴 Blocking
 None.
-
-### 🟡 Should fix (Important)
-
-None from automated heuristics.
-
-### 🔵 Nit (Minor)
-
-None from automated heuristics.
+### 🟡 Should fix
+None.
+### 🔵 Nit
+- The lighter red (#DDABA9) is close to the pale tint of the neighbouring states around a drilled state, so it could read as a neighbour. Worth a look on the next polish round.
 
 ## Verdict
-
 **approve**
