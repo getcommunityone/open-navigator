@@ -7,7 +7,16 @@ import type { Feat } from '../../lib/dotMatrix'
  * Diamonds, so they never read as a town's circle or a school district's square. One dark ink in three fills, so the
  * marks never read as a side's teal or red: operating filled, under construction grey, planned outlined. Cancelled sites and sites with no coordinates are not drawn.
  */
-export type SiteStatus = 'operating' | 'under_construction' | 'planned'
+export type DataCenterStatus = 'operating' | 'under_construction' | 'planned'
+/** #2675: a shelter on the homelessness map has no status; it is drawn as one kind of mark. */
+export type SiteStatus = DataCenterStatus | 'shelter'
+/** Per-status counts of a cluster or state bubble; `shelter` is present only on the shelters layer. */
+export interface SiteCounts {
+  operating: number
+  under_construction: number
+  planned: number
+  shelter?: number
+}
 
 export interface MapSite {
   id: string
@@ -24,6 +33,10 @@ export interface MapSite {
   city?: string | null
   address?: string | null
   sourceUrl?: string | null
+  /** #2675, shelters only: how to reach it, and the credit its source asks for. */
+  phone?: string | null
+  websiteUrl?: string | null
+  attribution?: string | null
 }
 
 /** The Data explorer's slate green (#2255): the maps share one palette. */
@@ -34,13 +47,22 @@ export function toMapSite(p: { id: string; name: string; status: string; latitud
   return { id: p.id, name: p.name, status: p.status, latitude: p.latitude, longitude: p.longitude, operator: p.operator ?? null, stateCode: p.state_code ?? null, sourceName: p.source_name ?? null, license: p.license ?? null, city: p.city ?? null, address: p.address ?? null, sourceUrl: p.source_url ?? null }
 }
 
+/** A `/api/homeless-resources/shelter-points` item as a map site (#2675). */
+export function toShelterSite(p: { id: string; name: string; latitude: number; longitude: number; state_code?: string | null; city?: string | null; address?: string | null; phone?: string | null; website_url?: string | null; source?: string | null; attribution?: string | null; source_url?: string | null }): MapSite {
+  return { id: p.id, name: p.name, status: 'shelter', latitude: p.latitude, longitude: p.longitude, operator: null, stateCode: p.state_code ?? null, sourceName: p.source ?? null, license: null, city: p.city ?? null, address: p.address ?? null, sourceUrl: p.source_url ?? null, phone: p.phone ?? null, websiteUrl: p.website_url ?? null, attribution: p.attribution ?? null }
+}
+
+/** One shelter colour, apart from the data center slate green and the state bubbles' teal. */
+export const SHELTER_INK = '#B45309'
+
 export const SITE_STYLE: Record<SiteStatus, { fill: string; stroke: string; shape: 'diamond' | 'diamond-outline'; words: string }> = {
   operating: { fill: SITE_INK, stroke: '#ffffff', shape: 'diamond', words: 'operating' },
   under_construction: { fill: '#52796F', stroke: '#ffffff', shape: 'diamond', words: 'under construction' },
   planned: { fill: '#ffffff', stroke: SITE_INK, shape: 'diamond-outline', words: 'planned' },
+  shelter: { fill: SHELTER_INK, stroke: '#ffffff', shape: 'diamond', words: 'shelter' },
 }
 
-const ORDER: SiteStatus[] = ['operating', 'under_construction', 'planned']
+const ORDER: DataCenterStatus[] = ['operating', 'under_construction', 'planned']
 
 const isDrawn = (status: string | null): status is SiteStatus => status != null && status in SITE_STYLE
 
@@ -50,6 +72,8 @@ export function drawableSites(sites: readonly MapSite[]): (MapSite & { status: S
 
 /** One key row per status drawn, with its count. */
 export function siteKey(sites: readonly MapSite[]): LegendItem[] {
+  const shelters = sites.filter((s) => s.status === 'shelter').length
+  if (shelters > 0) return [{ key: 'site-shelter', label: `Shelter (${shelters.toLocaleString('en-US')})`, color: SHELTER_INK, shape: 'diamond' }]
   return ORDER.flatMap((st) => {
     const n = sites.filter((s) => s.status === st).length
     if (n === 0) return []
@@ -61,6 +85,11 @@ export function siteKey(sites: readonly MapSite[]): LegendItem[] {
 /** The sources and licences of the sites drawn, for the credit line (CC BY 4.0 asks for attribution). The registry's terms
  *  also ask to credit Compute Atlas for its base data (citations.md). */
 export function siteCredit(sites: readonly MapSite[]): string | null {
+  // #2675: a shelter's source asks for its own credit line.
+  if (sites.some((s) => s.status === 'shelter')) {
+    const credits = [...new Set(sites.map((s) => s.attribution).filter((a): a is string => !!a))].sort()
+    return credits.length ? `Shelters: ${credits.join('; ')}.` : null
+  }
   const names = [...new Set(sites.map((s) => s.sourceName).filter((n): n is string => !!n))].sort().map((n) => (/suedatacenters/i.test(n) ? `${n}, base data Compute Atlas` : n))
   if (names.length === 0) return null
   const lic = [...new Set(sites.map((s) => s.license).filter((l): l is string => !!l))].sort()
@@ -68,6 +97,7 @@ export function siteCredit(sites: readonly MapSite[]): string | null {
 }
 
 export function siteTitle(s: MapSite): string {
+  if (s.status === 'shelter') return [s.name, s.city, 'shelter'].filter(Boolean).join(' · ')
   const words = isDrawn(s.status) ? SITE_STYLE[s.status].words : (s.status ?? 'status unknown')
   return [s.name, s.operator, `${words} data center site`].filter(Boolean).join(' · ')
 }
@@ -77,7 +107,7 @@ export interface SiteCluster<T extends { site: { status: string | null } } = { s
   x: number
   y: number
   members: T[]
-  counts: Record<SiteStatus, number>
+  counts: SiteCounts
 }
 
 /** The cluster bubble's colour: the explorer's slate green, the same for every status (the hover lists them). */
@@ -100,9 +130,9 @@ export function clusterSites<T extends { site: { status: string | null }; x: num
       c.sy += pt.y
       c.x = c.sx / c.members.length
       c.y = c.sy / c.members.length
-      if (st) c.counts[st] += 1
+      if (st) c.counts[st] = (c.counts[st] ?? 0) + 1
     } else {
-      const counts = { operating: 0, under_construction: 0, planned: 0 }
+      const counts: SiteCounts = { operating: 0, under_construction: 0, planned: 0 }
       if (st) counts[st] = 1
       out.push({ x: pt.x, y: pt.y, sx: pt.x, sy: pt.y, members: [pt], counts })
     }
@@ -121,6 +151,7 @@ export function clusterSites<T extends { site: { status: string | null }; x: num
         a.x = a.sx / a.members.length
         a.y = a.sy / a.members.length
         for (const k of ORDER) a.counts[k] += b.counts[k]
+        if (b.counts.shelter) a.counts.shelter = (a.counts.shelter ?? 0) + b.counts.shelter
         out.splice(j, 1)
         merged = true
         break
@@ -130,7 +161,8 @@ export function clusterSites<T extends { site: { status: string | null }; x: num
   return out.map(({ sx: _sx, sy: _sy, ...c }) => c)
 }
 
-export function clusterTitle(c: { counts: Record<SiteStatus, number> }): string {
+export function clusterTitle(c: { counts: SiteCounts }): string {
+  if (c.counts.shelter) return `${c.counts.shelter.toLocaleString('en-US')} shelters close together`
   const n = ORDER.reduce((a, s) => a + c.counts[s], 0)
   const parts = ORDER.filter((s) => c.counts[s] > 0).map((s) => `${c.counts[s]} ${SITE_STYLE[s].words}`)
   return `${n} data center sites close together: ${parts.join(', ')}`
@@ -148,7 +180,7 @@ export const CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: da
 export interface StateSiteBubble {
   code: string
   n: number
-  counts: Record<SiteStatus, number>
+  counts: SiteCounts
   x: number
   y: number
   r: number
@@ -167,14 +199,14 @@ export function stateSiteBubbles(
   centreOf: (code: string) => [number, number] | null,
   unit: number,
 ): StateSiteBubble[] {
-  const by = new Map<string, Record<SiteStatus, number>>()
+  const by = new Map<string, SiteCounts>()
   for (const s of sites) {
     if (!s.stateCode || !isDrawn(s.status)) continue
-    const c = by.get(s.stateCode) ?? { operating: 0, under_construction: 0, planned: 0 }
-    c[s.status] += 1
+    const c: SiteCounts = by.get(s.stateCode) ?? { operating: 0, under_construction: 0, planned: 0 }
+    c[s.status] = (c[s.status] ?? 0) + 1
     by.set(s.stateCode, c)
   }
-  const rows = [...by.entries()].map(([code, counts]) => ({ code, counts, n: ORDER.reduce((a, k) => a + counts[k], 0) }))
+  const rows = [...by.entries()].map(([code, counts]) => ({ code, counts, n: ORDER.reduce((a, k) => a + counts[k], 0) + (counts.shelter ?? 0) }))
   const max = Math.max(1, ...rows.map((r) => r.n))
   const out: StateSiteBubble[] = []
   for (const r of rows) {
@@ -185,7 +217,8 @@ export function stateSiteBubbles(
   return out.sort((a, b) => b.n - a.n || a.code.localeCompare(b.code))
 }
 
-export function stateBubbleTitle(name: string, b: { n: number; counts: Record<SiteStatus, number> }): string {
+export function stateBubbleTitle(name: string, b: { n: number; counts: SiteCounts }): string {
+  if (b.counts.shelter) return `${name}: ${b.n.toLocaleString('en-US')} ${b.n === 1 ? 'shelter' : 'shelters'}`
   const parts = ORDER.filter((s) => b.counts[s] > 0).map((s) => `${b.counts[s]} ${SITE_STYLE[s].words}`)
   return `${name}: ${b.n} data center ${b.n === 1 ? 'site' : 'sites'} (${parts.join(', ')})`
 }
@@ -213,6 +246,8 @@ export function featCentre(f: Feat): [number, number] {
   return best ? [best.x, best.y] : [(f.bbox[0] + f.bbox[2]) / 2, (f.bbox[1] + f.bbox[3]) / 2]
 }
 
+export const SHELTER_STATE_BUBBLE_KEY: LegendItem = { key: 'site-state-bubble', label: 'Circle and number: shelters in the state (bigger = more)', color: STATE_BUBBLE_FILL, shape: 'dot', className: 'folio-dot-ring' }
+export const SHELTER_CLUSTER_KEY: LegendItem = { key: 'site-cluster', label: 'Number: shelters close together', color: CLUSTER_FILL, shape: 'dot', className: 'folio-dot-ring' }
 export const STATE_BUBBLE_KEY: LegendItem = { key: 'site-state-bubble', label: 'Circle and number: data center sites in the state (bigger = more)', color: STATE_BUBBLE_FILL, shape: 'dot', className: 'folio-dot-ring' }
 
 /** A box in map units: minX, minY, maxX, maxY. */

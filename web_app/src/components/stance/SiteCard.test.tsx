@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import SiteCard from './SiteCard'
-import type { MapSite } from './siteMarkers'
+import { toShelterSite, type MapSite } from './siteMarkers'
 
 const site = (id: string): MapSite => ({ id, name: `Site ${id}`, status: 'operating', latitude: 34.7, longitude: -86.6, operator: 'Op', sourceName: 'Registry', license: null, city: 'Huntsville' })
 
@@ -11,5 +11,26 @@ describe('SiteCard', () => {
     const h = renderToStaticMarkup(<SiteCard sites={[site('a'), site('b')]} />)
     expect(h).toMatch(/class="[^"]*\bqcard--card\b/)
     expect(h).toContain('2 data center sites close together')
+  })
+})
+
+describe('SiteCard for a shelter (#2675)', () => {
+  const shelter = toShelterSite({ id: 'hsd-1', name: 'Hope House', latitude: 33.2, longitude: -87.3, state_code: 'AL', city: 'Tuscaloosa', address: '1 Main St', phone: '205-555-0100', website_url: 'https://hope.example', source: 'HomelessShelterDirectory.org', attribution: 'Listing from HomelessShelterDirectory.org', source_url: 'https://hsd.example/x' })
+  it('shows name, place, phone, website, source with credit and directions', () => {
+    const h = renderToStaticMarkup(<SiteCard sites={[shelter]} />)
+    expect(h).toContain('Hope House')
+    expect(h).toContain('1 Main St, Tuscaloosa')
+    expect(h).toContain('href="tel:2055550100"')
+    expect(h).toContain('href="https://hope.example"')
+    expect(h).toContain('Source: HomelessShelterDirectory.org')
+    expect(h).toContain('Listing from HomelessShelterDirectory.org')
+    expect(h).toContain('google.com/maps/dir')
+    expect(h).not.toContain('data center')
+  })
+  it('leaves out what the source does not hold', () => {
+    const h = renderToStaticMarkup(<SiteCard sites={[toShelterSite({ id: 'x', name: 'Bare Shelter', latitude: 1, longitude: 2 })]} />)
+    expect(h).toContain('Bare Shelter')
+    expect(h).not.toContain('tel:')
+    expect(h).not.toContain('Website')
   })
 })

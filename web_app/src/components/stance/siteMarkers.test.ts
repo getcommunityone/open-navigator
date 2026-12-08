@@ -103,3 +103,26 @@ describe('stateSiteBubbles (#2253)', () => {
     expect(featCentre({ id: '1', name: 'X', polys: [sq(0, 0, 2), sq(10, 10, 6)], bbox: [0, 0, 16, 16] })).toEqual([13, 13])
   })
 })
+
+describe('shelter markers (#2675)', () => {
+  const sh = (id: string, state: string | null, lng = -87.5): MapSite => ({ ...s({ id, status: 'shelter', stateCode: state, longitude: lng, sourceName: 'HSD', license: null }), attribution: 'Listing from HSD' })
+  const list = [sh('a', 'AL'), sh('b', 'AL'), sh('c', 'GA'), sh('d', null)]
+  it('draws shelters with coordinates, and keys them as one kind with the count', () => {
+    expect(drawableSites(list)).toHaveLength(4)
+    expect(siteKey(list)).toEqual([expect.objectContaining({ key: 'site-shelter', label: 'Shelter (4)' })])
+  })
+  it('clusters and counts shelters by state, leaving out one with no state', () => {
+    const cl = clusterSites(list.map((site, i) => ({ site, x: i * 100, y: 0 })), 10)
+    expect(cl).toHaveLength(4)
+    const merged = clusterSites(list.map((site) => ({ site, x: 0, y: 0 })), 10)
+    expect(merged[0]!.counts.shelter).toBe(4)
+    expect(clusterTitle(merged[0]!)).toBe('4 shelters close together')
+    const bubbles = stateSiteBubbles(list, () => [0, 0], 1)
+    expect(bubbles.map((b) => [b.code, b.n])).toEqual([['AL', 2], ['GA', 1]])
+    expect(stateBubbleTitle('Alabama', bubbles[0]!)).toBe('Alabama: 2 shelters')
+  })
+  it('credits the source’s own attribution', () => {
+    expect(siteCredit(list)).toBe('Shelters: Listing from HSD.')
+    expect(siteTitle(list[0]!)).toBe('Site · shelter')
+  })
+})

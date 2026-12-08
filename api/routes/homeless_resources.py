@@ -251,3 +251,83 @@ async def homeless_resources(
         elif lat is not None:
             note = "Domestic violence shelters keep their location private and aren't shown by distance; search by city or county to see them."
         return Resources(available=True, total=total, items=items, note=note)
+
+
+class ShelterPoint(BaseModel):
+    id: str
+    name: str
+    latitude: float
+    longitude: float
+    state_code: str | None = None
+    city: str | None = None
+    address: str | None = None
+    phone: str | None = None
+    website_url: str | None = None
+    source: str
+    attribution: str
+    source_url: str | None = None
+
+
+class ShelterPoints(BaseModel):
+    state_code: str | None = None
+    available: bool = False
+    total: int = 0
+    items: list[ShelterPoint] = []
+
+
+# $1 state (or null). Domestic violence shelters (location_withheld) are never selected: their locations stay private.
+_SHELTER_POINTS_SQL = """
+    SELECT resource_id, name, latitude, longitude, state_code, city, address, phone, website_url, source, attribution,
+           source_url, location_withheld
+    FROM homeless_resource
+    WHERE is_shelter IS TRUE AND location_withheld IS NOT TRUE
+      AND latitude IS NOT NULL AND longitude IS NOT NULL
+      AND ($1::text IS NULL OR state_code = $1::text)
+    ORDER BY state_code, name, resource_id
+"""
+
+
+@router.get("/shelter-points", response_model=ShelterPoints)
+async def shelter_points(
+    state: str | None = Query(None, description="Optional 2-letter state code."),
+) -> ShelterPoints:
+    """Every mapped shelter, lean, for the homelessness story map's "Shelter locations" layer (#2675).
+
+    No limit, as with ``/api/data-centers/site-points``. Domestic violence shelters (``location_withheld``) are never
+    returned and never counted. A relation not published yet answers 200 with ``available: false``.
+    """
+    state_code = _state_code(state)
+    with tracer.start_as_current_span("homeless-resources.shelter-points") as span:
+        span.set_attribute("shelters.state", state_code or "")
+        try:
+            pool = await get_db_pool()
+            async with pool.acquire() as conn:
+                rows = await conn.fetch(_SHELTER_POINTS_SQL, state_code)
+        except (asyncpg.exceptions.UndefinedTableError, asyncpg.exceptions.UndefinedColumnError) as e:
+            logger.warning("shelter points: relation not published yet ({})", e)
+            return ShelterPoints(state_code=state_code)
+        except Exception as exc:
+            logger.exception("shelter points failed")
+            span.record_exception(exc)
+            raise HTTPException(status_code=503, detail="Shelter locations are unavailable right now.") from exc
+        items = [
+            ShelterPoint(
+                id=str(r["resource_id"]),
+                name=r["name"] or "Shelter",
+                latitude=float(r["latitude"]),
+                longitude=float(r["longitude"]),
+                state_code=r["state_code"],
+                city=r["city"],
+                address=r["address"],
+                phone=r["phone"],
+                website_url=r["website_url"],
+                source=r["source"],
+                attribution=r["attribution"],
+                source_url=r["source_url"],
+            )
+            # The SQL already leaves withheld rows out; this guards the response if a row ever slips through.
+            for r in rows
+            if not r["location_withheld"]
+        ]
+        span.set_attribute("shelters.points", len(items))
+        return ShelterPoints(state_code=state_code, available=True, total=len(items), items=items)
