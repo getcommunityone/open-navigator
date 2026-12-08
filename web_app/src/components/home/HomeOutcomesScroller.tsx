@@ -54,6 +54,8 @@ function useShowLocations() {
  * the story at the same place (?state=&city= read from the home page, never changed here). Below the hero map, above
  * Browse topics; a sideways scroll on a phone.
  */
+const NOT_AVAILABLE = 'Not available for this topic yet.'
+
 function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterStory, hideMeetingsCount = null }: Props) {
   const upcoming = useTopicUpcoming(topic, stateCode, city)
   const facts = useQuery({
@@ -91,6 +93,8 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     ...HOME_CARD_QUERY,
   })
   const u = upcoming.data
+  // The topic isn't in topic_upcoming at all: say so, never a 0 that claims we checked (#2659).
+  const upcomingOff = !upcoming.isPending && !upcoming.isError && u?.available === false
   const meetings = facts.data?.meetings ?? null
   const bills = u?.pending_bills.total ?? null
   const scope = { stateCode, city: dataCenterStory ? city : null }
@@ -99,8 +103,14 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     {
       key: 'upcoming',
       eyebrow: 'Coming up',
-      value: upcoming.isPending ? null : upcoming.isError ? null : (u?.total ?? 0),
-      line: upcoming.isPending ? 'Loading…' : upcoming.isError ? 'Could not be loaded right now. Try again below.' : upcomingCardLine(u, label),
+      value: upcoming.isPending || upcoming.isError || upcomingOff ? null : (u?.total ?? 0),
+      line: upcoming.isPending
+        ? 'Loading…'
+        : upcoming.isError
+          ? 'Could not be loaded right now. Try again below.'
+          : upcomingOff
+            ? NOT_AVAILABLE
+            : upcomingCardLine(u, label),
       screen: 'upcoming',
       lead: true,
     },
@@ -133,12 +143,14 @@ function useHomeKpiCards({ topic, subject, stateCode, city, label, dataCenterSto
     {
       key: 'bills',
       eyebrow: 'State bills',
-      value: upcoming.isPending || upcoming.isError ? null : (bills ?? 0),
+      value: upcoming.isPending || upcoming.isError || upcomingOff ? null : (bills ?? 0),
       line: upcoming.isPending
         ? 'Loading…'
         : upcoming.isError
           ? 'Could not be loaded right now. Try again below.'
-          : (bills ?? 0) === 0
+          : upcomingOff
+            ? NOT_AVAILABLE
+            : (bills ?? 0) === 0
             ? `No open state bill${stateCode ? ` in ${u?.state ?? stateCode}` : ''} yet.`
             : `Still open in the legislature${stateCode ? ` (${u?.state ?? stateCode})` : ''}.`,
       screen: 'bills',
