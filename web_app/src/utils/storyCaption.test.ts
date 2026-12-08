@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import type { TopicCaptionFacts } from '../api/topics'
 import type { StoryScope } from './dataStory'
-import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionSubhead, captionText, pickCaption, storyStartLabel, type Caption } from './storyCaption'
+import { CAPTION_COPY, DISAGREEMENT_MIN_MEETINGS, HATES_MIN_MEETINGS, LEAST_MIN_STATES, STATE_GAP_MIN_MEETINGS, captionFlags, captionSubhead, captionText, pickCaption, storyStartLabel, type Caption } from './storyCaption'
 
 // Test stand-ins: shapes of the caption-facts response, not warehouse figures.
 const nat: StoryScope = { stateName: null, city: null }
@@ -428,6 +428,9 @@ describe('the basis tells "read" from "where it came up" (#1705)', () => {
 
 // #2464: conclusion-first titles: rising fastest, the most, the least. Test stand-ins, not warehouse figures.
 describe('conclusion headlines (#2464)', () => {
+  // The rising rule is off by default until #2620 (#2676); these cases test it switched on.
+  beforeEach(() => { captionFlags.rising = true })
+  afterEach(() => { captionFlags.rising = false })
   const oh: StoryScope = { stateCode: 'OH', stateName: 'Ohio', city: null }
   const tx: StoryScope = { stateCode: 'TX', stateName: 'Texas', city: null }
   // TX: 3.0% of recorded meetings this year, 1.25% last year (2.4 times). OH: 9.0% from 5.0% (up 80%). NC: flat.
@@ -565,5 +568,11 @@ describe('conclusion headlines (#2464)', () => {
     const cap = (kind: Caption['kind']): Caption => ({ kind, template: [], place: 'x', basis: null, ai: false })
     expect(captionSubhead(cap('state_rising'), 'pickleball', oh)).toBe('Where pickleball came up at local meetings in Ohio, in the words said there.')
     expect(captionSubhead(cap('state_least'), 'pickleball', oh)).toBe('Where pickleball came up at local meetings in Ohio, in the words said there.')
+  })
+})
+
+describe('rising headlines are off by default (#2676)', () => {
+  it('the switch starts off', () => {
+    expect(captionFlags.rising).toBe(false)
   })
 })
