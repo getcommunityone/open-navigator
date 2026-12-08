@@ -76,8 +76,6 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-card { display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.2fr); gap: 28px; align-items: start; }
 /* Tall state maps (e.g. Alabama, #1498): give the map more width, stretch the text column so Start sits at the map foot. */
 .v9 .home-story-card[data-scope-level="state"] { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.35fr); align-items: stretch; gap: 20px 32px; }
-.v9 .home-story-card[data-scope-level="state"] .home-story-text { display: flex; flex-direction: column; min-height: 100%; }
-.v9 .home-story-card[data-scope-level="state"] .home-story-actions { margin-top: auto; }
 .v9 .home-story-card[data-scope-level="state"] .home-story-map .stance-map-svg { max-height: min(68vh, 640px); }
 .v9 .home-story-stepup { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; font-size: 13px; line-height: 1.35; font-weight: 600; color: #9a3412; }
 .v9 .home-story-stepup-btn { font-size: 13px; font-weight: 600; color: #0f766e; text-decoration: underline; background: none; border: 0; padding: 4px 0; cursor: pointer; min-height: 28px; }
@@ -131,6 +129,10 @@ html { scroll-behavior: smooth; }
   /* The sticky Start sits over the paragraph as it scrolls: a solid backdrop the card's full width (the page's white), no
      fade, so no text shows beside or through it. The control inside keeps its own size. */
   .v9 .home-story-card .home-story-actions { width: 100%; box-sizing: border-box; margin-top: 0; padding-top: 12px; background: #fff; }
+  /* #2471: Start sits right under the map (order), not stuck over it: it never covers map content as the page scrolls. */
+  .v9 .home-story-card > .home-story-map { order: 1; }
+  .v9 .home-story-card .home-story-text.is-rest > * { order: 3; }
+  .v9 .home-story-card .home-story-text.is-rest > .home-story-actions { order: 2; position: static; }
 }
 @media (max-width: 767px) and (prefers-reduced-motion: reduce) {
   .v9 .home-story-card .home-story-text > * { animation: none; }

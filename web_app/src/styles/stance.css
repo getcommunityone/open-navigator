@@ -4241,3 +4241,31 @@ html.stance-snap .stance-intro {
 .stance-bubble-key-item { display: inline-flex; align-items: center; gap: 5px; }
 /* #2402: the state map arrives on one eased zoom, so it does not also fade in over it. */
 svg[data-hero-zoom] { animation: none !important; }
+
+/* #2471 (owner round 21): on the home story map, the text of the controls, the key and the notes is at least 13px on a
+   phone and on a desktop. Scoped to the home card so the story pages keep their own sizes. */
+.home-story-map [data-chart-legend],
+.home-story-map [data-chart-caption],
+.home-story-map [data-chart-why],
+.home-story-map .chart-frame-source,
+.home-story-map .stance-note,
+.home-story-map .stance-map-controls,
+.home-story-map .stance-map-legend,
+.home-story-map .text-xs,
+.home-story-map .folio-select,
+.home-story-map details > summary,
+.home-story-map .text-\[11px\],
+.home-story-map .text-\[10px\],
+.map-drill-bar { font-size: 13px; }
+.home-story-map .chart-frame-why { font-size: 13px; width: 20px; height: 20px; }
+.home-story-map [data-chart-legend] li, .home-story-map [data-chart-legend] span { font-size: inherit; }
+/* The Compare row on a phone: label and menu on one row, the neutral checkbox on its own row, flush with the rows above
+   (no left rule and no indent, which looked like a stray, misaligned item). */
+@media (max-width: 480px) {
+  .home-story-map .topic-compare-menu { justify-content: flex-start; row-gap: 6px; width: 100%; }
+  .home-story-map .topic-compare-menu > label:last-child { flex-basis: 100%; border-left: 0; padding-left: 0; }
+  .home-story-map .topic-question-menu { width: 100%; }
+  .home-story-map .stance-map-controls { flex-wrap: wrap; width: 100%; }
+}
+.home-map-bar .map-drill-bar { font-size: 14px !important; }
+.home-story-map .text-\[0\.68rem\] { font-size: 13px; }
