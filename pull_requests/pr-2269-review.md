@@ -3,9 +3,9 @@ pr: 2269
 branch: fix/2268-keep-suiteone-archive
 title: "fix(meetings): keep the archived Tuscaloosa SuiteOne documents through every rebuild"
 author: jcbowyer
-reviewed_at: 2026-12-07
+reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: 4d1dc3dee31769ec67774b36c1ad284b024fcc2f
+head_sha: f85d0c5385f713c74c71536f46610cacc83fd339
 verdict: approve
 ---
 
@@ -22,10 +22,11 @@ Automated review (#648) for PR #2269 on `fix/2268-keep-suiteone-archive`. Heuris
 - `dbt_project/models/marts/event_meeting_document.sql`
 - `dbt_project/models/staging/_staging.yml`
 - `dbt_project/tests/assert_suiteone_archive_documents_are_served.sql`
+- `pull_requests/pr-2269-review.md`
 
 ## CI Status
 
-See the PR checks on `4d1dc3dee317`.
+See the PR checks on `f85d0c5385f7`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
