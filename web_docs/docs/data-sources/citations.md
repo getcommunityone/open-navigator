@@ -777,6 +777,21 @@ The MCP server's script templates (`navigator_mcp.scripts`, #2526) are keyed by 
 }
 ```
 
+- **Crisis Text Line.** https://www.crisistextline.org/ . Free, 24/7, confidential support by text with a volunteer
+  Crisis Counselor: **Text HOME to 741741** (HOLA to 741741 in Spanish; web chat at
+  https://connect.crisistextline.org/chat; message and data rates may apply). Our scripts (#2530) list it as a
+  helpline. The `family_member` role follows its guidance for supporting someone, from
+  https://www.crisistextline.org/topics/suicide/ (ask how you can help and let them choose; suggest saving 741741;
+  call 911 if someone is in danger). The `self_seeking_support` role describes what to expect from
+  https://www.crisistextline.org/text-us/. Following its brand guidelines (https://www.crisistextline.org/brand-guidelines/):
+  - we write "Crisis Text Line", never "CTL" or "hotline", and "volunteer Crisis Counselor";
+  - we don't use its logo or imply a partnership;
+  - its terms don't allow derivative works of its content, so we link to it and put its guidance in our own words.
+  Checked 8 Dec 2026.
+
+The words of every template, by role: [Script templates](../development/script-templates.md) (generated from
+`navigator_mcp.scripts`).
+
 ### AI care-navigation products (reference only)
 
 We name these products as reference for how others help patients get to care. We don't fetch, copy or redistribute

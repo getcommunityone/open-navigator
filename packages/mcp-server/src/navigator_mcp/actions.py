@@ -20,6 +20,7 @@ from navigator_mcp.scripts import (
     SCRIPTS_VERSION,
     family_member_guide,
     render_resident,
+    self_support_guide,
 )
 
 ACTIONS_VERSION = "1.0.0"
@@ -211,6 +212,19 @@ def get_script(
         out = contact_script(issue(), channel, official)
         out["source"] = spec["source"]
         return out
+    if role == "self_seeking_support":
+        return {
+            "version": ACTIONS_VERSION,
+            "scripts_version": SCRIPTS_VERSION,
+            "role": role,
+            "channel": channel,
+            "label": spec["label"],
+            **self_support_guide(),
+            "notes": [
+                "If you are in danger now, call 911.",
+                "Nothing you share here is asked for or kept by Open Navigator.",
+            ],
+        }
     # family_member
     need = need or "mental_health"
     if need not in FAMILY_NEEDS:
@@ -235,6 +249,7 @@ def get_script(
         "channel": channel,
         "label": spec["label"],
         **guide,
+        "script": guide["check_in_text"] if channel == "text" else None,
         "need": need,
         "resources": resources,
         "notes": notes,

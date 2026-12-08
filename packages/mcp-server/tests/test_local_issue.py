@@ -6,10 +6,11 @@ import csv
 from pathlib import Path
 
 import pytest
+from test_tools import BASE_ROUTES, ctx_for
+
 from navigator_mcp import help as h
 from navigator_mcp import tools
 from navigator_mcp.api import APIError
-from test_tools import BASE_ROUTES, ctx_for
 
 SCOPE = {"state": "AL", "city": "Tuscaloosa"}
 STATUS = {"topic_id": 100005, "name": "Traffic safety", "query_id": "traffic-safety", "status": "active"}

@@ -3,16 +3,17 @@
 from __future__ import annotations
 
 import pytest
+from test_actions import _issue, _upcoming_with_location
+from test_tools import BASE_ROUTES, ctx_for
+
 from navigator_mcp import actions as a
 from navigator_mcp import help as h
 from navigator_mcp import scripts as s
-from test_actions import _issue, _upcoming_with_location
-from test_tools import BASE_ROUTES, ctx_for
 
 
 def test_every_role_declares_label_channels_and_source():
     listed = {r["role"]: r for r in s.roles()}
-    assert set(listed) == {"resident_to_official", "family_member"}
+    assert set(listed) == {"resident_to_official", "family_member", "self_seeking_support"}
     for r in listed.values():
         assert r["label"] and r["channels"] and r["source"]["title"]
     assert listed["family_member"]["source"]["url"] == "https://www.samhsa.gov/families"
@@ -47,7 +48,8 @@ def test_get_script_resident_role_matches_contact_script():
 
 def test_family_member_guide_quotes_samhsa_and_lists_helplines():
     out = a.get_script("family_member")
-    assert out["channel"] == "conversation" and len(out["steps"]) == 5
+    assert out["channel"] == "conversation" and len(out["steps"]) == 8  # SAMHSA's 5 + Crisis Text Line's 3 (#2530)
+    assert len([st for st in out["steps"] if not st.get("source")]) == 5
     assert out["what_to_say"][0] == "I've been worried about you. Can we talk? If not, who are you comfortable talking to?"
     assert len(out["what_to_say"]) == 4
     phones = {h["name"]: h["phone"] for h in out["helplines"]}
@@ -66,3 +68,55 @@ def test_family_member_with_a_place_says_when_treatment_locations_are_not_loaded
                        help_for=lambda n: h.find_help(ctx, "tuscaloosa_0177256", n))
     assert out["need"] == "addiction" and out["resources"] == []
     assert any("#2354" in n or "not loaded" in n.lower() or "isn't loaded" in n.lower() for n in out["notes"])
+
+
+# --- #2530: Crisis Text Line, the self-support role, and the generated docs page ---------------------------------
+
+from pathlib import Path
+
+DOCS_PAGE = Path(__file__).resolve().parents[3] / "web_docs/docs/development/script-templates.md"
+
+
+def _all_text(obj) -> str:
+    if isinstance(obj, dict):
+        return " ".join(_all_text(v) for v in obj.values())
+    if isinstance(obj, (list, tuple)):
+        return " ".join(_all_text(v) for v in obj)
+    return str(obj)
+
+
+def test_crisis_text_line_is_named_and_reached_as_its_guidelines_ask():
+    ctl = s.CRISIS_TEXT_LINE
+    assert ctl["name"] == "Crisis Text Line" and ctl["text"] == "Text HOME to 741741"
+    assert ctl["spanish"] == "Text HOLA to 741741" and "volunteer Crisis Counselor" in ctl["what"]
+    for role in ("family_member", "self_seeking_support"):
+        out = a.get_script(role)
+        assert any(x["name"] == "Crisis Text Line" for x in out["helplines"]), role
+        body = _all_text(out)
+        assert "CTL" not in body and "hotline" not in body.lower(), role  # brand guidelines
+    assert any(x["name"] == "Crisis Text Line" for x in h._hotlines("mental_health"))
+    assert all(x["name"] != "Crisis Text Line" for x in h._hotlines("food"))
+
+
+def test_family_member_has_a_check_in_text_and_crisis_text_line_steps():
+    out = a.get_script("family_member", "text")
+    assert out["channel"] == "text" and out["script"].startswith("Hey, I've been thinking about you.")
+    assert [st["step"] for st in out["steps"] if st.get("source") == "Crisis Text Line"] == [
+        "Let them choose", "Share a way to reach help any time", "Act if there is danger"]
+    assert a.get_script("family_member")["script"] is None  # conversation: steps and lines, no single script
+
+
+def test_self_seeking_support_role():
+    out = a.get_script("self_seeking_support")
+    assert out["channel"] == "text" and out["text_url"] == "sms:741741?&body=HOME"
+    assert out["script"] == "Hi, I'm having a hard time right now and could use someone to talk to."
+    assert any("911" in n for n in out["notes"]) and out["source"]["url"] == "https://www.crisistextline.org/text-us/"
+    with pytest.raises(a.ActionError):
+        a.get_script("self_seeking_support", "call")
+
+
+def test_docs_page_is_generated_from_the_code():
+    assert DOCS_PAGE.read_text(encoding="utf-8") == s.to_markdown(), (
+        "web_docs/docs/development/script-templates.md is out of date: run "
+        "`python -m navigator_mcp.scripts --markdown > web_docs/docs/development/script-templates.md`"
+    )

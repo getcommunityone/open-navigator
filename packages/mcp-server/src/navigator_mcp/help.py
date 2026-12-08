@@ -62,12 +62,21 @@ LINE_988 = {
     "url": "https://988lifeline.org",
     "what": "Call or text 988, any time, for mental health or substance use crisis support.",
 }
+# Crisis Text Line (#2530): the name, keyword and number exactly as its brand guidelines give them.
+LINE_CRISIS_TEXT = {
+    "name": "Crisis Text Line",
+    "kind": "hotline",
+    "phone": None,
+    "text": "Text HOME to 741741",
+    "url": "https://www.crisistextline.org/",
+    "what": "Free, 24/7 and confidential, with a volunteer Crisis Counselor. Text HOLA to 741741 in Spanish.",
+}
 CRISIS_NEEDS = {"mental_health", "addiction"}
 DEFAULT_RADIUS_MILES = 25.0
 
 
 def _hotlines(need: str) -> list[dict[str, Any]]:
-    return [LINE_988, LINE_211] if need in CRISIS_NEEDS else [LINE_211]
+    return [LINE_988, LINE_CRISIS_TEXT, LINE_211] if need in CRISIS_NEEDS else [LINE_211]
 
 
 def _item(row: dict[str, Any]) -> dict[str, Any]:

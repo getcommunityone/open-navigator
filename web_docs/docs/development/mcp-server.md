@@ -99,6 +99,9 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
     place, `find_help` results for `mental_health` or `addiction` with `directions_url`. Until #2354 loads treatment
     locations, it says so in `notes`.
   - The person's own words stay `[bracketed]`, and the family role asks nothing about the loved one.
+  - `self_seeking_support` (channel `text`, #2530): how to reach Crisis Text Line, what to expect, an opening text.
+    `family_member` also has a `text` check-in and Crisis Text Line's steps. Every template's words, generated from
+    the code: [Script templates](script-templates.md).
 
 Nothing is invented: fields Open Navigator does not hold (`coordinates`, `duration_minutes`, Open Publica's semantic
 score) are null, and gaps are written in a result's `notes`. Every result carries an attribution line.
