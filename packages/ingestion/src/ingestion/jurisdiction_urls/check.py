@@ -1,0 +1,395 @@
+"""Check each jurisdiction's known website URLs politely and keep the history (#2537).
+
+Run: ``python -m ingestion.jurisdiction_urls.check --states AL --limit 200 [--dry-run] [--resume 30]``
+
+Candidates come from read-only SELECTs on the warehouse; every check is appended to
+``bronze.bronze_jurisdiction_url_check`` (never updated, dropped or truncated).
+Politeness (AGENTS.md "Scraping"): identifies as ``open-navigator``, honours robots.txt,
+one in-flight request per host, at least 2 seconds between requests to a host, and a
+403/429 stops that host for the rest of the run.
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import re
+import time
+from collections import Counter, defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
+from urllib.parse import urlsplit
+from urllib.robotparser import RobotFileParser
+
+import httpx
+from loguru import logger
+from sqlalchemy import text
+from sqlalchemy.exc import ProgrammingError
+
+USER_AGENT = "open-navigator/1.0 (civic data; +https://www.communityone.com)"
+ROBOTS_TOKEN = "open-navigator"
+TIMEOUT_S = 15.0
+MIN_HOST_INTERVAL_S = 2.0
+MAX_CONCURRENT_HOSTS = 8
+BLOCK_STATUSES = frozenset({403, 429})
+TABLE = "bronze.bronze_jurisdiction_url_check"
+
+DDL = f"""
+CREATE TABLE IF NOT EXISTS {TABLE} (
+    jurisdiction_id text NOT NULL,
+    url             text NOT NULL,
+    checked_at      timestamptz NOT NULL,
+    status_code     integer,
+    final_url       text,
+    error           text,
+    source          text,
+    PRIMARY KEY (jurisdiction_id, url, checked_at)
+)
+"""
+
+
+@dataclass(frozen=True)
+class Candidate:
+    jurisdiction_id: str
+    url: str
+    source: str
+
+
+@dataclass
+class CheckResult:
+    jurisdiction_id: str
+    url: str
+    checked_at: datetime
+    status_code: int | None
+    final_url: str | None
+    error: str | None
+    source: str
+
+    def as_row(self) -> dict[str, Any]:
+        return self.__dict__.copy()
+
+
+def normalize_url(raw: str | None) -> str | None:
+    """Trim and add https:// when the scheme is missing; None if unusable."""
+    if not raw:
+        return None
+    url = raw.strip()
+    if not url or " " in url:
+        return None
+    if not re.match(r"^https?://", url, re.IGNORECASE):
+        url = "https://" + url.lstrip("/")
+    return url if urlsplit(url).hostname else None
+
+
+def host_of(url: str) -> str:
+    return (urlsplit(url).hostname or "").lower()
+
+
+def norm_name(name: str | None) -> str:
+    n = (name or "").lower()
+    n = re.sub(r"^(city|town|village|borough) of ", "", n)
+    n = re.sub(r"\s+(city|town|village|borough|county)$", "", n)
+    return re.sub(r"[^a-z0-9]", "", n)
+
+
+class HostThrottle:
+    """Per-host serialisation plus a minimum interval between request starts."""
+
+    def __init__(self, min_interval: float = MIN_HOST_INTERVAL_S, clock=time.monotonic):
+        self.min_interval = min_interval
+        self._clock = clock
+        self._last: dict[str, float] = {}
+        self._locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
+
+    def wait_needed(self, host: str) -> float:
+        last = self._last.get(host)
+        if last is None:
+            return 0.0
+        return max(0.0, self.min_interval - (self._clock() - last))
+
+    def lock(self, host: str) -> asyncio.Lock:
+        return self._locks[host]
+
+    def mark(self, host: str) -> None:
+        self._last[host] = self._clock()
+
+    async def acquire_slot(self, host: str, sleep=asyncio.sleep) -> None:
+        """Call while holding ``lock(host)``: sleep until the interval has passed."""
+        delay = self.wait_needed(host)
+        if delay > 0:
+            await sleep(delay)
+        self.mark(host)
+
+
+class UrlChecker:
+    def __init__(self, client: httpx.AsyncClient, throttle: HostThrottle | None = None):
+        self.client = client
+        self.throttle = throttle or HostThrottle()
+        self._robots: dict[str, RobotFileParser | None] = {}
+        self.blocked: dict[str, int] = {}
+
+    async def _request(self, method: str, url: str) -> httpx.Response:
+        await self.throttle.acquire_slot(host_of(url))
+        return await self.client.request(method, url)
+
+    async def _robots_for(self, url: str) -> RobotFileParser | None:
+        """Parsed robots.txt for the URL's host; None means everything allowed."""
+        parts = urlsplit(url)
+        key = f"{parts.scheme}://{parts.netloc}"
+        if key in self._robots:
+            return self._robots[key]
+        rp: RobotFileParser | None = None
+        try:
+            resp = await self._request("GET", f"{key}/robots.txt")
+            if resp.status_code in BLOCK_STATUSES:
+                self.blocked[host_of(url)] = resp.status_code
+            elif resp.status_code == 200:
+                rp = RobotFileParser()
+                rp.parse(resp.text.splitlines())
+        except httpx.HTTPError:
+            rp = None  # unreachable robots.txt: the page check will record the failure
+        self._robots[key] = rp
+        return rp
+
+    async def check(self, cand: Candidate) -> CheckResult:
+        def result(status=None, final=None, error=None) -> CheckResult:
+            return CheckResult(
+                cand.jurisdiction_id,
+                cand.url,
+                datetime.now(UTC),
+                status,
+                final,
+                error,
+                cand.source,
+            )
+
+        host = host_of(cand.url)
+        async with self.throttle.lock(host):
+            if host in self.blocked:
+                return result(self.blocked[host], None, "host_blocked")
+            rp = await self._robots_for(cand.url)
+            if host in self.blocked:
+                return result(self.blocked[host], None, "host_blocked")
+            if rp is not None and not rp.can_fetch(ROBOTS_TOKEN, cand.url):
+                return result(None, None, "robots")
+            try:
+                resp = await self._request("HEAD", cand.url)
+                if resp.status_code in (403, 405, 501) or resp.status_code >= 500:
+                    resp = await self._request("GET", cand.url)
+                if resp.status_code in BLOCK_STATUSES:
+                    self.blocked[host] = resp.status_code
+                return result(resp.status_code, str(resp.url))
+            except httpx.TimeoutException:
+                return result(error="timeout")
+            except httpx.HTTPError as exc:
+                return result(error=f"{type(exc).__name__}: {exc}"[:300])
+
+
+async def run_checks(
+    candidates: Iterable[Candidate],
+    client: httpx.AsyncClient,
+    on_batch=None,
+    batch_size: int = 200,
+    throttle: HostThrottle | None = None,
+) -> list[CheckResult]:
+    """Check candidates: hosts run concurrently (<= 8), each host strictly serial."""
+    checker = UrlChecker(client, throttle)
+    by_host: dict[str, list[Candidate]] = defaultdict(list)
+    for c in candidates:
+        by_host[host_of(c.url)].append(c)
+    sem = asyncio.Semaphore(MAX_CONCURRENT_HOSTS)
+    results: list[CheckResult] = []
+    pending: list[CheckResult] = []
+
+    async def flush(force: bool = False) -> None:
+        if on_batch and pending and (force or len(pending) >= batch_size):
+            batch = pending[:]
+            pending.clear()
+            await asyncio.to_thread(on_batch, batch)
+
+    async def worker(cands: list[Candidate]) -> None:
+        async with sem:
+            for c in cands:
+                r = await checker.check(c)
+                results.append(r)
+                pending.append(r)
+                await flush()
+
+    await asyncio.gather(*(worker(v) for v in by_host.values()))
+    await flush(force=True)
+    return results
+
+
+# ---------------------------------------------------------------- warehouse
+
+
+def load_candidates(
+    engine, states: list[str] | None, resume_days: int | None
+) -> list[Candidate]:
+    """Read-only SELECTs over the known URL sources, de-duplicated."""
+    st = [s.upper() for s in states] if states else None
+    flt = "AND state_code = ANY(:st)" if st else ""
+    params: dict[str, Any] = {"st": st}
+    out: dict[tuple[str, str], Candidate] = {}
+
+    def add(jid, raw, source):
+        url = normalize_url(raw)
+        if jid and url:
+            out.setdefault((jid, url), Candidate(jid, url, source))
+
+    with engine.connect() as conn:
+        jur = conn.execute(
+            text(
+                f"SELECT jurisdiction_id, name, state_code, jurisdiction_type, website_url "
+                f"FROM public.jurisdictions WHERE true {flt}"
+            ),
+            params,
+        ).all()
+        for jid, _n, _s, _t, url in jur:
+            add(jid, url, "jurisdictions")
+        for jid, url, src in conn.execute(
+            text(
+                f"SELECT jurisdiction_id, website_url, website_source "
+                f"FROM intermediate.int_jurisdiction_websites "
+                f"WHERE website_url IS NOT NULL {flt}"
+            ),
+            params,
+        ):
+            add(jid, url, src or "int_jurisdiction_websites")
+
+        # TML / CivicPatch carry no warehouse jurisdiction_id: match on name + state,
+        # keeping only unambiguous matches.
+        index: dict[tuple[str, str], list[str]] = defaultdict(list)
+        for jid, name, sc, _t, _u in jur:
+            index[(sc, norm_name(name))].append(jid)
+
+        def match(sc, name):
+            ids = index.get((sc, norm_name(name)), [])
+            return ids[0] if len(ids) == 1 else None
+
+        for table, sql, source in (
+            (
+                "bronze.bronze_tml_city",
+                (
+                    f"SELECT name, state_code::text, website_url FROM bronze.bronze_tml_city "
+                    f"WHERE coalesce(website_url,'')<>'' {flt}"
+                ),
+                "tml",
+            ),
+            (
+                "bronze.bronze_officials_civicpatch_organization",
+                (
+                    f"SELECT jurisdiction_name, state_code, jurisdiction_website "
+                    f"FROM bronze.bronze_officials_civicpatch_organization "
+                    f"WHERE coalesce(jurisdiction_website,'')<>'' AND tier <> 'federal' {flt}"
+                ),
+                "civicpatch",
+            ),
+        ):
+            try:
+                for name, sc, url in conn.execute(text(sql), params):
+                    add(match(sc, name), url, source)
+            except ProgrammingError as exc:  # table absent in this warehouse
+                conn.rollback()
+                logger.warning("skipping {}: {}", table, str(exc).splitlines()[0])
+
+        if resume_days is not None:
+            try:
+                done = {
+                    (j, u)
+                    for j, u in conn.execute(
+                        text(
+                            f"SELECT jurisdiction_id, url FROM {TABLE} "
+                            f"WHERE checked_at > now() - make_interval(days => :d)"
+                        ),
+                        {"d": resume_days},
+                    )
+                }
+                for k in [k for k in out if k in done]:
+                    del out[k]
+            except ProgrammingError:
+                conn.rollback()  # history table not created yet
+    return sorted(out.values(), key=lambda c: (c.jurisdiction_id, c.url))
+
+
+def ensure_table(engine) -> None:
+    with engine.begin() as conn:
+        conn.execute(text(DDL))
+
+
+def write_batch(engine, rows: list[CheckResult]) -> None:
+    sql = text(
+        f"INSERT INTO {TABLE} (jurisdiction_id,url,checked_at,status_code,final_url,error,source) "
+        f"VALUES (:jurisdiction_id,:url,:checked_at,:status_code,:final_url,:error,:source) "
+        f"ON CONFLICT DO NOTHING"
+    )
+    with engine.begin() as conn:
+        conn.execute(sql, [r.as_row() for r in rows])
+
+
+def summarize(results: list[CheckResult]) -> dict[str, Any]:
+    dist = Counter(
+        r.status_code
+        if r.status_code is not None
+        else (r.error or "none").split(":")[0]
+        for r in results
+    )
+    moved = sum(
+        1
+        for r in results
+        if r.final_url and r.final_url.rstrip("/") != r.url.rstrip("/")
+    )
+    return {"total": len(results), "status": dict(dist), "final_url_differs": moved}
+
+
+async def amain(args: argparse.Namespace) -> None:
+    from core_lib.db import get_sync_engine
+
+    engine = get_sync_engine()
+    if not args.dry_run:
+        ensure_table(engine)
+    cands = load_candidates(engine, args.states, args.resume)
+    if args.limit:
+        cands = cands[: args.limit]
+    logger.info(
+        "{:,} candidate URLs ({} hosts)",
+        len(cands),
+        len({host_of(c.url) for c in cands}),
+    )
+    async with httpx.AsyncClient(
+        headers={"User-Agent": USER_AGENT},
+        follow_redirects=True,
+        timeout=TIMEOUT_S,
+        limits=httpx.Limits(max_connections=32),
+    ) as client:
+        on_batch = None if args.dry_run else (lambda rows: write_batch(engine, rows))
+        results = await run_checks(cands, client, on_batch)
+    logger.success(
+        "Checked {:,} URLs{}: {}",
+        len(results),
+        " (dry run, nothing written)" if args.dry_run else "",
+        summarize(results),
+    )
+
+
+def main(argv: list[str] | None = None) -> None:
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--states", nargs="+", help="state codes, e.g. AL TX")
+    p.add_argument("--limit", type=int, help="check at most N candidate URLs")
+    p.add_argument("--dry-run", action="store_true", help="check but write nothing")
+    p.add_argument(
+        "--resume",
+        type=int,
+        nargs="?",
+        const=30,
+        default=None,
+        metavar="DAYS",
+        help="skip (jurisdiction_id, url) checked in the last DAYS (default 30)",
+    )
+    asyncio.run(amain(p.parse_args(argv)))
+
+
+if __name__ == "__main__":
+    main()
