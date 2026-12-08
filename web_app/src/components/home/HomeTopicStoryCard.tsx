@@ -158,8 +158,9 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
             {storyStartLabel(def.slug, label, def.subject)}{'\u00a0'}<span aria-hidden="true">→</span>
           </Link>
         </div>
-        <HomeStoryDrill slotRef={setCardSlot} />
+        {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
         {!phone && !mapState && whatNext}
+        <HomeStoryDrill slotRef={setCardSlot} />
         </>}
         map={
       <div className="home-story-map">
@@ -201,7 +202,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
               // #2484: the what-happens-next rows in the drilled state's place card.
               kpis: mapState ? <HomeKpiRows topic={def.slug} subject={topicNoun.toLowerCase()} stateCode={mapState} city={null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory={false} /> : undefined,
               scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
-              calloutInSlot: Boolean(scope.stateCode && scope.stateCode === mapState),
+              calloutInSlot: Boolean(mapState),
               siteLayer: def.slug === 'data-centers',
               cameraLayer: def.slug === 'license-plate-readers',
               byState: states.data?.states,

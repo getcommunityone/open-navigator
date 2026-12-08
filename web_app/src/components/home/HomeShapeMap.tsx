@@ -1,3 +1,4 @@
+import { calloutPlacement, calloutKpis } from './calloutPlacement'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useMediaQuery } from '../../hooks/useMediaQuery'
@@ -359,11 +360,12 @@ export default function HomeShapeMap(p: Props) {
 
   // #2518/#2544: on a wide screen the numbers card sits in the text column under Start on the page's own place; else over the
   // map's right edge (on a phone it follows the key under the map).
-  const calloutInColumn = !phone && Boolean(slot) && Boolean(p.calloutInSlot)
+  const placement = calloutPlacement({ phone, hasSlot: Boolean(slot), inSlot: Boolean(p.calloutInSlot) })
+  const calloutInColumn = placement.inColumn
   // --- The camera.
   // #2605: with the numbers card over the map's right edge, the drilled state is fitted into the area left of it (the card's
   // width, its offset and a gap), so no county hides behind the card. In the column or on a phone the fit is unchanged.
-  const calloutOverMap = Boolean(mapState) && !phone && !calloutInColumn
+  const calloutOverMap = Boolean(mapState) && placement.overMap
   const rightInset = calloutOverMap && drawnW > 0 ? CALLOUT_OVER_MAP_PX / drawnW : 0
   // #2594: a site clicked on the drilled state's locations layer brings the camera in on it; another state or layer lets go.
   const [focusSite, setFocusSite] = useState<[number, number] | null>(null)
@@ -599,14 +601,14 @@ export default function HomeShapeMap(p: Props) {
   const countiesDrawn = Boolean(mapState) && countyFeats.length > 0
   const placesFailed = Boolean(mapState) && places.isError
 
-  // #2544: only on the page's own place; after a drill from the national map the column holds the hover quote card (with its
-  // video), so the numbers card stays over the map's right edge (`calloutInColumn`, above).
-  const calloutClass = calloutInColumn
-    ? 'mt-3 rounded-lg border border-stone-200 bg-white p-3 shadow-sm'
-    : 'mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto'
+  // #2631: on the home page the numbers card is always in the left column (the hover quote card sits below it); over the map's
+  // right edge only where no page gives a column (`calloutInColumn`, above).
+  const calloutClass = placement.className
   // #2611: in the column the card is wide: the reading (place, number, sides, rank) on the left, the six what-happens-next
   // rows on the right. Over the map and on a phone it stays one narrow stack.
-  const kpisShown = mapState && shown?.kind !== 'county' ? p.kpis : null
+  // #2631: the numbers card keeps its rows whatever is hovered (state, county or a neighbouring state); a hover changes only the
+  // reading above them. The rows say whose they are (HomeKpiRows' heading).
+  const kpisShown = calloutKpis(mapState, p.kpis)
   const readingNode = callout && (
             <>
               <p className="text-sm font-bold text-stone-700">{callout.title}</p>
@@ -665,7 +667,7 @@ export default function HomeShapeMap(p: Props) {
               ) : (
                 <>
                   {readingNode}
-                  {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
+                  {/* #2631: the rows stay under a hovered county's reading; their heading says whose they are. */}
                   {kpisShown}
                   {stripNode}
                 </>

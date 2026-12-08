@@ -333,10 +333,11 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 {storyStartLabel('data-centers', label)}{'\u00a0'}<span aria-hidden="true">→</span>
               </Link>
             </div>
+            {/* #2631: the numbers card first, then the hover card (the slot) below it. */}
+            {!phone && !mapState && factsColumn}
             <HomeStoryDrill
               slotRef={setCardSlot}
             />
-            {!phone && !mapState && factsColumn}
             </>}
             map={
           <div className="home-story-map">
@@ -378,7 +379,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                   kpis: mapState ? <HomeKpiRows topic={story} subject={dcTopic} stateCode={mapState} city={scope.stateCode === mapState ? asked.city ?? null : null} label={STATE_CODE_TO_NAME[mapState] ?? mapState} dataCenterStory hideMeetingsCount={placeScope.resolved.reason && placeScope.resolved.askedName ? placeScope.resolved.askedMeetings ?? null : null} /> : undefined,
                   // #2468: the county of the city in the URL is marked even when the story steps up to the state.
                   scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
-                  calloutInSlot: Boolean(scope.stateCode && scope.stateCode === mapState),
+                  calloutInSlot: Boolean(mapState),
                   siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,

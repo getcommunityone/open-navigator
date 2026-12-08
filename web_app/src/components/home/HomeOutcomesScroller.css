@@ -24,6 +24,7 @@
 
 /* #2484: the same cards as compact rows in the drilled map's place card. */
 .home-kpi-rows { margin-top: 8px; padding-top: 6px; border-top: 1px solid #e7e5e4; display: flex; flex-direction: column; }
+.home-kpi-whose { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: #44403c; }
 .home-kpi-row { display: flex; align-items: baseline; gap: 8px; padding: 5px 0; border-bottom: 1px solid #f5f5f4; color: #1c1917; text-decoration: none; }
 .home-kpi-row:last-of-type { border-bottom: 0; }
 .home-kpi-row:hover .home-kpi-eyebrow { text-decoration: underline; }

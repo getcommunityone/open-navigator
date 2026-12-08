@@ -340,10 +340,11 @@ div.qcard-media {
   }
   .map-card-slot .map-hover-card {
     position: absolute;
-    top: 0;
+    /* #2631: below the slot's own content (the numbers card on a drilled map), never over it. */
+    top: 100%;
     left: 0;
     right: 0;
-    margin-top: 0;
+    margin-top: 10px;
     z-index: 20;
     box-shadow: 0 16px 36px rgba(28, 25, 23, 0.18);
   }

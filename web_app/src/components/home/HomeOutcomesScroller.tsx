@@ -262,6 +262,10 @@ export function HomeKpiRows(props: Props) {
   const showLocations = useShowLocations()
   return (
     <div className="home-kpi-rows" data-home-kpis="" aria-label={`What happens next, ${props.label}`}>
+      {/* #2631: the rows are the state's or the place's, never the hovered county's; the heading says whose. */}
+      <p className="home-kpi-whose" data-kpi-whose="">
+        What happens next · {props.city && props.stateCode ? `${props.city}, ${props.stateCode}` : props.label}
+      </p>
       {cards.map((c) => {
         const body = (
           <>
