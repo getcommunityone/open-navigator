@@ -219,7 +219,7 @@ export default function Efile990Viewer() {
           <section className="rounded-lg border border-gray-200 bg-white p-6">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <div className="flex items-center gap-2 text-gray-400 text-xs uppercase tracking-wide mb-1">
+                <div className="flex items-center gap-2 text-gray-400 text-xs mb-1">
                   <BuildingOffice2Icon className="h-4 w-4" />
                   Form {header?.return_type} · Tax year {header?.tax_year}
                 </div>
@@ -306,7 +306,7 @@ export default function Efile990Viewer() {
               </h3>
               <div className="overflow-x-auto rounded-lg border border-gray-200">
                 <table className="min-w-full divide-y divide-gray-200 text-sm">
-                  <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
+                  <thead className="bg-gray-50 text-left text-xs text-gray-500">
                     <tr>
                       <th className="px-4 py-2 font-medium">Name</th>
                       <th className="px-4 py-2 font-medium">Title</th>
@@ -345,7 +345,7 @@ export default function Efile990Viewer() {
               </h3>
               <div className="overflow-x-auto rounded-lg border border-gray-200">
                 <table className="min-w-full divide-y divide-gray-200 text-sm">
-                  <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
+                  <thead className="bg-gray-50 text-left text-xs text-gray-500">
                     <tr>
                       <th className="px-4 py-2 font-medium">Recipient</th>
                       <th className="px-4 py-2 font-medium">EIN</th>

@@ -70,7 +70,7 @@ function ReasonVideos({
   return (
     <div className="border-t border-slate-100 bg-slate-50/60">
       <table className="min-w-full text-xs">
-        <thead className="text-left uppercase text-slate-500">
+        <thead className="text-left text-slate-500">
           <tr>
             <th className="px-3 py-1.5 font-medium">Video</th>
             <th className="px-3 py-1.5 font-medium">Title</th>

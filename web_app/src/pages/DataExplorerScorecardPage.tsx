@@ -235,7 +235,7 @@ function TrendPanoramaBar({
   const widthPct = Math.round(Math.min(100, Math.max(6, ratio * 100)))
   return (
     <div className="w-full min-w-0">
-      <div className="grid grid-cols-3 gap-1 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+      <div className="grid grid-cols-3 gap-1 text-[10px] font-semibold text-slate-400">
         <span className={zone === 'declining' ? 'text-slate-800' : ''}>Declining</span>
         <span className={`text-center ${zone === 'mostly' ? 'text-emerald-800' : ''}`}>Mostly improving</span>
         <span className={`text-right ${zone === 'improving' ? 'text-emerald-800' : ''}`}>Improving</span>
@@ -392,7 +392,6 @@ function ScorecardWithinSelect({
           ...base,
           fontSize: 11,
           fontWeight: 700,
-          textTransform: 'uppercase',
           letterSpacing: '0.04em',
           color: '#64748b',
           background: '#f8fafc',
@@ -905,7 +904,7 @@ export default function DataExplorerScorecardPage() {
         <div className="rounded-lg border border-slate-300/80 bg-white p-2.5 shadow-sm sm:p-3">
           <div className="flex flex-col gap-2.5">
             <div className="min-w-0 space-y-0.5">
-              <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 leading-tight">
+              <p className="text-[10px] font-semibold text-slate-500 leading-tight">
                 {locationFips ? 'Selected area' : 'Location'}
               </p>
               <p className="text-base font-semibold leading-snug text-slate-900">{selectedPlaceLabel}</p>
@@ -1143,7 +1142,7 @@ export default function DataExplorerScorecardPage() {
                 <TrendPanoramaBar ratio={trendPanorama.ratio} zone={trendPanorama.zone} />
               </div>
               <div className="flex w-full flex-col gap-2 lg:w-56 lg:flex-none">
-                <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">Trend window</p>
+                <p className="text-[10px] font-semibold text-slate-500">Trend window</p>
                 <div className="flex rounded-lg border border-slate-200 bg-slate-50/90 p-0.5">
                   {([1, 3, 5] as const).map((y) => {
                     const can = y === 1 ? canTrend1 : y === 3 ? canTrend3 : canTrend5
@@ -1216,7 +1215,7 @@ export default function DataExplorerScorecardPage() {
             <table className="w-full min-w-0 table-fixed border-collapse text-left text-xs">
               <ScorecardColGroup showBench={showBenchmarkColumn} />
               <thead>
-                <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-semibold uppercase tracking-wide text-slate-600">
+                <tr className="border-b border-slate-200 bg-slate-50/90 text-[10px] font-semibold text-slate-600">
                   <th className="min-w-0 px-3 py-2 align-top">Metric</th>
                   <th className="min-w-0 px-2 py-2 text-right align-top">
                     <span className="inline-flex items-center justify-end gap-1">

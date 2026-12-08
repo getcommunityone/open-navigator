@@ -15,7 +15,7 @@ export function MeetingChatSidebar({ scopeLabel }: { scopeLabel: string }) {
     <aside className="flex w-full shrink-0 flex-col border-b border-slate-200 bg-slate-50 text-slate-800 sm:h-full sm:w-44 sm:border-b-0 sm:border-l">
       <div className="flex items-center gap-2 px-3 py-2 sm:block sm:border-b sm:border-slate-200 sm:py-3">
         <div className="min-w-0 flex-1">
-        <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <p className="text-[11px] font-semibold text-slate-500">
           Ask meetings
         </p>
         <p className="mt-1 truncate text-sm font-medium text-teal-800" title={scopeLabel}>
@@ -48,7 +48,7 @@ export function MeetingChatSidebar({ scopeLabel }: { scopeLabel: string }) {
         className={`${recentOpen ? 'block' : 'hidden'} max-h-48 overflow-y-auto border-t border-slate-200 px-2 py-2 sm:block sm:max-h-none sm:flex-1 sm:border-t-0`}
         aria-label="Recent chats"
       >
-        <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <p className="px-2 pb-1 text-[11px] font-semibold text-slate-500">
           Recent
         </p>
         <ul className="space-y-0.5">

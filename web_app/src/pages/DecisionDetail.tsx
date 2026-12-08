@@ -184,7 +184,7 @@ function JsonValue({ value, depth = 0 }: { value: unknown; depth?: number }) {
     <div className={depth > 0 ? 'space-y-2 pl-3 border-l border-gray-100' : 'space-y-3'}>
       {orderedEntries(value as Record<string, unknown>).map(([k, v]) => (
         <div key={k}>
-          <div className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-1">
+          <div className="text-xs font-semibold text-gray-500 mb-1">
             {humanizeKey(k)}
           </div>
           <JsonValue value={v} depth={depth + 1} />
@@ -269,14 +269,14 @@ function ViewColumn({
   const accent = isPrev ? '#1d6b5f' : '#e0603a'
   const tint = isPrev ? '#e7f2ef' : '#fdeee7'
   const kicker = deferred && (isPrev || solo)
-    ? 'WHY IT WAS DEFERRED'
+    ? 'Why it was deferred'
     : solo
     ? unanimous
-      ? 'UNANIMOUS'
-      : 'THE PREVAILING VIEW'
+      ? 'Unanimous'
+      : 'The prevailing view'
     : isPrev
-      ? 'THE PREVAILING VIEW'
-      : 'THE OTHER SIDE'
+      ? 'The prevailing view'
+      : 'The other side'
   const label = typeof view?.view_label === 'string' ? view.view_label : null
   // Who argued this side (populated by the extraction's `held_by` person_ids).
   const heldBy = Array.isArray(view?.held_by)
@@ -342,7 +342,7 @@ function ViewColumn({
       )}
       {heldBy.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#9bb8b8]">Argued by</span>
+          <span className="text-[11px] font-semibold text-[#9bb8b8]">Argued by</span>
           {heldBy.map((sp, i) => (
             <span key={i} className="inline-flex items-center gap-1.5">
               <Avatar speaker={sp} size={26} />
@@ -353,7 +353,7 @@ function ViewColumn({
       )}
       {heldByOrgs.length > 0 && (
         <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-[#9bb8b8]">Backed by</span>
+          <span className="text-[11px] font-semibold text-[#9bb8b8]">Backed by</span>
           {heldByOrgs.map((org, i) => (
             <span
               key={i}
@@ -451,7 +451,7 @@ function DecisionThread({ id }: { id: string }) {
   return (
     <div className="bg-white rounded-lg shadow-sm p-6 mb-6" style={CV_FONT}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d6b5f]">
+        <div className="flex items-center gap-2 text-[12px] font-bold text-[#1d6b5f]">
           <CalendarIcon className="h-4 w-4" /> This item across {items.length} meetings
         </div>
         {hasPositions && (
@@ -490,7 +490,7 @@ function DecisionThread({ id }: { id: string }) {
                   <span className="text-[13px] font-semibold text-[#16201d]">{dateLabel}</span>
                   {it.outcome && (
                     <span
-                      className={`rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold uppercase tracking-wide ${outcomePill(it.outcome)}`}
+                      className={`rounded-full border px-2 py-0.5 font-mono text-[10.5px] font-semibold ${outcomePill(it.outcome)}`}
                     >
                       {it.outcome}
                     </span>
@@ -607,7 +607,7 @@ function CompetingViews({
 
   return (
     <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-      <div className="text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d6b5f]">
+      <div className="text-[12px] font-bold text-[#1d6b5f]">
         {eyebrow}
       </div>
 
@@ -755,7 +755,7 @@ function ToneSide({ label, accent, side }: { label: string; accent: string; side
   return (
     <div className="rounded-xl border border-[#e1ebe7] p-4" style={{ borderLeftWidth: 4, borderLeftColor: accent }}>
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[12px] font-bold uppercase tracking-wide" style={{ color: accent }}>
+        <span className="text-[12px] font-bold" style={{ color: accent }}>
           {label}
         </span>
         {intensity && <span className="text-[11.5px] font-medium text-[#5f6b66]">Intensity: {intensity}</span>}
@@ -803,7 +803,7 @@ function HumanElement({ data }: { data: unknown }) {
 
   return (
     <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-      <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d6b5f]">
+      <div className="flex items-center gap-2 text-[12px] font-bold text-[#1d6b5f]">
         <UsersIcon className="h-4 w-4" /> Voices in the room
       </div>
 
@@ -901,7 +901,7 @@ function byTheNumbersText(s: string | null): string {
 function DecisionBlock({ statement }: { statement: string }) {
   return (
     <div className="mt-4 rounded-xl border-l-4 border-[#94a3a0] bg-[#f3f6f5] px-4 py-3.5">
-      <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#56635e]">
+      <div className="mb-1 text-[11px] font-semibold text-[#56635e]">
         The decision
       </div>
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#16201d]">{statement}</p>
@@ -912,7 +912,7 @@ function DecisionBlock({ statement }: { statement: string }) {
 function SBSection({ label, body }: { label: string; body: string }) {
   return (
     <div className="mt-5 first:mt-0">
-      <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] text-[#5f6b66]">
+      <div className="mb-1.5 text-[11px] font-semibold text-[#5f6b66]">
         {label}
       </div>
       <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#56635e]">{body}</p>
@@ -954,7 +954,7 @@ function SmartBrevityBody({
       )}
       {why[1] && (
         <div className="mt-4 rounded-xl border-l-4 border-[#1d6b5f] bg-[#e7f2ef] px-4 py-3.5">
-          <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[#1d6b5f]">
+          <div className="mb-1 text-[11px] font-semibold text-[#1d6b5f]">
             Why it matters
           </div>
           <p className="whitespace-pre-line text-[15px] leading-relaxed text-[#16201d]">
@@ -988,7 +988,7 @@ function VoteResult({ votes }: { votes: [string, number][] }) {
           The vote
         </h2>
         <span
-          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wider ${
+          className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
             passed ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'
           }`}
         >
@@ -1256,7 +1256,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
   if (entries.length === 0) return null
   return (
     <div className="bg-white rounded-lg shadow-sm p-6 mb-6" style={CV_FONT}>
-      <div className="flex items-center gap-2 text-[12px] font-bold uppercase tracking-[0.12em] text-[#1d6b5f]">
+      <div className="flex items-center gap-2 text-[12px] font-bold text-[#1d6b5f]">
         <DocumentTextIcon className="h-4 w-4" /> Official record
       </div>
       <p className="mt-1 text-[12.5px] text-[#5f6b66]">
@@ -1272,7 +1272,7 @@ function MeetingRecordCard({ record }: { record?: MeetingRecordEntry[] | null })
           return (
             <div key={i} className="rounded-xl border border-[#e1ebe7] p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[12px] font-bold uppercase tracking-wide text-[#16201d]">
+                <span className="text-[12px] font-bold text-[#16201d]">
                   {e.doc_kind === 'minutes' ? 'Minutes' : 'Agenda'}
                   {e.meeting_body ? <span className="font-normal text-[#5f6b66]"> · {e.meeting_body}</span> : null}
                 </span>
@@ -1456,13 +1456,13 @@ export default function DecisionDetail() {
         <header className="mb-6">
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {decision.primary_theme && (
-              <span className="rounded-full bg-[#1d6b5f] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-white">
+              <span className="rounded-full bg-[#1d6b5f] px-3 py-1 font-mono text-[11px] font-semibold text-white">
                 {decision.primary_theme}
               </span>
             )}
             {decision.outcome && (
               <span
-                className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider ${outcomePill(
+                className={`rounded-full border px-3 py-1 font-mono text-[11px] font-semibold ${outcomePill(
                   decision.outcome,
                 )}`}
               >

@@ -66,7 +66,7 @@
 .sc-detail-title { font-size: 18px; font-weight: 500; line-height: 1.25; letter-spacing: -0.01em; color: var(--ink); margin: 0 0 6px; }
 .sc-detail-body { font-size: 14px; line-height: 1.5; color: var(--ink-2); margin: 0 0 6px; max-width: 46ch; }
 .sc-detail a { color: var(--violet-ink); font-weight: 500; }
-.sc-tag { display: inline-block; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em;
+.sc-tag { display: inline-block; font-family: var(--font-mono); font-size: 10px;letter-spacing: 0.01em;
   border: 1px solid var(--rule); padding: 1px 5px; margin-left: 6px; color: var(--ink-2); vertical-align: 1px; }
 
 .sc-taplist { display: grid; grid-template-columns: 1fr; margin-top: 8px; border-top: 1px solid var(--rule); }

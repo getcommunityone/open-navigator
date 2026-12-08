@@ -1349,7 +1349,7 @@ export default function Home() {
                                   aria-label="Search category"
                                   className="absolute left-0 top-full z-50 mt-2 w-64 overflow-hidden rounded-xl border border-[#d4e8e8] bg-white py-1.5 text-left shadow-[0_8px_30px_rgba(26,107,107,0.18)]"
                                 >
-                                  <p className="px-3 pb-2 pt-1 text-[11px] font-semibold uppercase tracking-wide text-[#9bb8b8]">
+                                  <p className="px-3 pb-2 pt-1 text-[11px] font-semibold text-[#9bb8b8]">
                                     Search in
                                   </p>
                                   {HERO_SEARCH_TAB_DEFS.map((cat) => {
@@ -1610,7 +1610,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <CalendarIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Meetings</span>
+                                              <span className="text-xs font-semibold text-gray-700">Meetings</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1646,7 +1646,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <ScaleIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Decisions</span>
+                                              <span className="text-xs font-semibold text-gray-700">Decisions</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1682,7 +1682,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <HeartIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Causes</span>
+                                              <span className="text-xs font-semibold text-gray-700">Causes</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1720,7 +1720,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <BuildingLibraryIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Organizations</span>
+                                              <span className="text-xs font-semibold text-gray-700">Organizations</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1756,7 +1756,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <UserGroupIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Leaders</span>
+                                              <span className="text-xs font-semibold text-gray-700">Leaders</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1799,7 +1799,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <UserCircleIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">People</span>
+                                              <span className="text-xs font-semibold text-gray-700">People</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1835,7 +1835,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <DocumentTextIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Bills</span>
+                                              <span className="text-xs font-semibold text-gray-700">Bills</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1871,7 +1871,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <BanknotesIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Grants</span>
+                                              <span className="text-xs font-semibold text-gray-700">Grants</span>
                                             </div>
                                             <button
                                               type="button"
@@ -1907,7 +1907,7 @@ export default function Home() {
                                           <div className="px-4 py-2 bg-gray-50 flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                               <ChatBubbleBottomCenterTextIcon className="h-4 w-4 text-gray-500" />
-                                              <span className="text-xs font-semibold text-gray-700 uppercase">Topics</span>
+                                              <span className="text-xs font-semibold text-gray-700">Topics</span>
                                             </div>
                                             <button
                                               type="button"
@@ -2157,7 +2157,7 @@ export default function Home() {
       <section id="how-it-works" className="py-16 px-4 bg-gradient-to-br from-gray-50 to-gray-100">
         <div className="max-w-7xl mx-auto">
           <div className="text-center mb-12 max-w-3xl mx-auto">
-            <p className="text-xs font-semibold uppercase tracking-widest text-teal-800/90 mb-2">How it works</p>
+            <p className="text-xs font-semibold text-teal-800/90 mb-2">How it works</p>
             <h2 className="text-3xl md:text-4xl font-bold mb-3" style={{ color: '#354F52' }}>From information to impact</h2>
             <div className="w-24 h-1 bg-gradient-to-r from-[#52796F] to-[#84A98C] mx-auto rounded mb-4"></div>
             <p className="text-lg text-gray-600 leading-relaxed">
@@ -2256,7 +2256,7 @@ export default function Home() {
 
             {/* Temporarily hidden until PBC approval — restore when ready.
             <div className="border-t border-gray-200 pt-6 mb-6">
-              <p className="text-xs font-bold uppercase tracking-widest text-[#52796F] mb-2">Public Benefit Corporation</p>
+              <p className="text-xs font-bold text-[#52796F] mb-2">Public Benefit Corporation</p>
               <p className="text-base text-gray-600 leading-relaxed">
                 CommunityOne is a public benefit corporation with a fiscal-sponsored nonprofit 501(c)(3). We are solely funded by mission-aligned impact investors and philanthropic institutions.
               </p>

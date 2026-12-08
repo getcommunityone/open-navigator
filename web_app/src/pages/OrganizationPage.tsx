@@ -109,7 +109,7 @@ export default function OrganizationPage() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 pb-16 pt-6 sm:px-6">
-      <p className="font-mono text-xs uppercase tracking-widest text-teal-700">Organization</p>
+      <p className="font-mono text-xs text-teal-700">Organization</p>
       <h1 className="mt-2 font-serif text-3xl font-bold text-stone-900 sm:text-4xl">{o.name}</h1>
       {kind && <p className="mt-1 text-stone-600">{kind}</p>}
 
@@ -183,7 +183,7 @@ export default function OrganizationPage() {
             <ul className="mt-4 space-y-3">
               {[...o.mentions, ...(more.data?.pages.flat() ?? [])].map((m, i) => (
                 <li key={`${m.url}-${i}`} className="rounded-xl border border-stone-200 bg-white p-4">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-stone-500">{m.mention_kind === 'decision' ? 'Decision' : 'Meeting'}</p>
+                  <p className="text-xs font-semibold text-stone-500">{m.mention_kind === 'decision' ? 'Decision' : 'Meeting'}</p>
                   <p className="text-sm font-semibold text-stone-900">
                     {m.url?.startsWith('/') ? (
                       <Link to={m.url} className="hover:text-teal-700">

@@ -73,7 +73,7 @@ export function AiSummaryLabel() {
   return (
     <span
       title={AI_SUMMARY_TOOLTIP}
-      className="inline-flex cursor-help items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold uppercase tracking-wide text-slate-600"
+      className="inline-flex cursor-help items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10.5px] font-semibold text-slate-600"
     >
       {AI_SUMMARY_LABEL}
     </span>

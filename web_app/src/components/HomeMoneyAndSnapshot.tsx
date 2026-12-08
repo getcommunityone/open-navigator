@@ -325,7 +325,7 @@ export function MoneyHook({
         <div className="mx-auto mt-7 w-full max-w-[640px] rounded-2xl border border-[#e2eaea] bg-white p-5 md:p-6 shadow-[0_8px_30px_rgba(26,107,107,0.08)]">
           <label
             htmlFor="moneyhook-address"
-            className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.14em] text-[#9bb8b8]"
+            className="mb-2 block text-[11px] font-semibold text-[#9bb8b8]"
             style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
           >
             Address or ZIP
@@ -360,7 +360,7 @@ export function MoneyHook({
           </div>
           <div className="mt-3 flex flex-col gap-1 text-[12px] sm:flex-row sm:items-center sm:justify-between">
             <span
-              className="font-medium uppercase tracking-[0.1em] text-[#9bb8b8]"
+              className="font-medium text-[#9bb8b8]"
               style={{ fontFamily: "'DM Mono', ui-monospace, monospace" }}
             >
               Takes 15 seconds · No data stored
