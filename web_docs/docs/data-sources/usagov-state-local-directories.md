@@ -1,0 +1,101 @@
+---
+title: "USAGov state and local government directories"
+description: "Index of the state directories USAGov links to (local governments, governors, election offices, state agencies), loaded to bronze as the starting point for each state's crawl."
+tags: [officials, municipal, county, directories, usagov]
+---
+
+# USAGov state and local government directories
+
+**Source:** [USAGov, Local governments](https://www.usa.gov/local-governments) and its sibling pages under
+"State and local governments". Published by USAGov, U.S. General Services Administration. **License:** public domain
+(U.S. Government work). Cite as: *USAGov, "Local governments," https://www.usa.gov/local-governments, retrieved
+2026-12-08.*
+
+Each page lists one link per state to that state's own directory. We index the links so every state crawl starts from
+a cited source, and so the table below shows which states are done.
+
+## How it loads
+
+| Step | Where |
+| --- | --- |
+| Loader | `python -m ingestion.usagov.directories [--pages <slug> ...] [--dry-run]` |
+| Politeness | identifies as `open-navigator`; one request every 10 seconds (usa.gov robots.txt `Crawl-delay: 10`); stops on 403 or 429 |
+| Bronze | `bronze.bronze_usagov_directory_link`, one row per (USAGov page, state link), primary key (`page_slug`, `link_url`), upserted |
+
+## Pages indexed (2026-12-08)
+
+`/elected-officials` has no per-state list (it points to federal, state and local lookup pages), so it adds no rows.
+
+| Page | State links |
+| --- | --- |
+| `local-governments` | 50 |
+| `state-attorney-general` | 55 |
+| `state-consumer` | 55 |
+| `state-corrections` | 53 |
+| `state-election-office` | 58 |
+| `state-emergency-management` | 55 |
+| `state-governments` | 59 |
+| `state-governor` | 59 |
+| `state-health` | 56 |
+| `state-motor-vehicle-services` | 54 |
+| `state-social-services` | 56 |
+
+## Local-government directories by state
+
+Each state's directory is its own site, so each needs its own crawler, and each gets its own issue. "League directory
+loaded" means we already have that state's cities from its municipal league (`bronze.bronze_jurisdictions_municipalities_league`),
+not from the USAGov link.
+
+| State | Directory (from USAGov) | Our status |
+| --- | --- | --- |
+| AK | [Alaska](https://alaska.gov/communit.html) | League directory loaded (165 rows); not crawled from this link |
+| AL | [Alabama](https://www.sos.alabama.gov/index.php/city-county-lookup) | League directory loaded (456 rows); not crawled from this link |
+| AR | [Arkansas](https://portal.arkansas.gov/) | League directory loaded (2 rows); not crawled from this link |
+| AZ | [Arizona](https://www.azcounties.org) | League directory loaded (53 rows); not crawled from this link |
+| CA | [California](https://www.counties.org/county-websites-profile-information) | League directory loaded (483 rows); not crawled from this link |
+| CO | [Colorado](https://dola.colorado.gov/lgis/lgActiveAlpha.jsf) | League directory loaded (48 rows); not crawled from this link |
+| CT | [Connecticut](https://portal.ct.gov/en/Government/Cities-and-Towns) | League directory loaded (291 rows); not crawled from this link |
+| DC | [District of Columbia](https://dccouncil.gov/the-council/) | Not crawled |
+| DE | [Delaware](https://delaware.gov/guides/municipalities/) | Not crawled |
+| FL | [Florida](https://dos.myflorida.com/library-archives/research/florida-information/government/local-resources/fl-cities/) | League directory loaded (6 rows); not crawled from this link |
+| GA | [Georgia](https://www.gacities.com/Directories/Member-Cities.aspx) | League directory loaded (30 rows); not crawled from this link |
+| HI | [Hawaii](https://portal.ehawaii.gov/government/county-governments/) | League directory loaded (146 rows); not crawled from this link |
+| IA | [Iowa](https://www.iowa.gov/local-government) | League directory loaded (957 rows); not crawled from this link |
+| ID | [Idaho](https://idaho.gov/counties/) | Not crawled |
+| IL | [Illinois](https://apps.ilsos.gov/isa/localgovnameindexsrch.jsp) | League directory loaded (2 rows); not crawled from this link |
+| IN | [Indiana](https://www.in.gov/counties/) | League directory loaded (176 rows); not crawled from this link |
+| KS | [Kansas](https://portal.kansas.gov/government/county-list/) | Not crawled |
+| KY | [Kentucky](https://www.kentucky.gov/government/Pages/local.aspx) | Not crawled |
+| LA | [Louisiana](https://www.louisiana.gov/local-louisiana/) | Not crawled |
+| MA | [Massachusetts](https://www.mass.gov/lists/massachusetts-city-and-town-websites) | League directory loaded (39 rows); not crawled from this link |
+| MD | [Maryland](https://www.maryland.gov/pages/nearme.aspx) | League directory loaded (167 rows); not crawled from this link |
+| ME | [Maine](https://aroostook.me.us/maine-counties/) | League directory loaded (151 rows); not crawled from this link |
+| MI | [Michigan](https://www.michigan.gov/som/about-michigan/michigan-counties) | Not crawled |
+| MN | [Minnesota](https://mn.gov/portal/government/local/) | League directory loaded (102 rows); not crawled from this link |
+| MO | [Missouri](https://www.mo.gov/government/city-county-government/) | League directory loaded (8 rows); not crawled from this link |
+| MS | [Mississippi](https://sos.ms.gov/communications-publications/2020-2024-mississippi-blue-book) | Not crawled |
+| MT | [Montana](https://www.mtcounties.org/counties/contact-a-county/) | League directory loaded (122 rows); not crawled from this link |
+| NC | [North Carolina](https://www.sog.unc.edu/resources/microsites/knapp-library/counties-north-carolina) | Not crawled |
+| ND | [North Dakota](https://www.nd.gov/government/local-government) | Not crawled |
+| NE | [Nebraska](https://www.nebraska.gov/attractions/city-county/) | League directory loaded (498 rows); not crawled from this link |
+| NH | [New Hampshire](https://www.nh.gov/government/cities-towns) | League directory loaded (15 rows); not crawled from this link |
+| NJ | [New Jersey](https://www.nj.gov/nj/gov/county/localgov.shtml) | League directory loaded (113 rows); not crawled from this link |
+| NV | [Nevada](https://ce.naco.org/?find=true) | Not crawled |
+| NY | [New York](https://www.ny.gov/counties) | Not crawled |
+| OH | [Ohio](https://ohio.gov/government/topic-hubs/local-government/) | League directory loaded (7 rows); not crawled from this link |
+| OK | [Oklahoma](https://www.travelok.com/cities-and-regions) | League directory loaded (12 rows); not crawled from this link |
+| OR | [Oregon](https://sos.oregon.gov/blue-book/Pages/local.aspx) | League directory loaded (22 rows); not crawled from this link |
+| PA | [Pennsylvania](https://www.pacounties.org/who-we-are/pennsylvania-county-by-class) | League directory loaded (31 rows); not crawled from this link |
+| RI | [Rhode Island](https://opengov.sos.ri.gov/GOVDirectoryPublic/OfficialSearch?topmenuId=104&page=IdxMuni) | Not crawled |
+| SC | [South Carolina](https://sc.gov/government) | League directory loaded (205 rows); not crawled from this link |
+| SD | [South Dakota](https://www.sdcounties.org/counties/) | Not crawled |
+| TN | [Tennessee](https://www.tn.gov/directory/county-city-web-sites.html) | League directory loaded (11 rows); not crawled from this link |
+| TX | [Texas](https://directory.tml.org/) | Crawl in progress (#2520) |
+| UT | [Utah](https://www.utah.gov/government/cityCounty.html) | League directory loaded (7 rows); not crawled from this link |
+| VA | [Virginia](https://www.virginia.gov/local-government/) | Not crawled |
+| VT | [Vermont](https://www.vermont.gov/towns-and-Cities#gsc.tab=0) | Not crawled |
+| WA | [Washington](https://wa.gov/your-government) | League directory loaded (445 rows); not crawled from this link |
+| WI | [Wisconsin](https://www.wicounties.org/the-counties/) | League directory loaded (2 rows); not crawled from this link |
+| WV | [West Virginia](https://www.wv.gov/local/Pages/default.aspx) | League directory loaded (87 rows); not crawled from this link |
+| WY | [Wyoming](https://wyo-wcca.org/county-information/) | Not crawled |
+

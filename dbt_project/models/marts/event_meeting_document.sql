@@ -292,6 +292,41 @@ matched as (
         event_meeting_id asc nulls last
 
 )
+,
+
+-- Tuscaloosa's SuiteOne documents (2,626, through 2026-06-16) lost their bronze rows in the
+-- 2026-11-30 drop and the SuiteOne portal is dead, so they can't be re-crawled. A frozen copy
+-- of the served rows keeps them in the table: any document the live SuiteOne staging model
+-- no longer produces is served from the snapshot. A live row with the same id always wins.
+-- Tuscaloosa's meetings since March 2026 come from CivicClerk (stg_platform_meeting_documents).
+served as (
+
+    select * from matched
+
+    union all
+
+    select
+        s.event_meeting_document_id,
+        s.event_meeting_id,
+        s.jurisdiction_id,
+        s.census_geoid,
+        s.state_code,
+        s.state,
+        s.document_type,
+        s.document_url,
+        s.doc_date,
+        s.body_name,
+        s.meeting_title,
+        s.content,
+        s.word_count::integer,
+        s.source,
+        s.created_at
+    from {{ source('bronze', 'bronze_suiteone_document_snapshot_20261206') }} s
+    where not exists (
+        select 1 from matched mt where mt.event_meeting_document_id = s.event_meeting_document_id
+    )
+
+)
 
 select
     event_meeting_document_id,
@@ -317,4 +352,4 @@ select
     )                                                       as content_tsv,
     source,
     created_at::timestamp                                   as created_at
-from matched
+from served
