@@ -17,6 +17,7 @@ from mcp.types import ToolAnnotations
 from pydantic import Field
 
 from navigator_mcp import __version__, tools
+from navigator_mcp import actions
 from navigator_mcp import help as help_tools
 from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import PlaceResolver
@@ -242,6 +243,37 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
     ) -> dict[str, Any]:
         """The official portal, steps, documents and fees for a public service (311, boat registration) here."""
         return help_tools.get_service(ctx, place, service)
+
+    @tool
+    def get_directions(
+        name: Annotated[str | None, Field(description="Place name, e.g. the shelter or city hall")] = None,
+        address: Annotated[str | None, Field(description="Street address")] = None,
+        city: Annotated[str | None, Field(description="City")] = None,
+        state: Annotated[str | None, Field(description="State or 2-letter code")] = None,
+        latitude: Annotated[float | None, Field(ge=-90, le=90, description="Destination latitude (with longitude)")] = None,
+        longitude: Annotated[float | None, Field(ge=-180, le=180, description="Destination longitude")] = None,
+        travel_mode: Annotated[str | None, Field(description="One of: " + ", ".join(actions.TRAVEL_MODES))] = None,
+    ) -> dict[str, Any]:
+        """A Google Maps directions link to a meeting place, shelter, clinic or site. No starting point is sent."""
+        try:
+            return actions.get_directions(name, address, city, state, latitude, longitude, travel_mode)
+        except actions.ActionError as e:
+            raise tools.ToolError(str(e)) from e
+
+    @tool
+    def contact_script(
+        place: Annotated[str, Field(description="jurisdiction_id, Census GEOID or Open Publica id of the city or county")],
+        topic: Annotated[str, Field(description="One of: " + ", ".join(help_tools.ACTIVE_TOPICS))],
+        channel: Annotated[str, Field(description="One of: " + ", ".join(actions.CHANNELS))] = "call",
+        official: Annotated[str | None, Field(description="Optional name or office to address, e.g. 'Mayor'")] = None,
+    ) -> dict[str, Any]:
+        """A standard call, text or email script to an official on one topic, with the next meeting's directions and
+        (for calls) follow-up text and email links. Placeholders are left for the person's name and view; nothing is sent."""
+        issue = help_tools.local_issue(ctx, place, topic, 3)
+        try:
+            return actions.contact_script(issue, channel, official)
+        except actions.ActionError as e:
+            raise tools.ToolError(str(e)) from e
 
     return mcp
 

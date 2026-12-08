@@ -12,6 +12,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from navigator_mcp.actions import directions_url
 from navigator_mcp.api import APIError
 
 FIND_HELP_VERSION = "1.0.0"
@@ -78,6 +79,11 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
         "phone": row.get("phone"),
         # A domestic violence shelter keeps its location private: city only, never a street or a distance.
         "address": None if withheld else row.get("address"),
+        # #2522: a Google Maps directions link; never for a withheld (domestic violence) location.
+        "directions_url": None if withheld else directions_url(
+            row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),
+            row.get("latitude"), row.get("longitude"),
+        ),
         "city": row.get("city"),
         "state_code": row.get("state_code"),
         "service_tags": list(row.get("service_tags") or []),
@@ -286,6 +292,9 @@ def local_issue(ctx, place: str, topic: str, limit: int = 5) -> dict[str, Any]:
     out["said"] = _section(lambda: get(f"/api/topics/{topic_id}/meetings", {**scope, "limit": limit}), _meetings)
     out["decided"] = _section(lambda: get(f"/api/topics/{topic_id}/decisions", {**scope, "limit": limit}), _decisions)
     out["next"] = _section(lambda: get(f"/api/topics/{slug}/upcoming", {**scope, "limit": limit}), _upcoming)
+    for m in out["next"]["items"]:  # #2522: directions to the meeting place, when the source gives one
+        m["directions_url"] = directions_url(m.get("body"), m.get("location"), m.get("government") or where.name,
+                                             where.state_code)
     out["groups"] = _section(lambda: get(f"/api/topics/{slug}/local-groups", scope), _groups)
     out["who_decides"] = _section(
         lambda: get("/api/officials/contacts", {**scope, "limit": limit}) if where.state_code else {}, _officials
