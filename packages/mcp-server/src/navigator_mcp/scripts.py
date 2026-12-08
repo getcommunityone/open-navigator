@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Any
 
-SCRIPTS_VERSION = "1.2.0"
+SCRIPTS_VERSION = "1.3.0"
 
 NAME = "[your name]"
 WHERE_YOU_LIVE = "[your street or neighborhood]"
@@ -188,7 +188,6 @@ ROLES["helping_someone_homeless"] = {
         {"step": "Remember what trauma does", "how": "Someone who is overwhelmed, intoxicated or having delusions may not take in long explanations. Keep sentences short and simple."},
         {"step": "Say plainly what you can do", "how": "Tell them what help is here and where else to go, such as a shelter or food pantry nearby, with directions."},
         {"step": "Keep everyone safe", "how": "If anyone is in danger, call 911. For a mental health or substance use crisis, call or text 988."},
-        {"step": "Learn the skills", "how": "Homeless Training's free introductory course covers this approach, with scripts you can use."},
     ],
     "templates": {
         "conversation": "Hi, I'm " + NAME + ". I work here. Is there anything I can help you find today?",
@@ -232,8 +231,7 @@ ROLES["talking_politics_with_family"] = {
         {"step": "Start with what you share", "how": "Name the local things you both care about, such as your town, its water, its schools or its safety, before you disagree."},
         {"step": "Speak for yourself", "how": "Use \"I\" statements (\"I worry about…\") instead of attacking where they get their news."},
         {"step": "Watch for the traps", "how": "When it turns into us against them, step back to the question in front of your town."},
-        {"step": "Bring it back to the local decision", "how": "What the council or county will decide, and when it meets. Open Navigator's local_issue tool gives both."},
-        {"step": "Learn the skills", "how": "Braver Angels' free eCourses, \"Families & Politics\" and \"Skills for Bridging the Divide\", take about 40 minutes each."},
+        {"step": "Bring it back to the local decision", "how": "Talk about what the council or county will decide, and when it meets."},
     ],
     "templates": {
         "conversation": "I know we see [the issue] differently. I'd like to hear why it matters to you, and tell you why it matters to me.",
@@ -250,6 +248,9 @@ GUIDE_CREDITS = {
     ),
     "talking_politics_with_family": "Steps follow Braver Angels' eCourses, in our words (braverangels.org).",
 }
+
+# Fields that are guidance for the person, never words to send (#2573). get_script returns them apart from `script`.
+GUIDANCE_KEYS = ("steps", "what_to_say", "learn_more")
 
 
 def roles() -> list[dict[str, Any]]:
@@ -346,26 +347,28 @@ def to_markdown() -> str:
                 lines += [f"### {ch.capitalize()}", "", "```text", sample[ch], "```", ""]
             lines += ["### Email", "", f"Subject: {sample['subject']}", "", "```text", sample["email"], "```", ""]
             lines += ["A call also returns follow-up links to the same office: a text (`sms:`) and an email (`mailto:`)", ""]
-        if r.get("steps"):
-            lines += ["### Steps", ""]
-            for i, st in enumerate(r["steps"], 1):
-                tag = f" *({st['source']})*" if st.get("source") else ""
-                lines.append(f"{i}. **{st['step']}.** {st['how']}{tag}")
-            lines.append("")
-        if r.get("what_to_say"):
-            lines += ["### What to say (quoted from SAMHSA)", ""] + [f"- \"{q}\"" for q in r["what_to_say"]] + [""]
         if key in GUIDE_CREDITS and r["templates"].get("conversation"):
             lines += ["### Opening line", "", "```text", r["templates"]["conversation"], "```", ""]
         if key != "resident_to_official" and r.get("templates", {}).get("text"):
             lines += ["### Text", "", "```text", r["templates"]["text"], "```", ""]
-        if r.get("learn_more"):
-            lines += ["### Learn more", ""] + [f"- **[{x['name']}]({x['url']})**: {x['what']}" for x in r["learn_more"]] + [""]
         if r.get("helplines"):
             lines += ["### Helplines", ""]
             for h in r["helplines"]:
                 how = h.get("text") or h.get("phone") or h.get("url")
                 lines.append(f"- **{h['name']}**: {how}. {h['what']}")
             lines.append("")
+        if any(r.get(k) for k in GUIDANCE_KEYS):
+            lines += ["### Guidance", "", "Shown in its own panel, never inside the script; `include_guidance=false` leaves it out.", ""]
+        if r.get("steps"):
+            lines += ["#### Steps", ""]
+            for i, st in enumerate(r["steps"], 1):
+                tag = f" *({st['source']})*" if st.get("source") else ""
+                lines.append(f"{i}. **{st['step']}.** {st['how']}{tag}")
+            lines.append("")
+        if r.get("what_to_say"):
+            lines += ["#### What to say (quoted from SAMHSA)", ""] + [f"- \"{q}\"" for q in r["what_to_say"]] + [""]
+        if r.get("learn_more"):
+            lines += ["#### Learn more", ""] + [f"- **[{x['name']}]({x['url']})**: {x['what']}" for x in r["learn_more"]] + [""]
     return "\n".join(lines).rstrip() + "\n"
 
 
