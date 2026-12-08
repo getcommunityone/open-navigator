@@ -1,7 +1,8 @@
 import pytest
+from starlette.testclient import TestClient
+
 from navigator_mcp.http_app import build_http_app
 from navigator_mcp.server import build_server
-from starlette.testclient import TestClient
 
 pytest.importorskip("core_lib.http.ratelimit")
 

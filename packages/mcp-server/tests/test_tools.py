@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
 from navigator_mcp import tools
 from navigator_mcp.places import PlaceResolver, openpublica_id, parse_openpublica_id
 

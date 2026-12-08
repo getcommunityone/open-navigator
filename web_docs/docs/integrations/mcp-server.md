@@ -42,7 +42,9 @@ The server has 21 read-only tools, and its meeting tools match the Open Publica 
   resident contacting an official gets the call, text and email scripts. A family member starting a conversation with
   a loved one about mental health or substance use gets SAMHSA's five steps and its "what to say" lines, quoted and
   credited, with the SAMHSA National Helpline, 988, FindTreatment.gov and, given a place, treatment options near it
-  with directions. Nothing about the loved one is asked for or kept.
+  with directions. Nothing about the loved one is asked for or kept. Someone who wants support for themselves gets
+  how to reach Crisis Text Line (text HOME to 741741) and what to expect. Every template's words:
+  [Script templates](../development/script-templates.md).
 
 The full tool list and how ids work: [MCP server](../development/mcp-server.md).
 

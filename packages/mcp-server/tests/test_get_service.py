@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from test_tools import BASE_ROUTES, ctx_for
+
 from navigator_mcp import help as h
 from navigator_mcp import tools
-from test_tools import BASE_ROUTES, ctx_for
 
 TUSC_311 = {
     "jurisdiction_id": "tuscaloosa_0177256", "service": "311", "service_name": "Tuscaloosa 311", "scope": "local",

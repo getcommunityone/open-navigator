@@ -5,10 +5,11 @@ from __future__ import annotations
 from urllib.parse import parse_qs, unquote, urlparse
 
 import pytest
-from navigator_mcp import actions as a
-from navigator_mcp import help as h
 from test_local_issue import OFFICIALS, UPCOMING, _routes
 from test_tools import ctx_for
+
+from navigator_mcp import actions as a
+from navigator_mcp import help as h
 
 
 def _dest(url: str) -> str:
