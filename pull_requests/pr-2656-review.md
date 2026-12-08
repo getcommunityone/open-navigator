@@ -1,11 +1,11 @@
 ---
 pr: 2656
+issue: 1420
 branch: docs/1420-claude-md-chart-title-legend
 title: "docs(agents): name the chart title and legend rule in CLAUDE.md"
 author: jcbowyer
 reviewed_at: 2026-12-08
-reviewer: github-actions
-head_sha: dd52b329fdc625091d81a04cd8e9e5322fb0aa44
+reviewer: claude-code (/pr-review)
 verdict: approve
 ---
 
@@ -13,25 +13,13 @@ verdict: approve
 
 ## Summary
 
-Automated review (#648) for PR #2656 on `docs/1420-claude-md-chart-title-legend`. Heuristic rubric scans ran on
-`BASE...HEAD`; a human or agent `/pr-review` may refine this file.
+Adds a short section to CLAUDE.md that points to the existing chart rule page and ChartFrame. The rule itself doesn't change. This edits an agent rules file, so under AGENTS.md it is held for the owner to say 'merge'; the approve verdict is about content, not permission to merge.
 
-## Scope of Change
+## Rubric
 
-- `CLAUDE.md`
-
-## CI Status
-
-See the PR checks on `dd52b329fdc6`.
-
-## Scans (secrets, fabricated data, personal data, destructive data changes)
-
-- Secrets / credentials: clean (heuristic)
-- Fabricated data / personal / destructive: see findings
-
-## Strengths
-
-- Automated scans found no secret/credential patterns in added lines.
+- **Issue first / branch / PR body:** #1420 has its four parts; the branch is `docs/1420-claude-md-chart-title-legend`; the body names the issue.
+- **Decision recorded:** on a page under `web_docs/docs/development/` (or the governing page), with a dated line on the issue (AGENTS.md "Decisions are written down").
+- **No fabricated data, privacy or secrets problems:** none.
 
 ## Findings
 
@@ -41,11 +29,11 @@ None.
 
 ### 🟡 Should fix (Important)
 
-None from automated heuristics.
+None.
 
 ### 🔵 Nit (Minor)
 
-None from automated heuristics.
+None.
 
 ## Verdict
 
