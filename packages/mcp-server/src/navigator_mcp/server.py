@@ -16,8 +16,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from navigator_mcp import __version__, tools
-from navigator_mcp import actions
+from navigator_mcp import __version__, actions, tools
 from navigator_mcp import help as help_tools
 from navigator_mcp.api import NavigatorAPI
 from navigator_mcp.places import PlaceResolver
