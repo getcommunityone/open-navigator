@@ -34,7 +34,7 @@ import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
-import { RANK_INK } from './storyColors'
+import RankStrip from './RankStrip'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -468,7 +468,12 @@ export default function HomeShapeMap(p: Props) {
     mapState && shown && (shown.kind === 'county' || shown.id === mapState) && publicPlaces.data && officialsPlaces.data
       ? sideRows(areaOf(publicPlaces.data, shown.id, shown.kind), areaOf(officialsPlaces.data, shown.id, shown.kind))
       : null
-  const strip = shown ? (shown.kind === 'county' ? rankStrip(countySided, shown.id) : rankStrip(stateSidedBy, shown.id)) : null
+  // #2611: the strip's highlighted bar is labelled with the area's name and rank.
+  const strip = shown
+    ? shown.kind === 'county'
+      ? rankStrip(countySided, shown.id, { name: countyLabel(shown.id), among: 'counties' })
+      : rankStrip(stateSidedBy, shown.id, { name: stateName(shown.id), among: 'states' })
+    : null
 
   // The hover card in the page's slot: a real passage for the state (national) or for the county (drilled).
   // #2606: on a drilled map a neighbouring state shows no quote card; the column keeps its default until a county is hovered.
@@ -593,12 +598,11 @@ export default function HomeShapeMap(p: Props) {
   const calloutClass = calloutInColumn
     ? 'mt-3 rounded-lg border border-stone-200 bg-white p-3 shadow-sm'
     : 'mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto'
-  const calloutNode = callout && (
-            <aside
-              className={calloutClass}
-              data-callout=""
-              aria-live="off"
-            >
+  // #2611: in the column the card is wide: the reading (place, number, sides, rank) on the left, the six what-happens-next
+  // rows on the right. Over the map and on a phone it stays one narrow stack.
+  const kpisShown = mapState && shown?.kind !== 'county' ? p.kpis : null
+  const readingNode = callout && (
+            <>
               <p className="text-sm font-bold text-stone-700">{callout.title}</p>
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
               {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
@@ -635,14 +639,30 @@ export default function HomeShapeMap(p: Props) {
                   ))}
                 </dl>
               )}
-              {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
-              {mapState && shown?.kind !== 'county' && p.kpis}
-              {strip && callout.rank && (
-                <svg viewBox={`0 0 ${strip.bars.length * 4} 20`} className="mt-1 block h-5 w-full" preserveAspectRatio="none" aria-hidden="true" data-callout-strip="">
-                  {strip.bars.map((b, k) => (
-                    <rect key={k} x={k * 4 + 0.5} width={3} y={20 - Math.max(1.5, b * 20)} height={Math.max(1.5, b * 20)} fill={k === strip.at ? RANK_INK : '#cbd5e1'} />
-                  ))}
-                </svg>
+            </>
+  )
+  const stripNode = strip && callout?.rank ? <RankStrip strip={strip} /> : null
+  const calloutNode = callout && (
+            <aside
+              className={calloutClass}
+              data-callout=""
+              aria-live="off"
+            >
+              {calloutInColumn && kpisShown ? (
+                <div className="grid grid-cols-2 gap-4" data-callout-columns="">
+                  <div className="min-w-0">
+                    {readingNode}
+                    {stripNode}
+                  </div>
+                  <div className="min-w-0">{kpisShown}</div>
+                </div>
+              ) : (
+                <>
+                  {readingNode}
+                  {/* #2515: the state's rows only on the state's card, never under a hovered county's name. */}
+                  {kpisShown}
+                  {stripNode}
+                </>
               )}
             </aside>
   )

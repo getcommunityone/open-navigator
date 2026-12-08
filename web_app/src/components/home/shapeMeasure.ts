@@ -189,12 +189,27 @@ export function rankOf(values: ReadonlyMap<string, number>, id: string): Rank | 
   return { rank: above + 1, total }
 }
 
+/** #2611: the rank strip under the callout: every ranked area's bar, the highlighted one's label ("Alabama, #7"), and what
+ *  the bars are (states or counties). */
+export interface RankStripData {
+  bars: number[]
+  at: number
+  label: string | null
+  among: 'states' | 'counties'
+}
+
 /** The values of every ranked area, largest first, as 0..1 bar heights, and where `id` sits among them (a tiny strip). */
-export function rankStrip(values: ReadonlyMap<string, number>, id: string): { bars: number[]; at: number } | null {
+export function rankStrip(values: ReadonlyMap<string, number>, id: string, o: { name?: string; among?: 'states' | 'counties' } = {}): RankStripData | null {
   const ranked = [...values].filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
   if (ranked.length < 2) return null
   const max = ranked[0]![1]
-  return { bars: ranked.map(([, v]) => v / max), at: ranked.findIndex(([k]) => k === id) }
+  const rank = rankOf(values, id)
+  return {
+    bars: ranked.map(([, v]) => v / max),
+    at: ranked.findIndex(([k]) => k === id),
+    label: o.name && rank ? `${o.name}, #${rank.rank}` : null,
+    among: o.among ?? 'states',
+  }
 }
 
 export interface CalloutInput {

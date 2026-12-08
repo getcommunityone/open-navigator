@@ -83,7 +83,12 @@ describe('fills, rank and callout', () => {
     expect(rankOf(v, 'GA')).toEqual({ rank: 1, total: 3 })
     expect(rankOf(v, 'TX')).toEqual({ rank: 3, total: 3 })
     expect(rankOf(v, 'WY')).toBeNull()
-    expect(rankStrip(v, 'TX')).toEqual({ bars: [1, 1, 1 / 3], at: 2 })
+    expect(rankStrip(v, 'TX')).toEqual({ bars: [1, 1, 1 / 3], at: 2, label: null, among: 'states' })
+    // #2611: the highlighted bar's label is the area's name and its rank (ties share it).
+    expect(rankStrip(v, 'GA', { name: 'Georgia', among: 'states' })).toMatchObject({ at: 1, label: 'Georgia, #1', among: 'states' })
+    expect(rankStrip(v, 'TX', { name: 'Clarke County', among: 'counties' })).toMatchObject({ label: 'Clarke County, #3', among: 'counties' })
+    // Not ranked (no side): no label.
+    expect(rankStrip(v, 'WY', { name: 'Wyoming', among: 'states' })).toMatchObject({ at: -1, label: null })
   })
 
   it('states a real headline, its rank and the split; an em dash where no side is shown', () => {
