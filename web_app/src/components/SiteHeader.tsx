@@ -282,7 +282,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       setActiveSection('')
       return
     }
-    const ids = ['data-stories', 'search', 'how-it-works', 'impact']
+    const ids = ['data-stories', 'search', 'places', 'how-it-works', 'impact']
     // The section crossing the middle of the screen is active; between sections (the meetings and maps in the
     // middle of the page) none is, so no tab stays lit over unrelated content.
     const inView = new Set<string>()
@@ -367,6 +367,7 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
   const filtersLink = searchFiltersTarget(location.pathname, location.search, location.state, carried)
   const navItems: { key: NavKey; label: string; href: string; onClick: () => void }[] = [
     { key: 'stories', label: 'Data Stories', href: `/stories${carried}`, onClick: () => goSection('data-stories') },
+    { key: 'places', label: 'Places', href: `/${carried}#places`, onClick: () => goSection('places') },
     { key: 'how', label: 'How It Works', href: `/${carried}#how-it-works`, onClick: () => goSection('how-it-works') },
   ]
   /** A plain left click runs `run` in place; a modified or middle click opens the link's href as the browser would. */
@@ -441,7 +442,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
       <a
         href={`/${carried}#search`}
         className="sh-dd-nav"
-        style={{ ...menuBtn, display: undefined, fontWeight: 600 }}
+        aria-current={active === 'search' ? 'page' : undefined}
+        style={{ ...menuBtn, display: undefined, fontWeight: 600, color: active === 'search' ? TEAL_DARK : menuBtn.color }}
         onClick={onNavClick(() => {
           setShowLoginMenu(false)
           goSection('search')
@@ -507,6 +509,8 @@ export default function SiteHeader({ homeTopics }: { homeTopics?: HomeTopicScope
             to={{ pathname: '/', search: homeTopics ? location.search : carried, hash: '#search' }}
             className="sh-search-control"
             aria-label="Search meetings and stories"
+            aria-current={active === 'search' ? 'page' : undefined}
+            style={active === 'search' ? { color: TEAL_DARK, background: '#f0fdfa' } : undefined}
             onClick={onNavClick(() => {
               setShowLoginMenu(false)
               goSection('search')
