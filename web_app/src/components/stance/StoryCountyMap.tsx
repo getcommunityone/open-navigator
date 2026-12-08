@@ -56,7 +56,7 @@ import { nudgeBubbles } from '../../utils/bubbleNudge'
 import ChartFrame, { Swatch, type LegendItem } from '../chart/ChartFrame'
 import { splitCountyKey } from './countyMapKey'
 import { countyShade, keepsCountyShading } from '../home/shapeMeasure'
-import { drawableSites, siteKey, type MapSite } from './siteMarkers'
+import { drawableSites, featCentre, siteKey, type MapSite } from './siteMarkers'
 import { layerNote, ownLayer, resolveLayer, type MapLayer, type PickableLayer, type UnplacedSplit } from './mapLayer'
 import LayerSwitch from './LayerSwitch'
 import CameraLayerFrame from './CameraLayerFrame'
@@ -758,7 +758,7 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
     : [
     ...(scopeCity ? [{ key: 'focus', label: `${scopeCity}’s county`, color: '#0f172a', shape: 'hatch' as const }] : []),
     // #2449: For, Against, Neither (grey); no graded meeting greys, plum or empty row.
-    ...countyReadingKey({}).filter((i) => anySide || i.key === 'neither').map((i) => ({ ...i, label: i.key === 'neither' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
+    ...countyReadingKey({}).filter((i) => anySide || i.key === 'unknown').map((i) => ({ ...i, label: i.key === 'unknown' && !anySide ? `Meetings on ${subjectWords}` : i.key === 'for' ? sideWords.for : i.key === 'against' ? sideWords.against : i.label })),
     ...(rings.some((g) => isSchoolDistrict(g.place)) ? [{ key: 'school', label: SCHOOL_RING_LABEL, color: HOUSE_THEME.ramp[5] ?? '#0f766e', shape: 'box' as const }] : []),
   ]
   // The grey rows wait in "How to read this map" when sides are drawn (#1840, #2207): the v4 question maps always draw sides.
@@ -873,7 +873,6 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
           <g data-counties="" strokeLinejoin="round">
             {grid.feats.map((f) => {
               const n = counts.get(f.id)
-              const mine = !cityCounties || cityCounties.has(f.id)
               return (
                 <path
                   key={f.id}
@@ -883,9 +882,10 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
                   data-group={f.id}
                   data-active={hover === f.id ? '' : undefined}
                   fill={colorFor(repDot.get(f.id) ?? 0, n)}
-                  stroke="#94a3b8"
-                  strokeWidth={grid.step * 0.07}
-                  opacity={dims(f.id) || !mine ? 0.3 : 1}
+                  stroke="#ffffff"
+                  strokeWidth={1.25}
+                  vectorEffect="non-scaling-stroke"
+                  opacity={dims(f.id) ? 0.3 : 1}
                   style={{ cursor: 'pointer' }}
                   onMouseEnter={touch ? undefined : () => enterCounty(f.id)}
                   onClick={() => clickCounty(f.id)}
@@ -893,6 +893,19 @@ export default function StoryCountyMap({ stateCode, scopeCity = null, scopeLabel
               )
             })}
           </g>
+          {/* #2468: the chosen city's county, outlined dark and named, over the grey and coloured counties. */}
+          {cityCounties && grid.feats.filter((f) => cityCounties.has(f.id)).map((f) => {
+            const [cx, cy] = featCentre(f)
+            return (
+              <g key={f.id} pointerEvents="none" data-scope-mark={f.id}>
+                <path d={featPath(f)} fill="none" stroke="#ffffff" strokeWidth={5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
+                <path d={featPath(f)} fill="none" stroke="#0f172a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-scope-county="" />
+                <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" data-scope-county-label="" style={{ fontSize: labelSize, fontWeight: 700, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
+                  {countyLabel(f.id)}
+                </text>
+              </g>
+            )
+          })}
           {shown === 'cities' && (
             <g pointerEvents="none" data-leaders="">
               {drawnRings.filter((g) => g.leader).map((g) => (

@@ -165,12 +165,13 @@ describe('one key for the national, state and county maps (#2016)', () => {
     expect(src('stance/StoryCountyMap.tsx')).toMatch(/\.\.\.countyReadingKey\(\{ divergence:.*question: positionReading\?\.question, restrict/)
     expect(src('home/HomeShapeMap.tsx')).toMatch(/countyReadingKey\(\{ divergence: p\.positionReading\.divergence, question: p\.positionReading\.question, restrict \}\)/)
   })
-  it('keys the county maps with For, Against and Neither only (#2449)', () => {
+  it('keys the county maps with For, Against and Unknown only (#2449, #2468)', () => {
     const k = countyReadingKey({ question: null, restrict: false })
-    expect(k.map((i) => i.key)).toEqual(['against', 'for', 'neither'])
-    expect(k.find((i) => i.key === 'neither')!.color).toBe(NEITHER_COLOR)
+    expect(k.map((i) => i.key)).toEqual(['against', 'for', 'unknown'])
+    expect(k.find((i) => i.key === 'unknown')!.color).toBe(NEITHER_COLOR)
+    expect(k.find((i) => i.key === 'unknown')!.label).toBe('Unknown')
     expect(k.find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, false))
-    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['against', 'for', 'neither', 'divergence'])
+    expect(countyReadingKey({ divergence: 'exclude' }).map((i) => i.key)).toEqual(['against', 'for', 'unknown', 'divergence'])
     // restrict flips for/against colours, never the grey
     expect(countyReadingKey({ restrict: true }).find((i) => i.key === 'for')!.color).toBe(readingColor('for', false, true))
   })

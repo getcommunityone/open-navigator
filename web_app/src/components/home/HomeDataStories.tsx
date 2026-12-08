@@ -355,7 +355,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 }}
                 shape={{
                   topicSlug: 'data-centers',
-                  scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
+                  // #2468: the county of the city in the URL is marked even when the story steps up to the state.
+                  scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
                   siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,
