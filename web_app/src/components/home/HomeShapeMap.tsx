@@ -52,6 +52,7 @@ import {
   leanLine,
   solidColour,
   countySourceNote,
+  countyFillOpacity,
   sharedColourLine,
   countyMeasures,
   fitFrame,
@@ -582,6 +583,7 @@ export default function HomeShapeMap(p: Props) {
                     data-group={f.id}
                     data-active={hover?.kind === 'county' && hover.id === f.id ? '' : undefined}
                     fill={countyFill(f.id)}
+                    fillOpacity={countyFillOpacity(fills.get(f.id))}
                     stroke="#ffffff"
                     strokeOpacity={0.8}
                     strokeWidth={0.7}
