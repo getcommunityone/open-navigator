@@ -44,6 +44,7 @@ import { layerNote, parseLayer, resolveLayer, type LayerChoice, type PickableLay
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import LayerSwitch from '../stance/LayerSwitch'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
+import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import { isTouchOnly, prefersStillMedia } from '../../utils/touchOnly'
 import { isCurrentPage } from '../../utils/currentPage'
 import { useMapKeyboard, westToEast } from '../../hooks/useMapKeyboard'
@@ -436,6 +437,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
     )
   const mapWrapRef = useRef<HTMLDivElement>(null)
   const [hover, setHover] = useState<number | null>(null)
+  const siteCard = useSiteCard()
   // Leaving the map hides the card after a moment, so the mouse can cross to the card (in the home page's text column,
   // #1277) and click its link; entering the map or the card again keeps it.
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -787,11 +789,17 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         </QuoteCard>
       )
     ) : null
-  const cardShown = card && (
+  const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
       {card}
     </div>
   )
+  const siteCardNode = siteCard.sites && (
+    <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
+      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+    </div>
+  )
+  const cardShown = siteCardNode || quoteCardShown
 
   // A click (desktop) or a tap (phone, #1277: no card there) opens the state's story at once.
   const onBox = (i: number) => {
@@ -1083,7 +1091,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             }}
           />
         ) : (
-          siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={grid.step * 0.7} near={5.2} />
+          siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={grid.step * 0.7} near={5.2} />
         )}
         {/* The asked city (#1285), at the coordinate its meeting record holds: the map's most prominent mark. */}
         {pinPt && zoom?.pin && (

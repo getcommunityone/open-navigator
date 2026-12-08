@@ -25,6 +25,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
+import SiteCard, { useSiteCard } from '../stance/SiteCard'
 import QuoteCard from '../stance/QuoteCard'
 import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
@@ -173,6 +174,7 @@ export default function HomeShapeMap(p: Props) {
   }, [])
   const [ringHover, setRingHover] = useState<string | null>(null)
   const [hover, setHover] = useState<Hover | null>(null)
+  const siteCard = useSiteCard()
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const keepCard = () => {
     if (hideTimer.current) clearTimeout(hideTimer.current)
@@ -457,11 +459,17 @@ export default function HomeShapeMap(p: Props) {
   ) : countyPassage ? (
     <QuoteCard className="map-hover-card" compact speakerFirst inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
   ) : null
-  const cardShown = card && (
+  const quoteCardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
       {card}
     </div>
   )
+  const siteCardNode = siteCard.sites && (
+    <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
+      <SiteCard sites={siteCard.sites} onClose={siteCard.close} />
+    </div>
+  )
+  const cardShown = siteCardNode || quoteCardShown
 
   // --- Loading and failure (only before the first national shapes: a drill never shows a skeleton).
   if (statesFailed) return <MapSkeleton aspect={NATIONAL_MAP_ASPECT} error onRetry={() => void refetch()} />
@@ -627,7 +635,7 @@ export default function HomeShapeMap(p: Props) {
             )}
             {nationalPlain && <StateSiteBubbles bubbles={siteBubbles} unit={12} nameOf={stateName} onEnter={touch ? undefined : (c) => enter({ kind: 'state', id: c })} onPick={(c) => pick('state', c)} />}
             {/* #2454: on a drilled state the marks are sized in screen pixels (about 7 px), as on the story map. */}
-            {!nationalPlain && siteMarks.length > 0 && <SiteMarks marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
+            {!nationalPlain && siteMarks.length > 0 && <SiteMarks onPick={siteCard.pick} onHover={touch ? undefined : siteCard.hover} marks={siteMarks} unit={mapState ? bunit * 7 : 5} near={mapState ? 3 : 5.2} />}
             {/* The towns with meetings, only where nothing at all could be coloured (#2402). */}
             {showTowns && (
               <g data-towns="">
