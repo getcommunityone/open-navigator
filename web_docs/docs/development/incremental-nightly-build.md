@@ -42,6 +42,12 @@ columns:
 - **Foreign keys:** when a parent table is rebuilt, dbt drops its old copy with `CASCADE`, which drops our foreign
   key to it. The hook adds it back if it is missing.
 
+**LocalView fallback (#2507).** A transcript's title, date and place come from the golden event, then the YouTube
+catalog (`event_youtube_with_jurisdiction`), then LocalView's own record (`bronze.bronze_events_localview`). The LocalView
+v27 load (#2500) added about 166,000 meetings the YouTube catalog doesn't hold, and this is how they get a state and
+city. Because the sync hook refreshes metadata from `int_event_documents__meta`, older transcripts that were missing a
+place pick it up on the next run too.
+
 ## Rules for every incremental model
 
 - **Stable keys.** No `ROW_NUMBER()` over the whole table as a key, because an incremental row would get a number

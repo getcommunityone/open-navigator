@@ -76,12 +76,29 @@ youtube AS (
     FROM {{ ref('event_youtube_with_jurisdiction') }}
 ),
 
+-- #2507: LocalView's own record of a meeting (title, date, place), for transcripts the YouTube catalog doesn't
+-- hold. The v27 load (#2500) added ~166k LocalView meetings with no bronze_event_youtube row; without this they
+-- would reach search with no state or city. One row per video (datasource_id is unique).
+localview AS (
+    SELECT
+        datasource_id                                   AS video_id,
+        NULLIF(title, '')                               AS event_title,
+        event_date::date                                AS event_date,
+        NULLIF(jurisdiction_name, '')                   AS jurisdiction_name,
+        NULLIF(NULLIF(jurisdiction_type, ''), 'unknown') AS jurisdiction_type,
+        NULLIF(state_code, '')                          AS state_code,
+        NULLIF(state, '')                               AS state,
+        NULLIF(city, '')                                AS city,
+        NULLIF(video_url, '')                           AS video_url
+    FROM {{ source('bronze', 'bronze_events_localview') }}
+),
+
 -- LEFT JOIN to the current event build: validates event_id for the FK (only a
 -- real golden event_id survives; otherwise NULL) and denormalizes the fields
 -- search needs. Orphan transcripts (no golden event) are kept and searchable,
 -- with their location/title COALESCE-backfilled from the YouTube metadata so
 -- they don't render blank or get dropped by a state/city filter. The golden
--- event value wins when present; YouTube is the fallback.
+-- event value wins when present; YouTube is the fallback, then LocalView (#2507).
 joined AS (
     SELECT
         e.event_id,
@@ -92,17 +109,18 @@ joined AS (
         t.is_auto_generated,
         t.transcript_source,
         t.created_at,
-        COALESCE(e.event_title,       y.event_title)              AS event_title,
-        COALESCE(e.event_date,        y.event_date)               AS event_date,
-        COALESCE(e.jurisdiction_name, y.jurisdiction_name)        AS jurisdiction_name,
-        COALESCE(e.jurisdiction_type, y.jurisdiction_type)        AS jurisdiction_type,
-        COALESCE(e.state_code,        y.state_code)               AS state_code,
-        COALESCE(e.state,             y.state)                    AS state,
-        COALESCE(e.city,              y.city::text)               AS city,
-        COALESCE(e.video_url,         y.video_url)                AS video_url
+        COALESCE(e.event_title,       y.event_title,       lv.event_title)       AS event_title,
+        COALESCE(e.event_date,        y.event_date,        lv.event_date)        AS event_date,
+        COALESCE(e.jurisdiction_name, y.jurisdiction_name, lv.jurisdiction_name) AS jurisdiction_name,
+        COALESCE(e.jurisdiction_type, y.jurisdiction_type, lv.jurisdiction_type) AS jurisdiction_type,
+        COALESCE(e.state_code,        y.state_code,        lv.state_code)        AS state_code,
+        COALESCE(e.state,             y.state,             lv.state)             AS state,
+        COALESCE(e.city,              y.city::text,        lv.city)              AS city,
+        COALESCE(e.video_url,         y.video_url,         lv.video_url)         AS video_url
     FROM transcripts t
     LEFT JOIN {{ ref('event') }} e ON e.event_id = t.event_id
     LEFT JOIN youtube y ON y.video_id = t.video_id
+    LEFT JOIN localview lv ON lv.video_id = t.video_id
     WHERE NOT EXISTS (SELECT 1 FROM junk_gated_videos j WHERE j.video_id = t.video_id)
       AND NOT EXISTS (SELECT 1 FROM non_us_videos n WHERE n.video_id = t.video_id)
 
