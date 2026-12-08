@@ -72,7 +72,7 @@ export function PinnedMeetingsButtonView({
   return (
     <Link
       to={`/jurisdiction/${encodeURIComponent(validGeoid)}/meetings`}
-      className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-white shadow-sm hover:bg-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+      className="inline-flex items-center justify-center gap-1.5 rounded-md bg-teal-600 px-2.5 py-1.5 text-[11px] font-semibold text-white shadow-sm hover:bg-teal-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
     >
       Open meetings →
     </Link>

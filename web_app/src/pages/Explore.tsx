@@ -156,7 +156,7 @@ export default function Explore() {
         <div className="rounded-2xl border border-slate-400/40 bg-white shadow-[0_4px_28px_-10px_rgba(15,23,42,0.18)]">
           <div className="px-4 sm:px-6 lg:px-8 py-8">
             <div className="text-center max-w-3xl mx-auto">
-              <p className="text-xs font-semibold uppercase tracking-widest text-teal-800/90 mb-2">Take action</p>
+              <p className="text-xs font-semibold text-teal-800/90 mb-2">Take action</p>
               <h1 className="text-4xl font-bold text-gray-900 mb-3">From information to impact</h1>
               <p className="text-lg text-gray-600">
                 Start by choosing a cause, make a plan (learn the record, decide who to work with, then show up), find help when
@@ -214,7 +214,7 @@ export default function Explore() {
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Start</p>
+              <p className="text-xs font-bold text-teal-800">Start</p>
               <h2 id="explore-causes-heading" className="text-2xl font-bold text-gray-900">
                 Choose a cause
               </h2>
@@ -240,7 +240,7 @@ export default function Explore() {
         >
           <div className="flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Plan</p>
+              <p className="text-xs font-bold text-teal-800">Plan</p>
               <h2 id="explore-plan-heading" className="text-2xl font-bold text-gray-900">
                 Make a plan
               </h2>
@@ -258,7 +258,7 @@ export default function Explore() {
           >
             <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
               <div>
-                <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Plan · Step 1 of 4</p>
+                <p className="text-xs font-bold text-teal-800">Plan · Step 1 of 4</p>
                 <h3 id="plan-path-heading" className="text-2xl font-bold text-gray-900">
                   Choose your path
                 </h3>
@@ -308,7 +308,7 @@ export default function Explore() {
                     <>
                       <div className="mb-6 mt-12 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
                         <div>
-                          <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Plan · Step 2 of 4</p>
+                          <p className="text-xs font-bold text-teal-800">Plan · Step 2 of 4</p>
                           <h3 className="text-2xl font-bold text-gray-900">{opt.title}</h3>
                           <p className="mt-1 max-w-3xl text-gray-600">{opt.subtitle}</p>
                           <p className="mt-2">
@@ -346,7 +346,7 @@ export default function Explore() {
               >
                 <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Plan · Step 3 of 4</p>
+                    <p className="text-xs font-bold text-teal-800">Plan · Step 3 of 4</p>
                     <h3 id="plan-allies-heading" className="text-2xl font-bold text-gray-900">
                       Identify Allies
                     </h3>
@@ -372,7 +372,7 @@ export default function Explore() {
               >
                 <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Plan · Step 4 of 4</p>
+                    <p className="text-xs font-bold text-teal-800">Plan · Step 4 of 4</p>
                     <h3 id="plan-success-heading" className="text-2xl font-bold text-gray-900">
                       Define Success
                     </h3>
@@ -401,7 +401,7 @@ export default function Explore() {
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Find</p>
+              <p className="text-xs font-bold text-teal-800">Find</p>
               <h2 id="explore-find-help-heading" className="text-2xl font-bold text-gray-900">
                 {FIND_HELP_SECTION.title}
               </h2>
@@ -422,7 +422,7 @@ export default function Explore() {
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Track</p>
+              <p className="text-xs font-bold text-teal-800">Track</p>
               <h2 id="explore-track-heading" className="text-2xl font-bold text-gray-900">
                 {TRACK_DECISIONS_SECTION.title}
               </h2>
@@ -443,7 +443,7 @@ export default function Explore() {
         >
           <div className="mb-6 flex flex-wrap items-end justify-between gap-3 border-b border-gray-200 pb-4">
             <div>
-              <p className="text-xs font-bold uppercase tracking-widest text-teal-800">Build</p>
+              <p className="text-xs font-bold text-teal-800">Build</p>
               <h2 id="explore-build-heading" className="text-2xl font-bold text-gray-900">
                 {BUILD_PHASE.title}
               </h2>

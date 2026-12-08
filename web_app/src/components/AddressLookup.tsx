@@ -768,7 +768,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">City</p>
+                      <p className="text-xs font-medium text-gray-500">City</p>
                       <p className="text-lg font-semibold text-gray-900 mt-1 group-hover:text-blue-600">{foundLocation.city}</p>
                       <p className="text-sm text-gray-600 mt-1">City Council</p>
                       <p className="text-xs text-blue-600 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -794,7 +794,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">County</p>
+                      <p className="text-xs font-medium text-gray-500">County</p>
                       <p className="text-lg font-semibold text-gray-900 mt-1 group-hover:text-green-600">{foundLocation.county}</p>
                       <p className="text-sm text-gray-600 mt-1">County Board</p>
                       <p className="text-xs text-green-600 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -820,7 +820,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">State</p>
+                      <p className="text-xs font-medium text-gray-500">State</p>
                       <p className="text-lg font-semibold text-gray-900 mt-1 group-hover:text-purple-600">{foundLocation.state}</p>
                       <p className="text-sm text-gray-600 mt-1">State Legislature</p>
                       <p className="text-xs text-purple-600 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
@@ -846,7 +846,7 @@ export default function AddressLookup({ onLocationFound, initialAddress = '', co
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="text-xs font-medium text-gray-500 uppercase tracking-wider">School District</p>
+                      <p className="text-xs font-medium text-gray-500">School District</p>
                       <p className="text-lg font-semibold text-gray-900 mt-1 group-hover:text-amber-600">{foundLocation.city} Unified</p>
                       <p className="text-sm text-gray-600 mt-1">School Board</p>
                       <p className="text-xs text-amber-600 mt-2 opacity-0 group-hover:opacity-100 transition-opacity">

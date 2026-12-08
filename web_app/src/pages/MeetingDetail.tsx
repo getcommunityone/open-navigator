@@ -197,7 +197,7 @@ function MeetingDetailBody() {
 
         {/* Header */}
         <div className="bg-white rounded-lg shadow-sm p-6 mb-6">
-          <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-wide text-[#1d6b5f] mb-2">
+          <div className="flex items-center gap-2 text-[12px] font-semibold text-[#1d6b5f] mb-2">
             <BuildingLibraryIcon className="h-4 w-4" />
             Meeting
           </div>
@@ -290,7 +290,7 @@ function MeetingDetailBody() {
                       </p>
                       {isHighlight && (
                         <div className="mt-2 rounded-md border border-[#e9ddfb] bg-[#efe7ff] px-2.5 py-2 text-[11.5px] leading-snug text-[#4f3f80]">
-                          <p className="font-semibold uppercase tracking-wide text-[#5d46a5]">Flagged item</p>
+                          <p className="font-semibold text-[#5d46a5]">Flagged item</p>
                           <p className="mt-0.5">Sits just under the approval limit.</p>
                           <p className="mt-1 font-semibold text-[#5d46a5]">Manual human review recommended.</p>
                         </div>

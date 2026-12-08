@@ -25,7 +25,7 @@ export default function PinnedAddressParcelCard({
           <MapPinIcon className="h-4 w-4" aria-hidden />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-[10px] font-semibold uppercase tracking-wide text-rose-700">
+          <div className="text-[10px] font-semibold text-rose-700">
             Pinned address
           </div>
           <div className="mt-0.5 text-sm font-semibold leading-snug text-slate-900">{label}</div>
@@ -51,7 +51,7 @@ export default function PinnedAddressParcelCard({
         <button
           type="button"
           onClick={onBack}
-          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-700 hover:bg-slate-50"
+          className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
         >
           Clear pin
         </button>
@@ -63,7 +63,7 @@ export default function PinnedAddressParcelCard({
 function ParcelFieldStub({ label }: { label: string }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <dt className="text-[11px] font-medium uppercase tracking-wide text-slate-500">{label}</dt>
+      <dt className="text-[11px] font-medium text-slate-500">{label}</dt>
       <dd className="text-slate-400">—</dd>
     </div>
   )

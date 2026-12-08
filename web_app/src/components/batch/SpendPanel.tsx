@@ -15,7 +15,7 @@ export function SpendView({ data, now }: { data: SpendResponse; now?: Date }) {
   return (
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm" aria-label="Spend">
       <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2">
-        <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-400">Spend</span>
+        <span className="text-[10px] font-semibold text-slate-400">Spend</span>
         <span className="text-xs text-slate-500">
           Last loaded: {data.as_of ? new Date(data.as_of).toLocaleString() : '—'}
         </span>
@@ -34,7 +34,7 @@ export function SpendView({ data, now }: { data: SpendResponse; now?: Date }) {
       ) : (
         <div className="overflow-x-auto">
           <table className="min-w-full text-sm">
-            <thead className="text-left text-xs uppercase text-slate-500">
+            <thead className="text-left text-xs text-slate-500">
               <tr>
                 <th className="px-3 py-2">Date</th>
                 <th className="px-3 py-2">Stage</th>

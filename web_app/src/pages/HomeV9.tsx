@@ -79,7 +79,7 @@ html { scroll-behavior: smooth; }
 .v9 .home-story-card[data-scope-level="state"] .home-story-text { display: flex; flex-direction: column; min-height: 100%; }
 .v9 .home-story-card[data-scope-level="state"] .home-story-actions { margin-top: auto; }
 .v9 .home-story-card[data-scope-level="state"] .home-story-map .stance-map-svg { max-height: min(68vh, 640px); }
-.v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: .12em; text-transform: uppercase; color: #0f766e; font-weight: 600; }
+.v9 .home-story-eyebrow { margin: 0; font-size: 11.5px; letter-spacing: 0.01em; color: #0f766e; font-weight: 600; }
 /* Sized so a three-line title, the subhead and both buttons fit one laptop screen (#1176). */
 .v9 .home-story-headline { font-size: clamp(28px, 3.2vw, 46px); font-weight: 800; line-height: 1.08; letter-spacing: -0.015em; margin: 6px 0 10px; color: #1c1917; }
 .v9 .home-story-headline.is-long { font-size: clamp(24px, 2.5vw, 36px); line-height: 1.12; }
@@ -99,7 +99,7 @@ html { scroll-behavior: smooth; }
 /* The map never pushes the card past one screen (#1176): capped by height, kept centred at its aspect ratio. */
 .v9 .home-story-map > svg, .v9 .home-story-map svg[role="img"] { max-height: min(60vh, 560px); width: auto; max-width: 100%; margin: 0 auto; }
 .v9 .home-topic-companies { border-top: 1px solid #e7e5e4; padding: 14px 18px 16px; }
-.v9 .home-topic-companies h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: #44403c; font-weight: 600; }
+.v9 .home-topic-companies h3 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.01em; color: #44403c; font-weight: 600; }
 .v9 .home-topic-companies-note { margin: 8px 0 0; font-size: 13.5px; color: #57534e; }
 .v9 .home-topic-companies-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
 .v9 .home-topic-company { border: 1px solid #e7e5e4; border-radius: 12px; padding: 12px 14px; min-width: 0; }
@@ -1098,8 +1098,7 @@ export default function HomeV9() {
                     padding: '6px 10px 8px',
                     fontSize: 11,
                     fontWeight: 700,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
+                    letterSpacing: '0.01em',
                     color: '#78716c',
                   }}
                 >
@@ -1194,7 +1193,7 @@ export default function HomeV9() {
                 }}
               >
                 <div
-                  style={{ padding: '6px 10px 8px', fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em', color: '#78716c' }}
+                  style={{ padding: '6px 10px 8px', fontSize: 11, fontWeight: 700, letterSpacing: '0.01em', color: '#78716c' }}
                 >
                   Show results for
                 </div>
@@ -1313,7 +1312,7 @@ export default function HomeV9() {
                           </span>
                         )}
                       </span>
-                      <span className="font-mono-x" style={{ fontSize: 10, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#78716c', flexShrink: 0 }}>
+                      <span className="font-mono-x" style={{ fontSize: 10, letterSpacing: '0.01em', color: '#78716c', flexShrink: 0 }}>
                         {s.type}
                       </span>
                     </button>
@@ -1358,7 +1357,7 @@ export default function HomeV9() {
             if (trending.length === 0) return null
             return (
               <div className="v9-trending" style={{ maxWidth: 760, margin: '14px auto 0', textAlign: 'left' }}>
-                <div className="font-mono-x" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#c2410c', marginBottom: 8 }}>
+                <div className="font-mono-x" style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#c2410c', marginBottom: 8 }}>
                   <span aria-hidden="true">🔥 </span>Trending questions · {stateCode ? stateCode : 'Nationwide'}
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
@@ -1540,7 +1539,7 @@ export default function HomeV9() {
                           style={{ display: 'inline-flex', alignItems: 'baseline', gap: 4, fontSize: 11, fontWeight: 600, background: '#f5f5f4', border: '1px solid #e7e5e4', borderRadius: 999, padding: '1px 8px', color: '#57534e' }}
                         >
                           {b.count.toLocaleString('en-US')}
-                          <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#78716c', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          <span className="v9-browse-pill-badge-word" style={{ fontSize: 9.5, fontWeight: 600, color: '#78716c', letterSpacing: '0.01em' }}>
                             meetings
                           </span>
                         </span>
@@ -1596,7 +1595,7 @@ export default function HomeV9() {
                           overflow: 'hidden',
                         }}
                       >
-                        <div className="font-mono-x" style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: b.key === 'questions' ? '#c2410c' : '#78716c', padding: '11px 16px 7px' }}>
+                        <div className="font-mono-x" style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.01em', color: b.key === 'questions' ? '#c2410c' : '#78716c', padding: '11px 16px 7px' }}>
                           {b.header}
                         </div>
                         {b.items.map((it) => (
@@ -1639,7 +1638,7 @@ export default function HomeV9() {
                               style={{ flexShrink: 0, display: 'inline-flex', alignItems: 'baseline', gap: 3, fontSize: 11, fontWeight: 600, color: '#78716c' }}
                             >
                               {it.transcripts.toLocaleString('en-US')}
-                              <span style={{ fontSize: 9, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em' }}>tx</span>
+                              <span style={{ fontSize: 9, fontWeight: 600, letterSpacing: '0.01em' }}>tx</span>
                             </span>
                           </button>
                         ))}
@@ -1758,7 +1757,7 @@ export default function HomeV9() {
                         )}
                         <div style={{ padding: '14px 16px' }}>
                           {!analyzed && (
-                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
+                            <span title={light ? AI_SUMMARY_TOOLTIP : undefined} style={{ display: 'inline-block', marginBottom: 6, fontSize: 10.5, fontWeight: 600, letterSpacing: '0.01em', color: '#57534e', background: '#f5f5f4', borderRadius: 999, padding: '2px 9px' }}>
                               {light ? AI_SUMMARY_LABEL : NOT_ANALYZED}
                             </span>
                           )}
@@ -1777,7 +1776,7 @@ export default function HomeV9() {
                           {!analyzed && !light && m.evidence && (
                             <div style={{ marginTop: 8 }}>
                               {m.evidence_label && (
-                                <div style={{ fontSize: 11, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.04em', color: '#5f6b66' }}>
+                                <div style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.01em', color: '#5f6b66' }}>
                                   Mentions · {m.evidence_label}
                                 </div>
                               )}

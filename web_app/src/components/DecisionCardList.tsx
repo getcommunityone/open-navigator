@@ -279,7 +279,7 @@ export default function DecisionCardList({
               )}
 
               <div>
-                <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Sort by</div>
+                <div className="mb-2 text-xs font-semibold text-gray-500">Sort by</div>
                 <div className="inline-flex flex-wrap rounded-full border border-gray-200 bg-white p-1">
                   {SORTS.map((s) => {
                     const on = sort === s.id

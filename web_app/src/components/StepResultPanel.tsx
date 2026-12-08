@@ -64,7 +64,7 @@ function ReasonButton({ r, active, onClick }: { r: StepResultReason; active: boo
     >
       <span className="font-semibold tabular-nums">{r.count.toLocaleString()}</span>
       <span>{r.label}</span>
-      <span className={`rounded px-1 text-[10px] uppercase tracking-wide ${active ? 'bg-white/20' : bad ? 'bg-red-100' : 'bg-slate-100 text-slate-500'}`}>
+      <span className={`rounded px-1 text-[10px] ${active ? 'bg-white/20' : bad ? 'bg-red-100' : 'bg-slate-100 text-slate-500'}`}>
         {bad ? 'error' : 'skipped'}
       </span>
     </button>

@@ -141,7 +141,7 @@ export default function MeetingKindsAdminPage() {
           <label className="flex flex-col gap-0.5">
             <span className="font-medium text-slate-700">State</span>
             <input
-              className="w-16 rounded border border-slate-300 px-2 py-1.5 uppercase"
+              className="w-16 rounded border border-slate-300 px-2 py-1.5"
               value={state}
               onChange={(e) => setState(e.target.value.slice(0, 2))}
               placeholder="AL"
@@ -175,7 +175,7 @@ export default function MeetingKindsAdminPage() {
               Showing {data.items.length} of {data.total}
             </p>
             <table className="w-full border-collapse text-left text-xs">
-              <thead className="sticky top-0 bg-slate-100 text-[11px] uppercase tracking-wide text-slate-600">
+              <thead className="sticky top-0 bg-slate-100 text-[11px] text-slate-600">
                 <tr>
                   <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">Title</th>
                   <th className="border-b border-slate-300 px-2 py-1.5 font-semibold">State</th>

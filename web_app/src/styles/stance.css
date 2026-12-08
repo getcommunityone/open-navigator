@@ -305,8 +305,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-card-title {
@@ -749,8 +748,7 @@
   order: 2;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-stats dd {
@@ -787,8 +785,7 @@
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--violet-ink);
 }
 .stance-statement {
@@ -854,8 +851,7 @@ a.stance-dot {
   gap: 0 8px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-title {
@@ -1491,8 +1487,7 @@ select.stance-blank {
   margin: 0 0 4px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-side-list {
@@ -1681,8 +1676,7 @@ select.stance-blank {
   margin: 0 0 4px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink);
 }
 .stance-choice .stance-result-title {
@@ -1933,8 +1927,7 @@ select.stance-blank {
   flex: 0 0 auto;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   color: var(--ink-2);
 }
@@ -2253,8 +2246,7 @@ html.stance-snap {
   order: 2;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .stance-voices-figures dd {
@@ -2302,8 +2294,7 @@ html.stance-snap {
   font-family: var(--font-mono);
   font-size: var(--t-micro);
   font-weight: 500;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 /* The screen with quotes to read leaves out the large background word: it would sit under the text. */
@@ -2768,8 +2759,7 @@ svg[data-hero-zoom] {
   margin: 0 0 4px;
   font-family: var(--font-mono);
   font-size: var(--t-label);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--violet-ink);
 }
 .story-statement-text {
@@ -2802,8 +2792,7 @@ svg[data-hero-zoom] {
   margin: 0 0 8px;
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 .story-continuum {
@@ -3040,8 +3029,7 @@ svg[data-hero-zoom] {
 .story-next-eyebrow {
   font-family: var(--font-mono);
   font-size: var(--t-micro);
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   opacity: 0.85;
 }
 .story-next-title {
@@ -3122,8 +3110,7 @@ svg[data-hero-zoom] {
   .story-bottombar-left {
     font-family: var(--font-mono);
     font-size: var(--t-micro);
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.01em;
     color: var(--ink-2);
     white-space: nowrap;
   }
@@ -3924,7 +3911,7 @@ html.stance-snap .stance-intro {
 .stance-positions-summary { display: grid; gap: 4px; margin: 0 0 10px; }
 .stance-positions-who { margin: 0; font-size: 15px; line-height: 1.4; color: var(--ink); }
 .stance-positions-disagree { margin: 4px 0 0; font-size: 15px; line-height: 1.4; font-weight: 600; color: var(--ink); }
-.stance-voices-subhead { margin: 8px 0 2px; font-family: var(--font-mono); font-size: var(--t-micro, 12px); letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); }
+.stance-voices-subhead { margin: 8px 0 2px; font-family: var(--font-mono); font-size: var(--t-micro, 12px); letter-spacing: 0.01em; color: var(--ink-2); }
 
 /* The phone Overview (#1337, #1380): one compact stat row (number big, label small) and the real map filling the rest of
    the screen above the bottom bar. The boxed word and the headline stay in the DOM for screen readers, off screen. */
@@ -4102,8 +4089,7 @@ html.stance-snap .stance-intro {
   margin: 0;
   font-family: var(--font-mono);
   font-size: var(--t-micro, 12px);
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: 0.01em;
   color: var(--ink-2);
 }
 

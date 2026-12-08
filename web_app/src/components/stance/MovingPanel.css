@@ -3,7 +3,7 @@
 .mv-item { padding: 12px 0; border-bottom: 1px solid var(--rule); }
 .mv-head { margin: 0; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
 .mv-place { font-size: 15.5px; font-weight: 600; color: var(--ink); }
-.mv-tag { display: inline-block; font-family: var(--font-mono); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em;
+.mv-tag { display: inline-block; font-family: var(--font-mono); font-size: 10.5px;letter-spacing: 0.01em;
   padding: 1px 6px; border: 1px solid var(--rule); color: var(--ink); background: var(--paper-raised); }
 .mv-tag--acted, .mv-tag--active_debate { border-color: var(--violet-ink); color: var(--violet-ink); }
 .mv-meta { margin: 2px 0 0; font-size: 12.5px; color: var(--ink-2); }
