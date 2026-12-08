@@ -144,6 +144,12 @@ highlighted quote) are incremental too.
   - every transcript, for any topic whose fingerprint in `int_topic_keyword_hash` changed. The fingerprint is an md5 of
     the topic's phrases and its minimum phrase hits (`curated_topic_link_rule`), so editing one topic's keywords
     re-scans only that topic.
+  - A topic counts as changed when its fingerprint differs from the one recorded in
+    `intermediate.int_transcript_keyword_topic_scan` (one row per topic: `topic_id`, `topic_keyword_hash`,
+    `scanned_at`). The model's pre-hook creates that table if it is missing, and `keyword_topic_sync()` records every
+    topic's fingerprint after each run. Until #2660 a topic whose phrases matched no transcript left no rows, so it
+    looked changed on every run and re-scanned every transcript (39 topics on 8 December 2026).
+  - The two scans are separate legs of one `union all`, not an OR'd join, so Postgres plans each on its own.
 - **`keyword_topic_sync()`** then removes links a full rebuild wouldn't produce: the transcript left search or is a
   non-public recording, the topic's fingerprint is old, or the transcript was re-fetched. It also refreshes the place.
 - **`topic_transcript_link`** cuts quotes only for links new to it, or re-scanned by the latest topic-matching run
