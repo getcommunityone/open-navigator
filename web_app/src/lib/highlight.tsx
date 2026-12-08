@@ -1,3 +1,4 @@
+import { readableCase } from './readableCase'
 import type { ReactNode } from 'react'
 
 /**
@@ -12,7 +13,8 @@ import type { ReactNode } from 'react'
  * produces the `<mark>` snippet; callers pass it straight through.
  */
 export function highlightSnippet(text: string): ReactNode {
-  return text.split(/<\/?mark>/).map((seg, i) =>
+  // All-caps captions read as shouting: show them in sentence case (#2589).
+  return readableCase(text).split(/<\/?mark>/).map((seg, i) =>
     i % 2 === 1 ? (
       <mark key={i} className="bg-yellow-200 text-gray-900 rounded px-0.5">
         {seg}
