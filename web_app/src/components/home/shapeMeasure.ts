@@ -216,6 +216,8 @@ export interface Callout {
   /** The headline number, or an em dash where no side is shown. Never a made-up figure. */
   value: string
   label: string
+  /** #2626: the label without "all against" / "all for", for a card whose Public and Officials rows already give the split. */
+  plainLabel: string
   split: string | null
   rank: string | null
   line: string | null
@@ -233,6 +235,7 @@ export function calloutFor(c: CalloutInput): Callout {
     title: c.name,
     value: has ? fmt(c.sided) : '—',
     label: has ? (oneWay ? `${took}, ${oneWay}` : took) : 'no side on record',
+    plainLabel: has ? took : 'no side on record',
     split: has && !oneWay && parts.length ? parts.join(' · ') : null,
     rank: has && c.rank ? `#${c.rank.rank} of ${c.rank.total} ${c.among}` : null,
     line: has ? null : c.line ?? null,

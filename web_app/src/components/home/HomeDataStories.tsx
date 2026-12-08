@@ -96,7 +96,13 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   })
   const pending = dcFacts.isPending
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
-  const dcSubhead = (placeScope.resolved.heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
+  // #2626: on a wide screen the map title says the shown state's count ("89 meetings where data centers came up · Alabama"), so
+  // the hero line that says it again ("Alabama had 89 meetings on data centers.") is dropped there. A phone keeps it: its map
+  // title is for screen readers only (#2518).
+  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
+  const heroLine = phone ? placeScope.resolved.heroLine : null
+  const titleSaysCount = !phone && placeScope.resolved.heroLine != null
+  const dcSubhead = titleSaysCount ? null : (heroLine ?? placeScope.resolved.reason) ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
   // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
   const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
@@ -110,7 +116,6 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const pillSort = parsePillSort(sp.get('pillSort'))
   // The map's hover card goes in the text column, under Start (#1277), never over the map.
   const [cardSlot, setCardSlot] = useState<HTMLDivElement | null>(null)
-  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   // Any live topic story can be shown (#1133); a rising or heated topic with no story gets the meeting view (#1416);
   // an unknown ?topic= shows data centers.
   const topicStories = useTopicStories()
@@ -315,7 +320,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || subheadSaysCount(dcSubhead, dcCaption.basis)}>
+            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={!scope.stateCode || titleSaysCount || subheadSaysCount(dcSubhead, dcCaption.basis)}>
               {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}

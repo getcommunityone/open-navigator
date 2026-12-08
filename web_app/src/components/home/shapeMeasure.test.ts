@@ -88,7 +88,7 @@ describe('fills, rank and callout', () => {
 
   it('states a real headline, its rank and the split; an em dash where no side is shown', () => {
     const c = calloutFor({ name: 'Alabama', sided: 6, against: 6, for: 0, rank: { rank: 2, total: 9 }, among: 'states', unit: 'meetings' })
-    expect(c).toMatchObject({ title: 'Alabama', value: '6', split: null, label: 'meetings where the public took a side, all against', rank: '#2 of 9 states' })
+    expect(c).toMatchObject({ title: 'Alabama', value: '6', split: null, label: 'meetings where the public took a side, all against', plainLabel: 'meetings where the public took a side', rank: '#2 of 9 states' })
     const mixed = calloutFor({ name: 'Georgia', sided: 5, against: 3, for: 2, rank: null, among: 'states', unit: 'meetings' })
     expect(mixed).toMatchObject({ label: 'meetings where the public took a side', split: '3 against · 2 for' })
     const none = calloutFor({ name: 'Autauga County', sided: 0, against: 0, for: 0, rank: null, among: 'counties', unit: 'meetings', line: '3 meetings read.' })
