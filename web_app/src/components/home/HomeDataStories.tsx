@@ -19,6 +19,7 @@ import { useHotTopics } from '../../hooks/useHotTopics'
 import { allTopicPills, headerRowPills, parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
+import StepUpScopeLine from './StepUpScopeLine'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
@@ -290,6 +291,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           <HomeStoryCardBody
             textKey="data-centers"
             head={<>
+            <StepUpScopeLine resolved={placeScope.resolved} onBroaden={applyPlace ? () => applyPlace(null, null) : undefined} />
             <p className="font-mono-x home-story-eyebrow">Data story · {STORY.title}</p>
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
             <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>

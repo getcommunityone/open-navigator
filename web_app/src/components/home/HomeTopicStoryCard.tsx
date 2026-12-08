@@ -1,4 +1,5 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
+import StepUpScopeLine from './StepUpScopeLine'
 import { useMemo, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
 import { Link, useSearchParams } from 'react-router-dom'
@@ -118,6 +119,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
       <HomeStoryCardBody
         textKey={def.slug}
         head={<>
+        <StepUpScopeLine resolved={placeScope.resolved} onBroaden={onPlaceApply ? () => onPlaceApply(null, null) : undefined} />
         <p className="font-mono-x home-story-eyebrow">Data story · {def.title}</p>
         <h1
           id="home-story-dc"
