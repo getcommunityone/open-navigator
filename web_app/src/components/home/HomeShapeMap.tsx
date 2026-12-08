@@ -593,7 +593,10 @@ export default function HomeShapeMap(p: Props) {
         { size: labelSize, frame: [target[0], target[1], target[0] + target[2], target[1] + target[3]] },
       )
     : []
-  const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.3) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
+  // #2658: a drilled state's neighbours are context, drawn faint enough that their tint can't be read as the key's
+  // "Lighter" swatch (0.3 drew Mississippi and Georgia in the same pink). They keep their colours (#2449).
+  const NEIGHBOUR_OPACITY = 0.16
+  const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : NEIGHBOUR_OPACITY) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
   const countiesOn = Boolean(mapState) && mode !== 'loading'
   // #2533: the county outlines show as soon as the shapes are in, before (or without) their readings.
   const countiesDrawn = Boolean(mapState) && countyFeats.length > 0
@@ -612,7 +615,7 @@ export default function HomeShapeMap(p: Props) {
               <p className="text-sm font-bold text-stone-700">{callout.title}</p>
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
               {/* The Public and Officials rows below give the split, so the label doesn't say "all against" as well. */}
-              <p className="mt-1 text-sm text-stone-700">{sides ? callout.plainLabel : callout.label}</p>
+              <p className="mt-1 text-sm text-stone-700 [text-wrap:balance]">{sides ? callout.plainLabel : callout.label}</p>
               {callout.split && <p className="mt-0.5 text-sm font-semibold text-stone-700">{callout.split}</p>}
               {callout.rank && <p className="mt-1 text-sm font-bold text-stone-800" data-callout-rank="">{callout.rank}</p>}
               {callout.line && <p className="mt-1 text-sm text-stone-700">{callout.line}</p>}

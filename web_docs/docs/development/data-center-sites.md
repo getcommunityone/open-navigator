@@ -90,6 +90,24 @@ If the newest download doesn't list the site, the status becomes **no longer lis
 
 </details>
 
+## Building outlines (#2557)
+
+Each site is a point, and some points sit next to the building rather than on it. `public.data_center_site_structure`
+adds the data center building's outline where we can find it with confidence, from FEMA and Oak Ridge National
+Laboratory's [USA Structures](https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24) (CC BY 4.0).
+
+- **What we fetch:** only the buildings within 150 m of each site's point, one query per site
+  (`python -m ingestion.data_centers.structures`). They land in `bronze.bronze_usa_structure` (one row per building,
+  with its outline as PostGIS geometry). Each (site, building) pair goes in
+  `bronze.bronze_data_center_structure_candidate`.
+- **Which building:** one per site, never a house.
+  - The non-residential building the point falls inside (`contains_point`).
+  - Otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m (`nearest_large`).
+  - Otherwise none, and the site keeps its point. A guessed outline would be worse than a point.
+- **Why no data center class:** USA Structures files data centers under Industrial ("High Technology" or "Light") or
+  Commercial. So the match uses the site's position, not the building's class.
+- **Where it shows:** the satellite view of a single site draws the outline (#2663, below).
+
 ## The site card and the building outline (#2663)
 
 `GET /api/data-centers/site-points` returns, per site, what the record knows: `county`, `status_as_of`,

@@ -1340,7 +1340,8 @@ These are **commercial peers** in local government data, meeting intelligence, l
 
 **In this section:**
 - Hearing trackers: [Data Center Fights](#data-center-fights) · [Siting Radar](#siting-radar) · [Pennsylvania Data Center Ordinance Tracker](#pennsylvania-data-center-ordinance-tracker) · [NC GovWatch](#nc-govwatch) · [Data Centers Atlas](#data-centers-atlas) · [GridWatch USA, The Docket](#gridwatch-usa-the-docket) · [GovMeet](#govmeet)
-- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Epoch AI](#epoch-ai-ai-data-centers) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg)
+- Facility inventories: [Public Evidence Project](#public-evidence-project) · [US Data Center Registry (SueDataCenters.org)](#us-data-center-registry-suedatacentersorg) · [Epoch AI](#epoch-ai-ai-data-centers) · [Compute Atlas](#compute-atlas) · [US Data Centers by State (greencalculus)](#us-data-centers-by-state-greencalculus) · [DCMap.us](#dcmapus) · [Cleanview](#cleanview) · [Pew Research Center](#pew-research-center-data-centers) · [Data Center Record](#data-center-record) · [Geolocity](#geolocity) · [ZoningLabs](#zoninglabs) · [Data Center Map](#data-center-map) · [ITAMG](#itamg) · [FracTracker](#fractracker-alliance-us-data-centers-tracker) · [Erin Brockovich](#erin-brockovich-data-center-map)
+- Building outlines: [USA Structures](#usa-structures-fema-and-oak-ridge-national-laboratory)
 
 Trackers and inventories of U.S. data center hearings and facilities. Some are civic projects, some are commercial peers.
 We checked each one's terms, license and robots.txt on **25 Nov 2026**; the evidence, with quotes, is in
@@ -1708,6 +1709,93 @@ Counts quoted below are what each source states about itself on that date, not f
  title = {Data center locations},
  url = {https://www.itamg.com/data-center-locations/},
  note = {Terms not read; reference only.}
+}
+```
+
+### FracTracker Alliance: U.S. Data Centers Tracker
+
+**Organization:** FracTracker Alliance (nonprofit)
+**What they do:** An open-access, facility-level map and dataset of existing, permitted and proposed U.S. data centers.
+Each site has its status, megawatts, operator, power and cooling, community pushback, and the news and public records it
+came from.
+
+- **Map:** https://experience.arcgis.com/experience/5a4d072ad01449bba5698a80103fb909/page/Map
+- **How we reference them:** Ask first. We cite and link the tracker, but import nothing from it.
+  - The map's methodology says the data "can be downloaded, shared, and used by anyone (with credit to FracTracker)".
+  - FracTracker's terms (https://www.fractracker.org/terms-of-service/, updated 11/20/25) are narrower:
+    - They name no open license.
+    - "Only Site and App content within the Public Domain, or for which express permission has been given to you ...
+      can be copied, transmitted, published, distributed, or sold."
+    - Downloads are limited to three states per request, and "the complete underlying database is not available for
+      direct download"; organizations are asked to write to info@fractracker.org.
+  - We'll ask before importing.
+  - Checked 8 Dec 2026 ([#2557](https://github.com/getcommunityone/open-navigator/issues/2557)).
+- **License / use:** No open license. Credit as: "Data provided by FracTracker Alliance (2026)."
+
+```bibtex
+@misc{fractracker_data_centers,
+ author = {{FracTracker Alliance}},
+ title = {U.S. Data Centers Tracker},
+ year = {2026},
+ url = {https://experience.arcgis.com/experience/5a4d072ad01449bba5698a80103fb909/page/Map},
+ note = {No open license; terms limit copying and bulk download. Cited and linked; not imported.}
+}
+```
+
+### Erin Brockovich: data center map
+
+**Organization:** Brockovich Inc. (Erin Brockovich)
+**What they do:** A crowdsourced map of U.S. AI data centers (operational, under construction and proposed) with
+community-submitted reports of concerns such as water, power and planning. Launched in May 2026; press coverage counted
+more than 8,000 community reports by later in the year.
+
+- **Map:** https://brockovichdatacenter.com/
+- **How we reference them:** Ask first. We cite and link the map, but import nothing from it.
+  - Its terms (https://brockovichdatacenter.com/terms.html, effective January 1, 2026) forbid anyone to "probe,
+    scrape, or gain unauthorized access to the Site, its map data". Questions go through its reporting form ("Other");
+    the page gives erin@brockovich.com when the form fails.
+  - Its site locations are "compiled from Compute Atlas and Epoch AI (both CC BY 4.0)", which we already use. What only
+    it holds is the community reports.
+  - Permission request for report counts and concerns per site: [#2578](https://github.com/getcommunityone/open-navigator/issues/2578).
+  - Checked 8 Dec 2026 ([#2557](https://github.com/getcommunityone/open-navigator/issues/2557)).
+- **License / use:** No open license. Link only until written permission is given.
+
+```bibtex
+@misc{brockovich_data_centers,
+ author = {{Brockovich Inc.}},
+ title = {Erin Brockovich Data Center Map},
+ year = {2026},
+ url = {https://brockovichdatacenter.com/},
+ note = {Written permission required for reuse. Cited and linked; not imported.}
+}
+```
+
+### USA Structures (FEMA and Oak Ridge National Laboratory)
+
+**Organization:** Oak Ridge National Laboratory (ORNL) and FEMA's Geospatial Response Office, published by Esri's
+federal data team
+**What they do:** The outline of every U.S. building over 450 sq ft, with its occupancy class (residential, commercial,
+industrial, government and others), floor area, height and address. Checked for updates once a year.
+
+- **Item:** https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24
+- **How we use them:** We fetch only the buildings near our data center sites, never the whole layer. That's one query
+  per site to the layer's public query API, one second apart, identified as open-navigator
+  (`python -m ingestion.data_centers.structures`, [#2557](https://github.com/getcommunityone/open-navigator/issues/2557)).
+  Each site gets at most one outline (`public.data_center_site_structure`), and never a house:
+  - the non-residential building its point falls inside;
+  - otherwise, the nearest non-residential building of at least 20,000 sq ft within 100 m;
+  - otherwise none, and the site keeps its point.
+- **Later:** the same layer could give outlines for hospitals and other places we already hold as points.
+- **License / use:** CC BY 4.0. Credit as: "USA Structures: Oak Ridge National Laboratory and FEMA Geospatial Response
+  Office."
+
+```bibtex
+@misc{usa_structures,
+ author = {{Oak Ridge National Laboratory} and {FEMA Geospatial Response Office}},
+ title = {USA Structures},
+ publisher = {Esri Federal Data},
+ url = {https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24},
+ note = {CC BY 4.0. Building outlines over 450 sq ft for the United States and territories.}
 }
 ```
 

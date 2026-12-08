@@ -15,9 +15,9 @@ export default function RankStrip({ strip, open: openProp = false }: { strip: Ra
   // The label sits over its bar, pulled in at the ends so it never runs past the strip.
   const pos = strip.at >= 0 ? ((strip.at + 0.5) / n) * 100 : null
   return (
-    <div className="mt-1 text-[0.68rem] leading-tight text-stone-600" data-rank-strip="">
+    <div className="mt-1 text-[0.8rem] leading-tight text-stone-700" data-rank-strip="">
       {strip.label && pos != null && (
-        <div className="relative h-3.5">
+        <div className="relative h-4">
           <span className="absolute whitespace-nowrap font-semibold text-stone-800" style={{ left: `${pos}%`, transform: `translateX(-${pos}%)` }} data-rank-label="">
             {strip.label}
           </span>

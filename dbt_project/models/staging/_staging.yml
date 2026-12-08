@@ -1949,6 +1949,32 @@ sources:
             description: "The registry's id; primary key."
           - name: record
             description: "The whole CSV row, header -> value."
+      - name: bronze_usa_structure
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 90, period: day}
+        description: >
+          FEMA / Oak Ridge National Laboratory USA Structures building outlines (CC BY 4.0;
+          https://www.arcgis.com/home/item.html?id=0ec8512ad21e4bb987d7e848d14e7e24), only the buildings near our data
+          center sites (#2557), one row per building UUID, with the outline as PostGIS MultiPolygon (SRID 4326). Landed
+          by `python -m ingestion.data_centers.structures`. raw keeps every published attribute.
+        columns:
+          - name: structure_uuid
+            description: "The layer's UUID; primary key."
+          - name: occ_cls
+            description: "Occupancy class as published (Residential, Commercial, Industrial, Government, ...)."
+          - name: geom
+            description: "The building outline, MultiPolygon, SRID 4326."
+      - name: bronze_data_center_structure_candidate
+        description: >
+          Every (data center site, nearby building) pair the USA Structures loader found (#2557): the buildings within
+          radius_m of the site's point. Primary key (data_center_site_id, structure_uuid). dbt picks one per site.
+        columns:
+          - name: data_center_site_id
+            description: "public.data_center_site key."
+          - name: structure_uuid
+            description: "bronze_usa_structure key."
       - name: bronze_data_center_facility_public_evidence
         config:
           loaded_at_field: last_seen_at
