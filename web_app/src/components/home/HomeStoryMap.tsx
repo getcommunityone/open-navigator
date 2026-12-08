@@ -43,6 +43,7 @@ interface Ghost {
 function frozenCopy(svg: SVGSVGElement): SVGSVGElement {
   const c = svg.cloneNode(true) as SVGSVGElement
   for (const a of ['data-map', 'data-national-grid', 'data-zoom', 'data-grid-complete', 'tabindex', 'role', 'aria-label', 'aria-activedescendant', 'aria-describedby']) c.removeAttribute(a)
+  c.querySelectorAll('[data-hover-drill-cue]').forEach((e) => e.remove())
   c.setAttribute('aria-hidden', 'true')
   c.setAttribute('focusable', 'false')
   c.querySelectorAll('[data-state],[data-box],[data-group],[tabindex],title').forEach((e) => {

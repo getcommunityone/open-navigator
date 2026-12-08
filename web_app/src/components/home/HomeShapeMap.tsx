@@ -40,16 +40,16 @@ import NotCheckedPattern from './NotCheckedPattern'
 import { useFlyingFrame } from './useFlyingFrame'
 import {
   COUNTY_LIGHT,
-  SLOTS,
   acrossStateNote,
   areaSlotColours,
   calloutFor,
   countsSlotColours,
   countyFills,
+  leanLine,
+  solidColour,
   countySourceNote,
   sharedColourLine,
   countyMeasures,
-  fillStops,
   fitFrame,
   rankOf,
   rankStrip,
@@ -121,26 +121,6 @@ interface Props {
 interface Hover {
   kind: 'state' | 'county'
   id: string
-}
-
-/** A fill from slice colours: one flat colour, or a left-to-right split drawn as a hard-edged gradient. */
-function Fills({ id, colours, span }: { id: string; colours: readonly string[] | null; /** A gradient across these map units (x0, x1), not across its own shape. */ span?: [number, number] }) {
-  if (!colours) return null
-  const f = fillStops(colours)
-  if ('flat' in f) return null
-  return (
-    <linearGradient id={id} x1={span ? span[0] : '0'} x2={span ? span[1] : '1'} y1="0" y2="0" gradientUnits={span ? 'userSpaceOnUse' : undefined}>
-      {f.stops.flatMap((s, k) => {
-        const end = f.stops[k + 1]?.offset ?? 1
-        return [<stop key={`${k}a`} offset={s.offset} stopColor={s.colour} />, <stop key={`${k}b`} offset={end} stopColor={s.colour} />]
-      })}
-    </linearGradient>
-  )
-}
-const fillOf = (id: string, colours: readonly string[] | null): string => {
-  if (!colours) return COUNTY_LIGHT
-  const f = fillStops(colours)
-  return 'flat' in f ? f.flat : `url(#${id})`
 }
 
 /**
@@ -238,6 +218,8 @@ export default function HomeShapeMap(p: Props) {
     }
     return m
   }, [featByCode, stanceBy, meetings, maxMeetings, hasStance, restrict])
+  // One solid fill per state (#2431, owner: no left-to-right split): the state's leaning colour on the national scale.
+  const stateFill = useMemo(() => new Map([...stateColours].map(([code, c]) => [code, solidColour(c, restrict)] as const)), [stateColours, restrict])
   const stateSidedBy = useMemo(() => new Map([...stanceBy].map(([c, st]) => [c, stateSided(st)])), [stanceBy])
 
   // --- The same measure at county level, for the drilled state.
@@ -302,12 +284,8 @@ export default function HomeShapeMap(p: Props) {
   const countyMeetings = useMemo(() => new Map([...placed.byCounty].map(([id, ps]) => [id, ps.reduce((a, x) => a + x.meetings, 0)])), [placed])
   const countiesHaveSides = [...countySided.values()].some((n) => n > 0)
   // #2431: every county is colour coded on the states' scale: its own readings where they reach the rule, else its state's colour.
-  const stateOwn = shownState ? (stateColours.get(shownState) ?? null) : null
-  const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, stateOwn ?? new Array<string>(SLOTS).fill(COUNTY_LIGHT)), [countyFeats, countyColours, stateOwn])
-  const stateSpan = useMemo<[number, number] | undefined>(() => {
-    const f = shownState ? featByCode.get(shownState) : null
-    return f ? [f.bbox[0], f.bbox[2]] : undefined
-  }, [shownState, featByCode])
+  const stateOwn = shownState ? (stateFill.get(shownState) ?? COUNTY_LIGHT) : COUNTY_LIGHT
+  const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, stateOwn, restrict), [countyFeats, countyColours, stateOwn, restrict])
 
   const drilledSt = mapState ? stanceBy.get(mapState) : undefined
   const nationalSide = Boolean(drilledSt && (drilledSt.readingFill === 'for' || drilledSt.readingFill === 'against' || stateSided(drilledSt) > 0 || (drilledSt.public_against_meetings ?? 0) > 0))
@@ -406,16 +384,21 @@ export default function HomeShapeMap(p: Props) {
     const code = h?.id ?? mapState
     if (!code) return null
     const st = stanceBy.get(code)
-    return calloutFor({
+    const against = Math.max(0, st?.speakers_against ?? 0)
+    const forN = Math.max(0, st?.speakers_for ?? 0)
+    const c = calloutFor({
       name: stateName(code),
       sided: stateSided(st),
-      against: Math.max(0, st?.speakers_against ?? 0),
-      for: Math.max(0, st?.speakers_for ?? 0),
+      against,
+      for: forN,
       rank: rankOf(stateSidedBy, code),
       among: 'states',
       unit: 'meetings',
       line: st?.readingNote ?? ((meetings.get(code) ?? 0) > 0 ? `${plural(meetings.get(code) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : 'No meetings found.'),
     })
+    // #2431: the state's band in words, the same one its solid colour shows ("Georgia leaned against: 18 against, 4 for.").
+    const lean = stateSided(st) > 0 ? leanLine(stateName(code), against, forN) : null
+    return lean ? { ...c, line: lean } : c
   }
   const shown = hover ?? (mapState ? { kind: 'state' as const, id: mapState } : null)
   const callout = infoFor(shown)
@@ -457,9 +440,7 @@ export default function HomeShapeMap(p: Props) {
 
   // --- Colours and key.
   const countyFill = (id: string): string => {
-    const f = fills.get(id)
-    if (!f) return COUNTY_LIGHT
-    return f.own ? fillOf(`cg-${id}`, f.colours) : fillOf(`sgs-${shownState}`, f.colours)
+    return fills.get(id)?.colour ?? COUNTY_LIGHT
   }
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
@@ -519,18 +500,12 @@ export default function HomeShapeMap(p: Props) {
             {...keyNav.svgProps}
           >
             <NotCheckedPattern />
-            <defs>
-              {[...stateColours].map(([code, c]) => <Fills key={code} id={`sg-${code}`} colours={c} />)}
-              {[...countyColours].map(([id, c]) => <Fills key={id} id={`cg-${id}`} colours={c} />)}
-              {shownState && <Fills id={`sgs-${shownState}`} colours={stateOwn} span={stateSpan} />}
-            </defs>
             {/* The states: shapes, the neighbours of the drilled state and, until its counties are ready, the state itself. */}
             <g data-states="" strokeLinejoin="round">
               {stateFeats.map((f) => {
                 const code = STATE_FIPS_TO_CODE[f.id]
                 if (!code) return null
-                const colours = stateColours.get(code) ?? null
-                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : fillOf(`sg-${code}`, colours)
+                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : (stateFill.get(code) ?? COUNTY_LIGHT)
                 return (
                   <path
                     key={f.id}
