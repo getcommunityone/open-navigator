@@ -101,6 +101,21 @@ describe('fills, rank and callout', () => {
     const [, , w2, h2] = fitFrame([0, 0, 900, 100], 983 / 618)
     expect(w2 / h2).toBeCloseTo(983 / 618, 5)
   })
+
+  it('#2605: with a right inset the box fits into the area left of the panel, aspect kept', () => {
+    const aspect = 983 / 618
+    for (const box of [[100, 100, 160, 260], [0, 0, 900, 100], [300, 50, 420, 140]] as [number, number, number, number][]) {
+      const [x, y, w, h] = fitFrame(box, aspect, 0.14, 60, 0.3)
+      expect(w / h).toBeCloseTo(aspect, 5)
+      // The box's east edge ends left of the panel (the right 30% of the frame), the west edge inside the frame.
+      expect(box[2]).toBeLessThanOrEqual(x + w * 0.7 + 1e-9)
+      expect(box[0]).toBeGreaterThanOrEqual(x - 1e-9)
+      expect(box[1]).toBeGreaterThanOrEqual(y - 1e-9)
+      expect(box[3]).toBeLessThanOrEqual(y + h + 1e-9)
+    }
+    // No inset: the fit is unchanged.
+    expect(fitFrame([100, 100, 160, 260], aspect, 0.14, 60, 0)).toEqual(fitFrame([100, 100, 160, 260], aspect))
+  })
 })
 
 describe('counties without their own reading are grey Unknown (#2468, reverses #2441)', () => {

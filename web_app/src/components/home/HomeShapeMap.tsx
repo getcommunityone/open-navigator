@@ -76,6 +76,8 @@ import {
 import type { PlaceCount } from '../stance/StoryCountyMap'
 
 const AR = COUNTRY_FRAME[2] / COUNTRY_FRAME[3]
+/** #2605: the numbers card over the map (`md:w-56`, 224 px), its `right-2` offset (8 px) and an 8 px gap. */
+const CALLOUT_OVER_MAP_PX = 224 + 8 + 8
 const BUBBLE_FILL = 'rgba(15, 118, 110, 0.62)'
 const fmt = (n: number) => n.toLocaleString('en-US')
 const plural = (n: number, one: string, many: string) => `${fmt(n)} ${n === 1 ? one : many}`
@@ -353,11 +355,18 @@ export default function HomeShapeMap(p: Props) {
   const showSites = choice.layer === 'sites'
   const showTowns = Boolean(mapState) && mode === 'cities' && !showSites
 
+  // #2518/#2544: on a wide screen the numbers card sits in the text column under Start on the page's own place; else over the
+  // map's right edge (on a phone it follows the key under the map).
+  const calloutInColumn = !phone && Boolean(slot) && Boolean(p.calloutInSlot)
   // --- The camera.
+  // #2605: with the numbers card over the map's right edge, the drilled state is fitted into the area left of it (the card's
+  // width, its offset and a gap), so no county hides behind the card. In the column or on a phone the fit is unchanged.
+  const calloutOverMap = Boolean(mapState) && !phone && !calloutInColumn
+  const rightInset = calloutOverMap && drawnW > 0 ? CALLOUT_OVER_MAP_PX / drawnW : 0
   const target: ViewBox = useMemo(() => {
     const f = mapState ? featByCode.get(mapState) : null
-    return f ? fitFrame(f.bbox, AR) : COUNTRY_FRAME
-  }, [mapState, featByCode])
+    return f ? fitFrame(f.bbox, AR, 0.14, 60, rightInset) : COUNTRY_FRAME
+  }, [mapState, featByCode, rightInset])
   const svgReady = Boolean(statesTopo && byState != null)
   useFlyingFrame(svgRef, target, reduced, svgReady && !p.stanceLoading, { flyIn: p.flyIn, onSettled: p.onSettled })
 
@@ -559,11 +568,8 @@ export default function HomeShapeMap(p: Props) {
   const countiesDrawn = Boolean(mapState) && countyFeats.length > 0
   const placesFailed = Boolean(mapState) && places.isError
 
-  // #2518: on a wide screen the card sits in the text column under Start (never over the map's east edge); on a phone it
-  // follows the key under the map; with no column to hold it (a page without the slot) it stays over the map as before.
   // #2544: only on the page's own place; after a drill from the national map the column holds the hover quote card (with its
-  // video), so the numbers card stays over the map's right edge.
-  const calloutInColumn = !phone && Boolean(slot) && Boolean(p.calloutInSlot)
+  // video), so the numbers card stays over the map's right edge (`calloutInColumn`, above).
   const calloutClass = calloutInColumn
     ? 'mt-3 rounded-lg border border-stone-200 bg-white p-3 shadow-sm'
     : 'mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-56 md:max-h-[calc(100%-1rem)] md:overflow-y-auto'
