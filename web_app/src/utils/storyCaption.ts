@@ -19,8 +19,15 @@
 //      Alabama talked about data centers in 2 meetings. …") and the subhead starts with the place.
 //   b. disagreement ("[Place] is divided on [topic]."): officials sided against the public at volume, or
 //      counted speakers split for and against.
+//   r. state_rising (#2464): where the topic is rising, as a share of recorded meetings (the topicsYoy rule), from both
+//      years' real counts: nationally the fastest-rising state with a clear lead ("[America]'s fastest-rising state on [T]
+//      is Texas: up 2.4 times on last year."), for a state its own rise ("[Ohio] is talking about [T] more and more: up
+//      80% on last year.").
 //   c. state_gap: the place leads the other states by meetings per 100,000 residents (Census ACS population, #2094; a state
 //      needs STATE_GAP_MIN_MEETINGS and a population on record), or the places in its state by meetings; a near tie names both.
+//      Conclusion first (#2464): "[America]'s most talkative state on [T] is South Dakota.", "[Ohio] talks about [T] more
+//      than any other state." state_least: a state that talks about it less than any other state. A title never says
+//      "population" or "per 100,000": the method is in the basis.
 //   d. volume: the place's meeting count.
 //   e. question: the topic's question.
 // Then the recorded record checks the result (#1289, utils/stanceEvidence): a stance headline whose side is the opposite of
@@ -85,6 +92,17 @@ export const STATE_GAP_MIN_MEETINGS = 50
 export const STATE_RANK_MAX = 3
 /** (c) City scope: meetings the place needs before it is ranked among its state's places. */
 export const PLACE_GAP_MIN_MEETINGS = 10
+/**
+ * (c2, #2464) "less than any other state": at least this many states listed, every one with a population, so the claim
+ * holds against every state (a state not listed has no meetings on the topic).
+ */
+export const LEAST_MIN_STATES = 50
+/** (r, #2464) Rising: this year's share of recorded meetings at least this many times last year's (1.5 = up 50%). */
+export const RISING_MIN_GROWTH = 1.5
+/** (r) Rising: meetings on the topic last year before a state's rise is measured (a rise from a handful is noise). */
+export const RISING_MIN_LAST_YEAR_MEETINGS = 10
+/** (r) National: the fastest state's growth over the next state's before it is named the fastest. */
+export const RISING_MIN_LEAD = 1.25
 
 // --- per-topic copy ------------------------------------------------------------------------------------------------
 
@@ -238,7 +256,9 @@ export type CaptionKind =
   | 'disagreement'
   | 'sentiment'
   | 'wider_sentiment'
+  | 'state_rising'
   | 'state_gap'
+  | 'state_least'
   | 'volume'
   | 'question'
   | 'insufficient'
@@ -332,7 +352,6 @@ const fillTopic = (parts: StoryTitlePart[], topic: string) =>
 /** "In 283 meetings across 32 states, the public mostly opposed data centers." (no "AI reading" in visible copy, #1222: the map legend discloses it) */
 const opposedBasis = (against: number, where: string, object: string, who: Who = 'public') =>
   `In ${meetingsWord(against)} ${where}, ${who === 'public' ? PUBLIC_OPPOSED : WHO[who].opposed} ${object}.`
-const ORDINALS = ['', '', '2nd', '3rd', '4th', '5th']
 /** The facts answer the scope asked for (never a stale scope's numbers under the new label). */
 function factsMatchScope(facts: TopicCaptionFacts, scope: StoryScope): boolean {
   const want = scope.stateCode ?? null
@@ -597,7 +616,11 @@ function pickLegacy(copy: CaptionCopy, topicKey: string, facts: TopicCaptionFact
   const wider = widerFn ? widerFn() : stanceVerb ? widerSentiment(copy, facts, label, level, scope.stateName ?? null) : null
   if (wider) return wider
 
-  // (c) Volume with state differences.
+  // (r) Where the topic is rising (#2464), compared as a share of recorded meetings.
+  const rising = stateRising(copy, facts, scope)
+  if (rising) return rising
+
+  // (c) The most (or, for a state, the least) per capita.
   const gap = stateGap(copy, facts, scope)
   if (gap) return gap
 
@@ -869,9 +892,13 @@ const fmtRate = (n: number) => n.toLocaleString('en-US', { minimumFractionDigits
 const RANKED_BY = 'Ranked by meetings per 100,000 residents:'
 const RATE_BASIS = 'Rates use Census ACS population.'
 
+const RANK_WORDS = ['', '', 'second', 'third']
+
 function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
   // States are ranked by meetings per 100,000 residents (#2094), never by raw count: the biggest states would always lead.
   // A state needs STATE_GAP_MIN_MEETINGS and a population on record; one without a population is left out, never estimated.
+  // #2464: the title is the conclusion ("Ohio talks about pickleball more than any other state."); the method (the rate
+  // per 100,000 and the Census population) stays in the basis, never in the title.
   const states = facts.states
     .filter((s) => s.meetings >= STATE_GAP_MIN_MEETINGS && s.population != null && s.population > 0)
     .map((s) => ({ ...s, rate: (s.meetings / s.population!) * 100_000 }))
@@ -887,9 +914,9 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     if (!mine || mine.meetings < PLACE_GAP_MIN_MEETINGS || !next || mine.meetings <= next.meetings) return null
     return {
       kind: 'state_gap',
-      template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(mine.meetings)}, more than any other place in ${scope.stateName}.`],
+      template: [P, ' talks about ', T, ` more than any other place in ${scope.stateName}.`],
       place: storyScopeLabel(scope),
-      basis: `Then ${next.name}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
+      basis: `${storyScopeLabel(scope)} ${copy.verb} ${copy.topic} in ${meetingsWord(mine.meetings)}. Then ${next.name}, ${meetingsWord(next.meetings)}. ${COVERAGE}`,
       ai: false,
     }
   }
@@ -899,12 +926,13 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
     // scope selector) reads America, never the top state (#1935, CLAUDE.md scope label rule).
     const [top, next] = states
     if (!top || !next || total <= 0) return null
+    const counted = `America ${copy.verb} ${copy.topic} in ${meetingsWord(total)}.`
     if (top.rate >= STATE_GAP_MIN_RATIO * next.rate) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} had the most for its population.`],
+        template: [P, '\u2019s most talkative state on ', T, ` is ${name(top)}.`],
         place: 'America',
-        basis: `${RANKED_BY} ${fmtRate(top.rate)} in ${name(top)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${fmtRate(top.rate)} in ${name(top)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
@@ -914,9 +942,9 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
       const rates = fmtRate(top.rate) === fmtRate(next.rate) ? `${fmtRate(top.rate)} in each` : `${fmtRate(top.rate)} in ${name(top)}, ${fmtRate(next.rate)} in ${name(next)}`
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${meetingsWord(total)}. ${name(top)} and ${name(next)} led for their population.`],
+        template: [P, '\u2019s most talkative states on ', T, ` are ${name(top)} and ${name(next)}.`],
         place: 'America',
-        basis: `${RANKED_BY} ${rates}. ${third ? `Then ${name(third)}, ${fmtRate(third.rate)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${rates}. ${third ? `Then ${name(third)}, ${fmtRate(third.rate)}. ` : ''}${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
@@ -925,33 +953,132 @@ function stateGap(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope
 
   // State scope: the state's rank among the states by rate.
   const idx = states.findIndex((s) => s.state_code === scope.stateCode)
-  if (idx < 0) return null
-  const mine = states[idx]!
-  const lead = meetingsWord(mine.meetings)
-  if (idx === 0) {
-    const next = states[1]
-    if (next && mine.rate > next.rate) {
+  if (idx >= 0) {
+    const mine = states[idx]!
+    const counted = `${name(mine)} ${copy.verb} ${copy.topic} in ${meetingsWord(mine.meetings)}.`
+    if (idx === 0) {
+      const next = states[1]
+      if (next && mine.rate > next.rate) {
+        return {
+          kind: 'state_gap',
+          template: [P, ' talks about ', T, ' more than any other state.'],
+          place: storyScopeLabel(scope),
+          basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+          ai: false,
+        }
+      }
+    }
+    // Ranked 2nd or 3rd, and strictly ahead of the state below (a tie has no rank to state).
+    const below = states[idx + 1]
+    if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.rate > mine.rate && (!below || mine.rate > below.rate)) {
       return {
         kind: 'state_gap',
-        template: [P, ` ${copy.verb} `, T, ` in ${lead}, more than any other state for its population.`],
+        template: [P, ' talks about ', T, ` the ${RANK_WORDS[idx + 1]} most of any state.`],
         place: storyScopeLabel(scope),
-        basis: `${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Then ${name(next)}, ${fmtRate(next.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+        basis: `${counted} ${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmtRate(s.rate)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
         ai: false,
       }
     }
   }
-  // Ranked 2nd or 3rd, and strictly ahead of the state below (a tie has no rank to state).
-  const below = states[idx + 1]
-  if (idx > 0 && idx + 1 <= STATE_RANK_MAX && states[idx - 1]!.rate > mine.rate && (!below || mine.rate > below.rate)) {
+  return stateLeast(copy, facts, scope)
+}
+
+/**
+ * #2464 (state scope): the state talks about the topic less than any other state, by meetings per 100,000 residents. "Less
+ * than any other" must hold against every state, not only the ranked ones, so it is said only when every listed state has a
+ * population on record and at least LEAST_MIN_STATES are listed (a state missing from the list has no meetings on the
+ * topic, so it would be lower still), and the state itself has STATE_GAP_MIN_MEETINGS (its rate is no fluke of a few).
+ */
+function stateLeast(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
+  if (!scope.stateCode || scope.city) return null
+  const listed = facts.states.filter((s) => s.meetings > 0)
+  if (listed.length < LEAST_MIN_STATES || listed.some((s) => s.population == null || s.population <= 0)) return null
+  const ranked = listed
+    .map((s) => ({ ...s, rate: (s.meetings / s.population!) * 100_000 }))
+    .sort((a, b) => a.rate - b.rate || a.state_code.localeCompare(b.state_code))
+  const [last, above] = ranked
+  if (!last || !above || last.state_code !== scope.stateCode || last.meetings < STATE_GAP_MIN_MEETINGS || !(last.rate < above.rate)) return null
+  const name = (s: { state: string | null; state_code: string }) => s.state ?? s.state_code
+  return {
+    kind: 'state_least',
+    template: [P, ' talks about ', T, ' less than any other state.'],
+    place: storyScopeLabel(scope),
+    basis: `${name(last)} ${copy.verb} ${copy.topic} in ${meetingsWord(last.meetings)}. ${RANKED_BY} ${fmtRate(last.rate)} in ${name(last)}, the lowest of ${fmt(ranked.length)} states. Next lowest: ${name(above)}, ${fmtRate(above.rate)}. ${RATE_BASIS} ${COVERAGE}`,
+    ai: false,
+  }
+}
+
+interface Rise {
+  state_code: string
+  state: string | null
+  m1: number
+  r1: number
+  m0: number
+  r0: number
+  /** This year's share of recorded meetings over last year's (2.4 = up 2.4 times). */
+  growth: number
+}
+
+/** A state's rise, or null without both years' real counts and the floors (#2464: no trend without both years). */
+function riseOf(s: TopicCaptionFacts['states'][number]): Rise | null {
+  const m1 = s.meetings_this_year
+  const m0 = s.meetings_last_year
+  const r1 = s.recorded_this_year
+  const r0 = s.recorded_last_year
+  if (m1 == null || m0 == null || r1 == null || r0 == null || r1 <= 0 || r0 <= 0) return null
+  // A share over 100% is a broken join, never a value to state.
+  if (m1 > r1 || m0 > r0) return null
+  if (m1 < STATE_GAP_MIN_MEETINGS || m0 < RISING_MIN_LAST_YEAR_MEETINGS) return null
+  return { state_code: s.state_code, state: s.state, m1, r1, m0, r0, growth: m1 / r1 / (m0 / r0) }
+}
+
+/** "up 80%", "up 2.4 times" (from twice last year's share). */
+function riseLabel(g: number): string {
+  if (g >= 2) return `up ${(Math.round(g * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 })} times`
+  return `up ${Math.round((g - 1) * 100)}%`
+}
+
+const fmtShare = (m: number, r: number) => `${((m / r) * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+const SHARE_NOTE = "Compared as a share of each state's recorded meetings, so more recordings don't count as growth."
+
+/**
+ * #2464: where the topic is rising, compared as a share of recorded meetings (the topicsYoy rule), so a growing recordings
+ * base never fakes growth. National: the fastest-rising state, only with a clear lead over the next. State: the state's own
+ * rise. City: none (the counts are the state's, and a city never borrows its state's title).
+ */
+function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StoryScope): Caption | null {
+  if (scope.city) return null
+  const y1 = facts.this_year ? `${facts.this_year} so far` : 'this year so far'
+  const y0 = facts.last_year ?? 'last year'
+  const name = (s: Rise) => s.state ?? s.state_code
+  const detail = (s: Rise) =>
+    `${name(s)}'s meetings on ${copy.topic} were ${fmtShare(s.m1, s.r1)} of its recorded meetings in ${y1} (${fmt(s.m1)} of ${fmt(s.r1)}), up from ${fmtShare(s.m0, s.r0)} in ${y0} (${fmt(s.m0)} of ${fmt(s.r0)}).`
+  if (!scope.stateCode) {
+    const rises = facts.states
+      .map(riseOf)
+      .filter((r): r is Rise => r != null)
+      .sort((a, b) => b.growth - a.growth || a.state_code.localeCompare(b.state_code))
+    const [top, next] = rises
+    if (!top || !next || top.growth < RISING_MIN_GROWTH || top.growth < RISING_MIN_LEAD * next.growth) return null
+    const then = next.growth > 1 ? `Next fastest: ${name(next)}, ${riseLabel(next.growth)}.` : ''
     return {
-      kind: 'state_gap',
-      template: [P, ` ${copy.verb} `, T, ` in ${lead}, the ${ORDINALS[idx + 1]} most of any state for its population.`],
-      place: storyScopeLabel(scope),
-      basis: `${RANKED_BY} ${fmtRate(mine.rate)} in ${name(mine)}. Ahead: ${states.slice(0, idx).map((s) => `${name(s)} (${fmtRate(s.rate)})`).join(', ')}. ${RATE_BASIS} ${COVERAGE}`,
+      kind: 'state_rising',
+      template: [P, '\u2019s fastest-rising state on ', T, ` is ${name(top)}: ${riseLabel(top.growth)} on last year.`],
+      place: 'America',
+      basis: [detail(top), then, SHARE_NOTE, COVERAGE].filter(Boolean).join(' '),
       ai: false,
     }
   }
-  return null
+  const own = facts.states.find((s) => s.state_code === scope.stateCode)
+  const mine = own ? riseOf(own) : null
+  if (!mine || mine.growth < RISING_MIN_GROWTH) return null
+  return {
+    kind: 'state_rising',
+    template: [P, ' is talking about ', T, ` more and more: ${riseLabel(mine.growth)} on last year.`],
+    place: storyScopeLabel(scope),
+    basis: [detail(mine), SHARE_NOTE, COVERAGE].join(' '),
+    ai: false,
+  }
 }
 
 /** The caption as one plain sentence (for a tile, an aria-label or a test): the blanks filled in. */
@@ -1012,7 +1139,9 @@ export function captionSubhead(caption: Caption, topicKey: string, scope: StoryS
     case 'insufficient':
       // Starts with the place, which the story draws as its place control (#1234). No number: the basis has them.
       return `${national ? 'The country' : storyScopeLabel(scope)} has fewer than 3 decisions with a recorded vote and fewer than 5 public speakers on ${topic}, so this page draws no conclusion about which way it leans.`
+    case 'state_rising':
     case 'state_gap':
+    case 'state_least':
     case 'volume':
       return `Where ${topic} came up at local meetings${where}, in the words said there.`
     default:
