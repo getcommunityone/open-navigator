@@ -590,3 +590,7 @@ National titles on 26 Nov 2026 (local warehouse):
 
 Once `topic_meeting_lean` (#1126) reaches `public`, (a) and (b) can lead for other topics (gold on 26 Nov 2026 held 34
 confident public-against meetings for Flock and license plate readers, under the national floor of 50).
+
+## The "i" after a headline (#2597)
+
+A small "i" sits right after a story's headline (the home cards, the story pages' title). One tap shows how the headline's number was calculated, and Escape or a tap outside closes it. For a rising headline (`state_rising`) the caption carries a `method`: the topic's meetings and recorded meetings in each year with their shares, the first share divided by the second, and the rounded result the headline states ("so up 6.5 times", or "so up 80%" under 2x), plus the note that shares of recorded meetings are compared so more recordings don't count as growth. A caption without a `method` shows its whole basis (lead and rest) instead. "How we counted" stays.
