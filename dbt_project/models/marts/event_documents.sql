@@ -111,7 +111,7 @@ Used by: api/routes/search_postgres.py (search_documents_pg).
 WITH src AS (
     SELECT *
     FROM {{ ref('int_event_documents__source') }} j
-{% if is_incremental() %}
+{% if is_incremental() and not var('full_run', false) %}
     -- New transcripts, and transcripts fetched again since the last build. Metadata-only changes and removals are
     -- applied by the post-hooks, without touching the text.
     WHERE j.video_id IN (
