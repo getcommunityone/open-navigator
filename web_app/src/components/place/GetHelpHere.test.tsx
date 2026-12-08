@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { GetHelpView } from './GetHelpHere'
+import { streetOnly } from '../../api/homelessResources'
 import { helpPopupHtml } from '../../lib/helpPopup'
 import { DEFAULT_HELP_TAG, fetchHelpResources, helpParams, parseHelpTag, pinnable, type HelpResource } from '../../api/homelessResources'
 
@@ -76,6 +77,18 @@ describe('Get help here (#2314)', () => {
     expect(pinnable(w)).toBe(false)
     expect(pinnable(row())).toBe(true)
     expect(pinnable(row({ latitude: null }))).toBe(false)
+  })
+
+  it('shows where inside the building when the source gave it, and never for a withheld row (#2581)', () => {
+    const html = view({ available: true, total: 1, items: [row({ address: '180 Medical Park Pl, Suite 201', where_inside: 'Suite 201' })], note: null })
+    expect(html).toMatch(/data-help-inside="">Inside: <span[^>]*>Suite 201</)
+    expect(html.match(/Suite 201/g)).toHaveLength(1) // shown once, not in the address too
+    expect(html).toContain('180 Medical Park Pl, Tuscaloosa')
+    expect(streetOnly('118 E 7TH ST STE 1A', 'STE 1A')).toBe('118 E 7TH ST')
+    expect(streetOnly('1 Main St', 'Suite 9')).toBe('1 Main St')
+    expect(view({ available: true, total: 1, items: [row()], note: null })).not.toContain('data-help-inside')
+    const w = row({ location_withheld: true, where_inside: 'Suite 9' })
+    expect(view({ available: true, total: 1, items: [w], note: null })).not.toContain('Suite 9')
   })
 
   it('escapes what a popup shows', () => {

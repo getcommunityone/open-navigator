@@ -393,7 +393,7 @@ GO_DO_AVOID: dict[str, dict[str, list[dict[str, str]]]] = {
         ],
         "avoid": [
             _da("Don't assume walk-ins are taken", "Ask whether you need an appointment before you travel."),
-            _da("Don't go without checking the address", "Large buildings have many entrances; ask which door or suite to use."),
+            _da("Don't go without checking where inside", "Large buildings have many entrances. Use the suite or floor shown with the place (where_inside); if none is shown, ask at the main entrance or information desk."),
         ],
     },
 }

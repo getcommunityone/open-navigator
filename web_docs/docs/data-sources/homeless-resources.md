@@ -88,6 +88,23 @@ Each place is put in its county and city by point-in-polygon on Census boundarie
 - **foodpantries.org, transitionalhousing.org, shelterlistings.org**. These are sister directories of
   womenshelters.org (now loaded). They are follow-up work: [#2288](https://github.com/getcommunityone/open-navigator/issues/2288).
 
+## Where inside the building
+
+`where_inside` (#2581) is the suite, floor, unit, room or named building that the source wrote into the address, as
+written: "Suite 201", "STE 1A", "2nd Floor", "North Pavilion". The dbt macro `address_where_inside` takes it from the
+end of the address. It is null when the address names none, and for a withheld (domestic violence) location. Nothing
+is inferred.
+
+In a query of the local warehouse on 8 Dec 2026, it was found for about 1,900 of 18,400 HRSA health center sites,
+24,300 of 156,000 Feed America listings, 400 of 14,200 HomelessShelterDirectory listings and 8 government open-data
+shelters. womenshelters.org rows have no street address.
+
+The help card shows it once, as "Inside: Suite 201", and the address line above it leaves it out. A text sent to
+someone keeps the full address. The help agent's `find_help` places carry it, and "Know before you go" says to use it,
+or to ask at the main entrance or information desk when there is none.
+
+Hospitals aren't in this table yet. A building's own floor maps are a follow-up (#2581).
+
 ## API
 
 `GET /api/homeless-resources` serves `public.homeless_resource` (#2289). It's the lookup the help agent (#2294)
@@ -100,6 +117,8 @@ uses. Give exactly one place:
 | `state` | Places in a state (2-letter code) |
 | `tag` | Narrows to a service: `shelter`, `food_pantry`, `women`, `pets_allowed`, `health_care`, `benefits_help` and the other `service_tags`. Repeat it to require several. |
 | `limit` | At most 200 (default 50) |
+
+Each item has `where_inside` (above). A served copy built before #2581 lacks the column; the API then returns it as null.
 
 Each item gives its `source`, `source_url` and the `attribution` to show with it.
 
