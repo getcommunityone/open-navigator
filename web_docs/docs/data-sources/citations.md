@@ -45,6 +45,10 @@ This page documents all data sources, standards, and research contributions used
  <strong> Meeting agenda &amp; video platforms</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Granicus, CivicPlus / CivicClerk, Town Hall Streams</span>
  </a>
+ <a href="#help-tools-helplines-and-places-to-get-help" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #00796B'}}>
+ <strong> Help tools: helplines &amp; places to get help</strong><br/>
+ <span style={{fontSize: '0.9em', color: '#666'}}>988, Crisis Text Line, SAMHSA National Helpline, 211, HomelessShelterDirectory, HRSA, Feed America, womenshelters.org, Homeless Training, Prison Fellowship, NRCCFI, Braver Angels</span>
+ </a>
  <a href="#health-care-access-tools-and-ai-connectors" className="card" style={{textDecoration: 'none', padding: '15px', borderLeft: '4px solid #D32F2F'}}>
  <strong> Health care access tools &amp; AI connectors</strong><br/>
  <span style={{fontSize: '0.9em', color: '#666'}}>Vital Care Finder, HealthEx, Flexpa, Turquoise Health, NPI Registry MCP servers</span>
@@ -883,6 +887,104 @@ checked against the company's announcement, with press coverage where we have it
   hospital, and how to comment. We never read or receive anyone's health records.
 
 ---
+
+## Help tools: helplines and places to get help
+
+Every helpline and listing source the MCP help tools (`find_help`, `get_script`) and the site's help pages give
+people (#2543). The script roles' own guidance sources (SAMHSA, Crisis Text Line, Homeless Training, Prison
+Fellowship, NRCCFI, Braver Angels) are cited above, under
+[Conversation and action scripts](#conversation-and-action-scripts). Checked 8 Dec 2026.
+
+### Helplines
+
+We give each helpline's name, number and link as the service gives them. We don't call or text anyone for the person.
+
+- **988 Suicide & Crisis Lifeline**, https://988lifeline.org/ . Call or text 988. Given for mental health and
+  addiction needs and in every crisis note.
+- **Crisis Text Line**, https://www.crisistextline.org/ . Text HOME to 741741 (HOLA in Spanish). Named as its
+  [brand guidelines](https://www.crisistextline.org/brand-guidelines/) ask; see
+  [Conversation and action scripts](#conversation-and-action-scripts).
+- **SAMHSA National Helpline**, https://www.samhsa.gov/find-help/helplines/national-helpline . 1-800-662-4357, free
+  and confidential treatment referral. Given in the `family_member` script role. U.S. government, public domain.
+- **211**, https://www.211.org . Local help with housing, food, utilities and more. Given with every `find_help`
+  answer.
+
+### Places to get help (the `homeless_resource` table)
+
+Shelters, food help, health centers and benefit offices that `find_help` returns (#2285). Each row carries its own
+`attribution` and `source_url`, and we show that credit wherever the row is shown. How each source is loaded and what
+is kept: [Homeless shelters, food pantries and health centers](homeless-resources.md).
+
+- **HomelessShelterDirectory.org**, https://www.homelessshelterdirectory.org/ . Shelters, food pantries and other
+  services. The site had no robots.txt and no terms of use when checked (7 Dec 2026).
+- **HRSA health center sites** (Health Center Service Delivery and Look-Alike Sites), HRSA Data Warehouse,
+  https://data.hrsa.gov/ . Community health centers that see anyone, on a sliding fee. U.S. government, public
+  domain.
+- **Feed America** open food directory, https://feedam.org . Licensed CC BY 4.0. Its required credit: "Data from
+  Feed America, feedam.org, EIN 92-1761881", linked to https://feedam.org.
+- **Open Referral Human Services Data Specification (HSDS) 3.0**, https://docs.openreferral.org . The format of the
+  Feed America feed and the one our loader reads.
+- **womenshelters.org**, https://www.womenshelters.org/ . Women's shelters and domestic violence programs. Read only
+  where its robots.txt allows. Domestic violence locations are always withheld.
+- **Government open-data shelter layers.** ArcGIS layers that city, county and state agencies publish themselves,
+  listed in the `shelter_open_data_layer` seed. Each row credits its own agency and links to its layer.
+
+```bibtex
+@misc{lifeline_988,
+ author = {{988 Suicide \& Crisis Lifeline}},
+ title = {988 Suicide \& Crisis Lifeline},
+ url = {https://988lifeline.org/},
+ note = {Helpline given by the MCP find_help and get_script tools.}
+}
+@misc{crisis_text_line,
+ author = {{Crisis Text Line}},
+ title = {Crisis Text Line: Text HOME to 741741},
+ url = {https://www.crisistextline.org/},
+ note = {Helpline given by the MCP tools (#2530). Named per its brand guidelines; guidance in our words.}
+}
+@misc{samhsa_national_helpline,
+ author = {{Substance Abuse and Mental Health Services Administration}},
+ title = {SAMHSA's National Helpline},
+ url = {https://www.samhsa.gov/find-help/helplines/national-helpline},
+ note = {U.S. government, public domain. Given in the MCP family_member script role.}
+}
+@misc{line_211,
+ author = {{211}},
+ title = {211: local help with housing, food, utilities and more},
+ url = {https://www.211.org},
+ note = {Helpline given with every MCP find_help answer.}
+}
+@misc{homeless_shelter_directory,
+ author = {{HomelessShelterDirectory.org}},
+ title = {Homeless Shelter Directory},
+ url = {https://www.homelessshelterdirectory.org/},
+ note = {Source of homeless_resource rows (#2285); each row links its listing.}
+}
+@misc{hrsa_health_center_sites,
+ author = {{Health Resources and Services Administration}},
+ title = {Health Center Service Delivery and Look-Alike Sites},
+ url = {https://data.hrsa.gov/},
+ note = {U.S. government, public domain. Source of homeless_resource health center rows (#2285).}
+}
+@misc{feed_america,
+ author = {{Feed America}},
+ title = {Feed America open food directory},
+ url = {https://feedam.org},
+ note = {CC BY 4.0. Credit: "Data from Feed America, feedam.org, EIN 92-1761881". Source of homeless_resource food rows (#2285).}
+}
+@misc{open_referral_hsds,
+ author = {{Open Referral}},
+ title = {Human Services Data Specification (HSDS) 3.0},
+ url = {https://docs.openreferral.org},
+ note = {Data standard of the Feed America feed and our HSDS loader.}
+}
+@misc{womenshelters_org,
+ author = {{womenshelters.org}},
+ title = {Women's Shelters},
+ url = {https://www.womenshelters.org/},
+ note = {Source of homeless_resource women's shelter rows (#2285); domestic violence locations withheld.}
+}
+```
 
 ## Public meeting search and transcript services
 
