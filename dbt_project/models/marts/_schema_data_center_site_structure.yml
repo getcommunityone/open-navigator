@@ -1,0 +1,100 @@
+version: 2
+
+# #2557: each data center site's building outline from FEMA / Oak Ridge National Laboratory USA Structures
+# (CC BY 4.0). Built into gold and published to public (publish_public_serving's served list); small (at most one
+# row per data center site), so it is served whole.
+
+models:
+  - name: data_center_site_structure
+    description: >
+      One row per data center site with a matched building (PK data_center_site_id, FK to data_center_site).
+      The loader (`python -m ingestion.data_centers.structures`) keeps every building within 150 m of the site's point;
+      this picks one and never a house: the non-residential building the point falls inside (match_method
+      'contains_point'), else the nearest non-residential building of at least 20,000 sq ft within 100 m
+      ('nearest_large'). A site with neither has no row and keeps its point. Credit: USA Structures, Oak Ridge
+      National Laboratory and FEMA Geospatial Response Office, CC BY 4.0.
+    config:
+      contract:
+        enforced: true
+    constraints:
+      - type: primary_key
+        columns: [data_center_site_id]
+      - type: foreign_key
+        columns: [data_center_site_id]
+        to: ref('data_center_site')
+        to_columns: [data_center_site_id]
+    columns:
+      - name: data_center_site_id
+        data_type: text
+        description: "The data center site (data_center_site); primary key."
+        constraints:
+          - type: not_null
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('data_center_site')
+                field: data_center_site_id
+      - name: structure_uuid
+        data_type: text
+        description: "The building's UUID in USA Structures."
+        constraints:
+          - type: not_null
+      - name: match_method
+        data_type: text
+        description: "'contains_point' (the site's point is inside the building) or 'nearest_large' (nearest non-residential building of at least 20,000 sq ft within 100 m)."
+        constraints:
+          - type: not_null
+          - type: check
+            expression: "match_method in ('contains_point', 'nearest_large')"
+      - name: distance_m
+        data_type: double precision
+        description: "Metres from the site's point to the building outline (0 when inside)."
+      - name: occupancy_class
+        data_type: text
+        description: "USA Structures occupancy class (Industrial, Commercial, Government, ...); never Residential."
+      - name: primary_occupancy
+        data_type: text
+        description: "USA Structures primary occupancy (for example 'High Technology', 'Light')."
+      - name: square_feet
+        data_type: double precision
+        description: "The building's footprint area in square feet, as published."
+      - name: height_m
+        data_type: double precision
+        description: "The building's height in metres, as published (from LiDAR or other source data)."
+      - name: footprint_geojson
+        data_type: text
+        description: "The building outline as GeoJSON (MultiPolygon, WGS 84, 6 decimals)."
+        constraints:
+          - type: not_null
+      - name: centroid_latitude
+        data_type: double precision
+        description: "The outline's centroid latitude."
+      - name: centroid_longitude
+        data_type: double precision
+        description: "The outline's centroid longitude."
+      - name: image_date
+        data_type: date
+        description: "Date of the imagery the outline was drawn from, as published."
+      - name: state_code
+        data_type: text
+        description: "Two-letter state code of the data center site."
+      - name: state
+        data_type: text
+        description: "Full state name of the data center site."
+      - name: source_url
+        data_type: text
+        description: "The USA Structures item page."
+        constraints:
+          - type: not_null
+      - name: license
+        data_type: text
+        description: "CC BY 4.0."
+        constraints:
+          - type: not_null
+      - name: attribution
+        data_type: text
+        description: "Credit to show with the outline."
+        constraints:
+          - type: not_null
