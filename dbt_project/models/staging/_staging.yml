@@ -2091,6 +2091,27 @@ sources:
           and Look-Alike Sites" file, one row per site, keyed by its BPHC assigned number (#2285). Landed by
           `python -m ingestion.shelters.hrsa`. Public U.S. government data, no personal data. record is the CSV
           row with HRSA's column names; staging reads the newest load only.
+      - name: bronze_samhsa_treatment_facility
+        config:
+          loaded_at_field: last_seen_at
+          freshness:
+            warn_after: {count: 120, period: day}
+            error_after: {count: 400, period: day}
+        description: >
+          SAMHSA FindTreatment.gov treatment facility listings (#2354, #2549), one row per facility listing,
+          keyed by facility_key (SHA-256 of name, street, city, state, ZIP, phone and listing type: the export
+          lists a facility once per type, MH, SA or OTP). Landed by `python -m ingestion.samhsa.treatment_facilities`.
+          Facilities and organizations only. record is the export JSON row; staging reads the newest load only.
+      - name: bronze_nppes_dentist
+        config:
+          loaded_at_field: fetched_at
+          freshness:
+            warn_after: {count: 120, period: day}
+            error_after: {count: 400, period: day}
+        description: >
+          Active CMS NPPES dental providers (taxonomy 1223*), one row per NPI (#2549). Landed by
+          `python -m ingestion.nppes.dentists`. Practice-location address only; no mailing address and no
+          individual's name is kept. source_file and source_url name the monthly NPPES file it came from.
       - name: bronze_hsds_record
         config:
           loaded_at_field: last_seen_at

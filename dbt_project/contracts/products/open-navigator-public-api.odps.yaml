@@ -370,6 +370,11 @@ outputPorts:
   contractId: open-navigator-public-homeless_resource
   type: table
   description: 'One row per resource site per source: HomelessShelterDirectory.org listings (shelters, food pantries and other services) and HRSA health center sites (FQHCs and look-alikes).'
+- name: county_health_care_access
+  version: 1.0.0
+  contractId: open-navigator-public-county_health_care_access
+  type: table
+  description: 'One row per U.S. county (county_fips): counts and rates per 100,000 residents (ACS population) of hospitals (HIFLD), health centers (HRSA FQHC and look-alike sites), dentists (CMS NPPES, taxonomy 1223*), mental health facilities and addiction treatment facilities (SAMHSA FindTreatment.gov), and health_care_access_index, the mean of the available measures'' percentile ranks (0-100) among counties.'
 - name: public_service_link
   version: 1.0.0
   contractId: open-navigator-public-public_service_link
