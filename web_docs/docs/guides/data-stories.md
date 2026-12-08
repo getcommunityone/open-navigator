@@ -5,6 +5,10 @@ description: What the data stories hub and the Data Center Story are, who spoke 
 
 # Data stories
 
+:::note Changes
+From 9 December 2026 each change has its own page under [Data stories changes](./data-stories-changes/index.md). The dated lines below are the history up to 8 December 2026.
+:::
+
 A data story opens on an **overview of the record**, shows what public meetings said one screen at a time, and only then asks its topic question so you can agree or disagree and see how other readers answered. Each screen of the record has a bold sentence computed from the data, one line of context, and a chart where every dot is a record you can open. Along the way, each contested screen asks the statement its record is about (Agree / Disagree / Not sure) and shows **where you sit** once you answer ([#981](https://github.com/getcommunityone/open-navigator/issues/981)); there is no separate challenge any more. The hub never leads with the question (#950).
 
 The **Data Stories** item in the header scrolls to the Data stories section of the home page (`/#data-stories`), which shows the story's real counts and opens the story, the challenge and the index of every story at `/stories` ([#975](https://github.com/getcommunityone/open-navigator/issues/975)). The first story is the Data Center Story at `/stories/data-centers`.
