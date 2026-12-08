@@ -90,6 +90,10 @@ export interface QuoteCardProps {
   counts?: string | null
   /** Extra lines under the card's text (counts, links), from the caller. */
   children?: ReactNode
+  /** #2609, the home map's card in the wide column slot: the video on the left with the counts line, the meeting and date and
+   *  the caller's lines (the drill link) to its right; below, at full width, the speaker as the record names them and the whole
+   *  passage at body size. Only with a video; otherwise the card keeps its stacked layout. */
+  layout?: 'media-meta-quote'
 }
 
 /** One small icon per role kind, so a resident and an official differ by shape as well as by words. */
@@ -154,6 +158,7 @@ export default function QuoteCard({
   style,
   counts,
   children,
+  layout,
 }: QuoteCardProps) {
   const when = quoteDate(date)
   const from = variant === 'header' && startSeconds != null && startSeconds > 0 ? `from ${clockTime(startSeconds)}` : null
@@ -195,10 +200,7 @@ export default function QuoteCard({
     </>
   ) : null
 
-  return (
-    <figure className={`qcard qcard--${variant}${compact ? ' qcard--compact' : ''}${speakerFirst ? ' qcard--lead' : ''}${className ? ` ${className}` : ''}`} style={style}>
-      <div className={`qcard-in${showImage ? ' has-media' : ''}`}>
-        {showImage &&
+  const mediaNode = showImage ? (
           (embed ? (
             // One player per card; a new src (another state's passage) is a new iframe, and unmounting the card stops it.
             <div className="qcard-media qcard-media--embed">
@@ -225,7 +227,45 @@ export default function QuoteCard({
             </a>
           ) : (
             <div className="qcard-media">{media}</div>
-          ))}
+          ))
+  ) : null
+
+  if (layout === 'media-meta-quote' && showImage) {
+    // #2609: the details beside the video (the place's counts, else the place; the meeting, place and date; the drill link),
+    // then the speaker and the passage in full under both. The quote is never cut here: it is as long as the API serves it.
+    const details = [meeting, counts?.trim() ? place : null, when].filter(Boolean).join(' · ')
+    return (
+      <figure className={`qcard qcard--${variant} qcard--mmq${className ? ` ${className}` : ''}`} style={style} data-layout="media-meta-quote">
+        <div className="qcard-mmq-top">
+          {mediaNode}
+          <div className="qcard-mmq-meta">
+            {counts?.trim() ? (
+              <p className="qcard-counts" data-counts="">
+                {counts.trim()}
+              </p>
+            ) : (
+              place && <p className="qcard-counts">{place}</p>
+            )}
+            {details && <p className="qcard-where qcard-attrib">{details}</p>}
+            {children}
+          </div>
+        </div>
+        {quote.trim() && (
+          <blockquote className="qcard-mmq-quote" data-quote="">
+            <span className="qcard-mmq-speaker" data-lead={name ? '' : 'none'}>
+              {name ? `${name}:` : 'Speaker not named in the record:'}
+            </span>{' '}
+            {highlightSnippet(quote)}
+          </blockquote>
+        )}
+      </figure>
+    )
+  }
+
+  return (
+    <figure className={`qcard qcard--${variant}${compact ? ' qcard--compact' : ''}${speakerFirst ? ' qcard--lead' : ''}${className ? ` ${className}` : ''}`} style={style}>
+      <div className={`qcard-in${showImage ? ' has-media' : ''}`}>
+        {mediaNode}
         <div className="qcard-text">
           {/* Person-first on the map hover card (#1277, the owner's mockup): the quote leads, then who said it, then the
               meeting, place and date. No "In the meeting" filler: what the record lacks is left out. */}
