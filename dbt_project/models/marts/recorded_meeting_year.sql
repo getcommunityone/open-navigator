@@ -15,14 +15,19 @@
     Recorded meetings per government per year (#1140): the denominator for a topic's share of the record.
 
     GRAIN: one row per (state_code, jurisdiction_id, jurisdiction_name, meeting_year).
-    A "recorded meeting" is a distinct meeting video in event_youtube_with_jurisdiction (junk channels already gated
-    out) that has a usable transcript in stg_bronze_event_youtube_transcript (not excluded / tombstoned, with text or
-    timed cues). Every topic count on the story timeline (data_center_meeting_mention, topic_transcript_link) is drawn
-    from transcripts of this same catalog, so meetings / recorded_meetings is a real share.
+    A "recorded meeting" is a distinct meeting with a usable transcript, counted from the SAME catalog the numerator
+    (topic_meeting_year) reads, so meetings / recorded_meetings is a real share (#2596):
+      - every dated transcript in event_documents with a search vector (localview, openpublica, YouTube captions, ...),
+        placed by event_documents' state_code and jurisdiction_name, as int_transcript_keyword_topic places it; and
+      - every meeting video in event_youtube_with_jurisdiction (junk channels gated out) with a transcript in
+        stg_bronze_event_youtube_transcript, placed by that catalog, as data_center_meeting_mention places it.
+    A meeting in both is counted once, placed by event_documents. Before #2596 only the second set was counted, so
+    OpenPublica transcripts raised topic counts but not this one, and shares ran far too high (Texas, jobs and
+    workforce, 2026: "85.9%").
 
-    Meetings with no date, or a date in the future (a wrong source date, #472), are left out: they can't be placed on a
-    year. meeting_year is an integer (CLAUDE.md, calendar years); the API serializes it as a string.
-    No LLM, rebuilt on every dbt run. Slow to compute live (~3 min over ~180k transcripts), hence a table.
+    Student-event videos are left out, as in topic_meeting_year (#2030). Meetings with no date, or a date in the future
+    (a wrong source date, #472), are left out: they can't be placed on a year. meeting_year is an integer (CLAUDE.md,
+    calendar years); the API serializes it as a string. No LLM, rebuilt on every dbt run; a table because it is slow live.
 */
 
 with transcripts as (
@@ -30,7 +35,7 @@ with transcripts as (
     from {{ ref('stg_bronze_event_youtube_transcript') }}
 ),
 
-meetings as (
+youtube as (
     select distinct on (e.video_id)
         e.video_id,
         case when e.event_date > current_date then null else e.event_date end as meeting_date,
@@ -42,6 +47,46 @@ meetings as (
     inner join transcripts as t on t.video_id = e.video_id
     where nullif(trim(e.video_id), '') is not null
     order by e.video_id, e.event_date desc nulls last
+),
+
+documents as (
+    select distinct on (d.video_id)
+        d.video_id,
+        d.event_date                          as meeting_date,
+        nullif(trim(d.state_code), '')        as state_code,
+        nullif(trim(d.state), '')             as state,
+        nullif(trim(d.jurisdiction_name), '') as jurisdiction_name
+    from {{ ref('event_documents') }} as d
+    where d.document_type = 'transcript'
+      and nullif(trim(d.video_id), '') is not null
+      and d.content_tsv is not null
+      and d.event_date is not null
+      and d.event_date <= current_date
+      and nullif(trim(d.state_code), '') is not null
+    order by d.video_id, d.content_length desc nulls last
+),
+
+known_jurisdiction as (
+    select jurisdiction_id::text as jurisdiction_id from {{ ref('jurisdictions') }}
+),
+
+meetings as (
+    select
+        d.video_id,
+        d.meeting_date,
+        d.state_code,
+        coalesce(d.state, case when y.state_code = d.state_code then y.state end) as state,
+        case when y.state_code = d.state_code and y.jurisdiction_name = d.jurisdiction_name
+             then y.jurisdiction_id end                                         as jurisdiction_id,
+        d.jurisdiction_name
+    from documents as d
+    left join youtube as y on y.video_id = d.video_id
+
+    union all
+
+    select y.video_id, y.meeting_date, y.state_code, y.state, y.jurisdiction_id, y.jurisdiction_name
+    from youtube as y
+    where not exists (select 1 from documents as d where d.video_id = y.video_id)
 )
 
 select
@@ -55,6 +100,14 @@ select
     jurisdiction_name::text                         as jurisdiction_name,
     extract(year from meeting_date)::integer        as meeting_year,
     count(*)::integer                               as recorded_meetings
-from meetings
+from (
+    -- The foreign key to jurisdictions holds only for ids it knows; an unknown id is kept as a name-only row.
+    select m0.video_id, m0.meeting_date, m0.state_code, m0.state, k.jurisdiction_id, m0.jurisdiction_name
+    from meetings as m0
+    left join known_jurisdiction as k on k.jurisdiction_id = m0.jurisdiction_id
+) as m
 where meeting_date is not null
+  and not exists (
+      select 1 from {{ ref('student_event_video') }} as sv where sv.video_id = m.video_id
+  )
 group by state_code, jurisdiction_id, jurisdiction_name, extract(year from meeting_date)
