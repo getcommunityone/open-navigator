@@ -352,4 +352,4 @@ Tips for travelling to a meeting or an appointment (#2573), returned by `get_dir
 #### Avoid
 
 - **Don't assume walk-ins are taken.** Ask whether you need an appointment before you travel.
-- **Don't go without checking the address.** Large buildings have many entrances; ask which door or suite to use.
+- **Don't go without checking where inside.** Large buildings have many entrances. Use the suite or floor shown with the place (where_inside); if none is shown, ask at the main entrance or information desk.

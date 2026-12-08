@@ -89,6 +89,8 @@ def _item(row: dict[str, Any]) -> dict[str, Any]:
         "phone": row.get("phone"),
         # A domestic violence shelter keeps its location private: city only, never a street or a distance.
         "address": None if withheld else row.get("address"),
+        # #2581: the suite, floor or building the source wrote; null when it names none.
+        "where_inside": None if withheld else row.get("where_inside"),
         # #2522: a Google Maps directions link; never for a withheld (domestic violence) location.
         "directions_url": None if withheld else directions_url(
             row.get("name"), row.get("address"), row.get("city"), row.get("state_code"),

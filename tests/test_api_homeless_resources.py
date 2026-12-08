@@ -158,3 +158,28 @@ def test_coordinates_never_reach_the_trace(monkeypatch):
     monkeypatch.setattr(hr, "tracer", _Tracer())
     _get(monkeypatch, _Conn([ROW]), {"lat": 33.2, "lon": -87.5})
     assert all("33.2" not in str(v) and "-87.5" not in str(v) for v in seen.values())
+
+
+def test_where_inside_is_passed_through(monkeypatch):
+    """#2581: the suite or floor the source wrote, as its own field."""
+    conn = _Conn([{**ROW, "where_inside": "Suite 201"}])
+    item = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()["items"][0]
+    assert item["where_inside"] == "Suite 201"
+    assert "where_inside" in conn.calls[0][0]
+
+
+class _OldServedCopy(_Conn):
+    """A served table built before #2581: no where_inside column."""
+
+    async def fetch(self, sql: str, *params: Any):
+        self.calls.append((sql, params))
+        if "NULL::text AS where_inside" not in sql:
+            raise asyncpg.exceptions.UndefinedColumnError('column "where_inside" does not exist')
+        return self.rows
+
+
+def test_old_served_copy_without_where_inside_still_serves(monkeypatch):
+    conn = _OldServedCopy([ROW])
+    body = _get(monkeypatch, conn, {"jurisdiction_id": "tuscaloosa_0177256"}).json()
+    assert body["available"] is True and body["items"][0]["where_inside"] is None
+    assert len(conn.calls) == 2

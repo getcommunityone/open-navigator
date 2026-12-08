@@ -10,6 +10,8 @@ export interface HelpResource {
   resource_type: string | null
   service_tags: string[]
   address: string | null
+  /** Where inside the building, as the source wrote it ("Suite 201", "2nd Floor"); null when it names none (#2581). */
+  where_inside?: string | null
   city: string | null
   state_code: string | null
   zip: string | null
@@ -74,4 +76,12 @@ export function pinnable(r: HelpResource): r is HelpResource & { latitude: numbe
 /** A web address that is safe to link: http(s) only. */
 export function safeUrl(u: string | null | undefined): string | null {
   return u && /^https?:\/\//i.test(u) ? u : null
+}
+
+/** The address without the suite or floor at its end, which the "Inside" line shows once (#2581). */
+export function streetOnly(address: string | null, whereInside: string | null | undefined): string | null {
+  if (!address || !whereInside) return address
+  const a = address.trimEnd()
+  if (!a.toLowerCase().endsWith(whereInside.toLowerCase())) return address
+  return a.slice(0, a.length - whereInside.length).replace(/[\s,]+$/, '') || address
 }

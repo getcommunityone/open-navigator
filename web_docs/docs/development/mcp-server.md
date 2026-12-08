@@ -118,6 +118,8 @@ The help tools follow the [help agent design](help-agent-design.md). They never 
     `{what, how}`, where `how` is a specific instruction. Each conversation role covers listening and patience. A
     `note` says the lists are general practice in our words, so nothing is credited to a source that didn't say it.
     "Know before you go" has them too.
+  - **Where inside (#2581).** Each `find_help` place has `where_inside`, the suite or floor its source wrote ("Suite
+    201"), or null.
   - **Know before you go (#2573).** Travel to a meeting or an appointment gets its own `know_before_you_go` block
     (`title`, `tips`): from `get_directions(..., purpose="meeting" | "appointment")`, from `local_issue` when there is
     an upcoming meeting, and from `find_help` with its places. The tips are general, in our words, and point to where
