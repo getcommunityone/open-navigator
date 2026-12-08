@@ -5,7 +5,7 @@ title: "fix(topics): jobs and health care count a meeting only when two phrases 
 author: jcbowyer
 reviewed_at: 2026-12-08
 reviewer: github-actions
-head_sha: cf4203d90087622d71e3af1a362602d2aee531d8
+head_sha: 93660c20df52224df2a915f2a739c849bd7541ca
 verdict: approve
 ---
 
@@ -21,11 +21,13 @@ Automated review (#648) for PR #2448 on `fix/2447-two-phrase-rule`. Heuristic ru
 - `dbt_project/models/intermediate/int_transcript_keyword_topic.sql`
 - `dbt_project/seeds/curated_topic_link_rule.csv`
 - `dbt_project/seeds/schema.yml`
+- `pull_requests/pr-2448-review.md`
+- `tests/db/test_topic_counts_exclude_non_meetings_1241.py`
 - `web_docs/docs/development/topic-activation.md`
 
 ## CI Status
 
-See the PR checks on `cf4203d90087`.
+See the PR checks on `93660c20df52`.
 
 ## Scans (secrets, fabricated data, personal data, destructive data changes)
 
