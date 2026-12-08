@@ -19,11 +19,13 @@ from collections import Counter, defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 from urllib.robotparser import RobotFileParser
 
 import httpx
+from dotenv import load_dotenv
 from loguru import logger
 from sqlalchemy import text
 from sqlalchemy.exc import ProgrammingError
@@ -388,7 +390,9 @@ def main(argv: list[str] | None = None) -> None:
         metavar="DAYS",
         help="skip (jurisdiction_id, url) checked in the last DAYS (default 30)",
     )
-    asyncio.run(amain(p.parse_args(argv)))
+    args = p.parse_args(argv)
+    load_dotenv(Path(__file__).resolve().parents[5] / ".env")
+    asyncio.run(amain(args))
 
 
 if __name__ == "__main__":
