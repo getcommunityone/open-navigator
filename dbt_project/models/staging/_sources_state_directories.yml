@@ -1,0 +1,18 @@
+version: 2
+
+sources:
+  - name: bronze
+    schema: bronze
+    tables:
+      - name: bronze_state_directory_link
+        description: >
+          Off-site links (absolute URL + anchor text) found on cached state local-government
+          directory pages, loaded by ingestion.state_directories.links (#2538).
+          PK (state_code, page_url, link_url).
+        columns:
+          - name: state_code
+          - name: page_url
+          - name: link_url
+          - name: anchor_text
+          - name: link_host
+          - name: fetched_at

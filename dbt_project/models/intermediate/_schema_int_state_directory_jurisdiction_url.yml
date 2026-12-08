@@ -1,0 +1,31 @@
+version: 2
+
+models:
+  - name: int_state_directory_jurisdiction_url
+    description: >
+      Website candidates for jurisdictions, from the outbound links of state local-government directory
+      pages (#2538). Grain: one row per (jurisdiction_id, url, page_url). Only unambiguous name matches.
+    columns:
+      - name: jurisdiction_id
+        description: "FK -> jurisdictions.jurisdiction_id."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('jurisdictions')
+              field: jurisdiction_id
+      - name: state_code
+        description: "2-letter state code."
+        tests:
+          - not_null
+      - name: state
+        description: "Full state name."
+      - name: url
+        description: "Absolute URL the directory links to for this jurisdiction."
+        tests:
+          - not_null
+      - name: anchor_text
+        description: "Link text on the directory page."
+      - name: page_url
+        description: "Directory page that carried the link."
+      - name: source
+        description: "Always 'state_directory'."
