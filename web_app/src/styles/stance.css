@@ -4243,4 +4243,18 @@ svg[data-hero-zoom] { animation: none !important; }
   .home-story-map .stance-map-controls { flex-wrap: wrap; width: 100%; }
 }
 .home-map-bar .map-drill-bar { font-size: 14px !important; }
+/* #2493: the Question and Compare rows start at the map's left edge, with labels of one width and selects of one width,
+   so the chevrons line up on desktop and phone. */
+.home-story-map .topic-reading-controls { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start; width: 100%; flex-basis: 100%; gap: 6px; }
+.home-story-map .topic-reading-controls .topic-question-menu,
+.home-story-map .topic-reading-controls .topic-compare-menu { display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center; width: 100%; gap: 0 8px; }
+.home-story-map .topic-reading-controls .topic-question-menu > label:first-child,
+.home-story-map .topic-reading-controls .topic-compare-menu > label:first-child { flex: 0 0 4.75rem; text-align: left; }
+.home-story-map .topic-reading-controls .topic-question-menu .folio-select,
+.home-story-map .topic-reading-controls .topic-compare-menu .folio-select { flex: 0 1 20rem; width: 20rem; max-width: calc(100% - 4.75rem - 8px); min-width: 0; }
+.home-story-map .topic-reading-controls .topic-compare-menu { flex-wrap: wrap; row-gap: 6px; }
+.home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 8px; }
+@media (max-width: 480px) {
+  .home-story-map .topic-reading-controls .topic-compare-menu > label:last-child { margin-left: 0; }
+}
 .home-story-map .text-\[0\.68rem\] { font-size: 13px; }

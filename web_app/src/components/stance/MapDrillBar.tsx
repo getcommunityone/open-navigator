@@ -14,7 +14,6 @@ export default function MapDrillBar({ stateCode, onCountry, storyHref, linkWords
       <button type="button" className="map-drill-back" onClick={onCountry}>
         <span aria-hidden="true">← </span>Back to the United States map
       </button>
-      <strong aria-current="location">{name}</strong>
       {storyHref && (
         <Link to={storyHref} className="font-semibold text-teal-800 underline" data-map-story-link="" onClick={() => track('select_content', { content_type: 'story_from_map', item_id: stateCode })}>
           {linkWords ?? `Read ${name}’s story`} <span aria-hidden="true">→</span>

@@ -184,7 +184,7 @@ export function useTopicReading({
         ? 'Officials’ readings not checked yet'
         : null
   const compareControl: ReactNode = v4 ? (
-    <div className="inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
+    <div className="topic-reading-controls inline-flex max-w-full flex-wrap items-center justify-end gap-x-4 gap-y-1">
       <QuestionMenu propositions={stanceQ.data?.propositions ?? []} value={stanceQ.data?.proposition} onChange={applyProposition} />
       <CompareMenu choice={choice} onChange={applyCompare} />
       {/* #2101: the API opened on p1 because no question here has both sides on the record yet. */}

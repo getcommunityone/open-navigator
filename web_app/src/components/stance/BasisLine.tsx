@@ -6,8 +6,9 @@ import { splitBasis } from '../../utils/basisLead'
  * sentence under the title, and the rest of the counts, with anything passed as children (the recordings line), behind
  * "How we counted".
  */
-export default function BasisLine({ text, className, children }: { text: string | null | undefined; className: string; children?: ReactNode }) {
-  const { lead, rest } = splitBasis(text)
+export default function BasisLine({ text, className, children, hideLead = false }: { text: string | null | undefined; className: string; children?: ReactNode; /** #2493: the paragraph above already says the lead's count, so the lead is not said again. */ hideLead?: boolean }) {
+  const { lead: first, rest } = splitBasis(text)
+  const lead = hideLead ? '' : first
   if (!lead && !children) return null
   return (
     <>

@@ -1,6 +1,7 @@
 import HomeStoryCardBody from './HomeStoryCardBody'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import BasisLine from '../stance/BasisLine'
+import { splitBasis } from '../../utils/basisLead'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchDataCenterMeetingMentions, fetchDataCenterPositions } from '../../api/dataCenters'
@@ -95,6 +96,11 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   const dcCaption = pickCaption('data-centers', dcFacts.data, scope)
   const dcSubhead = placeScope.resolved.reason ?? captionSubhead(dcCaption, 'data-centers', scope)
   const dcTopic = CAPTION_COPY['data-centers']!.topic
+  // #2493: when the paragraph already gives the shown scope's meeting count ("so this shows Alabama (89 meetings)"), the grey line is not said again.
+  const subheadSaysCount = (sub: string | null, basis: string | null): boolean => {
+    const counts = splitBasis(basis).lead.match(/\d[\d,]*(?= meetings?)/g)
+    return Boolean(sub && counts && counts.length > 0 && counts.every((n) => sub.includes(`${n} meeting`)))
+  }
   const dcTitle = captionText(dcCaption, dcTopic)
   // Which story the card shows (#1025): Data centers by default; Browse topics switches it, carried as ?story= so a
   // refresh, a deep link or Back keeps it (CLAUDE.md, scope via the URL).
@@ -304,7 +310,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
             {/* The subhead speaks only for the caption's scope (#1134): never a national claim on a place's page. */}
             {!pending && <HomeStorySubhead caption={dcCaption} topic={dcTopic} scope={scope} onPlaceApply={applyPlace} subhead={dcSubhead} />}
             {/* One sentence shows; the rest of the counts and the recordings line wait behind "How we counted". */}
-            <BasisLine text={dcCaption.basis} className="home-story-basis">
+            <BasisLine text={dcCaption.basis} className="home-story-basis" hideLead={subheadSaysCount(dcSubhead, dcCaption.basis)}>
               {!pending && <CoverageLine scope={scope} className="home-story-coverage" />}
             </BasisLine>
             {/* Next steps first (#1176): Start, Next story and the drill-down hint sit in the first screen. */}

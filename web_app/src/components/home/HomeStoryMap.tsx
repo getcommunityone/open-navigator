@@ -191,7 +191,7 @@ export default function HomeStoryMap({ topicId, mapState, onMapState, bar, squar
     <div ref={wrapRef} style={{ position: 'relative' }} data-home-map={layer}>
       {/* One continuous map (#2420): the bar's row is always reserved, so drilling never moves the map. */}
       {/* #2451 (owner: "Back button is hidden out of view"): the bar sticks under the site header while the map is in view. */}
-      <div className="home-map-bar min-h-[2.9rem] md:min-h-[2.6rem]" data-sticky-bar={mapState ? '' : undefined}>{mapState && bar}</div>
+      <div className={`home-map-bar md:min-h-[2.6rem]${mapState ? ' min-h-[2.9rem]' : ''}`} data-sticky-bar={mapState ? '' : undefined}>{mapState && bar}</div>
       {layer === 'squares' ? (
         <StoryStatesMap
           {...squares}

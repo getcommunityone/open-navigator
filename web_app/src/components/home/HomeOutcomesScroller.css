@@ -33,9 +33,9 @@
 .home-kpi-eyebrow { font-size: 12px; font-weight: 700; color: #0f766e; }
 .home-kpi-line { font-size: 11.5px; line-height: 1.3; color: #44403c; }
 .home-kpi-retry { margin-top: 4px; font-size: 11.5px; font-weight: 600; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: #44403c; }
-/* In the map's card (beside the map on a wide screen) each row is two short lines so all seven fit the map's height. */
+/* In the map's card (beside the map on a wide screen) each row is a label and a description of at most two lines (#2493); the card scrolls inside the map box. */
 @media (min-width: 768px) {
   .home-kpi-row { padding: 3px 0; gap: 6px; align-items: center; }
   .home-kpi-num { flex-basis: 2.4rem; font-size: 18px; }
-  .home-kpi-line { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
+  .home-kpi-line { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
 }

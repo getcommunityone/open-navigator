@@ -499,7 +499,7 @@ export default function HomeShapeMap(p: Props) {
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
   const title = mapState ? `Meetings where ${subject} came up · ${stateName(mapState)}` : `Meetings where ${subject} came up, by state`
-  const caption = [questionCaption(p.positionReading?.question, restrict), mapState ? 'Counties with a reading of their own are teal or red; the rest are grey, Unknown' : 'Each state is coloured by its reading'].filter(Boolean).join(' · ')
+  const caption = questionCaption(p.positionReading?.question, restrict)
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -726,7 +726,7 @@ export default function HomeShapeMap(p: Props) {
           </svg>
           {callout && (
             <aside
-              className="mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-52"
+              className="mt-2 rounded-lg border border-stone-200 bg-white/95 p-3 shadow-sm md:absolute md:right-2 md:top-2 md:mt-0 md:w-52 md:max-h-[calc(100%-1rem)] md:overflow-y-auto"
               data-callout=""
               aria-live="off"
             >
