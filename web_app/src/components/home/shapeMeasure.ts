@@ -49,6 +49,13 @@ export function countyShade(side: Stance | null | undefined, _meetings: number, 
 
 /** What a drilled state shows, from what its places returned. Officials never fall to town bubbles: counties stay shaded. */
 export type DrilledMode = 'loading' | 'counties' | 'state' | 'cities'
+/** The fill of a drilled state's counties while their readings load (#2533): a light slate that shows the white outlines and
+ * is not the grey of "Unknown", so nothing reads as an answer before one has arrived. */
+export const COUNTY_LOADING = '#e2e8f0'
+
+/** A drilled county's fill: the loading slate until the state's readings answer, then its own colour (or the light base). */
+export const drilledCountyFill = (mode: DrilledMode, colour: string | undefined): string => (mode === 'loading' ? COUNTY_LOADING : colour ?? COUNTY_LIGHT)
+
 export function drilledMode(o: { ready: boolean; countiesHaveSides: boolean; nationalSide: boolean; compare: TopicCompare }): DrilledMode {
   if (!o.ready) return 'loading'
   if (o.countiesHaveSides || o.compare === 'officials') return 'counties'

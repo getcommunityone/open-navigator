@@ -67,6 +67,8 @@ import {
   stateLean,
   leanColour,
   type AreaMeasure,
+  COUNTY_LOADING,
+  drilledCountyFill,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
 
@@ -494,9 +496,8 @@ export default function HomeShapeMap(p: Props) {
   // layer stays on the county shapes, with the site marks drawn on them (no street map).
 
   // --- Colours and key.
-  const countyFill = (id: string): string => {
-    return fills.get(id)?.colour ?? COUNTY_LIGHT
-  }
+  // #2533: while the drilled state's readings load, its counties are drawn in the light base, never the state's colour.
+  const countyFill = (id: string): string => drilledCountyFill(mode, fills.get(id)?.colour)
   const nationalPlain = showSites && !mapState
   const siteMarks = showSites ? siteList.flatMap((site) => { const pt = albersPoint(site.longitude, site.latitude); return pt ? [{ site, x: pt[0], y: pt[1] }] : [] }) : []
   const siteBubbles = nationalPlain ? stateSiteBubbles(siteMarks.map((m) => m.site), (c) => { const f = featByCode.get(c); return f ? featCentre(f) : null }, 12) : []
@@ -546,6 +547,9 @@ export default function HomeShapeMap(p: Props) {
     : []
   const stateOpacity = (code: string) => (mapState ? (code === mapState ? (countyLevel ? 0 : 1) : 0.3) : hover && hover.kind === 'state' && hover.id !== code ? 0.62 : 1)
   const countiesOn = Boolean(mapState) && mode !== 'loading'
+  // #2533: the county outlines show as soon as the shapes are in, before (or without) their readings.
+  const countiesDrawn = Boolean(mapState) && countyFeats.length > 0
+  const placesFailed = Boolean(mapState) && places.isError
 
   // #2518: on a wide screen the card sits in the text column under Start (never over the map's east edge); on a phone it
   // follows the key under the map; with no column to hold it (a page without the slot) it stays over the map as before.
@@ -636,7 +640,7 @@ export default function HomeShapeMap(p: Props) {
                 if (!code) return null
                 // #2449: around a drilled state the neighbours use the three colours only (no plum, no meeting greys).
                 const national = stateFill.get(code) ?? COUNTY_LIGHT
-                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : national
+                const fill = nationalPlain ? '#f8fafc' : showSites ? HOUSE_THEME.neutral : mapState && code !== mapState ? threeColour(national, restrict) : mapState && !countiesOn ? COUNTY_LOADING : national
                 return (
                   <path
                     key={f.id}
@@ -660,7 +664,7 @@ export default function HomeShapeMap(p: Props) {
             </g>
             {/* The drilled state's counties, faded in over its own shape in the same camera. */}
             {shownState && (
-              <g data-counties="" strokeLinejoin="round" style={{ opacity: countiesOn ? 1 : 0, transition: 'opacity 450ms ease', pointerEvents: countiesOn ? 'auto' : 'none' }}>
+              <g data-counties="" strokeLinejoin="round" style={{ opacity: countiesDrawn ? 1 : 0, transition: 'opacity 450ms ease', pointerEvents: countiesOn ? 'auto' : 'none' }}>
                 {countyFeats.map((f) => (
                   <path
                     key={f.id}
@@ -819,6 +823,12 @@ export default function HomeShapeMap(p: Props) {
       {stateNote && !sourceNote && <p className="stance-note" data-state-note="">{stateNote}</p>}
       {/* #2518: the "N of M counties have a reading" line is not drawn: the key's Unknown swatch says what grey means. */}
       {citiesNote && <p className="stance-note" data-layer-note="cities">{citiesNote}</p>}
+      {placesFailed && (
+        <p className="stance-note" data-places-failed="">
+          County readings didn&rsquo;t load.{' '}
+          <button type="button" className="text-teal-800 underline" onClick={() => void places.refetch()}>Retry</button>
+        </p>
+      )}
       {missingSites && <p className="stance-note" data-layer-note="sites">{missingSites}</p>}
       {siteMarks.length > 0 && <p className="stance-note" data-site-credit="">{siteCredit(siteMarks.map((m) => m.site))}</p>}
       <details className="mt-1 text-xs text-stone-700">
