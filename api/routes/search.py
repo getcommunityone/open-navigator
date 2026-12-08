@@ -59,6 +59,17 @@ router = APIRouter(tags=["search"])
 # (the old ~19s un-indexed grants leg) well under the frontend's 20s fetch-abort.
 SUBSEARCH_TIMEOUT_S = float(os.getenv("SEARCH_SUBSEARCH_TIMEOUT_S", "10.0"))
 
+
+def _format_exc(exc: BaseException, *, timeout_s: float | None = None) -> str:
+    """Format an exception with its class name so blank messages (e.g. TimeoutError) never log empty (#2124)."""
+    msg = str(exc).strip()
+    name = type(exc).__name__
+    if msg:
+        return f"{name}: {msg}"
+    if isinstance(exc, TimeoutError) and timeout_s is not None:
+        return f"{name} (exceeded {timeout_s}s)"
+    return name
+
 # Detect deployment environment
 IS_HF_SPACES = os.getenv("HF_SPACES") == "1"
 HF_ORGANIZATION = os.getenv('HF_ORGANIZATION', 'CommunityOne')
@@ -2185,13 +2196,93 @@ async def unified_search(
         if 'jurisdictions' in requested_types:
             search_tasks.append(('jurisdictions', search_postgres.search_jurisdictions_pg(q, state, city, jurisdiction_levels_list, geoid=geoid, limit=search_limit, offset=search_offset)))
 
-        if search_tasks:
-            # return_exceptions=True so one failing type degrades gracefully
-            # (empty results for it) instead of failing the whole search.
-            labels = [label for label, _ in search_tasks]
-            # Parent span over the concurrent fan-out; each sub-search opens its
-            # own child span (search.person, search.organizations, ...) so the
-            # person-vs-org timing we debugged is visible per type in traces.
+        is_filtered = bool(q) or bool(state) or bool(city) or bool(jurisdiction_id) or bool(county_fips and county_fips.strip())
+
+        # Build the per-type COUNT tasks BEFORE awaiting search_tasks so both
+        # fan-outs execute concurrently. Running them back-to-back doubled the
+        # worst-case wall time to 2 * SUBSEARCH_TIMEOUT_S (~20s+), tripping the
+        # client's 20s abort window whenever both phases had a slow leg (#2124).
+        count_tasks: List[tuple] = []
+        org_type_totals: Optional[Dict[str, int]] = None
+        organizations_total: Optional[int] = None
+
+        if not q and len(requested_types) == 1 and 'organizations' in requested_types and not want_org_type_facets:
+            # Single-type org browse without facets: accurate count (when
+            # want_org_type_facets is True, count_organization_types already
+            # computes the exact selected total, avoiding a duplicate scan of
+            # the 4.2M-row mdm_organization table).
+            count_tasks.append(('organizations', count_organizations(
+                state=state, ntee_code=ntee_code, query=q, city=city, county_fips=county_fips,
+                org_types=org_types, jurisdiction_id=jurisdiction_id,
+            )))
+
+        # Organization sub-type facets (#1221), on request: real per-sub-type counts
+        # for this query/place scope, plus the exact org total for the selected
+        # sub-types (replaces the capped fetched-length estimate). Time-boxed inside
+        # count_organization_types; None (timeout) omits the facet.
+        if want_org_type_facets and 'organizations' in requested_types:
+            count_tasks.append(('__org_type_facets', count_organization_types(
+                state=state, ntee_code=ntee_code, query=q, city=city,
+                county_fips=county_fips, jurisdiction_id=jurisdiction_id, org_types=org_types,
+            )))
+
+        # Accurate per-type counts for the paginated people categories whenever
+        # the result set is filtered (query and/or location scope).
+        if is_filtered and 'leaders' in requested_types:
+            count_tasks.append(('leaders', count_leaders(query=q, state=state, city=city, county_fips=county_fips)))
+        if is_filtered and 'persons' in requested_types:
+            count_tasks.append(('persons', count_persons(
+                query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
+            )))
+
+        if 'meetings' in requested_types:
+            count_tasks.append(('meetings', count_events(
+                query=q, state=state, city=city, topic_tsquery=topic_tsquery, county_fips=county_fips
+            )))
+
+        if 'decisions' in requested_types:
+            count_tasks.append(('decisions', count_decisions(
+                query=q, state=state, city=city, question_id=question_id, topic_tsquery=topic_tsquery, county_fips=county_fips
+            )))
+
+        if 'bills' in requested_types:
+            count_tasks.append(('bills', count_bills(query=q, state=state, city=city)))
+        if 'documents' in requested_types:
+            count_tasks.append(('documents', count_documents(query=q, state=state, city=city, county_fips=county_fips)))
+
+        if 'meeting_documents' in requested_types:
+            count_tasks.append(('meeting_documents', count_meeting_documents(query=q, state=state, city=city, document_type=document_type)))
+
+        if 'topics' in requested_types:
+            count_tasks.append(('topics', count_topics(
+                query=q, state=state, city=city, topic_tsquery=topic_tsquery
+            )))
+
+        if 'causes' in requested_types:
+            count_tasks.append(('causes', count_causes(query=q)))
+
+        if 'questions' in requested_types:
+            count_tasks.append(('questions', count_questions(query=q, question_id=question_id)))
+
+        if 'grant_opportunities' in requested_types:
+            count_tasks.append(('grant_opportunities', count_grant_opportunities(query=q)))
+
+        if 'news' in requested_types:
+            count_tasks.append(('news', count_news(query=q, state=state, city=city)))
+
+        # Grants: public.grant is ~6.7M rows with NO full-text index, so an
+        # UNSCOPED count is a ~10s seq-scan. Only run when location-scoped.
+        if 'grants' in requested_types and (state or city or jurisdiction_id):
+            count_tasks.append(('grants', count_grants(
+                query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
+            )))
+
+        labels = [label for label, _ in search_tasks]
+        count_keys = [key for key, _ in count_tasks]
+
+        async def _run_searches() -> list:
+            if not search_tasks:
+                return []
             with tracer.start_as_current_span(
                 "search.dispatch", kind=SpanKind.INTERNAL
             ) as dispatch_span:
@@ -2203,21 +2294,42 @@ async def unified_search(
                 dispatch_span.set_attribute("search.has_query", bool(q and q.strip()))
                 dispatch_span.set_attribute("search.has_state", bool(state))
                 dispatch_span.set_attribute("search.has_county", bool(county_fips and county_fips.strip()))
-                gathered = await asyncio.gather(
+                return await asyncio.gather(
                     *(
                         _traced_subsearch(label, coro, q=q, state=state)
                         for label, coro in search_tasks
                     ),
                     return_exceptions=True,
                 )
-            for label, outcome in zip(labels, gathered):
-                if isinstance(outcome, Exception):
-                    logger.error(f"❌ {label} search failed: {outcome}")
-                    continue
-                await ensure_officials()
-                converted = [convert_pg_result(r) for r in outcome]
-                logger.info(f"🔎 {label} search returned {len(converted)} results")
-                all_results.extend(converted)
+
+        async def _run_counts() -> list:
+            if not count_tasks:
+                return []
+            with tracer.start_as_current_span(
+                "search.counts", kind=SpanKind.INTERNAL
+            ) as count_span:
+                count_span.set_attribute("search.count_types", ",".join(count_keys))
+                count_span.set_attribute("search.count_type_count", len(count_keys))
+                return await asyncio.gather(
+                    *(
+                        asyncio.wait_for(coro, timeout=SUBSEARCH_TIMEOUT_S)
+                        for _, coro in count_tasks
+                    ),
+                    return_exceptions=True,
+                )
+
+        gathered, counted = await asyncio.gather(_run_searches(), _run_counts())
+
+        failed_searches: set[str] = set()
+        for label, outcome in zip(labels, gathered):
+            if isinstance(outcome, Exception):
+                failed_searches.add(label)
+                logger.error(f"❌ {label} search failed: {_format_exc(outcome, timeout_s=SUBSEARCH_TIMEOUT_S)}")
+                continue
+            await ensure_officials()
+            converted = [convert_pg_result(r) for r in outcome]
+            logger.info(f"🔎 {label} search returned {len(converted)} results")
+            all_results.extend(converted)
 
         # Sort all results by score, except under a date sort (#1009): each type's query already ordered its rows
         # by date, and the score (e.g. analyzed meetings 1.0, others 0.5) would undo that.
@@ -2280,186 +2392,39 @@ async def unified_search(
             'grant_opportunities': len([r for r in all_results if r.result_type == 'grant_opportunity']),
             'news': len([r for r in all_results if r.result_type == 'news']),
         }
-        
-        # Calculate total results.
-        #
-        # The fetched-list lengths above are only an honest total when the whole
-        # match set fits in one fetch. For a filtered search (a query and/or a
-        # city/state/jurisdiction scope) the search functions cap their candidate
-        # scans, so len(all_results) under-reports the true count and the pager
-        # collapses (total_pages -> 1, has_next -> False), hiding later pages.
-        #
-        # Fix: for the common, paginated types we replace the fetched-length
-        # estimate with a real DB COUNT that mirrors each search's WHERE clause:
-        #   - organizations: count_organizations (browse mode, as before)
-        #   - leaders:       count_leaders   (NEW — query/state/city aware)
-        #   - persons:       count_persons   (NEW — query/state/city/jurisdiction)
-        # total_results is then the SUM of the per-type type_totals (accurate
-        # where we have a COUNT, fetched-length estimate otherwise).
-        #
-        # REMAINING ESTIMATES: meetings, bills, topics, decisions, causes,
-        # jurisdictions, documents, grants, and grant_opportunities still report fetched-length totals
-        # (their type_totals can under-count a broad filtered search). Adding
-        # COUNT helpers for those is a follow-up; scoped here to the high-traffic
-        # leaders + persons (+ existing organizations) path.
-        is_filtered = bool(q) or bool(state) or bool(city) or bool(jurisdiction_id) or bool(county_fips and county_fips.strip())
 
-        # The per-type COUNT helpers below are each cached (1h), but on a COLD
-        # cache they used to run back-to-back with `await`, so their latencies
-        # COMPOUNDED: a fresh broad search ("affordable housing" with no scope)
-        # paid sum(counts) over ~11 types (~10s), even though every count is an
-        # independent indexed query. Dispatch them CONCURRENTLY — exactly like the
-        # subsearch fan-out above — so the count phase is as slow as its single
-        # slowest count, not their sum. Each (key, coro) carries the SAME guard as
-        # before, so the set of counts run is unchanged; only the scheduling
-        # differs. return_exceptions keeps one slow/failing count from sinking the
-        # whole search: that type silently falls back to its fetched-length
-        # estimate (the pre-existing type_totals value).
-        count_tasks: List[tuple] = []
-        org_type_totals: Optional[Dict[str, int]] = None
-        organizations_total: Optional[int] = None
-
-        if not q and len(requested_types) == 1 and 'organizations' in requested_types:
-            # Single-type org browse: accurate count (unchanged behavior, now
-            # county/city-aware so a county-broadened browse pager stays honest).
-            count_tasks.append(('organizations', count_organizations(
-                state=state, ntee_code=ntee_code, query=q, city=city, county_fips=county_fips,
-                org_types=org_types, jurisdiction_id=jurisdiction_id,
-            )))
-
-        # Organization sub-type facets (#1221), on request: real per-sub-type counts
-        # for this query/place scope, plus the exact org total for the selected
-        # sub-types (replaces the capped fetched-length estimate). Time-boxed inside
-        # count_organization_types; None (timeout) omits the facet.
-        # Re-checked here, AFTER the topic/cause/question narrowing above may have
-        # dropped organizations: a filter orgs can't honour must not get an org count.
-        if want_org_type_facets and 'organizations' in requested_types:
-            count_tasks.append(('__org_type_facets', count_organization_types(
-                state=state, ntee_code=ntee_code, query=q, city=city,
-                county_fips=county_fips, jurisdiction_id=jurisdiction_id, org_types=org_types,
-            )))
-
-        # Accurate per-type counts for the paginated people categories whenever
-        # the result set is filtered (query and/or location scope).
-        if is_filtered and 'leaders' in requested_types:
-            count_tasks.append(('leaders', count_leaders(query=q, state=state, city=city, county_fips=county_fips)))
-        if is_filtered and 'persons' in requested_types:
-            count_tasks.append(('persons', count_persons(
-                query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
-            )))
-
-        # Meetings: event_meeting is tiny (~6k rows) so a real COUNT is sub-ms.
-        # Always use it (not the fetched-length estimate) so the count is
-        # independent of the caller's limit — the lightweight tab-counts call
-        # sends limit=1, which would otherwise cap the meetings total at 1 in
-        # single-type browse mode (header said "1 results" over a 20-row page).
-        if 'meetings' in requested_types:
-            count_tasks.append(('meetings', count_events(
-                query=q, state=state, city=city, topic_tsquery=topic_tsquery, county_fips=county_fips
-            )))
-
-        # Decisions: event_decision is small (~9k rows) so a real COUNT is sub-ms.
-        # Always use it (like meetings) so the count is independent of the caller's
-        # limit — the tab-counts call sends limit=1, which would otherwise cap the
-        # decisions total and leave the homepage "Search in" badge blank in browse.
-        if 'decisions' in requested_types:
-            count_tasks.append(('decisions', count_decisions(
-                query=q, state=state, city=city, question_id=question_id, topic_tsquery=topic_tsquery, county_fips=county_fips
-            )))
-
-        # Bills & transcripts: the other small meeting-derived civic marts. Real
-        # COUNTs (event_bill ~14k ILIKE/title-FTS; event_documents via the GIN
-        # content_tsv) so their tab badges and pagers don't collapse to the
-        # fetched-length estimate under the limit=1 tab-counts call.
-        if 'bills' in requested_types:
-            count_tasks.append(('bills', count_bills(query=q, state=state, city=city)))
-        if 'documents' in requested_types:
-            count_tasks.append(('documents', count_documents(query=q, state=state, city=city, county_fips=county_fips)))
-
-        # Meeting documents: the tiny (~2,900-row) official-document mart
-        # (event_meeting_document). Honest GIN-backed count so the tab badge/pager
-        # don't collapse under the limit=1 tab-counts call.
-        if 'meeting_documents' in requested_types:
-            count_tasks.append(('meeting_documents', count_meeting_documents(query=q, state=state, city=city, document_type=document_type)))
-
-        # Topics: city-scoped meeting-derived mart (event_topic, ~12k), same shape
-        # as bills/decisions — honest count so the badge/pager don't collapse.
-        if 'topics' in requested_types:
-            count_tasks.append(('topics', count_topics(
-                query=q, state=state, city=city, topic_tsquery=topic_tsquery
-            )))
-
-        # Causes: tiny national NTEE vocabulary (public.tag, ~200 rows), no
-        # geography — honest count over the matched taxonomy.
-        if 'causes' in requested_types:
-            count_tasks.append(('causes', count_causes(query=q)))
-
-        # Questions: small curated/clustered policy-question registry
-        # (public.policy_question), no geography — honest canonical_text count so
-        # the tab badge/pager don't collapse under the limit=1 tab-counts call.
-        if 'questions' in requested_types:
-            count_tasks.append(('questions', count_questions(query=q, question_id=question_id)))
-
-        # Grant opportunities: small national feed (~1.9k) — cheap honest count.
-        if 'grant_opportunities' in requested_types:
-            count_tasks.append(('grant_opportunities', count_grant_opportunities(query=q)))
-
-        # News stories: ~135 name-gated rows; the count runs the same gated query so it matches the list.
-        if 'news' in requested_types:
-            count_tasks.append(('news', count_news(query=q, state=state, city=city)))
-
-        # Grants: public.grant is ~6.7M rows with NO full-text index, so an
-        # UNSCOPED count is a ~10s seq-scan (over the sub-search timeout). Only run
-        # the (capped) honest count when the search is LOCATION-SCOPED — those use
-        # the indexed grantor columns / org bridge and count in <0.5s. Otherwise
-        # leave the fetched-length estimate rather than risk the slow path.
-        if 'grants' in requested_types and (state or city or jurisdiction_id):
-            count_tasks.append(('grants', count_grants(
-                query=q, state=state, city=city, jurisdiction_id=jurisdiction_id
-            )))
-
-        if count_tasks:
-            count_keys = [key for key, _ in count_tasks]
-            with tracer.start_as_current_span(
-                "search.counts", kind=SpanKind.INTERNAL
-            ) as count_span:
-                count_span.set_attribute("search.count_types", ",".join(count_keys))
-                count_span.set_attribute("search.count_type_count", len(count_keys))
-                # Bound each count the same way the subsearch fan-out is bounded
-                # (asyncio.wait_for at SUBSEARCH_TIMEOUT_S). A pathological count —
-                # e.g. an event_documents FTS leg that runs long under pool
-                # contention — must not be able to drag the whole response past
-                # the frontend's fetch-abort window. On timeout the count raises,
-                # the return_exceptions=True path below logs it, and that type
-                # silently keeps its fetched-length estimate.
-                counted = await asyncio.gather(
-                    *(
-                        asyncio.wait_for(coro, timeout=SUBSEARCH_TIMEOUT_S)
-                        for _, coro in count_tasks
-                    ),
-                    return_exceptions=True,
-                )
-            for key, outcome in zip(count_keys, counted):
-                if isinstance(outcome, Exception):
-                    # Degrade gracefully: keep the fetched-length estimate already
-                    # in type_totals rather than failing the whole search.
-                    logger.error(f"❌ {key} count failed: {outcome}")
-                    continue
+        counted_ok: set[str] = set()
+        for key, outcome in zip(count_keys, counted):
+            if isinstance(outcome, Exception):
+                logger.error(f"❌ {key} count failed: {_format_exc(outcome, timeout_s=SUBSEARCH_TIMEOUT_S)}")
                 if key == '__org_type_facets':
-                    if outcome:
-                        org_type_totals = {k: v for k, v in outcome.items() if k != 'selected'}
-                        organizations_total = outcome['selected']
-                        # Browse pages through the whole match set, so the exact total
-                        # is the pager total. A text query caps its candidate scan at
-                        # ORG_CANDIDATE_CAP, so its pager total is the exact count
-                        # clamped to that cap: every page it offers is reachable, and
-                        # the full count rides separately in organizations_total.
-                        type_totals['organizations'] = (
-                            organizations_total if not q
-                            else min(organizations_total, search_postgres.ORG_CANDIDATE_CAP)
-                        )
-                    continue
-                type_totals[key] = outcome
+                    type_totals.pop('organizations', None)
+                else:
+                    # Omit the key rather than reporting a capped/zero fallback
+                    # — a missing key in type_totals means unavailable (#2124).
+                    type_totals.pop(key, None)
+                continue
+            if key == '__org_type_facets':
+                if outcome:
+                    org_type_totals = {k: v for k, v in outcome.items() if k != 'selected'}
+                    organizations_total = outcome['selected']
+                    type_totals['organizations'] = (
+                        organizations_total if not q
+                        else min(organizations_total, search_postgres.ORG_CANDIDATE_CAP)
+                    )
+                    counted_ok.add('organizations')
+                elif 'organizations' in failed_searches or limit == 1:
+                    type_totals.pop('organizations', None)
+                continue
+            type_totals[key] = outcome
+            counted_ok.add(key)
+
+        # If a search leg failed/timed out and no count leg succeeded for it,
+        # omit its key from type_totals so callers see "unavailable" instead of
+        # a fabricated 0 (#2124).
+        for label in failed_searches:
+            if label not in counted_ok:
+                type_totals.pop(label, None)
 
         # NOTE: the per-type counts are dispatched once, concurrently, in the
         # count_tasks gather above. There is intentionally NO sequential per-type
