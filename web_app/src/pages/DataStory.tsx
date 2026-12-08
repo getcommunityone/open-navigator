@@ -12,6 +12,7 @@ import PlaceControl from '../components/stance/PlaceControl'
 import ScopeBar from '../components/stance/ScopeBar'
 import ScopeNote from '../components/stance/ScopeNote'
 import SentenceHeading from '../components/stance/SentenceHeading'
+import HowCalculated from '../components/stance/HowCalculated'
 import StoryScreenView from '../components/stance/StoryScreenView'
 import StoryScreenFrame from '../components/stance/StoryScreenFrame'
 import { recordFor } from '../utils/recordNames'
@@ -629,6 +630,7 @@ function DataStoryForScope({ placeScope, placePending }: { placeScope: StoryScop
                 },
               },
             ]}
+            after={placePending ? undefined : <HowCalculated caption={title} />}
           />
           </>
         }

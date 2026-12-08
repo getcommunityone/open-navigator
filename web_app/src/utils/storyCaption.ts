@@ -270,6 +270,8 @@ export interface Caption {
   place: string
   /** The line of real numbers under the caption; null for the question. Never states a zero. */
   basis: string | null
+  /** state_rising only (#2597): the arithmetic behind the headline's number, in plain words, for the "i". */
+  method?: string
   /** True when the caption rests on an AI reading of transcripts (Jev), not counted speakers: the UI labels it. */
   ai: boolean
   /** wider_sentiment / wider_position only: the broader scope the title's claim is about ("America", "Georgia"). */
@@ -1039,6 +1041,12 @@ function riseLabel(g: number): string {
 }
 
 const fmtShare = (m: number, r: number) => `${((m / r) * 100).toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
+/** The growth as the headline states it, and its arithmetic: "…÷… = 2.4, so up 2.4 times" / "= 1.8, so up 80%". */
+function riseMethod(s: Rise, y1: string, y0: string, topic: string, name: string): string {
+  const g = s.growth
+  const ratio = g >= 2 ? (Math.round(g * 10) / 10).toLocaleString('en-US', { maximumFractionDigits: 1 }) : (Math.round(g * 100) / 100).toFixed(2)
+  return `${name}: ${topic} came up in ${fmt(s.m1)} of ${fmt(s.r1)} recorded meetings in ${y1} (${fmtShare(s.m1, s.r1)}), against ${fmt(s.m0)} of ${fmt(s.r0)} in ${y0} (${fmtShare(s.m0, s.r0)}). Dividing the first share by the second, before rounding, gives ${ratio}, so ${riseLabel(g)}. We compare shares of recorded meetings, so more recordings don't count as growth.`
+}
 const SHARE_NOTE = "Compared as a share of each state's recorded meetings, so more recordings don't count as growth."
 
 /**
@@ -1067,6 +1075,7 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
       template: ['In the last year ', P, '\u2019s fastest-rising state on ', T, ` is ${name(top)}: ${riseLabel(top.growth)} on last year.`],
       place: 'America',
       basis: [detail(top), then, SHARE_NOTE, COVERAGE].filter(Boolean).join(' '),
+      method: riseMethod(top, y1, y0, copy.topic, name(top)),
       ai: false,
     }
   }
@@ -1078,6 +1087,7 @@ function stateRising(copy: CaptionCopy, facts: TopicCaptionFacts, scope: StorySc
     template: [P, ' is talking about ', T, ` more and more: ${riseLabel(mine.growth)} on last year.`],
     place: storyScopeLabel(scope),
     basis: [detail(mine), SHARE_NOTE, COVERAGE].join(' '),
+    method: riseMethod(mine, y1, y0, copy.topic, name(mine)),
     ai: false,
   }
 }

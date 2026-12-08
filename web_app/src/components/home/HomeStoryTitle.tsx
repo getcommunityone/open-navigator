@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import PlaceControl from '../stance/PlaceControl'
+import HowCalculated from '../stance/HowCalculated'
 import type { StoryScope } from '../../utils/dataStory'
 import type { Caption } from '../../utils/storyCaption'
 import { scopePlaceName, splitCaptionAtPlace, splitTextAtPlace, type CaptionPlaceSplit } from '../../utils/captionPlace'
@@ -94,7 +95,16 @@ function withTopic(text: string, topic: string, control: TopicControl | undefine
  * my location, a state list; a bottom sheet on a phone). The words come from the shared caption; this only swaps the
  * place for the control. Without `onPlaceApply` the title is plain text.
  */
-export default function HomeStoryTitle({ caption, topic, scope, onPlaceApply, topicControl }: Props) {
+export default function HomeStoryTitle(props: Props) {
+  return (
+    <>
+      <HomeStoryTitleText {...props} />
+      <HowCalculated caption={props.caption} />
+    </>
+  )
+}
+
+function HomeStoryTitleText({ caption, topic, scope, onPlaceApply, topicControl }: Props) {
   const split = splitCaptionAtPlace(caption, topic, scope)
   // The title names a broader place than the scope (#1222): it stays plain; `HomeStorySubhead` carries the control.
   if (!split) return <>{withTopic(fill(caption, topic), topic, topicControl, { done: false })}</>

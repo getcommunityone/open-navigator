@@ -1,3 +1,4 @@
+import HowCalculated from '../components/stance/HowCalculated'
 import { foldPlacePossessive, placeWithPossessive } from '../utils/captionPlace'
 import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom'
@@ -1072,6 +1073,7 @@ function TopicStoryScreens({ def, live, placeScope, cityAsked }: {
                 },
               },
             ]}
+            after={noMeetings ? undefined : <HowCalculated caption={caption} />}
           />
         }
         stateCode={stateCode ?? undefined}
