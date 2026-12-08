@@ -1,3 +1,4 @@
+import { readableCase } from '../lib/readableCase'
 import { Link, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
@@ -158,7 +159,7 @@ export default function OrganizationPage() {
 
       {o.company_source && (
         <figure className="mt-4 rounded-xl border border-stone-200 bg-stone-50 p-4 text-sm">
-          <blockquote className="italic text-stone-700">“{o.company_source.excerpt}”</blockquote>
+          <blockquote className="italic text-stone-700">“{readableCase(o.company_source.excerpt)}”</blockquote>
           <figcaption className="mt-1 text-xs text-stone-500">
             Source:{' '}
             <a href={o.company_source.url} target="_blank" rel="noopener noreferrer" className="text-teal-700 underline underline-offset-2">
