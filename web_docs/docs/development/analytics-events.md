@@ -51,6 +51,7 @@ text message), `voice_script` (a script to read or leave as a voicemail), `copy`
 | `call_health_center` | `share_health_center` | Calling a health center to book a visit, or sending its number and a booking script. | `state_code`, `method` |
 | `add_to_home_screen` | n/a | Adding the site to a phone (the browser's `appinstalled` event). | none |
 | `add_ai_assistant` | — | Copying the steps to add the MCP server to an AI assistant (#2307). Shown only once the hosted address is live. | `method` (the app: `claude`, `chatgpt`, `claude_code`, `codex`, `other`) |
+| `sign_up` | n/a | A reader signs in for the first time, creating an account (#2595). The API's OAuth callback says so in its redirect (`auth=sign_up`), and the app sends the event once, then removes the parameter. | `method` (the sign-in provider, such as `google`) |
 | `send_text` | n/a | Every text message sent from an action, whatever it was about. `content_type` says what was sent (the meeting kind, such as `local_gov_meeting`, or `representative`, `shelter`, `health_center`). | `content_type`, `topic`, `state_code` |
 | `donation_completed` | n/a | A donation made through Every.org after an action (#2348). Sent by the server from Every.org's webhook, through the Measurement Protocol, on the session whose action prompted it. Needs `GA_MEASUREMENT_API_SECRET`. | `value`, `currency`, `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 
@@ -71,6 +72,7 @@ of 30 per property; a new kind of meeting adds two.
 | --- | --- | --- |
 | `select_content` | Starting a story (`content_type=story_start`), opening a state's story from the map (`story_from_map`), or following a way in from "What you can do" (`meeting_source`, `government`, `nonprofit`). | `content_type`, `item_id`, `topic`, `state_code` |
 | `share` | Sharing a story through the share sheet, or copying its link. | `method`, `content_type` |
+| `login` | An existing reader signs in, including linking another provider to their account (#2595). Only completed sign-ins count, so a failed or cancelled one sends nothing. | `method` (the sign-in provider) |
 | `map_drill` | The map drilled into a state, or back out to the country. | `level`, `state_code` |
 | `donate_start` | Opening an Every.org donate link after an action (#2348). | `content_type` (the action event), `method` (`communityone` or `nonprofit`), `topic`, `state_code` |
 
