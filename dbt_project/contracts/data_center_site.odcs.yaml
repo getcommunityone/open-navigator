@@ -223,3 +223,13 @@ schema:
     logicalType: number
     physicalType: double precision
     description: Operational capacity (MW) as the registry gives it; null when not given.
+  - id: source_count
+    name: source_count
+    logicalType: integer
+    physicalType: integer
+    description: How many sources the registry says back this record (#2663); null for Epoch rows and when not given.
+  - id: coordinate_precision
+    name: coordinate_precision
+    logicalType: string
+    physicalType: text
+    description: How exact the point is, in the registry's word (for example 'approximate'); null for Epoch rows and when not given.

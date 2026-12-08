@@ -230,6 +230,23 @@ export type DataCenterSite = Schemas['DataCenterSite']
 export type DataCenterSiteStatus = NonNullable<DataCenterSite['status']>
 export type DataCenterSitesResponse = Schemas['DataCenterSitesResponse']
 export type DataCenterSitePoints = Schemas['SitePoints']
+/** One site's matched building outline (#2663); `footprint` is a GeoJSON geometry. */
+export interface DataCenterSiteStructure {
+  data_center_site_id: string
+  match_method: 'contains_point' | 'nearest_large' | string
+  distance_m?: number | null
+  square_feet?: number | null
+  height_m?: number | null
+  image_date?: string | null
+  footprint: Record<string, unknown>
+  source_url?: string | null
+  license?: string | null
+  attribution?: string | null
+}
+export async function fetchDataCenterSiteStructure(siteId: string): Promise<DataCenterSiteStructure> {
+  const res = await api.get<DataCenterSiteStructure>(`/data-centers/sites/${encodeURIComponent(siteId)}/structure`)
+  return res.data
+}
 export type DataCenterAgendaItem = Schemas['DataCenterAgendaItem']
 export type DataCenterAgendaItemsResponse = Schemas['DataCenterAgendaItemsResponse']
 export type DataCenterMeetingMention = Schemas['DataCenterMeetingMention']
