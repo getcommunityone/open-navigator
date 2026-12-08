@@ -16,12 +16,14 @@ from typing import Any
 from urllib.parse import quote, urlencode
 
 from navigator_mcp.scripts import (
+    GO_PURPOSES,
     GUIDANCE_KEYS,
     GUIDE_CREDITS,
     ROLES,
     SCRIPTS_VERSION,
     family_member_guide,
     know_before_you,
+    know_before_you_go,
     render_resident,
     role_guide,
     self_support_guide,
@@ -74,7 +76,10 @@ def get_directions(
     latitude: float | None = None,
     longitude: float | None = None,
     travel_mode: str | None = None,
+    purpose: str | None = None,
 ) -> dict[str, Any]:
+    if purpose is not None and purpose not in GO_PURPOSES:
+        raise ActionError(f"purpose must be one of: {', '.join(GO_PURPOSES)}")
     if (latitude is None) != (longitude is None):
         raise ActionError("Give both latitude and longitude, or neither.")
     url = directions_url(name, address, city, state, latitude, longitude, travel_mode)
@@ -91,6 +96,7 @@ def get_directions(
         "destination": destination,
         "travel_mode": travel_mode,
         "note": "Opens Google Maps directions from the person's current location. No starting point is sent.",
+        **({"know_before_you_go": know_before_you_go(purpose)} if purpose else {}),
     }
 
 

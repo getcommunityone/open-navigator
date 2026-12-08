@@ -252,10 +252,12 @@ def build_server(api: NavigatorAPI | None = None) -> MCPServer:
         latitude: Annotated[float | None, Field(ge=-90, le=90, description="Destination latitude (with longitude)")] = None,
         longitude: Annotated[float | None, Field(ge=-180, le=180, description="Destination longitude")] = None,
         travel_mode: Annotated[str | None, Field(description="One of: " + ", ".join(actions.TRAVEL_MODES))] = None,
+        purpose: Annotated[str | None, Field(description="Why they're going, for 'Know before you go' tips: meeting or appointment")] = None,
     ) -> dict[str, Any]:
-        """A Google Maps directions link to a meeting place, shelter, clinic or site. No starting point is sent."""
+        """A Google Maps directions link to a meeting place, shelter, clinic or site. No starting point is sent. With a
+        purpose, adds 'Know before you go' tips; show them apart from anything the person forwards."""
         try:
-            return actions.get_directions(name, address, city, state, latitude, longitude, travel_mode)
+            return actions.get_directions(name, address, city, state, latitude, longitude, travel_mode, purpose)
         except actions.ActionError as e:
             raise tools.ToolError(str(e)) from e
 

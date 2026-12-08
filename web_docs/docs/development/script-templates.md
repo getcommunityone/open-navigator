@@ -216,3 +216,19 @@ Guidance, shown in its own panel and never inside the script; `include_guidance=
 #### Learn more
 
 - **[Braver Angels eCourses](https://braverangels.org/what-we-do/take-an-ecourse/)**: Free online courses of about 40 minutes, "Families & Politics" and "Skills for Bridging the Divide": spotting polarizing traps, speaking in "I" statements rather than attacking the other person's sources, and finding shared local values before disagreeing.
+
+## Know before you go
+
+Tips for travelling to a meeting or an appointment (#2573), returned by `get_directions(purpose=...)`, by
+`local_issue` when there is an upcoming meeting, and by `find_help` with its places.
+
+### Meeting
+
+- Check the agenda (the meeting's source link) the day before: times, rooms and items can change, and meetings are sometimes moved or cancelled.
+- To speak, read the agenda's public comment rules; some places ask you to sign up before the meeting starts.
+- Public meetings are open to anyone. If you can't go, the agenda or the government's site says whether it is streamed.
+
+### Appointment
+
+- Call ahead to confirm the hours and that they can help with what you need.
+- Ask what to bring, such as an ID or papers, and whether you need an appointment.

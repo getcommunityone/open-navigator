@@ -35,6 +35,7 @@ def test_shelter_by_place_returns_real_rows_with_source():
     first = out["items"][0]
     assert first["source"] == "HomelessShelterDirectory.org" and first["source_url"] and first["as_of"] == "2026-12-01"
     assert out["hotlines"][0]["phone"] == "211"
+    assert out["know_before_you_go"]["title"] == "Know before you go"  # #2573: appointment tips
 
 
 def test_domestic_violence_shelter_never_has_address_or_distance():

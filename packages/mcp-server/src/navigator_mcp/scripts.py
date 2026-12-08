@@ -261,6 +261,27 @@ def know_before_you(channels: Any) -> str:
     return "Know before you " + (verbs[0] if len(verbs) == 1 else ", ".join(verbs[:-1]) + " or " + verbs[-1])
 
 
+# "Know before you go" (owner, #2573): travel to a public meeting or an appointment. General tips in our words; each
+# names where the real details are (the agenda, the place itself) rather than stating them.
+KNOW_BEFORE_YOU_GO: dict[str, list[str]] = {
+    "meeting": [
+        "Check the agenda (the meeting's source link) the day before: times, rooms and items can change, and meetings are sometimes moved or cancelled.",
+        "To speak, read the agenda's public comment rules; some places ask you to sign up before the meeting starts.",
+        "Public meetings are open to anyone. If you can't go, the agenda or the government's site says whether it is streamed.",
+    ],
+    "appointment": [
+        "Call ahead to confirm the hours and that they can help with what you need.",
+        "Ask what to bring, such as an ID or papers, and whether you need an appointment.",
+    ],
+}
+GO_PURPOSES = tuple(KNOW_BEFORE_YOU_GO)
+
+
+def know_before_you_go(purpose: str) -> dict[str, Any]:
+    """The 'Know before you go' block for travel to a meeting or an appointment."""
+    return {"title": "Know before you go", "tips": list(KNOW_BEFORE_YOU_GO[purpose])}
+
+
 def roles() -> list[dict[str, Any]]:
     """Every role with its label, channels and source."""
     return [
@@ -378,6 +399,11 @@ def to_markdown() -> str:
             lines += ["#### What to say (quoted from SAMHSA)", ""] + [f"- \"{q}\"" for q in r["what_to_say"]] + [""]
         if r.get("learn_more"):
             lines += ["#### Learn more", ""] + [f"- **[{x['name']}]({x['url']})**: {x['what']}" for x in r["learn_more"]] + [""]
+    lines += ["## Know before you go", "",
+              "Tips for travelling to a meeting or an appointment (#2573), returned by `get_directions(purpose=...)`, by",
+              "`local_issue` when there is an upcoming meeting, and by `find_help` with its places.", ""]
+    for purpose, tips in KNOW_BEFORE_YOU_GO.items():
+        lines += [f"### {purpose.capitalize()}", ""] + [f"- {t}" for t in tips] + [""]
     return "\n".join(lines).rstrip() + "\n"
 
 

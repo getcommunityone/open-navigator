@@ -205,3 +205,14 @@ def test_guidance_is_titled_know_before_you_by_channel():
     assert a.get_script("family_of_incarcerated", "text")["guidance"]["title"] == "Know before you text"
     assert s.know_before_you(("conversation", "text")) == "Know before you talk or text"
     assert s.know_before_you(("call", "text", "email")) == "Know before you call, text or email"
+
+
+def test_know_before_you_go_for_meetings_and_appointments():
+    m = a.get_directions("City Hall", "2201 University Blvd", "Tuscaloosa", "AL", purpose="meeting")
+    assert m["know_before_you_go"]["title"] == "Know before you go"
+    assert any("agenda" in t for t in m["know_before_you_go"]["tips"])
+    ap = a.get_directions("Clinic", "1 Main St", "Tuscaloosa", "AL", purpose="appointment")
+    assert any("Call ahead" in t for t in ap["know_before_you_go"]["tips"])
+    assert "know_before_you_go" not in a.get_directions("City Hall", "2201 University Blvd", "Tuscaloosa", "AL")
+    with pytest.raises(a.ActionError):
+        a.get_directions("City Hall", "2201 University Blvd", purpose="party")
