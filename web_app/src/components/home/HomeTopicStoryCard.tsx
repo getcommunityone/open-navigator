@@ -1,6 +1,7 @@
-import HomeStoryCardBody from './HomeStoryCardBody'
+import { useMediaQuery } from '../../hooks/useMediaQuery'
+import HomeStoryCardBody, { HOME_CARD_PHONE_QUERY } from './HomeStoryCardBody'
 import StepUpScopeLine from './StepUpScopeLine'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import BasisLine from '../stance/BasisLine'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -39,13 +40,16 @@ interface Props {
   onPlaceApply?: (stateCode: string | null, city: string | null) => void
   /** The topic word as a dropdown of every live story (#1350). */
   topicControl?: TopicControl
+  /** The what-happens-next facts for the text column on a wide screen, under Start; the page shows them once (#2518). */
+  whatNext?: ReactNode
 }
 
 /**
  * The home card for one topic story (#1013, #1133): its caption for the page's scope (#1125), its lede, Start the story,
  * and the map of meetings per state with each state's newest verbatim passage. Every figure is a real count.
  */
-export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceApply, topicControl }: Props) {
+export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceApply, topicControl, whatNext }: Props) {
+  const phone = useMediaQuery(HOME_CARD_PHONE_QUERY)
   const topicNoun = CAPTION_COPY[def.slug]?.topic ?? def.subject.toLowerCase()
   // The place the story speaks for (#1285): too few meetings for the city (or state) steps up a level, and says why.
   const placeScope = useStoryScope(def.slug, topicNoun, asked.stateCode, asked.city)
@@ -155,6 +159,7 @@ export default function HomeTopicStoryCard({ def, scope: asked, query, onPlaceAp
           </Link>
         </div>
         <HomeStoryDrill slotRef={setCardSlot} />
+        {!phone && !mapState && whatNext}
         </>}
         map={
       <div className="home-story-map">

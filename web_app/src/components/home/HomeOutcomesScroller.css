@@ -39,3 +39,10 @@
   .home-kpi-num { flex-basis: 2.4rem; font-size: 18px; }
   .home-kpi-line { display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 11px; }
 }
+
+/* #2518: on a wide screen the same cards stack in the story card's text column under Start, two to a row, and each caption
+   finishes (no two-line clamp, no sideways scroll). */
+.home-outcomes.is-column { margin: 4px 0 0; }
+.home-outcomes.is-column .home-outcomes-list { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-columns: auto;
+  overflow: visible; scroll-snap-type: none; padding: 2px 0 0; }
+.home-outcomes.is-column .home-outcome-line { display: block; -webkit-line-clamp: unset; overflow: visible; }
