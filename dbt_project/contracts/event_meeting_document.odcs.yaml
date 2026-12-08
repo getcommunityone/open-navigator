@@ -129,6 +129,9 @@ schema:
         - scraped_meetings
         - legistar
         - granicus
+        - civicclerk
+        - civicplus_agenda_center
+        - swagit
       mustBe: 0
       dimension: conformity
       severity: error
