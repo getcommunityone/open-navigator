@@ -1,0 +1,65 @@
+---
+title: "Jurisdiction website URL checks"
+description: "How open-navigator checks each jurisdiction's known website URLs, what the history table keeps, and how the checker stays polite."
+tags: [data-sources, jurisdictions, scraping]
+---
+
+# Jurisdiction website URL checks
+
+Places move sites (to `.gov` domains, to new vendors) and links break. The checker
+visits every known URL for a jurisdiction and keeps one row per check, so a change
+or a breakage shows up over time. Tracked in #2537.
+
+## Run it
+
+```bash
+python -m ingestion.jurisdiction_urls.check --states AL --limit 200
+python -m ingestion.jurisdiction_urls.check --dry-run            # check, write nothing
+python -m ingestion.jurisdiction_urls.check --resume 30          # skip URLs checked in the last 30 days
+```
+
+Code: `packages/ingestion/src/ingestion/jurisdiction_urls/check.py`.
+
+## Where the candidate URLs come from
+
+Read-only SELECTs on the warehouse, de-duplicated per (`jurisdiction_id`, URL):
+
+| `source` value | Table |
+| --- | --- |
+| `jurisdictions` | `public.jurisdictions.website_url` |
+| `gsa`, `league`, `naco`, `nces_directory`, `uscm`, `wikidata`, `override` | `intermediate.int_jurisdiction_websites` (its `website_source`) |
+| `tml` | `bronze.bronze_tml_city.website_url` (#2520) |
+| `civicpatch` | `bronze.bronze_officials_civicpatch_organization.jurisdiction_website` (#2480) |
+
+TML and CivicPatch rows carry no warehouse `jurisdiction_id`, so they are matched on
+normalised name plus state code; ambiguous or unmatched rows are skipped.
+
+## The history table
+
+`bronze.bronze_jurisdiction_url_check` is append-only (never updated, dropped or
+truncated). One row per (`jurisdiction_id`, `url`, `checked_at`) (the primary key):
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `jurisdiction_id` | text | The jurisdiction the URL belongs to |
+| `url` | text | The URL as checked |
+| `checked_at` | timestamptz | When the check ran |
+| `status_code` | integer | Final HTTP status; null when no response |
+| `final_url` | text | URL after redirects (a differing value means the site moved) |
+| `error` | text | `timeout`, a network error, `robots` (disallowed, not fetched) or `host_blocked` |
+| `source` | text | Which candidate source supplied the URL |
+
+## Politeness
+
+Follows AGENTS.md, "Scraping".
+
+- Identifies as `open-navigator/1.0 (civic data; +https://www.communityone.com)`.
+- Fetches and honours each host's `robots.txt` (cached per host); a disallowed URL is recorded with `error = 'robots'` and not fetched.
+- HEAD first, GET when HEAD returns 403, 405, 501 or a 5xx; follows redirects; 15 second timeout.
+- At most one request in flight per host and at least 2 seconds between requests to the same host. Different hosts run concurrently (8 at a time).
+- A 403 or 429 from a host is recorded and the checker makes no further requests to that host in the run (the rest are recorded as `host_blocked`).
+
+## Follow-up (not built yet)
+
+dbt wiring: `jurisdictions.website_checked_at` (timestamptz) and `website_status`
+(integer), with `website_url` serving the latest working URL from this history.
