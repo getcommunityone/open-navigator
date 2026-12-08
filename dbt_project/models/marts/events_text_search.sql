@@ -1,16 +1,22 @@
 {{
   config(
-    materialized='table',
-    tags=['marts', 'events', 'transcripts', 'production'],
-    unique_key='id',
+    materialized='incremental',
+    incremental_strategy='delete+insert',
+    unique_key='video_id',
+    on_schema_change='append_new_columns',
+    tags=['marts', 'events', 'transcripts', 'production', 'incremental'],
     indexes=[
       {'columns': ['event_id'], 'type': 'btree'},
       {'columns': ['video_id'], 'unique': True},
       {'columns': ['transcript_source'], 'type': 'btree'}
     ],
-    post_hook=["{{ gold_pk_post_hook('video_id') }}"]
+    post_hook=["{{ gold_pk_post_hook('video_id') }}", "{{ events_text_search_sync() }}"]
   )
 }}
+{#- #2512: an incremental run reads only bronze transcripts added or updated since the last run (that predicate
+    pushes into the staging view, so the full-text checks run on those rows only). --vars '{full_run: true}' reads
+    them all, without a table swap. -#}
+{%- set full_scan = (not is_incremental()) or var('full_run', false) -%}
 
 /*
 Production events_text_search table - Video transcripts for full-text search
@@ -20,31 +26,18 @@ This model:
 - Deduplicates by video_id (keeps highest quality)
 - Filters for useful transcripts (>100 chars)
 
-Used by: api/routes/search_postgres.py for transcript search
+Used by: int_event_documents__source (the API searches event_documents).
+
+INCREMENTAL (#2512): delete+insert on video_id, watermarked on source_updated_at (the bronze row's
+coalesce(last_updated, created_at)). events_text_search_sync() removes rows whose transcript left, turned
+excluded/tombstoned or gated, or changed without being re-inserted, and re-links event_id (renumbered nightly).
+The unused id (ROW_NUMBER over the whole table) is gone.
 
 Data Flow:
 bronze_event_youtube_transcript → stg_bronze_event_youtube_transcript → events_text_search (this model)
 */
 
-WITH events_with_datasource AS (
-    SELECT
-        event_id,
-        datasource_id,
-        video_url,
-        -- Extract video_id from YouTube URL if needed
-        CASE
-            WHEN video_url LIKE '%youtube.com%' OR video_url LIKE '%youtu.be%' 
-            THEN REGEXP_REPLACE(
-                REGEXP_REPLACE(video_url, '.*[?&]v=([^&]+).*', '\1'),  -- ?v= format
-                '.*youtu\.be/([^?]+).*', '\1'  -- youtu.be format
-            )
-            ELSE NULL
-        END AS extracted_video_id
-    FROM {{ ref('event') }}
-    WHERE video_url IS NOT NULL
-),
-
-transcripts_with_quality AS (
+WITH transcripts_with_quality AS (
     SELECT
         t.*,
         -- Assign quality score
@@ -75,27 +68,14 @@ transcripts_with_quality AS (
     WHERE
         NOT missing_transcript
         AND NOT very_short_transcript  -- Filter out <100 char transcripts
+        {% if not full_scan %}
+        AND COALESCE(t.last_updated, t.created_at)
+            > (SELECT COALESCE(MAX(source_updated_at), '1900-01-01'::timestamp) FROM {{ this }})
+        {% endif %}
 ),
 
--- One (video_id -> event_id) row per key. Unioning the URL-extracted id and the
--- datasource_id lets the transcript join below be a plain equality (hash) join,
--- instead of an OR-join that forced a nested loop over the 150k-row event mart
--- (turning a seconds-long build into 20+ minutes).
 event_video_keys AS (
-    SELECT DISTINCT ON (vid)
-        vid AS video_id,
-        event_id
-    FROM (
-        SELECT extracted_video_id AS vid, event_id
-        FROM events_with_datasource
-        WHERE extracted_video_id IS NOT NULL
-        UNION ALL
-        SELECT datasource_id AS vid, event_id
-        FROM events_with_datasource
-        WHERE datasource_id IS NOT NULL
-    ) k
-    WHERE vid IS NOT NULL
-    ORDER BY vid, event_id
+    SELECT video_id, event_id FROM {{ ref('int_event_video_keys') }}
 ),
 
 transcripts_joined AS (
@@ -109,14 +89,14 @@ transcripts_joined AS (
         t.language,
         t.is_auto_generated,
         t.transcript_source,
-        t.created_at
+        t.created_at,
+        COALESCE(t.last_updated, t.created_at) AS source_updated_at
     FROM transcripts_with_quality t
     LEFT JOIN event_video_keys e ON e.video_id = t.video_id
     WHERE t.quality_rank = 1  -- Keep only best transcript per video
 )
 
 SELECT
-    ROW_NUMBER() OVER (ORDER BY created_at DESC) AS id,
     event_id,
     video_id,
     raw_text,
@@ -124,10 +104,9 @@ SELECT
     language,
     is_auto_generated,
     transcript_source,
-    created_at
-
+    created_at,
+    source_updated_at
 FROM transcripts_joined
 -- Junk-channel gate (#1771): a transcript of a channel flagged as junk or not a government's is not searchable.
 WHERE video_id IS NOT NULL
   AND video_id NOT IN (SELECT video_id FROM {{ ref('int_youtube_gated_video') }})
-ORDER BY created_at DESC
