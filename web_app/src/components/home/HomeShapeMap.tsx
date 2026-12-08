@@ -26,7 +26,7 @@ import LayerSwitch from '../stance/LayerSwitch'
 import CameraLayerFrame from '../stance/CameraLayerFrame'
 import SiteMarks, { StateSiteBubbles } from '../stance/SiteMarks'
 import QuoteCard from '../stance/QuoteCard'
-import { resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import { useMapCardSlot } from '../stance/MapCardSlot'
 import { splitCountyKey } from '../stance/countyMapKey'
 import { layerNote, ownLayer, parseLayer, resolveLayer, type PickableLayer } from '../stance/mapLayer'
@@ -50,18 +50,17 @@ import {
   countyFills,
   leanLine,
   solidColour,
-  NEITHER_COLOR,
   threeColour,
   drilledMode,
   countySourceNote,
-  countyFillOpacity,
-  sharedColourLine,
   countyMeasures,
   fitFrame,
   rankOf,
   rankStrip,
   stateSided,
   stateSlotColours,
+  stateLean,
+  leanColour,
   type AreaMeasure,
 } from './shapeMeasure'
 import type { PlaceCount } from '../stance/StoryCountyMap'
@@ -242,7 +241,15 @@ export default function HomeShapeMap(p: Props) {
     return m
   }, [featByCode, stanceBy, meetings, maxMeetings, hasStance, restrict])
   // One solid fill per state (#2431, owner: no left-to-right split): the state's leaning colour on the national scale.
-  const stateFill = useMemo(() => new Map([...stateColours].map(([code, c]) => [code, solidColour(c, restrict)] as const)), [stateColours, restrict])
+  // #2458: on a drilled map every state (the drilled one, what its counties inherit, the neighbours) takes the colour of its
+  // lean, from the counts the national squares are drawn from, never a mode of 40 re-banded slots.
+  const stateFill = useMemo(
+    () =>
+      new Map(
+        [...stateColours].map(([code, c]) => [code, mapState ? leanColour(stateLean(stanceBy.get(code), { neutral: p.neutral, restrict, meetings: meetings.get(code) ?? 0 }), restrict) : solidColour(c, restrict)] as const),
+      ),
+    [stateColours, restrict, mapState, stanceBy, p.neutral, meetings],
+  )
   const stateSidedBy = useMemo(() => new Map([...stanceBy].map(([c, st]) => [c, stateSided(st)])), [stanceBy])
 
   // --- The same measure at county level, for the drilled state.
@@ -269,6 +276,8 @@ export default function HomeShapeMap(p: Props) {
     return { byCounty, rings }
   }, [placeRows, countyFeats])
   const mine = useMemo(() => (mapState ? scopeMark(p.scopeCity, placed.byCounty, placed.rings) : null), [mapState, p.scopeCity, placed])
+  // #2468: the chosen town's own label gives way to its county's name, so the two never print on top of each other.
+  const scopeTownId = mine?.town ? placed.rings.find((g) => g.x === mine.town!.x && g.y === mine.town!.y)?.place.jurisdiction_id : undefined
   const measures = useMemo<Map<string, AreaMeasure>>(
     () =>
       v4
@@ -307,10 +316,8 @@ export default function HomeShapeMap(p: Props) {
   }, [measures, placed, v4])
   const countyMeetings = useMemo(() => new Map([...placed.byCounty].map(([id, ps]) => [id, ps.reduce((a, x) => a + x.meetings, 0)])), [placed])
   const countiesHaveSides = [...countySided.values()].some((n) => n > 0)
-  // #2431: every county is colour coded on the states' scale: its own readings where they reach the rule, else its state's colour.
-  // #2449: Voting officials never borrow the public's state colour: a county with meetings and no officials' side is the grey.
-  const stateOwn = shownState ? (p.compare === 'officials' ? ((meetings.get(shownState) ?? 0) > 0 ? NEITHER_COLOR : COUNTY_LIGHT) : (stateFill.get(shownState) ?? COUNTY_LIGHT)) : COUNTY_LIGHT
-  const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, stateOwn, restrict, countyMeetings), [countyFeats, countyColours, stateOwn, restrict, countyMeetings])
+  // #2468: a county is teal or red only where it has its own reading; every other county is the grey of "Unknown".
+  const fills = useMemo(() => countyFills(countyFeats.map((f) => f.id), countyColours, restrict, countyMeetings), [countyFeats, countyColours, restrict, countyMeetings])
 
   const drilledSt = mapState ? stanceBy.get(mapState) : undefined
   const nationalSide = Boolean(drilledSt && (drilledSt.readingFill === 'for' || drilledSt.readingFill === 'against' || stateSided(drilledSt) > 0 || (drilledSt.public_against_meetings ?? 0) > 0))
@@ -405,8 +412,8 @@ export default function HomeShapeMap(p: Props) {
         unit: v4 ? 'meetings' : 'speakers',
         line: countyLine(h.id) ?? ((countyMeetings.get(h.id) ?? 0) > 0 ? `${plural(countyMeetings.get(h.id) ?? 0, 'meeting', 'meetings')} where ${subject} came up.` : null),
       })
-      // #2431: the card says whose colour the county shows.
-      return own === false && !blank ? { ...c, line: [c.line, sharedColourLine(sn)].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
+      // #2468: the card says a grey county has no reading of its own.
+      return own === false && !blank ? { ...c, line: [c.line, 'No reading of its own here: grey, Unknown.'].filter(Boolean).join(' ') } : own ? { ...c, line: c.line ?? 'Coloured by its own reading.' } : c
     }
     const code = h?.id ?? mapState
     if (!code) return null
@@ -438,7 +445,7 @@ export default function HomeShapeMap(p: Props) {
   const inlineVideo = keyNav.keyed || prefersStillMedia() ? 'click' : 'autoplay'
   const cardCounts = hoverCode ? cardCountsLine({ name: stateName(hoverCode), subject, meetings: meetings.get(hoverCode) ?? 0, sides: stanceBy.get(hoverCode)?.readingNote ?? null, missing: null, lean: null }) : null
   const card = stateQuote ? (
-    <QuoteCard className="map-hover-card" compact counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={excerptAroundMark(stateQuote.text)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} relatedBills={stateQuote.relatedBills ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
+    <QuoteCard className="map-hover-card" compact speakerFirst counts={cardCounts} inlineVideo={inlineVideo} place={stateQuote.place} date={stateQuote.date} quote={excerptAroundMark(stateQuote.text, MAP_CARD_EXCERPT_CHARS)} side={stateQuote.side} speakerName={stateQuote.speakerName} role={stateQuote.role} item={stateQuote.item} meeting={stateQuote.meeting} stanceNote={stateQuote.stanceNote ?? null} videoId={resolveVideoId(stateQuote.videoId, stateQuote.url)} startSeconds={stateQuote.startSeconds ?? startFromUrl(stateQuote.url)} url={stateQuote.url}>
       {hoverCode && !mapState ? (
         <button type="button" className="map-hover-open folio-link-btn" onClick={() => drill(hoverCode)}>
           {keyNav.keyed ? `Press Enter to see ${stateName(hoverCode)}'s counties` : `Click ${stateName(hoverCode)} to see its counties`} <span aria-hidden="true">→</span>
@@ -446,7 +453,7 @@ export default function HomeShapeMap(p: Props) {
       ) : null}
     </QuoteCard>
   ) : countyPassage ? (
-    <QuoteCard className="map-hover-card" compact inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '')} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} relatedBills={countyPassage.related_bills ?? null} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
+    <QuoteCard className="map-hover-card" compact speakerFirst inlineVideo={inlineVideo} place={[countyPassage.jurisdiction_name, countyPassage.state_code].filter(Boolean).join(', ')} date={countyPassage.meeting_date} quote={excerptAroundMark(countyPassage.evidence ?? '', MAP_CARD_EXCERPT_CHARS)} meeting={countyPassage.meeting_title} stanceNote={dataCenterQuoteNote(countyPassage.ai_public_lean, countyPassage.ai_official_action)} videoId={resolveVideoId(countyPassage.video_id, countyPassage.jump_url, countyPassage.video_url)} startSeconds={countyPassage.start_seconds ?? startFromUrl(countyPassage.jump_url)} url={countyPassage.jump_url ?? countyPassage.video_url} speakerName={countyPassage.speaker_display_name ?? null} role={countyPassage.speaker_display_name ? countyPassage.speaker_role ?? null : null} />
   ) : null
   const cardShown = card && (
     <div className="map-hover-wrap" onMouseEnter={keepCard} onMouseLeave={hideSoon}>
@@ -481,7 +488,7 @@ export default function HomeShapeMap(p: Props) {
   const divergentStates = p.compare === 'divergence' ? new Set([...stanceBy].filter(([, s]) => s.readingDivergent).map(([c]) => c)) : new Set<string>()
   const divergentCounties = p.compare === 'divergence' ? divergentAreas(p.divergence, 'county') : new Map<string, never>()
   const title = mapState ? `Meetings where ${subject} came up · ${stateName(mapState)}` : `Meetings where ${subject} came up, by state`
-  const caption = [questionCaption(p.positionReading?.question, restrict), mapState ? 'Counties coloured on the states\' scale: their own reading, else their state\'s colour' : 'Each state is coloured by its reading'].filter(Boolean).join(' · ')
+  const caption = [questionCaption(p.positionReading?.question, restrict), mapState ? 'Counties with a reading of their own are teal or red; the rest are grey, Unknown' : 'Each state is coloured by its reading'].filter(Boolean).join(' · ')
 
   // The notes under the map. Never "no public comments took a side" for a state the national map coloured.
   const stateNote =
@@ -589,10 +596,8 @@ export default function HomeShapeMap(p: Props) {
                     data-group={f.id}
                     data-active={hover?.kind === 'county' && hover.id === f.id ? '' : undefined}
                     fill={countyFill(f.id)}
-                    fillOpacity={countyFillOpacity(fills.get(f.id))}
-                    stroke="#94a3b8"
-                    strokeOpacity={0.9}
-                    strokeWidth={0.6}
+                    stroke="#ffffff"
+                    strokeWidth={1.25}
                     vectorEffect="non-scaling-stroke"
                     opacity={hover?.kind === 'county' && hover.id !== f.id ? 0.55 : 1}
                     style={{ cursor: 'pointer' }}
@@ -668,7 +673,7 @@ export default function HomeShapeMap(p: Props) {
                   ))}
                 </g>
                 <g pointerEvents="none" aria-hidden="true" data-town-labels="">
-                  {townLabels.filter((l) => l.id !== ringHover).map((l) => (
+                  {townLabels.filter((l) => l.id !== ringHover && l.id !== scopeTownId).map((l) => (
                     <text key={l.id} x={l.x} y={l.y} textAnchor={l.anchor} dominantBaseline="central" style={{ fontSize: labelSize, fontWeight: 600, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
                       {l.text}
                     </text>
@@ -689,6 +694,15 @@ export default function HomeShapeMap(p: Props) {
               <g pointerEvents="none" data-scope-mark={mine.county}>
                 <path d={featPath(featOfCounty(mine.county)!)} fill="none" stroke="#ffffff" strokeWidth={5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
                 <path d={featPath(featOfCounty(mine.county)!)} fill="none" stroke="#0f172a" strokeWidth={2.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" data-scope-county="" />
+                {(() => {
+                  // Below the town's ring when it has one, so the name never prints over the ring; else at the county's centre.
+                  const [cx, cy] = mine.town ? [mine.town.x, mine.town.y + 4.2 * bunit + labelSize * 1.1] : featCentre(featOfCounty(mine.county)!)
+                  return (
+                    <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" data-scope-county-label="" style={{ fontSize: labelSize, fontWeight: 700, fill: '#0f172a', stroke: '#ffffff', strokeWidth: labelSize * 0.32, strokeLinejoin: 'round', paintOrder: 'stroke', fontFamily: 'inherit' }}>
+                      {countyLabel(mine.county)}
+                    </text>
+                  )
+                })()}
                 {mine.town && (
                   <g data-scope-town="">
                     <circle cx={mine.town.x} cy={mine.town.y} r={4.2 * bunit} fill="none" stroke="#ffffff" strokeWidth={3.2 * bunit} />
@@ -705,7 +719,7 @@ export default function HomeShapeMap(p: Props) {
               data-callout=""
               aria-live="off"
             >
-              <p className="text-[0.68rem] font-bold uppercase tracking-wider text-stone-500">{callout.title}</p>
+              <p className="text-[0.68rem] font-bold text-stone-500">{callout.title}</p>
               <p className="mt-0.5 text-3xl font-bold leading-none text-stone-900" data-callout-value="">{callout.value}</p>
               <p className="mt-1 text-xs text-stone-600">{callout.label}</p>
               {callout.split && <p className="mt-0.5 text-xs font-semibold text-stone-700">{callout.split}</p>}

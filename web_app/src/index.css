@@ -233,8 +233,7 @@ body {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 1.5px;
+  letter-spacing: 0.01em;
   color: var(--jmq-teal);
   margin-bottom: 14px;
 }
@@ -510,7 +509,6 @@ body {
   font-family: 'IBM Plex Mono', monospace;
   font-size: 10px;
   font-weight: 600;
-  text-transform: uppercase;
   letter-spacing: 0.8px;
   color: var(--jmq-text-muted);
   padding: 7px 10px;

@@ -1,9 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { TopicAreaReading, TopicStanceMap } from '../../api/topics'
 import { topicStanceForMap } from '../../utils/topicStance'
+import { bandSides } from '../../utils/boxSplit'
 import { areaReading, readingColor, type AreaReading } from './readingKey'
 import { BOX_COLORS, MEETING_GREYS } from './storyColors'
-import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, countyFillOpacity, INHERITED_OPACITY, sharedColourLine, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, drilledMode, keepsCountyShading } from './shapeMeasure'
+import { leanBand, leanLine, solidColour, acrossStateNote, areaMeasure, areaSlotColours, calloutFor, countyFills, countyMeasures, countySourceNote, fillStops, fitFrame, rankOf, rankStrip, stateSlotColours, NEITHER_COLOR, COUNTY_LIGHT, countyShade, countySolid, threeColour, stateLean, leanColour, drilledMode, keepsCountyShading } from './shapeMeasure'
 
 // Counts as the API serves them: 6 meetings read, all 6 for the "against" side (the test's own rows, not served data).
 const stateMap = (over: Partial<TopicStanceMap['by_state'][number]> = {}): TopicStanceMap => ({
@@ -98,28 +101,29 @@ describe('fills, rank and callout', () => {
   })
 })
 
-describe('counties are colour coded by state on Comments (#2431)', () => {
+describe('counties without their own reading are grey Unknown (#2468, reverses #2441)', () => {
   const st = topicStanceForMap(stateMap(), 'public', { compare: 'public', neutral: 'exclude' })![0]!
   const stateSlots = stateSlotColours({ st, meetings: 8, maxMeetings: 8, hasStance: true, byMeetings: true, restrict: false })
   const stateColour = solidColour(stateSlots, false)
 
-  it('a county with its own reading takes it; every other county takes the one solid state colour, none is blank', () => {
+  it('a county with its own reading takes it; every other county is the one grey, never the state colour', () => {
     const counties = countyMeasures({ byCounty: [area('01001', { against_meetings: 0, for_meetings: 6 })], placesByCounty: new Map(), compare: 'public', officialsValidated: false, neutral: 'exclude' })
     const own = new Map([...counties].flatMap(([id, m]) => { const c = areaSlotColours(m, false); return c ? [[id, c] as const] : [] }))
-    const fills = countyFills(['01001', '01003', '01005'], own, stateColour)
+    const fills = countyFills(['01001', '01003', '01005'], own)
     expect(fills.get('01001')).toMatchObject({ own: true })
-    expect(fills.get('01001')!.colour).not.toEqual(stateColour)
-    expect(fills.get('01003')).toEqual({ colour: stateColour, own: false })
-    expect(fills.get('01005')).toEqual({ colour: stateColour, own: false })
+    expect(fills.get('01001')!.colour).not.toEqual(NEITHER_COLOR)
+    expect(fills.get('01003')).toEqual({ colour: NEITHER_COLOR, own: false })
+    expect(fills.get('01003')!.colour).not.toEqual(stateColour)
+    expect(fills.get('01005')).toEqual({ colour: NEITHER_COLOR, own: false })
     expect([...fills.values()].every((f) => typeof f.colour === 'string' && f.colour.length > 0)).toBe(true)
   })
 
-  it("says which counties carry their own reading and which show the state's", () => {
-    const fills = countyFills(['a', 'b', 'c'], new Map([['a', ['#f00']]]), '#00f')
-    expect(countySourceNote('Alabama', fills)).toBe("1 of 3 counties carry their own reading (solid); the other 2 show Alabama's overall lean (pale).")
-    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map(), '#00f'))).toBe("No county has a reading of its own yet; every county shows Alabama's overall lean, drawn pale.")
-    expect(countySourceNote('Alabama', countyFills(['a'], new Map([['a', ['#f00']]]), '#00f'))).toBeNull()
-    expect(sharedColourLine('Alabama')).toContain("Alabama's")
+  it('says how many counties carry their own reading, and the rest are grey Unknown, with no borrowed-colour wording', () => {
+    const fills = countyFills(['a', 'b', 'c'], new Map([['a', ['#f00']]]))
+    expect(countySourceNote('Alabama', fills)).toBe('1 of 3 counties have a reading of their own; the other 2 are grey, Unknown.')
+    expect(countySourceNote('Alabama', countyFills(['a', 'b'], new Map()))).toBe('No county has a reading of its own yet; every county is grey, Unknown.')
+    expect(countySourceNote('Alabama', countyFills(['a'], new Map([['a', ['#f00']]])))).toBeNull()
+    for (const f of [countyFills(['a', 'b'], new Map()), fills]) expect(countySourceNote('Alabama', f)).not.toMatch(/borrow|overall lean|pale|state's colour|Alabama/i)
   })
 })
 
@@ -152,12 +156,10 @@ describe('one solid colour, never a left-to-right split (#2431)', () => {
     expect(leanLine('Georgia', 0, 0)).toBeNull()
   })
 
-  it('draws a county showing its state\'s colour pale, its own reading solid (#2441)', () => {
-    const fills = countyFills(['a', 'b'], new Map([['a', ['#f00']]]), '#00f')
-    expect(countyFillOpacity(fills.get('a'))).toBe(1)
-    expect(countyFillOpacity(fills.get('b'))).toBe(INHERITED_OPACITY)
-    expect(INHERITED_OPACITY).toBeLessThan(0.6)
-    expect(countyFillOpacity(undefined)).toBe(1)
+  it('draws every county at full opacity: no pale state colour (#2468)', () => {
+    const src = readFileSync(join(__dirname, 'HomeShapeMap.tsx'), 'utf8')
+    expect(src).not.toMatch(/fillOpacity=\{countyFillOpacity/)
+    expect(src).toMatch(/data-scope-county-label/)
   })
 })
 
@@ -168,14 +170,14 @@ describe('a county is for, against, one grey, or light (#2449)', () => {
     expect(NEITHER_COLOR).toBe(BOX_COLORS.meetings)
     expect(MEETING_GREYS).not.toContain(NEITHER_COLOR)
   })
-  it('shades for and against in full, every other county with meetings grey, and no meetings light', () => {
+  it('shades for and against in full, and every other county grey, with or without meetings', () => {
     expect(countyShade('for', 3, false)).toBe(forC)
     expect(countyShade('against', 1, false)).toBe(againstC)
     expect(countyShade('for', 3, true)).toBe(readingColor('for', false, true))
     expect(countyShade('neutral', 4, false)).toBe(NEITHER_COLOR)
     expect(countyShade('question', 4, false)).toBe(NEITHER_COLOR)
     expect(countyShade(null, 9, false)).toBe(NEITHER_COLOR)
-    expect(countyShade(null, 0, false)).toBe(COUNTY_LIGHT)
+    expect(countyShade(null, 0, false)).toBe(NEITHER_COLOR)
   })
   it('draws a county reading only in the three colours: no plum, no light tint, no meeting greys', () => {
     const mk = (over: Partial<AreaReading>) => areaMeasure({ ...areaReading(area('01001', { for_meetings: 1 })), ...over } as AreaReading)
@@ -197,14 +199,14 @@ describe('a county is for, against, one grey, or light (#2449)', () => {
     expect(countySolid(slots(0, 40), false)).toBe(forC)
     expect(countySolid(new Array<string>(40).fill(NEITHER_COLOR), false)).toBe(NEITHER_COLOR)
   })
-  it('an inherited state colour is one of the three, and a county with no meetings is light', () => {
+  it('a state colour is one of the three; a county with no meetings is also the grey, marked blank', () => {
     expect(threeColour(readingColor('for', true, false), false)).toBe(forC)
     expect(threeColour(MEETING_GREYS[2], false)).toBe(NEITHER_COLOR)
     expect(threeColour(BOX_COLORS.neutral, false)).toBe(NEITHER_COLOR)
     expect(threeColour(BOX_COLORS.none, false)).toBe(COUNTY_LIGHT)
-    const fills = countyFills(['a', 'b'], new Map(), MEETING_GREYS[1], false, new Map([['a', 5]]))
+    const fills = countyFills(['a', 'b'], new Map(), false, new Map([['a', 5]]))
     expect(fills.get('a')).toEqual({ colour: NEITHER_COLOR, own: false })
-    expect(fills.get('b')).toMatchObject({ colour: COUNTY_LIGHT, blank: true })
+    expect(fills.get('b')).toMatchObject({ colour: NEITHER_COLOR, blank: true })
     expect(countySourceNote('Alabama', fills)).toContain('No county has a reading of its own yet')
   })
 })
@@ -224,8 +226,52 @@ describe('Voting officials stay on shaded counties (#2449)', () => {
     expect(keepsCountyShading('public')).toBe(false)
   })
   it('officials with nothing validated: counties with meetings are the grey', () => {
-    const fills = countyFills(['a', 'b'], new Map(), NEITHER_COLOR, false, new Map([['a', 2]]))
+    const fills = countyFills(['a', 'b'], new Map(), false, new Map([['a', 2]]))
     expect(fills.get('a')!.colour).toBe(NEITHER_COLOR)
-    expect(fills.get('b')!.colour).toBe(COUNTY_LIGHT)
+    expect(fills.get('b')!.colour).toBe(NEITHER_COLOR)
+  })
+})
+
+describe('a state leans the same way on the national and the drilled map (#2458)', () => {
+  const v4 = (f: number, a: number, split: number, neutral: 'exclude' | 'include') =>
+    topicStanceForMap(
+      { topic_id: 1, reading: 'v4', available: true, by_state: [{ state_code: 'WI', state: 'Wisconsin', meetings: 200, lean_meetings: f + a + split, public_for_meetings: f, public_against_meetings: a, no_side_meetings: split, silent_meetings: 0, disagreement_meetings: 0, publishable: true }] } as TopicStanceMap,
+      'public',
+      { compare: 'all', neutral },
+    )![0]!
+  const nationalFor = (st: ReturnType<typeof v4>) => (st.readingSquares ? bandSides(st.readingSquares, 40) : st.readingFill ? new Array(40).fill(st.readingFill) : bandSides(st, 40)).filter((x) => x === 'for').length
+  const drilled = (st: ReturnType<typeof v4>, restrict = false) => solidColour(stateSlotColours({ st, meetings: 200, maxMeetings: 200, hasStance: true, byMeetings: true, restrict }), restrict)
+  const forC = readingColor('for', false, false)
+
+  it('reproduces the owner report: squares read for, the 40-slot mode of a 22 for / 18 against state is plum', () => {
+    const st = v4(22, 18, 0, 'exclude')
+    expect(nationalFor(st)).toBeGreaterThan(20)
+    expect(drilled(st)).toBe(BOX_COLORS.neutral)
+    expect(stateLean(st, { neutral: 'exclude' })).toBe('neither')
+  })
+
+  it('a Wisconsin-like state (a few for, many no side, none against) reads for with neutral excluded, drilled in the for colour', () => {
+    const st = v4(3, 0, 2, 'exclude')
+    expect(stateLean(st, { neutral: 'exclude' })).toBe('for')
+    expect(leanColour(stateLean(st, { neutral: 'exclude' }), false)).toBe(forC)
+    const sp = { state_code: 'WI', meetings: 200, speakers_for: 3, speakers_against: 0, speakers_neutral: 100, speakers_question: 0 }
+    expect(stateLean(sp, { neutral: 'exclude' })).toBe('for')
+    expect(stateLean(sp, { neutral: 'include' })).toBe('neither')
+  })
+
+  it('neutral never wins while excluded; a mixed state is neither; no meetings is none', () => {
+    expect(stateLean(v4(12, 0, 60, 'exclude'), { neutral: 'exclude' })).toBe('neither')
+    expect(stateLean(v4(20, 20, 0, 'exclude'), { neutral: 'exclude' })).toBe('neither')
+    expect(stateLean(v4(10, 30, 0, 'exclude'), { neutral: 'exclude' })).toBe('against')
+    expect(stateLean(undefined, { meetings: 0 })).toBe('none')
+    expect(stateLean(undefined, { meetings: 5 })).toBe('neither')
+  })
+
+  it('keeps the national polarity: a restrict question draws for red and against teal, from the same lean', () => {
+    expect(leanColour('for', true)).toBe(readingColor('for', false, true))
+    expect(leanColour('against', true)).toBe(readingColor('against', false, true))
+    expect(leanColour('for', true)).not.toBe(leanColour('for', false))
+    expect(leanColour('neither', true)).toBe(NEITHER_COLOR)
+    expect(leanColour('none', false)).toBe(COUNTY_LIGHT)
   })
 })

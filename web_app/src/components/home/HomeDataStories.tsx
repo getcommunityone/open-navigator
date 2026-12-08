@@ -16,9 +16,10 @@ import { storyTopicOptions } from '../../utils/storyNav'
 import HomeTopicStoryCard, { HomeStoryDrill } from './HomeTopicStoryCard'
 import HomeCandidateTopicCard from './HomeCandidateTopicCard'
 import { useHotTopics } from '../../hooks/useHotTopics'
-import { allTopicPills, headerRowPills, parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
+import { allTopicPills, menuTopicPills, ROW_LIMIT, parsePillSort, sortHotPills, type HotPill } from '../../utils/hotTopics'
 import { prefetchHeroTopic } from '../../utils/heroPrefetch'
 import HomeStoryTitle, { HomeStorySubhead } from './HomeStoryTitle'
+import StepUpScopeLine from './StepUpScopeLine'
 import { useTopicStories } from '../../hooks/useTopicStories'
 import { prefetchStoryScope, useStoryScope } from '../../hooks/useStoryScope'
 import { stateMapTopologyQuery, type StateQuote } from './StoryStatesMap'
@@ -134,7 +135,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
   // The headline's topic menu lists the header chip bar's topics in its order (#1709): national, stories only.
   const nationalHot = useHotTopics(topicStories.live, null, null)
   const menuPills = useMemo(
-    () => headerRowPills(allTopicPills(topicStories.live, nationalHot.yoy), 'data-centers', story),
+    () => menuTopicPills(allTopicPills(topicStories.live, nationalHot.yoy), 'data-centers', story),
     [topicStories.live, nationalHot.yoy, story],
   )
   const scopeLevel = scope.city ? 'city' : scope.stateCode ? 'state' : 'national'
@@ -183,7 +184,7 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
     : undefined
   // The topic word in the headline opens the scoped topic picker.
   const topicWord = topicDef ? (CAPTION_COPY[story]?.topic ?? topicDef.subject.toLowerCase()) : candidate ? candidate.name : dcTopic
-  const topicControl = { value: story, options: storyTopicOptions(menuPills, story, topicWord), onPick: selectStory }
+  const topicControl = { value: story, options: storyTopicOptions(menuPills, story, topicWord, ROW_LIMIT), onPick: selectStory }
   // National: every state's own count, and each state's passages to quote (#1230): real public meetings only, meetings
   // where the public mostly opposed first, then newest first (the API's map-quote pick).
   const national = useQuery({
@@ -290,7 +291,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
           <HomeStoryCardBody
             textKey="data-centers"
             head={<>
-            <p className="font-mono-x home-story-eyebrow">Data story · {STORY.title}</p>
+            <StepUpScopeLine resolved={placeScope.resolved} onBroaden={applyPlace ? () => applyPlace(null, null) : undefined} />
+            <p className="font-mono-x home-story-eyebrow">Data story · {STORY.title.charAt(0) + STORY.title.slice(1).toLowerCase()}</p>
             {/* While the record loads, the headline's place is held (invisible) so the question doesn't flash first. */}
             <h1 id="home-story-dc" className={`font-display home-story-headline${isLongTitle(dcTitle) ? ' is-long' : ''}`} aria-busy={pending || undefined} style={pending ? { visibility: 'hidden' } : undefined}>
               {/* The place in the title is the place control (#1206): "[America ▾] hates data centers." */}
@@ -355,7 +357,8 @@ export default function HomeDataStories({ stateCode, city = null, onPlaceApply }
                 }}
                 shape={{
                   topicSlug: 'data-centers',
-                  scopeCity: scope.stateCode && scope.stateCode === mapState ? scope.city ?? null : null,
+                  // #2468: the county of the city in the URL is marked even when the story steps up to the state.
+                  scopeCity: scope.stateCode && scope.stateCode === mapState ? asked.city ?? null : null,
                   siteLayer: true,
                   byState: topicStates.data?.states,
                   quotes,

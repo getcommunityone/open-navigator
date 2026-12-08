@@ -85,7 +85,7 @@ export default function OpenSource() {
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">
+              <h3 className="text-sm font-semibold text-gray-700 mb-2">
                 Key Features
               </h3>
               <ul className="space-y-2 text-sm text-gray-600">
@@ -109,7 +109,7 @@ export default function OpenSource() {
             </div>
 
             <div>
-              <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wide mb-2">
+              <h3 className="text-sm font-semibold text-gray-700 mb-2">
                 Languages & Tools
               </h3>
               <div className="flex flex-wrap gap-2">
@@ -200,7 +200,7 @@ export default function OpenSource() {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {techStack.map((item) => (
               <div key={item.category}>
-                <h3 className="text-sm font-semibold uppercase tracking-wide mb-2" style={{ color: '#52796F' }}>
+                <h3 className="text-sm font-semibold mb-2" style={{ color: '#52796F' }}>
                   {item.category}
                 </h3>
                 <p className="text-gray-700">{item.tech}</p>

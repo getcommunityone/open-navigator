@@ -46,7 +46,6 @@ const menuSectionLabel: CSSProperties = {
   fontSize: 11,
   fontWeight: 700,
   letterSpacing: 0.4,
-  textTransform: 'uppercase',
   color: '#a8a29e',
   padding: '8px 12px 2px',
   borderTop: '1px solid #f5f5f4',

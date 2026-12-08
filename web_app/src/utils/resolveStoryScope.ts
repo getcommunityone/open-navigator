@@ -37,6 +37,10 @@ export interface ResolvedScope {
   city: string | null
   /** Set only at county level. */
   county: string | null
+  /** The place asked, by name (the city, else the state); null for national. */
+  askedName: string | null
+  /** Meetings on record for the place asked, when known (a real count, the one that fell short). */
+  askedMeetings: number | null
   /** Meetings at the level used, when known. */
   meetings: number | null
   /** Why the story stepped up, in plain words; null when it speaks for the place asked. */
@@ -68,7 +72,9 @@ function resolveLevel(c: ScopeCounts): Omit<ResolvedScope, 'short'> {
   const stateName = stateCode ? (c.stateName ?? stateCode) : null
   const city = stateCode ? (c.city?.trim() || null) : null
   const asked: ScopeLevel = city ? 'city' : stateCode ? 'state' : 'national'
-  const base = { asked, stateCode, stateName, city: null, county: null }
+  const askedName = city ?? stateName
+  const askedMeetings = (city ? c.cityMeetings : stateCode ? c.stateMeetings : null) ?? null
+  const base = { asked, askedName, askedMeetings, stateCode, stateName, city: null, county: null }
   const national = (why: string): Omit<ResolvedScope, 'short'> => ({ ...base, stateCode: null, stateName: null, level: 'national', meetings: null, reason: why })
   const stateLevel = (why: string | null): Omit<ResolvedScope, 'short'> => ({ ...base, level: 'state', meetings: c.stateMeetings ?? null, reason: why })
   const stateOr = (lead: string): Omit<ResolvedScope, 'short'> => {

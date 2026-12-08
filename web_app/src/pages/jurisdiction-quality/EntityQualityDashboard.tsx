@@ -789,7 +789,7 @@ function TypicalStatePortalSourcesCard({
 
   return (
     <div className="jmq-card !py-3">
-      <div className="mb-2 font-mono text-[10px] font-semibold uppercase text-[var(--jmq-text-muted)]">
+      <div className="mb-2 font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
         Typical state-portal sources
       </div>
       {!row ? (
@@ -1320,7 +1320,7 @@ function DrillPanel({
                   ).map((h) => (
                     <th
                       key={h}
-                      className="border-b border-[var(--jmq-border)] px-3 py-2 text-left font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--jmq-text-muted)]"
+                      className="border-b border-[var(--jmq-border)] px-3 py-2 text-left font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]"
                     >
                       {h}
                     </th>
@@ -1536,7 +1536,7 @@ function EntityStateRollupSection({
           },
         ].map((k) => (
           <div key={k.label} className="rounded-lg border border-[var(--jmq-border)] bg-[var(--jmq-surface2)] px-3 py-2">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--jmq-text-muted)]">
+            <div className="font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
               {k.label}
             </div>
             <div className="mt-1 font-mono text-sm font-bold text-[var(--jmq-text)]">{k.val}</div>
@@ -1800,7 +1800,7 @@ function StateAnalysisSection({
           { label: 'Mapped share', val: `${((enriched.filter((s) => s.pct >= 100).length / Math.max(1, enriched.length)) * 100).toFixed(1)}%` },
         ].map((k) => (
           <div key={k.label} className="rounded-lg border border-[var(--jmq-border)] bg-[var(--jmq-surface2)] px-3 py-2">
-            <div className="font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--jmq-text-muted)]">
+            <div className="font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
               {k.label}
             </div>
             <div className="mt-1 font-mono text-sm font-bold text-[var(--jmq-text)]">{k.val}</div>
@@ -2543,7 +2543,7 @@ export default function EntityQualityDashboard({
 
       {entity !== 'state' ? (
         <div className="mb-4 flex flex-wrap items-center gap-2">
-          <label htmlFor="jmq-state-filter" className="font-mono text-[10px] font-semibold uppercase text-[var(--jmq-text-muted)]">
+          <label htmlFor="jmq-state-filter" className="font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
             State filter
           </label>
           <select
@@ -2592,7 +2592,7 @@ export default function EntityQualityDashboard({
 
       {YOUTUBE_ENTITY_KEYS.has(entity) ? (
         <>
-          <div className="mb-2 font-mono text-[10px] font-semibold uppercase tracking-wide text-[var(--jmq-text-muted)]">
+          <div className="mb-2 font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
             YouTube channel URL match · intermediate.int_events_channels
           </div>
           <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -2828,7 +2828,7 @@ export default function EntityQualityDashboard({
               ) : null}
             </div>
             <div className="jmq-card !py-3">
-              <div className="mb-2 font-mono text-[10px] font-semibold uppercase text-[var(--jmq-text-muted)]">Sources touched</div>
+              <div className="mb-2 font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">Sources touched</div>
               <div className="flex flex-col gap-1">
                 {ENTITY_META[entity].sourceKeys.map((s) => (
                   <span key={s} className={sourceBadgeClass(s)}>

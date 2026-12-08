@@ -182,7 +182,8 @@ export const READING_WORDS = {
   unread: 'Came up, but the meetings have not been read for positions yet (darker = more meetings)',
   /** The same grey while "Exclude neutral" is ticked (#2042): it also holds the areas that were read but took no clear side. */
   unreadOrNoSide: 'Came up, but not read for positions yet, or no clear side (darker = more meetings)',
-  neither: 'Neither: meetings where no side leads, or not read yet',
+  /** #2470 (owner: "Explain gray - simply one word like unknown"): the grey of a state or county with no reading of its own. */
+  unknown: 'Unknown',
   notChecked: 'Not checked yet: no side is shown, because this side’s readings have not been validated',
   empty: 'We record meetings here; this didn’t come up',
   divergence: 'Highlighted: Significant divergence (Public vs. Officials, excluding neutral)',
@@ -230,6 +231,7 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
     // "Spoke, no side" is drawn only when neutral is counted (#2042): excluded, those areas are in the "came up" grey.
     ...((opts.neutral ?? DEFAULT_NEUTRAL) === 'include' ? [{ key: 'neutral', label: READING_WORDS.neutral, color: BOX_COLORS.neutral }] : []),
     ...(opts.notChecked ? [{ key: 'not-checked', label: READING_WORDS.notChecked, color: NOT_CHECKED.stripe, shape: 'hatch' as const }] : []),
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     { key: 'meetings', label: (opts.neutral ?? DEFAULT_NEUTRAL) === 'exclude' ? READING_WORDS.unreadOrNoSide : READING_WORDS.unread, color: MEETING_GREYS[2], shape: 'ramp' as const, ramp: MEETING_GREYS },
     { key: 'empty', label: READING_WORDS.empty, color: HOUSE_THEME.neutral },
     ...(opts.divergence
@@ -240,7 +242,7 @@ export function topicReadingKey(opts: { notChecked?: boolean; divergence?: Topic
 
 /**
  * #2449 (owner: "green if for and red if against and gray if neither"): the key of the state-level county maps. Three rows,
- * For, Against and Neither, and a divergence row only where that highlight is drawn. The same grey as the county fill.
+ * For, Against and Unknown (#2468), and a divergence row only where that highlight is drawn. The same grey as the county fill.
  */
 export function countyReadingKey(opts: { divergence?: TopicNeutral | null; question?: string | null; restrict?: boolean } = {}): LegendItem[] {
   const words = questionWords(opts.question)
@@ -248,7 +250,7 @@ export function countyReadingKey(opts: { divergence?: TopicNeutral | null; quest
   return [
     { key: 'against', label: words.against, color: readingColor('against', false, rs) },
     { key: 'for', label: words.for, color: readingColor('for', false, rs) },
-    { key: 'neither', label: READING_WORDS.neither, color: BOX_COLORS.meetings },
+    { key: 'unknown', label: READING_WORDS.unknown, color: BOX_COLORS.meetings },
     ...(opts.divergence
       ? [{ key: 'divergence', label: opts.divergence === 'include' ? READING_WORDS.divergenceIncl : READING_WORDS.divergence, color: DIVERGENCE_COLORS.stroke, shape: 'box' as const }]
       : []),

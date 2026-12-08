@@ -14,7 +14,7 @@ import MapSkeleton, { NATIONAL_MAP_ASPECT } from '../stance/MapSkeleton'
 import { COUNTIES_ALBERS_TOPO, NATIONAL_BBOX, STATES_ALBERS_TOPO, albersPoint, dotsFor, fetchTopo, meetingColor, toFeats, type Feat } from '../../lib/dotMatrix'
 import { excerptAroundMark } from '../../lib/highlight'
 import QuoteCard, { type RelatedBillView } from '../stance/QuoteCard'
-import { resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
+import { MAP_CARD_EXCERPT_CHARS, resolveVideoId, startFromUrl } from '../stance/quoteCardUtils'
 import {
   BOX_COLORS,
   DISAGREEMENT_LABEL,
@@ -714,7 +714,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
   const pinPt = grid.zoomed && zoom?.pin ? albersPoint(zoom.pin.lon, zoom.pin.lat) : null
   // Desktop hover drill-down pill anchored right beside the hovered state (#1360) so clicking to drill down is unmistakable.
   // Not on one state's outline (#1811): the map is that state, and the card and the line under it offer the same click.
-  const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
+  const drillCueLabel = !touch && !grid.zoomed && shownCode && shownFeat && !shownIsHere ? `${stateName(shownCode)} · Click to drill down →` : null
   const drillCue = drillCueLabel && shownFeat ? layoutHoverBadge(shownFeat.bbox, vbTuple, drillCueLabel, grid.step) : null
 
   const summary =
@@ -747,12 +747,12 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
       onMapState ? (
         // #2304: the same as a click on the state: its counties, on this page.
         <button type="button" className="map-hover-open folio-link-btn" onClick={() => onMapState(shownCode)}>
-          {keyNav.keyed ? `Press Enter to see ${stateName(shownCode)}'s counties` : `Click ${stateName(shownCode)} to see its counties`} <span aria-hidden="true">→</span>
+          {keyNav.keyed ? `Press Enter to see ${stateName(shownCode)}'s counties` : `Click ${stateName(shownCode)} to see its counties`} <span aria-hidden="true">→</span>
         </button>
       ) : (
       // A real link, the same target as a click on the state (#1277).
       <Link to={href(shownCode)} state={DRILL_FROM_NATIONAL} className="map-hover-open">
-        {keyNav.keyed ? `Press Enter to open the ${stateName(shownCode)} story` : `Click ${stateName(shownCode)} to open its story`} <span aria-hidden="true">→</span>
+        {keyNav.keyed ? `Press Enter to open the ${stateName(shownCode)} story` : `Click ${stateName(shownCode)} to open its story`} <span aria-hidden="true">→</span>
       </Link>
       )
     )
@@ -763,18 +763,18 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
         <QuoteCard
           className="map-hover-card"
           compact
+          speakerFirst
           counts={cardCounts}
           inlineVideo={inlineVideo}
           place={quote.place}
           date={quote.date}
-          quote={excerptAroundMark(quote.text)}
+          quote={excerptAroundMark(quote.text, MAP_CARD_EXCERPT_CHARS)}
           side={quote.side}
           speakerName={quote.speakerName}
           role={quote.role}
           item={quote.item}
           meeting={quote.meeting}
           stanceNote={quote.stanceNote ?? null}
-          relatedBills={quote.relatedBills ?? null}
           videoId={resolveVideoId(quote.videoId, quote.url)}
           startSeconds={quote.startSeconds ?? startFromUrl(quote.url)}
           url={quote.url}
@@ -1135,13 +1135,13 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
             ) : touch ? (
               onMapState ? 'Tap a state to see its counties.' : 'Tap a state to open its story.'
             ) : (
-              <strong className="font-semibold text-teal-800">{onMapState ? `Click ${stateName(shownCode)} to see its counties →` : `Click ${stateName(shownCode)} to open its story →`}</strong>
+              <strong className="font-semibold text-teal-800">{onMapState ? `Click ${stateName(shownCode)} to see its counties →` : `Click ${stateName(shownCode)} to open its story →`}</strong>
             )}
           </>
         ) : grid.zoomed && zoom ? (
           <>
             {`${stateName(zoom.stateCode)}: ${plural(meetings.get(zoom.stateCode) ?? 0, 'meeting', 'meetings')} where ${subject} came up${lineOf(stanceBy.get(zoom.stateCode)) ? `; ${lineOf(stanceBy.get(zoom.stateCode))}` : ''}. `}
-            {touch ? 'Tap the map to open its story.' : <strong className="font-semibold text-teal-800">Hover to hear what was said · click to open its story →</strong>}
+            {touch ? 'Tap the map to open its story.' : <strong className="font-semibold text-teal-800">Hover to hear what was said · click to open its story →</strong>}
           </>
         ) : (
           <>
@@ -1150,7 +1150,7 @@ export default function StoryStatesMap({ onDrillStart, byState, quotes, stance, 
               ? onMapState
                 ? 'Tap a state to see its counties, or open the data table below for every state.'
                 : 'Tap a state to open its story, or open the data table below for every state.'
-              : <strong className="font-semibold text-teal-800">{onMapState ? 'Hover a state to hear what was said · click it to see its counties →' : 'Hover a state to hear what was said · click any state to drill down →'}</strong>}
+              : <strong className="font-semibold text-teal-800">{onMapState ? 'Hover a state to hear what was said · click it to see its counties →' : 'Hover a state to hear what was said · click any state to drill down →'}</strong>}
           </>
         )}
       </p>

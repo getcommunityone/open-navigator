@@ -138,7 +138,7 @@ export default function BatchDiscoverMissesPage() {
       {data ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase text-slate-500">Status</span>
+            <span className="text-xs font-semibold text-slate-500">Status</span>
             <button type="button" className={chip(!status)} onClick={() => setParam('status', '')}>
               All · {scopeTotal.toLocaleString()}
             </button>
@@ -154,7 +154,7 @@ export default function BatchDiscoverMissesPage() {
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase text-slate-500">Type</span>
+            <span className="text-xs font-semibold text-slate-500">Type</span>
             <button type="button" className={chip(!entity)} onClick={() => setParam('entity', '')}>
               All
             </button>
@@ -200,12 +200,12 @@ export default function BatchDiscoverMissesPage() {
       {data && data.total > 0 ? (
         <div className={`overflow-x-auto rounded-lg border border-slate-200 bg-white ${isFetching ? 'opacity-70' : ''}`}>
           <table className="min-w-full text-xs">
-            <thead className="bg-slate-50 text-left uppercase text-slate-500">
+            <thead className="bg-slate-50 text-left text-slate-500">
               <tr>
                 {COLUMNS.map((c) => (
                   <th key={c.label} className="px-3 py-2 font-medium" title={c.title}>
                     {c.key ? (
-                      <button type="button" className="uppercase hover:text-slate-800" onClick={() => onSort(c.key!)}>
+                      <button type="button" className="hover:text-slate-800" onClick={() => onSort(c.key!)}>
                         {c.label}
                         {sort === c.key ? (dir === 'asc' ? ' ▲' : ' ▼') : ''}
                       </button>

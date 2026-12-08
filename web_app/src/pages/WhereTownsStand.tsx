@@ -58,7 +58,7 @@ function TopicBlock({ data, band, state, detail, headingLevel }: { data: Ranking
           {(['large', 'mid', 'small', 'unknown'] as const).map((b) =>
             grouped[b]?.length ? (
               <section key={b} className="mb-4" aria-label={`Ranked ${BAND_LABEL[b]}`}>
-                <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-gray-600">Ranked {BAND_LABEL[b]}</h3>
+                <h3 className="mb-1 text-sm font-semibold text-gray-600">Ranked {BAND_LABEL[b]}</h3>
                 <ol className="m-0 list-none p-0">
                   {grouped[b].slice(0, 25).map((p) => (
                     <li key={String(p.jurisdiction_id)} className="border-t border-gray-200">

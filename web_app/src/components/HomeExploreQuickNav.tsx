@@ -273,7 +273,7 @@ export default function HomeExploreQuickNav({
                     className={`border-t px-1.5 pb-2 pt-1.5 ${isOpen ? 'border-teal-100/80' : 'border-transparent'}`}
                   >
                     <p
-                      className="px-1.5 pb-1 pt-0.5 text-[10px] font-semibold uppercase tracking-wider text-teal-800/80"
+                      className="px-1.5 pb-1 pt-0.5 text-[10px] font-semibold text-teal-800/80"
                       style={{ fontFamily: "'DM Sans',sans-serif" }}
                     >
                       {row.label}

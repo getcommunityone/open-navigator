@@ -455,7 +455,7 @@ export default function MoneyTalk() {
   return (
     <div className="min-h-screen page-bg py-8">
       <div className="max-w-7xl mx-auto px-4">
-        <p className="text-xs uppercase tracking-wide text-indigo-600 font-semibold">
+        <p className="text-xs text-indigo-600 font-semibold">
           Spending vs discussion
         </p>
         <h1 className="text-2xl font-bold text-gray-900 mb-1">Money &amp; Talk</h1>

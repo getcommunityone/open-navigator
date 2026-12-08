@@ -178,7 +178,7 @@ export function MeetingVideoProvider({
             </div>
             {active?.cueText && (
               <div className="px-3 py-3">
-                <div className="font-mono text-[10px] uppercase tracking-wider text-teal-600">
+                <div className="font-mono text-[10px] text-teal-600">
                   ▶ {active.label}
                 </div>
                 <p className="mt-1 text-sm italic leading-relaxed text-slate-600">“{active.cueText}”</p>

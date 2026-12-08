@@ -48,20 +48,32 @@ export function countyPlaceIds<P extends PlaceLike>(places: readonly P[] | undef
   return [...towns, ...governments].map((p) => p.jurisdiction_id).slice(0, MAX_COUNTY_PLACE_IDS)
 }
 
-/** The meetings shown before "More": three, so a phone's list stays short (#1894). */
-export const COUNTY_MEETINGS_SHOWN = 3
-
-/** The first few meetings, or all of them once the reader asks; the rest is how many are waiting behind "More". */
-export function visibleMeetings<T>(items: readonly T[], showAll: boolean, shown = COUNTY_MEETINGS_SHOWN): { shown: T[]; hidden: number } {
-  const n = showAll ? items.length : Math.min(shown, items.length)
-  return { shown: items.slice(0, n), hidden: items.length - n }
+/** The county's reading by side, from the map's own counts (never fetched or computed here). */
+export interface CountySides {
+  against: number
+  for: number
 }
 
-/** A meeting's date as people read it ("May 7, 2026"), from the ISO date as given: no timezone shift; '' when there is none. */
-export function meetingDateLabel(iso?: string | null): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? '')
-  if (!m) return ''
-  const names = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-  const month = names[Number(m[2]) - 1]
-  return month ? `${month} ${Number(m[3])}, ${m[1]}` : ''
+const fmt = (n: number) => n.toLocaleString('en-US')
+const meetingsWord = (n: number) => `${fmt(n)} ${n === 1 ? 'meeting' : 'meetings'}`
+
+/**
+ * The one-line summary above the card (#2450): "Etowah County: 14 meetings on community health", then ", 3 against · 1 for"
+ * only when the county's reading has sides, and "(showing the newest 20)" when the list is cut. Real counts only.
+ */
+export function countyMeetingsSummary(countyName: string, total: number, shown: number, subject: string, sides?: CountySides | null): string {
+  const side = sides
+    ? [sides.against > 0 ? `${fmt(sides.against)} against` : '', sides.for > 0 ? `${fmt(sides.for)} for` : ''].filter(Boolean).join(' · ')
+    : ''
+  const cut = total > shown ? ` (showing the newest ${fmt(shown)})` : ''
+  return `${countyName}: ${meetingsWord(total)} on ${subject}${side ? `, ${side}` : ''}${cut}`
 }
+
+/** The page a step lands on: clamped to the list, never wrapping round. */
+export const stepPage = (page: number, count: number, step: -1 | 1): number => Math.max(0, Math.min(count - 1, page + step))
+
+/** Which way an arrow key pages (Left = previous, Right = next); null for any other key. */
+export const pagerKeyStep = (key: string): -1 | 1 | null => (key === 'ArrowLeft' ? -1 : key === 'ArrowRight' ? 1 : null)
+
+/** The next page for a click again on the picked place (#2450): one on, the first again after the last. */
+export const wrapNext = (page: number, count: number): number => (count > 0 ? (page + 1) % count : 0)

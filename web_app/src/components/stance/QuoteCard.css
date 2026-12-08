@@ -213,8 +213,6 @@ div.qcard-media {
   display: inline-block;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: #78716c;
 }
 .qcard-summary-text {
@@ -470,4 +468,50 @@ div.qcard-media {
 }
 .qcard .stance-watch-btn {
   margin: 8px 0 0;
+}
+
+/* Speaker first (#2450, the map quote cards): who said it, large; a big quote mark; the passage at reading size, about five
+   lines. A record with no speaker says so in one small line. */
+.qcard-lead {
+  margin: 0;
+  line-height: 1.25;
+}
+.qcard-lead-name {
+  font-size: 19px;
+  font-weight: 700;
+  color: #1c1917;
+}
+.qcard-lead-role {
+  font-size: 14px;
+  color: #57534e;
+}
+.qcard-lead--none {
+  font-size: 12px;
+  color: #78716c;
+}
+.qcard.qcard--lead .qcard-quote {
+  margin-top: 10px;
+  padding-left: 34px;
+  font-size: 17px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 5;
+  line-clamp: 5;
+  overflow: hidden;
+}
+.qcard.qcard--lead .qcard-qmark {
+  font-size: 60px;
+  top: -10px;
+}
+.qcard.qcard--lead .qcard-counts {
+  font-size: 12px;
+  font-weight: 500;
+  color: #57534e;
+  -webkit-line-clamp: 1;
+}
+@media (max-width: 767px) {
+  .qcard.qcard--lead .qcard-quote {
+    font-size: 16px;
+  }
 }

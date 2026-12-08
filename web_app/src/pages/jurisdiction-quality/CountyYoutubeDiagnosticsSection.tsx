@@ -112,7 +112,7 @@ function ChannelList({
   if (!rows.length) return null
   return (
     <div className="mt-2">
-      <div className="font-mono text-[10px] font-semibold uppercase text-[var(--jmq-text-muted)]">{title}</div>
+      <div className="font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">{title}</div>
       <ul className="mt-1 space-y-1">
         {rows.map((ch, i) => (
           <li key={i} className="text-[10px] leading-snug text-[var(--jmq-text-muted)]">
@@ -294,7 +294,7 @@ export default function CountyYoutubeDiagnosticsSection({
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <label className="font-mono text-[10px] uppercase text-[var(--jmq-text-muted)]">
+        <label className="font-mono text-[10px] text-[var(--jmq-text-muted)]">
           State
           <select
             className="ml-2 rounded border border-[var(--jmq-border)] bg-white px-2 py-1 text-xs"
@@ -353,7 +353,7 @@ export default function CountyYoutubeDiagnosticsSection({
                 key={k.label}
                 className="rounded-lg border border-[var(--jmq-border)] bg-[var(--jmq-surface2)] px-3 py-2"
               >
-                <div className="font-mono text-[10px] font-semibold uppercase text-[var(--jmq-text-muted)]">
+                <div className="font-mono text-[10px] font-semibold text-[var(--jmq-text-muted)]">
                   {k.label}
                 </div>
                 <div className="mt-1 font-mono text-sm font-bold" title={fmtTitle(k.n)}>
@@ -379,7 +379,7 @@ export default function CountyYoutubeDiagnosticsSection({
                         aria-sort={
                           active ? (sortDir === 'asc' ? 'ascending' : 'descending') : sortable ? 'none' : undefined
                         }
-                        className={`border-b border-[var(--jmq-border)] px-3 py-2 font-mono text-[10px] font-semibold uppercase tracking-wide ${alignClass} ${
+                        className={`border-b border-[var(--jmq-border)] px-3 py-2 font-mono text-[10px] font-semibold ${alignClass} ${
                           active ? 'text-[var(--jmq-text)]' : 'text-[var(--jmq-text-muted)]'
                         } ${sortable ? 'cursor-pointer select-none hover:text-[var(--jmq-text)]' : ''}`}
                         onClick={sortable ? () => onHeaderClick(col.sortKey!) : undefined}

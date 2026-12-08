@@ -339,7 +339,7 @@ function WhoCollectsBar({
 
   return (
     <div className="mt-5 rounded-2xl border border-[#d4e8e8] bg-white p-4 md:p-5">
-      <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5d7d7d]" style={MONO}>
+      <p className="text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
         Who collects it
       </p>
       <div className="mt-2.5 flex h-3.5 w-full overflow-hidden rounded-full bg-[#eef4f4]">
@@ -497,7 +497,7 @@ function YourBill({
         <div className="flex-1 rounded-2xl border border-[#d4e8e8] bg-[#fafaf9] p-3 sm:p-5">
           <div className="flex items-center gap-4">
             <div className="flex-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#5d7d7d]" style={MONO}>
+              <p className="text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
                 You pay approximately · {billYear}
               </p>
               <p className="text-[36px] font-semibold leading-none text-[#0f2b2b]" style={SERIF}>
@@ -518,7 +518,7 @@ function YourBill({
                 </p>
               )}
               {(acsYear || salesYear) && (
-                <p className="mt-1 text-[10.5px] uppercase tracking-[0.08em] text-[#5d7d7d]" style={MONO}>
+                <p className="mt-1 text-[10.5px] text-[#5d7d7d]" style={MONO}>
                   {acsYear ? `Property ${acsYear} ACS` : ''}
                   {acsYear && salesYear ? ' · ' : ''}
                   {salesYear ? `Sales ${salesYear}` : ''}
@@ -647,7 +647,7 @@ function GuessDonut({
     >
       <div className="absolute inset-[30%] flex items-center justify-center rounded-full bg-white text-center">
         <span
-          className="text-[9px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#5d7d7d]"
+          className="text-[9px] font-semibold leading-tight text-[#5d7d7d]"
           style={MONO}
         >
           Your
@@ -686,7 +686,7 @@ function RevealDonut({
     >
       <div className="absolute inset-[28%] flex items-center justify-center rounded-full bg-white text-center">
         <span
-          className={`text-[8.5px] font-semibold uppercase leading-tight tracking-[0.06em] ${accent ? 'text-[#1a6b6b]' : 'text-[#5d7d7d]'}`}
+          className={`text-[8.5px] font-semibold leading-tight ${accent ? 'text-[#1a6b6b]' : 'text-[#5d7d7d]'}`}
           style={MONO}
         >
           {label}
@@ -878,7 +878,7 @@ function LevelBreakdown({
         <h3 className="text-[15px] font-semibold text-[#0f2b2b]" style={SERIF}>
           {data.jurisdiction_name} — where it goes
         </h3>
-        <span className="text-[11px] uppercase tracking-[0.06em] text-[#5d7d7d]" style={MONO}>
+        <span className="text-[11px] text-[#5d7d7d]" style={MONO}>
           FY {data.fiscal_year}
         </span>
       </div>
@@ -895,7 +895,7 @@ function LevelBreakdown({
         <div className="min-w-[220px] flex-1 space-y-2">
           {data.direct_expenditure != null && data.direct_expenditure > 0 && (
             <div className="mb-1 flex items-baseline justify-between border-b border-[#eef4f4] pb-2">
-              <span className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5d7d7d]" style={MONO}>
+              <span className="text-[12px] font-semibold text-[#5d7d7d]" style={MONO}>
                 Total direct expenditure
               </span>
               <span className="text-[15px] font-semibold tabular-nums text-[#0f2b2b]" style={FONT}>
@@ -1128,11 +1128,11 @@ function GuessingGame({
             <div className="flex shrink-0 gap-3">
               <RevealDonut
                 parts={game.map((_, i) => ({ pct: guesses[i], color: CAT_PALETTE[i % CAT_PALETTE.length] }))}
-                label={<>YOUR<br />GUESS</>}
+                label={<>Your<br />guess</>}
               />
               <RevealDonut
                 parts={game.map((c, i) => ({ pct: c.actual, color: CAT_PALETTE[i % CAT_PALETTE.length] }))}
-                label="REAL"
+                label="Real"
                 accent
               />
             </div>
@@ -1171,7 +1171,7 @@ function GuessingGame({
                   </div>
                 )
               })}
-              <p className="text-[9.5px] uppercase tracking-[0.05em] text-[#5d7d7d]" style={MONO}>
+              <p className="text-[9.5px] text-[#5d7d7d]" style={MONO}>
                 Bar = real budget · | = your guess
               </p>
             </div>
@@ -1254,7 +1254,7 @@ function DotColumn({
   return (
     <div>
       <div
-        className="mb-2 whitespace-pre-line text-[10px] font-semibold uppercase leading-tight tracking-[0.08em] text-[#5d7d7d]"
+        className="mb-2 whitespace-pre-line text-[10px] font-semibold leading-tight text-[#5d7d7d]"
         style={MONO}
       >
         {title}
@@ -1276,7 +1276,7 @@ function DotColumn({
               }}
             />
             <span
-              className="text-[10.5px] font-semibold uppercase tracking-[0.05em] transition-colors"
+              className="text-[10.5px] font-semibold transition-colors"
               style={{ ...MONO, color: isActive ? '#1a6b6b' : '#44403c' }}
             >
               {label}
@@ -1329,7 +1329,7 @@ function SlopeChart({
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Child income rank (percentile, 0–100): your area vs the U.S.">
       {/* Y-axis unit so the bare 25/50/75 ticks read as a rank, not dollars. */}
-      <text x="52" y={topY - 6} fontSize="7" fill="#9bb8b8" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">PCTILE</text>
+      <text x="52" y={topY - 6} fontSize="7" fill="#9bb8b8" textAnchor="end" fontFamily="'IBM Plex Mono', monospace">Pctile</text>
       {[25, 50, 75].map((g) => (
         <g key={g}>
           <line x1="58" x2="250" y1={y(g)} y2={y(g)} stroke="#f1f5f5" strokeWidth="1" />
@@ -1357,7 +1357,7 @@ function SlopeChart({
         </>
       )}
       <text x={xUS} y={H - 4} fontSize="9" fill="#78716c" textAnchor="middle" fontFamily="'IBM Plex Mono', monospace">U.S. AVG</text>
-      <text x={xLoc} y={H - 4} fontSize="9" fill="#1c1917" fontWeight="700" textAnchor="middle" fontFamily="'IBM Plex Mono', monospace">{short.toUpperCase()}</text>
+      <text x={xLoc} y={H - 4} fontSize="9" fill="#1c1917" fontWeight="700" textAnchor="middle" fontFamily="'IBM Plex Mono', monospace">{short}</text>
     </svg>
   )
 }
@@ -1443,7 +1443,7 @@ function GrandkidsForecast({
           <DotColumn title={'Parent\nincome'} options={PARENT_OPTIONS} active={parentIncome} onSelect={setParentIncome} />
           <details className="mt-2 group" open={race !== 'pooled' || gender !== 'pooled'}>
             <summary
-              className="cursor-pointer list-none text-[10.5px] font-semibold uppercase tracking-[0.05em] text-[#1a6b6b] hover:underline"
+              className="cursor-pointer list-none text-[10.5px] font-semibold text-[#1a6b6b] hover:underline"
               style={MONO}
             >
               More filters
@@ -1466,7 +1466,7 @@ function GrandkidsForecast({
           ) : (
             <>
               <SlopeChart localPct={hasLocal ? (localPct as number) : null} natPct={natPct as number} localLabel={localLabel} />
-              <p className="mt-1 text-[9.5px] uppercase tracking-[0.08em] text-[#5d7d7d]" style={MONO}>
+              <p className="mt-1 text-[9.5px] text-[#5d7d7d]" style={MONO}>
                 0 = bottom · 100 = top of the U.S. income ladder
               </p>
             </>
@@ -2039,7 +2039,7 @@ export default function MoneyGameModal({
                           key={key}
                           type="button"
                           onClick={() => unlocked && setStage(key)}
-                          className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.04em] transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] sm:tracking-[0.06em] ${
+                          className={`shrink-0 rounded-full border px-2 py-1 text-[10px] font-semibold transition-colors sm:px-3 sm:py-1.5 sm:text-[11px] ${
                             active
                               ? 'border-[#1a6b6b] bg-[#f0faf8] text-[#1a6b6b]'
                               : unlocked
@@ -2107,7 +2107,7 @@ export default function MoneyGameModal({
                           {/* Level selector: Combined (the merged donut + game)
                               vs. a single government's REAL breakdown. */}
                           <div className="mb-3">
-                            <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-[#5d7d7d]" style={MONO}>
+                            <div className="mb-1.5 text-[11px] font-semibold text-[#5d7d7d]" style={MONO}>
                               Where your tax money goes
                             </div>
                             <LevelSelector
@@ -2158,7 +2158,7 @@ export default function MoneyGameModal({
                                 <span className="block text-[14.5px] font-semibold text-[#0f2b2b]" style={FONT}>
                                   {gradeFor(scoreInfo.score)}
                                 </span>
-                                <span className="text-[9.5px] uppercase tracking-[0.04em] text-[#5d7d7d]" style={MONO}>
+                                <span className="text-[9.5px] text-[#5d7d7d]" style={MONO}>
                                   Off by {Math.round(scoreInfo.totalError)} pts
                                 </span>
                               </span>
